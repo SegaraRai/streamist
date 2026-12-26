@@ -16,7 +16,7 @@
     onconfirm,
     children,
   }: {
-    element?: HTMLDialogElement;
+    element?: HTMLDialogElement | undefined;
     labelledby: string;
     title: string;
     confirmLabel?: string;

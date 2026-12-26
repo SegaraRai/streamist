@@ -3,8 +3,8 @@
 
   export interface MenuSubject {
     title: string;
-    subtitle?: string;
-    artwork?: Pick<ComponentProps<typeof Artwork>, "id" | "title" | "artwork" | "kind">;
+    subtitle?: string | undefined;
+    artwork?: Pick<ComponentProps<typeof Artwork>, "id" | "title" | "artwork" | "kind"> | undefined;
   }
 </script>
 
@@ -45,9 +45,9 @@
     fillsRow?: boolean;
     /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
     placement?: "below" | "above";
-    triggerStyle?: StyleProps;
+    triggerStyle?: StyleProps | undefined;
     /** Without one, the menu has no button and opens only at the pointer. */
-    trigger?: Snippet;
+    trigger?: Snippet | undefined;
     /** What the menu acts on, which a sheet names: it does not open beside it as a menu does. */
     subject?: MenuSubject;
     children: Snippet;

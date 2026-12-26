@@ -34,8 +34,8 @@ export class TrackSwipe {
   #currentId: string | undefined;
   /** The tracks on either side of the current one, as they last were. */
   #around: {
-    previous?: string;
-    next?: string;
+    previous?: string | undefined;
+    next?: string | undefined;
   } = {};
   /** Whether `#settling` is a slide the buttons started, which another press may follow. */
   #sliding = false;

@@ -120,11 +120,11 @@ msgstr "A tag with this name already exists"
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
-#: src/lib/images/ImageViewer.svelte:435
+#: src/lib/images/ImageViewer.svelte:438
 msgid "Actual size"
 msgstr "Actual size"
 
-#: src/lib/images/ImageViewer.svelte:436
+#: src/lib/images/ImageViewer.svelte:439
 msgid "Actual size (1)"
 msgstr "Actual size (1)"
 
@@ -303,14 +303,14 @@ msgstr "Clear history"
 msgid "Clear search"
 msgstr "Clear search"
 
-#: src/lib/images/ImageViewer.svelte:505
-#: src/lib/images/ImageViewer.svelte:529
+#: src/lib/images/ImageViewer.svelte:508
+#: src/lib/images/ImageViewer.svelte:532
 #: src/lib/library/TrackActions.svelte:764
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/images/ImageViewer.svelte:506
-#: src/lib/images/ImageViewer.svelte:530
+#: src/lib/images/ImageViewer.svelte:509
+#: src/lib/images/ImageViewer.svelte:533
 msgid "Close (Esc)"
 msgstr "Close (Esc)"
 
@@ -584,23 +584,23 @@ msgid "Encoded"
 msgstr "Encoded"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:365
+#: src/lib/images/ImageViewer.svelte:368
 msgid "Encoded · {0}"
 msgstr "Encoded · {0}"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:359
+#: src/lib/images/ImageViewer.svelte:362
 msgid "Encoded · {0} · Loading the original…"
 msgstr "Encoded · {0} · Loading the original…"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
 #. placeholder {1}: sizeLabel(natural)
-#: src/lib/images/ImageViewer.svelte:361
+#: src/lib/images/ImageViewer.svelte:364
 msgid "Encoded · {0} · The original ({1}) cannot be shown here"
 msgstr "Encoded · {0} · The original ({1}) cannot be shown here"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:363
+#: src/lib/images/ImageViewer.svelte:366
 msgid "Encoded · {0} · The original could not be loaded"
 msgstr "Encoded · {0} · The original could not be loaded"
 
@@ -633,8 +633,8 @@ msgstr "Export file"
 msgid "Export files"
 msgstr "Export files"
 
-#: src/lib/images/ImageViewer.svelte:449
-#: src/lib/images/ImageViewer.svelte:450
+#: src/lib/images/ImageViewer.svelte:452
+#: src/lib/images/ImageViewer.svelte:453
 #: src/lib/library/ImageManager.svelte:280
 #: src/lib/library/TrackActions.svelte:685
 msgid "Export original"
@@ -644,11 +644,11 @@ msgstr "Export original"
 msgid "Featured artist"
 msgstr "Featured artist"
 
-#: src/lib/images/ImageViewer.svelte:424
+#: src/lib/images/ImageViewer.svelte:427
 msgid "Fit to screen"
 msgstr "Fit to screen"
 
-#: src/lib/images/ImageViewer.svelte:425
+#: src/lib/images/ImageViewer.svelte:428
 msgid "Fit to screen (0)"
 msgstr "Fit to screen (0)"
 
@@ -711,12 +711,12 @@ msgstr "Image processing failed"
 msgid "Image upload failed"
 msgstr "Image upload failed"
 
-#: src/lib/images/ImageViewer.svelte:480
+#: src/lib/images/ImageViewer.svelte:483
 msgid "Image viewer"
 msgstr "Image viewer"
 
 #. placeholder {0}: image.name
-#: src/lib/images/ImageViewer.svelte:480
+#: src/lib/images/ImageViewer.svelte:483
 msgid "Image: {0}"
 msgstr "Image: {0}"
 
@@ -788,8 +788,8 @@ msgstr "Lyrics"
 msgid "Lyrics in the LRC format follow the music."
 msgstr "Lyrics in the LRC format follow the music."
 
-#: src/lib/images/ImageViewer.svelte:464
-#: src/lib/images/ImageViewer.svelte:465
+#: src/lib/images/ImageViewer.svelte:467
+#: src/lib/images/ImageViewer.svelte:468
 #: src/lib/library/CollectionActions.svelte:358
 #: src/lib/library/PlaylistActions.svelte:136
 msgid "Manage images"
@@ -855,11 +855,11 @@ msgstr "New aliases"
 msgid "New playlist"
 msgstr "New playlist"
 
-#: src/lib/images/ImageViewer.svelte:594
+#: src/lib/images/ImageViewer.svelte:597
 msgid "Next image"
 msgstr "Next image"
 
-#: src/lib/images/ImageViewer.svelte:595
+#: src/lib/images/ImageViewer.svelte:598
 msgid "Next image (])"
 msgstr "Next image (])"
 
@@ -911,7 +911,7 @@ msgid "Original"
 msgstr "Original"
 
 #. placeholder {0}: sizeLabel(natural)
-#: src/lib/images/ImageViewer.svelte:357
+#: src/lib/images/ImageViewer.svelte:360
 msgid "Original · {0}"
 msgstr "Original · {0}"
 
@@ -1012,11 +1012,11 @@ msgstr "Preparing image {0} of {1}…"
 msgid "Preparing image…"
 msgstr "Preparing image…"
 
-#: src/lib/images/ImageViewer.svelte:578
+#: src/lib/images/ImageViewer.svelte:581
 msgid "Previous image"
 msgstr "Previous image"
 
-#: src/lib/images/ImageViewer.svelte:579
+#: src/lib/images/ImageViewer.svelte:582
 msgid "Previous image ([)"
 msgstr "Previous image ([)"
 
@@ -1421,18 +1421,18 @@ msgstr "Your library is close at hand."
 msgid "Your library is ready for its first track."
 msgstr "Your library is ready for its first track."
 
-#: src/lib/images/ImageViewer.svelte:411
+#: src/lib/images/ImageViewer.svelte:414
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/lib/images/ImageViewer.svelte:412
+#: src/lib/images/ImageViewer.svelte:415
 msgid "Zoom in (+)"
 msgstr "Zoom in (+)"
 
-#: src/lib/images/ImageViewer.svelte:395
+#: src/lib/images/ImageViewer.svelte:398
 msgid "Zoom out"
 msgstr "Zoom out"
 
-#: src/lib/images/ImageViewer.svelte:396
+#: src/lib/images/ImageViewer.svelte:399
 msgid "Zoom out (-)"
 msgstr "Zoom out (-)"

@@ -48,10 +48,12 @@ export function uiIcons(context: CollectionLoadContext): IconifyJSON {
     if (!found) {
       throw new Error(`The ui icon "${name}" points at ${source}, which the set does not have.`);
     }
+    const width = found.width ?? set.width;
+    const height = found.height ?? set.height;
     icons[name] = {
       ...found,
-      width: found.width ?? set.width,
-      height: found.height ?? set.height,
+      ...(width !== undefined && { width }),
+      ...(height !== undefined && { height }),
     };
   }
   // The CSS credits each set the icons come from, by name and license.

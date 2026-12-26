@@ -17,12 +17,15 @@
     };
     /** The original file, when it is still stored. */
     downloadPath?: string | null;
-    sourceInfo?: SourceImageInfo | null;
+    sourceInfo?: SourceImageInfo | null | undefined;
     /** The uploaded file the image comes from. */
-    sourceFile?: {
-      filename: string;
-      byteSize: number;
-    } | null;
+    sourceFile?:
+      | {
+          filename: string;
+          byteSize: number;
+        }
+      | null
+      | undefined;
   }
 </script>
 
@@ -56,7 +59,7 @@
   }: {
     images: readonly ViewerImage[];
     /** The page that manages these images, linked where the viewer opens from another one. */
-    manageHref?: string;
+    manageHref?: string | undefined;
     /** The image shown; -1 while the viewer is closed. */
     index?: number;
   } = $props();

@@ -16,7 +16,7 @@ export interface PaletteLike {
 
 export interface VisualPaletteOptions {
   accent: string;
-  palette?: PaletteLike;
+  palette?: PaletteLike | undefined;
   seed: string;
 }
 

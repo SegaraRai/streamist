@@ -92,7 +92,7 @@
     "focus-visible:before:w-0.5",
     "actionable:afvh:before:bg-accent",
     resizeDirection === 1 ? "before:left-[calc(50%-1px)]" : "before:right-[calc(50%-1px)]",
-    style.forward({ class: className, style: inline }),
+    style.forward({ class: className, style: inline ?? null }),
   )}
   type="button"
   aria-label={`${label}: ${value}px`}

@@ -15,7 +15,7 @@
 <img
   {...style(
     "flex-none rounded-account select-none",
-    style.forward({ class: className, style: inline }),
+    style.forward({ class: className, style: inline ?? null }),
   )}
   src={placeholderArtworkDataUri("account", id)}
   alt=""

@@ -20,8 +20,8 @@
       title: string;
       /** What kind of page this is, shown above the title once it scrolls away. */
       eyebrow?: string;
-      description?: string;
-      artwork?: PageHeaderArtwork;
+      description?: string | undefined;
+      artwork?: PageHeaderArtwork | undefined;
       /** In the order of a wide screen, with the main action last. */
       actions?: Snippet;
     } = $props();
@@ -34,7 +34,7 @@
   {...style(
     "mb-8",
     actions && "flex items-end justify-between gap-8 max-split:grid",
-    style.forward({ class: className, style: inline }),
+    style.forward({ class: className, style: inline ?? null }),
   )}
 >
   <div {...style("min-w-0")}>

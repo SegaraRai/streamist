@@ -22,7 +22,7 @@
 
 <section
   {...attributes}
-  {...style("settings-section", style.forward({ class: className, style: inline }))}
+  {...style("settings-section", style.forward({ class: className, style: inline ?? null }))}
 >
   <div {...style("settings-heading-row")}>
     <div {...style("min-w-0 flex-1")}>

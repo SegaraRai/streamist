@@ -34,7 +34,7 @@
   }: {
     title: string;
     id: string;
-    artwork?: ArtworkSource;
+    artwork?: ArtworkSource | undefined;
     size?: ArtworkSize;
     kind?: Exclude<PlaceholderArtworkKind, "account">;
   } = $props();

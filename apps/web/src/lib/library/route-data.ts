@@ -18,7 +18,7 @@ export type LibrarySnapshotData = {
   revision: number;
   profileId?: string | null;
   /** Present when a large library came with only what the page the server rendered shows. */
-  part?: LibraryPart;
+  part?: LibraryPart | undefined;
 };
 
 /** What the browser said about itself in its cookies. */
@@ -33,9 +33,9 @@ export type BrowserHints = {
 };
 
 export type LayoutRouteData = BrowserHints & {
-  playback?: PlaybackSummary | null;
+  playback?: PlaybackSummary | null | undefined;
   /** What the player shows; null when nothing plays, undefined when the server could not tell. */
-  player?: PlayerView | null;
+  player?: PlayerView | null | undefined;
   session: SessionData;
   activeAccount: {
     id: User["id"];
@@ -61,8 +61,8 @@ export type ProfilesData = {
 };
 
 export function layoutRouteData(input: {
-  playback?: PlaybackSummary | null;
-  player?: PlayerView | null;
+  playback?: PlaybackSummary | null | undefined;
+  player?: PlayerView | null | undefined;
   hints?: BrowserHints;
   session: SessionData;
   librarySnapshot: LayoutRouteData["librarySnapshot"];

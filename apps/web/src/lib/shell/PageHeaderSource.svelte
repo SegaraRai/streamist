@@ -19,7 +19,7 @@
   }: Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
     StyleProps & {
       title: string;
-      artwork?: PageHeaderArtwork;
+      artwork?: PageHeaderArtwork | undefined;
       children: Snippet;
     } = $props();
 
@@ -71,7 +71,7 @@
 <header
   bind:this={element}
   {...attributes}
-  {...style(style.forward({ class: className, style: inline }))}
+  {...style(style.forward({ class: className, style: inline ?? null }))}
 >
   {@render children()}
 </header>

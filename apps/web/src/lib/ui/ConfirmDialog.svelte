@@ -17,7 +17,7 @@
     danger = false,
     onconfirm,
   }: {
-    element?: HTMLDialogElement;
+    element?: HTMLDialogElement | undefined;
     labelledby: string;
     title: string;
     message: string | Snippet;

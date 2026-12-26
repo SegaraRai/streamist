@@ -39,7 +39,7 @@ export function updateMediaSession(track: Track, actions: MediaSessionActions): 
     title: track.title,
     artist: track.artist,
     album: track.album,
-    artwork: mediaSessionArtwork(track.artwork),
+    artwork: mediaSessionArtwork(track.artwork) ?? [],
   });
 
   navigator.mediaSession.setActionHandler("play", () => {

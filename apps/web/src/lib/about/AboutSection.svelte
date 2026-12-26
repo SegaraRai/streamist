@@ -12,7 +12,7 @@
     serverVersion,
   }: {
     /** The server's version, which differs from an installed app's until both are updated. */
-    serverVersion?: string;
+    serverVersion?: string | undefined;
   } = $props();
 
   const client = useClient();

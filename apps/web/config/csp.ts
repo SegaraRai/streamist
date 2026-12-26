@@ -1,7 +1,7 @@
 import type { Config } from "@sveltejs/kit/vite";
 
-type CspDirectives = NonNullable<Config["csp"]>["directives"];
-type CspSource = NonNullable<NonNullable<CspDirectives>["script-src"]>[number];
+type CspDirectives = NonNullable<NonNullable<Config["csp"]>["directives"]>;
+type CspSource = NonNullable<CspDirectives["script-src"]>[number];
 
 /**
  * Svelte's server rendering gives an `<img>` with spread attributes `onload` and `onerror`

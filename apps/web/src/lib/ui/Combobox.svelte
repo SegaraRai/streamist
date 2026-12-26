@@ -3,7 +3,7 @@
     id: string;
     label: string;
     /** A second line, such as an album's artist. */
-    detail?: string;
+    detail?: string | undefined;
     /** Other names it is found by. */
     keywords?: readonly string[];
   }
@@ -221,7 +221,7 @@
   {...style(
     style.anchorScope([field]),
     "relative min-w-0",
-    style.forward({ class: className, style: inline }),
+    style.forward({ class: className, style: inline ?? null }),
   )}
 >
   <input

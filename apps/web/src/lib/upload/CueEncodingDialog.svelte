@@ -12,7 +12,7 @@
     decoding,
     onchoose,
   }: {
-    element?: HTMLDialogElement;
+    element?: HTMLDialogElement | undefined;
     filename: string;
     decoding: CueSheetDecoding;
     /** The encoding chosen, or null when the dialog closed without one. */

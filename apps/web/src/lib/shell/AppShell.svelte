@@ -591,7 +591,7 @@
         "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 border-transparent border-b app-header",
         "max-shell:px-4",
         { "--header-cover": headerCover },
-        style.forward({ style: pageAmbience }),
+        style.forward({ style: pageAmbience ?? null }),
       )}
       data-app-header
       data-title-bar-content

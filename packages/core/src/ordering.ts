@@ -1,7 +1,7 @@
 export type ReorderRequest<T extends string> = Readonly<{
   itemId: T;
-  beforeId?: T;
-  afterId?: T;
+  beforeId?: T | undefined;
+  afterId?: T | undefined;
 }>;
 
 export class InvalidOrderError extends Error {

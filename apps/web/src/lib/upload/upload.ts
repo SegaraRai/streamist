@@ -63,15 +63,15 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 export interface UploadFileOptions {
-  sourceId?: string;
+  sourceId?: string | undefined;
   kind?: SourceFileKind;
-  cueBinding?: CueAudioBinding;
+  cueBinding?: CueAudioBinding | undefined;
   /** The encoding a CUE sheet upload is read in, as the person importing it confirmed. */
-  textEncoding?: CueTextEncoding;
+  textEncoding?: CueTextEncoding | undefined;
   imageOwner?: { type: "album" | "artist" | "playlist"; id: string };
   imageName?: string;
   imageRole?: "artwork" | "heroBackground" | null;
-  resume?: UploadCheckpoint;
+  resume?: UploadCheckpoint | undefined;
   onCheckpoint?: (checkpoint: UploadCheckpoint) => void | Promise<void>;
 }
 
@@ -406,7 +406,7 @@ export async function uploadFile(
       CreateUploadApiResponseSchema.parse(
         await requestJson(client, "/uploads", {
           method: "POST",
-          signal,
+          signal: signal ?? null,
           body: JSON.stringify({
             filename: file.name,
             sourceId: options.sourceId,
@@ -462,7 +462,7 @@ export async function uploadFile(
         SignUploadPartsResponseSchema.parse(
           await requestJson(client, "/uploads/parts", {
             method: "POST",
-            signal,
+            signal: signal ?? null,
             body: JSON.stringify({
               sourceFileId: created.sourceFileId,
               uploadId: created.uploadId,
@@ -511,7 +511,7 @@ export async function uploadFile(
         CheckpointUploadPartsResponseSchema.parse(
           await requestJson(client, `/uploads/${created.sourceFileId}/parts`, {
             method: "PUT",
-            signal,
+            signal: signal ?? null,
             body: JSON.stringify({
               uploadId: created.uploadId,
               parts: uploadedParts,
@@ -538,7 +538,7 @@ export async function uploadFile(
     CompleteUploadResponseSchema.parse(
       await requestJson(client, `/uploads/${created.sourceId}/${created.sourceFileId}/complete`, {
         method: "POST",
-        signal,
+        signal: signal ?? null,
         body: JSON.stringify({
           sourceFileId: created.sourceFileId,
           uploadId: created.mode === "multipart" ? created.uploadId : undefined,

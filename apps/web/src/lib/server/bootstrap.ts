@@ -43,8 +43,8 @@ const REDIRECTABLE_PAGES: Partial<
 
 export type Bootstrap = {
   session: NonNullable<SessionData>;
-  playback?: PlaybackSummary | null;
-  player?: PlayerView | null;
+  playback?: PlaybackSummary | null | undefined;
+  player?: PlayerView | null | undefined;
   librarySnapshot: LibrarySnapshotData | null;
   profiles: ProfilesData | null;
 };

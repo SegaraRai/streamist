@@ -28,7 +28,9 @@
   const href = (id: string) => app.client.href(collectionPath({ kind: "artist", id }));
 
   const parts = $derived(artistLineParts(credits ?? []));
-  const link = $derived(style("link-muted", style.forward({ class: className, style: inline })));
+  const link = $derived(
+    style("link-muted", style.forward({ class: className, style: inline ?? null })),
+  );
 </script>
 
 <!-- Inline, so that the element around it decides how the line wraps or truncates. -->

@@ -23,7 +23,7 @@
     /** The tracks to add, in order. */
     trackIds: readonly string[];
     /** A playlist that is not offered, such as the one the tracks come from. */
-    excludePlaylistId?: string;
+    excludePlaylistId?: string | undefined;
   } = $props();
 
   const PREVIEW = 8;

@@ -12,7 +12,7 @@
     placeholder = "YYYY-MM-DD",
   }: {
     value?: string;
-    placeholder?: string;
+    placeholder?: string | undefined;
   } = $props();
 
   let input = $state<HTMLInputElement>();

@@ -222,7 +222,7 @@ export interface ProfileVisibilityProjectionInput {
     subjectId: string;
     effect: "include" | "exclude";
   }>;
-  tracks: Iterable<{ id: string; albumId?: string | null; tagIds?: readonly string[] }>;
+  tracks: Iterable<{ id: string; albumId?: string | null | undefined; tagIds?: readonly string[] }>;
   albumIds?: Iterable<string> | undefined;
   /** Tags of each album, which every track of the album inherits. */
   albumTagIds?: ReadonlyMap<string, readonly string[]> | undefined;

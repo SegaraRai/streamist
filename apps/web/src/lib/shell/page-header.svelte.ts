@@ -6,7 +6,7 @@ export type PageHeaderArtwork = {
   id: string;
   title: string;
   accent: string;
-  artwork?: ArtworkSource;
+  artwork?: ArtworkSource | undefined;
   kind: Exclude<PlaceholderArtworkKind, "account">;
 };
 
@@ -23,7 +23,7 @@ export function showsHeaderArtwork({
 
 export type PageHeaderInfo = {
   title: string;
-  artwork?: PageHeaderArtwork;
+  artwork?: PageHeaderArtwork | undefined;
 };
 
 export class PageHeaderState {

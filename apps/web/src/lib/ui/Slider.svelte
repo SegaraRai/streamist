@@ -107,7 +107,7 @@
     slider,
     "relative flex h-5 min-w-12 items-center outline-none cursor-pointer touch-none before:absolute before:inset-x-0 before:-inset-y-2.5",
     { "--value": `${normalized * 100}%` },
-    style.forward({ class: className, style: inline }),
+    style.forward({ class: className, style: inline ?? null }),
   )}
   role="slider"
   tabindex="0"

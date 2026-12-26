@@ -12,7 +12,7 @@
     id: string;
     scopes: readonly string[];
     /** Opens the choice of permissions; absent where they cannot be changed. */
-    onedit?: () => void;
+    onedit?: (() => void) | undefined;
   } = $props();
 
   const level = $derived(grantLevel(scopes));

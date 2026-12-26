@@ -104,7 +104,7 @@
     "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel top-row:scroll-pt-24",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
-      style: playback.current ? trackAmbienceStyle(playback.current) : undefined,
+      style: playback.current ? trackAmbienceStyle(playback.current) : null,
     }),
   )}
   inert={playback.mode !== "desktop-panel" || Boolean(page.state.nowPlayingSheet)}

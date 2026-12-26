@@ -13,7 +13,7 @@
     dismissible = true,
     children,
   }: {
-    element?: HTMLDialogElement;
+    element?: HTMLDialogElement | undefined;
     labelledby: string;
     wide?: boolean;
     /**

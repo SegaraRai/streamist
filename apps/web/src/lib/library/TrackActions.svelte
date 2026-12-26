@@ -74,11 +74,11 @@
   }: {
     track: Track;
     context?: string;
-    playlistId?: string;
+    playlistId?: string | undefined;
     /** The entry this row shows; playlist actions apply to it, not to every copy of the track. */
-    playlistEntryId?: string;
-    playlistIndex?: number;
-    playlistLength?: number;
+    playlistEntryId?: string | undefined;
+    playlistIndex?: number | undefined;
+    playlistLength?: number | undefined;
     triggerStyle?: StyleProps;
     /** Opens only at the pointer, from a right click on the track, without a button. */
     contextMenu?: boolean;

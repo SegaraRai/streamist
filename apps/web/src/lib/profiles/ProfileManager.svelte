@@ -43,7 +43,7 @@
     /** Shown apart from each other, such as an artist and an album. */
     details: string[];
     accent: string;
-    artwork?: ArtworkSource;
+    artwork?: ArtworkSource | undefined;
   }
 
   let selectedId = $state<string | null>(null);

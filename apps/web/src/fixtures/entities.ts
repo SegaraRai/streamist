@@ -69,7 +69,7 @@ function toPublicCredits(
         artistId: string;
         role: string;
         join?: string | null;
-        roleLabel?: string | null;
+        roleLabel?: string | null | undefined;
       }[]
     | undefined,
   fallbackArtistId: string | undefined,

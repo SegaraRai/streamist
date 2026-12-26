@@ -19,7 +19,7 @@
   <span
     {...style(
       "flex min-w-0 items-center gap-1 text-xs text-accent-text",
-      style.forward({ class: className, style: inline }),
+      style.forward({ class: className, style: inline ?? null }),
     )}
   >
     {#if icon}
@@ -33,7 +33,7 @@
   <span
     {...style(
       "flex min-w-0 items-center gap-1 text-xs text-accent-text",
-      style.forward({ class: className, style: inline }),
+      style.forward({ class: className, style: inline ?? null }),
     )}
   >
     {#if icon}

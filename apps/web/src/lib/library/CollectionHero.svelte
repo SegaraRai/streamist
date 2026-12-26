@@ -33,14 +33,14 @@
   }: {
     collection: Collection;
     eyebrow: string;
-    subtitle?: string;
+    subtitle?: string | undefined;
     /** The subtitle names the collection's artists, each linking to its own page. */
     subtitleArtists?: boolean;
     /** When an album came out, as precisely as it is known. */
-    released?: string | null;
+    released?: string | null | undefined;
     /** Facts beside the subtitle, such as how many tracks and how long. */
     details?: string;
-    description?: string;
+    description?: string | undefined;
     /** Its buttons, with the action menu that a right click on the hero opens too. */
     actions: Snippet;
   } = $props();
