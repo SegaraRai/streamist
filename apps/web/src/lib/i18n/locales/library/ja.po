@@ -349,7 +349,7 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
-#: src/lib/library/RecentSearches.svelte:88
+#: src/lib/library/RecentSearches.svelte:92
 msgid "Clear history"
 msgstr "履歴を消去"
 
@@ -1135,7 +1135,7 @@ msgstr "プロデュース"
 msgid "Profile visibility"
 msgstr "プロファイルの表示設定"
 
-#: src/lib/library/RecentSearches.svelte:77
+#: src/lib/library/RecentSearches.svelte:81
 msgid "Recent searches"
 msgstr "最近の検索"
 
@@ -1161,7 +1161,7 @@ msgstr "リミックス"
 msgid "Remove {artistTitle} from credits"
 msgstr "{artistTitle}をクレジットから削除"
 
-#: src/lib/library/RecentSearches.svelte:120
+#: src/lib/library/RecentSearches.svelte:124
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 

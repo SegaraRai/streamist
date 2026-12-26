@@ -199,6 +199,9 @@
 
   const repairGroup = style.ref("repair-group");
   const repairAnchor = style.ref("repair-anchor");
+
+  // As the base, the shared style yields to what an item sets for itself.
+  const menuItem = style("action-menu-item");
 </script>
 
 <SettingsSection
@@ -329,7 +332,7 @@
                   aria-label={$t`Choose where to repair`}
                 >
                   <button
-                    {...style("items-start action-menu-item")}
+                    {...style(menuItem, "items-start")}
                     type="button"
                     onclick={() => {
                       void runRepair("cloud");
@@ -348,7 +351,7 @@
                     </span>
                   </button>
                   <button
-                    {...style("items-start action-menu-item")}
+                    {...style(menuItem, "items-start")}
                     type="button"
                     onclick={() => {
                       void runRepair("local");

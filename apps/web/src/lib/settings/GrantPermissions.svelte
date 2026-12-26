@@ -91,7 +91,7 @@
     </dl>
     {#if onedit}
       <button
-        {...style("mt-3 w-full button-secondary")}
+        {...style("mt-3 button-secondary button-full")}
         type="button"
         popovertarget={id}
         popovertargetaction="hide"

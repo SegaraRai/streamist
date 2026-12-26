@@ -50,7 +50,7 @@
 >
   <input
     {@attach focus}
-    {...style("w-auto min-w-40 flex-1 form-control")}
+    {...style("flex-1 form-control")}
     {maxlength}
     {placeholder}
     {required}

@@ -38,7 +38,7 @@ msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, other {壊れた参照 #件}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:250
+#: src/lib/settings/LibrarySection.svelte:253
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, other {#件 · {trashSize}}}"
 
@@ -93,7 +93,7 @@ msgid "{0, plural, one {# unused artist} other {# unused artists}}"
 msgstr "{0, plural, other {使われていないアーティスト #件}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:275
+#: src/lib/settings/LibrarySection.svelte:278
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, other {修復中… #件中{doneCount}件完了}}"
 
@@ -235,7 +235,7 @@ msgstr "キャンセル"
 msgid "Change permissions"
 msgstr "許可する操作を変更"
 
-#: src/lib/settings/LibrarySection.svelte:392
+#: src/lib/settings/LibrarySection.svelte:395
 msgid "Check"
 msgstr "チェック"
 
@@ -260,7 +260,7 @@ msgstr "「<0>{0}</0>」に許可する操作を選んでください。変更�
 msgid "Choose what happens to the music when you swipe Streamist away from your recent apps."
 msgstr "最近使ったアプリの一覧からStreamistを消したときに、音楽をどうするかを選びます。"
 
-#: src/lib/settings/LibrarySection.svelte:329
+#: src/lib/settings/LibrarySection.svelte:332
 msgid "Choose where to repair"
 msgstr "修復する場所を選ぶ"
 
@@ -413,7 +413,7 @@ msgstr "1つのリンクにつき1人が参加できます。期限は{INVITATIO
 msgid "Emerald"
 msgstr "エメラルド"
 
-#: src/lib/settings/LibrarySection.svelte:249
+#: src/lib/settings/LibrarySection.svelte:252
 msgid "Empty"
 msgstr "空です"
 
@@ -521,11 +521,11 @@ msgstr "言語"
 msgid "Last active {0}"
 msgstr "最終利用 {0}"
 
-#: src/lib/settings/LibrarySection.svelte:283
+#: src/lib/settings/LibrarySection.svelte:286
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "最終チェック {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:281
+#: src/lib/settings/LibrarySection.svelte:284
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "最終チェック {lastCheckedText} · 問題なし"
 
@@ -538,11 +538,11 @@ msgstr "最後に完了 {0}"
 msgid "Leave empty to let them choose"
 msgstr "本人に設定してもらう場合は空欄にします"
 
-#: src/lib/settings/LibrarySection.svelte:206
+#: src/lib/settings/LibrarySection.svelte:209
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/settings/LibrarySection.svelte:268
+#: src/lib/settings/LibrarySection.svelte:271
 msgid "Library check"
 msgstr "ライブラリのチェック"
 
@@ -580,7 +580,7 @@ msgstr "ライト"
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/lib/settings/LibrarySection.svelte:288
+#: src/lib/settings/LibrarySection.svelte:291
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "壊れた参照、使われていないファイル、古いメタデータを確認します。"
 
@@ -649,7 +649,7 @@ msgstr "アイテムはありません"
 msgid "No open invitations."
 msgstr "有効な招待はありません。"
 
-#: src/lib/settings/LibrarySection.svelte:216
+#: src/lib/settings/LibrarySection.svelte:219
 msgid "Not loaded"
 msgstr "未読み込み"
 
@@ -741,7 +741,7 @@ msgstr "許可する操作を変更しました"
 msgid "Personalize controls and highlights on this device."
 msgstr "この端末でのボタンや強調表示の色を変更します。"
 
-#: src/lib/settings/LibrarySection.svelte:228
+#: src/lib/settings/LibrarySection.svelte:231
 msgid "Playback history"
 msgstr "再生履歴"
 
@@ -834,16 +834,16 @@ msgstr "名前を変更"
 msgid "Rename {0}"
 msgstr "{0}の名前を変更"
 
-#: src/lib/settings/LibrarySection.svelte:315
-#: src/lib/settings/LibrarySection.svelte:380
+#: src/lib/settings/LibrarySection.svelte:318
+#: src/lib/settings/LibrarySection.svelte:383
 msgid "Repair"
 msgstr "修復"
 
-#: src/lib/settings/LibrarySection.svelte:343
+#: src/lib/settings/LibrarySection.svelte:346
 msgid "Repair on server"
 msgstr "サーバーで修復"
 
-#: src/lib/settings/LibrarySection.svelte:362
+#: src/lib/settings/LibrarySection.svelte:365
 msgid "Repair on this computer"
 msgstr "このパソコンで修復"
 
@@ -1100,7 +1100,7 @@ msgstr "トラック"
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
-#: src/lib/settings/LibrarySection.svelte:244
+#: src/lib/settings/LibrarySection.svelte:247
 msgid "Trash"
 msgstr "ゴミ箱"
 
@@ -1116,11 +1116,11 @@ msgstr "不明なブラウザ"
 msgid "Username"
 msgstr "ユーザー名"
 
-#: src/lib/settings/LibrarySection.svelte:346
+#: src/lib/settings/LibrarySection.svelte:349
 msgid "Uses the server to refresh images and metadata."
 msgstr "サーバーで画像やメタデータを更新します。"
 
-#: src/lib/settings/LibrarySection.svelte:365
+#: src/lib/settings/LibrarySection.svelte:368
 msgid "Uses this computer instead of the server's resources."
 msgstr "サーバーの負荷を使わず、このパソコンで処理します。"
 
@@ -1151,15 +1151,15 @@ msgstr "表示"
 msgid "Volume normalization"
 msgstr "音量の正規化"
 
-#: src/lib/settings/LibrarySection.svelte:254
+#: src/lib/settings/LibrarySection.svelte:257
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ゴミ箱に残ります。"
 
-#: src/lib/settings/LibrarySection.svelte:231
+#: src/lib/settings/LibrarySection.svelte:234
 msgid "What you played on all your devices. See it or erase it."
 msgstr "すべての端末で再生した曲の記録です。確認と消去ができます。"
 
-#: src/lib/settings/LibrarySection.svelte:207
+#: src/lib/settings/LibrarySection.svelte:210
 msgid "What your library holds on the server."
 msgstr "サーバーにあるライブラリの中身です。"
 

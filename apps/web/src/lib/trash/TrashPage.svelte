@@ -208,7 +208,7 @@
   <div {...style("flex mb-3 justify-end select-text")}>
     <label {...style("flex items-center gap-2 text-sm text-muted whitespace-nowrap")}>
       {$t`Sort by`}
-      <select {...style("w-auto form-control")} bind:value={order}>
+      <select {...style("form-control")} bind:value={order}>
         <option value="newest">{$t`Deleted most recently`}</option>
         <option value="purgeSoonest">{$t`Deleted for good soonest`}</option>
         <option value="largest">{$t`Largest`}</option>

@@ -18,7 +18,7 @@
 </script>
 
 <!-- A band at the top of every dialog: the title, and a button that closes it however it opened. -->
-<header {...style("items-center modal-header")}>
+<header {...style("modal-header")}>
   <h2 {...style("min-w-0 modal-title")} {id}>
     {@render children()}
   </h2>

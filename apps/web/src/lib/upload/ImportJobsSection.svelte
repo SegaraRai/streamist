@@ -430,7 +430,7 @@
                       {#if file.failure.code === "embedded_cue_encoding_ambiguous" && file.embeddedCue}
                         {const embeddedCue = $derived(file.embeddedCue)}
                         <button
-                          {...style("px-2.5 py-1 text-xs button-secondary")}
+                          {...style("text-xs button-secondary button-size-sm")}
                           type="button"
                           disabled={retrying[job.id]}
                           onclick={() => {
@@ -441,7 +441,7 @@
                         </button>
                       {/if}
                       <button
-                        {...style("px-2.5 py-1 text-xs button-secondary")}
+                        {...style("text-xs button-secondary button-size-sm")}
                         type="button"
                         disabled={retrying[job.id]}
                         onclick={() => {

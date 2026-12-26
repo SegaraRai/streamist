@@ -349,7 +349,7 @@ msgstr "Choose an artist for every contributor and credit a primary artist"
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
-#: src/lib/library/RecentSearches.svelte:88
+#: src/lib/library/RecentSearches.svelte:92
 msgid "Clear history"
 msgstr "Clear history"
 
@@ -1135,7 +1135,7 @@ msgstr "Producer"
 msgid "Profile visibility"
 msgstr "Profile visibility"
 
-#: src/lib/library/RecentSearches.svelte:77
+#: src/lib/library/RecentSearches.svelte:81
 msgid "Recent searches"
 msgstr "Recent searches"
 
@@ -1161,7 +1161,7 @@ msgstr "Remixer"
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
-#: src/lib/library/RecentSearches.svelte:120
+#: src/lib/library/RecentSearches.svelte:124
 msgid "Remove {item}"
 msgstr "Remove {item}"
 

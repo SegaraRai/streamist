@@ -69,10 +69,14 @@
       onempty();
     }
   }
+
+  // The rows below have space of their own above their text. As the base, the shared style yields
+  // to what is set here; in one string its own margin would win.
+  const headingRow = style("section-heading-row");
 </script>
 
 <section {...style("mt-8 max-w-player-column")} aria-labelledby="recent-searches-title">
-  <header {...style("mb-2 section-heading-row")}>
+  <header {...style(headingRow, "mb-2")}>
     <h2 id="recent-searches-title">
       {$t`Recent searches`}
     </h2>
