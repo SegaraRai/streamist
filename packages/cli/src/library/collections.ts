@@ -8,14 +8,16 @@ import {
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
   CreateUploadRequestSchema,
+  albumAttachments,
   formatForFilename,
   imageFileAccept,
 } from "@streamist/core";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";
+import { formatBytes } from "../shared/format.ts";
 import { buildPatch } from "../shared/options.ts";
-import { sha256File } from "../upload/upload.ts";
+import { sha256File, uploadFile } from "../upload/upload.ts";
 import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 
 const OWNER_TYPES = ["album", "artist", "playlist"] as const;
@@ -23,6 +25,7 @@ const OWNER_TYPES = ["album", "artist", "playlist"] as const;
 export function registerCollections(program: Command) {
   registerPlaylists(program);
   registerImages(program);
+  registerAttachments(program);
 }
 
 function registerPlaylists(program: Command) {
@@ -343,6 +346,126 @@ function registerImages(program: Command) {
     command: (imageId) => ({
       type: "image.delete",
       imageId,
+    }),
+  });
+}
+
+function registerAttachments(program: Command) {
+  const attachment = program
+    .command("attachment")
+    .description("List, add and edit the files kept with an album, such as rip logs and booklets");
+  attachment
+    .command("list")
+    .alias("ls")
+    .description("List the attachments of an album; download takes their IDs")
+    .argument("<albumId>")
+    .action(async (albumId, _options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      await client.entity("album", albumId);
+      const { entities, revision } = await client.snapshot();
+      const attachments = albumAttachments(entities, albumId).map(({ id, name, sourceFile }) => ({
+        id,
+        name,
+        mediaType: sourceFile?.mediaType ?? null,
+        byteSize: sourceFile?.byteSize ?? null,
+      }));
+      ctx.out.data({ revision, attachments }, () =>
+        ctx.out.table(attachments, [
+          { header: "ID", value: (a) => a.id },
+          { header: "SIZE", value: (a) => formatBytes(a.byteSize) },
+          { header: "NAME", value: (a) => a.name },
+        ]),
+      );
+    });
+  attachment
+    .command("add")
+    .description("Keep files with an album as they are")
+    .argument("<albumId>")
+    .argument("<file...>", "Logs, notes, PDF booklets or anything but music and images")
+    .action(async (albumId, files, _options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      await client.entity("album", albumId);
+      // All are looked at first, so that a wrong one does not leave the job half done.
+      for (const file of files) {
+        const { size } = await stat(file);
+        if (size === 0) {
+          throw new Error(`${file} is empty.`);
+        }
+        const checked = CreateUploadRequestSchema.safeParse({
+          filename: basename(file),
+          byteSize: size,
+          attachmentAlbumId: albumId,
+        });
+        if (!checked.success) {
+          throw new Error(
+            `${file}: ${checked.error.issues.map(({ message }) => message).join("; ")}`,
+          );
+        }
+      }
+      const added: { id: string; file: string }[] = [];
+      for (const file of files) {
+        ctx.out.info(`Uploading ${basename(file)}`);
+        const { completed } = await uploadFile(client.api, file, {
+          attachmentAlbumId: albumId,
+        });
+        if (completed.outcome !== "attached") {
+          throw new Error(`Streamist did not attach ${basename(file)}`);
+        }
+        added.push({
+          id: completed.attachmentId,
+          file: basename(file),
+        });
+      }
+      ctx.out.data({ attachments: added }, () => {
+        for (const { id, file } of added) {
+          ctx.out.success(`Attached ${file} (${id})`);
+        }
+      });
+    });
+  attachment
+    .command("rename")
+    .description("Rename an attachment; downloads use the name, so keep its extension")
+    .argument("<attachmentId>")
+    .argument("<name>")
+    .addOption(revisionOption())
+    .action(async (attachmentId, name, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "attachment.update",
+          attachmentId,
+          patch: {
+            name,
+          },
+        },
+        options.baseRevision,
+      );
+    });
+  attachment
+    .command("move")
+    .description("Move an attachment to another album")
+    .argument("<attachmentId>")
+    .argument("<albumId>")
+    .addOption(revisionOption())
+    .action(async (attachmentId, albumId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "attachment.move",
+          attachmentId,
+          albumId,
+        },
+        options.baseRevision,
+      );
+    });
+  deleteCommand(attachment, {
+    what: "attachment with its file",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("attachment", id)).name,
+    command: (attachmentId) => ({
+      type: "attachment.delete",
+      attachmentId,
     }),
   });
 }

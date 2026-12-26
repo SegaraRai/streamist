@@ -6,8 +6,10 @@ import {
   CreateUploadApiResponseSchema,
   LibraryCommandReceiptSchema,
   RepairReportSchema,
+  agentToolHandlers,
   crc32,
   plannedArtifacts,
+  searchReadings,
   type PublicLibraryEntity,
   type SourceFileKind,
 } from "@streamist/core";
@@ -40,7 +42,14 @@ const { cleanupStaleUploads } = await import("../src/uploads/uploads.ts");
 
 /** An account whose library has two albums, each with one track. */
 async function openAccount() {
-  const opened = await openLibrary();
+  const opened = await openLibrary({
+    env: {
+      LIBRARY_CACHE: {
+        get: async () => null,
+        put: async () => {},
+      } as unknown as Env["LIBRARY_CACHE"],
+    },
+  });
   const { library } = opened;
   const userId = randomUUIDv7();
   const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
@@ -101,7 +110,7 @@ async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
   accounts
     .prepare(
       `INSERT INTO oauth_access_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
-       VALUES (?, 'family', ?, 'streamist-cli', 'library:read uploads', ?, ?)`,
+       VALUES (?, 'family', ?, 'streamist-cli', 'library:read library:write uploads', ?, ?)`,
     )
     .run(await sha256(bearer), account.userId, now + 60_000, now);
   const env = {
@@ -159,7 +168,34 @@ async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
       complete: () => post(`/uploads/${sourceId}/${sourceFileId}/complete`, { sourceFileId }),
     };
   };
-  return { accounts, env, objects, post, stage };
+  /** The tools that agents use over MCP, with the token of the account. */
+  const tools = agentToolHandlers({
+    fetch: async (path, init) =>
+      app.request(
+        `https://streamist.example/api${path}`,
+        {
+          ...init,
+          headers: {
+            ...Object.fromEntries(new Headers(init.headers)),
+            authorization: `Bearer ${bearer}`,
+          },
+        },
+        env,
+      ),
+    userId: account.userId,
+    newId: () => randomUUIDv7(),
+    searchReadings: () => searchReadings,
+    scopes: new Set(["library:read", "library:write", "uploads"]),
+    previewSecret: "secret",
+  });
+  return {
+    accounts,
+    env,
+    objects,
+    post,
+    stage,
+    tools,
+  };
 }
 
 it("keeps a file with an album, where it is listed, renamed, exported and downloaded", async () => {
@@ -208,6 +244,68 @@ it("keeps a file with an album, where it is listed, renamed, exported and downlo
   expect(data(library.mediaLinks(caller, { paths: [path] })).links).toEqual([
     expect.objectContaining({ filename: "Notes.pdf", objectKey: staged.key }),
   ]);
+});
+
+it("lets an agent add, find, rename, move and delete an attachment", async () => {
+  const account = await openAccount();
+  const { library, albumId, otherAlbumId } = account;
+  const { objects, tools } = await serve(account);
+  const value = ({ value: answer, isError }: { value: unknown; isError: boolean }) => {
+    expect(isError).toBe(false);
+    return answer as {
+      sourceId: never;
+      sourceFileId: never;
+      attachmentId: never;
+      attachments: object[];
+    };
+  };
+  const prepare = (id: string, filename: string) =>
+    tools.prepare_attachment_upload({ albumId: id as never, filename, byteSize: 3 });
+  expect(await prepare(randomUUIDv7(), "rip.log")).toMatchObject({
+    isError: true,
+    value: { missing: true },
+  });
+  expect(await prepare(albumId, "song.flac")).toMatchObject({
+    isError: true,
+    value: { outcome: "invalid_file" },
+  });
+
+  const staged = value(await prepare(albumId, "rip.log"));
+  objects.set(
+    `users/${account.userId}/sources/${String(staged.sourceId)}/${String(staged.sourceFileId)}`,
+    new Uint8Array([1, 2, 3]),
+  );
+  const { attachmentId } = value(
+    await tools.finish_attachment_upload({
+      sourceId: staged.sourceId,
+      sourceFileId: staged.sourceFileId,
+    }),
+  );
+  const listed = async (id: string) =>
+    value(await tools.get_collection({ id: id as never, kind: "album" })).attachments;
+  expect(await listed(albumId)).toEqual([
+    { id: attachmentId, name: "rip.log", mediaType: "text/plain", byteSize: 3 },
+  ]);
+
+  const revision = () => library.revision() as never;
+  value(
+    await tools.update_attachment({
+      attachmentId,
+      baseRevision: revision(),
+      patch: { name: "EAC.log" },
+    }),
+  );
+  value(
+    await tools.move_attachment({
+      attachmentId,
+      albumId: otherAlbumId as never,
+      baseRevision: revision(),
+    }),
+  );
+  expect(await listed(albumId)).toEqual([]);
+  expect(await listed(otherAlbumId)).toMatchObject([{ name: "EAC.log" }]);
+  value(await tools.delete_attachment({ attachmentId, baseRevision: revision() }));
+  expect(await listed(otherAlbumId)).toEqual([]);
 });
 
 it("completes an upload whose attachment the library has, instead of deleting its file", async () => {

@@ -53,6 +53,7 @@ describe("agentToolsFor", () => {
       "finish_import_upload",
       "commit_import",
       "finish_image_upload",
+      "finish_attachment_upload",
     ]);
     expect(agentToolsFor(new Set(["library:read", "uploads"]))).toContain("prepare_image_upload");
     expect(agentToolsFor(new Set(["library:read"]))).not.toContain("update_track");

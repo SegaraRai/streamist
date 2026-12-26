@@ -361,6 +361,13 @@ export class LibraryState {
       .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
   }
 
+  attachment(id: string) {
+    return this.#entities.find(
+      (entity): entity is Extract<PublicLibraryEntity, { entityType: "attachment" }> =>
+        entity.entityType === "attachment" && entity.id === id,
+    );
+  }
+
   /** The files kept with an album, such as rip logs and booklets, by name. */
   albumAttachments(albumId: string) {
     return albumAttachments(this.#entities, albumId);

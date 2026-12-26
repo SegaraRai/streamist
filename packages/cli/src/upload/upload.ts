@@ -9,6 +9,7 @@ import {
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
   ERROR_MESSAGE_MAX_LENGTH,
+  LIMITS,
   LocalTransformClaimResponseSchema,
   LocalTransformItemsResponseSchema,
   SignUploadPartsResponseSchema,
@@ -17,12 +18,14 @@ import {
   detectCueSheetEncoding,
   fileStem,
   formatForFilename,
+  isAttachable,
   isLyricsFile,
   parseCueSheet,
   planUploadParts,
   resolveCueReference,
   uploadFormat,
   validateCueSheet,
+  type CreateUploadRequestSchema,
   type CueAudioBinding,
   type CueTextEncoding,
   type SourceFileKind,
@@ -82,7 +85,8 @@ function cueEncoding(
 /**
  * Group a CUE sheet, an audio file or a directory into import sources the same way the web
  * importer does: each CUE sheet claims the audio it references, and images in a directory with
- * a single source become its artwork. Lyrics files go along with the loose audio of their name.
+ * a single source become its artwork, and its logs, notes and booklets the attachments of its
+ * album. Lyrics files go along with the loose audio of their name.
  */
 export async function planSources(
   input: string,
@@ -180,6 +184,31 @@ export async function planSources(
           kind: "image" as const,
         })),
     );
+    for (const { name, path } of siblings) {
+      const kind = formatForFilename(name)?.kind;
+      if (
+        kind !== "supplemental" ||
+        !isAttachable({
+          kind,
+          filename: name,
+        })
+      ) {
+        continue;
+      }
+      const { size } = await stat(path);
+      if (size > LIMITS.attachmentBytes) {
+        // Said before anything is sent, as the server would refuse it in the middle of the import.
+        throw new Error(
+          `${name} is larger than ${String(LIMITS.attachmentBytes / (1024 * 1024))} MiB, so the album cannot keep it. Move it elsewhere to import the rest.`,
+        );
+      }
+      if (size > 0) {
+        sources[0]!.files.push({
+          path,
+          kind,
+        });
+      }
+    }
   }
   return sources;
 }
@@ -199,33 +228,30 @@ function data<T>(result: { ok: boolean; data?: T }): T {
   return result.data;
 }
 
-async function uploadOne(
+/** Uploads a file, in parts when it is large, as `request` says beyond its name, size and digest. */
+export async function uploadFile(
   api: Api,
-  sourceId: string,
-  file: PlannedFile,
-  cueBinding?: CueAudioBinding,
-): Promise<CueAudioBinding["cueSheetSourceFileId"]> {
-  const { size } = await stat(file.path);
-  const sha256 = await sha256File(file.path);
+  path: string,
+  request: Omit<z.input<typeof CreateUploadRequestSchema>, "filename" | "byteSize" | "sha256">,
+) {
+  const { size } = await stat(path);
+  const sha256 = await sha256File(path);
   const created = data(
     CreateUploadApiResponseSchema.parse(
       await api.json("/api/uploads", {
         method: "POST",
         body: {
-          sourceId,
-          filename: basename(file.path),
-          mediaType: uploadFormat({ name: file.path }).mediaType,
+          ...request,
+          filename: basename(path),
+          mediaType: uploadFormat({ name: path }).mediaType,
           byteSize: size,
           sha256,
-          kind: file.kind,
-          cueBinding,
-          textEncoding: file.textEncoding,
         },
       }),
     ),
   );
   const parts: Array<{ partNumber: number; etag: string }> = [];
-  const handle = await open(file.path);
+  const handle = await open(path);
   try {
     if (created.mode === "single") {
       const body = new Uint8Array(size);
@@ -259,7 +285,7 @@ async function uploadOne(
   } finally {
     await handle.close();
   }
-  data(
+  const completed = data(
     CompleteUploadResponseSchema.parse(
       await api.json(`/api/uploads/${created.sourceId}/${created.sourceFileId}/complete`, {
         method: "POST",
@@ -272,7 +298,10 @@ async function uploadOne(
       }),
     ),
   );
-  return created.sourceFileId;
+  return {
+    sourceFileId: created.sourceFileId,
+    completed,
+  };
 }
 
 export interface Transcoder {
@@ -337,18 +366,19 @@ export async function uploadSource(
   let cueSheetSourceFileId: CueAudioBinding["cueSheetSourceFileId"] | undefined;
   for (const file of source.files) {
     log(`Uploading ${basename(file.path)}`);
-    const sourceFileId = await uploadOne(
-      api,
+    const { sourceFileId } = await uploadFile(api, file.path, {
       sourceId,
-      file,
-      file.kind === "audio" && cueSheetSourceFileId && file.cueFileName !== undefined
-        ? {
-            cueSheetSourceFileId,
-            cueFileIndex: file.cueFileIndex!,
-            cueFileName: file.cueFileName,
-          }
-        : undefined,
-    );
+      kind: file.kind,
+      cueBinding:
+        file.kind === "audio" && cueSheetSourceFileId && file.cueFileName !== undefined
+          ? {
+              cueSheetSourceFileId,
+              cueFileIndex: file.cueFileIndex!,
+              cueFileName: file.cueFileName,
+            }
+          : undefined,
+      textEncoding: file.textEncoding,
+    });
     if (file.kind === "cueSheet") {
       cueSheetSourceFileId = sourceFileId;
     }

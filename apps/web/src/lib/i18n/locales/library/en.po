@@ -19,18 +19,18 @@ msgid "“{0}” has no originals to download."
 msgstr "“{0}” has no originals to download."
 
 #. placeholder {0}: file.name
-#: src/lib/library/library-state.svelte.ts:794
+#: src/lib/library/library-state.svelte.ts:801
 msgid "“{0}” is empty"
 msgstr "“{0}” is empty"
 
 #. placeholder {0}: file.name
 #. placeholder {1}: String(limit / (1024 * 1024))
-#: src/lib/library/library-state.svelte.ts:802
+#: src/lib/library/library-state.svelte.ts:809
 msgid "“{0}” is larger than {1} MB"
 msgstr "“{0}” is larger than {1} MB"
 
 #. placeholder {0}: file.name
-#: src/lib/library/library-state.svelte.ts:791
+#: src/lib/library/library-state.svelte.ts:798
 msgid "“{0}” is music. Import it instead."
 msgstr "“{0}” is music. Import it instead."
 
@@ -345,7 +345,7 @@ msgstr "Cancel"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:690
+#: src/lib/library/library-state.svelte.ts:697
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
@@ -781,7 +781,7 @@ msgstr "Image · {size}"
 msgid "Image actions"
 msgstr "Image actions"
 
-#: src/lib/library/library-state.svelte.ts:712
+#: src/lib/library/library-state.svelte.ts:719
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -878,7 +878,7 @@ msgstr "Lyrics in the LRC format follow the music."
 msgid "Manage images"
 msgstr "Manage images"
 
-#: src/lib/library/library-state.svelte.ts:687
+#: src/lib/library/library-state.svelte.ts:694
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
@@ -1379,7 +1379,7 @@ msgstr "The artist will be moved to the trash, where you can restore it for {TRA
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:724
+#: src/lib/library/library-state.svelte.ts:731
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
@@ -1388,7 +1388,7 @@ msgstr "The image is still being processed. It appears once processing finishes.
 msgid "The lyrics are too long"
 msgstr "The lyrics are too long"
 
-#: src/lib/library/library-state.svelte.ts:719
+#: src/lib/library/library-state.svelte.ts:726
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 

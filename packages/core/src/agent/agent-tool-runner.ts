@@ -8,6 +8,7 @@ import {
   type AgentToolRuntime,
 } from "./client.ts";
 import { accountHandlers } from "./tools/account.ts";
+import { attachmentHandlers } from "./tools/attachments.ts";
 import { browseHandlers } from "./tools/browse.ts";
 import { bulkHandlers } from "./tools/bulk.ts";
 import { catalogHandlers } from "./tools/catalog.ts";
@@ -121,6 +122,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
     ...bulkHandlers(client),
     ...importHandlers(client),
     ...imageHandlers(client),
+    ...attachmentHandlers(client),
     ...jobHandlers(client),
     ...profileHandlers(client),
     ...maintenanceHandlers(client),

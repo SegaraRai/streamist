@@ -1,12 +1,13 @@
 import { randomUUIDv7 } from "node:crypto";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { LIMITS } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Api } from "../auth/session.ts";
-import { planSources, runLocalRemoteJob, transcodeLocally } from "./upload.ts";
+import { planSources, runLocalRemoteJob, transcodeLocally, uploadFile } from "./upload.ts";
 
 async function folder(files: Record<string, string>) {
   const directory = await mkdtemp(join(tmpdir(), "streamist-upload-"));
@@ -36,6 +37,7 @@ describe("planning import sources", () => {
         [join(directory, "disc.cue"), "cueSheet", undefined],
         [join(directory, "disc.flac"), "audio", 0],
         [join(directory, "cover.jpg"), "image", undefined],
+        [join(directory, "notes.txt"), "supplemental", undefined],
       ],
     );
   });
@@ -48,7 +50,12 @@ describe("planning import sources", () => {
       "disc.log": "log",
     });
     const [source] = await planSources(directory);
-    expect(source!.files.map((file) => file.kind)).toEqual(["cueSheet", "audio", "image"]);
+    expect(source!.files.map((file) => file.kind)).toEqual([
+      "cueSheet",
+      "audio",
+      "image",
+      "supplemental",
+    ]);
     expect(source!.files[1]?.path).toBe(join(directory, "disc.TAK"));
   });
 
@@ -59,6 +66,7 @@ describe("planning import sources", () => {
       "b.cue": cue("b.wav", "B"),
       "b.flac": "audio",
       "cover.jpg": "image",
+      "a.log": "log",
     });
     const sources = await planSources(directory);
     expect(sources.map(({ label, files }) => [label, files.length])).toEqual([
@@ -92,11 +100,28 @@ describe("planning import sources", () => {
       [join(directory, "1.flac"), "audio"],
       [join(directory, "2.flac"), "audio"],
       [join(directory, "1.LRC"), "supplemental"],
+      [join(directory, "1.txt"), "supplemental"],
     ]);
     expect(await planned(join(directory, "2.flac"))).toEqual([
       [join(directory, "2.flac"), "audio"],
     ]);
     expect(await planned(join(directory, "1.flac"))).toHaveLength(2);
+  });
+
+  it("leaves out empty notes and unknown files, and stops at one the album cannot keep", async () => {
+    const directory = await folder({
+      "1.flac": "a",
+      "empty.log": "",
+      "checksums.sfv": "x",
+      "Booklet.PDF": "pdf",
+    });
+    const [source] = await planSources(directory);
+    expect(source!.files.map(({ path }) => path)).toEqual([
+      join(directory, "1.flac"),
+      join(directory, "Booklet.PDF"),
+    ]);
+    await truncate(join(directory, "Booklet.PDF"), LIMITS.attachmentBytes + 1);
+    await expect(planSources(directory)).rejects.toThrow("Booklet.PDF is larger than 200 MiB");
   });
 
   it("needs --cue-encoding when the CUE sheet's encoding is unclear", async () => {
@@ -111,6 +136,53 @@ describe("planning import sources", () => {
     const [source] = await planSources(directory, { cueEncoding: "shift_jis" });
     expect(source!.label).toBe("漢字");
     expect(source!.files[0]).toMatchObject({ kind: "cueSheet", textEncoding: "shift_jis" });
+  });
+});
+
+it("uploads an attachment to its album without a commit", async () => {
+  const directory = await folder({ "rip.log": "log" });
+  const [albumId, sourceId, sourceFileId, attachmentId] = Array.from({ length: 4 }, () =>
+    randomUUIDv7(),
+  ) as [string, string, string, string];
+  const calls: Array<[string, unknown]> = [];
+  const sent: string[] = [];
+  const api: Api = {
+    asProfile() {
+      return this;
+    },
+    async json(path, init) {
+      calls.push([path, init?.body]);
+      return {
+        ok: true,
+        data: path.endsWith("/complete")
+          ? { outcome: "attached", attachmentId }
+          : {
+              mode: "single",
+              sourceId,
+              sourceFileId,
+              uploadUrl: "https://r2.example/u",
+              expiresAt: "2026-01-01T00:00:00.000Z",
+            },
+      };
+    },
+    async put(_url, body) {
+      sent.push(Buffer.from(body).toString("utf8"));
+      return { etag: "" };
+    },
+  };
+  const { completed } = await uploadFile(api, join(directory, "rip.log"), {
+    attachmentAlbumId: albumId,
+  });
+  expect(completed).toEqual({ outcome: "attached", attachmentId });
+  expect(sent).toEqual(["log"]);
+  expect(calls.map(([path]) => path)).toEqual([
+    "/api/uploads",
+    `/api/uploads/${sourceId}/${sourceFileId}/complete`,
+  ]);
+  expect(calls[0]![1]).toMatchObject({
+    filename: "rip.log",
+    byteSize: 3,
+    attachmentAlbumId: albumId,
   });
 });
 

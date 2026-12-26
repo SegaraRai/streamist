@@ -60,7 +60,8 @@ uploading:
 
 - Each CUE sheet becomes one import, with the audio it names, even if the file extension differs.
 - Audio without a CUE sheet becomes one import.
-- Images in a directory that holds a single import become its artwork.
+- Images in a directory that holds a single import become its artwork, and `.log`, `.txt`, `.nfo`,
+  `.md` and `.pdf` files of up to 200 MiB the attachments of its album.
 - An `.lrc` file beside audio without a CUE sheet becomes the lyrics of the track with its name, such
   as `01 Intro.lrc` for `01 Intro.flac`, and goes before lyrics in the tags.
 
@@ -95,9 +96,9 @@ streamist download ALBUM_ID -o "D:\Downloads"
 streamist download TRACK_ID PLAYLIST_ID --quality encoded
 ```
 
-`download` takes the IDs of tracks, albums, artists, playlists, images and attachments. It saves your original
-files, or the converted ones with `--quality encoded`, into `Artist/Album/` folders. Tracks cut from
-one file with a CUE sheet share that one original.
+`download` takes the IDs of tracks, albums, artists, playlists, images and attachments. It saves your
+original files, or the converted ones with `--quality encoded`, into `Artist/Album/` folders. Tracks
+cut from one file with a CUE sheet share that one original.
 
 Files that are already there with the same size are skipped unless you pass `--force`. `--artwork`
 adds the artwork, `--attachments` adds the files kept with each album, such as rip logs and
@@ -119,6 +120,8 @@ streamist playlist create "Road trip" TRACK_ID TRACK_ID
 streamist tag create "Live"
 streamist image upload album ALBUM_ID cover.jpg
 streamist image role album ALBUM_ID artwork IMAGE_ID
+streamist attachment add ALBUM_ID rip.log Booklet.pdf
+streamist attachment list ALBUM_ID
 streamist profile create Kids --default hidden
 streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TAG_ID
 ```

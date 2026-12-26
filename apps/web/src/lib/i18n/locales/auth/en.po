@@ -29,7 +29,7 @@ msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:208
+#: src/lib/agents/AgentConfirmDialog.svelte:216
 msgid "An agent on this page wants to do the following."
 msgstr "An agent on this page wants to do the following."
 
@@ -37,7 +37,11 @@ msgstr "An agent on this page wants to do the following."
 msgid "Artist"
 msgstr "Artist"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:292
+#: src/lib/agents/AgentConfirmDialog.svelte:101
+msgid "Attachment"
+msgstr "Attachment"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:300
 msgid "Browser"
 msgstr "Browser"
 
@@ -90,7 +94,7 @@ msgstr "Connect an app"
 msgid "Connect app"
 msgstr "Connect app"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:280
+#: src/lib/agents/AgentConfirmDialog.svelte:288
 msgid "Connected app"
 msgstr "Connected app"
 
@@ -138,7 +142,7 @@ msgstr "Could not connect the app. Try again."
 msgid "Create and revoke invitation links."
 msgstr "Create and revoke invitation links."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:188
+#: src/lib/agents/AgentConfirmDialog.svelte:196
 msgid "Create link"
 msgstr "Create link"
 
@@ -146,21 +150,22 @@ msgstr "Create link"
 msgid "Create your library"
 msgstr "Create your library"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:177
-#: src/lib/agents/AgentConfirmDialog.svelte:179
-#: src/lib/agents/AgentConfirmDialog.svelte:180
-#: src/lib/agents/AgentConfirmDialog.svelte:181
-#: src/lib/agents/AgentConfirmDialog.svelte:182
-#: src/lib/agents/AgentConfirmDialog.svelte:183
 #: src/lib/agents/AgentConfirmDialog.svelte:184
+#: src/lib/agents/AgentConfirmDialog.svelte:186
+#: src/lib/agents/AgentConfirmDialog.svelte:187
+#: src/lib/agents/AgentConfirmDialog.svelte:188
+#: src/lib/agents/AgentConfirmDialog.svelte:189
+#: src/lib/agents/AgentConfirmDialog.svelte:190
+#: src/lib/agents/AgentConfirmDialog.svelte:191
+#: src/lib/agents/AgentConfirmDialog.svelte:192
 msgid "Delete"
 msgstr "Delete"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:244
+#: src/lib/agents/AgentConfirmDialog.svelte:252
 msgid "Deleted album"
 msgstr "Deleted album"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:213
+#: src/lib/agents/AgentConfirmDialog.svelte:221
 msgid "Deleted artist"
 msgstr "Deleted artist"
 
@@ -168,7 +173,7 @@ msgstr "Deleted artist"
 msgid "Details for a report"
 msgstr "Details for a report"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:186
+#: src/lib/agents/AgentConfirmDialog.svelte:194
 msgid "Disconnect"
 msgstr "Disconnect"
 
@@ -217,7 +222,7 @@ msgstr "Import music and images into your library."
 msgid "Install it"
 msgstr "Install it"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:316
+#: src/lib/agents/AgentConfirmDialog.svelte:324
 msgid "Invitation"
 msgstr "Invitation"
 
@@ -233,7 +238,7 @@ msgstr "Invite members"
 msgid "Its files are deleted, and it leaves every playlist."
 msgstr "Its files are deleted, and it leaves every playlist."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:105
+#: src/lib/agents/AgentConfirmDialog.svelte:111
 msgid "Its rules are deleted. The library is not changed."
 msgstr "Its rules are deleted. The library is not changed."
 
@@ -249,59 +254,63 @@ msgstr "Its tracks, images and files are deleted too."
 msgid "Join this Streamist"
 msgstr "Join this Streamist"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:171
+#: src/lib/agents/AgentConfirmDialog.svelte:178
 msgid "Let the agent create an invitation?"
 msgstr "Let the agent create an invitation?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:165
+#: src/lib/agents/AgentConfirmDialog.svelte:171
 msgid "Let the agent delete a playlist?"
 msgstr "Let the agent delete a playlist?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:167
+#: src/lib/agents/AgentConfirmDialog.svelte:174
 msgid "Let the agent delete a profile?"
 msgstr "Let the agent delete a profile?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:160
+#: src/lib/agents/AgentConfirmDialog.svelte:166
 msgid "Let the agent delete a tag?"
 msgstr "Let the agent delete a tag?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:164
+#: src/lib/agents/AgentConfirmDialog.svelte:170
 msgid "Let the agent delete a track?"
 msgstr "Let the agent delete a track?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:162
+#: src/lib/agents/AgentConfirmDialog.svelte:168
 msgid "Let the agent delete an album?"
 msgstr "Let the agent delete an album?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:163
+#: src/lib/agents/AgentConfirmDialog.svelte:169
 msgid "Let the agent delete an artist?"
 msgstr "Let the agent delete an artist?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:166
+#: src/lib/agents/AgentConfirmDialog.svelte:173
+msgid "Let the agent delete an attachment?"
+msgstr "Let the agent delete an attachment?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:172
 msgid "Let the agent delete an image?"
 msgstr "Let the agent delete an image?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:169
+#: src/lib/agents/AgentConfirmDialog.svelte:176
 msgid "Let the agent disconnect an app?"
 msgstr "Let the agent disconnect an app?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:161
+#: src/lib/agents/AgentConfirmDialog.svelte:167
 msgid "Let the agent merge albums?"
 msgstr "Let the agent merge albums?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:159
+#: src/lib/agents/AgentConfirmDialog.svelte:165
 msgid "Let the agent merge artists?"
 msgstr "Let the agent merge artists?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:168
+#: src/lib/agents/AgentConfirmDialog.svelte:175
 msgid "Let the agent repair the library?"
 msgstr "Let the agent repair the library?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:172
+#: src/lib/agents/AgentConfirmDialog.svelte:179
 msgid "Let the agent revoke an invitation?"
 msgstr "Let the agent revoke an invitation?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:170
+#: src/lib/agents/AgentConfirmDialog.svelte:177
 msgid "Let the agent sign out a browser?"
 msgstr "Let the agent sign out a browser?"
 
@@ -333,8 +342,8 @@ msgstr "MCP server"
 msgid "Members"
 msgstr "Members"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:176
-#: src/lib/agents/AgentConfirmDialog.svelte:178
+#: src/lib/agents/AgentConfirmDialog.svelte:183
+#: src/lib/agents/AgentConfirmDialog.svelte:185
 msgid "Merge"
 msgstr "Merge"
 
@@ -346,7 +355,7 @@ msgstr "Name"
 msgid "Never give this code to anyone. It lets them into your account."
 msgstr "Never give this code to anyone. It lets them into your account."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:300
+#: src/lib/agents/AgentConfirmDialog.svelte:308
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 
@@ -375,7 +384,7 @@ msgstr "Playlist"
 msgid "Please wait…"
 msgstr "Please wait…"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:101
+#: src/lib/agents/AgentConfirmDialog.svelte:107
 msgid "Profile"
 msgstr "Profile"
 
@@ -391,15 +400,15 @@ msgstr "Read"
 msgid "Read your library"
 msgstr "Read your library"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:221
+#: src/lib/agents/AgentConfirmDialog.svelte:229
 msgid "Receives its credits, aliases and images"
 msgstr "Receives its credits, aliases and images"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:252
+#: src/lib/agents/AgentConfirmDialog.svelte:260
 msgid "Receives its tracks and images"
 msgstr "Receives its tracks and images"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:260
+#: src/lib/agents/AgentConfirmDialog.svelte:268
 msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
 msgstr "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
 
@@ -415,7 +424,7 @@ msgstr "Register passkey"
 msgid "Registration failed"
 msgstr "Registration failed"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:185
+#: src/lib/agents/AgentConfirmDialog.svelte:193
 msgid "Repair"
 msgstr "Repair"
 
@@ -439,7 +448,7 @@ msgstr "Return to the app"
 msgid "Returns to"
 msgstr "Returns to"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:189
+#: src/lib/agents/AgentConfirmDialog.svelte:197
 msgid "Revoke"
 msgstr "Revoke"
 
@@ -468,7 +477,7 @@ msgstr "See which devices are playing and control what they play."
 msgid "See your playback history"
 msgstr "See your playback history"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:187
+#: src/lib/agents/AgentConfirmDialog.svelte:195
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -492,7 +501,7 @@ msgstr "Start again from your terminal."
 msgid "Streamist could not get the app's details. Start again from the app in a moment."
 msgstr "Streamist could not get the app's details. Start again from the app in a moment."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:268
+#: src/lib/agents/AgentConfirmDialog.svelte:276
 msgid "Tag"
 msgstr "Tag"
 
@@ -504,7 +513,7 @@ msgstr "That username is already taken."
 msgid "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
 msgstr "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:276
+#: src/lib/agents/AgentConfirmDialog.svelte:284
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "The app can no longer use your account. You can connect it again later."
 
@@ -516,11 +525,11 @@ msgstr "The app could not be connected"
 msgid "The app is connected"
 msgstr "The app is connected"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:312
+#: src/lib/agents/AgentConfirmDialog.svelte:320
 msgid "The link stops working, and no one can join with it."
 msgstr "The link stops working, and no one can join with it."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:264
+#: src/lib/agents/AgentConfirmDialog.svelte:272
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "The tag will be removed from every album and track. Profile rules for it stop applying."
 
@@ -536,8 +545,8 @@ msgstr "There is no code to copy"
 msgid "There were too many attempts. Wait a minute, then start again from the app."
 msgstr "There were too many attempts. Wait a minute, then start again from the app."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:151
-#: src/lib/agents/AgentConfirmDialog.svelte:307
+#: src/lib/agents/AgentConfirmDialog.svelte:157
+#: src/lib/agents/AgentConfirmDialog.svelte:315
 msgid "They choose a username"
 msgstr "They choose a username"
 
@@ -558,7 +567,7 @@ msgstr "This app needs to do the following. You can disconnect it in Settings at
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "This app runs on your computer. Connect it if you just started it."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:136
+#: src/lib/agents/AgentConfirmDialog.svelte:142
 msgid "This device"
 msgstr "This device"
 
@@ -578,7 +587,7 @@ msgstr "Track"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:139
+#: src/lib/agents/AgentConfirmDialog.svelte:145
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
@@ -590,7 +599,7 @@ msgstr "Upload"
 msgid "Upload files"
 msgstr "Upload files"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:304
+#: src/lib/agents/AgentConfirmDialog.svelte:312
 #: src/routes/(public)/(web)/register/+page.svelte:111
 msgid "Username"
 msgstr "Username"
@@ -632,7 +641,7 @@ msgstr "You can close this page. To connect after all, start again from the app.
 msgid "You did not connect the app"
 msgstr "You did not connect the app"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:288
+#: src/lib/agents/AgentConfirmDialog.svelte:296
 msgid "You will need to sign in again on this browser with a passkey."
 msgstr "You will need to sign in again on this browser with a passkey."
 

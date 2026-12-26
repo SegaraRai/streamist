@@ -96,6 +96,12 @@
           name: field("imageId"),
           note: null,
         };
+      case "delete_attachment":
+        return {
+          eyebrow: $t`Attachment`,
+          name: app.library.attachment(field("attachmentId"))?.name ?? field("attachmentId"),
+          note: null,
+        };
       case "delete_profile":
         return {
           eyebrow: $t`Profile`,
@@ -164,6 +170,7 @@
     delete_track: $t`Let the agent delete a track?`,
     delete_playlist: $t`Let the agent delete a playlist?`,
     delete_image: $t`Let the agent delete an image?`,
+    delete_attachment: $t`Let the agent delete an attachment?`,
     delete_profile: $t`Let the agent delete a profile?`,
     repair_library: $t`Let the agent repair the library?`,
     disconnect_app: $t`Let the agent disconnect an app?`,
@@ -181,6 +188,7 @@
     delete_track: $t`Delete`,
     delete_playlist: $t`Delete`,
     delete_image: $t`Delete`,
+    delete_attachment: $t`Delete`,
     delete_profile: $t`Delete`,
     repair_library: $t`Repair`,
     disconnect_app: $t`Disconnect`,

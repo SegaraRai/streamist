@@ -1,5 +1,6 @@
 import type { AgentTool, ToolInput } from "./tool.ts";
 import { accountTools } from "./tools/account.ts";
+import { attachmentTools } from "./tools/attachments.ts";
 import { browseTools } from "./tools/browse.ts";
 import { bulkTools } from "./tools/bulk.ts";
 import { catalogTools } from "./tools/catalog.ts";
@@ -26,6 +27,7 @@ export const AGENT_TOOLS = {
   ...bulkTools,
   ...importTools,
   ...imageTools,
+  ...attachmentTools,
   ...jobTools,
   ...profileTools,
   ...maintenanceTools,
