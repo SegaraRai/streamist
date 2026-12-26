@@ -1,5 +1,19 @@
 # @streamist/cli
 
+## 0.8.0
+
+### Minor Changes
+
+- After signing in, the browser shows a page of your instance that says whether the CLI is connected.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.8.0
+  - @streamist/cli-linux-arm64@0.8.0
+  - @streamist/cli-linux-x64@0.8.0
+  - @streamist/cli-win32-x64@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

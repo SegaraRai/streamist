@@ -1,5 +1,33 @@
 # @streamist/native
 
+## 0.8.0
+
+### Minor Changes
+
+- After signing in to the Windows app, the browser shows a page that says whether it is connected. It no longer says so when you declined or something failed.
+
+- The playback quality setting no longer has Auto, which always played the same 96 kbps stream as Data saver. The choices are now Standard (96 kbps), the default, and High (192 kbps); devices set to Auto use Standard.
+
+- The player bar has a button that opens the full player on its lyrics, and the L key does the same. While the full player is open, L shows or hides the lyrics.
+
+### Patch Changes
+
+- A menu that a long press opens on a touch screen always slides in from the bottom.
+
+- On phones, the main button of a page, such as Play all, is the first from the left, in line with what is below it.
+
+- The setting for keyboard shortcuts is as wide as the ones above it.
+
+- Long track lists scroll more smoothly.
+
+- On Android, links to websites, such as GitHub and your own instance, open in the browser.
+
+- On Windows, pages no longer stop and jump while they are scrolled with a fast mouse wheel.
+
+- On phones, Now Playing no longer jumps while the cover is swiped sideways, closes with a pull down from anywhere on its first page again, and keeps the menus opened from it.
+
+- Searching a large library shows its results much sooner, from the first letter on.
+
 ## 0.7.0
 
 ### Minor Changes
