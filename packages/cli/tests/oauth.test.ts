@@ -29,7 +29,7 @@ it("checks callback state, uses PKCE and serializes concurrent refreshes", async
   expect((await fetch(callback)).status).toBe(400);
   expect(grants).toHaveLength(0);
   callback.searchParams.set("state", link.searchParams.get("state")!);
-  expect((await fetch(callback)).status).toBe(200);
+  expect((await fetch(callback, { redirect: "manual" })).status).toBe(303);
   expect(createHash("sha256").update(grants[0]!.get("code_verifier")!).digest("base64url")).toBe(
     link.searchParams.get("code_challenge"),
   );
@@ -67,17 +67,14 @@ it("offers the sign-in link until the browser returns", async () => {
 
 it("exchanges a pasted code for the server's own page", async () => {
   const code = "c".repeat(43);
-  const requests: { url: URL; init: RequestInit | undefined }[] = [];
-  const session = browserSession(new URL("https://streamist.example"), async (input, init) => {
-    const url = new URL(new Request(input).url);
-    requests.push({ url, init });
-    return url.pathname === "/oauth/authorize"
-      ? new Response(null, { status: 302, headers: { location: "/login" } })
-      : Response.json({
-          access_token: "a".repeat(43),
-          refresh_token: "r".repeat(64),
-          expires_in: 600,
-        });
+  const grants: URLSearchParams[] = [];
+  const session = browserSession(new URL("https://streamist.example"), async (_input, init) => {
+    grants.push(init?.body as URLSearchParams);
+    return Response.json({
+      access_token: "a".repeat(43),
+      refresh_token: "r".repeat(64),
+      expires_in: 600,
+    });
   });
   let shown: URL | undefined;
   await session.authorizeWithCode(async (url) => {
@@ -85,11 +82,9 @@ it("exchanges a pasted code for the server's own page", async () => {
     return code;
   });
   expect(await session.access()).toBe("a".repeat(43));
-  expect(requests[0]!.url.href).toBe(shown!.href);
-  expect(requests[0]!.init?.redirect).toBe("manual");
   const redirect = "https://streamist.example/oauth/code";
   expect(shown!.searchParams.get("redirect_uri")).toBe(redirect);
-  const grant = requests[1]!.init?.body as URLSearchParams;
+  const grant = grants[0]!;
   expect(grant.get("redirect_uri")).toBe(redirect);
   expect(grant.get("code")).toBe(code);
   expect(createHash("sha256").update(grant.get("code_verifier")!).digest("base64url")).toBe(
@@ -97,39 +92,19 @@ it("exchanges a pasted code for the server's own page", async () => {
   );
 });
 
-it.each([
-  [400, "Update it"],
-  [503, "HTTP 503"],
-])("asks for no code when the server answers %i", async (status, message) => {
-  const session = browserSession(
-    new URL("https://streamist.example"),
-    async () => new Response(null, { status }),
-  );
-  let asked = false;
-  await expect(
-    session.authorizeWithCode(async () => {
-      asked = true;
-      return "";
-    }),
-  ).rejects.toThrow(message);
-  expect(asked).toBe(false);
-});
-
 it("sends the browser to the server's page for how the sign-in ended", async () => {
-  /** Signs in against a server with or without the page, and returns what the browser gets. */
-  const end = async (answer: Record<string, string>, { page = true, token = 200 } = {}) => {
-    const session = browserSession(new URL("https://streamist.example"), async (input) => {
-      const { pathname } = new URL(new Request(input).url);
-      if (pathname === "/oauth/done") {
-        return new Response(null, { status: page ? 200 : 404 });
-      }
+  /** Signs in and returns where the browser goes. */
+  const end = async (answer: Record<string, string>, token = 200) => {
+    const session = browserSession(new URL("https://streamist.example"), async () => {
       return token === 200
         ? Response.json({
             access_token: "a".repeat(43),
             refresh_token: "r".repeat(64),
             expires_in: 600,
           })
-        : new Response(null, { status: token });
+        : new Response(null, {
+            status: token,
+          });
     });
     const link = new URL((await session.login()).authorizationUrl!);
     const callback = new URL(link.searchParams.get("redirect_uri")!);
@@ -137,15 +112,14 @@ it("sends the browser to the server's page for how the sign-in ended", async () 
       ...answer,
       state: link.searchParams.get("state")!,
     }).toString();
-    const response = await fetch(callback, { redirect: "manual" });
-    return response.headers.get("location") ?? response.status;
+    const response = await fetch(callback, {
+      redirect: "manual",
+    });
+    return response.headers.get("location");
   };
   const done = "https://streamist.example/oauth/done?result=";
   expect(await end({ code: "example" })).toBe(`${done}connected`);
-  expect(await end({ code: "example" }, { token: 400 })).toBe(`${done}failed`);
+  expect(await end({ code: "example" }, 400)).toBe(`${done}failed`);
   expect(await end({ error: "access_denied" })).toBe(`${done}declined`);
   expect(await end({ error: "invalid_scope" })).toBe(`${done}failed`);
-  // An older server lacks the page.
-  expect(await end({ code: "example" }, { page: false })).toBe(200);
-  expect(await end({ error: "access_denied" }, { page: false })).toBe(403);
 });

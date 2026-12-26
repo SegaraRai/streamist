@@ -537,14 +537,12 @@ function hostOf(value: string | undefined): string | undefined {
 }
 
 /**
- * Refuses an authorization request whose client cannot be trusted with the person: they stay here.
- * A browser goes to a page that says why, and a program, such as the CLI trying what the server
- * can do, gets the error itself.
+ * Refuses an authorization request whose client cannot be trusted with the person: they stay here,
+ * on a page that says why.
  */
 function refuseAuthorization(
   context: Context<OAuthEnv>,
   reason: Pick<AuthorizationFailure, "problem" | "status">,
-  refusal: Response,
 ): Response {
   const { client_id: clientId, redirect_uri: redirectUri } = context.req.query();
   const failure: AuthorizationFailure = {
@@ -562,9 +560,6 @@ function refuseAuthorization(
       redirect: failure.redirect,
     }),
   );
-  if (!context.req.header("accept")?.includes("text/html")) {
-    return refusal;
-  }
   return new Response(null, {
     status: 302,
     headers: {
@@ -576,7 +571,7 @@ function refuseAuthorization(
 
 const limitAuthorization = defineMiddleware<OAuthEnv>(async (context, next) => {
   const refusal = await limitOAuth(context, next);
-  return refusal ? refuseAuthorization(context, { problem: "rate_limited" }, refusal) : undefined;
+  return refusal ? refuseAuthorization(context, { problem: "rate_limited" }) : undefined;
 });
 
 oauth.get("/authorize", limitAuthorization, async (context) => {
@@ -584,11 +579,7 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
   const native = clientById(query.client_id ?? null);
   const isMetadata = !native && isMetadataClientId(query.client_id, context.env.APP_ORIGIN);
   if (!native && !isMetadata) {
-    return refuseAuthorization(
-      context,
-      { problem: "unknown_client" },
-      oauthError("invalid_request", "Unknown client or redirect URI"),
-    );
+    return refuseAuthorization(context, { problem: "unknown_client" });
   }
   const user = await sessionUser(context.req.raw, context.env);
   if (!user && isMetadata) {
@@ -604,18 +595,12 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
     ? { ok: true as const, client: native }
     : await resolveClient(context.env, query.client_id);
   if (!resolved.ok) {
-    return refuseAuthorization(context, resolved, oauthError("invalid_client", resolved.error));
+    return refuseAuthorization(context, resolved);
   }
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
   if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
-    return refuseAuthorization(
-      context,
-      {
-        problem: "redirect_uri",
-      },
-      oauthError("invalid_request", "Unknown client or redirect URI"),
-    );
+    return refuseAuthorization(context, { problem: "redirect_uri" });
   }
   if (
     query.response_type !== "code" ||

@@ -104,8 +104,8 @@ export const SIGN_IN_RESULTS = ["connected", "declined", "failed"] as const;
 export type SignInResult = (typeof SIGN_IN_RESULTS)[number];
 
 /**
- * The page an app sends the browser to once it has its tokens, or knows that it gets none. Servers
- * before 0.8 lack it, so an app asks for it first. The Windows app writes the same path in Rust.
+ * The page an app sends the browser to once it has its tokens, or knows that it gets none. The
+ * Windows app writes the same path in Rust.
  */
 export function signInResultPath(result: SignInResult): string {
   return `/oauth/done?result=${result}`;

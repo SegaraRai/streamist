@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { createServer, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import { hostname } from "node:os";
 
 import { TOKEN_SCOPES, signInResultPath, type SignInResult } from "@streamist/core";
@@ -77,40 +77,6 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
 
   const isPending = () => pending !== undefined;
 
-  /** The server's page that says how the sign-in ended; none on a server that lacks it. */
-  async function resultPage(result: SignInResult): Promise<string | undefined> {
-    const page = new URL(signInResultPath(result), origin);
-    try {
-      const response = await transport(page, {
-        method: "HEAD",
-        redirect: "manual",
-        signal: AbortSignal.timeout(5_000),
-      });
-      await response.body?.cancel();
-      return response.status === 200 ? page.href : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  async function showResult(response: ServerResponse, result: SignInResult) {
-    const page = await resultPage(result);
-    if (page) {
-      response
-        .writeHead(303, {
-          location: page,
-        })
-        .end();
-      return;
-    }
-    const [status, text] = {
-      connected: [200, "Connected to Streamist CLI. You can close this tab."] as const,
-      declined: [403, "Authorization declined"] as const,
-      failed: [502, "Authorization failed. Try again."] as const,
-    }[result];
-    response.writeHead(status).end(text);
-  }
-
   function authorizationLink(redirect: string, state: string, verifier: string) {
     const link = new URL("/oauth/authorize", origin);
     link.search = new URLSearchParams({
@@ -151,13 +117,16 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       response.setHeader("cache-control", "no-store");
       response.setHeader("referrer-policy", "no-referrer");
       const code = callback.searchParams.get("code");
-      // The browser is answered first: the process may end once nothing is pending.
-      const finish = (result: SignInResult) =>
-        showResult(response, result).finally(() => {
-          pending = undefined;
-        });
+      const finish = (result: SignInResult) => {
+        response
+          .writeHead(303, {
+            location: new URL(signInResultPath(result), origin).href,
+          })
+          .end();
+        pending = undefined;
+      };
       if (!code) {
-        void finish(callback.searchParams.get("error") === "access_denied" ? "declined" : "failed");
+        finish(callback.searchParams.get("error") === "access_denied" ? "declined" : "failed");
         return;
       }
       void exchange({
@@ -168,9 +137,11 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       }).then(
         (tokens) => {
           pair = tokens;
-          return finish("connected");
+          finish("connected");
         },
-        () => finish("failed"),
+        () => {
+          finish("failed");
+        },
       );
     });
     listener.listen(0, "127.0.0.1");
@@ -243,20 +214,6 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       const redirect = new URL("/oauth/code", origin).href;
       const verifier = randomBytes(32).toString("base64url");
       const url = authorizationLink(redirect, randomBytes(32).toString("base64url"), verifier);
-      // Signed out, a server that has the page asks to sign in, and one that lacks it refuses.
-      const response = await transport(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(20_000),
-      });
-      await response.body?.cancel();
-      if (response.status === 400) {
-        throw new Error(
-          "This server cannot show a code to paste yet. Update it, or sign in on a computer with a browser.",
-        );
-      }
-      if (response.status !== 302) {
-        throw new Error(`Could not start signing in: HTTP ${String(response.status)}`);
-      }
       pair = await exchange({
         grant_type: "authorization_code",
         code: await ask(url),

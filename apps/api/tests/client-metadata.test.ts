@@ -190,22 +190,21 @@ describe("authorizing metadata clients", () => {
       expect(accepted.headers.get("location")).toContain("/oauth/consent?");
 
       const refused = await authorize(env, "https://attacker.example/callback", cookie);
-      expect(refused.status).toBe(400);
-      expect(await refused.json()).toMatchObject({ error: "invalid_request" });
+      expect(refused.headers.get("location")).toContain("/oauth/error?problem=redirect_uri");
     } finally {
       db.close();
     }
   });
 
-  it("shows the error itself when the document cannot be used", async () => {
+  it("says why when the document cannot be used", async () => {
     const { db, env } = accounts();
     try {
       const cookie = await signedInCookie(db);
       vi.stubGlobal("fetch", serve([() => new Response(null, { status: 404 })]));
       const response = await authorize(env, "http://127.0.0.1:49152/callback", cookie);
-      expect(response.status).toBe(400);
-      expect(response.headers.get("location")).toBeNull();
-      expect(await response.json()).toMatchObject({ error: "invalid_client" });
+      expect(response.headers.get("location")).toContain(
+        "/oauth/error?problem=metadata_status&status=404&client=agent.example",
+      );
     } finally {
       db.close();
     }

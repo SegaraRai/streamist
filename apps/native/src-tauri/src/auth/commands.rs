@@ -63,9 +63,7 @@ pub async fn native_auth_login(
             Ok(false) => Err(AuthError::Cancelled),
             Err(error) => Err(error),
         };
-        // Beside the app, which goes on at once.
-        let ended = SignInResult::of(&callback, &result);
-        tauri::async_runtime::spawn(async move { flow.answer_loopback(browser, ended).await });
+        flow.answer_loopback(browser, SignInResult::of(&callback, &result));
         result
     }
 

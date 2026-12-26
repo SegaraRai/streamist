@@ -104,10 +104,10 @@ describe("native OAuth client policy", () => {
 });
 
 describe("refusing an authorization request", () => {
-  const ask = (query: Record<string, string>, env: Partial<Env> = {}, accept = "text/html,*/*") =>
+  const ask = (query: Record<string, string>, env: Partial<Env> = {}) =>
     oauth.request(
       `/authorize?${new URLSearchParams(query).toString()}`,
-      { headers: { accept } },
+      {},
       {
         APP_ORIGIN: "https://streamist.example",
         ...env,
@@ -136,15 +136,6 @@ describe("refusing an authorization request", () => {
     const RATE_LIMIT_PUBLIC = { limit: async () => ({ success: false }) } as never;
     const limited = await ask({ client_id: "streamist-cli" }, { RATE_LIMIT_PUBLIC });
     expect(limited.headers.get("location")).toContain("/oauth/error?problem=rate_limited");
-    expect((await ask({ client_id: "streamist-cli" }, { RATE_LIMIT_PUBLIC }, "*/*")).status).toBe(
-      429,
-    );
-  });
-
-  it("answers a program with the error", async () => {
-    const response = await ask({ client_id: "who" }, {}, "*/*");
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: "invalid_request" });
   });
 });
 

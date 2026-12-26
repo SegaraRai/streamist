@@ -50,24 +50,24 @@ then gives the client what its own MCP client may get. The consent page shows th
 beside the claimed name, and says so when the client runs on the computer (loopback redirects only).
 The apps and the CLI name the device they run on in `device_name`, which the consent page suggests
 as the name of the grant. A request whose client or redirect URI cannot be trusted is not sent back:
-a browser goes to `/oauth/error`, which takes only fixed codes, host names and the correlation ID
-from its address, and programs get the JSON error. The CLI and the Windows app end the browser's
-part on `/oauth/done` once they have their tokens. There is no dynamic client registration. Codes and tokens are stored as
-hashes, refresh tokens rotate on every use, and reuse revokes the grant. Refresh tokens never enter
-a WebView: the OS credential store owns them, and access tokens stay in native memory.
+the person stays on `/oauth/error`, which takes only fixed codes, host names and the correlation ID
+from its address. The CLI and the Windows app end the browser's part on `/oauth/done` once they have
+their tokens. There is no dynamic client registration. Codes and tokens are stored as hashes, refresh
+tokens rotate on every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS
+credential store owns them, and access tokens stay in native memory.
 
 Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
 `SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the
 instance owner holds it (`members:read`, `members:write`), whether a token may carry it (all but
 `passkeys:write`, `grants:write`, `library:purge` and `history:purge`), and which scopes it brings
 along. A browser session holds every scope its account holds; a token holds what the account holder
-granted within that. The apps require every scope a token may carry. The CLI and agents may hold them too: the
-consent page lists each scope the client asked for, less those the account does not hold, and the
-account holder picks which to grant; reads and playback start checked for agents, and library edits
-and uploads also for the CLI, while the playback history, the profile, sign-ins and members start
-unchecked. In a browser, Settings changes that choice later: the live tokens of the grant change
-with it, so it applies at once. An app whose grant lacks a scope that it has come to require gets it when
-it renews its tokens. A test fails when an authenticated route declares nothing.
+granted within that. The apps require every scope a token may carry. The CLI and agents may hold
+them too: the consent page lists each scope the client asked for, less those the account does not
+hold, and the account holder picks which to grant; reads and playback start checked for agents, and
+library edits and uploads also for the CLI, while the playback history, the profile, sign-ins and
+members start unchecked. In a browser, Settings changes that choice later: the live tokens of the
+grant change with it, so it applies at once. An app whose grant lacks a scope that it has come to
+require gets it when it renews its tokens. A test fails when an authenticated route declares nothing.
 
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted

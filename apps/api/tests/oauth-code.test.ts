@@ -83,11 +83,12 @@ const exchange = (code: string, redirectUri: string) =>
     env,
   );
 
-it("tells a signed-out CLI whether it may show a code to copy", async () => {
+it("shows a code to copy only on the page of the instance", async () => {
   const allowed = await authorize(codePage);
   expect(allowed.status).toBe(302);
   expect(allowed.headers.get("location")).toContain("/login?");
-  expect((await authorize("https://evil.example/oauth/code")).status).toBe(400);
+  const refused = await authorize("https://evil.example/oauth/code");
+  expect(refused.headers.get("location")).toContain("/oauth/error?problem=redirect_uri");
 });
 
 it("suggests the name of the device that asks, if it said one that can name a grant", async () => {
