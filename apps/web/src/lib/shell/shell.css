@@ -143,6 +143,8 @@
 }
 
 @utility app-header {
+  /* Every page has a glow behind it once scrolled: of its artwork, or of the accent color. */
+  @apply ambient-hover;
   isolation: isolate;
   padding-top: var(--safe-area-top);
 
@@ -186,10 +188,6 @@
     );
     background: var(--header-ground);
     backdrop-filter: blur(calc(var(--header-cover, 0) * 24px));
-  }
-
-  &[data-glow="artwork"] {
-    @apply ambient-hover;
   }
 
   /* The ground of `ambient-hero`, so that the two read as one surface while the hero passes. */
