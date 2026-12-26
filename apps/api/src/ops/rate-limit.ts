@@ -139,8 +139,11 @@ function logRefusal(request: Request, binding: RateLimitBinding): void {
 }
 
 /** Limits a route that needs no sign-in by the caller's address. */
-export function limitByAddress(binding: RateLimitBinding, group: string) {
-  return defineMiddleware<{ Bindings: Env }>(async (context, next) => {
+export function limitByAddress<E extends { Bindings: Env } = { Bindings: Env }>(
+  binding: RateLimitBinding,
+  group: string,
+) {
+  return defineMiddleware<E>(async (context, next) => {
     if (
       !(await withinRateLimit(context.env, binding, `${group}:${clientAddress(context.req.raw)}`))
     ) {

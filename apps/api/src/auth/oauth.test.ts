@@ -103,6 +103,51 @@ describe("native OAuth client policy", () => {
   });
 });
 
+describe("refusing an authorization request", () => {
+  const ask = (query: Record<string, string>, env: Partial<Env> = {}, accept = "text/html,*/*") =>
+    oauth.request(
+      `/authorize?${new URLSearchParams(query).toString()}`,
+      { headers: { accept } },
+      {
+        APP_ORIGIN: "https://streamist.example",
+        ...env,
+      },
+    );
+
+  it("sends a browser to a page that says why", async () => {
+    const unknown = await ask({
+      client_id: "<b>who</b>",
+      redirect_uri: "https://agent.example/cb",
+    });
+    expect(unknown.status).toBe(302);
+    expect(unknown.headers.get("location")).toBe(
+      "https://streamist.example/oauth/error?problem=unknown_client&redirect=agent.example",
+    );
+    const elsewhere = await ask({
+      client_id: "streamist-cli",
+      redirect_uri: "https://agent.example/cb",
+    });
+    expect(elsewhere.headers.get("location")).toBe(
+      "https://streamist.example/oauth/error?problem=redirect_uri&client=streamist-cli&redirect=agent.example",
+    );
+  });
+
+  it("does so when there were too many requests", async () => {
+    const RATE_LIMIT_PUBLIC = { limit: async () => ({ success: false }) } as never;
+    const limited = await ask({ client_id: "streamist-cli" }, { RATE_LIMIT_PUBLIC });
+    expect(limited.headers.get("location")).toContain("/oauth/error?problem=rate_limited");
+    expect((await ask({ client_id: "streamist-cli" }, { RATE_LIMIT_PUBLIC }, "*/*")).status).toBe(
+      429,
+    );
+  });
+
+  it("answers a program with the error", async () => {
+    const response = await ask({ client_id: "who" }, {}, "*/*");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_request" });
+  });
+});
+
 describe("MCP resource indicator", () => {
   const env = { APP_ORIGIN: "https://streamist.example" } as Env;
   const query = new URLSearchParams({
@@ -120,8 +165,11 @@ describe("MCP resource indicator", () => {
       "&resource=https://streamist.example/mcp&resource=https://other.example/mcp",
     ]) {
       const res = await oauth.request("/authorize?" + query.toString() + suffix, {}, env);
-      expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalid_target" });
+      expect(res.status).toBe(302);
+      const returned = new URL(res.headers.get("location")!);
+      expect(returned.host).toBe("127.0.0.1:5000");
+      expect(returned.searchParams.get("error")).toBe("invalid_target");
+      expect(returned.searchParams.get("state")).toBe("opaque");
     }
     const res = await oauth.request(
       "/authorize?" + query.toString() + "&resource=https://streamist.example/mcp",

@@ -179,7 +179,7 @@ describe("fetching documents", () => {
     expect(await outcome(() => new Response("not json"))).toMatchObject({ transient: false });
     expect(
       await outcome(() => new Response(JSON.stringify({ ...document, pad: "x".repeat(6_000) }))),
-    ).toMatchObject({ ok: false, error: "The document is larger than 5 KB" });
+    ).toMatchObject({ ok: false, problem: "metadata_too_large" });
     expect(
       await fetchClientMetadata(clientId, async () => {
         throw new TypeError("network");

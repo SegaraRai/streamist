@@ -4,14 +4,17 @@ import {
   GrantNameSchema,
   LIMITS,
   TOKEN_SCOPES,
+  authorizationFailurePath,
   heldScopes,
   isScope,
   isTokenScope,
   optionalLineInput,
+  type AuthorizationFailure,
   type TokenScope,
 } from "@streamist/core";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { createFactory } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { batch } from "reylo";
 import { z } from "zod";
 
@@ -35,16 +38,18 @@ import updateAccessTokenScope from "../accounts-db/auth/update-access-token-scop
 import updateRefreshTokenScope from "../accounts-db/auth/update-refresh-token-scope.sql";
 import type { Env } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
-import { structuredLog } from "../ops/observability.ts";
+import { structuredLog, type OperationContext } from "../ops/observability.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import {
+  clientFailure,
   isMetadataClientId,
   loopbackOnly,
   metadataClientHost,
   redirectAllowed,
   resolveClientMetadata,
   type ClientMetadata,
+  type MetadataFailure,
 } from "./client-metadata.ts";
 import { DPOP_ALGORITHMS, dpopProof } from "./dpop.ts";
 import { sessionUser } from "./principal.ts";
@@ -158,8 +163,11 @@ function remoteClient(client: OAuthClient): boolean {
 }
 
 type ClientResolution =
-  | { ok: true; client: OAuthClient }
-  | { ok: false; error: string; transient: boolean };
+  | {
+      ok: true;
+      client: OAuthClient;
+    }
+  | MetadataFailure;
 
 /** Finds one of Streamist's own clients, or fetches the document a metadata client ID names. */
 export async function resolveClient(
@@ -172,7 +180,7 @@ export async function resolveClient(
     return { ok: true, client: native };
   }
   if (!clientId || !isMetadataClientId(clientId, env.APP_ORIGIN)) {
-    return { ok: false, error: "Unknown client", transient: false };
+    return clientFailure("unknown_client");
   }
   const resolved = await resolveClientMetadata(env, clientId, fetcher);
   return resolved.ok ? { ok: true, client: metadataClient(resolved.metadata) } : resolved;
@@ -509,18 +517,78 @@ export async function revokeFamily(env: Env, familyId: string): Promise<void> {
   ]);
 }
 
-export const oauth = new Hono<{ Bindings: Env }>();
+type OAuthEnv = {
+  Bindings: Env;
+  /** Set by the app that mounts these routes. */
+  Variables: {
+    operation?: OperationContext;
+  };
+};
+
+export const oauth = new Hono<OAuthEnv>();
 
 const defineOAuthHandler = createFactory<{ Bindings: Env }>().defineHandler;
 
-const limitOAuth = limitByAddress("RATE_LIMIT_PUBLIC", "oauth");
+const limitOAuth = limitByAddress<OAuthEnv>("RATE_LIMIT_PUBLIC", "oauth");
 
-oauth.get("/authorize", limitOAuth, async (context) => {
+/** The host of a URL that a request brought, if it is one. */
+function hostOf(value: string | undefined): string | undefined {
+  return value && URL.canParse(value) ? new URL(value).host : undefined;
+}
+
+/**
+ * Refuses an authorization request whose client cannot be trusted with the person: they stay here.
+ * A browser goes to a page that says why, and a program, such as the CLI trying what the server
+ * can do, gets the error itself.
+ */
+function refuseAuthorization(
+  context: Context<OAuthEnv>,
+  reason: Pick<AuthorizationFailure, "problem" | "status">,
+  refusal: Response,
+): Response {
+  const { client_id: clientId, redirect_uri: redirectUri } = context.req.query();
+  const failure: AuthorizationFailure = {
+    ...reason,
+    client: clientById(clientId ?? null)?.id ?? hostOf(clientId),
+    redirect: hostOf(redirectUri),
+    request: context.get("operation")?.correlationId,
+  };
+  console.warn(
+    structuredLog("warn", "oauth.authorization_refused", {
+      correlationId: failure.request,
+      errorCode: failure.problem,
+      status: failure.status,
+      client: failure.client,
+      redirect: failure.redirect,
+    }),
+  );
+  if (!context.req.header("accept")?.includes("text/html")) {
+    return refusal;
+  }
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: new URL(authorizationFailurePath(failure), context.env.APP_ORIGIN).href,
+      "cache-control": "no-store",
+    },
+  });
+}
+
+const limitAuthorization = defineMiddleware<OAuthEnv>(async (context, next) => {
+  const refusal = await limitOAuth(context, next);
+  return refusal ? refuseAuthorization(context, { problem: "rate_limited" }, refusal) : undefined;
+});
+
+oauth.get("/authorize", limitAuthorization, async (context) => {
   const query = context.req.query();
   const native = clientById(query.client_id ?? null);
   const isMetadata = !native && isMetadataClientId(query.client_id, context.env.APP_ORIGIN);
   if (!native && !isMetadata) {
-    return oauthError("invalid_request", "Unknown client or redirect URI");
+    return refuseAuthorization(
+      context,
+      { problem: "unknown_client" },
+      oauthError("invalid_request", "Unknown client or redirect URI"),
+    );
   }
   const user = await sessionUser(context.req.raw, context.env);
   if (!user && isMetadata) {
@@ -536,12 +604,18 @@ oauth.get("/authorize", limitOAuth, async (context) => {
     ? { ok: true as const, client: native }
     : await resolveClient(context.env, query.client_id);
   if (!resolved.ok) {
-    return oauthError("invalid_client", resolved.error);
+    return refuseAuthorization(context, resolved, oauthError("invalid_client", resolved.error));
   }
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
   if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
-    return oauthError("invalid_request", "Unknown client or redirect URI");
+    return refuseAuthorization(
+      context,
+      {
+        problem: "redirect_uri",
+      },
+      oauthError("invalid_request", "Unknown client or redirect URI"),
+    );
   }
   if (
     query.response_type !== "code" ||
@@ -567,7 +641,14 @@ oauth.get("/authorize", limitOAuth, async (context) => {
       context.req.queries("resource")?.length !== 1 ||
       query.resource !== new URL("/mcp", context.env.APP_ORIGIN).href)
   ) {
-    return oauthError("invalid_target", "Invalid OAuth resource");
+    return Response.redirect(
+      withState(redirectUri, {
+        error: "invalid_target",
+        error_description: "Invalid OAuth resource",
+        state: query.state,
+      }),
+      302,
+    );
   }
   const scope = requestedScope(client, query.scope);
   if (!scope) {

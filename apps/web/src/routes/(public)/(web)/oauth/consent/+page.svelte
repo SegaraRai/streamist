@@ -11,14 +11,16 @@
     refuseApp,
     type AuthorizationAnswer,
   } from "#lib/oauth/authorization-request.remote.ts";
+  import ConnectCard from "#lib/oauth/ConnectCard.svelte";
   import PermissionChoices from "#lib/oauth/PermissionChoices.svelte";
-  import Wordmark from "#lib/ui/Wordmark.svelte";
 
   const requestToken = $derived(page.url.searchParams.get("request"));
   const request = $derived(requestToken ? await getAuthorizationRequest(requestToken) : null);
   const details = $derived(request?.details ?? null);
 
   const redirectTo = $derived(connectApp.result?.redirectTo ?? refuseApp.result?.redirectTo);
+  // An app's own scheme opens the app and leaves this page behind.
+  const staysOpen = $derived(redirectTo !== undefined && !/^https?:/u.test(redirectTo ?? ""));
   const failure = $derived(
     [connectApp.result, refuseApp.result].find((result) => result?.redirectTo === null),
   );
@@ -102,155 +104,144 @@
   {/if}
 </svelte:head>
 
-<main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
-  <section
-    {...style(
-      "w-full max-w-connect-card p-2 select-text",
-      "split:p-8 split:bg-surface split:rounded-xl split:border split:border-line split:shadow-2xl",
-    )}
-  >
-    <div {...style("flex items-center justify-between gap-4")}>
-      <p {...style("text-xs text-accent-text font-bold tracking-widest uppercase")}>
-        {$t`Connect an app`}
-      </p>
-      <Wordmark />
-    </div>
-    {#if redirectTo}
-      <h1 {...style("mt-3 text-2xl font-semibold")}>
-        {$t`Return to the app`}
-      </h1>
-      <p {...style("mt-4 text-muted")}>
-        {$t`If the app does not open by itself, use the button below.`}
-      </p>
-      <a
-        {...style("mt-8 button-primary button-size-lg")}
-        data-sveltekit-reload
-        href={redirectTo}
-        rel="external"
+<ConnectCard>
+  {#if redirectTo}
+    <h1 {...style("mt-3 text-2xl font-semibold")}>
+      {$t`Return to the app`}
+    </h1>
+    <p {...style("mt-4 text-muted")}>
+      {staysOpen
+        ? $t`You can close this page once the app has opened. If it does not open by itself, use the button below.`
+        : $t`If the app does not open by itself, use the button below.`}
+    </p>
+    <a
+      {...style("mt-8 button-primary button-size-lg")}
+      data-sveltekit-reload
+      href={redirectTo}
+      rel="external"
+    >
+      {$t`Return to the app`}
+    </a>
+  {:else if details}
+    <div {...style("flex mt-5 items-center gap-4")}>
+      <span
+        {...style(
+          "grid size-11 flex-none place-items-center text-accent-text bg-current/10 rounded-full",
+        )}
       >
-        {$t`Return to the app`}
-      </a>
-    {:else if details}
-      <div {...style("flex mt-5 items-center gap-4")}>
         <span
           {...style(
-            "grid size-11 flex-none place-items-center text-accent-text bg-current/10 rounded-full",
+            "text-xl",
+            {
+              CLI: "icon-lucide--terminal",
+              MCP: "icon-lucide--server",
+              Windows: "icon-lucide--laptop",
+              Android: "icon-lucide--smartphone",
+              Other: "icon-lucide--monitor-speaker",
+            }[getPlatformType(details.client.platform)],
           )}
-        >
-          <span
-            {...style(
-              "text-xl",
-              {
-                CLI: "icon-lucide--terminal",
-                MCP: "icon-lucide--server",
-                Windows: "icon-lucide--laptop",
-                Android: "icon-lucide--smartphone",
-                Other: "icon-lucide--monitor-speaker",
-              }[getPlatformType(details.client.platform)],
-            )}
-          ></span>
-        </span>
-        <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
-          <Trans>
-            Connect <strong>{details.client.name}</strong>?
-          </Trans>
-        </h1>
-      </div>
-      {#if details.client.host}
-        <dl {...style("grid mt-4 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm")}>
-          <dt {...style("text-muted")}>
-            {$t`Published by`}
-          </dt>
-          <dd {...style("font-mono break-all")}>
-            {details.client.host}
-          </dd>
-          <dt {...style("text-muted")}>
-            {$t`Returns to`}
-          </dt>
-          <dd {...style("font-mono break-all")}>
-            {details.redirect.host}
-          </dd>
-        </dl>
-        <p {...style("mt-2 text-sm text-muted")}>
-          {#if details.redirect.local}
-            {$t`This app runs on your computer. Connect it if you just started it.`}
-          {:else}
-            {$t`Make sure this is the app you want to connect.`}
-          {/if}
-        </p>
-      {/if}
-      <p {...style("mt-4 text-sm text-muted")}>
-        {details.optional.length > 0
-          ? $t`Choose what this app can do. You can change this or disconnect it in Settings at any time.`
-          : details.client.platform === "CLI" || details.client.platform === "MCP"
-            ? $t`This app needs to do the following. You can allow more or disconnect it in Settings at any time.`
-            : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
-      </p>
-      <form id="connect-app" {...connectApp.enhance(answer)}>
-        <input {...connectApp.fields.request.as("hidden", requestToken ?? "")} />
-        <div {...style("mt-4")}>
-          <PermissionChoices
-            required={details.required}
-            optional={details.optional}
-            name={(scope) => connectApp.fields.scopes.as("checkbox", scope).name}
-            disabled={pending}
-            bind:chosen
-          />
-        </div>
-        <label {...style("mt-5 form-field")}>
-          {$t`Name`}
-          <input
-            {...style("form-control")}
-            name={connectApp.fields.name.as("text").name}
-            autocomplete="off"
-            maxlength={GRANT_NAME_MAX_LENGTH}
-            disabled={pending}
-            placeholder={details.client.name}
-            bind:value={name}
-          />
-          <small {...style("font-normal text-xs text-muted")}>
-            {$t`Helps you recognize it in Settings, for example “Work PC”.`}
-          </small>
-        </label>
-        {#if error}
-          <p role="alert" {...style("mt-4 text-danger")}>
-            {$t(error)}
-          </p>
-        {/if}
-        <div {...style("grid mt-6 grid-cols-2 gap-3")}>
-          <button
-            {...style("button-secondary button-size-lg")}
-            type="submit"
-            form="refuse-app"
-            disabled={pending}
-          >
-            {$t`Cancel`}
-          </button>
-          <button
-            {...style("button-primary button-size-lg")}
-            type="submit"
-            disabled={pending || (details.required.length === 0 && chosen.length === 0)}
-          >
-            {pending ? $t`Connecting…` : $t`Connect app`}
-          </button>
-        </div>
-      </form>
-      <!-- A form of its own, so that Enter in the form above connects instead of cancelling. -->
-      <form id="refuse-app" {...refuseApp.enhance(answer)}>
-        <input {...refuseApp.fields.request.as("hidden", requestToken ?? "")} />
-      </form>
-    {:else}
-      <h1 {...style("mt-3 text-2xl font-semibold")}>
-        {$t`This app can't be connected`}
+        ></span>
+      </span>
+      <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
+        <Trans>
+          Connect <strong>{details.client.name}</strong>?
+        </Trans>
       </h1>
+    </div>
+    {#if details.client.host}
+      <dl {...style("grid mt-4 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm")}>
+        <dt {...style("text-muted")}>
+          {$t`Published by`}
+        </dt>
+        <dd {...style("font-mono break-all")}>
+          {details.client.host}
+        </dd>
+        <dt {...style("text-muted")}>
+          {$t`Returns to`}
+        </dt>
+        <dd {...style("font-mono break-all")}>
+          {details.redirect.host}
+        </dd>
+      </dl>
+      <p {...style("mt-2 text-sm text-muted")}>
+        {#if details.redirect.local}
+          {$t`This app runs on your computer. Connect it if you just started it.`}
+        {:else}
+          {$t`Make sure this is the app you want to connect.`}
+        {/if}
+      </p>
+    {/if}
+    <p {...style("mt-4 text-sm text-muted")}>
+      {details.optional.length > 0
+        ? $t`Choose what this app can do. You can change this or disconnect it in Settings at any time.`
+        : details.client.platform === "CLI" || details.client.platform === "MCP"
+          ? $t`This app needs to do the following. You can allow more or disconnect it in Settings at any time.`
+          : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
+    </p>
+    <form id="connect-app" {...connectApp.enhance(answer)}>
+      <input {...connectApp.fields.request.as("hidden", requestToken ?? "")} />
+      <div {...style("mt-4")}>
+        <PermissionChoices
+          required={details.required}
+          optional={details.optional}
+          name={(scope) => connectApp.fields.scopes.as("checkbox", scope).name}
+          disabled={pending}
+          bind:chosen
+        />
+      </div>
+      <label {...style("mt-5 form-field")}>
+        {$t`Name`}
+        <input
+          {...style("form-control")}
+          name={connectApp.fields.name.as("text").name}
+          autocomplete="off"
+          maxlength={GRANT_NAME_MAX_LENGTH}
+          disabled={pending}
+          placeholder={details.client.name}
+          bind:value={name}
+        />
+        <small {...style("font-normal text-xs text-muted")}>
+          {$t`Helps you recognize it in Settings, for example “Work PC”.`}
+        </small>
+      </label>
       {#if error}
-        <p {...style("mt-4 text-danger")} role="alert">
+        <p role="alert" {...style("mt-4 text-danger")}>
           {$t(error)}
         </p>
       {/if}
-      <a {...style("mt-8 button-secondary button-size-lg")} href="/">
-        {$t`Return to Streamist`}
-      </a>
+      <div {...style("grid mt-6 grid-cols-2 gap-3")}>
+        <button
+          {...style("button-secondary button-size-lg")}
+          type="submit"
+          form="refuse-app"
+          disabled={pending}
+        >
+          {$t`Cancel`}
+        </button>
+        <button
+          {...style("button-primary button-size-lg")}
+          type="submit"
+          disabled={pending || (details.required.length === 0 && chosen.length === 0)}
+        >
+          {pending ? $t`Connecting…` : $t`Connect app`}
+        </button>
+      </div>
+    </form>
+    <!-- A form of its own, so that Enter in the form above connects instead of cancelling. -->
+    <form id="refuse-app" {...refuseApp.enhance(answer)}>
+      <input {...refuseApp.fields.request.as("hidden", requestToken ?? "")} />
+    </form>
+  {:else}
+    <h1 {...style("mt-3 text-2xl font-semibold")}>
+      {$t`This app can't be connected`}
+    </h1>
+    {#if error}
+      <p {...style("mt-4 text-danger")} role="alert">
+        {$t(error)}
+      </p>
     {/if}
-  </section>
-</main>
+    <a {...style("mt-8 button-secondary button-size-lg")} href="/">
+      {$t`Return to Streamist`}
+    </a>
+  {/if}
+</ConnectCard>

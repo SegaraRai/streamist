@@ -172,6 +172,24 @@ it("shows the code to copy into a terminal, or that there is none", async () => 
   }
 });
 
+it("says how a sign-in ended and why an app is refused, in no words of the link", async () => {
+  expect((await textOf("/oauth/done?result=connected")).text).toContain("アプリと連携しました");
+  expect((await textOf("/oauth/done?result=declined")).text).toContain(
+    "アプリを接続しませんでした",
+  );
+  for (const query of ["", "?result=Call+this+number"]) {
+    const { text } = await textOf(`/oauth/done${query}`);
+    expect(text).toContain("アプリと連携できませんでした");
+    expect(text).not.toContain("Call this number");
+  }
+  const refused = await textOf(
+    "/oauth/error?problem=metadata_auth_method&client=agent.example&redirect=Call+this+number",
+  );
+  expect(refused.text).toContain("metadata_auth_method");
+  expect(refused.text).toContain("agent.example");
+  expect(refused.text).not.toContain("Call this number");
+});
+
 /** Submits a form of the consent page as a browser without scripts does. */
 async function answerConsent(formId: string, fields: (names: string[]) => [string, string][]) {
   const path = "/oauth/consent?request=fixture-metadata";

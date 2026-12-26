@@ -3,6 +3,12 @@
 // with its name and redirect URIs. Streamist fetches the document, keeps what it needs, and
 // treats the client like its own MCP client otherwise.
 
+import {
+  authorizationMaySucceedLater,
+  describeAuthorizationProblem,
+  type AuthorizationProblem,
+} from "@streamist/core";
+
 import findClientMetadata from "../accounts-db/auth/find-client-metadata.sql";
 import forgetClientMetadata from "../accounts-db/auth/forget-client-metadata.sql";
 import storeClientMetadata from "../accounts-db/auth/store-client-metadata.sql";
@@ -27,8 +33,31 @@ export interface ClientMetadata {
 }
 
 export type MetadataResult =
-  | { ok: true; metadata: ClientMetadata }
-  | { ok: false; error: string; transient: boolean };
+  | {
+      ok: true;
+      metadata: ClientMetadata;
+    }
+  | MetadataFailure;
+
+export interface MetadataFailure {
+  ok: false;
+  problem: AuthorizationProblem;
+  /** The HTTP status that was not the document. */
+  status?: number;
+  error: string;
+  transient: boolean;
+}
+
+/** Why a client is refused, in the words the error page and its log use. */
+export function clientFailure(problem: AuthorizationProblem, status?: number): MetadataFailure {
+  const reason = status === undefined ? { problem } : { problem, status };
+  return {
+    ok: false,
+    ...reason,
+    error: describeAuthorizationProblem(reason),
+    transient: authorizationMaySucceedLater(reason),
+  };
+}
 
 const loopbackHosts = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
@@ -86,16 +115,16 @@ function usableRedirectUri(value: unknown): value is string {
 }
 
 /** Whether a document's declarations exclude the one way Streamist serves clients. */
-function unsupported(document: Record<string, unknown>): string | null {
+function unsupported(document: Record<string, unknown>): AuthorizationProblem | null {
   const includes = (name: string, value: string) => {
     const field = document[name];
     return field === undefined || (Array.isArray(field) && field.includes(value));
   };
   if ("client_secret" in document || "client_secret_expires_at" in document) {
-    return "The document must not contain a client secret";
+    return "metadata_secret";
   }
   if ("jwks" in document && "jwks_uri" in document) {
-    return "The document must not contain both jwks and jwks_uri";
+    return "metadata_keys";
   }
   // Streamist's clients are public: the token endpoint authenticates none of them. A client that
   // lists the methods it supports may prefer another one, as ChatGPT does; it then uses the one
@@ -106,36 +135,35 @@ function unsupported(document: Record<string, unknown>): string | null {
       ? method === undefined || method === "none"
       : includes("token_endpoint_auth_methods_supported", "none");
   if (!publicClient) {
-    return "The client must use the token endpoint authentication method none";
+    return "metadata_auth_method";
   }
   if (!includes("grant_types", "authorization_code")) {
-    return "The client must use the authorization code grant";
+    return "metadata_grant_type";
   }
   if (!includes("response_types", "code")) {
-    return "The client must use the code response type";
+    return "metadata_response_type";
   }
   return null;
 }
 
 /** Validates a fetched document against the client ID it was fetched from. */
 export function parseClientMetadata(clientId: string, document: unknown): MetadataResult {
-  const refuse = (error: string): MetadataResult => ({ ok: false, error, transient: false });
   if (typeof document !== "object" || document === null || Array.isArray(document)) {
-    return refuse("The document is not a JSON object");
+    return clientFailure("metadata_not_json");
   }
   const fields = document as Record<string, unknown>;
   if (fields.client_id !== clientId) {
-    return refuse("The document's client_id does not match its URL");
+    return clientFailure("metadata_client_id");
   }
   const problem = unsupported(fields);
   if (problem) {
-    return refuse(problem);
+    return clientFailure(problem);
   }
   const redirectUris = Array.isArray(fields.redirect_uris)
     ? [...new Set(fields.redirect_uris.filter(usableRedirectUri))]
     : [];
   if (redirectUris.length === 0) {
-    return refuse("The document registers no HTTPS or loopback redirect URI");
+    return clientFailure("metadata_redirect_uris");
   }
   // Control and formatting characters could make a claimed name look like another.
   const name =
@@ -245,46 +273,26 @@ export async function fetchClientMetadata(
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MILLIS),
     });
   } catch {
-    return {
-      ok: false,
-      error: "The document could not be fetched",
-      transient: true,
-    };
+    return clientFailure("metadata_unreachable");
   }
   if (response.status !== 200) {
     await response.body?.cancel();
-    return {
-      ok: false,
-      error: `The document answered HTTP ${String(response.status)}`,
-      transient: response.status === 429 || response.status >= 500,
-    };
+    return clientFailure("metadata_status", response.status);
   }
   let text: string | null;
   try {
     text = await readLimited(response);
   } catch {
-    return {
-      ok: false,
-      error: "The document could not be read",
-      transient: true,
-    };
+    return clientFailure("metadata_unreachable");
   }
   if (text === null) {
-    return {
-      ok: false,
-      error: "The document is larger than 5 KB",
-      transient: false,
-    };
+    return clientFailure("metadata_too_large");
   }
   let document: unknown;
   try {
     document = JSON.parse(text);
   } catch {
-    return {
-      ok: false,
-      error: "The document is not JSON",
-      transient: false,
-    };
+    return clientFailure("metadata_not_json");
   }
   const result = parseClientMetadata(clientId, document);
   return result.ok
@@ -356,9 +364,5 @@ export async function resolveClientMetadata(
       clientId,
     });
   }
-  return {
-    ok: false,
-    error: fetched.error,
-    transient: fetched.transient,
-  };
+  return fetched;
 }

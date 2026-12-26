@@ -41,7 +41,7 @@ msgstr "Artist"
 msgid "Browser"
 msgstr "Browser"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:227
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:219
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -57,9 +57,13 @@ msgstr "Change your display name and language."
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "Choose a username and register a passkey. No password needed."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:184
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:176
 msgid "Choose what this app can do. You can change this or disconnect it in Settings at any time."
 msgstr "Choose what this app can do. You can change this or disconnect it in Settings at any time."
+
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:57
+msgid "Close this page and start again from the app."
+msgstr "Close this page and start again from the app."
 
 #: src/routes/(public)/(web)/register/+page.svelte:123
 msgid "Code"
@@ -70,18 +74,19 @@ msgid "Command line"
 msgstr "Command line"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:154
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:146
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
+#: src/lib/oauth/ConnectCard.svelte:20
 #: src/routes/(public)/(web)/oauth/code/+page.svelte:27
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:39
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:98
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:114
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:100
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:18
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:45
 msgid "Connect an app"
 msgstr "Connect an app"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:234
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
 msgid "Connect app"
 msgstr "Connect app"
 
@@ -89,7 +94,7 @@ msgstr "Connect app"
 msgid "Connected app"
 msgstr "Connected app"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:234
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
 msgid "Connecting…"
 msgstr "Connecting…"
 
@@ -106,16 +111,18 @@ msgid "Control playback"
 msgstr "Control playback"
 
 #: src/lib/agents/ConnectAgent.svelte:32
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:61
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:49
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:72
 msgid "Copied"
 msgstr "Copied"
 
 #: src/lib/agents/ConnectAgent.svelte:32
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:61
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:49
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:72
 msgid "Copy"
 msgstr "Copy"
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:45
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:33
 msgid "Copy this code into your terminal"
 msgstr "Copy this code into your terminal"
 
@@ -123,7 +130,7 @@ msgstr "Copy this code into your terminal"
 msgid "Could not check the link"
 msgstr "Could not check the link"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:75
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:77
 msgid "Could not connect the app. Try again."
 msgstr "Could not connect the app. Try again."
 
@@ -157,6 +164,10 @@ msgstr "Deleted album"
 msgid "Deleted artist"
 msgstr "Deleted artist"
 
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:67
+msgid "Details for a report"
+msgstr "Details for a report"
+
 #: src/lib/agents/AgentConfirmDialog.svelte:186
 msgid "Disconnect"
 msgstr "Disconnect"
@@ -186,11 +197,11 @@ msgstr "For agents that connect to remote MCP servers. Add this URL to the agent
 msgid "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
 msgstr "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:212
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:204
 msgid "Helps you recognize it in Settings, for example “Work PC”."
 msgstr "Helps you recognize it in Settings, for example “Work PC”."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:123
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:115
 msgid "If the app does not open by itself, use the button below."
 msgstr "If the app does not open by itself, use the button below."
 
@@ -302,7 +313,7 @@ msgstr "Library"
 msgid "Loading your library"
 msgstr "Loading your library"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:178
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:170
 msgid "Make sure this is the app you want to connect."
 msgstr "Make sure this is the app you want to connect."
 
@@ -327,11 +338,11 @@ msgstr "Members"
 msgid "Merge"
 msgstr "Merge"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:201
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
 msgid "Name"
 msgstr "Name"
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:70
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:58
 msgid "Never give this code to anyone. It lets them into your account."
 msgstr "Never give this code to anyone. It lets them into your account."
 
@@ -343,11 +354,12 @@ msgstr "One person with the link can join this Streamist within {INVITATION_EXPI
 msgid "Open Streamist once with a connection to keep your library on this device."
 msgstr "Open Streamist once with a connection to keep your library on this device."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:30
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:32
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:54
 msgid "Open this page from the app you want to connect."
 msgstr "Open this page from the app you want to connect."
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:48
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:36
 msgid "Paste it where you started signing in. It works once, for five minutes."
 msgstr "Paste it where you started signing in. It works once, for five minutes."
 
@@ -367,7 +379,7 @@ msgstr "Please wait…"
 msgid "Profile"
 msgstr "Profile"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:162
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:154
 msgid "Published by"
 msgstr "Published by"
 
@@ -411,17 +423,19 @@ msgstr "Repair"
 msgid "Required"
 msgstr "Required"
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:82
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:252
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:70
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:244
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:61
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:93
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:120
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:131
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:110
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:123
 msgid "Return to the app"
 msgstr "Return to the app"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:160
 msgid "Returns to"
 msgstr "Returns to"
 
@@ -470,9 +484,13 @@ msgstr "Sign-ins"
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:79
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:67
 msgid "Start again from your terminal."
 msgstr "Start again from your terminal."
+
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:58
+msgid "Streamist could not get the app's details. Start again from the app in a moment."
+msgstr "Streamist could not get the app's details. Start again from the app in a moment."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:268
 msgid "Tag"
@@ -482,9 +500,21 @@ msgstr "Tag"
 msgid "That username is already taken."
 msgstr "That username is already taken."
 
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:60
+msgid "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
+msgstr "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
+
 #: src/lib/agents/AgentConfirmDialog.svelte:276
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "The app can no longer use your account. You can connect it again later."
+
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:49
+msgid "The app could not be connected"
+msgstr "The app could not be connected"
+
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:47
+msgid "The app is connected"
+msgstr "The app is connected"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:312
 msgid "The link stops working, and no one can join with it."
@@ -498,28 +528,33 @@ msgstr "The tag will be removed from every album and track. Profile rules for it
 msgid "Then sign in"
 msgstr "Then sign in"
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:74
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:62
 msgid "There is no code to copy"
 msgstr "There is no code to copy"
+
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:56
+msgid "There were too many attempts. Wait a minute, then start again from the app."
+msgstr "There were too many attempts. Wait a minute, then start again from the app."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:151
 #: src/lib/agents/AgentConfirmDialog.svelte:307
 msgid "They choose a username"
 msgstr "They choose a username"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:244
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:236
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:50
 msgid "This app can't be connected"
 msgstr "This app can't be connected"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:186
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:178
 msgid "This app needs to do the following. You can allow more or disconnect it in Settings at any time."
 msgstr "This app needs to do the following. You can allow more or disconnect it in Settings at any time."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:187
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:179
 msgid "This app needs to do the following. You can disconnect it in Settings at any time."
 msgstr "This app needs to do the following. You can disconnect it in Settings at any time."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:176
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "This app runs on your computer. Connect it if you just started it."
 
@@ -531,7 +566,7 @@ msgstr "This device"
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "This link does not work or has expired. Ask for a new one."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:71
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:73
 msgid "This page has expired. Start again from the app."
 msgstr "This page has expired. Start again from the app."
 
@@ -568,7 +603,7 @@ msgstr "What you played, when, and on which device."
 msgid "Who uses this Streamist, and its open invitations."
 msgstr "Who uses this Streamist, and its open invitations."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:73
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:75
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "You already answered this request. To connect again, start from the app."
 
@@ -576,11 +611,24 @@ msgstr "You already answered this request. To connect again, start from the app.
 msgid "You are offline"
 msgstr "You are offline"
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:78
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:55
+msgid "You can close this page and go back to the app."
+msgstr "You can close this page and go back to the app."
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:66
 msgid "You can close this page and stop the command in your terminal."
 msgstr "You can close this page and stop the command in your terminal."
 
-#: src/routes/(public)/(web)/oauth/code/+page.svelte:74
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:114
+msgid "You can close this page once the app has opened. If it does not open by itself, use the button below."
+msgstr "You can close this page once the app has opened. If it does not open by itself, use the button below."
+
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:56
+msgid "You can close this page. To connect after all, start again from the app."
+msgstr "You can close this page. To connect after all, start again from the app."
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:62
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:48
 msgid "You did not connect the app"
 msgstr "You did not connect the app"
 
@@ -588,6 +636,6 @@ msgstr "You did not connect the app"
 msgid "You will need to sign in again on this browser with a passkey."
 msgstr "You will need to sign in again on this browser with a passkey."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:69
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:71
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
