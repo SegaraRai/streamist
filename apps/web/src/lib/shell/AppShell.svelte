@@ -45,6 +45,12 @@
   import { scrollLock } from "./scroll-lock.ts";
   import Shortcuts from "./Shortcuts.svelte";
 
+  // At the top nothing is behind the header, which then lets the page's glow through. Its own
+  // background comes in with the distance scrolled, so that no single pixel switches it.
+  const HEADER_COVER_DISTANCE = 160;
+
+  const nativeGestureEdgeSize = 24;
+
   const app = useApp();
   const client = app.client;
   const currentRoute = $derived(app.client.route(page.url.pathname));
@@ -65,7 +71,6 @@
     app.seed(data);
   });
 
-  const nativeGestureEdgeSize = 24;
   const pageHeaderTransition = (node: Element) =>
     fly(node, {
       y: -8,
@@ -92,6 +97,8 @@
   let playbackSidebarDragging = $state(false);
   let playbackSidebarResizing = $state(false);
   let playbackSidebarGestureSettling = false;
+  let headerCover = $state(0);
+
   let observedPlaybackSidebarOpen = false;
 
   const playbackRoute = $derived(currentRoute === "/now-playing");
@@ -125,10 +132,6 @@
         })
       : undefined;
   });
-  // At the top nothing is behind the header, which then lets the page's glow through. Its own
-  // background comes in with the distance scrolled, so that no single pixel switches it.
-  const HEADER_COVER_DISTANCE = 160;
-  let headerCover = $state(0);
 
   function updateHeaderCover() {
     // A scroll lock takes the page out of the scroller, which then reports the top.
@@ -166,8 +169,9 @@
     storePanelSize("playbackSidebarWidth", value, commit);
   }
 
-  function showMobilePlaybackActivity() {
-    if (mobileViewport && app.player.ui.panelView === "now-playing") {
+  /** Swiping the panel in shows the queue. One that is open already keeps what it shows. */
+  function showQueueOnSwipe() {
+    if (!app.player.ui.queueOpen && app.player.ui.panelView === "now-playing") {
       app.player.ui.panelView = "queue";
     }
   }
@@ -250,6 +254,7 @@
       playbackOverlayQuery.removeEventListener("change", updatePlaybackSidebarOverlay);
     };
   });
+
   // Closing the page breaks off uploads and loses the files that wait for theirs.
   $effect(() => {
     const uploading = app.imports.isUploading;
@@ -276,11 +281,13 @@
       window.removeEventListener("beforeunload", ask);
     };
   });
+
   $effect(() => {
     if (currentRoute) {
       setMobileNav(false);
     }
   });
+
   // Over the page, the playback panel would hide what one of its links leads to. Now Playing covers
   // the panel instead, and comes back to it. It closes before the page changes: the scroll lock it
   // holds puts the page back to where it was, which is not where the next one starts.
@@ -296,16 +303,13 @@
       app.player.ui.queueOpen = false;
     }
   });
+
   $effect(() => {
     if (!sidebarDragging) {
       sidebarProgress = mobileNav ? 1 : 0;
     }
   });
-  $effect(() => {
-    if (mobileViewport) {
-      showMobilePlaybackActivity();
-    }
-  });
+
   $effect(() => {
     const open = app.player.ui.queueOpen;
     if (open !== observedPlaybackSidebarOpen) {
@@ -357,7 +361,7 @@
     edgeSize: Number.POSITIVE_INFINITY,
     nativeEdgeSize: nativeGestureEdgeSize,
     getSize: () => Math.min(384, innerWidth),
-    onStart: showMobilePlaybackActivity,
+    onStart: showQueueOnSwipe,
     onProgress: (progress, dragging) => {
       playbackSidebarProgress = progress;
       playbackSidebarDragging = dragging;
@@ -371,7 +375,7 @@
       );
       playbackSidebarGestureSettling = true;
       if (open) {
-        showMobilePlaybackActivity();
+        showQueueOnSwipe();
       }
       app.player.ui.queueOpen = open;
       playbackSidebarDragging = false;
