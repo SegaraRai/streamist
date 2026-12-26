@@ -8,6 +8,7 @@ mod closing;
 #[cfg(target_os = "windows")]
 mod conversion;
 mod device_name;
+mod history;
 #[cfg(target_os = "windows")]
 mod locale;
 mod media;
@@ -203,6 +204,7 @@ pub fn run() {
             closing::commands::closing,
             closing::commands::closing_set,
             closing::guard::close_guard,
+            history::history_forget,
             #[cfg(target_os = "windows")]
             conversion::commands::conversion_available,
             #[cfg(target_os = "windows")]

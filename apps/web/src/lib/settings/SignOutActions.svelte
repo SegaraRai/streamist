@@ -7,7 +7,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
-  import { platform, switchAccount } from "#platform/client";
+  import { leaveAccount, platform, switchAccount } from "#platform/client";
 
   const app = useApp();
   const client = app.client;
@@ -30,7 +30,7 @@
     }
     app.clearSession();
     if (nativeClient) {
-      window.location.replace("/login");
+      await leaveAccount();
       return;
     }
     await goto("/login");

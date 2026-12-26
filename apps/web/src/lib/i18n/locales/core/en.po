@@ -94,7 +94,7 @@ msgstr "Close anyway"
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/platform/native/LoginPage.svelte:117
+#: src/platform/native/LoginPage.svelte:120
 msgid "Connect"
 msgstr "Connect"
 
@@ -102,11 +102,11 @@ msgstr "Connect"
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "Connect to the internet and try again. Music saved offline still plays."
 
-#: src/platform/native/LoginPage.svelte:125
+#: src/platform/native/LoginPage.svelte:128
 msgid "Connect to your server"
 msgstr "Connect to your server"
 
-#: src/platform/native/LoginPage.svelte:191
+#: src/platform/native/LoginPage.svelte:194
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
@@ -418,7 +418,7 @@ msgstr "Search"
 msgid "Selected text"
 msgstr "Selected text"
 
-#: src/platform/native/LoginPage.svelte:170
+#: src/platform/native/LoginPage.svelte:173
 msgid "Server URL"
 msgstr "Server URL"
 
@@ -650,7 +650,7 @@ msgstr "View all"
 msgid "Volume up or down"
 msgstr "Volume up or down"
 
-#: src/platform/native/LoginPage.svelte:191
+#: src/platform/native/LoginPage.svelte:194
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 

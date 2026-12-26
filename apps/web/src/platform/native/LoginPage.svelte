@@ -35,13 +35,16 @@
     }
   }
 
-  /** Opens the scope the host named. Each account starts in a document of its own. */
+  /**
+   * Opens the scope the host named. Each account starts in a document of its own, which takes the
+   * place of this page: going back does not ask for an account again.
+   */
   function open(path: string) {
     if (transitioning) {
       return;
     }
     transitioning = true;
-    window.location.assign(path);
+    window.location.replace(path);
   }
 
   async function completeAndroidRedirect() {

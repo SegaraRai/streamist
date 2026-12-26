@@ -224,3 +224,11 @@ export async function switchAccount(): Promise<void> {
   // The music plays on until a page of another account opens.
   window.location.assign("/login");
 }
+
+/** Opens the sign-in after a sign-out, with no way back to the pages of the account that is gone. */
+export async function leaveAccount(): Promise<void> {
+  await invoke("history_forget").catch((error: unknown) => {
+    console.error("could not forget the pages of the account", error);
+  });
+  window.location.replace("/login");
+}

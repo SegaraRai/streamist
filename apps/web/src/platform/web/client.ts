@@ -119,3 +119,7 @@ export async function installUpdate(_onProgress: (percent: number) => void): Pro
 export async function switchAccount(): Promise<void> {
   // Native only: the browser origin owns the account.
 }
+
+export async function leaveAccount(): Promise<void> {
+  // Native only: a browser keeps its own history.
+}
