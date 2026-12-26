@@ -147,9 +147,20 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       );
       CREATE INDEX play_purges_by_profile ON play_purges(profile_id)`,
   },
-  // TODO: Have the next migration also drop two indexes that others cover: `job_items_job`
-  // (`job_items_progress` starts with the same column) and `ordered_relations_order` (the UNIQUE
-  // constraint of its table has the same columns). They cost a write each and nothing else.
+  {
+    // Attachments, the files kept with an album as they are, are looked up by album and by file.
+    // The two indexes go because others cover them: `job_items_progress` starts with the column of
+    // the first, and the UNIQUE constraint of its table has the columns of the second.
+    version: 26,
+    sql: `
+      CREATE INDEX entities_attachment_album ON entities(json_extract(payload, '$.albumId'))
+        WHERE entity_type = 'attachment' AND deleted = 0;
+      CREATE UNIQUE INDEX entities_attachment_file
+        ON entities(json_extract(payload, '$.sourceFileId'))
+        WHERE entity_type = 'attachment' AND deleted = 0;
+      DROP INDEX IF EXISTS job_items_job;
+      DROP INDEX IF EXISTS ordered_relations_order`,
+  },
 ];
 
 /** The schema version of this release. */

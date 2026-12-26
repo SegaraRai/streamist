@@ -29,6 +29,7 @@ it("keeps a digest first declared on completion for the transcoder to check", ()
       expectedSha256,
       imageOwner: null,
       cueBinding: null,
+      attachment: null,
       textEncoding: null,
       now: 1,
     });

@@ -34,6 +34,7 @@ export type ObjectReconciliationReport = ReturnType<typeof ObjectReconciliationR
 
 export interface RepairIssueSummary {
   referenceIssues: number;
+  unattachedFiles: number;
   unusedArtists: number;
   storageIssues: number;
   outdatedImages: number;
@@ -60,6 +61,7 @@ export function repairIssueSummary(report: RepairReport): RepairIssueSummary {
       report.missingVariantObjects +
       report.missingSourceObjects +
       report.unreferencedArtifactObjects;
+  const unattachedFiles = report.applied ? 0 : report.unattachedFiles;
   const unusedArtists = report.applied ? 0 : report.unusedArtists;
   const outdatedImages = report.applied
     ? Math.max(0, report.outdatedImages - report.queuedImageRefreshes)
@@ -69,11 +71,18 @@ export function repairIssueSummary(report: RepairReport): RepairIssueSummary {
     : report.outdatedMetadata;
   return {
     referenceIssues,
+    unattachedFiles,
     unusedArtists,
     storageIssues,
     outdatedImages,
     outdatedMetadata,
-    total: referenceIssues + unusedArtists + storageIssues + outdatedImages + outdatedMetadata,
+    total:
+      referenceIssues +
+      unattachedFiles +
+      unusedArtists +
+      storageIssues +
+      outdatedImages +
+      outdatedMetadata,
   };
 }
 

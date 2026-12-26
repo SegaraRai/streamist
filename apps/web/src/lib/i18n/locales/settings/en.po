@@ -38,12 +38,17 @@ msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, one {# broken reference} other {# broken references}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:242
+#: src/lib/settings/LibrarySection.svelte:250
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 
+#. placeholder {0}: summary.unattachedFiles
+#: src/lib/settings/LibrarySection.svelte:108
+msgid "{0, plural, one {# file to attach to its album} other {# files to attach to their albums}}"
+msgstr "{0, plural, one {# file to attach to its album} other {# files to attach to their albums}}"
+
 #. placeholder {0}: summary.outdatedMetadata
-#: src/lib/settings/LibrarySection.svelte:132
+#: src/lib/settings/LibrarySection.svelte:140
 msgid "{0, plural, one {# file to backfill} other {# files to backfill}}"
 msgstr "{0, plural, one {# file to backfill} other {# files to backfill}}"
 
@@ -53,7 +58,7 @@ msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
 #. placeholder {0}: summary.outdatedImages
-#: src/lib/settings/LibrarySection.svelte:124
+#: src/lib/settings/LibrarySection.svelte:132
 msgid "{0, plural, one {# outdated image} other {# outdated images}}"
 msgstr "{0, plural, one {# outdated image} other {# outdated images}}"
 
@@ -63,7 +68,7 @@ msgid "{0, plural, one {# saved track uses different audio quality or artwork se
 msgstr "{0, plural, one {# saved track uses different audio quality or artwork settings.} other {# saved tracks use different audio quality or artwork settings.}}"
 
 #. placeholder {0}: summary.storageIssues
-#: src/lib/settings/LibrarySection.svelte:116
+#: src/lib/settings/LibrarySection.svelte:124
 msgid "{0, plural, one {# storage file} other {# storage files}}"
 msgstr "{0, plural, one {# storage file} other {# storage files}}"
 
@@ -83,12 +88,12 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: summary.unusedArtists
-#: src/lib/settings/LibrarySection.svelte:108
+#: src/lib/settings/LibrarySection.svelte:116
 msgid "{0, plural, one {# unused artist} other {# unused artists}}"
 msgstr "{0, plural, one {# unused artist} other {# unused artists}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:267
+#: src/lib/settings/LibrarySection.svelte:275
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
@@ -230,7 +235,7 @@ msgstr "Cancel"
 msgid "Change permissions"
 msgstr "Change permissions"
 
-#: src/lib/settings/LibrarySection.svelte:384
+#: src/lib/settings/LibrarySection.svelte:392
 msgid "Check"
 msgstr "Check"
 
@@ -255,7 +260,7 @@ msgstr "Choose what “<0>{0}</0>” can do. Changes apply at once."
 msgid "Choose what happens to the music when you swipe Streamist away from your recent apps."
 msgstr "Choose what happens to the music when you swipe Streamist away from your recent apps."
 
-#: src/lib/settings/LibrarySection.svelte:321
+#: src/lib/settings/LibrarySection.svelte:329
 msgid "Choose where to repair"
 msgstr "Choose where to repair"
 
@@ -408,7 +413,7 @@ msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgid "Emerald"
 msgstr "Emerald"
 
-#: src/lib/settings/LibrarySection.svelte:241
+#: src/lib/settings/LibrarySection.svelte:249
 msgid "Empty"
 msgstr "Empty"
 
@@ -469,8 +474,8 @@ msgstr "In the notification area, music, uploads and conversions go on without t
 msgid "Instance"
 msgstr "Instance"
 
-#: src/lib/settings/settings.ts:94
-#: src/lib/settings/settings.ts:116
+#: src/lib/settings/settings.ts:103
+#: src/lib/settings/settings.ts:125
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
@@ -516,11 +521,11 @@ msgstr "Language"
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
-#: src/lib/settings/LibrarySection.svelte:275
+#: src/lib/settings/LibrarySection.svelte:283
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "Last checked {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:273
+#: src/lib/settings/LibrarySection.svelte:281
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
@@ -533,19 +538,19 @@ msgstr "Last complete {0}"
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
-#: src/lib/settings/LibrarySection.svelte:198
+#: src/lib/settings/LibrarySection.svelte:206
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/settings/LibrarySection.svelte:260
+#: src/lib/settings/LibrarySection.svelte:268
 msgid "Library check"
 msgstr "Library check"
 
-#: src/lib/settings/LibrarySection.svelte:152
+#: src/lib/settings/LibrarySection.svelte:160
 msgid "Library check finished"
 msgstr "Library check finished"
 
-#: src/lib/settings/LibrarySection.svelte:152
+#: src/lib/settings/LibrarySection.svelte:160
 msgid "Library check found no issues"
 msgstr "Library check found no issues"
 
@@ -553,11 +558,11 @@ msgstr "Library check found no issues"
 msgid "Library reloaded"
 msgstr "Library reloaded"
 
-#: src/lib/settings/LibrarySection.svelte:183
+#: src/lib/settings/LibrarySection.svelte:191
 msgid "Library repair finished"
 msgstr "Library repair finished"
 
-#: src/lib/settings/LibrarySection.svelte:182
+#: src/lib/settings/LibrarySection.svelte:190
 msgid "Library repair started"
 msgstr "Library repair started"
 
@@ -575,7 +580,7 @@ msgstr "Light"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/settings/LibrarySection.svelte:280
+#: src/lib/settings/LibrarySection.svelte:288
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "Looks for broken links, unused files, and outdated metadata."
 
@@ -644,7 +649,7 @@ msgstr "No items to manage"
 msgid "No open invitations."
 msgstr "No open invitations."
 
-#: src/lib/settings/LibrarySection.svelte:208
+#: src/lib/settings/LibrarySection.svelte:216
 msgid "Not loaded"
 msgstr "Not loaded"
 
@@ -736,7 +741,7 @@ msgstr "Permissions changed"
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
-#: src/lib/settings/LibrarySection.svelte:220
+#: src/lib/settings/LibrarySection.svelte:228
 msgid "Playback history"
 msgstr "Playback history"
 
@@ -829,20 +834,20 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/settings/LibrarySection.svelte:307
-#: src/lib/settings/LibrarySection.svelte:372
+#: src/lib/settings/LibrarySection.svelte:315
+#: src/lib/settings/LibrarySection.svelte:380
 msgid "Repair"
 msgstr "Repair"
 
-#: src/lib/settings/LibrarySection.svelte:335
+#: src/lib/settings/LibrarySection.svelte:343
 msgid "Repair on server"
 msgstr "Repair on server"
 
-#: src/lib/settings/LibrarySection.svelte:354
+#: src/lib/settings/LibrarySection.svelte:362
 msgid "Repair on this computer"
 msgstr "Repair on this computer"
 
-#: src/lib/settings/LibrarySection.svelte:180
+#: src/lib/settings/LibrarySection.svelte:188
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
@@ -1095,7 +1100,7 @@ msgstr "Tracks"
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
-#: src/lib/settings/LibrarySection.svelte:236
+#: src/lib/settings/LibrarySection.svelte:244
 msgid "Trash"
 msgstr "Trash"
 
@@ -1111,11 +1116,11 @@ msgstr "Unknown browser"
 msgid "Username"
 msgstr "Username"
 
-#: src/lib/settings/LibrarySection.svelte:338
+#: src/lib/settings/LibrarySection.svelte:346
 msgid "Uses the server to refresh images and metadata."
 msgstr "Uses the server to refresh images and metadata."
 
-#: src/lib/settings/LibrarySection.svelte:357
+#: src/lib/settings/LibrarySection.svelte:365
 msgid "Uses this computer instead of the server's resources."
 msgstr "Uses this computer instead of the server's resources."
 
@@ -1146,15 +1151,15 @@ msgstr "Visible"
 msgid "Volume normalization"
 msgstr "Volume normalization"
 
-#: src/lib/settings/LibrarySection.svelte:246
+#: src/lib/settings/LibrarySection.svelte:254
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/settings/LibrarySection.svelte:223
+#: src/lib/settings/LibrarySection.svelte:231
 msgid "What you played on all your devices. See it or erase it."
 msgstr "What you played on all your devices. See it or erase it."
 
-#: src/lib/settings/LibrarySection.svelte:199
+#: src/lib/settings/LibrarySection.svelte:207
 msgid "What your library holds on the server."
 msgstr "What your library holds on the server."
 

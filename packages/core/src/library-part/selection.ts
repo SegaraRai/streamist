@@ -7,7 +7,7 @@ import {
 } from "./library-index.ts";
 import type { LibraryPart, LibraryView } from "./schema.ts";
 
-/** IDs of the entities in a part, and the collection whose images belong to it. */
+/** IDs of the entities in a part, and the collection whose images and attachments belong to it. */
 export interface LibrarySelection {
   ids: ReadonlySet<string>;
   imageOwnerId: string | null;

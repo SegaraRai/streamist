@@ -30,6 +30,7 @@ export const LIBRARY_SQL_OWNED: Partial<
     { table: "playlist_entries", key: "playlist_id" },
   ],
   image: [{ table: "images", key: "id" }],
+  attachment: [{ table: "attachments", key: "id" }],
 };
 
 function credits(
@@ -226,6 +227,19 @@ export function librarySqlRows(
             width: entity.width,
             height: entity.height,
             file_name: entity.sourceFile?.filename ?? null,
+            file_media_type: entity.sourceFile?.mediaType ?? null,
+            file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...stamps,
+          },
+        ],
+      };
+    case "attachment":
+      return {
+        attachments: [
+          {
+            id: entity.id,
+            album_id: entity.albumId,
+            name: entity.name,
             file_media_type: entity.sourceFile?.mediaType ?? null,
             file_byte_size: entity.sourceFile?.byteSize ?? null,
             ...stamps,

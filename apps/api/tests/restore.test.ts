@@ -323,9 +323,12 @@ it("deletes no media from a library that is not in use", async () => {
 it("brings a backup of an earlier schema up to date", async () => {
   const t = await instance();
   const backup = JSON.parse(gunzipSync(t.backups.get(t.key)!).toString("utf8"));
-  // As the release before playback history left it.
+  // As the release before playback history and attachments left it.
   const dropped = new Set(["plays", "play_purges"]);
-  backup.schema = backup.schema.filter((e: { tbl_name: string }) => !dropped.has(e.tbl_name));
+  backup.schema = backup.schema.filter(
+    (e: { name: string; tbl_name: string }) =>
+      !dropped.has(e.tbl_name) && !e.name.startsWith("entities_attachment_"),
+  );
   backup.tables = backup.tables.filter((e: { name: string }) => !dropped.has(e.name));
   const versions = backup.tables.find((e: { name: string }) => e.name === "schema_migrations");
   versions.rows = versions.rows.filter((e: { version: number }) => e.version < 25);

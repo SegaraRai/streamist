@@ -234,6 +234,16 @@ export function profileCanAccessMedia(
       if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
         return true;
       }
+      // An attachment opens with its album.
+      if (
+        projected.some(
+          (entity) =>
+            entity.entityType === "attachment" &&
+            entity.sourceFile?.downloadPath === `/media/source/${mediaId}`,
+        )
+      ) {
+        return true;
+      }
       // Artwork embedded in an audio file names that file as its source; seeing the artwork
       // does not open the audio, which only its tracks do.
       const images = listSourceImages.runSync(lib.sql, {

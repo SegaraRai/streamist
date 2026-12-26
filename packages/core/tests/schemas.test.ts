@@ -48,7 +48,7 @@ describe("wire schemas", () => {
       CreateUploadRequestSchema.parse({ ...bare, filename: "cover", mediaType: "image/png" }).kind,
     ).toBe("image");
     expect(
-      CreateUploadRequestSchema.safeParse({ ...bare, filename: "notes.txt", byteSize: 2 << 20 })
+      CreateUploadRequestSchema.safeParse({ ...bare, filename: "song.lrc", byteSize: 2 << 20 })
         .success,
     ).toBe(false);
   });
@@ -65,25 +65,34 @@ describe("wire schemas", () => {
     ).toBe(false);
   });
 
-  it("limits supplemental files to one MiB", () => {
-    expect(
+  it("limits files kept as they are to 200 MiB, and text it reads to one", () => {
+    const accepts = (filename: string, byteSize: number) =>
+      CreateUploadRequestSchema.safeParse({ filename, byteSize }).success;
+    for (const [filename, limit] of [
+      ["release.log", LIMITS.attachmentBytes],
+      ["Booklet.pdf", LIMITS.attachmentBytes],
+      ["song.lrc", LIMITS.textFileBytes],
+      ["album.cue", LIMITS.textFileBytes],
+    ] as const) {
+      expect([accepts(filename, limit), accepts(filename, limit + 1)]).toEqual([true, false]);
+    }
+  });
+
+  it("keeps anything but music and images with an album, outside an import", () => {
+    const attach = (filename: string, more: object = {}) =>
       CreateUploadRequestSchema.safeParse({
-        ...audioUpload,
-        filename: "release.log",
-        mediaType: "text/plain",
-        kind: "supplemental",
-        byteSize: 1024 * 1024,
-      }).success,
-    ).toBe(true);
-    expect(
-      CreateUploadRequestSchema.safeParse({
-        ...audioUpload,
-        filename: "oversized.log",
-        mediaType: "text/plain",
-        kind: "supplemental",
-        byteSize: 1024 * 1024 + 1,
-      }).success,
-    ).toBe(false);
+        filename,
+        byteSize: 1,
+        attachmentAlbumId: sourceId,
+        ...more,
+      });
+    for (const filename of ["rip.log", "album.cue", "checksums.sfv", "README"]) {
+      expect(attach(filename).data?.kind).toBe("supplemental");
+    }
+    expect(attach("song.flac").success).toBe(false);
+    expect(attach("song.flac", { kind: "supplemental" }).success).toBe(false);
+    expect(attach("cover.jpg").success).toBe(false);
+    expect(attach("rip.log", { sourceId }).success).toBe(false);
   });
 
   it("rejects CUE bindings on non-audio uploads and without a source", () => {

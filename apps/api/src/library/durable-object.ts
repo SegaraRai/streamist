@@ -22,6 +22,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
+import { attachmentRoom } from "./attachments.ts";
 import { previewAlbumMergeChange, previewTrackBatchChange } from "./change-previews.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
@@ -88,7 +89,7 @@ import {
 } from "./restore.ts";
 import { fail, ok } from "./result.ts";
 import type { BootstrapMetadata, BootstrapSession } from "./routes.ts";
-import { serveSnapshot } from "./snapshot.ts";
+import { entityExists, serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision } from "./store.ts";
@@ -507,6 +508,16 @@ export class LibraryDurableObject extends DurableObject<Env> {
   imageCount(owner: { type: string; id: string }): number {
     const row = countOwnerImages.runSync(this.sql, { ownerType: owner.type, ownerId: owner.id });
     return row?.count ?? 0;
+  }
+
+  /** How many more attachments an album takes, or null when there is no such album. */
+  attachmentRoom(albumId: string): number | null {
+    return attachmentRoom(this, albumId);
+  }
+
+  /** Whether the library keeps a file as an attachment. */
+  hasAttachment(attachmentId: string): boolean {
+    return entityExists(this, "attachment", attachmentId);
   }
 
   usage() {

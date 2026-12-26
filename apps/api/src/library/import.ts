@@ -18,6 +18,7 @@ import { storeSourceFileTags } from "./ingest.ts";
 import getMigrationBatch from "./queries/import/get-migration-batch.sql";
 import hasTrackAnalysis from "./queries/import/has-track-analysis.sql";
 import insertMigrationBatch from "./queries/import/insert-migration-batch.sql";
+import listAttachments from "./queries/import/list-attachments.sql";
 import listImages from "./queries/import/list-images.sql";
 import listLiveTags from "./queries/import/list-live-tags.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
@@ -46,6 +47,8 @@ function references(entity: LibraryImportEntity): EntityKey[] {
         entityKey(entity.owner.type, entity.owner.id),
         entityKey("sourceFile", entity.sourceFileId),
       ];
+    case "attachment":
+      return [entityKey("album", entity.albumId), entityKey("sourceFile", entity.sourceFileId)];
     case "sourceFile":
       return [
         entityKey("source", entity.sourceId),
@@ -177,7 +180,7 @@ function problems(
   return found;
 }
 
-/** Tag names must stay unique and images within their owner's limit, as edits keep them. */
+/** Tag names must stay unique, and images and attachments within their limits, as edits keep them. */
 function limitProblems(
   lib: LibraryDurableObject,
   entities: readonly LibraryImportEntity[],
@@ -218,6 +221,28 @@ function limitProblems(
   ]) {
     const owner = entityKey(image.type, image.id);
     images.set(owner, (images.get(owner) ?? 0) + 1);
+  }
+  const attachments = new Map<string, number>();
+  for (const albumId of [
+    ...listAttachments
+      .runSync(lib.sql)
+      .flatMap(({ attachment_id, album_id }) =>
+        attachment_id === null ||
+        album_id === null ||
+        replaced.has(entityKey("attachment", attachment_id))
+          ? []
+          : [album_id],
+      ),
+    ...entities.flatMap((entity) => (entity.entityType === "attachment" ? [entity.albumId] : [])),
+  ]) {
+    attachments.set(albumId, (attachments.get(albumId) ?? 0) + 1);
+  }
+  for (const [albumId, count] of attachments) {
+    if (count > LIMITS.albumAttachments) {
+      found.push(
+        `${entityKey("album", albumId)} would have ${count} attachments; the limit is ${LIMITS.albumAttachments}`,
+      );
+    }
   }
   for (const [owner, count] of images) {
     const limit = imageLimit(owner.split(":")[0] as Parameters<typeof imageLimit>[0]);

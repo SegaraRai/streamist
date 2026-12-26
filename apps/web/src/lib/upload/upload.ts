@@ -78,7 +78,7 @@ export interface UploadFileOptions {
 export interface UploadFileResult {
   sourceId: SourceId;
   sourceFileId: SourceFileId;
-  outcome: "stored" | "queued";
+  outcome: "stored" | "queued" | "attached";
   job: PublicJobSummary | null;
 }
 

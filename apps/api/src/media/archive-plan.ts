@@ -1,4 +1,6 @@
 import {
+  albumAttachments,
+  attachmentMediaPath,
   imageMediaPath,
   largestArtworkSource,
   mediaPath,
@@ -89,7 +91,7 @@ function trackOrder(left: Track, right: Track): number {
 
 /**
  * Lays out an archive of tracks and collections: an album as a folder of numbered tracks with its
- * artwork, an artist as a folder of its albums, a playlist in its own order. A file several
+ * artwork and, among originals, its attachments, an artist as a folder of its albums, a playlist in its own order. A file several
  * tracks share, such as an image of a whole disc split by a CUE sheet, appears once under its
  * own name.
  */
@@ -202,6 +204,14 @@ export function planArchive(
         type: "album",
         id: albumId,
       });
+    }
+    if (found && quality === "original") {
+      for (const attachment of albumAttachments(entities, albumId)) {
+        const path = attachmentMediaPath(attachment);
+        if (path) {
+          add(path, () => `${folder}${safeName(attachment.name)}`);
+        }
+      }
     }
     return found;
   };

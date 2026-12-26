@@ -14,7 +14,7 @@ import {
   librarySqlSchemaInfo,
   librarySqlTableNames,
 } from "../../library-sql/index.ts";
-import { planMediaDownloads } from "../../library/media-download.ts";
+import { albumAttachments, planMediaDownloads } from "../../library/media-download.ts";
 import {
   SEARCH_QUERY_MAX_LENGTH,
   collectionTrackIds,
@@ -85,7 +85,8 @@ export const browseTools = {
   get_collection: tool({
     scopes: ["library:read"],
     effect: "read",
-    description: "Read an album or artist with its credits, aliases and matching track IDs.",
+    description:
+      "Read an album or artist with its credits, aliases and matching track IDs, and the attachments of an album.",
     input: {
       id: z.union([ArtistIdSchema, AlbumIdSchema]),
       kind: z.enum(["artist", "album"]),
@@ -96,10 +97,10 @@ export const browseTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. Keep URLs private.",
+      "Create temporary download URLs (about 15 minutes) for tracks, images, attachments (such as rip logs and booklets), or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. Keep URLs private.",
     input: {
       ids: CreateMediaArchiveRequestSchema.shape.ids.describe(
-        "Track, image, album, artist or playlist IDs.",
+        "Track, image, attachment, album, artist or playlist IDs.",
       ),
       quality: z
         .enum(["original", "encoded"])
@@ -109,6 +110,10 @@ export const browseTools = {
         .boolean()
         .optional()
         .describe("Also link the artwork of each album or playlist asked for."),
+      includeAttachments: z
+        .boolean()
+        .optional()
+        .describe("Also link the attachments of each album asked for."),
       ...asProfile,
     },
   }),
@@ -233,16 +238,32 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
       return ok({
         collection,
         trackIds,
+        ...(kind === "album"
+          ? {
+              attachments: albumAttachments(entities, id).map((attachment) => ({
+                id: attachment.id,
+                name: attachment.name,
+                mediaType: attachment.sourceFile?.mediaType ?? null,
+                byteSize: attachment.sourceFile?.byteSize ?? null,
+              })),
+            }
+          : {}),
         revision,
       });
     },
 
-    async get_media_links({ ids, quality = "original", includeArtwork = false }) {
+    async get_media_links({
+      ids,
+      quality = "original",
+      includeArtwork = false,
+      includeAttachments = false,
+    }) {
       const { entities } = await snapshot();
       const plan = planMediaDownloads(entities, {
         ids,
         quality,
         includeArtwork,
+        includeAttachments,
       });
       if (plan.items.length === 0) {
         return err({

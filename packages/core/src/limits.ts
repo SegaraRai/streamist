@@ -8,7 +8,7 @@ export const LIMITS = {
   uploadBytes: 2 * 1024 * 1024 * 1024,
   /** Files in one import (one upload source). */
   filesPerImport: 2_000,
-  /** A CUE sheet or a note, which the Worker reads whole. */
+  /** A CUE sheet or a lyrics file, which the Worker reads whole. */
   textFileBytes: 1024 * 1024,
   /**
    * Lyrics that a file beside the audio brings, as JSON: they travel with the command that imports
@@ -23,6 +23,10 @@ export const LIMITS = {
   pendingUploads: 1_000,
   /** Images of one album; booklets scan many pages. */
   albumImages: 200,
+  /** A file kept beside the music, such as a rip log or a booklet; the Worker reads it to measure it. */
+  attachmentBytes: 200 * 1024 * 1024,
+  /** Attachments of one album. */
+  albumAttachments: 100,
   /** Pictures imported from one audio file's tags; more are left out and reported. */
   embeddedPictures: 48,
   /** Outputs of one transcoder request, which the transcoder refuses beyond. */

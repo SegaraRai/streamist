@@ -1,0 +1,425 @@
+import { randomUUIDv7 } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
+import {
+  CompleteUploadResponseSchema,
+  CreateUploadApiResponseSchema,
+  LibraryCommandReceiptSchema,
+  RepairReportSchema,
+  crc32,
+  plannedArtifacts,
+  type PublicLibraryEntity,
+  type SourceFileKind,
+} from "@streamist/core";
+import { expect, it, vi } from "vite-plus/test";
+
+import type { Env } from "../src/env.ts";
+import { materializeIngest } from "../src/library/ingest.ts";
+import { profileCanAccessMedia } from "../src/library/media.ts";
+import { publicLibrarySnapshot } from "../src/library/public-library.ts";
+import type { LibraryCaller } from "../src/library/types.ts";
+import { sha256, sha256Hex } from "../src/utils.ts";
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
+import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    readonly env: Env;
+    constructor(ctx: DurableObjectState, env: Env) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  },
+  WorkflowEntrypoint: Object,
+}));
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
+
+const { app } = await import("../src/index.ts");
+const { cleanupStaleUploads } = await import("../src/uploads/uploads.ts");
+
+/** An account whose library has two albums, each with one track. */
+async function openAccount() {
+  const opened = await openLibrary();
+  const { library } = opened;
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const execute = (command: object) => {
+    const commandId = randomUUIDv7();
+    const receipt = LibraryCommandReceiptSchema.parse(
+      data(
+        library.execute(caller, {
+          commandId,
+          userId,
+          baseRevision: library.revision(),
+          createdAt: new Date().toISOString(),
+          command,
+        }),
+      ),
+    );
+    expect(receipt).toMatchObject({ outcome: "applied" });
+    return commandId;
+  };
+  const artistId = randomUUIDv7();
+  const albumId = randomUUIDv7();
+  const otherAlbumId = randomUUIDv7();
+  execute({ type: "artist.create", artistId, name: "Artist" });
+  for (const id of [albumId, otherAlbumId]) {
+    execute({
+      type: "album.create",
+      albumId: id,
+      title: "Album",
+      credits: [{ artistId, role: "primary" }],
+    });
+    createTrack(library, {
+      userId,
+      revision: library.revision(),
+      track: { id: randomUUIDv7(), albumId: id, artistId },
+    });
+  }
+  return { ...opened, userId, caller, execute, albumId, otherAlbumId };
+}
+
+const attachments = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
+  publicLibrarySnapshot(library).entities.filter(
+    (entity): entity is Extract<PublicLibraryEntity, { entityType: "attachment" }> =>
+      entity.entityType === "attachment",
+  );
+
+/** Serves the API to the account, with a bucket that holds `objects`. */
+async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
+  const objects = new Map<string, Uint8Array>();
+  const accounts = openAccountsDb();
+  const bearer = "a".repeat(43);
+  const now = Date.now();
+  accounts
+    .prepare(
+      `INSERT INTO users (id, username, display_name, durable_object_name, created_at, updated_at, locale, is_owner)
+       VALUES (?, 'owner', 'Owner', 'owner', 0, 0, 'en', 1)`,
+    )
+    .run(account.userId);
+  accounts
+    .prepare(
+      `INSERT INTO oauth_access_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
+       VALUES (?, 'family', ?, 'streamist-cli', 'library:read uploads', ?, ?)`,
+    )
+    .run(await sha256(bearer), account.userId, now + 60_000, now);
+  const env = {
+    APP_ORIGIN: "https://streamist.example",
+    R2_ACCOUNT_ID: "account",
+    R2_ACCESS_KEY_ID: "key",
+    R2_SECRET_ACCESS_KEY: "secret",
+    R2_BUCKET_NAME: "media",
+    ACCOUNTS: fakeD1(accounts),
+    LIBRARIES: { getByName: () => account.library },
+    MEDIA: {
+      head: async (key: string) => {
+        const bytes = objects.get(key);
+        return bytes ? { size: bytes.length } : null;
+      },
+      get: async (key: string) => {
+        const bytes = objects.get(key);
+        return bytes ? { size: bytes.length, body: new Blob([bytes.slice()]).stream() } : null;
+      },
+      delete: async (key: string) => void objects.delete(key),
+    },
+  } as unknown as Env;
+  const post = async (path: string, body: object) => {
+    const response = await app.request(
+      `https://streamist.example/api${path}`,
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  /** Stages a file for an album and puts its bytes where the upload URL would. */
+  const stage = async (filename: string, bytes: Uint8Array, albumId: string = account.albumId) => {
+    const staged = await post("/uploads", {
+      filename,
+      byteSize: bytes.length,
+      attachmentAlbumId: albumId,
+    });
+    if (staged.status !== 200) {
+      return { ...staged, key: "", complete: null };
+    }
+    const created = CreateUploadApiResponseSchema.parse(staged.body);
+    if (!created.ok) {
+      throw new Error("The upload was refused");
+    }
+    const { sourceId, sourceFileId } = created.data;
+    const key = `users/${account.userId}/sources/${sourceId}/${sourceFileId}`;
+    objects.set(key, bytes);
+    return {
+      ...staged,
+      key,
+      complete: () => post(`/uploads/${sourceId}/${sourceFileId}/complete`, { sourceFileId }),
+    };
+  };
+  return { accounts, env, objects, post, stage };
+}
+
+it("keeps a file with an album, where it is listed, renamed, exported and downloaded", async () => {
+  const account = await openAccount();
+  const { library, caller, albumId, execute } = account;
+  const { accounts, env, objects, stage } = await serve(account);
+  const bytes = new TextEncoder().encode("booklet");
+  const staged = await stage("Scans/Booklet.pdf", bytes);
+  const completed = await staged.complete!();
+  expect(completed.status).toBe(200);
+  const [attachment] = attachments(library);
+  expect(CompleteUploadResponseSchema.parse(completed.body)).toEqual({
+    ok: true,
+    data: { outcome: "attached", attachmentId: attachment!.id },
+  });
+  expect(attachment).toMatchObject({
+    albumId,
+    name: "Booklet.pdf",
+    sourceFile: { mediaType: "application/pdf", byteSize: bytes.length, kind: "supplemental" },
+  });
+  expect(
+    account.db
+      .prepare("SELECT sha256, crc32 FROM media_blobs WHERE object_key = ?")
+      .get(staged.key),
+  ).toEqual({ sha256: await sha256Hex(bytes), crc32: crc32(bytes) });
+
+  // Neither clean-up of uploads takes it, though nothing was committed.
+  accounts.exec("UPDATE uploads SET completed_at = 1, last_activity_at = 1");
+  await cleanupStaleUploads(env);
+  expect(objects.has(staged.key)).toBe(true);
+  expect(attachments(library)).toHaveLength(1);
+  const [{ source_id }] = accounts.prepare("SELECT source_id FROM uploads").all() as [
+    { source_id: string },
+  ];
+  expect(library.discardUncommittedSource(caller.userId, source_id)).toEqual({
+    committed: true,
+    discarded: 0,
+  });
+
+  execute({
+    type: "attachment.update",
+    attachmentId: attachment!.id,
+    patch: { name: "Notes.pdf" },
+  });
+  const path = attachment!.sourceFile!.downloadPath!;
+  expect(data(library.mediaLinks(caller, { paths: [path] })).links).toEqual([
+    expect.objectContaining({ filename: "Notes.pdf", objectKey: staged.key }),
+  ]);
+});
+
+it("completes an upload whose attachment the library has, instead of deleting its file", async () => {
+  const account = await openAccount();
+  const { accounts, env, objects, stage } = await serve(account);
+  const staged = await stage("rip.log", new Uint8Array([1]));
+  await staged.complete!();
+  const abandoned = await stage("other.log", new Uint8Array([2]));
+  // As if the answer of the library had been lost.
+  accounts.exec(
+    "UPDATE uploads SET status = 'pending', completed_at = NULL, committed_at = NULL, last_activity_at = 1",
+  );
+  expect(await cleanupStaleUploads(env)).toMatchObject({ aborted: 1, failed: 0 });
+  expect([staged.key, abandoned.key].map((key) => objects.has(key))).toEqual([true, false]);
+  expect(
+    accounts
+      .prepare(
+        "SELECT status, committed_at IS NOT NULL AS kept FROM uploads ORDER BY filename DESC",
+      )
+      .all(),
+  ).toEqual([
+    { status: "completed", kept: 1 },
+    { status: "aborted", kept: 0 },
+  ]);
+});
+
+it("refuses music and images as attachments, and albums that are not there", async () => {
+  const account = await openAccount();
+  const { stage } = await serve(account);
+  const bytes = new Uint8Array([1]);
+  expect((await stage("song.flac", bytes)).status).toBe(400);
+  expect((await stage("cover.png", bytes)).status).toBe(400);
+  expect((await stage("rip.log", bytes, randomUUIDv7())).status).toBe(404);
+  const orphaned = await stage("rip.log", bytes);
+  account.execute({ type: "album.delete", albumId: account.albumId });
+  expect((await orphaned.complete!()).status).toBe(404);
+  expect(attachments(account.library)).toEqual([]);
+});
+
+it("moves, trashes and restores an attachment with its file", async () => {
+  const account = await openAccount();
+  const { library, caller, albumId, otherAlbumId, execute } = account;
+  const { stage } = await serve(account);
+  await (
+    await stage("rip.log", new Uint8Array([1]))
+  ).complete!();
+  const { id: attachmentId } = attachments(library)[0]!;
+
+  execute({ type: "attachment.move", attachmentId, albumId: otherAlbumId });
+  expect(attachments(library)).toMatchObject([{ albumId: otherAlbumId }]);
+  execute({ type: "album.merge", sourceAlbumId: otherAlbumId, targetAlbumId: albumId });
+  expect(attachments(library)).toMatchObject([{ albumId }]);
+
+  const deleted = execute({ type: "attachment.delete", attachmentId });
+  expect(attachments(library)).toEqual([]);
+  expect(data(library.trashOriginals(caller, deleted)).files).toMatchObject([{ name: "rip.log" }]);
+  expect(data(library.trash(caller)).entries).toMatchObject([
+    { kind: "attachment", name: "rip.log", byteSize: 1 },
+  ]);
+  const album = execute({ type: "album.delete", albumId });
+  // It needs its album, and comes back with its file.
+  expect(library.restoreTrash(caller, deleted)).toMatchObject({ ok: false, requires: [album] });
+  data(library.restoreTrash(caller, album));
+  data(library.restoreTrash(caller, deleted));
+  expect(attachments(library)).toMatchObject([
+    { id: attachmentId, albumId, sourceFile: { filename: "rip.log" } },
+  ]);
+});
+
+it("shows an attachment to a managed profile only with its album", async () => {
+  const account = await openAccount();
+  const { library, caller, albumId } = account;
+  const { stage } = await serve(account);
+  await (
+    await stage("rip.log", new Uint8Array([1]))
+  ).complete!();
+  const sourceFileId = attachments(library)[0]!.sourceFile!.downloadPath!.split("/").at(-1)!;
+  const profile = (visibleAlbum: string | null) => {
+    const id = randomUUIDv7();
+    account.db
+      .prepare(
+        `INSERT INTO profiles(profile_id, name, kind, default_visibility, created_at, updated_at)
+         VALUES (?, 'Guest', 'managed', 'hidden', 0, 0)`,
+      )
+      .run(id);
+    if (visibleAlbum) {
+      account.db
+        .prepare(
+          `INSERT INTO profile_visibility_rules(profile_id, subject_type, subject_id, effect, updated_at)
+           VALUES (?, 'album', ?, 'include', 0)`,
+        )
+        .run(id, visibleAlbum);
+    }
+    return data(library.profiles(caller)).profiles.find((one) => one.id === id)!;
+  };
+  expect(profileCanAccessMedia(library, profile(albumId), "source", sourceFileId)).toBe(true);
+  expect(
+    profileCanAccessMedia(library, profile(account.otherAlbumId), "source", sourceFileId),
+  ).toBe(false);
+});
+
+/** Imports one audio file with a log, a booklet and its lyrics beside it. */
+async function importWithFiles() {
+  const { db, library } = await openLibrary({
+    env: {
+      TRANSFORM_QUEUE: { sendBatch: async () => {} } as unknown as Env["TRANSFORM_QUEUE"],
+    },
+  });
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const sourceId = randomUUIDv7();
+  const files = (
+    [
+      ["audio", "take.flac"],
+      ["supplemental", "rip.log"],
+      ["supplemental", "Booklet.pdf"],
+      ["supplemental", "take.lrc"],
+    ] satisfies [SourceFileKind, string][]
+  ).map(([kind, filename]) => {
+    const sourceFileId = randomUUIDv7();
+    const objectKey = `users/${userId}/sources/${sourceId}/${sourceFileId}`;
+    const file = { sourceFileId, objectKey, filename, kind };
+    data(
+      library.storeUploadedFile(caller, {
+        ...file,
+        sourceId,
+        mediaType: "application/octet-stream",
+        byteSize: 4,
+        sha256: "a".repeat(64),
+        crc32: 0,
+        cueBinding: null,
+      }),
+    );
+    return { ...file, sha256: "a".repeat(64), cueBinding: null, imageOwner: null };
+  });
+  const { job } = data(
+    library.commitSource(caller, { sourceId, executor: "cloud", files, cueSheets: [] }),
+  );
+  const { command } = data(library.jobItems(job.id)).items[0]!;
+  const finish = () =>
+    library.ctx.storage.transactionSync(() =>
+      materializeIngest(
+        library,
+        command,
+        plannedArtifacts(command).map((artifact) =>
+          artifact.spec.kind === "audio"
+            ? {
+                outcome: "ready" as const,
+                artifactId: artifact.artifactId,
+                objectKey: artifact.destinationObjectKey,
+                byteSize: 1,
+                sha256: "b".repeat(64),
+                crc32: 0,
+                durationMs: 1_000,
+                analysis: audioAnalysis(),
+              }
+            : { outcome: "discarded" as const, artifactId: artifact.artifactId },
+        ),
+      ),
+    );
+  finish();
+  return { db, library, caller, userId, finish };
+}
+
+const names = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
+  attachments(library)
+    .map(({ name }) => name)
+    .toSorted();
+
+it("attaches the files of an import to its album, but not its lyrics", async () => {
+  const { library, caller, userId, finish } = await importWithFiles();
+  expect(names(library)).toEqual(["Booklet.pdf", "rip.log"]);
+  const album = publicLibrarySnapshot(library).entities.find(
+    ({ entityType }) => entityType === "album",
+  )!;
+  expect(attachments(library).every(({ albumId }) => albumId === album.id)).toBe(true);
+  const exported = (quality: "original" | "encoded") =>
+    data(library.mediaArchive(caller, { ids: [album.id], quality })).files.map(({ name }) =>
+      name.split("/").at(-1),
+    );
+  expect(exported("original")).toEqual(expect.arrayContaining(["Booklet.pdf", "rip.log"]));
+  expect(exported("encoded")).toHaveLength(1);
+
+  // A file that finishes again brings back neither what was deleted nor a second of the rest.
+  const { id } = attachments(library).find(({ name }) => name === "rip.log")!;
+  data(
+    library.execute(caller, {
+      commandId: randomUUIDv7(),
+      userId,
+      baseRevision: library.revision(),
+      createdAt: new Date().toISOString(),
+      command: { type: "attachment.delete", attachmentId: id },
+    }),
+  );
+  finish();
+  expect(names(library)).toEqual(["Booklet.pdf"]);
+});
+
+/** Leaves the library as one from before albums had attachments. */
+function forgetAttachments(db: DatabaseSync) {
+  db.exec(`DELETE FROM entities WHERE entity_type = 'attachment'`);
+}
+
+it("attaches the files of earlier imports when it repairs", async () => {
+  const { db, library, userId } = await importWithFiles();
+  forgetAttachments(db);
+  const repair = async (apply: boolean) =>
+    RepairReportSchema.parse(data(await library.repair(apply, userId))).unattachedFiles;
+  expect(await repair(false)).toBe(2);
+  library.publicSnapshotCache = null;
+  expect(names(library)).toEqual([]);
+  expect(await repair(true)).toBe(2);
+  expect(names(library)).toEqual(["Booklet.pdf", "rip.log"]);
+  expect(await repair(true)).toBe(0);
+});

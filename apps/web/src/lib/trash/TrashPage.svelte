@@ -106,6 +106,8 @@
         return $t`Playlist`;
       case "image":
         return $t`Image`;
+      case "attachment":
+        return $t`Attachment`;
       case "tag":
         return $t`Tag`;
     }
@@ -127,6 +129,8 @@
         });
       case "image":
         return $t`Image · ${size}`;
+      case "attachment":
+        return $t`Attachment · ${size}`;
       default:
         return kindLabel(entry.kind);
     }
@@ -228,6 +232,7 @@
                   artist: "icon-lucide--user-round",
                   playlist: "icon-lucide--list-music",
                   image: "icon-lucide--image",
+                  attachment: "icon-lucide--paperclip",
                   tag: "icon-lucide--tag",
                 }[entry.kind],
               )}

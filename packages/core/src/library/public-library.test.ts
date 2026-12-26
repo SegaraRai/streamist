@@ -32,7 +32,7 @@ describe("public library contract", () => {
     expect(result.success).toBe(false);
     expect(
       PublicLibraryEntitySchema.options.map((option) => option.shape.entityType.value),
-    ).toEqual(["artist", "album", "track", "playlist", "image", "tag"]);
+    ).toEqual(["artist", "album", "track", "playlist", "image", "attachment", "tag"]);
   });
 
   it("exposes media through public paths without keys, checksums, or entity identifiers", () => {

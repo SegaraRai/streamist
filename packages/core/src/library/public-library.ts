@@ -8,6 +8,7 @@ import { FILENAME_MAX_LENGTH, MEDIA_TYPE_MAX_LENGTH } from "../text/text.ts";
 import {
   AlbumSchema,
   ArtistSchema,
+  AttachmentSchema,
   AudioVariantSchema,
   ImagePaletteSchema,
   ImagePlaceholderSchema,
@@ -242,6 +243,13 @@ export const PublicImageSchema = z.object({
   sourceFile: PublicSourceFileSchema.nullable().optional(),
 });
 
+export const PublicAttachmentSchema = AttachmentSchema.omit({
+  userId: true,
+  sourceFileId: true,
+}).extend({
+  sourceFile: PublicSourceFileSchema.nullable(),
+});
+
 /**
  * Long track text that the snapshot leaves out; clients read it per track when they show or edit
  * it.
@@ -277,11 +285,14 @@ export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
   PublicTrackSchema.extend({ entityType: z.literal("track") }),
   PublicPlaylistSchema.extend({ entityType: z.literal("playlist") }),
   PublicImageSchema.extend({ entityType: z.literal("image") }),
+  PublicAttachmentSchema.extend({ entityType: z.literal("attachment") }),
   PublicTagSchema.extend({ entityType: z.literal("tag") }),
 ]);
 
 export type PublicLibraryEntity = z.infer<typeof PublicLibraryEntitySchema>;
 
 export type PublicLibraryTrack = z.infer<typeof PublicTrackSchema>;
+
+export type PublicAttachment = z.infer<typeof PublicAttachmentSchema>;
 
 export type PublicTag = z.infer<typeof PublicTagSchema>;

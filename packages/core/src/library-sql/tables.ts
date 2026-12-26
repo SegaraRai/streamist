@@ -161,6 +161,22 @@ export const LIBRARY_SQL_TABLES = [
       ...timestamps,
     ],
   },
+  {
+    name: "attachments",
+    primaryKey: ["id"],
+    indexes: [["album_id"]],
+    columns: [
+      text("id", "get_media_links takes it"),
+      text("album_id"),
+      text(
+        "name",
+        "a file kept with the album, such as a rip log or a booklet, with its extension",
+      ),
+      text("file_media_type"),
+      integer("file_byte_size"),
+      ...timestamps,
+    ],
+  },
 ] as const satisfies readonly SqlTable[];
 
 export type LibrarySqlTableName = (typeof LIBRARY_SQL_TABLES)[number]["name"];

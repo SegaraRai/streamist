@@ -16,4 +16,8 @@ WHERE entity.deleted = 0 AND source.source_file_id IN (
   WHERE entity_type = 'track' AND entity_id IN (SELECT value FROM json_each(:idsJson))
   UNION ALL
   SELECT source_file_id FROM images WHERE owner_id IN (SELECT value FROM json_each(:idsJson))
+  UNION ALL
+  SELECT json_extract(payload, '$.sourceFileId') FROM entities
+  WHERE entity_type = 'attachment' AND deleted = 0
+    AND json_extract(payload, '$.albumId') IN (SELECT value FROM json_each(:idsJson))
 );

@@ -47,17 +47,40 @@ type DeleteCommand = Extract<LibraryCommand, { type: `${TrashKind}.delete` }>;
 function trashedSubject(command: LibraryCommand): { kind: TrashKind; id: string } | null {
   switch (command.type) {
     case "track.delete":
-      return { kind: "track", id: command.trackId };
+      return {
+        kind: "track",
+        id: command.trackId,
+      };
     case "album.delete":
-      return { kind: "album", id: command.albumId };
+      return {
+        kind: "album",
+        id: command.albumId,
+      };
     case "artist.delete":
-      return { kind: "artist", id: command.artistId };
+      return {
+        kind: "artist",
+        id: command.artistId,
+      };
     case "playlist.delete":
-      return { kind: "playlist", id: command.playlistId };
+      return {
+        kind: "playlist",
+        id: command.playlistId,
+      };
     case "image.delete":
-      return { kind: "image", id: command.imageId };
+      return {
+        kind: "image",
+        id: command.imageId,
+      };
+    case "attachment.delete":
+      return {
+        kind: "attachment",
+        id: command.attachmentId,
+      };
     case "tag.delete":
-      return { kind: "tag", id: command.tagId };
+      return {
+        kind: "tag",
+        id: command.tagId,
+      };
     default:
       return null;
   }
@@ -342,6 +365,7 @@ const RESTORE_ORDER: Record<Entity["entityType"], number> = {
   playlist: 4,
   audioVariant: 4,
   image: 4,
+  attachment: 4,
   imageVariant: 5,
 };
 
@@ -383,6 +407,13 @@ function requiredEntities(entity: Entity): {
           entityId: entity.owner.id,
         },
       ];
+    case "attachment":
+      return [
+        {
+          entityType: "album",
+          entityId: entity.albumId,
+        },
+      ];
     case "audioVariant":
       return [
         {
@@ -416,7 +447,9 @@ function sharedSourceFiles(
   );
   const wanted = new Set(
     restoring.flatMap((entity) =>
-      (entity.entityType === "track" || entity.entityType === "image") &&
+      (entity.entityType === "track" ||
+        entity.entityType === "image" ||
+        entity.entityType === "attachment") &&
       !restoringIds.has(entity.sourceFileId) &&
       !isLive(lib, "sourceFile", entity.sourceFileId)
         ? [entity.sourceFileId]

@@ -10,6 +10,7 @@ function emptyReport(overrides: Partial<RepairReport> = {}): RepairReport {
     danglingTrackAlbumIds: 0,
     danglingTrackArtistIds: 0,
     orphanVariants: 0,
+    unattachedFiles: 0,
     unusedArtists: 0,
     terminalJobsMissingEntities: 0,
     missingVariantObjects: 0,
@@ -45,9 +46,10 @@ describe("repairIssueCount", () => {
           outdatedImages: 4,
           outdatedMetadata: 5,
           unusedArtists: 6,
+          unattachedFiles: 7,
         }),
       ),
-    ).toBe(21);
+    ).toBe(28);
   });
 
   it("excludes items already repaired or queued when applied is true", () => {
@@ -56,6 +58,7 @@ describe("repairIssueCount", () => {
       danglingPlaylistEntries: 2,
       orphanVariants: 1,
       unusedArtists: 2,
+      unattachedFiles: 2,
       unreferencedArtifactObjects: 3,
       queuedArtifactDeletions: 3,
       outdatedImages: 2,
@@ -74,6 +77,7 @@ describe("repairIssueCount", () => {
     });
     expect(repairIssueSummary(withRemaining)).toEqual({
       referenceIssues: 1,
+      unattachedFiles: 0,
       unusedArtists: 0,
       storageIssues: 2,
       outdatedImages: 0,

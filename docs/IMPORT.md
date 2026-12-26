@@ -67,9 +67,10 @@ entity. Each list holds at most 500 items. A batch:
   batch by sending it again under a new key.
 - **May refer to anything it holds, in any order, or to anything earlier batches brought.**
   Send referenced entities in the same or an earlier batch: an album's artists and tags, a
-  track's album and source file, an image's owner and source file, a variant's track or image.
+  track's album and source file, an image's owner and source file, an attachment's album and source
+  file, a variant's track or image.
 - **Cannot hold accounts** (`user` entities): accounts are created by registering on the instance.
-- **Is checked as edits are:** tag names stay unique, images stay within their owner's limit,
+- **Is checked as edits are:** tag names stay unique, images and attachments stay within their limits,
   and an album has at most one artwork.
 
 ### What each entity needs
@@ -85,6 +86,7 @@ entity. Each list holds at most 500 items. A batch:
 | `audioVariant` | The encoded audio clients play: WebM Opus, `stream` at about 96 kb/s and `download` at about 192 kb/s.                                                                |
 | `image`        | Needs its palette; `role: "artwork"` makes it the cover.                                                                                                              |
 | `imageVariant` | AVIF renditions of an image; clients choose by width.                                                                                                                 |
+| `attachment`   | A file kept with an album, such as a rip log or a booklet. Its `sourceFile` has the kind `supplemental`; `name` includes the extension.                               |
 | `playlist`     | Entries name tracks; a track may appear more than once.                                                                                                               |
 
 ### Measuring audio and images

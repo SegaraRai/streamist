@@ -195,6 +195,7 @@ export function searchLibrary(
   const tagNamesOf = effectiveTagNames(entities);
   const searched = entities.flatMap((entity) =>
     entity.entityType === "image" ||
+    entity.entityType === "attachment" ||
     entity.entityType === "tag" ||
     (kind && kind !== entity.entityType)
       ? []

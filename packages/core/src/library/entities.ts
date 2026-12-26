@@ -6,6 +6,7 @@ import { SourceFileKindSchema } from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
+  AttachmentIdSchema,
   AudioVariantIdSchema,
   ByteSizeSchema,
   Crc32Schema,
@@ -286,6 +287,16 @@ export const ImageSchema = z
     }
   });
 
+/** A file kept with an album as it is, such as a rip log or a booklet in PDF. */
+export const AttachmentSchema = z.object({
+  id: AttachmentIdSchema,
+  /** The name it is shown and downloaded under, extension included. */
+  name: NonEmptyTextSchema,
+  albumId: AlbumIdSchema,
+  sourceFileId: SourceFileIdSchema,
+  ...ownedRecordMetadata,
+});
+
 export const SourceSchema = z.object({
   id: SourceIdSchema,
   kind: z.enum(["upload", "import", "migration"]),
@@ -373,6 +384,7 @@ export type Track = z.infer<typeof TrackSchema>;
 export type Playlist = z.infer<typeof PlaylistSchema>;
 export type PlaylistEntry = z.infer<typeof PlaylistEntrySchema>;
 export type Image = z.infer<typeof ImageSchema>;
+export type Attachment = z.infer<typeof AttachmentSchema>;
 export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
 export type ReleaseDate = z.infer<typeof ReleaseDateSchema>;
 export type Source = z.infer<typeof SourceSchema>;
@@ -388,6 +400,7 @@ export const EntitySchema = z.discriminatedUnion("entityType", [
   TrackSchema.extend({ entityType: z.literal("track") }),
   PlaylistSchema.extend({ entityType: z.literal("playlist") }),
   ImageSchema.extend({ entityType: z.literal("image") }),
+  AttachmentSchema.extend({ entityType: z.literal("attachment") }),
   SourceSchema.extend({ entityType: z.literal("source") }),
   SourceFileSchema.extend({ entityType: z.literal("sourceFile") }),
   AudioVariantSchema.extend({ entityType: z.literal("audioVariant") }),

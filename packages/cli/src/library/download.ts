@@ -91,12 +91,16 @@ export function registerDownload(program: Command) {
     .command("download")
     .alias("dl")
     .description(
-      "Download tracks, images, or every track of an album, artist or playlist (original by default)",
+      "Download tracks, images, attachments, or every track of an album, artist or playlist (original by default)",
     )
-    .argument("<id...>", "Track, album, artist, playlist or image IDs")
+    .argument("<id...>", "Track, album, artist, playlist, image or attachment IDs")
     .addOption(qualityOption())
     .option("-o, --output <dir>", "Destination directory", ".")
     .option("--artwork", "Also download the artwork of each album or playlist")
+    .option(
+      "--attachments",
+      "Also download the attachments of each album, such as logs and booklets",
+    )
     .option("--flat", "Write every file directly into the destination")
     .option("-f, --force", "Overwrite existing files")
     .option("-j, --jobs <n>", "Parallel downloads", intUpTo(MAX_PARALLEL), 3)
@@ -109,6 +113,7 @@ export function registerDownload(program: Command) {
         ids,
         quality: options.quality,
         includeArtwork: options.artwork ?? false,
+        includeAttachments: options.attachments ?? false,
       });
       for (const id of plan.missing) {
         ctx.out.warn(`No ${options.quality} file for ${id}`);
@@ -199,9 +204,13 @@ export function registerDownload(program: Command) {
   program
     .command("link")
     .description("Print temporary download URLs (about 15 minutes) without downloading")
-    .argument("<id...>", "Track, album, artist, playlist or image IDs")
+    .argument("<id...>", "Track, album, artist, playlist, image or attachment IDs")
     .addOption(qualityOption())
     .option("--artwork", "Also include the artwork of each album or playlist")
+    .option(
+      "--attachments",
+      "Also include the attachments of each album, such as logs and booklets",
+    )
     .action(async (ids, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
@@ -210,6 +219,7 @@ export function registerDownload(program: Command) {
         ids,
         quality: options.quality,
         includeArtwork: options.artwork ?? false,
+        includeAttachments: options.attachments ?? false,
       });
       for (const id of plan.missing) {
         ctx.out.warn(`No ${options.quality} file for ${id}`);

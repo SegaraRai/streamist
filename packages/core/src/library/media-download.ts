@@ -3,17 +3,19 @@ import { largestArtworkSource, type PublicLibraryEntity } from "./public-library
 export type MediaQuality = "original" | "encoded";
 
 export type MediaDownloadSelection = {
-  /** Track, album, artist, playlist or image IDs. Collections expand to their tracks. */
+  /** Track, album, artist, playlist, image or attachment IDs. Collections expand to their tracks. */
   ids: readonly string[];
   quality: MediaQuality;
   /** Also include the artwork image of each selected album or playlist. */
   includeArtwork?: boolean;
+  /** Also include the attachments of each selected album, which have only an original. */
+  includeAttachments?: boolean;
 };
 
 export type MediaDownloadItem = {
   /** `/media/...` path to pass to POST /api/media/links. */
   path: string;
-  entityType: "track" | "image";
+  entityType: "track" | "image" | "attachment";
   entityId: string;
   /** Album title and track position, for sorting files into folders. */
   albumId: string | null;
@@ -30,6 +32,8 @@ export type MediaDownloadPlan = {
 type Track = Extract<PublicLibraryEntity, { entityType: "track" }>;
 
 type Image = Extract<PublicLibraryEntity, { entityType: "image" }>;
+
+type Attachment = Extract<PublicLibraryEntity, { entityType: "attachment" }>;
 
 /** Relative `/media/...` path of a possibly absolute media URL. */
 export function mediaPath(locator: string): string {
@@ -52,6 +56,25 @@ export function imageMediaPath(image: Image, quality: MediaQuality): string | nu
   }
   const largest = largestArtworkSource(image.preview.sources);
   return largest ? mediaPath(largest.src) : null;
+}
+
+/** Attachments are kept as they are, so every quality asks for the uploaded file. */
+export function attachmentMediaPath(attachment: Attachment): string | null {
+  const path = attachment.sourceFile?.downloadPath;
+  return path ? mediaPath(path) : null;
+}
+
+/** The attachments of an album by name, as people list them. */
+export function albumAttachments(
+  entities: readonly PublicLibraryEntity[],
+  albumId: string,
+): Attachment[] {
+  return entities
+    .filter(
+      (entity): entity is Attachment =>
+        entity.entityType === "attachment" && entity.albumId === albumId,
+    )
+    .toSorted((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }));
 }
 
 /** Resolves entity IDs to the media paths to download, deduplicating shared source files. */
@@ -101,6 +124,24 @@ export function planMediaDownloads(
     }
     return true;
   };
+  const addAttachment = (attachment: Attachment) => {
+    const path = attachmentMediaPath(attachment);
+    if (!path) {
+      return false;
+    }
+    if (!seen.has(path)) {
+      seen.add(path);
+      items.push({
+        path,
+        entityType: "attachment",
+        entityId: attachment.id,
+        albumId: attachment.albumId,
+        discNumber: null,
+        trackNumber: null,
+      });
+    }
+    return true;
+  };
   const ordered = (list: Track[]) =>
     list.toSorted(
       (left, right) =>
@@ -115,6 +156,8 @@ export function planMediaDownloads(
       found = addTrack(entity);
     } else if (entity?.entityType === "image") {
       found = addImage(entity);
+    } else if (entity?.entityType === "attachment") {
+      found = addAttachment(entity);
     } else if (
       entity?.entityType === "album" ||
       entity?.entityType === "artist" ||
@@ -143,6 +186,11 @@ export function planMediaDownloads(
         );
         if (artwork) {
           addImage(artwork);
+        }
+      }
+      if (selection.includeAttachments && entity.entityType === "album") {
+        for (const attachment of albumAttachments(entities, id)) {
+          found = addAttachment(attachment) || found;
         }
       }
     }

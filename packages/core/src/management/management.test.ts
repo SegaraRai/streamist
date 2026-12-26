@@ -1212,6 +1212,42 @@ describe("library ceilings", () => {
     ).toThrow(new LibraryCommandPlanError(LIMIT_EXCEEDED));
   });
 
+  it("refuses moving an attachment to an album that has as many as it may", () => {
+    const attachment = (suffix: string, albumId: string) =>
+      entity({
+        entityType: "attachment",
+        id: id(suffix),
+        name: "rip.log",
+        albumId,
+        sourceFileId: id(suffix),
+        ...metadata,
+      });
+    const other = entity({ ...album, id: id("21") });
+    const moved = attachment("300000", other.id);
+    const move = (count: number) =>
+      planLibraryCommand(
+        [
+          album,
+          other,
+          moved,
+          ...Array.from({ length: count }, (_, index) =>
+            attachment(String(200_000 + index), album.id),
+          ),
+        ],
+        LibraryCommandSchema.parse({
+          type: "attachment.move",
+          attachmentId: moved.id,
+          albumId: album.id,
+        }),
+        userId,
+        timestamp,
+      );
+    expect(move(LIMITS.albumAttachments - 1).writes).toHaveLength(1);
+    expect(() => move(LIMITS.albumAttachments)).toThrow(
+      new LibraryCommandPlanError(LIMIT_EXCEEDED),
+    );
+  });
+
   it("refuses adding tracks past a playlist's ceiling", () => {
     const long = entity({
       ...playlist,

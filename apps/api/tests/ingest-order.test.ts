@@ -892,6 +892,8 @@ it("adopts the four stopped pre-scheduler Workflows on upgrade without resending
   const { db, library, command, sent, check } = await scheduledImport();
   try {
     db.exec(`
+    DROP INDEX entities_attachment_album;
+    DROP INDEX entities_attachment_file;
     DROP TABLE plays;
     DROP TABLE play_purges;
     DROP TABLE entity_redirects;

@@ -1,11 +1,13 @@
 import type { CueAudioBinding, MutationReceipt, SourceFileKind } from "@streamist/core";
 
 import { uuidV7 } from "../utils.ts";
+import { attachmentRoom, newAttachment } from "./attachments.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectEntity } from "./entities.ts";
 import getLiveEntity from "./queries/ingest/get-live-entity.sql";
 import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
 import { fail, ok } from "./result.ts";
+import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { pushMutations } from "./sync.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -23,6 +25,15 @@ export interface UploadedFile {
   crc32: number | null;
   objectKey: string;
   cueBinding: CueAudioBinding | null;
+  /** The album that keeps the file as it is, for one uploaded as an attachment. */
+  attachment?: UploadedAttachment | null;
+}
+
+/** The attachment that an upload declared: its ID is minted once, so a retry makes no second. */
+export interface UploadedAttachment {
+  id: string;
+  albumId: string;
+  name: string;
 }
 
 /** True when every mutation of a batch applied, or had applied before. */
@@ -45,6 +56,16 @@ export function storeUploadedFile(
   caller: LibraryCaller,
   file: UploadedFile,
 ) {
+  const { attachment } = file;
+  if (attachment && !entityExists(lib, "attachment", attachment.id)) {
+    const room = attachmentRoom(lib, attachment.albumId);
+    if (room === null) {
+      return fail(404, "The album was not found");
+    }
+    if (room === 0) {
+      return fail(409, "The album has no room for more attachments");
+    }
+  }
   const revision = currentRevision(lib);
   const now = new Date().toISOString();
   const existing = getSourceCreatedAt.runSync(lib.sql, {
@@ -95,12 +116,27 @@ export function storeUploadedFile(
         createdAt: now,
         updatedAt: now,
       }),
+      ...(attachment
+        ? [
+            mutation(
+              revision + 2,
+              "attachment",
+              attachment.id,
+              newAttachment({
+                ...attachment,
+                sourceFileId: file.sourceFileId,
+                userId: caller.userId,
+                now,
+              }),
+            ),
+          ]
+        : []),
     ],
   });
   if (!result.ok) {
     return result;
   }
-  return mutationsApplied(result.data.receipts, 2)
+  return mutationsApplied(result.data.receipts, attachment ? 3 : 2)
     ? ok(null)
     : fail(409, "File metadata update failed");
 }

@@ -30,6 +30,7 @@ import { albumFromTags } from "./album-tags.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
 import { unusedArtistIds } from "./artist-cleanup.ts";
 import { resolveLibraryArtistNames } from "./artist-names.ts";
+import { importedAttachments } from "./attachments.ts";
 import { dispatchCloud } from "./cloud-jobs.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
@@ -1232,6 +1233,16 @@ export function materializeIngest(
         updatedAt: now,
       });
     }
+  }
+  if (sourceId && ingestPlan.tracks.length) {
+    entities.push(
+      ...importedAttachments(lib, {
+        sourceId,
+        albumId: ingestPlan.album.id,
+        userId: command.userId,
+        now,
+      }),
+    );
   }
   // A range's analysis rides on one of its outputs; every output of a track shares a range.
   // It is stored first because a track cannot be stored without one.

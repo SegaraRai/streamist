@@ -129,9 +129,20 @@ export function pullChanges(
   const changedKeys = new Set<string>();
   const deleted = new Map<
     string,
-    { entityType: "album" | "artist" | "image" | "playlist" | "tag" | "track"; id: string }
+    {
+      entityType: "album" | "artist" | "attachment" | "image" | "playlist" | "tag" | "track";
+      id: string;
+    }
   >();
-  const publicTypes = new Set(["album", "artist", "image", "playlist", "tag", "track"]);
+  const publicTypes = new Set([
+    "album",
+    "artist",
+    "attachment",
+    "image",
+    "playlist",
+    "tag",
+    "track",
+  ]);
   const imagesOf = (column: "image_id" | "source_file_id", id: string) => {
     const rows =
       column === "image_id"

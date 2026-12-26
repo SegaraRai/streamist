@@ -151,7 +151,7 @@ const entityId = (db: DatabaseSync, entityType: string) =>
     .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = ? AND deleted = 0")
     .get(entityType)?.id as string;
 
-it("deletes a track's original and the files beside it with the track, once the trash is purged", async () => {
+it("deletes a track's original with the track and the log with the album, once the trash is purged", async () => {
   const { db, library, caller, userId, audio, log } = await importAlbum({
     ingest: true,
   });
@@ -160,27 +160,32 @@ it("deletes a track's original and the files beside it with the track, once the 
     expect(entityId(db, "image")).toBeTruthy();
     const uploaded = new Set<unknown>([audio.sourceFileId, log.sourceFileId]);
     const picture = liveSourceFiles(db).find((id) => !uploaded.has(id));
-    data(
-      library.execute(caller, {
-        commandId: randomUUIDv7(),
-        userId,
-        baseRevision: library.revision(),
-        createdAt: new Date().toISOString(),
-        command: { type: "track.delete", trackId: entityId(db, "track") },
-      }),
-    );
-    expect(liveSourceFiles(db)).toEqual([picture]);
+    const execute = (command: object) =>
+      data(
+        library.execute(caller, {
+          commandId: randomUUIDv7(),
+          userId,
+          baseRevision: library.revision(),
+          createdAt: new Date().toISOString(),
+          command,
+        }),
+      );
+    execute({ type: "track.delete", trackId: entityId(db, "track") });
+    // The album keeps its log too, as an attachment.
+    expect(new Set(liveSourceFiles(db))).toEqual(new Set([picture, log.sourceFileId]));
     expect(entityId(db, "image")).toBeTruthy();
+    execute({ type: "album.delete", albumId: entityId(db, "album") });
+    expect(liveSourceFiles(db)).toEqual([]);
     // The trash keeps the files until it is purged.
     expect(queuedDeletions(db)).not.toContain(audio.objectKey);
-    expect(data(await library.purgeTrash(caller, null))).toEqual({ purged: 1 });
+    expect(data(await library.purgeTrash(caller, null))).toEqual({ purged: 2 });
     expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
   } finally {
     db.close();
   }
 });
 
-it("lays out the originals of a deleted track from the trash, without its embedded picture", async () => {
+it("lays out the originals of a deleted album from the trash, without its embedded picture", async () => {
   const { db, library, caller, userId, audio, log } = await importAlbum({
     ingest: true,
   });
@@ -193,8 +198,8 @@ it("lays out the originals of a deleted track from the trash, without its embedd
         baseRevision: library.revision(),
         createdAt: new Date().toISOString(),
         command: {
-          type: "track.delete",
-          trackId: entityId(db, "track"),
+          type: "album.delete",
+          albumId: entityId(db, "album"),
         },
       }),
     );

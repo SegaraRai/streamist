@@ -10,6 +10,7 @@ import {
 import { encodeBackupRow } from "../ops/backups.ts";
 import { GzipText } from "../ops/gzip-text.ts";
 import { longUnusedArtistIds } from "./artist-cleanup.ts";
+import { missingAttachments } from "./attachments.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
@@ -206,6 +207,14 @@ export async function repair(
       }
     }
   }
+  const unattachedFiles = missingAttachments(entities, new Date().toISOString()).map((value) =>
+    EntitySchema.parse(value),
+  );
+  if (apply) {
+    for (const attachment of unattachedFiles) {
+      repairedEntities.set(entityKey(attachment.entityType, attachment.id), attachment);
+    }
+  }
   const unusedArtists = longUnusedArtistIds(lib, entities);
   if (apply) {
     deletions.push(
@@ -329,6 +338,7 @@ export async function repair(
     danglingTrackAlbumIds,
     danglingTrackArtistIds,
     orphanVariants,
+    unattachedFiles: unattachedFiles.length,
     unusedArtists: unusedArtists.length,
     applied: apply,
     eventIds,

@@ -16,6 +16,7 @@ import { localeSetting } from "../locale.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
+  AttachmentIdSchema,
   ImageIdSchema,
   LanguageTagSchema,
   MutationIdSchema,
@@ -304,6 +305,25 @@ export const ArtworkClearCommandSchema = z.object({
   owner: ImageOwnerSchema,
 });
 
+export const AttachmentUpdateCommandSchema = z.object({
+  type: z.literal("attachment.update"),
+  attachmentId: AttachmentIdSchema,
+  patch: z.object({
+    name: lineInput(),
+  }),
+});
+
+export const AttachmentMoveCommandSchema = z.object({
+  type: z.literal("attachment.move"),
+  attachmentId: AttachmentIdSchema,
+  albumId: AlbumIdSchema,
+});
+
+export const AttachmentDeleteCommandSchema = z.object({
+  type: z.literal("attachment.delete"),
+  attachmentId: AttachmentIdSchema,
+});
+
 export const TagCreateCommandSchema = z.object({
   type: z.literal("tag.create"),
   tagId: TagIdSchema,
@@ -347,6 +367,9 @@ export const LibraryCommandSchema = z.discriminatedUnion("type", [
   ImageDeleteCommandSchema,
   ImageRoleReplaceCommandSchema,
   ArtworkClearCommandSchema,
+  AttachmentUpdateCommandSchema,
+  AttachmentMoveCommandSchema,
+  AttachmentDeleteCommandSchema,
   TagCreateCommandSchema,
   TagUpdateCommandSchema,
   TagDeleteCommandSchema,
@@ -532,6 +555,8 @@ export const RepairReportSchema = z.object({
   danglingTrackAlbumIds: z.int().nonnegative(),
   danglingTrackArtistIds: z.int().nonnegative(),
   orphanVariants: z.int().nonnegative(),
+  /** Imported logs, notes and booklets that no album holds yet; missing from older reports. */
+  unattachedFiles: z.int().nonnegative().default(0),
   /** Artists that nothing credits and no one described; missing from older reports. */
   unusedArtists: z.int().nonnegative().default(0),
   terminalJobsMissingEntities: z.int().nonnegative(),
@@ -623,7 +648,7 @@ export const ObjectReconciliationReportSchema = z.object({
 export const TrashEntrySchema = z.object({
   id: z.string().min(1),
   /** What was deleted: the kind of entity the delete command named. */
-  kind: z.enum(["track", "album", "artist", "playlist", "image", "tag"]),
+  kind: z.enum(["track", "album", "artist", "playlist", "image", "attachment", "tag"]),
   name: z.string(),
   /** Tracks it removed, the album's own included. */
   trackCount: z.int().nonnegative(),

@@ -14,7 +14,7 @@ import {
   SourceIdSchema,
   UPLOAD_MULTIPART_THRESHOLD_BYTES,
   UPLOAD_PART_BYTES,
-  crc32,
+  attachmentName,
   decodeCueSheet,
   imageLimit,
   nameFromFilename,
@@ -56,12 +56,13 @@ import {
 } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
+import { measureStream } from "../media/measure.ts";
 import { signR2Object, signedUrlExpiry } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
-import { jsonError, safeObjectKey, sha256Hex, uuidV7 } from "../utils.ts";
+import { jsonError, safeObjectKey, uuidV7 } from "../utils.ts";
 import { readLyrics } from "./lyrics.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
@@ -96,17 +97,33 @@ const ImageOwnerSchema = z.object({
   role: z.enum(["artwork", "heroBackground"]).nullable(),
 });
 
+/** The attachment an upload becomes, as `attachment` stores it. */
+const UploadedAttachmentSchema = z.object({
+  id: z.string(),
+  albumId: z.string(),
+  name: z.string(),
+});
+
+function parseStoredAttachment(value: string | null) {
+  return value === null ? null : UploadedAttachmentSchema.parse(JSON.parse(value));
+}
+
 /** Refuses an upload that would take an account past one of the instance's ceilings. */
 async function refuseUploadPastLimits(
   env: Env,
   user: AppEnv["Variables"]["principal"]["user"],
-  request: { sourceId?: string | undefined; imageOwner?: { type: string; id: string } | undefined },
+  request: {
+    sourceId?: string | undefined;
+    imageOwner?: { type: string; id: string } | undefined;
+    attachmentAlbumId?: string | undefined;
+  },
 ): Promise<Response | null> {
   const counts = await countUploadLimits.run(env.ACCOUNTS, {
     userId: user.id,
     sourceId: request.sourceId ?? "",
     imageOwnerType: request.imageOwner?.type ?? "",
     imageOwnerId: request.imageOwner?.id ?? "",
+    attachmentAlbumId: request.attachmentAlbumId ?? "",
   });
   if ((counts?.pending ?? 0) >= LIMITS.pendingUploads) {
     return jsonError(
@@ -128,6 +145,21 @@ async function refuseUploadPastLimits(
     const stored = await env.LIBRARIES.getByName(user.durableObjectName).imageCount(owner);
     if (stored + (counts?.pending_images ?? 0) >= limit) {
       return jsonError(`This item has at most ${String(limit)} images`, 409, LIMIT_EXCEEDED);
+    }
+  }
+  if (request.attachmentAlbumId) {
+    const room = await env.LIBRARIES.getByName(user.durableObjectName).attachmentRoom(
+      request.attachmentAlbumId,
+    );
+    if (room === null) {
+      return jsonError("The album was not found", 404);
+    }
+    if ((counts?.pending_attachments ?? 0) >= room) {
+      return jsonError(
+        `An album has at most ${String(LIMITS.albumAttachments)} attachments`,
+        409,
+        LIMIT_EXCEEDED,
+      );
     }
   }
   return null;
@@ -196,6 +228,19 @@ export async function cleanupStaleUploads(
   let failed = 0;
   for (const row of rows) {
     try {
+      const attachment = parseStoredAttachment(row.attachment);
+      if (
+        attachment &&
+        (await env.LIBRARIES.getByName(row.durable_object_name).hasAttachment(attachment.id))
+      ) {
+        // The library took it, but the answer that would have completed the upload was lost.
+        await completeUpload.run(env.ACCOUNTS, {
+          now: Date.now(),
+          sourceFileId: row.source_file_id!,
+          userId: row.user_id,
+        });
+        continue;
+      }
       await abortPendingUpload(env, row, row.user_id);
       const updated = await abortStaleUpload.run(env.ACCOUNTS, {
         now: Date.now(),
@@ -325,7 +370,8 @@ uploads.post(
   "/",
   limitSigning,
   defineAppHandler({ json: CreateUploadRequestSchema })(async (context, { json }) => {
-    const unavailable = await requireMediaTransform(context.env);
+    // An attachment is kept as it is, so it needs no transcoder.
+    const unavailable = json.attachmentAlbumId ? null : await requireMediaTransform(context.env);
     if (unavailable) {
       return unavailable;
     }
@@ -350,6 +396,13 @@ uploads.post(
         })
       : null;
     const cueBinding = json.cueBinding ? JSON.stringify(json.cueBinding) : null;
+    const attachment = json.attachmentAlbumId
+      ? JSON.stringify({
+          id: uuidV7(),
+          albumId: json.attachmentAlbumId,
+          name: attachmentName(json.filename),
+        } satisfies z.infer<typeof UploadedAttachmentSchema>)
+      : null;
     if (json.byteSize < UPLOAD_MULTIPART_THRESHOLD_BYTES) {
       await insertUpload.run(context.env.ACCOUNTS, {
         sourceFileId,
@@ -364,6 +417,7 @@ uploads.post(
         expectedSha256: json.sha256 ?? null,
         imageOwner,
         cueBinding,
+        attachment,
         textEncoding: json.textEncoding ?? null,
         now: Date.now(),
       });
@@ -404,6 +458,7 @@ uploads.post(
       expectedSha256: json.sha256 ?? null,
       imageOwner,
       cueBinding,
+      attachment,
       textEncoding: json.textEncoding ?? null,
       now: Date.now(),
     });
@@ -590,6 +645,7 @@ uploads.post(
     } catch {
       return context.json({ error: "stored CUE binding is invalid" }, 409);
     }
+    const attachment = parseStoredAttachment(uploadRecord.attachment);
     const key = uploadRecord.object_key;
     if (!safeObjectKey(user.id, key)) {
       return context.json({ error: "invalid object key" }, 400);
@@ -652,7 +708,7 @@ uploads.post(
     ) {
       return context.json({ error: "checksum does not match upload declaration" }, 409);
     }
-    // The transcoder measures what it reads; nothing reads these small files, so the Worker does.
+    // The transcoder measures what it reads; it never sees these files, so the Worker does.
     let digests: { sha256: string | null; crc32: number | null } = {
       sha256: declaredSha256,
       crc32: null,
@@ -662,8 +718,7 @@ uploads.post(
       if (!body) {
         return context.json({ error: "uploaded object was not found" }, 409);
       }
-      const bytes = new Uint8Array(await body.arrayBuffer());
-      digests = { sha256: await sha256Hex(bytes), crc32: crc32(bytes) };
+      digests = await measureStream(body.body);
       if (declaredSha256 && declaredSha256 !== digests.sha256) {
         return context.json({ error: "uploaded object does not match its checksum" }, 409);
       }
@@ -681,6 +736,7 @@ uploads.post(
         crc32: digests.crc32,
         objectKey: key,
         cueBinding,
+        attachment,
       },
     );
     if (!stored.ok) {
@@ -692,7 +748,9 @@ uploads.post(
           kind: uploadRecord.kind as SourceFileKind,
         }),
       );
-      return context.json({ error: "file metadata update failed" }, 409);
+      return attachment
+        ? context.json({ error: stored.message }, stored.status)
+        : context.json({ error: "file metadata update failed" }, 409);
     }
     if (json.sha256 && !uploadRecord.expected_sha256) {
       // A digest first declared here is what the transcoder checks the file it reads against.
@@ -717,9 +775,9 @@ uploads.post(
     );
     return context.json({
       ok: true,
-      data: {
-        outcome: "stored",
-      },
+      data: attachment
+        ? { outcome: "attached", attachmentId: attachment.id }
+        : { outcome: "stored" },
     });
   }),
 );

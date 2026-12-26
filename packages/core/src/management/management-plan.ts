@@ -201,6 +201,7 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       scanTypes.add("track");
       scanTypes.add("playlist");
       scanTypes.add("image");
+      scanTypes.add("attachment");
       scanTypes.add("audioVariant");
       scanTypes.add("imageVariant");
       break;
@@ -217,6 +218,7 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       );
       scanTypes.add("track");
       scanTypes.add("image");
+      scanTypes.add("attachment");
       break;
     case "artist.update":
       keys.push({
@@ -291,6 +293,26 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityId: command.owner.id,
       });
       scanTypes.add("image");
+      break;
+    case "attachment.update":
+    case "attachment.delete":
+      keys.push({
+        entityType: "attachment",
+        entityId: command.attachmentId,
+      });
+      break;
+    case "attachment.move":
+      keys.push(
+        {
+          entityType: "attachment",
+          entityId: command.attachmentId,
+        },
+        {
+          entityType: "album",
+          entityId: command.albumId,
+        },
+      );
+      scanTypes.add("attachment");
       break;
     case "tag.create":
     case "tag.update":
@@ -717,6 +739,11 @@ export function planLibraryCommand(
         type: "album",
         id: album.id,
       });
+      for (const entity of Array.from(entities.values())) {
+        if (entity.entityType === "attachment" && entity.albumId === album.id) {
+          remove(entity);
+        }
+      }
       remove(album);
       break;
     }
@@ -755,7 +782,19 @@ export function planLibraryCommand(
           if (role !== null) {
             occupiedRoles.add(role);
           }
-          put({ ...entity, owner: { type: "album", id: target.id }, role });
+          put({
+            ...entity,
+            owner: {
+              type: "album",
+              id: target.id,
+            },
+            role,
+          });
+        } else if (entity.entityType === "attachment" && entity.albumId === source.id) {
+          put({
+            ...entity,
+            albumId: target.id,
+          });
         }
       }
       const targetDiscs = new Set(target.discs.map(({ discNumber }) => discNumber));
@@ -886,11 +925,17 @@ export function planLibraryCommand(
           entity.role === command.role &&
           entity.id !== replacement?.id
         ) {
-          put({ ...entity, role: null });
+          put({
+            ...entity,
+            role: null,
+          });
         }
       }
       if (replacement && replacement.role !== command.role) {
-        put({ ...replacement, role: command.role });
+        put({
+          ...replacement,
+          role: command.role,
+        });
       }
       break;
     }
@@ -903,9 +948,28 @@ export function planLibraryCommand(
           entity.owner.id === command.owner.id &&
           entity.role === "artwork"
         ) {
-          put({ ...entity, role: null });
+          put({
+            ...entity,
+            role: null,
+          });
         }
       }
+      break;
+    }
+    case "attachment.update": {
+      put(mergeDefined(get("attachment", command.attachmentId), command.patch));
+      break;
+    }
+    case "attachment.move": {
+      const attachment = get("attachment", command.attachmentId);
+      put({
+        ...attachment,
+        albumId: get("album", command.albumId).id,
+      });
+      break;
+    }
+    case "attachment.delete": {
+      remove(get("attachment", command.attachmentId));
       break;
     }
     case "tag.create": {
@@ -936,7 +1000,10 @@ export function planLibraryCommand(
           (entity.entityType === "album" || entity.entityType === "track") &&
           entity.tagIds.includes(tag.id)
         ) {
-          put({ ...entity, tagIds: entity.tagIds.filter((id) => id !== tag.id) });
+          put({
+            ...entity,
+            tagIds: entity.tagIds.filter((id) => id !== tag.id),
+          });
         }
       }
       remove(tag);
@@ -945,7 +1012,9 @@ export function planLibraryCommand(
   }
 
   assertWithinLimits(sourceEntities, entities.values());
-  return { writes: [...writes.values()] };
+  return {
+    writes: [...writes.values()],
+  };
 }
 
 /**
@@ -957,6 +1026,7 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
   const counts = (entities: Iterable<Entity>) => {
     let tags = 0;
     const images = new Map<string, number>();
+    const attachments = new Map<string, number>();
     const entries = new Map<string, number>();
     const aliases = new Map<string, number>();
     const discs = new Map<string, number>();
@@ -968,6 +1038,8 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
       } else if (entity.entityType === "image") {
         const owner = entityKey(entity.owner.type, entity.owner.id);
         images.set(owner, (images.get(owner) ?? 0) + 1);
+      } else if (entity.entityType === "attachment") {
+        attachments.set(entity.albumId, (attachments.get(entity.albumId) ?? 0) + 1);
       } else if (entity.entityType === "playlist") {
         entries.set(entity.id, entity.entries.length);
       } else if (entity.entityType === "artist") {
@@ -981,7 +1053,7 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
         tempos.set(entity.id, entity.bpm ?? 0);
       }
     }
-    return { tags, images, entries, aliases, discs, tracks, tempos };
+    return { tags, images, attachments, entries, aliases, discs, tracks, tempos };
   };
   const previous = counts(before);
   const next = counts(after);
@@ -996,6 +1068,7 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
     }
   }
   for (const [kind, limit] of [
+    ["attachments", LIMITS.albumAttachments],
     ["entries", LIMITS.playlistTracks],
     ["aliases", LIMITS.artistAliases],
     ["discs", LIMITS.trackNumber],

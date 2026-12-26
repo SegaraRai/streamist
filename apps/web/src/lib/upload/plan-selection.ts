@@ -1,6 +1,7 @@
 import { msg } from "@lingui/core/macro";
 import {
   LIMITS,
+  companionFileLimit,
   decodeCueSheet,
   detectCueSheetEncoding,
   isLyricsFile,
@@ -90,8 +91,13 @@ export async function planSelection(
     rest.splice(0, rest.length, ...rest.filter(({ kind }) => kind === "audio"));
   }
   for (const { file, kind } of [...imports.flatMap((planned) => planned.files), ...rest]) {
-    if (kind === "supplemental" && file.size > LIMITS.textFileBytes) {
-      throw new LocalizedError(msg`Supplemental files must be 1 MB or smaller`);
+    const limit = companionFileLimit({ kind, filename: file.name });
+    if (limit !== null && file.size > limit) {
+      throw new LocalizedError(
+        limit === LIMITS.textFileBytes
+          ? msg`CUE sheets and lyrics files must be 1 MB or smaller`
+          : msg`Logs, notes and booklets must be 200 MB or smaller`,
+      );
     }
   }
   if (rest.length) {

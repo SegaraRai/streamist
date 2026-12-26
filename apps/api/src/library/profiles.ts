@@ -432,6 +432,8 @@ export function projectedLibrary(
       });
     } else if (entity.entityType === "image" && ownerVisible(entity.owner)) {
       projected.push(entity);
+    } else if (entity.entityType === "attachment" && visibleAlbumIds.has(entity.albumId)) {
+      projected.push(entity);
     } else if (entity.entityType === "tag" && visibleTagIds.has(entity.id)) {
       projected.push(entity);
     }

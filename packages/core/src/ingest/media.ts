@@ -16,7 +16,12 @@ import {
 import { LIMITS } from "../limits.ts";
 import { AudioAnalysisSchema } from "../media/audio-analysis.ts";
 import { ENCODED_IMAGE_FORMATS } from "../media/media-types.ts";
-import { SourceFileKindSchema, uploadKind } from "../media/upload-formats.ts";
+import {
+  SourceFileKindSchema,
+  isAttachable,
+  uploadKind,
+  type SourceFileKind,
+} from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
   ArtifactIdSchema,
@@ -106,6 +111,37 @@ export const CueAudioBindingSchema = z.object({
 
 export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;
 
+/**
+ * How large a file that comes with the music may be: a CUE sheet and lyrics are read as text, the
+ * others are kept as they are. Null for music and images, which have the limit of any upload.
+ */
+export function companionFileLimit(file: {
+  kind: SourceFileKind;
+  filename: string;
+}): number | null {
+  if (file.kind !== "cueSheet" && file.kind !== "supplemental") {
+    return null;
+  }
+  return isAttachable(file) ? LIMITS.attachmentBytes : LIMITS.textFileBytes;
+}
+
+function requestedKind(request: {
+  filename: string;
+  mediaType?: string | undefined;
+  kind?: SourceFileKind | undefined;
+  attachmentAlbumId?: string | undefined;
+}): SourceFileKind {
+  const named = uploadKind({
+    name: request.filename,
+    ...(request.mediaType ? { type: request.mediaType } : {}),
+  });
+  if (request.attachmentAlbumId) {
+    // Music and images have a place of their own; a CUE sheet kept with an album splits nothing.
+    return named === "cueSheet" ? "supplemental" : named;
+  }
+  return request.kind ?? named;
+}
+
 export const CreateUploadRequestSchema = z
   .object({
     sourceId: SourceIdSchema.optional(),
@@ -125,15 +161,12 @@ export const CreateUploadRequestSchema = z
     imageOwner: ImageOwnerSchema.optional(),
     imageName: lineInput().optional(),
     imageRole: ImageRoleSchema.nullable().optional(),
+    /** Keeps the file with this album as it is, once uploaded. It takes no commit and makes no job. */
+    attachmentAlbumId: AlbumIdSchema.optional(),
   })
   .transform((request) => ({
     ...request,
-    kind:
-      request.kind ??
-      uploadKind({
-        name: request.filename,
-        ...(request.mediaType ? { type: request.mediaType } : {}),
-      }),
+    kind: requestedKind(request),
   }))
   .superRefine((request, context) => {
     if (request.kind !== "image") {
@@ -146,6 +179,20 @@ export const CreateUploadRequestSchema = z
           });
         }
       }
+    }
+    if (request.attachmentAlbumId && request.kind !== "supplemental") {
+      context.addIssue({
+        code: "custom",
+        path: ["attachmentAlbumId"],
+        message: "Music and images cannot be attachments; import music, and add images as images",
+      });
+    }
+    if (request.attachmentAlbumId && request.sourceId) {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceId"],
+        message: "An attachment is not part of an import",
+      });
     }
     if (request.imageRole === "heroBackground" && request.imageOwner?.type !== "artist") {
       context.addIssue({
@@ -175,15 +222,13 @@ export const CreateUploadRequestSchema = z
         message: "cueBinding requires an explicit sourceId",
       });
     }
-    // The Worker reads these whole to check them, as the transcoder never sees them.
-    if (
-      (request.kind === "supplemental" || request.kind === "cueSheet") &&
-      request.byteSize > LIMITS.textFileBytes
-    ) {
+    // The Worker reads these to measure them, as the transcoder never sees them.
+    const limit = companionFileLimit(request);
+    if (limit !== null && request.byteSize > limit) {
       context.addIssue({
         code: "custom",
         path: ["byteSize"],
-        message: `${request.kind === "cueSheet" ? "CUE sheets" : "supplemental files"} must not exceed 1 MiB`,
+        message: `${request.filename} must not exceed ${String(limit / (1024 * 1024))} MiB`,
       });
     }
   });

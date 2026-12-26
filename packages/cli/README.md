@@ -95,12 +95,13 @@ streamist download ALBUM_ID -o "D:\Downloads"
 streamist download TRACK_ID PLAYLIST_ID --quality encoded
 ```
 
-`download` takes the IDs of tracks, albums, artists, playlists and images. It saves your original
+`download` takes the IDs of tracks, albums, artists, playlists, images and attachments. It saves your original
 files, or the converted ones with `--quality encoded`, into `Artist/Album/` folders. Tracks cut from
 one file with a CUE sheet share that one original.
 
 Files that are already there with the same size are skipped unless you pass `--force`. `--artwork`
-adds the artwork, and `--flat` leaves out the folders.
+adds the artwork, `--attachments` adds the files kept with each album, such as rip logs and
+booklets, and `--flat` leaves out the folders.
 
 `streamist link ID` prints download links instead. They work for about 15 minutes without signing
 in, so keep them private.

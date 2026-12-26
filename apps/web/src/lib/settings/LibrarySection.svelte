@@ -103,6 +103,14 @@
         }),
       );
     }
+    if (summary.unattachedFiles > 0) {
+      parts.push(
+        $plural(summary.unattachedFiles, {
+          one: "# file to attach to its album",
+          other: "# files to attach to their albums",
+        }),
+      );
+    }
     if (summary.unusedArtists > 0) {
       parts.push(
         $plural(summary.unusedArtists, {

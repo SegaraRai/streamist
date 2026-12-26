@@ -214,7 +214,9 @@ export function partOfLibrary(
     entities: entities.filter((entity) =>
       entity.entityType === "image"
         ? entity.owner.id === selection.imageOwnerId
-        : selection.ids.has(entity.id),
+        : entity.entityType === "attachment"
+          ? entity.albumId === selection.imageOwnerId
+          : selection.ids.has(entity.id),
     ),
     part,
   };

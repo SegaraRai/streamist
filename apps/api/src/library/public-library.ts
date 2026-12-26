@@ -32,6 +32,7 @@ import { requestedProfile } from "./profiles.ts";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
 import getPublicImage from "./queries/public/get-public-image.sql";
 import getPublicSource from "./queries/public/get-public-source.sql";
+import listAlbumAttachments from "./queries/public/list-album-attachments.sql";
 import listPublicAudioVariants from "./queries/public/list-public-audio-variants.sql";
 import listPublicEntities from "./queries/public/list-public-entities.sql";
 import listPublicImageSizes from "./queries/public/list-public-image-sizes.sql";
@@ -353,6 +354,15 @@ export function publicLibraryEntities(
         }),
       ];
     }
+    if (entity.entityType === "attachment") {
+      const { userId: _userId, sourceFileId, ...value } = entity;
+      return [
+        PublicLibraryEntitySchema.parse({
+          ...value,
+          sourceFile: sourceFiles.get(sourceFileId) ?? null,
+        }),
+      ];
+    }
     if (entity.entityType === "tag") {
       const { userId: _userId, ...value } = entity;
       return [PublicLibraryEntitySchema.parse(value)];
@@ -382,6 +392,14 @@ export function publicLibraryEntities(
     for (const image of images.values()) {
       if (image.owner.id === selection.imageOwnerId) {
         entities.push(...publicEntities(image));
+      }
+    }
+    if (selection.imageOwnerId) {
+      // The owner may be an artist or a playlist, which have none.
+      for (const row of listAlbumAttachments.runSync(lib.sql, {
+        albumId: selection.imageOwnerId,
+      })) {
+        entities.push(...publicEntities(projectEntity(lib, row)));
       }
     }
   }

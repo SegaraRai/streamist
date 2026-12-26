@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { TEXT_MAX_LENGTH, clipLine } from "../text/text.ts";
+import { FILENAME_MAX_LENGTH, TEXT_MAX_LENGTH, clipLine } from "../text/text.ts";
 import { mediaTypeForFormat } from "./media-types.ts";
 
 export const SourceFileKindSchema = z.enum(["audio", "image", "cueSheet", "supplemental"]);
@@ -126,6 +126,11 @@ export function isLyricsFile(name: string): boolean {
   return /\.lrc$/iu.test(name);
 }
 
+/** Whether an import keeps a file with the album it makes: one that is neither music nor used for it. */
+export function isAttachable({ kind, filename }: { kind: string; filename: string }): boolean {
+  return kind === "supplemental" && !isLyricsFile(filename);
+}
+
 /** What a file and its companions, such as its lyrics, have in common: its name without extension. */
 export function fileStem(name: string): string {
   const filename = leafName(name);
@@ -161,6 +166,16 @@ export function uploadMediaType(
 /** Whether a stored type is one an upload can have; older uploads kept the client's type. */
 export function isUploadMediaType(mediaType: string): boolean {
   return mediaType === UNKNOWN_MEDIA_TYPE || byMediaType.has(mediaType);
+}
+
+/** The name an attachment takes from its file: without folders, and clipped before its extension. */
+export function attachmentName(filename: string): string {
+  const leaf = clipLine(filename.split(/[\\/]/u).at(-1) ?? "", FILENAME_MAX_LENGTH) || "_";
+  const extension = /.\.([^.]{1,16})$/u.exec(leaf)?.[1];
+  const suffix = extension ? `.${extension}` : "";
+  return (
+    clipLine(leaf.slice(0, leaf.length - suffix.length), TEXT_MAX_LENGTH - suffix.length) + suffix
+  );
 }
 
 /**

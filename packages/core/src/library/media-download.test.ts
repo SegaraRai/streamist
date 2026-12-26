@@ -104,6 +104,25 @@ it("adds artwork on request and reports unknown IDs", () => {
   ]);
 });
 
+it("adds the attachments of an album on request, in any quality, and finds one by its ID", () => {
+  const attachment = (id: string, name: string) =>
+    ({
+      entityType: "attachment",
+      id,
+      name,
+      albumId: "album",
+      sourceFile: { downloadPath: `/media/source/${id}-file` },
+    }) as unknown as PublicLibraryEntity;
+  const library = [...entities, attachment("log", "rip.log"), attachment("pdf", "Booklet.pdf")];
+  const plan = (ids: string[], includeAttachments: boolean) =>
+    planMediaDownloads(library, { ids, quality: "encoded", includeAttachments }).items.flatMap(
+      (item) => (item.entityType === "attachment" ? [item.path] : []),
+    );
+  expect(plan(["album"], false)).toEqual([]);
+  expect(plan(["album"], true)).toEqual(["/media/source/pdf-file", "/media/source/log-file"]);
+  expect(plan(["log"], false)).toEqual(["/media/source/log-file"]);
+});
+
 it("accepts media paths and absolute media URLs only", () => {
   expect(MediaLinkPathSchema.parse("https://x.example/media/audio/abc?x=1")).toBe(
     "/media/audio/abc",

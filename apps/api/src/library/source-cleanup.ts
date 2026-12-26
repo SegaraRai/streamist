@@ -4,10 +4,13 @@ import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity } from "./entities.ts";
 import enqueueDeletion from "./queries/source-cleanup/enqueue-deletion.sql";
+import getAttachmentBySourceFile from "./queries/source-cleanup/get-attachment-by-source-file.sql";
+import getAttachmentSourceFileId from "./queries/source-cleanup/get-attachment-source-file-id.sql";
 import getImageSourceFileId from "./queries/source-cleanup/get-image-source-file-id.sql";
 import getJobByIdempotencyKey from "./queries/source-cleanup/get-job-by-idempotency-key.sql";
 import getLiveSourceFile from "./queries/source-cleanup/get-live-source-file.sql";
 import getTrackSourceFileId from "./queries/source-cleanup/get-track-source-file-id.sql";
+import hasAttachmentInSource from "./queries/source-cleanup/has-attachment-in-source.sql";
 import insertSyncEvent from "./queries/source-cleanup/insert-sync-event.sql";
 import listImagesBySourceFile from "./queries/source-cleanup/list-images-by-source-file.sql";
 import listLiveSourceFilesBySource from "./queries/source-cleanup/list-live-source-files-by-source.sql";
@@ -21,6 +24,7 @@ export type SourceFileDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
 interface Gone {
   tracks: ReadonlySet<string>;
   images: ReadonlySet<string>;
+  attachments: ReadonlySet<string>;
 }
 
 function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
@@ -30,7 +34,7 @@ function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
 }
 
 /**
- * Whether a track or an image still uses a source file. A picture embedded in an audio file is a
+ * Whether a track, an image or an attachment still uses a source file. A picture embedded in an audio file is a
  * source file of its own, derived from the audio file, so its image never keeps the audio file.
  */
 function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boolean {
@@ -38,6 +42,12 @@ function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boo
     sourceFileId,
   });
   if (tracks.some(({ id }) => !gone.tracks.has(id))) {
+    return true;
+  }
+  const attachment = getAttachmentBySourceFile.runSync(lib.sql, {
+    sourceFileId,
+  });
+  if (attachment?.id && !gone.attachments.has(attachment.id)) {
     return true;
   }
   const images = listImagesBySourceFile.runSync(lib.sql, {
@@ -48,12 +58,13 @@ function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boo
 
 /**
  * Deletes for those of `candidates` that nothing uses once `gone` is deleted, together with the
- * CUE sheets and notes of every source left without an audio or image file.
+ * CUE sheets and notes of every source left without an audio or image file. Those that an album
+ * keeps as attachments stay with it.
  */
 export function unusedSourceFileDeletes(
   lib: LibraryDurableObject,
   candidates: Iterable<string>,
-  gone: Gone = { tracks: new Set(), images: new Set() },
+  gone: Gone = { tracks: new Set(), images: new Set(), attachments: new Set() },
 ): SourceFileDelete[] {
   const deleted = new Map<string, string | null>();
   const sources = new Set<string>();
@@ -75,7 +86,9 @@ export function unusedSourceFileDeletes(
     const media = uploaded.filter(({ kind }) => kind === "audio" || kind === "image");
     if (media.every(({ source_file_id }) => deleted.has(source_file_id))) {
       for (const file of uploaded) {
-        deleted.set(file.source_file_id, file.blob_object_key);
+        if (!inUse(lib, file.source_file_id, gone)) {
+          deleted.set(file.source_file_id, file.blob_object_key);
+        }
       }
     }
   }
@@ -88,8 +101,8 @@ export function unusedSourceFileDeletes(
 }
 
 /**
- * The source files that `writes` leave unused: those of the tracks and uploaded images they
- * delete. An original can no longer be listed or downloaded once nothing uses it.
+ * The source files that `writes` leave unused: those of the tracks, uploaded images and
+ * attachments they delete. An original can no longer be listed or downloaded once nothing uses it.
  */
 export function sourceFilesLeftUnused(
   lib: LibraryDurableObject,
@@ -104,6 +117,7 @@ export function sourceFilesLeftUnused(
   const gone = {
     tracks: deletedIds("track"),
     images: deletedIds("image"),
+    attachments: deletedIds("attachment"),
   };
   const alreadyDeleted = deletedIds("sourceFile");
   const candidates = [
@@ -116,6 +130,12 @@ export function sourceFilesLeftUnused(
     ...[...gone.images].flatMap((imageId) => {
       const id = getImageSourceFileId.runSync(lib.sql, {
         imageId,
+      })?.id;
+      return id ? [id] : [];
+    }),
+    ...[...gone.attachments].flatMap((attachmentId) => {
+      const id = getAttachmentSourceFileId.runSync(lib.sql, {
+        attachmentId,
       })?.id;
       return id ? [id] : [];
     }),
@@ -174,7 +194,8 @@ export function applySourceFileDeletes(
 
 /**
  * Discards the files of a source that was uploaded but never committed. Returns whether the
- * source was committed after all, in which case nothing is discarded.
+ * source was committed after all, or holds an attachment, which needs no commit; nothing is
+ * discarded then.
  */
 export function discardUncommittedSource(
   lib: LibraryDurableObject,
@@ -184,6 +205,9 @@ export function discardUncommittedSource(
   const committed = Boolean(
     getJobByIdempotencyKey.runSync(lib.sql, {
       idempotencyKey: `bundle:${userId}:${sourceId}`,
+    }) ??
+    hasAttachmentInSource.runSync(lib.sql, {
+      sourceId,
     }),
   );
   if (committed) {

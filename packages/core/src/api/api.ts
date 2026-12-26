@@ -32,6 +32,7 @@ import {
   AlbumIdSchema,
   ApiErrorSchema,
   ArtistIdSchema,
+  AttachmentIdSchema,
   ImageIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
@@ -173,6 +174,7 @@ export const CompleteUploadResponseSchema = apiResult(
   z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("queued"), job: PublicJobSummarySchema }),
     z.object({ outcome: z.literal("stored") }),
+    z.object({ outcome: z.literal("attached"), attachmentId: AttachmentIdSchema }),
   ]),
 );
 

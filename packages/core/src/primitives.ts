@@ -14,6 +14,7 @@ export const TrackIdSchema = entityId("TrackId");
 export const PlaylistIdSchema = entityId("PlaylistId");
 export const PlaylistEntryIdSchema = entityId("PlaylistEntryId");
 export const ImageIdSchema = entityId("ImageId");
+export const AttachmentIdSchema = entityId("AttachmentId");
 export const SourceIdSchema = entityId("SourceId");
 export const SourceFileIdSchema = entityId("SourceFileId");
 export const AudioVariantIdSchema = entityId("AudioVariantId");
@@ -32,6 +33,7 @@ export type TrackId = z.infer<typeof TrackIdSchema>;
 export type PlaylistId = z.infer<typeof PlaylistIdSchema>;
 export type PlaylistEntryId = z.infer<typeof PlaylistEntryIdSchema>;
 export type ImageId = z.infer<typeof ImageIdSchema>;
+export type AttachmentId = z.infer<typeof AttachmentIdSchema>;
 export type SourceId = z.infer<typeof SourceIdSchema>;
 export type SourceFileId = z.infer<typeof SourceFileIdSchema>;
 export type AudioVariantId = z.infer<typeof AudioVariantIdSchema>;
@@ -93,6 +95,7 @@ export const EntityTypeSchema = z.enum([
   "track",
   "playlist",
   "image",
+  "attachment",
   "source",
   "sourceFile",
   "audioVariant",

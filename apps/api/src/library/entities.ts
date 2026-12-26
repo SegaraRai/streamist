@@ -407,7 +407,7 @@ export function materializeEntities(
     if (entityType === "artist" || entityType === "album" || entityType === "playlist") {
       return 0;
     }
-    if (entityType === "image") {
+    if (entityType === "image" || entityType === "attachment") {
       return 2;
     }
     if (entityType === "audioVariant" || entityType === "imageVariant") {
