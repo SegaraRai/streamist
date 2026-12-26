@@ -1,12 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { hostname } from "node:os";
 
-import { TOKEN_SCOPES } from "@streamist/core";
+import { TOKEN_SCOPES, signInResultPath, type SignInResult } from "@streamist/core";
 import { z } from "zod";
 
 import { askForCode, browserIsElsewhere, offerLink } from "./browser.ts";
+
+/** An access token counts as expired this long before it does, so a request never races it. */
+const EXPIRY_MARGIN_MS = 30_000;
 
 const clientId = "streamist-cli";
 
@@ -17,9 +20,6 @@ const pairSchema = z.object({
 });
 
 type Pair = z.infer<typeof pairSchema> & { expiresAt: number };
-
-/** An access token counts as expired this long before it does, so a request never races it. */
-const EXPIRY_MARGIN_MS = 30_000;
 
 export interface StoredAccess {
   token: string;
@@ -46,6 +46,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
   let pending: Promise<string> | undefined;
   let browserRefreshing: Promise<Pair> | undefined;
   let refreshing: Promise<StoredAccess> | undefined;
+
   async function exchange(fields: Record<string, string>) {
     const response = await transport(new URL("/oauth/token", origin), {
       method: "POST",
@@ -73,7 +74,43 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       expiresAt: Date.now() + parsed.data.expires_in * 1000,
     };
   }
+
   const isPending = () => pending !== undefined;
+
+  /** The server's page that says how the sign-in ended; none on a server that lacks it. */
+  async function resultPage(result: SignInResult): Promise<string | undefined> {
+    const page = new URL(signInResultPath(result), origin);
+    try {
+      const response = await transport(page, {
+        method: "HEAD",
+        redirect: "manual",
+        signal: AbortSignal.timeout(5_000),
+      });
+      await response.body?.cancel();
+      return response.status === 200 ? page.href : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function showResult(response: ServerResponse, result: SignInResult) {
+    const page = await resultPage(result);
+    if (page) {
+      response
+        .writeHead(303, {
+          location: page,
+        })
+        .end();
+      return;
+    }
+    const [status, text] = {
+      connected: [200, "Connected to Streamist CLI. You can close this tab."] as const,
+      declined: [403, "Authorization declined"] as const,
+      failed: [502, "Authorization failed. Try again."] as const,
+    }[result];
+    response.writeHead(status).end(text);
+  }
+
   function authorizationLink(redirect: string, state: string, verifier: string) {
     const link = new URL("/oauth/authorize", origin);
     link.search = new URLSearchParams({
@@ -90,6 +127,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     }).toString();
     return link.href;
   }
+
   async function start() {
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(32).toString("base64url");
@@ -113,9 +151,13 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       response.setHeader("cache-control", "no-store");
       response.setHeader("referrer-policy", "no-referrer");
       const code = callback.searchParams.get("code");
+      // The browser is answered first: the process may end once nothing is pending.
+      const finish = (result: SignInResult) =>
+        showResult(response, result).finally(() => {
+          pending = undefined;
+        });
       if (!code) {
-        pending = undefined;
-        response.writeHead(403).end("Authorization declined");
+        void finish(callback.searchParams.get("error") === "access_denied" ? "declined" : "failed");
         return;
       }
       void exchange({
@@ -126,13 +168,9 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       }).then(
         (tokens) => {
           pair = tokens;
-          pending = undefined;
-          response.end("Connected to Streamist CLI. You can close this tab.");
+          return finish("connected");
         },
-        () => {
-          pending = undefined;
-          response.writeHead(502).end("Authorization failed. Try again.");
-        },
+        () => finish("failed"),
       );
     });
     listener.listen(0, "127.0.0.1");
@@ -151,6 +189,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     timeout.unref();
     return authorizationLink(redirect, state, verifier);
   }
+
   /** The stored access token while it lasts, else one from the latest stored refresh token. */
   function renew(saved: TokenStore) {
     return saved.exclusive(async (): Promise<StoredAccess> => {
@@ -174,6 +213,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       return access;
     });
   }
+
   let stored: StoredAccess | undefined;
   return {
     /** Signs in with the tokens in the store, refreshing them only when no process has. */

@@ -57,7 +57,9 @@ it("offers the sign-in link until the browser returns", async () => {
     const callback = new URL(link.searchParams.get("redirect_uri")!);
     callback.searchParams.set("code", "example");
     callback.searchParams.set("state", link.searchParams.get("state")!);
-    void fetch(callback);
+    void fetch(callback, {
+      redirect: "manual",
+    });
   });
   expect(pair.access_token).toBe("a".repeat(43));
   expect(offered?.aborted).toBe(true);
@@ -111,4 +113,39 @@ it.each([
     }),
   ).rejects.toThrow(message);
   expect(asked).toBe(false);
+});
+
+it("sends the browser to the server's page for how the sign-in ended", async () => {
+  /** Signs in against a server with or without the page, and returns what the browser gets. */
+  const end = async (answer: Record<string, string>, { page = true, token = 200 } = {}) => {
+    const session = browserSession(new URL("https://streamist.example"), async (input) => {
+      const { pathname } = new URL(new Request(input).url);
+      if (pathname === "/oauth/done") {
+        return new Response(null, { status: page ? 200 : 404 });
+      }
+      return token === 200
+        ? Response.json({
+            access_token: "a".repeat(43),
+            refresh_token: "r".repeat(64),
+            expires_in: 600,
+          })
+        : new Response(null, { status: token });
+    });
+    const link = new URL((await session.login()).authorizationUrl!);
+    const callback = new URL(link.searchParams.get("redirect_uri")!);
+    callback.search = new URLSearchParams({
+      ...answer,
+      state: link.searchParams.get("state")!,
+    }).toString();
+    const response = await fetch(callback, { redirect: "manual" });
+    return response.headers.get("location") ?? response.status;
+  };
+  const done = "https://streamist.example/oauth/done?result=";
+  expect(await end({ code: "example" })).toBe(`${done}connected`);
+  expect(await end({ code: "example" }, { token: 400 })).toBe(`${done}failed`);
+  expect(await end({ error: "access_denied" })).toBe(`${done}declined`);
+  expect(await end({ error: "invalid_scope" })).toBe(`${done}failed`);
+  // An older server lacks the page.
+  expect(await end({ code: "example" }, { page: false })).toBe(200);
+  expect(await end({ error: "access_denied" }, { page: false })).toBe(403);
 });
