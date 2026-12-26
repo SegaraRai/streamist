@@ -97,12 +97,15 @@ function unsupported(document: Record<string, unknown>): string | null {
   if ("jwks" in document && "jwks_uri" in document) {
     return "The document must not contain both jwks and jwks_uri";
   }
-  // Streamist's clients are public: the token endpoint authenticates none of them.
+  // Streamist's clients are public: the token endpoint authenticates none of them. A client that
+  // lists the methods it supports may prefer another one, as ChatGPT does; it then uses the one
+  // that Streamist's own metadata names.
   const method = document.token_endpoint_auth_method;
-  if (
-    (method !== undefined && method !== "none") ||
-    !includes("token_endpoint_auth_methods_supported", "none")
-  ) {
+  const publicClient =
+    document.token_endpoint_auth_methods_supported === undefined
+      ? method === undefined || method === "none"
+      : includes("token_endpoint_auth_methods_supported", "none");
+  if (!publicClient) {
     return "The client must use the token endpoint authentication method none";
   }
   if (!includes("grant_types", "authorization_code")) {

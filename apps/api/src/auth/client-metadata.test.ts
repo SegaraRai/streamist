@@ -74,11 +74,30 @@ describe("metadata documents", () => {
     });
   });
 
+  it("takes a client that supports no authentication but prefers another method", () => {
+    // As ChatGPT's document has it.
+    expect(
+      parseClientMetadata(clientId, {
+        ...document,
+        token_endpoint_auth_method: "private_key_jwt",
+        token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+        token_endpoint_auth_signing_alg: "RS256",
+        jwks_uri: "https://agent.example/jwks.json",
+      }),
+    ).toMatchObject({
+      ok: true,
+      metadata: {
+        redirectUris: document.redirect_uris,
+      },
+    });
+  });
+
   it("refuses documents for another URL, with secrets, or that this server cannot serve", () => {
     for (const fields of [
       { client_id: "https://other.example/client.json" },
       { client_secret: "shh" },
       { token_endpoint_auth_method: "client_secret_basic" },
+      { token_endpoint_auth_method: "private_key_jwt" },
       { token_endpoint_auth_methods_supported: ["private_key_jwt"] },
       { jwks: { keys: [] }, jwks_uri: "https://agent.example/jwks" },
       { grant_types: ["client_credentials"] },
