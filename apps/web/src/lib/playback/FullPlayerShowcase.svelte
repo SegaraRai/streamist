@@ -18,7 +18,6 @@
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
-  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";
 
@@ -125,7 +124,6 @@
         data-return-to-sidebar={returnToSidebar}
       ></span>
     </button>
-    <PlaybackRemoteNotice {...style("min-h-8 px-3 bg-surface/60 rounded-full backdrop-blur-xl")} />
     {#if playback.current}
       <div
         {...style(
@@ -134,6 +132,13 @@
         role="toolbar"
         aria-label={$t`Now Playing views`}
       >
+        <!-- First, so that a name on it moves none of the others. -->
+        <PlaybackDevicePicker
+          id="showcase-playback-devices"
+          named
+          triggerStyle={style("text-inherit button-size-md")}
+        />
+        <span {...style("mx-1 h-5 w-px bg-line")}></span>
         {#each views as option (option.id)}
           <button
             {...style("button-icon-toggle button-size-md")}
@@ -169,17 +174,13 @@
         >
           <span {...style("icon-lucide--list-music text-lg")}></span>
         </button>
-        <span {...style("mx-1 h-5 w-px bg-line")}></span>
-        <PlaybackDevicePicker id="showcase-playback-devices" />
         <TrackActions
           track={playback.current}
           defaultMenu
           context="full-player"
-          triggerStyle={style("text-inherit")}
+          triggerStyle={style("text-inherit button-size-md")}
         />
       </div>
-    {:else}
-      <span></span>
     {/if}
   </header>
 

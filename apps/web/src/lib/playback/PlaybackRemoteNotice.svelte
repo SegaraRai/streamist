@@ -4,7 +4,13 @@
 
   import { useApp } from "#lib/state.svelte.ts";
 
-  let { class: className, style: inline }: StyleProps = $props();
+  let {
+    icon = true,
+    class: className,
+    style: inline,
+  }: StyleProps & {
+    icon?: boolean;
+  } = $props();
 
   const app = useApp();
 </script>
@@ -16,7 +22,9 @@
       style.forward({ class: className, style: inline }),
     )}
   >
-    <span {...style("icon-lucide--speaker flex-none")}></span>
+    {#if icon}
+      <span {...style("icon-lucide--speaker flex-none")}></span>
+    {/if}
     <span {...style("truncate")}>
       {$t`Playing in another tab on this device`}
     </span>
@@ -28,7 +36,9 @@
       style.forward({ class: className, style: inline }),
     )}
   >
-    <span {...style("icon-lucide--speaker flex-none")}></span>
+    {#if icon}
+      <span {...style("icon-lucide--speaker flex-none")}></span>
+    {/if}
     <span {...style("truncate")}>
       <Trans>
         Playing on <strong>{app.player.hub.remoteDevice.name}</strong>

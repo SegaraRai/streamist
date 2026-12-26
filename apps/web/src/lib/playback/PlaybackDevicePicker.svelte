@@ -1,16 +1,23 @@
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
-  import { style } from "stillwind/svelte";
+  import { style, type StyleProps } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
 
+  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
+
   let {
     id = "playback-devices",
     placement = "below",
+    named = false,
+    triggerStyle,
   }: {
     id?: string;
     placement?: "below" | "above";
+    /** Says on the button where it plays, unless that is here. */
+    named?: boolean;
+    triggerStyle?: StyleProps;
   } = $props();
 
   const app = useApp();
@@ -19,12 +26,37 @@
     app.player.hub.devices.filter(({ deviceId }) => deviceId !== app.player.hub.deviceId),
   );
   const remote = $derived(app.player.hub.target !== "local");
+  const place = $derived.by(() => {
+    if (!named) {
+      return null;
+    }
+    if (app.player.hub.target === "tab") {
+      return $t`Playing in another tab on this device`;
+    }
+    const device = app.player.hub.remoteDevice;
+    return device ? $t`Playing on ${device.name}` : null;
+  });
 </script>
 
-<ActionMenu {id} {placement} label={$t`Devices`} triggerStyle={style(remote && "text-accent-text")}>
+<ActionMenu
+  {id}
+  {placement}
+  label={place ?? $t`Devices`}
+  triggerStyle={style(
+    style.forward(triggerStyle ?? {}),
+    place && "flex w-auto px-3 items-center gap-2",
+  )}
+>
   {#snippet trigger()}
-    <span {...style(remote ? "icon-lucide--speaker" : "icon-lucide--monitor-speaker", "text-xl")}
+    <span
+      {...style(
+        "text-xl",
+        remote ? "icon-lucide--speaker text-accent-text" : "icon-lucide--monitor-speaker",
+      )}
     ></span>
+    {#if place}
+      <PlaybackRemoteNotice {...style("max-w-[min(22rem,32vw)] text-sm")} icon={false} />
+    {/if}
   {/snippet}
   <div {...style("grid w-72 gap-1 touch:w-full")}>
     <p {...style("px-2 pt-1 pb-2 text-xs text-muted font-semibold")}>
