@@ -262,6 +262,8 @@ export class MeasuredGrid {
     });
 
     $effect(() => {
+      // The virtualizer names what its framework adapters call this way.
+      // oxlint-disable-next-line no-underscore-dangle
       return this.#virtualizer._didMount();
     });
 
@@ -269,6 +271,7 @@ export class MeasuredGrid {
       const { rows } = this.#view;
       const columns = this.#layout?.columns ?? 1;
       untrack(() => {
+        // oxlint-disable-next-line no-underscore-dangle
         this.#virtualizer._willUpdate();
         rows.forEach((row, offset) => {
           const card = grid.children[offset * columns];

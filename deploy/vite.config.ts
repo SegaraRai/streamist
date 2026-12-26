@@ -2,6 +2,8 @@ import { defineConfig } from "vite-plus";
 
 import { buildOutputExcludes } from "../vite.cache-inputs.ts";
 
+const cacheInput = [{ auto: true }, "!node_modules/**", ...buildOutputExcludes];
+
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
@@ -9,13 +11,15 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "vp exec tsrs --noEmit",
-        cache: false,
+        command: "tsrs --noEmit",
+        cache: {
+          input: cacheInput,
+        },
       },
       test: {
         command: "vp test run",
         cache: {
-          input: [{ auto: true }, "!node_modules/**", ...buildOutputExcludes],
+          input: cacheInput,
         },
       },
       setup: {

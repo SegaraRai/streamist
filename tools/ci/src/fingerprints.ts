@@ -88,6 +88,12 @@ const sourceDefinitions: Record<string, Matcher> = {
       ),
     ),
   ),
+  // TypeScript of the other components, which the server verification checks with the rest of the
+  // workspace.
+  otherScripts: any(
+    beneath("apps/native/scripts", "crates/transcoder/scripts"),
+    exact("apps/native/package.json", "apps/native/tsconfig.json", "apps/native/vite.config.ts"),
+  ),
   nativeRustCommon: except(
     any(
       beneath(
@@ -179,7 +185,7 @@ const groupDefinitions: Record<string, string[]> = {
   nativeRelease: ["nativeWindows", "nativeAndroid"],
   infrastructure: ["dependencies", "infrastructure", "unclassified"],
   tooling: ["dependencies", "tooling", "unclassified"],
-  serverVerification: ["web", "api", "infrastructure", "tooling", "changes"],
+  serverVerification: ["web", "api", "infrastructure", "tooling", "otherScripts", "changes"],
   transcoderVerification: ["transcoder", "tooling"],
   nativeFrontendVerification: ["nativeFrontend", "tooling"],
   nativeWindowsVerification: ["nativeWindows", "tooling"],

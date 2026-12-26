@@ -126,14 +126,14 @@ async function setup(ids: string[]) {
 
 it("records why each track started and ended, and how long it sounded", async () => {
   const { player, tracks, listen, finish, history } = await setup(["a", "b", "c", "d"]);
-  await player.play(tracks[0]!, tracks);
+  await player.play(tracks[0], tracks);
   await finish();
   listen(10);
   await player.playNext();
   listen(2);
   await player.playPrevious();
   listen(1);
-  await player.play(tracks[3]!, tracks);
+  await player.play(tracks[3], tracks);
   listen(30);
   player.seek(90);
   await vi.advanceTimersByTimeAsync(0);
@@ -153,7 +153,7 @@ it("records why each track started and ended, and how long it sounded", async ()
 
 it("records every pass of repeat one, and a queue that starts over as a play of its own", async () => {
   const { player, tracks, finish, listen, history } = await setup(["a"]);
-  await player.play(tracks[0]!, tracks);
+  await player.play(tracks[0], tracks);
   const cycleRepeat = async () => {
     player.cycleRepeat();
     await vi.advanceTimersByTimeAsync(0);
@@ -179,7 +179,7 @@ it("records every pass of repeat one, and a queue that starts over as a play of 
 
 it("leaves a track that cannot play out of the history", async () => {
   const { player, tracks, listen, history } = await setup(["a", "broken", "c"]);
-  await player.play(tracks[0]!, tracks);
+  await player.play(tracks[0], tracks);
   listen(3);
   await player.playNext();
   listen(4);

@@ -133,6 +133,8 @@ export function readDeviceSettings(
   });
 }
 
+// The generic ties the format to the value of the same setting.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
 function formatted<Name extends keyof DeviceSettings>(settings: DeviceSettings, name: Name) {
   return deviceSettings[name].format(settings[name]);
 }

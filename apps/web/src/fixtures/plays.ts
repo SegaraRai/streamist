@@ -15,7 +15,7 @@ export function fixturePlays(profile: FixtureProfileId): PlaySummary[] {
   );
   const devices = ["web", "android", "windows"] as const;
   return Array.from({ length: tracks.length ? 70 : 0 }, (_, index) => {
-    const track = tracks[(index * 7) % tracks.length]!;
+    const track = tracks[(index * 7) % tracks.length];
     return {
       playId: fixtureUuid("play", String(index)),
       trackId: track.id,
@@ -24,7 +24,7 @@ export function fixturePlays(profile: FixtureProfileId): PlaySummary[] {
       startedAt: Date.now() - (index + 1) * 47 * 60_000,
       listenedMs: index % 5 === 3 ? Math.min(18_000, track.durationMs) : track.durationMs,
       durationMs: track.durationMs,
-      deviceKind: devices[Math.floor(index / 9) % devices.length]!,
+      deviceKind: devices[Math.floor(index / 9) % devices.length],
     };
   });
 }

@@ -116,8 +116,20 @@ export default defineConfig({
         dependsOn: ["check:fast"],
       },
       "check:slow": {
+        command: "",
+        dependsOn: [
+          "check:workspace",
+          "@streamist/web#check",
+          "lint:transcoder-rust",
+          "lint:native-rust",
+        ],
+      },
+      // Formatting, lints and types of every package at once, so that a new package cannot be left
+      // out. Svelte components get their types from `@streamist/web#check`.
+      "check:workspace": {
         command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check",
-        dependsOn: ["@streamist/web#check", "lint:transcoder-rust", "lint:native-rust"],
+        // They generate what the checks read.
+        dependsOn: ["@streamist/web#i18n:check", "@streamist/api#db:prepare"],
         cache: {
           input: [
             { auto: true },
@@ -147,9 +159,11 @@ export default defineConfig({
           "@streamist/player#check",
           "@streamist/api#check",
           "@streamist/cli#check",
+          "@streamist/deploy#check",
           "@streamist/tool-release#check",
           "@streamist/tool-ci#check",
           "@streamist/tool-contracts#check",
+          "@streamist/tool-search#check",
         ],
       },
       "check:release": {
@@ -236,15 +250,8 @@ export default defineConfig({
       lint: {
         command: "",
         dependsOn: [
-          "@streamist/client#lint",
-          "@streamist/core#lint",
-          "@streamist/player#lint",
-          "@streamist/api#lint",
-          "@streamist/web#lint",
-          "@streamist/cli#lint",
-          "@streamist/tool-release#lint",
-          "@streamist/tool-ci#lint",
-          "@streamist/tool-contracts#lint",
+          "check:workspace",
+          "@streamist/web#lint:styles",
           "lint:transcoder-rust",
           "lint:native-rust",
         ],
@@ -411,11 +418,22 @@ export default defineConfig({
       "verify:server": {
         command: "",
         dependsOn: [
+          "verify:shared",
           "verify:web",
           "verify:api",
           "verify:infrastructure",
           "verify:tooling",
           "verify:dependencies",
+        ],
+      },
+      // The packages that the web application, the API and the native player build from.
+      "verify:shared": {
+        command: "",
+        dependsOn: [
+          "check:workspace",
+          "@streamist/client#test",
+          "@streamist/core#test",
+          "@streamist/player#test",
         ],
       },
       "verify:web": {
@@ -424,21 +442,15 @@ export default defineConfig({
         cache: false,
         dependsOn: [
           "check:routes",
-          "format:check",
+          "check:workspace",
           "@streamist/web#check",
-          "@streamist/web#lint",
+          "@streamist/web#lint:styles",
           "@streamist/web#test",
         ],
       },
       "verify:api": {
         command: "",
-        dependsOn: [
-          "format:check",
-          "@streamist/api#build",
-          "@streamist/api#check",
-          "@streamist/api#lint",
-          "@streamist/api#test",
-        ],
+        dependsOn: ["check:workspace", "@streamist/api#build", "@streamist/api#test"],
       },
       "verify:transcoder": {
         command: "",
@@ -461,26 +473,18 @@ export default defineConfig({
       "verify:tooling": {
         command: "",
         dependsOn: [
-          "format:check",
+          "check:workspace",
           "check:licenses",
           "@streamist/cli#build",
-          "@streamist/cli#check",
-          "@streamist/cli#lint",
           "@streamist/cli#test",
-          "@streamist/tool-release#check",
-          "@streamist/tool-release#lint",
           "@streamist/tool-release#test",
-          "@streamist/tool-ci#check",
-          "@streamist/tool-ci#lint",
           "@streamist/tool-ci#test",
-          "@streamist/tool-contracts#check",
-          "@streamist/tool-contracts#lint",
           "@streamist/tool-contracts#test",
         ],
       },
       "verify:infrastructure": {
         command: "",
-        dependsOn: ["format:check", "@streamist/deploy#check", "@streamist/deploy#test"],
+        dependsOn: ["check:workspace", "@streamist/deploy#test"],
       },
       "verify:dependencies": {
         command: "vp pm audit -- --audit-level high",

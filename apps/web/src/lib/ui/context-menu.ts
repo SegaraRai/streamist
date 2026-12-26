@@ -94,6 +94,8 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
  */
 export function actionMenuOnLongPress(open: (press: LongPress) => void): Attachment<HTMLElement> {
   return onLongPress((target) => {
+    // Safari knows only the prefixed property.
+    // oxlint-disable-next-line typescript/no-deprecated
     const { userSelect, webkitUserSelect } = getComputedStyle(target);
     return (
       !target.closest(ownPressMenu) &&

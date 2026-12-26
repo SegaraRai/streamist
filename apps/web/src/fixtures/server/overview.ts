@@ -5,7 +5,6 @@ import {
   type PlaybackDevice,
   type PlaybackSession,
   type PublicLibraryEntity,
-  type TrackId,
 } from "@streamist/core";
 
 import type { PreviewScenario } from "../scenarios.ts";
@@ -25,7 +24,7 @@ export function fixtureOverview(
   const trackIds = entities
     .filter((entity) => entity.entityType === "track")
     .toSorted(compareLibraryTracks)
-    .map(({ id }) => id as TrackId);
+    .map(({ id }) => id);
   const playback = scenario.playback?.(trackIds) ?? null;
   const devices = scenario.devices.map((device, index) => ({
     deviceId: device.sameDevice && ownDeviceId ? (ownDeviceId as DeviceId) : device.deviceId,

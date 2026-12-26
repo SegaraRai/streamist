@@ -79,6 +79,24 @@ test("platform-only native inputs do not invalidate the other platform", async (
   }
 });
 
+test("the native scripts invalidate the server verification, not what the server ships", async () => {
+  const root = await fixture();
+  try {
+    const script = resolve(root, "apps/native/scripts/native-profile.ts");
+    await mkdir(resolve(script, ".."), { recursive: true });
+    await writeFile(script, "export const profile = 1;\n");
+    const first = await generateFingerprints(root);
+    await writeFile(script, "export const profile = 2;\n");
+    const changed = await generateFingerprints(root);
+    assert.notEqual(changed.groups.serverVerification?.hash, first.groups.serverVerification?.hash);
+    for (const component of ["web", "api", "infrastructure"]) {
+      assert.equal(changed.groups[component]?.hash, first.groups[component]?.hash);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("unclassified source files conservatively invalidate every deployable component", async () => {
   const root = await fixture();
   try {

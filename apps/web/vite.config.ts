@@ -134,15 +134,6 @@ export default defineConfig(({ command, mode }) => {
       include: [testsBuild ? "tests/built/**/*.test.ts" : "**/*.test.ts"],
       exclude: ["**/node_modules/**", ...(testsBuild ? [] : ["tests/built/**"])],
     },
-    fmt: {
-      svelte: true,
-    },
-    lint: {
-      options: {
-        typeAware: true,
-        typeCheck: true,
-      },
-    },
     run: {
       tasks: {
         dev: {
@@ -248,6 +239,12 @@ export default defineConfig(({ command, mode }) => {
         lint: {
           command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp lint && stillwind check --max-warnings 0",
           dependsOn: ["i18n:check"],
+          cache: {
+            input: [{ auto: true }, ...cacheExcludes],
+          },
+        },
+        "lint:styles": {
+          command: "stillwind check --max-warnings 0",
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
           },
