@@ -1,5 +1,9 @@
 import { query } from "$app/server";
-import { BackupStatusSchema, InvitationSummarySchema, MemberSummarySchema } from "@streamist/core";
+import {
+  BackupStatusSchema,
+  InvitationSummarySchema,
+  MemberSummarySchema,
+} from "@streamist/core/management";
 import { z } from "zod";
 
 import { pageApi } from "#lib/server/page-api.ts";

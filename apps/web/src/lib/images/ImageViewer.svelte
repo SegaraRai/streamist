@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { SourceImageInfo } from "@streamist/core";
+  import type { SourceImageInfo } from "@streamist/core/library";
 
   /** What the viewer needs of an image: its renditions, and its original when it is stored. */
   export interface ViewerImage {
@@ -31,7 +31,8 @@
 
 <script lang="ts">
   import { resolveMediaUrl } from "@streamist/client/media";
-  import { DEFAULT_LOCALE, largestArtworkSource, mediaPath } from "@streamist/core";
+  import { largestArtworkSource, mediaPath } from "@streamist/core/library";
+  import { DEFAULT_LOCALE } from "@streamist/core/locale";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

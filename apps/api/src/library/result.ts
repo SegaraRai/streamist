@@ -1,4 +1,4 @@
-import { LIMIT_EXCEEDED } from "@streamist/core";
+import { LIMIT_EXCEEDED } from "@streamist/core/limits";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** `z.treeifyError` output, typed so that it can cross RPC. */

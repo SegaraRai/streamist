@@ -1,13 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  EntitySchema,
-  SourceFileSchema,
-  SourceSchema,
-  TransformCommandSchema,
-  TransformResultSchema,
-  type Entity,
-} from "@streamist/core";
+import { TransformCommandSchema, TransformResultSchema } from "@streamist/core/ingest";
+import { EntitySchema, SourceFileSchema, SourceSchema, type Entity } from "@streamist/core/library";
 import { expect, it, vi } from "vite-plus/test";
 
 import { materializeEntities } from "../src/library/entities.ts";

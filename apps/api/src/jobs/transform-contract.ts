@@ -1,23 +1,21 @@
+import { CUE_FRAMES_PER_SECOND } from "@streamist/core/cue";
 import {
-  ArtifactIdSchema,
-  AudioAnalysisSchema,
-  CUE_FRAMES_PER_SECOND,
   DEFAULT_IMAGE_PRESET,
-  ImagePaletteSchema,
-  ImagePlaceholderSchema,
-  LIMITS,
-  clipLine,
-  clipText,
-  mediaTypeForFormat,
-  multiLine,
   plannedArtifacts,
-  releaseDateFromText,
-  type AudioAnalysis,
-  type ImagePalette,
   type RawSourceTag,
   type TransformCommand,
   type TransformResult,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
+import {
+  ImagePaletteSchema,
+  ImagePlaceholderSchema,
+  releaseDateFromText,
+  type ImagePalette,
+} from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
+import { AudioAnalysisSchema, mediaTypeForFormat, type AudioAnalysis } from "@streamist/core/media";
+import { ArtifactIdSchema } from "@streamist/core/primitives";
+import { clipLine, clipText, multiLine } from "@streamist/core/text";
 
 /** Names credited in one role; a track's credits hold 100 in all. */
 const MAX_NAMES_PER_ROLE = 25;

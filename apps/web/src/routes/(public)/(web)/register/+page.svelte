@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { USERNAME_MAX_LENGTH } from "@streamist/core";
+  import { USERNAME_MAX_LENGTH } from "@streamist/core/text";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";

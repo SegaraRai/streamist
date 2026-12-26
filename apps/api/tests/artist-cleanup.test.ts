@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema, RepairReportSchema, type CreditRole } from "@streamist/core";
+import type { CreditRole } from "@streamist/core/library";
+import { LibraryCommandReceiptSchema, RepairReportSchema } from "@streamist/core/management";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { activeEntities } from "../src/library/entities.ts";

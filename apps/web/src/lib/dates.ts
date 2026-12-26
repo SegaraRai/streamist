@@ -1,5 +1,5 @@
 import { browser } from "$app/env";
-import type { ReleaseDate } from "@streamist/core";
+import type { ReleaseDate } from "@streamist/core/library";
 
 /**
  * How dates read: in the viewer's language, and in their time zone. The server does not know

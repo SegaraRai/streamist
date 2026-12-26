@@ -1,4 +1,5 @@
-import type { DeviceId, PlaybackSession } from "@streamist/core";
+import type { PlaybackSession } from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 /** What this device has when it is back at the hub. */
 export interface HeldPlayback {

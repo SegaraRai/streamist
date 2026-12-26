@@ -8,7 +8,7 @@
     authorizationMaySucceedLater,
     describeAuthorizationProblem,
     readAuthorizationFailure,
-  } from "@streamist/core";
+  } from "@streamist/core/api";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

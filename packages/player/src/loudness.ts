@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client/library";
-import type { PlaybackContext } from "@streamist/core";
+import type { PlaybackContext } from "@streamist/core/playback";
 
 import type { Normalization } from "./settings.ts";
 

@@ -1,4 +1,4 @@
-import type { Play } from "@streamist/core";
+import type { Play } from "@streamist/core/playback";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { PlayRecorder, type PlaySubject } from "./recorder.ts";

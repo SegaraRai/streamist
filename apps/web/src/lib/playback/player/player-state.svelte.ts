@@ -1,6 +1,7 @@
 import type { Track } from "@streamist/client";
 import { viewLibrary } from "@streamist/client/library-view";
-import type { PlayerView, User } from "@streamist/core";
+import type { User } from "@streamist/core/library";
+import type { PlayerView } from "@streamist/core/playback";
 import { PlayerCore, type PlaybackQueueItem, type PlayerCoreHost } from "@streamist/player";
 import { untrack } from "svelte";
 

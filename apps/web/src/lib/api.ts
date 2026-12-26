@@ -2,31 +2,32 @@ import { browser, version } from "$app/env";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
-  ArtistMergePreviewSchema,
   BootstrapResponseSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
   EntityRedirectResponseSchema,
   GetJobResponseSchema,
   GetSessionResponseSchema,
-  LibraryCommandEnvelopeSchema,
-  LibraryCommandReceiptSchema,
-  LibraryCommandSchema,
   ListJobsResponseSchema,
   PullChangesResponseSchema,
   SystemReadinessResponseSchema,
   TrackDetailsResponseSchema,
-  entityKey,
-  type ArtistMergePreview,
   type CreateMediaArchiveRequest,
   type EntityRedirectType,
-  type LibraryCommandEnvelope,
   type MediaArchiveLink,
   type MediaLink,
-  type PublicLibraryEntity,
-  type RetryJobRequest,
   type Session,
-} from "@streamist/core";
+} from "@streamist/core/api";
+import type { RetryJobRequest } from "@streamist/core/ingest";
+import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
+import {
+  ArtistMergePreviewSchema,
+  LibraryCommandEnvelopeSchema,
+  LibraryCommandReceiptSchema,
+  LibraryCommandSchema,
+  type ArtistMergePreview,
+  type LibraryCommandEnvelope,
+} from "@streamist/core/management";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts";

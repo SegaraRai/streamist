@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { CONNECTED_APP_IDLE_DAYS, GRANT_NAME_MAX_LENGTH } from "@streamist/core";
+  import { CONNECTED_APP_IDLE_DAYS } from "@streamist/core/management";
+  import { GRANT_NAME_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

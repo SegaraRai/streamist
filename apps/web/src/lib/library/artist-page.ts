@@ -4,7 +4,7 @@ import {
   isArtistPlayableTrack,
   isPerformingCredit,
   type ReleaseDate,
-} from "@streamist/core";
+} from "@streamist/core/library";
 
 import type { LibraryLists } from "./library-query.ts";
 

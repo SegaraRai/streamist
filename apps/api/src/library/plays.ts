@@ -5,7 +5,7 @@ import {
   type Play,
   type PlayPurgeRange,
   type PlayPurgeRequest,
-} from "@streamist/core";
+} from "@streamist/core/playback";
 import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";

@@ -1,4 +1,4 @@
-import type { AlbumMergePreview } from "@streamist/core";
+import type { AlbumMergePreview } from "@streamist/core/management";
 import { expect, it } from "vite-plus/test";
 
 import { albumMergeLines, trackChange } from "../src/library/previews.ts";

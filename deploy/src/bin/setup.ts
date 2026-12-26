@@ -6,7 +6,7 @@
 
 import { join } from "node:path";
 
-import { BACKUP_RETENTION_DAYS } from "@streamist/core";
+import { BACKUP_RETENTION_DAYS } from "@streamist/core/management";
 
 import { cf, items, loadLocalEnv, ROOT } from "../cf.ts";
 import { BACKUP_PREFIX, instance, resourceNames } from "../instance.ts";

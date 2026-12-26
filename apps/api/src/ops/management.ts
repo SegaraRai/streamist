@@ -1,5 +1,16 @@
 import {
+  LibraryProfileCreateRequestSchema,
+  LibraryProfileRulesReplaceRequestSchema,
+  LibraryProfileUpdateRequestSchema,
+  ProfileIdSchema,
+} from "@streamist/core/library";
+import {
   AUTO_LOCALE,
+  acceptedLanguages,
+  localeSetting,
+  resolveLocale,
+} from "@streamist/core/locale";
+import {
   AccountUpdateRequestSchema,
   AlbumMergeCommandSchema,
   AlbumMergePreviewSchema,
@@ -10,15 +21,10 @@ import {
   GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
-  LibraryProfileCreateRequestSchema,
-  LibraryProfileRulesReplaceRequestSchema,
-  LibraryProfileUpdateRequestSchema,
   LibraryUsageSchema,
-  MutationIdSchema,
   ObjectReconciliationReportSchema,
   PasskeyRenameRequestSchema,
   PasskeySummarySchema,
-  ProfileIdSchema,
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
@@ -27,11 +33,9 @@ import {
   TrashListSchema,
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
-  USER_AGENT_MAX_LENGTH,
-  acceptedLanguages,
-  localeSetting,
-  resolveLocale,
-} from "@streamist/core";
+} from "@streamist/core/management";
+import { MutationIdSchema } from "@streamist/core/primitives";
+import { USER_AGENT_MAX_LENGTH } from "@streamist/core/text";
 import { Hono } from "hono";
 import { z } from "zod";
 

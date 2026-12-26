@@ -1,7 +1,6 @@
 import type { ApiTransport } from "@streamist/client/api-transport";
 import {
   PlaybackServerMessageSchema,
-  type DeviceId,
   type PlaybackClientMessage,
   type PlaybackCommand,
   type PlaybackCommandError,
@@ -9,7 +8,8 @@ import {
   type PlaybackDeviceInfo,
   type PlaybackSession,
   type PlaybackState,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 const PING_MILLIS = 30_000;
 const PONG_TIMEOUT_MILLIS = 10_000;

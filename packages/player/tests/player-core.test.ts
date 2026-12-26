@@ -2,12 +2,11 @@ import type { Track } from "@streamist/client/library";
 import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
-  type DeviceId,
   type Play,
   type PlaybackCommand,
   type PlaybackSession,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { expect, it, vi } from "vite-plus/test";
 
 import { plainCell } from "../src/cell.ts";

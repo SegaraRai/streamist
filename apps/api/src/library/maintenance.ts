@@ -1,11 +1,9 @@
+import { EntitySchema, entityKey, type Entity } from "@streamist/core/library";
 import {
-  EntitySchema,
   RepairReportSchema,
   RepairStatusSchema,
-  entityKey,
-  type Entity,
   type PlannedEntityWrite,
-} from "@streamist/core";
+} from "@streamist/core/management";
 
 import { encodeBackupRow } from "../ops/backups.ts";
 import { GzipText } from "../ops/gzip-text.ts";

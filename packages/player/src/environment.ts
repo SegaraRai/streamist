@@ -1,14 +1,14 @@
 import type { Track } from "@streamist/client/library";
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
+import type { ContextTrack } from "@streamist/core/library";
 import type {
   ContextResolver,
-  ContextTrack,
-  DeviceId,
   Play,
   PlaybackDeviceKind,
   PlaybackQueueWire,
   SharedQueue,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { NewCell } from "./cell.ts";
 import type { PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";

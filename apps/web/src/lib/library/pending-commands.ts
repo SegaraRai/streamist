@@ -1,10 +1,10 @@
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import {
   LibraryCommandEnvelopeSchema,
-  reorder,
   type LibraryCommand,
   type LibraryCommandEnvelope,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/management";
+import { reorder } from "@streamist/core/ordering";
 
 type Playlist = Extract<PublicLibraryEntity, { entityType: "playlist" }>;
 

@@ -1,5 +1,6 @@
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
-import type { DeviceId, PlaybackCommand, PlaybackQueueWire, PlaybackState } from "@streamist/core";
+import type { PlaybackCommand, PlaybackQueueWire, PlaybackState } from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { PlaybackConnectHandlers, PlaybackLink, PlaybackWakeups } from "../connect.ts";
 import type { PlaybackFailure } from "../environment.ts";

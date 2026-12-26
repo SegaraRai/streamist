@@ -1,4 +1,4 @@
-import type { SourceAudioInfo, SourceImageInfo } from "@streamist/core";
+import type { SourceAudioInfo, SourceImageInfo } from "@streamist/core/library";
 
 const COLOR_SPACE_LABELS: Record<string, string> = {
   srgb: "sRGB",

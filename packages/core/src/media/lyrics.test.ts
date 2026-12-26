@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeLyrics, lyricsLineAt, parseLyrics } from "../index.ts";
+import { decodeLyrics, lyricsLineAt, parseLyrics } from "./lyrics.ts";
 
 /** The lines as `[start, text]`. */
 const timed = (source: string) =>

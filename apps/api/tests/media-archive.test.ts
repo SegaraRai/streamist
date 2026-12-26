@@ -1,12 +1,9 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  CreateMediaArchiveResponseSchema,
-  crc32,
-  plannedArtifacts,
-  type ImagePalette,
-  type MediaArchiveLink,
-} from "@streamist/core";
+import { CreateMediaArchiveResponseSchema, type MediaArchiveLink } from "@streamist/core/api";
+import { crc32 } from "@streamist/core/crc32";
+import { plannedArtifacts } from "@streamist/core/ingest";
+import type { ImagePalette } from "@streamist/core/library";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

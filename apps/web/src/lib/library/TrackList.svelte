@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
   import type { Track } from "@streamist/client";
-  import type { PlaybackContext } from "@streamist/core";
+  import type { PlaybackContext } from "@streamist/core/playback";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

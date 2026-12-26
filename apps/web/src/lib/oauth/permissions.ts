@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { TokenScope } from "@streamist/core";
+import type { TokenScope } from "@streamist/core/scopes";
 
 interface Permission {
   label: MessageDescriptor;

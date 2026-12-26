@@ -1,4 +1,7 @@
-import { CreateMediaArchiveRequestSchema, CreateMediaLinksRequestSchema } from "@streamist/core";
+import {
+  CreateMediaArchiveRequestSchema,
+  CreateMediaLinksRequestSchema,
+} from "@streamist/core/api";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 

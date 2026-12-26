@@ -1,4 +1,4 @@
-import { PLAY_BATCH, type Play } from "@streamist/core";
+import { PLAY_BATCH, type Play } from "@streamist/core/playback";
 import { postPlays } from "@streamist/player";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";

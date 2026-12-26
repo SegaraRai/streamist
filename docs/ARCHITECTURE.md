@@ -80,7 +80,7 @@ its library, and the playback hub closes a connection that floods it. A refusal 
 too, 64 KiB without an account and 16 MiB with one, and a larger one is refused with `413`. The
 limits live in `apps/api/src/ops/rate-limits.config.ts`.
 
-Count ceilings (`LIMITS` in `@streamist/core`) bound what one account can store where it would
+Count ceilings (`LIMITS` in `@streamist/core/limits`) bound what one account can store where it would
 hurt the instance: files per import, images per owner, playlist length, tags, profiles,
 remembered devices, sessions and grants, and open invitations. They are the same for every
 account. Requests past one fail with the code `limit_exceeded`, and library commands are

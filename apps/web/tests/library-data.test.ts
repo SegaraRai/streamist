@@ -1,4 +1,5 @@
-import { searchReadings, partOfLibrary, type LibraryView } from "@streamist/core";
+import { partOfLibrary, type LibraryView } from "@streamist/core/library-part";
+import { searchReadings } from "@streamist/core/search";
 import { describe, expect, it } from "vite-plus/test";
 
 import { NO_LIBRARY, libraryContents, shownOf } from "#lib/library/library-contents.ts";

@@ -1,4 +1,4 @@
-import type { TransformCommand } from "@streamist/core";
+import type { TransformCommand } from "@streamist/core/ingest";
 
 import type { TranscoderContainer } from "./jobs/transcoder.ts";
 import type { LibraryDurableObject } from "./library/durable-object.ts";

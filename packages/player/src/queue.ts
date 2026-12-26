@@ -20,8 +20,8 @@ import {
   type PlayerView,
   type QueueEdit,
   type SharedQueue,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { TrackId } from "@streamist/core/primitives";
 
 import type { Cell, NewCell } from "./cell.ts";
 import type { PlayerLibrary } from "./environment.ts";

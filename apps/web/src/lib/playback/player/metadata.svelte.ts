@@ -1,6 +1,6 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
-import { parseLyrics, type Lyrics } from "@streamist/core";
+import { parseLyrics, type Lyrics } from "@streamist/core/media";
 import type { MediaSessionControls, PlaybackQueueItem, PlayerAudio } from "@streamist/player";
 import type { playbackMedia } from "@streamist/player/media";
 import { untrack } from "svelte";

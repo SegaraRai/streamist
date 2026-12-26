@@ -5,9 +5,9 @@ import {
   collectionTrackIds,
   formatReleaseDate,
   searchLibrary,
-  searchReadings,
   tracksToEdit,
-} from "@streamist/core";
+} from "@streamist/core/library";
+import { searchReadings } from "@streamist/core/search";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";

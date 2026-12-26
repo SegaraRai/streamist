@@ -1,4 +1,4 @@
-import { PlayPurgeRequestSchema, RecordPlaysRequestSchema } from "@streamist/core";
+import { PlayPurgeRequestSchema, RecordPlaysRequestSchema } from "@streamist/core/playback";
 import { Hono } from "hono";
 
 import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";

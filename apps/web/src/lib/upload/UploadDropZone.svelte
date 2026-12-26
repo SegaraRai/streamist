@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { uploadFileAccept } from "@streamist/core";
+  import { uploadFileAccept } from "@streamist/core/media";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

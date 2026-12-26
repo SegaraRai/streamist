@@ -1,5 +1,5 @@
 import type { ArtworkSource, Collection, Track } from "@streamist/client";
-import { artworkSrcset } from "@streamist/core";
+import { artworkSrcset } from "@streamist/core/library";
 import { expect, it } from "vite-plus/test";
 
 import { offlineTracks } from "./offline-tracks.ts";

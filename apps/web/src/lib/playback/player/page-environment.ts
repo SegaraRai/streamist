@@ -1,6 +1,6 @@
 import type { Track } from "@streamist/client";
 import { createPlaybackBackend } from "@streamist/client/playback";
-import type { DeviceId, TrackId } from "@streamist/core";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { prefetchCount, type PlayerEnvironment } from "@streamist/player";
 import { PlaybackConnect } from "@streamist/player/connect";
 

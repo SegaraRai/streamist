@@ -1,4 +1,4 @@
-import type { LyricsLine } from "@streamist/core";
+import type { LyricsLine } from "@streamist/core/media";
 
 /** How long a reported position is trusted to run on: longer than any device takes to report. */
 const MAX_AHEAD_MS = 1_000;

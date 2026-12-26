@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { GRANT_NAME_MAX_LENGTH } from "@streamist/core";
+  import { GRANT_NAME_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";

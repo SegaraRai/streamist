@@ -1,5 +1,5 @@
 import type { ArtworkSource, Collection, LibrarySnapshot } from "@streamist/client";
-import type { PublicArtwork, PublicLibraryEntity } from "@streamist/core";
+import type { PublicArtwork, PublicLibraryEntity } from "@streamist/core/library";
 
 import {
   fixtureAttachments,

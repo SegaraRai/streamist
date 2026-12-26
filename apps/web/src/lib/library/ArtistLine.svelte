@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ArtistCreditView } from "@streamist/client";
-  import { artistLineParts } from "@streamist/core";
+  import { artistLineParts } from "@streamist/core/library";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { collectionPath } from "#lib/library/collection-ref.ts";

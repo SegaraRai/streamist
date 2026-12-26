@@ -1,11 +1,6 @@
-import {
-  EMPTY_SESSION,
-  compareLibraryTracks,
-  type DeviceId,
-  type PlaybackDevice,
-  type PlaybackSession,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+import { compareLibraryTracks, type PublicLibraryEntity } from "@streamist/core/library";
+import { EMPTY_SESSION, type PlaybackDevice, type PlaybackSession } from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { PreviewScenario } from "../scenarios.ts";
 

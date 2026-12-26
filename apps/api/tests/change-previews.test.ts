@@ -1,11 +1,11 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import type { Entity } from "@streamist/core/library";
 import {
   AlbumMergePreviewSchema,
   LibraryCommandReceiptSchema,
   TrackBatchPreviewSchema,
-  type Entity,
-} from "@streamist/core";
+} from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import { activeEntities } from "../src/library/entities.ts";

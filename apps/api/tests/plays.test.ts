@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema, PLAY_BATCH, PLAY_PAGE, type Play } from "@streamist/core";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
+import { PLAY_BATCH, PLAY_PAGE, type Play } from "@streamist/core/playback";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { PlayPageRequestSchema, type ErasedPlays } from "../src/library/plays.ts";

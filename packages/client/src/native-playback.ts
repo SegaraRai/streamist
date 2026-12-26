@@ -1,4 +1,4 @@
-import { DEFAULT_VOLUME } from "@streamist/core";
+import { DEFAULT_VOLUME } from "@streamist/core/playback";
 
 import type { ClientScope } from "./api-transport.ts";
 import {

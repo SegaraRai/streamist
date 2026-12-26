@@ -1,4 +1,8 @@
-import { PlaybackQueueSchema, sharedQueueFromWire, type ContextResolver } from "@streamist/core";
+import {
+  PlaybackQueueSchema,
+  sharedQueueFromWire,
+  type ContextResolver,
+} from "@streamist/core/playback";
 import type { RestoredPlayerState, SavedPlayerSnapshot } from "@streamist/player";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";

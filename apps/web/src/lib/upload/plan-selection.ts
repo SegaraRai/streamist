@@ -1,17 +1,16 @@
 import { msg } from "@lingui/core/macro";
 import {
-  LIMITS,
-  companionFileLimit,
   decodeCueSheet,
   detectCueSheetEncoding,
-  isLyricsFile,
   parseCueSheet,
   resolveCueReference,
-  uploadKind,
   validateCueSheet,
   type CueSheetDecoding,
   type CueTextEncoding,
-} from "@streamist/core";
+} from "@streamist/core/cue";
+import { companionFileLimit } from "@streamist/core/ingest";
+import { LIMITS } from "@streamist/core/limits";
+import { isLyricsFile, uploadKind } from "@streamist/core/media";
 
 import { LocalizedError } from "#lib/i18n.ts";
 

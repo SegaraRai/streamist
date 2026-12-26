@@ -1,4 +1,4 @@
-import { planUploadParts } from "@streamist/core";
+import { planUploadParts } from "@streamist/core/ingest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

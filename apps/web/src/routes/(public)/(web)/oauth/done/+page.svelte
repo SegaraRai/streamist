@@ -3,7 +3,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { SIGN_IN_RESULTS } from "@streamist/core";
+  import { SIGN_IN_RESULTS } from "@streamist/core/api";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

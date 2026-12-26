@@ -11,7 +11,7 @@ import {
   type PlayQueue,
   type PlayStartReason,
   type PlaybackState,
-} from "@streamist/core";
+} from "@streamist/core/playback";
 
 import type { Cell } from "./cell.ts";
 import type { PlayerEnvironment } from "./environment.ts";

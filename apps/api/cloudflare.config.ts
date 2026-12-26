@@ -1,4 +1,4 @@
-import { API_ROUTE_PATTERNS } from "@streamist/core";
+import { API_ROUTE_PATTERNS } from "@streamist/core/api";
 import {
   COMPATIBILITY_DATE,
   WORKER_OBSERVABILITY,

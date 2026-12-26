@@ -5,14 +5,14 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { Option, type Command } from "@commander-js/extra-typings";
+import type { MediaLink } from "@streamist/core/api";
 import {
   planMediaDownloads,
   primaryArtistId,
   type MediaDownloadItem,
-  type MediaLink,
   type MediaQuality,
   type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/library";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";

@@ -1,15 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolveMediaUrl } from "@streamist/client/media";
-  import {
-    TEXT_MAX_LENGTH,
-    TRASH_RETENTION_DAYS,
-    artworkSrcset,
-    imageFileAccept,
-    imageLimit,
-    pickArtworkSource,
-    uploadKind,
-  } from "@streamist/core";
+  import { artworkSrcset, pickArtworkSource } from "@streamist/core/library";
+  import { imageLimit } from "@streamist/core/limits";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { imageFileAccept, uploadKind } from "@streamist/core/media";
+  import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

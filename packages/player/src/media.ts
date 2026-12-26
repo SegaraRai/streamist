@@ -1,6 +1,7 @@
 import type { Track } from "@streamist/client/library";
 import type { PlaybackMedia } from "@streamist/client/playback-backend";
-import { isStreamingMediaType, pickArtworkSource, pickAudioVariant } from "@streamist/core";
+import { pickArtworkSource, pickAudioVariant } from "@streamist/core/library";
+import { isStreamingMediaType } from "@streamist/core/media";
 
 import type { PlaybackQuality } from "./settings.ts";
 

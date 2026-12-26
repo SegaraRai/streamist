@@ -1,17 +1,19 @@
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import {
   libraryIndexOf,
   partOfLibrary,
-  playbackSummary,
-  playerView,
-  playerViewTrackIds,
   selectTracks,
   type LibraryIndex,
   type LibraryPart,
   type LibraryView,
   type LibraryViewOptions,
+} from "@streamist/core/library-part";
+import {
+  playbackSummary,
+  playerView,
+  playerViewTrackIds,
   type PlayerView,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/playback";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";

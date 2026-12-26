@@ -1,11 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import {
-  OfflineMutationEnvelopeSchema,
-  type AudioAnalysis,
-  type MutationReceipt,
-} from "@streamist/core";
+import { OfflineMutationEnvelopeSchema, type MutationReceipt } from "@streamist/core/library";
+import type { AudioAnalysis } from "@streamist/core/media";
 
 import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";

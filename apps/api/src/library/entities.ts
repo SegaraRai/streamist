@@ -1,11 +1,11 @@
+import type { TransformCommand } from "@streamist/core/ingest";
 import {
   EntitySchema,
   OfflineMutationEnvelopeSchema,
   entityKey,
-  mediaTypeForAudioVariant,
   type Entity,
-  type TransformCommand,
-} from "@streamist/core";
+} from "@streamist/core/library";
+import { mediaTypeForAudioVariant } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";

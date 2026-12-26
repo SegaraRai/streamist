@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { writesWithoutSpaces } from "@streamist/core";
+  import { writesWithoutSpaces } from "@streamist/core/text";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";

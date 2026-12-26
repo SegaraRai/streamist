@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { crc32 } from "@streamist/core";
+import { crc32 } from "@streamist/core/crc32";
 import { expect, it } from "vite-plus/test";
 
 import { measureStream } from "./measure.ts";

@@ -6,7 +6,7 @@ import {
   type ApiTransport,
   type ClientScope,
 } from "@streamist/client/api-transport";
-import type { RetryReason } from "@streamist/core";
+import type { RetryReason } from "@streamist/core/request-retry";
 import { getContext, setContext } from "svelte";
 
 import { scopeFromPath } from "#platform/scope";

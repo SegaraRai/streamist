@@ -1,11 +1,11 @@
+import { ProfileIdSchema } from "@streamist/core/library";
 import {
   PlaybackControlRequestSchema,
   PlaybackQueuePageRequestSchema,
-  ProfileIdSchema,
   queuePage,
   referencedContextTrackIds,
   sharedQueueFromWire,
-} from "@streamist/core";
+} from "@streamist/core/playback";
 import { Hono, type Context } from "hono";
 
 import { libraryName } from "../auth/accounts.ts";

@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:417
+#: src/lib/upload/ImportJobsSection.svelte:413
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
 #. placeholder {0}: job.otherFiles
-#: src/lib/upload/ImportJobsSection.svelte:294
+#: src/lib/upload/ImportJobsSection.svelte:290
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, other {ほか#件}}"
 
@@ -55,11 +55,11 @@ msgstr "キャンセル済み"
 msgid "Checking file"
 msgstr "ファイルを確認中"
 
-#: src/lib/upload/upload.ts:39
+#: src/lib/upload/upload.ts:38
 msgid "Checking file… {percent}%"
 msgstr "ファイルを確認中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:440
+#: src/lib/upload/ImportJobsSection.svelte:436
 msgid "Choose encoding"
 msgstr "文字コードを選択"
 
@@ -88,15 +88,15 @@ msgid "Continue"
 msgstr "続ける"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:347
+#: src/lib/upload/ImportJobsSection.svelte:343
 msgid "Convert {0} on the server"
 msgstr "{0}をサーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:515
+#: src/lib/upload/ImportJobsSection.svelte:511
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:513
+#: src/lib/upload/ImportJobsSection.svelte:509
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -112,20 +112,20 @@ msgstr "以前のアップロードを中止できませんでした"
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
-#: src/lib/upload/ImportJobsSection.svelte:228
+#: src/lib/upload/ImportJobsSection.svelte:224
 msgid "Could not load the details of this import."
 msgstr "この取り込みの詳細を読み込めませんでした。"
 
-#: src/lib/upload/ImportJobsSection.svelte:134
+#: src/lib/upload/ImportJobsSection.svelte:130
 msgid "Could not remove the import"
 msgstr "取り込みを削除できませんでした"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:50
+#: src/lib/upload/plan-selection.ts:49
 msgid "CUE references an unselected file: {0}"
 msgstr "CUEシートが参照するファイルが選択されていません：{0}"
 
-#: src/lib/upload/plan-selection.ts:98
+#: src/lib/upload/plan-selection.ts:97
 msgid "CUE sheets and lyrics files must be 1 MB or smaller"
 msgstr "CUEシートと歌詞ファイルは1 MB以下にしてください"
 
@@ -147,7 +147,7 @@ msgid "File"
 msgstr "ファイル"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:406
+#: src/lib/upload/ImportJobsSection.svelte:402
 msgid "Files of {0}"
 msgstr "{0}のファイル"
 
@@ -155,11 +155,11 @@ msgstr "{0}のファイル"
 msgid "Finalizing"
 msgstr "完了処理中"
 
-#: src/lib/upload/upload.ts:43
+#: src/lib/upload/upload.ts:42
 msgid "Finalizing… {percent}%"
 msgstr "完了処理中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:374
+#: src/lib/upload/ImportJobsSection.svelte:370
 msgid "Hide details"
 msgstr "詳細を隠す"
 
@@ -167,11 +167,11 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/upload/ImportJobsSection.svelte:456
+#: src/lib/upload/ImportJobsSection.svelte:452
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
-#: src/lib/upload/plan-selection.ts:38
+#: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
 msgstr "取り込みを取り消しました"
 
@@ -180,7 +180,7 @@ msgid "Import commit failed"
 msgstr "取り込みを完了できませんでした"
 
 #: src/lib/upload/ImportFailures.svelte:19
-#: src/lib/upload/ImportJobsSection.svelte:250
+#: src/lib/upload/ImportJobsSection.svelte:246
 msgid "Import jobs"
 msgstr "取り込み状況"
 
@@ -189,7 +189,7 @@ msgstr "取り込み状況"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/upload/ImportJobsSection.svelte:480
+#: src/lib/upload/ImportJobsSection.svelte:476
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
 
@@ -197,11 +197,11 @@ msgstr "取り込みを始めると、ここに表示されます。"
 msgid "Interrupted uploads"
 msgstr "中断されたアップロード"
 
-#: src/lib/upload/ImportJobsSection.svelte:493
+#: src/lib/upload/ImportJobsSection.svelte:489
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
-#: src/lib/upload/plan-selection.ts:99
+#: src/lib/upload/plan-selection.ts:98
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "ログ、メモ、ブックレットは200 MB以下にしてください"
 
@@ -215,7 +215,7 @@ msgstr "メディア処理は一時的に利用できません。"
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:54
+#: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
 
@@ -246,7 +246,7 @@ msgstr "処理中"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:310
+#: src/lib/upload/ImportJobsSection.svelte:306
 #: src/lib/upload/UploadQueueSection.svelte:63
 msgid "Processing {0}"
 msgstr "{0}の処理状況"
@@ -255,7 +255,7 @@ msgstr "{0}の処理状況"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/lib/upload/ImportJobsSection.svelte:505
+#: src/lib/upload/ImportJobsSection.svelte:501
 msgid "Remove"
 msgstr "削除"
 
@@ -265,11 +265,11 @@ msgid "Remove {0}"
 msgstr "{0}をキューから削除"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:361
+#: src/lib/upload/ImportJobsSection.svelte:357
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
-#: src/lib/upload/ImportJobsSection.svelte:501
+#: src/lib/upload/ImportJobsSection.svelte:497
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -284,19 +284,19 @@ msgid "Resume {0}"
 msgstr "{0}を再開"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:332
+#: src/lib/upload/ImportJobsSection.svelte:328
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
-#: src/lib/upload/ImportJobsSection.svelte:152
+#: src/lib/upload/ImportJobsSection.svelte:148
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
-#: src/lib/upload/upload.ts:395
+#: src/lib/upload/upload.ts:394
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/upload/plan-selection.ts:105
+#: src/lib/upload/plan-selection.ts:104
 #: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
@@ -313,7 +313,7 @@ msgstr "CUEシートと、そこに記載されたすべての音声ファイル
 msgid "Select the original files again to continue, or discard these items."
 msgstr "続けるには元のファイルを選び直すか、不要な項目を破棄してください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:375
+#: src/lib/upload/ImportJobsSection.svelte:371
 msgid "Show details"
 msgstr "詳細を表示"
 
@@ -337,11 +337,11 @@ msgstr "文字コード"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:504
+#: src/lib/upload/ImportJobsSection.svelte:500
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/upload/ImportJobsSection.svelte:503
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -350,20 +350,20 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:500
+#: src/lib/upload/upload.ts:499
 msgid "The server did not confirm part {0} of the upload."
 msgstr "パート{0}のアップロード完了を確認できませんでした。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:488
+#: src/lib/upload/upload.ts:487
 msgid "The server did not return an upload link for part {0}."
 msgstr "パート{0}のアップロードURLを取得できませんでした。"
 
-#: src/lib/upload/upload.ts:363
+#: src/lib/upload/upload.ts:362
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:514
+#: src/lib/upload/ImportJobsSection.svelte:510
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
@@ -375,19 +375,19 @@ msgstr "この文字コードではCUEシートとして読み込めません。
 msgid "Title"
 msgstr "タイトル"
 
-#: src/lib/upload/ImportJobsSection.svelte:240
+#: src/lib/upload/ImportJobsSection.svelte:236
 msgid "Unable to load jobs"
 msgstr "取り込み履歴を読み込めませんでした"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:222
+#: src/lib/upload/upload.ts:221
 #: src/routes/(app)/upload/+page.svelte:74
 #: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:200
+#: src/lib/upload/upload.ts:199
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 
@@ -399,7 +399,7 @@ msgstr "アップロードキュー"
 msgid "Uploading"
 msgstr "アップロード中"
 
-#: src/lib/upload/upload.ts:41
+#: src/lib/upload/upload.ts:40
 msgid "Uploading… {percent}%"
 msgstr "アップロード中… {percent}%"
 

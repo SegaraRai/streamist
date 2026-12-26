@@ -1,4 +1,5 @@
-import { ImagePaletteSchema, LIMITS, PublicLibraryEntitySchema } from "@streamist/core";
+import { ImagePaletteSchema, PublicLibraryEntitySchema } from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
 import { describe, expect, it } from "vite-plus/test";
 
 import { fixtureEntitiesFor } from "./entities.ts";

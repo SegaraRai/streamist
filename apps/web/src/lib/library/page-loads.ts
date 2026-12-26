@@ -1,14 +1,16 @@
 import {
-  PART_LIST_LENGTH,
   collectionSearchTexts,
   libraryMatcher,
-  matchingItems,
   tagNameKey,
-  textPreparer,
   trackSearchTexts,
+} from "@streamist/core/library";
+import { PART_LIST_LENGTH } from "@streamist/core/library-part";
+import {
+  matchingItems,
+  textPreparer,
   type SearchReadings,
   type SearchTexts,
-} from "@streamist/core";
+} from "@streamist/core/search";
 
 import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
 import { collectionDetail, collectionsOf } from "./library-query.ts";

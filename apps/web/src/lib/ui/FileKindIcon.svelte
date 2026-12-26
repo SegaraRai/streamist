@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SourceFileKind } from "@streamist/core";
+  import type { SourceFileKind } from "@streamist/core/media";
   import { style } from "stillwind/svelte";
 
   let { kind }: { kind: SourceFileKind } = $props();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEVICE_NAME_MAX_LENGTH } from "@streamist/core";
+  import { DEVICE_NAME_MAX_LENGTH } from "@streamist/core/text";
   import type { Normalization } from "@streamist/player";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";

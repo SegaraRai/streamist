@@ -3,9 +3,8 @@ import {
   BootstrapResponseSchema,
   EntityRedirectResponseSchema,
   type EntityRedirectType,
-  type PlaybackSummary,
-  type PlayerView,
-} from "@streamist/core";
+} from "@streamist/core/api";
+import type { PlaybackSummary, PlayerView } from "@streamist/core/playback";
 import type { RequestEvent } from "@sveltejs/kit";
 
 import { collectionPath, type CollectionSubpage } from "#lib/library/collection-ref.ts";

@@ -1,4 +1,4 @@
-import { selectProfile, type Profile } from "@streamist/core";
+import { selectProfile, type Profile } from "@streamist/core/library";
 
 import { accountName, type Account } from "../auth/accounts.ts";
 import { connect, type Api } from "../auth/session.ts";

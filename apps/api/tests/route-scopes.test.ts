@@ -1,4 +1,4 @@
-import { SCOPES } from "@streamist/core";
+import { SCOPES } from "@streamist/core/scopes";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { authenticate, isScopeCheck } from "../src/auth/principal.ts";

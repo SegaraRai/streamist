@@ -7,7 +7,7 @@ import {
   type MutationReceipt,
   type OfflineMutationEnvelope,
   type SyncEvent,
-} from "../index.ts";
+} from "./sync.ts";
 
 const mutation = {
   mutationId: "0198f4ec-7bb9-7000-8000-000000000001",

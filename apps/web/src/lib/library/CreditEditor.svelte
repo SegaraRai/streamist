@@ -1,12 +1,10 @@
 <script lang="ts">
+  import { CREDIT_ROLES, defaultLeadingJoin, isPerformingCredit } from "@streamist/core/library";
   import {
-    CREDIT_ROLES,
     LEADING_JOIN_MAX_LENGTH,
     ROLE_LABEL_MAX_LENGTH,
     TEXT_MAX_LENGTH,
-    defaultLeadingJoin,
-    isPerformingCredit,
-  } from "@streamist/core";
+  } from "@streamist/core/text";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

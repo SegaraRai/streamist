@@ -1,10 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  LibraryImportResultSchema,
-  PullChangesResponseSchema,
-  RepairReportSchema,
-} from "@streamist/core";
+import { PullChangesResponseSchema } from "@streamist/core/api";
+import { LibraryImportResultSchema } from "@streamist/core/ingest";
+import { RepairReportSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";

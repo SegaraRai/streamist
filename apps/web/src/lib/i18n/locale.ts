@@ -1,4 +1,9 @@
-import { DEFAULT_LOCALE, resolveLocale, supportedLocale, type Locale } from "@streamist/core";
+import {
+  DEFAULT_LOCALE,
+  resolveLocale,
+  supportedLocale,
+  type Locale,
+} from "@streamist/core/locale";
 
 /** The supported language a tag names, or the default one. */
 export function localeFrom(value: string | null | undefined): Locale {

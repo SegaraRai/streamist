@@ -1,6 +1,6 @@
 import { version } from "$app/env";
 import { handle as stillwind } from "@stillwind/integration/sveltekit/handle";
-import { isApiPath } from "@streamist/core";
+import { isApiPath } from "@streamist/core/api";
 import { error, redirect } from "@sveltejs/kit";
 import { sequence, type Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";

@@ -1,4 +1,4 @@
-import { RATE_LIMITED } from "@streamist/core";
+import { RATE_LIMITED } from "@streamist/core/limits";
 import type { Context } from "hono";
 import { defineMiddleware } from "hono/handler";
 

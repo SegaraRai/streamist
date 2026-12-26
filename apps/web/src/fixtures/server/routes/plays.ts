@@ -1,4 +1,4 @@
-import { PLAY_PAGE, PlayPurgeRequestSchema } from "@streamist/core";
+import { PLAY_PAGE, PlayPurgeRequestSchema } from "@streamist/core/playback";
 import { Hono } from "hono";
 
 import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";

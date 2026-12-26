@@ -1,19 +1,21 @@
 import {
   EntitySchema,
+  entityKey,
+  type Entity,
+  type OfflineMutationEnvelope,
+} from "@streamist/core/library";
+import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
   LibraryCommandReceiptSchema,
-  UserIdSchema,
-  entityKey,
   libraryCommandReadScope,
   planLibraryCommand,
-  type Entity,
   type LibraryCommand,
   type LibraryCommandEnvelope,
   type LibraryCommandReceipt,
-  type OfflineMutationEnvelope,
   type PlannedEntityWrite,
-} from "@streamist/core";
+} from "@streamist/core/management";
+import { UserIdSchema } from "@streamist/core/primitives";
 import { z } from "zod";
 
 import { artistsLeftUnused } from "./artist-cleanup.ts";

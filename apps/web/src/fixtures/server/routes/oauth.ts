@@ -1,4 +1,4 @@
-import { TOKEN_SCOPES } from "@streamist/core";
+import { TOKEN_SCOPES } from "@streamist/core/scopes";
 import { Hono } from "hono";
 
 import type { FixtureAuthorizationRequest } from "../../scenarios.ts";

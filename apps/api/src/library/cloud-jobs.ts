@@ -1,4 +1,4 @@
-import { TransformCommandSchema } from "@streamist/core";
+import { TransformCommandSchema } from "@streamist/core/ingest";
 
 import type { Env, TransformQueueMessage } from "../env.ts";
 import { CLOUD_LEASE } from "../jobs/job-lease.ts";

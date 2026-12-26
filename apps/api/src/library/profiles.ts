@@ -1,12 +1,9 @@
 import {
-  LIMITS,
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
   OWNER_PROFILE_SELECTOR,
-  PROFILE_NAME_MAX_LENGTH,
   ProfileSchema,
-  clipLine,
   isProfileNameTaken,
   isReservedProfileName,
   projectProfileVisibility,
@@ -14,7 +11,9 @@ import {
   type ProfileVisibilityRule,
   type ProfileVisibilitySubjectType,
   type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
+import { PROFILE_NAME_MAX_LENGTH, clipLine } from "@streamist/core/text";
 import { z } from "zod";
 
 import { uuidV7 } from "../utils.ts";

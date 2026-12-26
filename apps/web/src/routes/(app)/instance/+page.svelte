@@ -1,10 +1,7 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
-  import {
-    BACKUP_RETENTION_DAYS,
-    INVITATION_EXPIRY_DAYS,
-    USERNAME_MAX_LENGTH,
-  } from "@streamist/core";
+  import { BACKUP_RETENTION_DAYS, INVITATION_EXPIRY_DAYS } from "@streamist/core/management";
+  import { USERNAME_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";

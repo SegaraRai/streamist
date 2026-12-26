@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { playbackSummary, writesWithoutSpaces } from "@streamist/core";
+  import { playbackSummary } from "@streamist/core/playback";
+  import { writesWithoutSpaces } from "@streamist/core/text";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

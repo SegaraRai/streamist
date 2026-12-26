@@ -1,4 +1,6 @@
-import { DEFAULT_VOLUME, DEVICE_NAME_MAX_LENGTH, clipLine, type DeviceId } from "@streamist/core";
+import { DEFAULT_VOLUME } from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
+import { DEVICE_NAME_MAX_LENGTH, clipLine } from "@streamist/core/text";
 
 import type { Cell, NewCell } from "./cell.ts";
 import type { Normalization, PlaybackQuality, PlayerSettings } from "./settings.ts";

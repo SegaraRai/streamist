@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackQueueEntry } from "@streamist/core";
+import type { PlaybackQueueEntry } from "@streamist/core/playback";
 import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
 
 /**

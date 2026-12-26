@@ -1,4 +1,5 @@
-import { parseCueSheet, TransformSpecSchema } from "@streamist/core";
+import { parseCueSheet } from "@streamist/core/cue";
+import { TransformSpecSchema } from "@streamist/core/ingest";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planImageVariants, planUploadTracks } from "./transform-variants.ts";

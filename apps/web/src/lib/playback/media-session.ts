@@ -1,5 +1,5 @@
 import type { ArtworkSource, Track } from "@streamist/client";
-import { artworkSourcesUpTo } from "@streamist/core";
+import { artworkSourcesUpTo } from "@streamist/core/library";
 
 export interface MediaSessionActions {
   play(): void;

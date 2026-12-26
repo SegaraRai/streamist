@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { decodeCueSheet } from "./cue-encoding.ts";
 import {
   CueSheetParseError,
   CueSheetValidationError,
   cueFileForBinding,
   cueFramesToMilliseconds,
-  decodeCueSheet,
   parseCueSheet,
   planCueFileTrackRanges,
   validateCueSheet,
-} from "../index.ts";
+} from "./cue.ts";
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) {

@@ -1,7 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
-import { CUE_TEXT_ENCODINGS, LIMITS } from "@streamist/core";
+import { CUE_TEXT_ENCODINGS } from "@streamist/core/cue";
+import { LIMITS } from "@streamist/core/limits";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";

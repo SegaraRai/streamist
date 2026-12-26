@@ -4,18 +4,16 @@ import type {
   PlaybackOutput,
   RemotePlayback,
 } from "@streamist/client/playback-backend";
+import { LIMITS } from "@streamist/core/limits";
 import {
-  LIMITS,
-  TEXT_MAX_LENGTH,
   currentEntry,
-  type AlbumId,
-  type DeviceId,
   type PlayQueue,
   type PlaybackCommand,
   type PlaybackContext,
   type QueueEntry,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { AlbumId, DeviceId, TrackId } from "@streamist/core/primitives";
+import { TEXT_MAX_LENGTH } from "@streamist/core/text";
 
 import { PlayerAudio, type AudioCallbacks } from "./audio.ts";
 import type { Cell } from "./cell.ts";

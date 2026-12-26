@@ -1,8 +1,9 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { ImagePalette, SourceFileKind } from "@streamist/core";
-import { plannedArtifacts } from "@streamist/core";
+import { plannedArtifacts } from "@streamist/core/ingest";
+import type { ImagePalette } from "@streamist/core/library";
+import type { SourceFileKind } from "@streamist/core/media";
 import { expect, it, vi } from "vite-plus/test";
 
 import { discardObjects, materializeIngest } from "../src/library/ingest.ts";

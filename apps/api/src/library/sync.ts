@@ -1,13 +1,13 @@
+import { PushMutationsRequestSchema } from "@streamist/core/api";
 import {
   EntitySchema,
   MutationReceiptSchema,
   OfflineMutationEnvelopeSchema,
-  PushMutationsRequestSchema,
   entityKey,
   type Entity,
   type OfflineMutationEnvelope,
   type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/library";
 import { z } from "zod";
 
 import { SYNC_DELTA_LIMIT, hasCompleteSyncHistory } from "../sync/sync-history.ts";

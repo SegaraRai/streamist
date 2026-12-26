@@ -1,11 +1,10 @@
 import {
-  CURRENT_AUDIO_ANALYSIS_ALGORITHM,
-  FrameCueRangeSchema,
   TransformCommandSchema,
-  type FrameCueRange,
   type TransformCommand,
   type TransformResult,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
+import { FrameCueRangeSchema, type FrameCueRange } from "@streamist/core/library";
+import { CURRENT_AUDIO_ANALYSIS_ALGORITHM } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import { storeTrackAnalysis } from "./analysis.ts";

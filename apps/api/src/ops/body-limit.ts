@@ -1,4 +1,4 @@
-import { LIMIT_EXCEEDED } from "@streamist/core";
+import { LIMIT_EXCEEDED } from "@streamist/core/limits";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 

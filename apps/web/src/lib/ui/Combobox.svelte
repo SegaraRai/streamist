@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { foldText, textMatcher, textPreparer, type SearchReadings } from "@streamist/core";
+  import { foldText, textMatcher, textPreparer, type SearchReadings } from "@streamist/core/search";
   import { Trans } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 

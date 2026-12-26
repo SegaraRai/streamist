@@ -1,12 +1,12 @@
 import {
-  TOKEN_SCOPES,
   TRASH_RETENTION_DAYS,
   type GrantSummarySchema,
   type LibraryUsageSchema,
   type PasskeySummarySchema,
   type SessionSummarySchema,
   type TrashEntry,
-} from "@streamist/core";
+} from "@streamist/core/management";
+import { TOKEN_SCOPES } from "@streamist/core/scopes";
 import type { z } from "zod";
 
 /** How full the account's lists are in a scenario. */

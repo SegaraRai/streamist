@@ -1,4 +1,6 @@
-import type { CueAudioBinding, MutationReceipt, SourceFileKind } from "@streamist/core";
+import type { CueAudioBinding } from "@streamist/core/ingest";
+import type { MutationReceipt } from "@streamist/core/library";
+import type { SourceFileKind } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import { attachmentRoom, newAttachment } from "./attachments.ts";

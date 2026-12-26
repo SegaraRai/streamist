@@ -3,7 +3,7 @@ import { mkdtemp, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LIMITS } from "@streamist/core";
+import { LIMITS } from "@streamist/core/limits";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Api } from "../auth/session.ts";

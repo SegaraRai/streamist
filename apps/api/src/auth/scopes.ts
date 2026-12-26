@@ -1,4 +1,4 @@
-import { heldScopes, isScope, isTokenScope, withImplied, type Scope } from "@streamist/core";
+import { heldScopes, isScope, isTokenScope, withImplied, type Scope } from "@streamist/core/scopes";
 
 /** Grants refresh tokens; every token carries it and no route checks it. */
 export const OFFLINE_ACCESS = "offline_access";

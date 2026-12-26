@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { playbackSummary } from "@streamist/core";
+import { playbackSummary } from "@streamist/core/playback";
 import { expect, it, vi } from "vite-plus/test";
 
 vi.mock("cloudflare:workers", () => ({

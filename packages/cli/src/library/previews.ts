@@ -1,12 +1,11 @@
 import {
   formatArtistCredits,
   formatReleaseDate,
-  type AlbumMergePreview,
   type ArtistCredit,
   type PublicLibraryEntity,
   type ReleaseDate,
-  type TrackBatchPreview,
-} from "@streamist/core";
+} from "@streamist/core/library";
+import type { AlbumMergePreview, TrackBatchPreview } from "@streamist/core/management";
 
 /** The names of artists and tags by their IDs, which previews give. */
 export type Names = ReadonlyMap<string, string>;

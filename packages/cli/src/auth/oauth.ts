@@ -3,7 +3,8 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { hostname } from "node:os";
 
-import { TOKEN_SCOPES, signInResultPath, type SignInResult } from "@streamist/core";
+import { signInResultPath, type SignInResult } from "@streamist/core/api";
+import { TOKEN_SCOPES } from "@streamist/core/scopes";
 import { z } from "zod";
 
 import { askForCode, browserIsElsewhere, offerLink } from "./browser.ts";

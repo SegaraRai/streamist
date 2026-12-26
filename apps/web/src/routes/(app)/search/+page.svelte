@@ -1,7 +1,8 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { searchReadings, type LibrarySearchKind } from "@streamist/core";
+  import type { LibrarySearchKind } from "@streamist/core/library";
+  import { searchReadings } from "@streamist/core/search";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";

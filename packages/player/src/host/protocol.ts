@@ -1,11 +1,11 @@
 import type {
-  DeviceId,
   PlaybackCommand,
   PlaybackDevice,
   PlaybackDeviceKind,
   PlaybackQueueWire,
   PlaybackSession,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { PlaybackConnectionState } from "../connect.ts";
 import type { PlaybackFailure } from "../environment.ts";

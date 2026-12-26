@@ -1,4 +1,4 @@
-import { TRASH_RESTORE_REQUIRES } from "@streamist/core";
+import { TRASH_RESTORE_REQUIRES } from "@streamist/core/management";
 import { Hono } from "hono";
 
 import { fail, ok, type FixtureEnv } from "../store.ts";

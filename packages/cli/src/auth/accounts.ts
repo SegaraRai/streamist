@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { ProfileIdSchema } from "@streamist/core";
+import { ProfileIdSchema } from "@streamist/core/library";
 import { z } from "zod";
 
 /** A bare host such as `streamist.example.com` means its HTTPS origin. */

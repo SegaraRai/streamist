@@ -5,7 +5,7 @@ import {
   ArtistMergeCommandSchema,
   ArtistMergePreviewSchema,
   LibraryCommandReceiptSchema,
-} from "@streamist/core";
+} from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

@@ -1,18 +1,18 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { BootstrapResponseSchema, LibrarySnapshotResponseSchema } from "@streamist/core/api";
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import {
-  BootstrapResponseSchema,
-  EMPTY_SESSION,
-  LibrarySnapshotResponseSchema,
   PART_LIST_LENGTH,
-  referencedContextTrackIds,
-  startSharedQueue,
-  type DeviceId,
   type LibraryView,
   type LibraryViewOptions,
-  type PublicLibraryEntity,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/library-part";
+import {
+  EMPTY_SESSION,
+  referencedContextTrackIds,
+  startSharedQueue,
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";

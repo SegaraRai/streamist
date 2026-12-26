@@ -4,7 +4,7 @@ import {
   type TransformCommand,
   type TransformResult,
   plannedArtifacts,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 

@@ -1,13 +1,11 @@
 import { InvalidArgumentError, Option, type Command } from "@commander-js/extra-typings";
 import {
-  DeviceIdSchema,
   MAX_QUEUE_PAGE,
-  TrackIdSchema,
   playbackPositionMs,
-  type DeviceId,
   type PlaybackCommand,
   type PlaybackControlRequest,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import { DeviceIdSchema, TrackIdSchema, type DeviceId } from "@streamist/core/primitives";
 import pc from "picocolors";
 
 import { HttpError } from "../auth/session.ts";

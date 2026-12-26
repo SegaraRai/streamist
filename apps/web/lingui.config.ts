@@ -1,5 +1,5 @@
 import babelExtractor from "@lingui/cli/api/extractors/babel";
-import { DEFAULT_LOCALE, LOCALES } from "@streamist/core";
+import { DEFAULT_LOCALE, LOCALES } from "@streamist/core/locale";
 import { defineConfig } from "lingui-for-svelte/config";
 import { svelteExtractor } from "lingui-for-svelte/extractor";
 

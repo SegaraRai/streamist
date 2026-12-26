@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { parseCueSheet, type CueSheetDecoding, type CueTextEncoding } from "@streamist/core";
+  import { parseCueSheet, type CueSheetDecoding, type CueTextEncoding } from "@streamist/core/cue";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

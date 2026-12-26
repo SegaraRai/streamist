@@ -2,12 +2,12 @@ import {
   AGENT_TOOLS,
   agentToolHandlers,
   agentToolsFor,
-  heldScopes,
   type AgentTool,
   type AgentToolName,
   type AgentToolResult,
   type AgentToolRuntime,
-} from "@streamist/core";
+} from "@streamist/core/agent";
+import { heldScopes } from "@streamist/core/scopes";
 import { z } from "zod";
 
 import { loadSearchReadings } from "#lib/search/load-readings.ts";

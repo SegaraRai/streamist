@@ -1,11 +1,8 @@
 import type { ArtworkSource, Collection, LibrarySnapshot, Track } from "@streamist/client";
-import {
-  LIMITS,
-  PublicJobDetailSchema,
-  type BackupStatus,
-  type PublicJobDetail,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+import { PublicJobDetailSchema, type PublicJobDetail } from "@streamist/core/ingest";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
+import type { BackupStatus } from "@streamist/core/management";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
 

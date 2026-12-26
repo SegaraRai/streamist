@@ -2,11 +2,11 @@ import type { Track } from "@streamist/client/library";
 import {
   playbackPositionMs,
   type ContextResolver,
-  type DeviceId,
   type PlaybackCommand,
   type PlaybackSession,
   type PlaybackState,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { PlayerAudio } from "./audio.ts";
 import type { Cell } from "./cell.ts";

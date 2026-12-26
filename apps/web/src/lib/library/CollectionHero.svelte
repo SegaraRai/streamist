@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Collection } from "@streamist/client";
-  import { pickArtworkSource, writesWithoutSpaces } from "@streamist/core";
+  import { pickArtworkSource } from "@streamist/core/library";
+  import { writesWithoutSpaces } from "@streamist/core/text";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";

@@ -1,5 +1,5 @@
 import { query } from "$app/server";
-import { ListJobsResponseSchema, SystemReadinessResponseSchema } from "@streamist/core";
+import { ListJobsResponseSchema, SystemReadinessResponseSchema } from "@streamist/core/api";
 
 import { pageApi } from "#lib/server/page-api.ts";
 

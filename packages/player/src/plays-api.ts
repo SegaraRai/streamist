@@ -1,5 +1,5 @@
 import type { ApiTransport } from "@streamist/client/api-transport";
-import type { Play } from "@streamist/core";
+import type { Play } from "@streamist/core/playback";
 
 /** Sends plays; tells whether the server is done with them, taken or refused for good. */
 export async function postPlays(api: ApiTransport, plays: readonly Play[]): Promise<boolean> {

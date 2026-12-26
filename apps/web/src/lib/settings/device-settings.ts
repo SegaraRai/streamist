@@ -1,4 +1,4 @@
-import { clipLine, DEVICE_NAME_MAX_LENGTH } from "@streamist/core";
+import { clipLine, DEVICE_NAME_MAX_LENGTH } from "@streamist/core/text";
 import type { PlaybackSettings } from "@streamist/player";
 
 import { panelSizesKey, parsePanelSizes, type PanelSizes } from "#lib/shell/panel-size.ts";

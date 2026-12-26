@@ -1,5 +1,5 @@
 import { browser } from "$app/env";
-import type { PublicJobSummary } from "@streamist/core";
+import type { PublicJobSummary } from "@streamist/core/ingest";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";

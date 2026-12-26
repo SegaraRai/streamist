@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:417
+#: src/lib/upload/ImportJobsSection.svelte:413
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 
 #. placeholder {0}: job.otherFiles
-#: src/lib/upload/ImportJobsSection.svelte:294
+#: src/lib/upload/ImportJobsSection.svelte:290
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, one {and # more file} other {and # more files}}"
 
@@ -55,11 +55,11 @@ msgstr "Cancelled"
 msgid "Checking file"
 msgstr "Checking file"
 
-#: src/lib/upload/upload.ts:39
+#: src/lib/upload/upload.ts:38
 msgid "Checking file… {percent}%"
 msgstr "Checking file… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:440
+#: src/lib/upload/ImportJobsSection.svelte:436
 msgid "Choose encoding"
 msgstr "Choose encoding"
 
@@ -88,15 +88,15 @@ msgid "Continue"
 msgstr "Continue"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:347
+#: src/lib/upload/ImportJobsSection.svelte:343
 msgid "Convert {0} on the server"
 msgstr "Convert {0} on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:515
+#: src/lib/upload/ImportJobsSection.svelte:511
 msgid "Convert on the server"
 msgstr "Convert on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:513
+#: src/lib/upload/ImportJobsSection.svelte:509
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
@@ -112,20 +112,20 @@ msgstr "Could not abort the previous upload"
 msgid "Could not abort the server upload"
 msgstr "Could not abort the server upload"
 
-#: src/lib/upload/ImportJobsSection.svelte:228
+#: src/lib/upload/ImportJobsSection.svelte:224
 msgid "Could not load the details of this import."
 msgstr "Could not load the details of this import."
 
-#: src/lib/upload/ImportJobsSection.svelte:134
+#: src/lib/upload/ImportJobsSection.svelte:130
 msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:50
+#: src/lib/upload/plan-selection.ts:49
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
-#: src/lib/upload/plan-selection.ts:98
+#: src/lib/upload/plan-selection.ts:97
 msgid "CUE sheets and lyrics files must be 1 MB or smaller"
 msgstr "CUE sheets and lyrics files must be 1 MB or smaller"
 
@@ -147,7 +147,7 @@ msgid "File"
 msgstr "File"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:406
+#: src/lib/upload/ImportJobsSection.svelte:402
 msgid "Files of {0}"
 msgstr "Files of {0}"
 
@@ -155,11 +155,11 @@ msgstr "Files of {0}"
 msgid "Finalizing"
 msgstr "Finalizing"
 
-#: src/lib/upload/upload.ts:43
+#: src/lib/upload/upload.ts:42
 msgid "Finalizing… {percent}%"
 msgstr "Finalizing… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:374
+#: src/lib/upload/ImportJobsSection.svelte:370
 msgid "Hide details"
 msgstr "Hide details"
 
@@ -167,11 +167,11 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:456
+#: src/lib/upload/ImportJobsSection.svelte:452
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
-#: src/lib/upload/plan-selection.ts:38
+#: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
@@ -180,7 +180,7 @@ msgid "Import commit failed"
 msgstr "Import commit failed"
 
 #: src/lib/upload/ImportFailures.svelte:19
-#: src/lib/upload/ImportJobsSection.svelte:250
+#: src/lib/upload/ImportJobsSection.svelte:246
 msgid "Import jobs"
 msgstr "Import jobs"
 
@@ -189,7 +189,7 @@ msgstr "Import jobs"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/upload/ImportJobsSection.svelte:480
+#: src/lib/upload/ImportJobsSection.svelte:476
 msgid "Imports you start appear here."
 msgstr "Imports you start appear here."
 
@@ -197,11 +197,11 @@ msgstr "Imports you start appear here."
 msgid "Interrupted uploads"
 msgstr "Interrupted uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:493
+#: src/lib/upload/ImportJobsSection.svelte:489
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/lib/upload/plan-selection.ts:99
+#: src/lib/upload/plan-selection.ts:98
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
@@ -215,7 +215,7 @@ msgstr "Media processing is temporarily unavailable."
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:54
+#: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -246,7 +246,7 @@ msgstr "Processing"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:310
+#: src/lib/upload/ImportJobsSection.svelte:306
 #: src/lib/upload/UploadQueueSection.svelte:63
 msgid "Processing {0}"
 msgstr "Processing {0}"
@@ -255,7 +255,7 @@ msgstr "Processing {0}"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/lib/upload/ImportJobsSection.svelte:505
+#: src/lib/upload/ImportJobsSection.svelte:501
 msgid "Remove"
 msgstr "Remove"
 
@@ -265,11 +265,11 @@ msgid "Remove {0}"
 msgstr "Remove {0}"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:361
+#: src/lib/upload/ImportJobsSection.svelte:357
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
-#: src/lib/upload/ImportJobsSection.svelte:501
+#: src/lib/upload/ImportJobsSection.svelte:497
 msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
 
@@ -284,19 +284,19 @@ msgid "Resume {0}"
 msgstr "Resume {0}"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:332
+#: src/lib/upload/ImportJobsSection.svelte:328
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
-#: src/lib/upload/ImportJobsSection.svelte:152
+#: src/lib/upload/ImportJobsSection.svelte:148
 msgid "Retry failed"
 msgstr "Retry failed"
 
-#: src/lib/upload/upload.ts:395
+#: src/lib/upload/upload.ts:394
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/upload/plan-selection.ts:105
+#: src/lib/upload/plan-selection.ts:104
 #: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
@@ -313,7 +313,7 @@ msgstr "Select the CUE sheet and every audio file it references in the same file
 msgid "Select the original files again to continue, or discard these items."
 msgstr "Select the original files again to continue, or discard these items."
 
-#: src/lib/upload/ImportJobsSection.svelte:375
+#: src/lib/upload/ImportJobsSection.svelte:371
 msgid "Show details"
 msgstr "Show details"
 
@@ -337,11 +337,11 @@ msgstr "Text encoding"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 
-#: src/lib/upload/ImportJobsSection.svelte:504
+#: src/lib/upload/ImportJobsSection.svelte:500
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
-#: src/lib/upload/ImportJobsSection.svelte:503
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 
@@ -350,20 +350,20 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:500
+#: src/lib/upload/upload.ts:499
 msgid "The server did not confirm part {0} of the upload."
 msgstr "The server did not confirm part {0} of the upload."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:488
+#: src/lib/upload/upload.ts:487
 msgid "The server did not return an upload link for part {0}."
 msgstr "The server did not return an upload link for part {0}."
 
-#: src/lib/upload/upload.ts:363
+#: src/lib/upload/upload.ts:362
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/upload/ImportJobsSection.svelte:514
+#: src/lib/upload/ImportJobsSection.svelte:510
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
@@ -375,19 +375,19 @@ msgstr "This encoding does not read the file as a CUE sheet."
 msgid "Title"
 msgstr "Title"
 
-#: src/lib/upload/ImportJobsSection.svelte:240
+#: src/lib/upload/ImportJobsSection.svelte:236
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:222
+#: src/lib/upload/upload.ts:221
 #: src/routes/(app)/upload/+page.svelte:74
 #: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "Upload failed"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:200
+#: src/lib/upload/upload.ts:199
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
@@ -399,7 +399,7 @@ msgstr "Upload queue"
 msgid "Uploading"
 msgstr "Uploading"
 
-#: src/lib/upload/upload.ts:41
+#: src/lib/upload/upload.ts:40
 msgid "Uploading… {percent}%"
 msgstr "Uploading… {percent}%"
 

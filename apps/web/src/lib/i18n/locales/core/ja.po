@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:566
+#: src/lib/api.ts:567
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -197,7 +197,7 @@ msgstr "前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:52
+#: src/routes/(app)/+page.svelte:53
 msgid "Home"
 msgstr "ホーム"
 
@@ -258,7 +258,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:478
+#: src/lib/state.svelte.ts:480
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -316,11 +316,11 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:113
+#: src/routes/(app)/+page.svelte:114
 msgid "Pause"
 msgstr "一時停止"
 
-#: src/routes/(app)/+page.svelte:116
+#: src/routes/(app)/+page.svelte:117
 msgid "Play"
 msgstr "再生"
 
@@ -357,7 +357,7 @@ msgstr "プライベート、ロスレス、そしてどこからでも。"
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:184
+#: src/routes/(app)/+page.svelte:185
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -382,7 +382,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:115
+#: src/routes/(app)/+page.svelte:116
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -496,7 +496,7 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:406
+#: src/lib/state.svelte.ts:408
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -546,8 +546,8 @@ msgstr "要求された項目が見つかりません。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:71
-#: src/lib/api.ts:424
+#: src/lib/api.ts:72
+#: src/lib/api.ts:425
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -604,8 +604,8 @@ msgstr "ゴミ箱"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/state.svelte.ts:302
-#: src/lib/state.svelte.ts:328
+#: src/lib/state.svelte.ts:304
+#: src/lib/state.svelte.ts:330
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
@@ -641,8 +641,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:190
-#: src/routes/(app)/+page.svelte:206
+#: src/routes/(app)/+page.svelte:191
+#: src/routes/(app)/+page.svelte:207
 msgid "View all"
 msgstr "すべて表示"
 
@@ -705,6 +705,6 @@ msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:200
+#: src/routes/(app)/+page.svelte:201
 msgid "Your tracks"
 msgstr "あなたのトラック"

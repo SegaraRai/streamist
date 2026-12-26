@@ -1,4 +1,5 @@
-import { createUuidV7, type Play, type PlayEndReason, type PlayStartReason } from "@streamist/core";
+import type { Play, PlayEndReason, PlayStartReason } from "@streamist/core/playback";
+import { createUuidV7 } from "@streamist/core/primitives";
 
 /** How often a play under way is saved, so that a crash loses no more than this. */
 const SAVE_MILLIS = 5_000;

@@ -4,11 +4,11 @@ import {
   DEFAULT_IMAGE_PRESET,
   TransformResultSchema,
   embeddedPicturePlan,
-  type Entity,
   type TransformCommand,
   type TransformResult,
   plannedArtifacts,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
+import type { Entity } from "@streamist/core/library";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { TransformQueueMessage } from "../src/env.ts";

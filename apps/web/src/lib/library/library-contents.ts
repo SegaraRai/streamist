@@ -1,5 +1,6 @@
 import { viewLibrary } from "@streamist/client/library-view";
-import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
 
 import type { LibraryLists } from "./library-query.ts";
 

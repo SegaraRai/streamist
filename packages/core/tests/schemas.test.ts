@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { CommitUploadSourceRequestSchema } from "../src/api/index.ts";
 import {
   CheckpointUploadPartsRequestSchema,
-  CommitUploadSourceRequestSchema,
   CreateUploadRequestSchema,
-  ImageSchema,
-  LIMITS,
-  OfflineMutationEnvelopeSchema,
   TransformCommandSchema,
-  UserIdSchema,
-} from "../src/index.ts";
+} from "../src/ingest/index.ts";
+import { ImageSchema, OfflineMutationEnvelopeSchema } from "../src/library/index.ts";
+import { LIMITS } from "../src/limits.ts";
+import { UserIdSchema } from "../src/primitives.ts";
 
 describe("wire schemas", () => {
   const sourceId = "0198f4ec-7bb9-7000-8000-000000000010";

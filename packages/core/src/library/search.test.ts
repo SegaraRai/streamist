@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { textPreparer } from "../search/matcher.ts";
+import { searchReadings } from "../search/readings.ts";
+import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "./public-library.ts";
 import {
-  PublicLibraryEntitySchema,
   collectionTrackIds,
   libraryMatcher,
-  textPreparer,
   parseLibraryQuery,
   searchLibrary,
-  searchReadings,
   trackSearchTexts,
   tracksToEdit,
-  type PublicLibraryEntity,
-} from "../index.ts";
+} from "./search.ts";
 
 const record = {
   revision: 1,

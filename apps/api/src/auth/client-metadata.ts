@@ -3,7 +3,7 @@
 // with its name and redirect URIs. Streamist fetches the document, keeps what it needs, and
 // treats the client like its own MCP client otherwise.
 
-import { authorizationMaySucceedLater, type AuthorizationProblem } from "@streamist/core";
+import { authorizationMaySucceedLater, type AuthorizationProblem } from "@streamist/core/api";
 
 import findClientMetadata from "../accounts-db/auth/find-client-metadata.sql";
 import forgetClientMetadata from "../accounts-db/auth/forget-client-metadata.sql";

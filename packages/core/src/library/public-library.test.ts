@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { LibrarySnapshotResponseSchema } from "../api/api.ts";
+import { FLAC_MEDIA_TYPE, OPUS_WEBM_MEDIA_TYPE } from "../media/media-types.ts";
 import {
-  FLAC_MEDIA_TYPE,
-  LibrarySnapshotResponseSchema,
-  OPUS_WEBM_MEDIA_TYPE,
   PublicAudioVariantSchema,
   PublicLibraryEntitySchema,
   PublicSourceFileSchema,
   PublicTrackSchema,
   hasPlayableAudio,
   pickAudioVariant,
-} from "../index.ts";
+} from "./public-library.ts";
 
 describe("public library contract", () => {
   it("does not admit internal storage entities into snapshot responses", () => {

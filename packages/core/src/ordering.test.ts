@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { assertUniqueOrder, InvalidOrderError, reorder } from "./index.ts";
+import { assertUniqueOrder, InvalidOrderError, reorder } from "./ordering.ts";
 
 describe("ordered relationships", () => {
   it("moves an item before an anchor without changing membership", () => {

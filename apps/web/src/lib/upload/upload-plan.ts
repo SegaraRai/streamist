@@ -1,4 +1,5 @@
-import { uploadFormat, type CueTextEncoding, type SourceFileKind } from "@streamist/core";
+import type { CueTextEncoding } from "@streamist/core/cue";
+import { uploadFormat, type SourceFileKind } from "@streamist/core/media";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
 

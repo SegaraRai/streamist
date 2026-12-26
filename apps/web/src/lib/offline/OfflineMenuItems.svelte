@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
-  import { hasPlayableAudio } from "@streamist/core";
+  import { hasPlayableAudio } from "@streamist/core/library";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

@@ -1,15 +1,14 @@
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
+import { libraryIndexOf } from "@streamist/core/library-part";
 import {
   EMPTY_SESSION,
-  libraryIndexOf,
   playerView,
   startSharedQueue,
-  type DeviceId,
   type PlaybackDevice,
   type PlaybackSession,
   type PlayerView,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 

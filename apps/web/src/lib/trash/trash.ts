@@ -1,11 +1,11 @@
+import { MediaArchiveLinkSchema } from "@streamist/core/api";
 import {
-  MediaArchiveLinkSchema,
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
   type TrashEntry,
-} from "@streamist/core";
+} from "@streamist/core/management";
 import { z } from "zod";
 
 import { ApiRequestError, requestJson } from "#lib/api.ts";

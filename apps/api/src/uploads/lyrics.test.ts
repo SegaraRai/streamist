@@ -1,4 +1,4 @@
-import { LIMITS } from "@streamist/core";
+import { LIMITS } from "@streamist/core/limits";
 import { expect, it, vi } from "vite-plus/test";
 
 import { pairLyrics, readLyrics } from "./lyrics.ts";

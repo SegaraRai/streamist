@@ -1,5 +1,5 @@
 import { Option, type Command } from "@commander-js/extra-typings";
-import { selectProfile, type ProfileVisibilitySubjectType } from "@streamist/core";
+import { selectProfile, type ProfileVisibilitySubjectType } from "@streamist/core/library";
 import pc from "picocolors";
 
 import { readAccounts, saveAccounts } from "../auth/accounts.ts";

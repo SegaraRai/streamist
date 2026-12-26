@@ -1,4 +1,5 @@
-import { LIMITS, decodeLyrics, fileStem, isLyricsFile, type SourceFileKind } from "@streamist/core";
+import { LIMITS } from "@streamist/core/limits";
+import { decodeLyrics, fileStem, isLyricsFile, type SourceFileKind } from "@streamist/core/media";
 
 export interface LyricsCandidate {
   filename: string;

@@ -1,46 +1,51 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import {
+  CreateMediaLinksResponseSchema,
+  GetJobResponseSchema,
+  LibrarySnapshotResponseSchema,
+  ListJobsResponseSchema,
+  MediaArchiveLinkSchema,
+  type MediaLink,
+} from "@streamist/core/api";
+import {
+  ProfileSchema,
+  ProfileVisibilityRuleSchema,
+  ProfilesResponseSchema,
+  type ProfileVisibilityRule,
+  type PublicLibraryEntity,
+} from "@streamist/core/library";
+import { LibraryQueryResultSchema } from "@streamist/core/library-sql";
+import {
   AlbumMergePreviewSchema,
   ArtistMergePreviewSchema,
   BackupStatusSchema,
-  CreateMediaLinksResponseSchema,
-  GetJobResponseSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
   InvitationCreatedSchema,
   InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
-  LibraryQueryResultSchema,
-  LibrarySnapshotResponseSchema,
   LibraryUsageSchema,
-  ListJobsResponseSchema,
-  MediaArchiveLinkSchema,
   MemberSummarySchema,
   ObjectReconciliationReportSchema,
   PasskeySummarySchema,
-  PlaybackDeviceSchema,
-  PlaybackQueuePageSchema,
-  PlaybackSessionSchema,
-  ProfileSchema,
-  ProfileVisibilityRuleSchema,
-  ProfilesResponseSchema,
   RepairReportSchema,
-  RevisionSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
   TrackBatchPreviewSchema,
   TrashListSchema,
   TrashRestoreResultSchema,
-  UserIdSchema,
   type LibraryCommand,
-  type MediaLink,
+} from "@streamist/core/management";
+import {
+  PlaybackDeviceSchema,
+  PlaybackQueuePageSchema,
+  PlaybackSessionSchema,
   type PlaybackControlRequest,
   type PlaybackQueuePage,
-  type ProfileVisibilityRule,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import { RevisionSchema, UserIdSchema } from "@streamist/core/primitives";
 import { z } from "zod";
 
 import type { Api } from "../auth/session.ts";

@@ -1,4 +1,4 @@
-import { formatForFilename, uploadKind } from "@streamist/core";
+import { formatForFilename, uploadKind } from "@streamist/core/media";
 
 export function groupUploadSelection<
   T extends { name: string; type?: string; webkitRelativePath?: string },

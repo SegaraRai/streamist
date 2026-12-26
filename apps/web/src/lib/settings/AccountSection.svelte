@@ -1,11 +1,6 @@
 <script lang="ts">
-  import {
-    AUTO_LOCALE,
-    LOCALES,
-    LOCALE_NAME_MAP,
-    TEXT_MAX_LENGTH,
-    localeSetting,
-  } from "@streamist/core";
+  import { AUTO_LOCALE, LOCALES, LOCALE_NAME_MAP, localeSetting } from "@streamist/core/locale";
+  import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";

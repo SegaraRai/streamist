@@ -1,5 +1,6 @@
 import type { RouteId } from "$app/types";
-import { LibraryViewSchema, SEARCH_QUERY_MAX_LENGTH, type LibraryView } from "@streamist/core";
+import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
+import { LibraryViewSchema, type LibraryView } from "@streamist/core/library-part";
 
 /** The routes of signed-in pages. */
 type AppRouteId = Extract<RouteId, "/(app)" | `/(app)/${string}`>;

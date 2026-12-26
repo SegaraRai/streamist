@@ -1,10 +1,9 @@
 import {
   startSharedQueue,
-  type DeviceId,
   type PlaybackDeviceKind,
   type PlaybackState,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 
 import type { PreviewAccount } from "./account.ts";
 

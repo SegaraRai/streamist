@@ -1,4 +1,4 @@
-import type { ReleaseDate, Track } from "@streamist/core";
+import type { ReleaseDate, Track } from "@streamist/core/library";
 
 import { artistNameKey } from "./artist-names.ts";
 

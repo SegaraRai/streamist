@@ -10,7 +10,7 @@ import {
   transitionJob,
   transitionJobItem,
   type JobItem,
-} from "../index.ts";
+} from "./jobs.ts";
 
 describe("job state machine", () => {
   it("accepts the complete successful path", () => {

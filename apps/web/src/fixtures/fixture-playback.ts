@@ -12,7 +12,6 @@ import {
   startSharedQueue,
   type AnchoredPlaybackState,
   type ContextResolver,
-  type DeviceId,
   type HubConnection,
   type PlaybackClientMessage,
   type PlaybackCommand,
@@ -21,7 +20,8 @@ import {
   type PlaybackSession,
   type PlaybackState,
   type SharedQueue,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
 import type { PreviewDevice, PreviewPlayback } from "./scenarios.ts";

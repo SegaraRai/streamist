@@ -1,17 +1,14 @@
+import { authorizationFailurePath, type AuthorizationFailure } from "@streamist/core/api";
+import { LIMITS } from "@streamist/core/limits";
+import { CONNECTED_APP_IDLE_DAYS, GrantNameSchema } from "@streamist/core/management";
 import {
-  CONNECTED_APP_IDLE_DAYS,
-  GRANT_NAME_MAX_LENGTH,
-  GrantNameSchema,
-  LIMITS,
   TOKEN_SCOPES,
-  authorizationFailurePath,
   heldScopes,
   isScope,
   isTokenScope,
-  optionalLineInput,
-  type AuthorizationFailure,
   type TokenScope,
-} from "@streamist/core";
+} from "@streamist/core/scopes";
+import { GRANT_NAME_MAX_LENGTH, optionalLineInput } from "@streamist/core/text";
 import { Hono, type Context } from "hono";
 import { createFactory } from "hono/factory";
 import { defineMiddleware } from "hono/handler";

@@ -1,10 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  LibraryCommandReceiptSchema,
-  PullChangesResponseSchema,
-  TrackDetailsResponseSchema,
-} from "@streamist/core";
+import { PullChangesResponseSchema, TrackDetailsResponseSchema } from "@streamist/core/api";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";

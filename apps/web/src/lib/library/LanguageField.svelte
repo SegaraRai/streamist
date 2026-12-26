@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { DEFAULT_LOCALE, LANGUAGE_TAG_MAX_LENGTH } from "@streamist/core";
+  import { DEFAULT_LOCALE } from "@streamist/core/locale";
+  import { LANGUAGE_TAG_MAX_LENGTH } from "@streamist/core/text";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

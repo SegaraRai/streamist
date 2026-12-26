@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_LOCALE } from "@streamist/core";
+  import { DEFAULT_LOCALE } from "@streamist/core/locale";
   import { t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 

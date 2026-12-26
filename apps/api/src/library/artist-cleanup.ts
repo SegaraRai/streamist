@@ -1,4 +1,5 @@
-import type { Entity, PlannedEntityWrite } from "@streamist/core";
+import type { Entity } from "@streamist/core/library";
+import type { PlannedEntityWrite } from "@streamist/core/management";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import creditedArtistsForOwners from "./queries/artist-cleanup/credited-artists-for-owners.sql";

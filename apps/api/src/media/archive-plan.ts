@@ -8,7 +8,7 @@ import {
   trackMediaPath,
   type MediaQuality,
   type PublicLibraryEntity,
-} from "@streamist/core";
+} from "@streamist/core/library";
 
 /** A stored object a `/media/...` path resolves to. */
 export interface ArchiveObject {

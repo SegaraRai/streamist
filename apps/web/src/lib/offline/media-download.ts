@@ -1,4 +1,8 @@
-import { planMediaDownloads, type MediaQuality, type PublicLibraryEntity } from "@streamist/core";
+import {
+  planMediaDownloads,
+  type MediaQuality,
+  type PublicLibraryEntity,
+} from "@streamist/core/library";
 
 import { createMediaArchive, createMediaLinks } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";

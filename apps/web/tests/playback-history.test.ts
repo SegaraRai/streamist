@@ -1,6 +1,6 @@
 import type { Track } from "@streamist/client";
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
-import type { Play } from "@streamist/core";
+import type { Play } from "@streamist/core/playback";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";

@@ -1,4 +1,4 @@
-import type { AgentToolName } from "@streamist/core";
+import type { AgentToolName } from "@streamist/core/agent";
 
 export interface AgentConfirmation {
   name: AgentToolName;

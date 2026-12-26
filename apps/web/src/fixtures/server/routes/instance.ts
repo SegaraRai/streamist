@@ -1,4 +1,5 @@
-import { INVITATION_EXPIRY_DAYS, createUuidV7 } from "@streamist/core";
+import { INVITATION_EXPIRY_DAYS } from "@streamist/core/management";
+import { createUuidV7 } from "@streamist/core/primitives";
 import { Hono } from "hono";
 
 import { ok, readJsonBody, type FixtureEnv, type FixtureInvitation } from "../store.ts";

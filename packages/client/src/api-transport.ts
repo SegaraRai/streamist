@@ -1,4 +1,4 @@
-import { retryAfter, type RetryReason } from "@streamist/core";
+import { retryAfter, type RetryReason } from "@streamist/core/request-retry";
 
 /**
  * The account and profile a page belongs to. Every API request, storage key and native call is

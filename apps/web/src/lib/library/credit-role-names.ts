@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { CreditRole } from "@streamist/core";
+import type { CreditRole } from "@streamist/core/library";
 
 export const creditRoleNames: Record<CreditRole, MessageDescriptor> = {
   primary: msg`Primary artist`,

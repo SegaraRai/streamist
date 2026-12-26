@@ -8,13 +8,13 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { LIMITS } from "@streamist/core/limits";
 import {
-  LIMITS,
   USERNAME_MAX_LENGTH,
   USER_AGENT_MAX_LENGTH,
   lineInput,
   optionalLineInput,
-} from "@streamist/core";
+} from "@streamist/core/text";
 import { Hono, type Context } from "hono";
 import { batch } from "reylo";
 import { z } from "zod";

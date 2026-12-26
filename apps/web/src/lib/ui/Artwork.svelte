@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ArtworkSource } from "@streamist/client";
-  import { artworkSrcset, pickArtworkSource } from "@streamist/core";
+  import { artworkSrcset, pickArtworkSource } from "@streamist/core/library";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

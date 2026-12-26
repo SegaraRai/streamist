@@ -3,7 +3,7 @@
   import { onNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { setupI18n } from "@lingui/core";
-  import { DEFAULT_LOCALE } from "@streamist/core";
+  import { DEFAULT_LOCALE } from "@streamist/core/locale";
   import { setLinguiContext } from "lingui-for-svelte";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";

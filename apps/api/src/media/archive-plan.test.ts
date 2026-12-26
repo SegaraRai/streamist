@@ -1,4 +1,4 @@
-import type { PublicLibraryEntity } from "@streamist/core";
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import { expect, it } from "vite-plus/test";
 
 import { planArchive, safeName, type ArchiveObject } from "./archive-plan.ts";

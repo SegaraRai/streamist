@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { EntitySchema, type Entity } from "../library/entities.ts";
+import { LIMIT_EXCEEDED, LIMITS } from "../limits.ts";
+import { UserIdSchema } from "../primitives.ts";
 import {
-  ArtistMergePreviewSchema,
-  EntitySchema,
-  LibraryCommandSchema,
-  LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
-  LIMIT_EXCEEDED,
-  LIMITS,
-  UserIdSchema,
   libraryCommandReadScope,
   planLibraryCommand,
   previewArtistMerge,
-  type Entity,
-} from "../index.ts";
+} from "./management-plan.ts";
+import {
+  ArtistMergePreviewSchema,
+  LibraryCommandSchema,
+  LibraryCommandEnvelopeSchema,
+} from "./management.ts";
 
 const id = (suffix: string) => `0198f4ec-7bb9-7000-8000-${suffix.padStart(12, "0")}`;
 const userId = UserIdSchema.parse(id("1"));

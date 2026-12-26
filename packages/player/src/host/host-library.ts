@@ -1,6 +1,6 @@
 import type { Track } from "@streamist/client/library";
 import { viewLibrary } from "@streamist/client/library-view";
-import type { ContextTrack, CreditRole, PublicLibraryEntity } from "@streamist/core";
+import type { ContextTrack, CreditRole, PublicLibraryEntity } from "@streamist/core/library";
 
 import type { PlayerLibrary } from "../environment.ts";
 import type { HostBridge } from "./bridge.ts";

@@ -1,4 +1,4 @@
-import { parseLibraryQuery } from "@streamist/core";
+import { parseLibraryQuery } from "@streamist/core/library";
 import { describe, expect, it } from "vite-plus/test";
 
 import { searchPath, tagQuery } from "./tag-search.ts";

@@ -7,11 +7,10 @@ import {
   CommitUploadSourceResponseSchema,
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
-  CreateUploadRequestSchema,
-  albumAttachments,
-  formatForFilename,
-  imageFileAccept,
-} from "@streamist/core";
+} from "@streamist/core/api";
+import { CreateUploadRequestSchema } from "@streamist/core/ingest";
+import { albumAttachments } from "@streamist/core/library";
+import { formatForFilename, imageFileAccept } from "@streamist/core/media";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";

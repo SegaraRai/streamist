@@ -1,4 +1,5 @@
-import { reorder, type SyncEvent } from "@streamist/core";
+import type { SyncEvent } from "@streamist/core/library";
+import { reorder } from "@streamist/core/ordering";
 
 export interface SyncPage {
   events: SyncEvent[];

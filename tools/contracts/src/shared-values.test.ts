@@ -2,21 +2,21 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CUE_FRAMES_PER_SECOND } from "@streamist/core/cue";
+import { MAX_PALETTE_SWATCHES } from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
 import {
-  CUE_FRAMES_PER_SECOND,
   CURRENT_AUDIO_ANALYSIS_ALGORITHM,
-  DEVICE_NAME_MAX_LENGTH,
-  LIMITS,
   LOUDNESS_HISTOGRAM_BINS,
   LOUDNESS_HISTOGRAM_FLOOR,
   LOUDNESS_HISTOGRAM_STEP,
-  MAX_PALETTE_SWATCHES,
   MAX_SILENCE_GAPS,
   MAX_WAVEFORM_POINTS,
   MEDIA_CACHE_CONTROL,
   SPECTRUM_CEIL_DB,
   SPECTRUM_FLOOR_DB,
-} from "@streamist/core";
+} from "@streamist/core/media";
+import { DEVICE_NAME_MAX_LENGTH } from "@streamist/core/text";
 import { expect, it } from "vite-plus/test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");

@@ -1,5 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
-import { HISTORY_SQL_NAMES, librarySqlSchemaDescription } from "@streamist/core";
+import { HISTORY_SQL_NAMES, librarySqlSchemaDescription } from "@streamist/core/library-sql";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";

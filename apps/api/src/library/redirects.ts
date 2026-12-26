@@ -1,4 +1,4 @@
-import type { EntityRedirectType } from "@streamist/core";
+import type { EntityRedirectType } from "@streamist/core/api";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";

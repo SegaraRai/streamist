@@ -2,13 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   AGENT_TOOLS,
-  TOKEN_SCOPES,
   agentToolHandlers,
   agentToolsFor,
-  searchReadings,
   type AgentTool,
   type AgentToolResult,
-} from "@streamist/core";
+} from "@streamist/core/agent";
+import { TOKEN_SCOPES } from "@streamist/core/scopes";
+import { searchReadings } from "@streamist/core/search";
 import { Hono } from "hono";
 
 import packageJson from "../package.json" with { type: "json" };

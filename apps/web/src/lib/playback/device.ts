@@ -1,4 +1,4 @@
-import type { PlaybackDeviceKind } from "@streamist/core";
+import type { PlaybackDeviceKind } from "@streamist/core/playback";
 
 /** What kind of device a page runs on, as other devices list it. */
 export function playbackDeviceKind(

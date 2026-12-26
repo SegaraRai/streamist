@@ -1,10 +1,5 @@
-import {
-  EMPTY_SESSION,
-  startSharedQueue,
-  type DeviceId,
-  type PlaybackSession,
-  type TrackId,
-} from "@streamist/core";
+import { EMPTY_SESSION, startSharedQueue, type PlaybackSession } from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 

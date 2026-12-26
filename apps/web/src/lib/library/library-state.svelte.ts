@@ -1,14 +1,17 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Collection, Job, TagView, Track } from "@streamist/client";
-import type { LibraryPart, MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
+import { companionFileLimit } from "@streamist/core/ingest";
 import {
+  type MediaQuality,
+  type PublicLibraryEntity,
+  type User,
   albumAttachments,
-  companionFileLimit,
-  sortByNameSimilarity,
   tagNameKey,
-  uploadKind,
-} from "@streamist/core";
+} from "@streamist/core/library";
+import type { LibraryPart } from "@streamist/core/library-part";
+import { uploadKind } from "@streamist/core/media";
+import { sortByNameSimilarity } from "@streamist/core/text";
 
 import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";

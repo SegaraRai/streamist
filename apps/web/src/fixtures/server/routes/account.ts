@@ -1,13 +1,7 @@
-import {
-  acceptedLanguages,
-  createUuidV7,
-  isTokenScope,
-  localeSetting,
-  resolveLocale,
-  withImplied,
-  type Profile,
-  type ProfileVisibilityRule,
-} from "@streamist/core";
+import type { Profile, ProfileVisibilityRule } from "@streamist/core/library";
+import { acceptedLanguages, localeSetting, resolveLocale } from "@streamist/core/locale";
+import { createUuidV7 } from "@streamist/core/primitives";
+import { isTokenScope, withImplied } from "@streamist/core/scopes";
 import { Hono } from "hono";
 
 import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";

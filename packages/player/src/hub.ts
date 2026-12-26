@@ -1,10 +1,10 @@
 import type {
-  DeviceId,
   PlaybackCommand,
   PlaybackDevice,
   PlaybackSession,
   PlaybackState,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 
 import type { Cell, NewCell } from "./cell.ts";
 import type { PlaybackConnectHandlers, PlaybackConnectionState, PlaybackLink } from "./connect.ts";

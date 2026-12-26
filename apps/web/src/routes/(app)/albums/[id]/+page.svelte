@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { isPerformingCredit } from "@streamist/core";
+  import { isPerformingCredit } from "@streamist/core/library";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

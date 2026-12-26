@@ -1,20 +1,22 @@
 import {
-  ArtistMergePreviewSchema,
-  BackupStatusSchema,
   BootstrapResponseSchema,
   GetSessionResponseSchema,
-  InvitationCreatedSchema,
-  LibraryCommandReceiptSchema,
   ListJobsResponseSchema,
   ListPendingUploadsResponseSchema,
-  ProfilesResponseSchema,
-  RepairReportSchema,
   SystemReadinessResponseSchema,
+} from "@streamist/core/api";
+import { ProfilesResponseSchema } from "@streamist/core/library";
+import {
+  ArtistMergePreviewSchema,
+  BackupStatusSchema,
+  InvitationCreatedSchema,
+  LibraryCommandReceiptSchema,
+  RepairReportSchema,
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
   TrashRestoreResultSchema,
-  createUuidV7,
-} from "@streamist/core";
+} from "@streamist/core/management";
+import { createUuidV7 } from "@streamist/core/primitives";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { fixtureApp } from "./app.ts";

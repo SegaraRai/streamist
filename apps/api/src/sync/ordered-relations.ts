@@ -1,4 +1,4 @@
-import { reorder, type ReorderRequest } from "@streamist/core";
+import { reorder, type ReorderRequest } from "@streamist/core/ordering";
 
 import {
   generateOrderPosition,

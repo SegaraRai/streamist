@@ -1,4 +1,4 @@
-import type { PlaySummary } from "@streamist/core";
+import type { PlaySummary } from "@streamist/core/playback";
 
 import { fixtureEntitiesFor, fixtureUuid } from "./entities.ts";
 import type { FixtureProfileId } from "./profiles.ts";

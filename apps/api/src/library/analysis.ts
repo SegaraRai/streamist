@@ -6,7 +6,7 @@ import {
   type AlbumAnalysisSummary,
   type AudioAnalysis,
   type TrackAnalysisSummary,
-} from "@streamist/core";
+} from "@streamist/core/media";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import deleteAlbumAnalysis from "./queries/analysis/delete-album-analysis.sql";

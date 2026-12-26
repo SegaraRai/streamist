@@ -2,12 +2,12 @@
   import type { MessageDescriptor } from "@lingui/core";
   import type { ArtworkSource } from "@streamist/client";
   import {
-    PROFILE_NAME_MAX_LENGTH,
     isProfileNameTaken,
     isReservedProfileName,
     projectProfileVisibility,
     type ProfileVisibilitySubjectType,
-  } from "@streamist/core";
+  } from "@streamist/core/library";
+  import { PROFILE_NAME_MAX_LENGTH } from "@streamist/core/text";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

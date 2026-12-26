@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core";
+  import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core/cue";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";

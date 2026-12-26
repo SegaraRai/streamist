@@ -4,7 +4,7 @@ import {
   LibraryUsageSchema,
   PasskeySummarySchema,
   SessionSummarySchema,
-} from "@streamist/core";
+} from "@streamist/core/management";
 import { z } from "zod";
 
 import { pageApi } from "#lib/server/page-api.ts";

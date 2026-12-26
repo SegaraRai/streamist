@@ -1,29 +1,33 @@
 import {
-  ArtistCreditsSchema,
-  ArtistIdSchema,
-  EntitySchema,
-  OfflineMutationEnvelopeSchema,
-  TEXT_MAX_LENGTH,
   TransformCommandSchema,
   embeddedPicturePlan,
   embeddedPicturePlans,
-  entityKey,
-  imageLimit,
   ingestContributors,
-  mediaTypeForFormat,
-  nameFromFilename,
   plannedArtifacts,
-  sameReleaseDate,
-  uploadMediaType,
-  type Album,
-  type AudioAnalysis,
-  type Entity,
-  type ImagePalette,
   type RawSourceTag,
-  type Track,
   type TransformCommand,
   type TransformResult,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
+import {
+  ArtistCreditsSchema,
+  EntitySchema,
+  OfflineMutationEnvelopeSchema,
+  entityKey,
+  sameReleaseDate,
+  type Album,
+  type Entity,
+  type ImagePalette,
+  type Track,
+} from "@streamist/core/library";
+import { imageLimit } from "@streamist/core/limits";
+import {
+  mediaTypeForFormat,
+  nameFromFilename,
+  uploadMediaType,
+  type AudioAnalysis,
+} from "@streamist/core/media";
+import { ArtistIdSchema } from "@streamist/core/primitives";
+import { TEXT_MAX_LENGTH } from "@streamist/core/text";
 
 import { uuidV7 } from "../utils.ts";
 import { albumFromTags } from "./album-tags.ts";

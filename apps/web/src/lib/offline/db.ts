@@ -1,11 +1,9 @@
-import type {
-  CueAudioBinding,
-  CueTextEncoding,
-  LibraryCommandEnvelope,
-  Play,
-  PublicLibraryEntity,
-  SourceFileKind,
-} from "@streamist/core";
+import type { CueTextEncoding } from "@streamist/core/cue";
+import type { CueAudioBinding } from "@streamist/core/ingest";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { LibraryCommandEnvelope } from "@streamist/core/management";
+import type { SourceFileKind } from "@streamist/core/media";
+import type { Play } from "@streamist/core/playback";
 import Dexie, { type EntityTable } from "dexie";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";

@@ -1,5 +1,5 @@
 import { query } from "$app/server";
-import { TrashListSchema } from "@streamist/core";
+import { TrashListSchema } from "@streamist/core/management";
 import { z } from "zod";
 
 import { pageApi } from "#lib/server/page-api.ts";

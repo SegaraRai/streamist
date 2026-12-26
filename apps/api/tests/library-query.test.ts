@@ -1,13 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import {
-  PlaySchema,
-  PublicLibraryEntitySchema,
-  type Play,
-  type LibraryQueryResult,
-  type PublicLibraryEntity,
-  type TrackTexts,
-} from "@streamist/core";
+import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "@streamist/core/library";
+import type { LibraryQueryResult, TrackTexts } from "@streamist/core/library-sql";
+import { PlaySchema, type Play } from "@streamist/core/playback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

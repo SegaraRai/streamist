@@ -94,8 +94,6 @@ function cycle(graph: ReadonlyMap<string, ReadonlySet<string>>): string[] | null
 describe("architecture boundaries", () => {
   it("lets the files and the domains of the shared core depend on each other one way only", () => {
     const files = importGraph("packages/core/src");
-    // Only the package's entry point stands above the domains.
-    files.delete("index.ts");
     expect(files.size).toBeGreaterThan(0);
     expect(cycle(files)).toBeNull();
 

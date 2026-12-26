@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PlaySummary } from "@streamist/core";
+  import type { PlaySummary } from "@streamist/core/playback";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";

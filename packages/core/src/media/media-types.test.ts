@@ -9,7 +9,7 @@ import {
   mediaTypeForAudioVariant,
   mediaTypeForFormat,
   OPUS_WEBM_MEDIA_TYPE,
-} from "../index.ts";
+} from "./media-types.ts";
 
 describe("encoded formats", () => {
   it("uses the output container for filenames", () => {

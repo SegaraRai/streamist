@@ -2,15 +2,10 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { Collection } from "@streamist/client";
-  import {
-    LONG_TEXT_MAX_LENGTH,
-    TEXT_MAX_LENGTH,
-    TRASH_RETENTION_DAYS,
-    formatReleaseDate,
-    imageFileAccept,
-    releaseDateFromText,
-  } from "@streamist/core";
-  import type { ArtistMergePreview } from "@streamist/core";
+  import { formatReleaseDate, releaseDateFromText } from "@streamist/core/library";
+  import { TRASH_RETENTION_DAYS, type ArtistMergePreview } from "@streamist/core/management";
+  import { imageFileAccept } from "@streamist/core/media";
+  import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

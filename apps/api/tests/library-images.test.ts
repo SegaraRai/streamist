@@ -1,7 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import { PublicJobSummarySchema, type ImagePalette, type TransformCommand } from "@streamist/core";
+import { PublicJobSummarySchema, type TransformCommand } from "@streamist/core/ingest";
+import type { ImagePalette } from "@streamist/core/library";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

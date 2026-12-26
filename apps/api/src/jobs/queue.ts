@@ -1,4 +1,4 @@
-import { TransformQueueMessageSchema } from "@streamist/core";
+import { TransformQueueMessageSchema } from "@streamist/core/ingest";
 
 import type { Env, TransformQueueMessage } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";

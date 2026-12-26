@@ -1,4 +1,4 @@
-import type { SyncEvent } from "@streamist/core";
+import type { SyncEvent } from "@streamist/core/library";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareSyncPage, reorderIds } from "./sync.ts";

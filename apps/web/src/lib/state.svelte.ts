@@ -1,7 +1,9 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Job } from "@streamist/client";
-import { DEFAULT_LOCALE, type PlaybackSummary, type Profile, type User } from "@streamist/core";
+import type { Profile, User } from "@streamist/core/library";
+import { DEFAULT_LOCALE } from "@streamist/core/locale";
+import type { PlaybackSummary } from "@streamist/core/playback";
 import { getContext, setContext, untrack } from "svelte";
 
 import { AppUpdate } from "#lib/about/app-update.svelte.ts";

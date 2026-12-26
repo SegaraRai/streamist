@@ -1,13 +1,8 @@
 import type { Collection, Track } from "@streamist/client";
-import type {
-  LibraryPart,
-  PlaybackSummary,
-  PlayerView,
-  Profile,
-  PublicLibraryEntity,
-  Session,
-  User,
-} from "@streamist/core";
+import type { Session } from "@streamist/core/api";
+import type { Profile, PublicLibraryEntity, User } from "@streamist/core/library";
+import type { LibraryPart } from "@streamist/core/library-part";
+import type { PlaybackSummary, PlayerView } from "@streamist/core/playback";
 
 import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 

@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema, PullChangesResponseSchema } from "@streamist/core";
+import { PullChangesResponseSchema } from "@streamist/core/api";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

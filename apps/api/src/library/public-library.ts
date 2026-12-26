@@ -1,21 +1,24 @@
 import {
   PublicLibraryEntitySchema,
   TrackDetailsSchema,
-  UNKNOWN_MEDIA_TYPE,
-  isUploadMediaType,
-  lyricsKind,
-  mediaTypeForAudioVariant,
-  selectLibraryPart,
   type Entity,
+  type PublicArtwork,
+  type PublicLibraryEntity,
+} from "@streamist/core/library";
+import {
+  selectLibraryPart,
   type LibraryIndex,
   type LibraryPart,
   type LibrarySelection,
   type LibraryView,
   type LibraryViewOptions,
-  type PublicArtwork,
-  type PublicLibraryEntity,
-  type TrackTexts,
-} from "@streamist/core";
+} from "@streamist/core/library-part";
+import { lyricsKind, type TrackTexts } from "@streamist/core/library-sql";
+import {
+  UNKNOWN_MEDIA_TYPE,
+  isUploadMediaType,
+  mediaTypeForAudioVariant,
+} from "@streamist/core/media";
 
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";

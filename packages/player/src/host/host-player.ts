@@ -1,5 +1,4 @@
-import type { PlaybackSession, PlaybackState } from "@streamist/core";
-import { EMPTY_SESSION } from "@streamist/core";
+import { type PlaybackSession, type PlaybackState, EMPTY_SESSION } from "@streamist/core/playback";
 
 import { PlayerCore } from "../player-core.ts";
 import { HOST_CONNECTION_ID, type ViewMessage } from "./protocol.ts";

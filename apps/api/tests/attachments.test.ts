@@ -1,18 +1,14 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import {
-  CompleteUploadResponseSchema,
-  CreateUploadApiResponseSchema,
-  LibraryCommandReceiptSchema,
-  RepairReportSchema,
-  agentToolHandlers,
-  crc32,
-  plannedArtifacts,
-  searchReadings,
-  type PublicLibraryEntity,
-  type SourceFileKind,
-} from "@streamist/core";
+import { agentToolHandlers } from "@streamist/core/agent";
+import { CompleteUploadResponseSchema, CreateUploadApiResponseSchema } from "@streamist/core/api";
+import { crc32 } from "@streamist/core/crc32";
+import { plannedArtifacts } from "@streamist/core/ingest";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import { LibraryCommandReceiptSchema, RepairReportSchema } from "@streamist/core/management";
+import type { SourceFileKind } from "@streamist/core/media";
+import { searchReadings } from "@streamist/core/search";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";

@@ -1,4 +1,5 @@
-import type { LibraryCommand, LibraryCommandEnvelope, PublicLibraryEntity } from "@streamist/core";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { LibraryCommand, LibraryCommandEnvelope } from "@streamist/core/management";
 import { expect, it } from "vite-plus/test";
 
 import { applyPendingCommands, isPendingEntry, readableCommands } from "./pending-commands.ts";

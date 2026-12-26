@@ -1,4 +1,4 @@
-import { PART_LIST_LENGTH } from "@streamist/core";
+import { PART_LIST_LENGTH } from "@streamist/core/library-part";
 
 /**
  * The screen the server draws for, which it cannot know: as high as a 4K monitor without scaling.

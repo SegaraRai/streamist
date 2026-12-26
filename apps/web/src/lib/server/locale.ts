@@ -1,4 +1,4 @@
-import { acceptedLanguages, resolveLocale, type Locale } from "@streamist/core";
+import { acceptedLanguages, resolveLocale, type Locale } from "@streamist/core/locale";
 import type { RequestEvent } from "@sveltejs/kit";
 import { z } from "zod";
 

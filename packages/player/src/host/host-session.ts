@@ -6,7 +6,7 @@ import {
   sharedQueueFromWire,
   type Play,
   type PlaybackQueueWire,
-} from "@streamist/core";
+} from "@streamist/core/playback";
 
 import { plainCell } from "../cell.ts";
 import {

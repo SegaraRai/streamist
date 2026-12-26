@@ -1,4 +1,4 @@
-import { compareNames } from "@streamist/core";
+import { compareNames } from "@streamist/core/text";
 
 interface OrderedImage {
   id: string;

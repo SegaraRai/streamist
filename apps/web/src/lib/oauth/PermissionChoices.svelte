@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isScope, withImplied } from "@streamist/core";
+  import { isScope, withImplied } from "@streamist/core/scopes";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

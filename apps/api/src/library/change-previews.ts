@@ -1,13 +1,13 @@
+import type { Entity } from "@streamist/core/library";
 import {
   LibraryCommandPlanError,
   previewAlbumMerge,
   previewTrackBatch,
   type AlbumMergePreview,
-  type Entity,
   type LibraryCommand,
   type PlannedEntityWrite,
   type TrackBatchPreview,
-} from "@streamist/core";
+} from "@streamist/core/management";
 
 import { commandWrites } from "./commands.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";

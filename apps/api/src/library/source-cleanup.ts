@@ -1,4 +1,4 @@
-import type { PlannedEntityWrite } from "@streamist/core";
+import type { PlannedEntityWrite } from "@streamist/core/management";
 
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";

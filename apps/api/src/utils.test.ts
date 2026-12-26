@@ -1,4 +1,4 @@
-import { UserIdSchema } from "@streamist/core";
+import { UserIdSchema } from "@streamist/core/primitives";
 import { describe, expect, it } from "vite-plus/test";
 
 import { safeObjectKey, sha256, uuidV7 } from "./utils.ts";

@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { MEDIA_CACHE_CONTROL, retryAfter } from "@streamist/core";
+import { MEDIA_CACHE_CONTROL } from "@streamist/core/media";
+import { retryAfter } from "@streamist/core/request-retry";
 
 import {
   environmentTarget,

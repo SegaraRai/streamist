@@ -1,19 +1,16 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
+  import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "@streamist/core/library";
+  import { LIMITS } from "@streamist/core/limits";
+  import { DEFAULT_LOCALE } from "@streamist/core/locale";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { decodeLyrics, parseLyrics } from "@streamist/core/media";
   import {
-    DEFAULT_LOCALE,
     GENRE_MAX_LENGTH,
-    LIMITS,
     LONG_TEXT_MAX_LENGTH,
     LYRICS_MAX_LENGTH,
     TEXT_MAX_LENGTH,
-    TRASH_RETENTION_DAYS,
-    decodeLyrics,
-    formatReleaseDate,
-    parseLyrics,
-    releaseDateFromText,
-    sameReleaseDate,
-  } from "@streamist/core";
+  } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";

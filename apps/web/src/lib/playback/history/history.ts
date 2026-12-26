@@ -1,4 +1,8 @@
-import { PlayPageSchema, PlayPurgeResultSchema, type PlayPurgeRequest } from "@streamist/core";
+import {
+  PlayPageSchema,
+  PlayPurgeResultSchema,
+  type PlayPurgeRequest,
+} from "@streamist/core/playback";
 import { z } from "zod";
 
 import { requestJson } from "#lib/api.ts";

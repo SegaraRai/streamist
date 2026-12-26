@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveCueReference } from "../index.ts";
+import { resolveCueReference } from "./cue-selection.ts";
 
 const file = (name: string, type = "") => ({ name, type });
 

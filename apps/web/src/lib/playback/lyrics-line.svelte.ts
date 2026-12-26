@@ -1,4 +1,4 @@
-import { lyricsLineAt } from "@streamist/core";
+import { lyricsLineAt } from "@streamist/core/media";
 import { untrack } from "svelte";
 
 import { timeLines } from "./lyrics-timing.ts";

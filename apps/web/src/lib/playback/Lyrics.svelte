@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Lyrics } from "@streamist/core";
+  import type { Lyrics } from "@streamist/core/media";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";

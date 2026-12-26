@@ -1,4 +1,4 @@
-import type { MediaDownloadItem, PublicLibraryEntity } from "@streamist/core";
+import type { MediaDownloadItem, PublicLibraryEntity } from "@streamist/core/library";
 import { expect, it } from "vite-plus/test";
 
 import { createProgram } from "../src/bin/program.ts";

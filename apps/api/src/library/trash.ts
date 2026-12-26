@@ -1,13 +1,11 @@
+import { EntitySchema, entityKey, type Entity } from "@streamist/core/library";
 import {
-  EntitySchema,
   TRASH_RESTORE_REQUIRES,
   TRASH_RETENTION_DAYS,
-  entityKey,
-  type Entity,
   type LibraryCommand,
   type PlannedEntityWrite,
   type TrashEntry,
-} from "@streamist/core";
+} from "@streamist/core/management";
 
 import { safeName, type ArchiveFile, type ArchivePlan } from "../media/archive-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";

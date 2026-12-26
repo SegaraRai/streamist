@@ -1,4 +1,5 @@
-import { EMPTY_SESSION, type DeviceId, type PlaybackSession } from "@streamist/core";
+import { EMPTY_SESSION, type PlaybackSession } from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 import { describe, expect, it } from "vite-plus/test";
 
 import { keepsOwnPlayback } from "./rejoin.ts";

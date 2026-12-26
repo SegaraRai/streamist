@@ -1,10 +1,7 @@
-import {
-  LIMITS,
-  attachmentName,
-  isAttachable,
-  type Entity,
-  type LibraryImportEntity,
-} from "@streamist/core";
+import type { LibraryImportEntity } from "@streamist/core/ingest";
+import type { Entity } from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
+import { attachmentName, isAttachable } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";

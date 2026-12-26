@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { isApiPath } from "@streamist/core";
+import { isApiPath } from "@streamist/core/api";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { handleApplication, isProtectedRoute } from "../src/hooks.server.ts";

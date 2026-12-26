@@ -1,11 +1,10 @@
+import { LIMITS } from "@streamist/core/limits";
 import {
   EMPTY_SESSION,
-  LIMITS,
   PlaybackClientMessageSchema,
   PlaybackDeviceInfoSchema,
   PlaybackHub,
   PlaybackSessionSchema,
-  type DeviceId,
   type HubConnection,
   type HubStore,
   type PlaybackCommandError,
@@ -13,7 +12,8 @@ import {
   type PlaybackDevice,
   type PlaybackServerMessage,
   type PlaybackSession,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId } from "@streamist/core/primitives";
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";

@@ -1,5 +1,5 @@
 import { query } from "$app/server";
-import { PlayPageSchema } from "@streamist/core";
+import { PlayPageSchema } from "@streamist/core/playback";
 import { z } from "zod";
 
 import { pageApi } from "#lib/server/page-api.ts";

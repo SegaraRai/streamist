@@ -1,9 +1,9 @@
+import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
 import {
   HISTORY_SQL_NAMES,
   PLAY_SQL_COLUMNS,
   LIBRARY_QUERY_MAX_ROWS,
   LIBRARY_SQL_OWNED,
-  entityKey,
   libraryQueryError,
   libraryQueryIdColumns,
   librarySqlColumns,
@@ -14,9 +14,8 @@ import {
   playSqlRow,
   type LibraryQueryResult,
   type LibrarySqlTableName,
-  type PublicLibraryEntity,
   type TrackTexts,
-} from "@streamist/core";
+} from "@streamist/core/library-sql";
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";

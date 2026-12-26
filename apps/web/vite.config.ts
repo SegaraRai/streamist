@@ -1,5 +1,5 @@
 import { stillwind } from "@stillwind/integration/vite";
-import { LOCALES } from "@streamist/core";
+import { LOCALES } from "@streamist/core/locale";
 import adapterCloudflare from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import fetchletAdapter from "fetchlet/sveltekit";

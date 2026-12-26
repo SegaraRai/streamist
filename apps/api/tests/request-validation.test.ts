@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema, USER_AGENT_MAX_LENGTH } from "@streamist/core";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
+import { USER_AGENT_MAX_LENGTH } from "@streamist/core/text";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { app } from "../src/index.ts";

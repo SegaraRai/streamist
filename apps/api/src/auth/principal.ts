@@ -1,4 +1,4 @@
-import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core";
+import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core/scopes";
 import type { Context } from "hono";
 import { createFactory } from "hono/factory";
 import { defineMiddleware } from "hono/handler";

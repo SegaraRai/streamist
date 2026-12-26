@@ -1,4 +1,4 @@
-import { TransformCommandSchema } from "@streamist/core";
+import { TransformCommandSchema } from "@streamist/core/ingest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

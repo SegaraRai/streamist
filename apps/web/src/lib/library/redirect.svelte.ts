@@ -1,5 +1,5 @@
 import { goto } from "$app/navigation";
-import type { EntityRedirectType } from "@streamist/core";
+import type { EntityRedirectType } from "@streamist/core/api";
 
 import { lookupEntityRedirect } from "#lib/api.ts";
 import { collectionPath, type CollectionSubpage } from "#lib/library/collection-ref.ts";

@@ -1,11 +1,11 @@
+import type { JobStatus } from "@streamist/core/ingest";
 import type {
   AudioVariant,
   CreditRole,
   ImagePalette,
-  JobStatus,
   PublicSourceFile,
   ReleaseDate,
-} from "@streamist/core";
+} from "@streamist/core/library";
 
 export type EntityKind = "album" | "artist" | "playlist";
 

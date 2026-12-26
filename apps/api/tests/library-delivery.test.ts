@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
-import { LibrarySnapshotResponseSchema } from "@streamist/core";
+import { LibrarySnapshotResponseSchema } from "@streamist/core/api";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";

@@ -1,13 +1,13 @@
 import type { Track } from "@streamist/client/library";
+import { LIMITS } from "@streamist/core/limits";
 import {
-  LIMITS,
   currentEntry,
   isReferencedContext,
   type PlaybackCommand,
   type PlaybackContext,
   type QueueEdit,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { TrackId } from "@streamist/core/primitives";
 
 import type { PlayerAudio, TrackChange } from "./audio.ts";
 import type { PlayerQueue } from "./queue.ts";

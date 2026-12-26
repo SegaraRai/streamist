@@ -8,14 +8,13 @@ import {
   EMPTY_SESSION,
   PAUSED_PLAYER_MILLIS,
   PlaybackHub,
-  type DeviceId,
   type HubConnection,
   type PlaybackCommand,
   type PlaybackDeviceInfo,
   type PlaybackServerMessage,
   type PlaybackSession,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { expect, it, vi } from "vite-plus/test";
 
 import { plainCell } from "../src/cell.ts";

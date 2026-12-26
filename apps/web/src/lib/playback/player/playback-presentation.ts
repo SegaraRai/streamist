@@ -1,5 +1,6 @@
 import type { ArtworkSource } from "@streamist/client";
-import type { CreditRole, Lyrics } from "@streamist/core";
+import type { CreditRole } from "@streamist/core/library";
+import type { Lyrics } from "@streamist/core/media";
 import type { PlaybackQueueItem } from "@streamist/player";
 
 export type PlaybackPresentationMode = "compact" | "desktop-panel" | "expanded";

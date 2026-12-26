@@ -1,4 +1,4 @@
-import { CREDIT_ROLES, type CreditRole } from "@streamist/core";
+import { CREDIT_ROLES, type CreditRole } from "@streamist/core/library";
 
 export interface CreditDraft extends CreditPayload {
   key: string;

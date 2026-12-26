@@ -2,7 +2,6 @@ import {
   ArtifactSchema,
   JobItemSchema,
   JobSchema,
-  LIMITS,
   PublicJobDetailSchema,
   PublicJobSummarySchema,
   TransformCommandSchema,
@@ -13,7 +12,8 @@ import {
   type RetryJobRequest,
   type TransformCommand,
   type TransformResult,
-} from "@streamist/core";
+} from "@streamist/core/ingest";
+import { LIMITS } from "@streamist/core/limits";
 import { z } from "zod";
 
 import { LOCAL_UPLOAD_URL_SECONDS, finalizeLeaseDecision } from "../jobs/job-lease.ts";

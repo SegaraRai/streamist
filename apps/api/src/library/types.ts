@@ -1,4 +1,5 @@
-import type { SourceFileKind, PublicLibraryEntity } from "@streamist/core";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { SourceFileKind } from "@streamist/core/media";
 
 export const KV_VALUE_SAFE_BYTES = 24_000_000;
 

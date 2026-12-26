@@ -1,12 +1,8 @@
 <script lang="ts">
   import type { Job } from "@streamist/client";
-  import type {
-    CueSheetDecoding,
-    CueTextEncoding,
-    EmbeddedCueAmbiguity,
-    JobItemId,
-    RetryJobRequest,
-  } from "@streamist/core";
+  import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core/cue";
+  import type { EmbeddedCueAmbiguity, RetryJobRequest } from "@streamist/core/ingest";
+  import type { JobItemId } from "@streamist/core/primitives";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick, untrack } from "svelte";

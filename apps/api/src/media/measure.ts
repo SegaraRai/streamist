@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { crc32 } from "@streamist/core";
+import { crc32 } from "@streamist/core/crc32";
 
 /** The digests of a stored file, read a chunk at a time: a Worker cannot hold a large one. */
 export async function measureStream(

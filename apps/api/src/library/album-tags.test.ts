@@ -1,4 +1,4 @@
-import { SourceTagsSchema } from "@streamist/core";
+import { SourceTagsSchema } from "@streamist/core/library";
 import { expect, it } from "vite-plus/test";
 import type { z } from "zod";
 

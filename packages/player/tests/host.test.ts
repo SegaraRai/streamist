@@ -2,12 +2,11 @@ import type { ApiTransport } from "@streamist/client/api-transport";
 import type { PlaybackSnapshot } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
-  type DeviceId,
   type PlaybackCommand,
   type PlaybackSession,
   type PlaybackState,
-  type TrackId,
-} from "@streamist/core";
+} from "@streamist/core/playback";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { PlaybackConnectHandlers } from "../src/connect.ts";

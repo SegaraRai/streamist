@@ -1,4 +1,4 @@
-import { ProfileIdSchema } from "@streamist/core";
+import { ProfileIdSchema } from "@streamist/core/library";
 import type { Context, MiddlewareHandler } from "hono";
 
 import type { AppEnv } from "../auth/principal.ts";

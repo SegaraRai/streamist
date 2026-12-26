@@ -1,6 +1,6 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "@streamist/core";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@streamist/core/locale";
 
 import { deviceLocale, localeFrom } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en.ts";

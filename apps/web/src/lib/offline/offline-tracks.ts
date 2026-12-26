@@ -1,5 +1,5 @@
 import type { ArtworkSource, Collection, Track } from "@streamist/client";
-import { artworkSourcesUpTo, pickAudioVariant } from "@streamist/core";
+import { artworkSourcesUpTo, pickAudioVariant } from "@streamist/core/library";
 
 import {
   DEFAULT_DEVICE_SETTINGS,
