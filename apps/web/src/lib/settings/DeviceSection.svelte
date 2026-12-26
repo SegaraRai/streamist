@@ -278,7 +278,7 @@
           {$t`View list`}
         </button>
         <select
-          {...style("w-28 flex-none form-control max-split:w-auto max-split:flex-1")}
+          {...style("w-48 settings-preference-control max-split:w-auto max-split:flex-1")}
           id="keyboard-shortcuts"
           value={app.shortcuts.enabled ? "on" : "off"}
           onchange={(event) => {
