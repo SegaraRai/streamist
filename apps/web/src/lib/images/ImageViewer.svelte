@@ -351,14 +351,131 @@
   const sizeLabel = (size: Size) => `${String(size.width)} × ${String(size.height)}`;
 </script>
 
+{#snippet details(image: ViewerImage)}
+  <p {...style("text-xs text-white/70 tabular-nums")} aria-live="polite">
+    {#if showingOriginal}
+      {$t`Original · ${sizeLabel(natural)}`}
+    {:else if originalState === "loading"}
+      {$t`Encoded · ${sizeLabel(encoded ?? natural)} · Loading the original…`}
+    {:else if image.sourceInfo && !originalWanted && (encoded?.width ?? 0) < image.sourceInfo.width}
+      {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original (${sizeLabel(natural)}) cannot be shown here`}
+    {:else if originalState === "failed"}
+      {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original could not be loaded`}
+    {:else}
+      {$t`Encoded · ${sizeLabel(encoded ?? natural)}`}
+    {/if}
+    {#if images.length > 1}
+      · {index + 1} / {images.length}
+    {/if}
+  </p>
+  {#if image.sourceFile || image.sourceInfo}
+    <p
+      {...style(
+        "text-xs text-white/70 tabular-nums",
+        "max-split:line-clamp-2 max-split:wrap-anywhere split:truncate",
+      )}
+    >
+      {[
+        image.sourceFile?.filename,
+        image.sourceFile ? bytes.format(image.sourceFile.byteSize) : null,
+        image.sourceInfo ? formatSourceImageInfo(image.sourceInfo) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet tools(image: ViewerImage)}
+  <button
+    {...style(
+      "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+    )}
+    type="button"
+    aria-label={$t`Zoom out`}
+    data-tooltip={$t`Zoom out (-)`}
+    onclick={() => {
+      zoomBy(1 / 1.25);
+    }}
+  >
+    <span {...style("icon-lucide--zoom-out")}></span>
+  </button>
+  <span {...style("min-w-14 text-center text-sm tabular-nums")} aria-live="polite">
+    {percent}%
+  </span>
+  <button
+    {...style(
+      "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+    )}
+    type="button"
+    aria-label={$t`Zoom in`}
+    data-tooltip={$t`Zoom in (+)`}
+    onclick={() => {
+      zoomBy(1.25);
+    }}
+  >
+    <span {...style("icon-lucide--zoom-in")}></span>
+  </button>
+  <button
+    {...style(
+      "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+    )}
+    type="button"
+    aria-label={$t`Fit to screen`}
+    data-tooltip={$t`Fit to screen (0)`}
+    onclick={fit}
+  >
+    <span {...style("icon-lucide--maximize")}></span>
+  </button>
+  <button
+    {...style(
+      "text-xs text-white font-semibold bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+    )}
+    type="button"
+    aria-label={$t`Actual size`}
+    data-tooltip={$t`Actual size (1)`}
+    onclick={() => {
+      actualSize();
+    }}
+  >
+    1:1
+  </button>
+  {#if image.downloadPath}
+    <button
+      {...style(
+        "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+      )}
+      type="button"
+      aria-label={$t`Export original`}
+      data-tooltip={$t`Export original`}
+      onclick={() => {
+        void app.library.saveMedia([image.id], "original");
+      }}
+    >
+      <span {...style("icon-lucide--download")}></span>
+    </button>
+  {/if}
+  {#if manageHref}
+    <a
+      {...style(
+        "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+      )}
+      href={manageHref}
+      aria-label={$t`Manage images`}
+      data-tooltip={$t`Manage images`}
+    >
+      <span {...style("icon-lucide--images")}></span>
+    </a>
+  {/if}
+{/snippet}
+
 <dialog
   bind:this={dialog}
   {...style(
-    "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-rows-[auto_1fr] text-white bg-black/92 border-0",
+    // The column does not grow with a long file name, which would push the image and the buttons out.
+    "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] text-white bg-black border-0",
     "[--viewer-inset-left:max(1rem,var(--safe-area-left))] [--viewer-inset-right:max(1rem,var(--safe-area-right))] [--viewer-inset-top:calc(0.75rem+var(--safe-area-top))]",
-    // On phones the tools are in a bar of their own below the image.
-    "[--viewer-tools-height:calc(3.5rem+var(--safe-area-bottom))] max-split:pb-(--viewer-tools-height) max-split:bg-black",
-    "not-[[open]]:hidden backdrop:bg-black/60",
+    "not-[[open]]:hidden",
   )}
   aria-label={image ? $t`Image: ${image.name}` : $t`Image viewer`}
   onclose={() => {
@@ -368,9 +485,11 @@
   onkeydown={keyDown}
 >
   {#if image}
+    <!-- In the Windows app this is the title bar, as high as the window's buttons: it has only the
+         name, and the rest is below the image. -->
     <header
       {...style(
-        "flex pt-(--viewer-inset-top) pr-(--viewer-inset-right) pb-3 pl-(--viewer-inset-left) items-center gap-1 bg-black/60 border-white/10 border-b title-bar-drag title-bar-end",
+        "flex pt-(--viewer-inset-top) pr-(--viewer-inset-right) pb-3 pl-(--viewer-inset-left) items-center gap-1 border-white/10 border-b title-bar-drag title-bar-end title-bar:h-12 title-bar:py-0 title-bar:pl-1.5",
       )}
       data-title-bar-content
     >
@@ -378,141 +497,42 @@
       <div {...style("absolute top-0 right-0 pointer-events-none")}>
         <WindowButtons />
       </div>
+      <!-- Beside the button that closes the window, a second cross would look like it. -->
+      <div {...style("hidden flex-none title-bar:flex")}>
+        <button
+          {...style("text-white bg-transparent button-icon-shape hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Close`}
+          data-tooltip={$t`Close (Esc)`}
+          onclick={close}
+        >
+          <span {...style("icon-lucide--arrow-left")}></span>
+        </button>
+      </div>
       <div {...style("me-3 min-w-0 flex-1 not-title-bar:select-text")}>
-        <h2 {...style("truncate text-base font-semibold")}>
+        <h2 {...style("truncate text-base font-semibold title-bar:text-sm")}>
           {image.name}
         </h2>
-        <p {...style("text-xs text-white/70 tabular-nums")} aria-live="polite">
-          {#if showingOriginal}
-            {$t`Original · ${sizeLabel(natural)}`}
-          {:else if originalState === "loading"}
-            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · Loading the original…`}
-          {:else if image.sourceInfo && !originalWanted && (encoded?.width ?? 0) < image.sourceInfo.width}
-            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original (${sizeLabel(natural)}) cannot be shown here`}
-          {:else if originalState === "failed"}
-            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original could not be loaded`}
-          {:else}
-            {$t`Encoded · ${sizeLabel(encoded ?? natural)}`}
-          {/if}
-          {#if images.length > 1}
-            · {index + 1} / {images.length}
-          {/if}
-        </p>
-        {#if image.sourceFile || image.sourceInfo}
-          <p
-            {...style(
-              "text-xs text-white/70 tabular-nums",
-              "max-split:line-clamp-2 max-split:wrap-anywhere split:truncate",
-            )}
-          >
-            {[
-              image.sourceFile?.filename,
-              image.sourceFile ? bytes.format(image.sourceFile.byteSize) : null,
-              image.sourceInfo ? formatSourceImageInfo(image.sourceInfo) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        {/if}
+        <div {...style("title-bar:hidden")}>
+          {@render details(image)}
+        </div>
       </div>
-      <div
-        {...style("flex items-center gap-1", {
-          "max-split:":
-            "absolute inset-x-0 bottom-0 h-(--viewer-tools-height) px-2 pb-(--safe-area-bottom) justify-around border-white/10 border-t",
-        })}
-      >
-        <button
-          {...style(
-            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-          )}
-          type="button"
-          aria-label={$t`Zoom out`}
-          data-tooltip={$t`Zoom out (-)`}
-          onclick={() => {
-            zoomBy(1 / 1.25);
-          }}
-        >
-          <span {...style("icon-lucide--zoom-out")}></span>
-        </button>
-        <span {...style("min-w-14 text-center text-sm tabular-nums")} aria-live="polite">
-          {percent}%
-        </span>
-        <button
-          {...style(
-            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-          )}
-          type="button"
-          aria-label={$t`Zoom in`}
-          data-tooltip={$t`Zoom in (+)`}
-          onclick={() => {
-            zoomBy(1.25);
-          }}
-        >
-          <span {...style("icon-lucide--zoom-in")}></span>
-        </button>
-        <button
-          {...style(
-            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-          )}
-          type="button"
-          aria-label={$t`Fit to screen`}
-          data-tooltip={$t`Fit to screen (0)`}
-          onclick={fit}
-        >
-          <span {...style("icon-lucide--maximize")}></span>
-        </button>
-        <button
-          {...style(
-            "text-xs text-white font-semibold bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-          )}
-          type="button"
-          aria-label={$t`Actual size`}
-          data-tooltip={$t`Actual size (1)`}
-          onclick={() => {
-            actualSize();
-          }}
-        >
-          1:1
-        </button>
-        {#if image.downloadPath}
-          <button
-            {...style(
-              "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-            )}
-            type="button"
-            aria-label={$t`Export original`}
-            data-tooltip={$t`Export original`}
-            onclick={() => {
-              void app.library.saveMedia([image.id], "original");
-            }}
-          >
-            <span {...style("icon-lucide--download")}></span>
-          </button>
-        {/if}
-        {#if manageHref}
-          <a
-            {...style(
-              "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-            )}
-            href={manageHref}
-            aria-label={$t`Manage images`}
-            data-tooltip={$t`Manage images`}
-          >
-            <span {...style("icon-lucide--images")}></span>
-          </a>
-        {/if}
+      <div {...style("flex items-center gap-1 max-split:hidden title-bar:hidden")}>
+        {@render tools(image)}
       </div>
-      <button
-        {...style(
-          "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
-        )}
-        type="button"
-        aria-label={$t`Close`}
-        data-tooltip={$t`Close (Esc)`}
-        onclick={close}
-      >
-        <span {...style("icon-lucide--x")}></span>
-      </button>
+      <div {...style("flex flex-none title-bar:hidden")}>
+        <button
+          {...style(
+            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+          )}
+          type="button"
+          aria-label={$t`Close`}
+          data-tooltip={$t`Close (Esc)`}
+          onclick={close}
+        >
+          <span {...style("icon-lucide--x")}></span>
+        </button>
+      </div>
     </header>
     <div
       bind:this={stageElement}
@@ -584,5 +604,22 @@
         </button>
       {/if}
     </div>
+    <!-- On phones the tools are below the image, and in the Windows app the details too. -->
+    <footer
+      {...style(
+        "hidden pr-(--viewer-inset-right) pb-(--safe-area-bottom) pl-(--viewer-inset-left) items-center border-white/10 border-t max-split:flex max-split:px-2 max-split:flex-col max-split:items-stretch title-bar:flex",
+      )}
+    >
+      <div
+        {...style(
+          "hidden min-w-0 py-2.5 flex-1 select-text max-split:px-2 max-split:pb-0 title-bar:block",
+        )}
+      >
+        {@render details(image)}
+      </div>
+      <div {...style("flex h-14 flex-none items-center gap-1 max-split:justify-around")}>
+        {@render tools(image)}
+      </div>
+    </footer>
   {/if}
 </dialog>
