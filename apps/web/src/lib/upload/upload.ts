@@ -71,6 +71,8 @@ export interface UploadFileOptions {
   imageOwner?: { type: "album" | "artist" | "playlist"; id: string };
   imageName?: string;
   imageRole?: "artwork" | "heroBackground" | null;
+  /** The album that keeps the file as an attachment, which takes no commit. */
+  attachmentAlbumId?: string;
   resume?: UploadCheckpoint | undefined;
   onCheckpoint?: (checkpoint: UploadCheckpoint) => void | Promise<void>;
 }
@@ -419,6 +421,7 @@ export async function uploadFile(
             imageOwner: options.imageOwner,
             imageName: options.imageName,
             imageRole: options.imageRole,
+            attachmentAlbumId: options.attachmentAlbumId,
           }),
         }),
       ),

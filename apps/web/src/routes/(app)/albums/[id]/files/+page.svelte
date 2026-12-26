@@ -4,7 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import { collectionPath } from "#lib/library/collection-ref.ts";
-  import ImageManager from "#lib/library/ImageManager.svelte";
+  import FileManager from "#lib/library/FileManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
@@ -20,12 +20,12 @@
     entityType: "album",
     id: () => albumId,
     missing: () => !collection && !data.pending,
-    suffix: "/images",
+    suffix: "/files",
   });
 </script>
 
 {#if collection}
-  <ImageManager
+  <FileManager
     owner={{ type: "album", id: collection.id }}
     title={collection.title}
     backHref={collectionPath(collection)}

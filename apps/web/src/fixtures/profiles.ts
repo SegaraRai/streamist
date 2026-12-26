@@ -795,6 +795,39 @@ const fixtureGalleries: Record<string, { total: number; name: string }> = {
   "large-album-001": { total: LIMITS.albumImages, name: "Scan" },
 };
 
+/** Files kept with fixture albums: the usual ones, and names that are long or have no extension. */
+export const fixtureAttachments: Record<
+  string,
+  {
+    name: string;
+    mediaType: string;
+    byteSize: number;
+  }[]
+> = {
+  a1: [
+    {
+      name: "Booklet.pdf",
+      mediaType: "application/pdf",
+      byteSize: 48_312_004,
+    },
+    {
+      name: "Signal Bloom.log",
+      mediaType: "text/plain",
+      byteSize: 14_220,
+    },
+    {
+      name: "Liner notes and production credits, transcribed from the first pressing (2024).md",
+      mediaType: "text/markdown",
+      byteSize: 5_931,
+    },
+    {
+      name: "CHECKSUMS",
+      mediaType: "application/octet-stream",
+      byteSize: 812,
+    },
+  ],
+};
+
 const galleryArtworks = Object.values(fixtureArtworks);
 
 function fixtureImage(

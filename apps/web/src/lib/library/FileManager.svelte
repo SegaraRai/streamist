@@ -8,18 +8,21 @@
     imageFileAccept,
     imageLimit,
     pickArtworkSource,
+    uploadKind,
   } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import ImageViewer from "#lib/images/ImageViewer.svelte";
+  import AttachmentSection from "#lib/library/AttachmentSection.svelte";
   import { sortImages } from "#lib/library/image-order.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
   const app = useApp();
@@ -35,9 +38,14 @@
     backHref: string;
   } = $props();
 
-  // A managed profile only views the library: an address opened by hand leads back to the item.
+  // Only an album keeps other files than images.
+  const hasAttachments = $derived(owner.type === "album");
+  const manages = $derived(app.canManageLibrary);
+
+  // A managed profile only views the library. The page of an album still shows it the attachments;
+  // that of another item, opened by hand, leads back to the item.
   $effect(() => {
-    if (!app.canManageLibrary) {
+    if (!manages && !hasAttachments) {
       void goto(backHref, {
         replace: true,
       });
@@ -74,19 +82,39 @@
         : null;
   }
 
+  const pageTitle = $derived(hasAttachments ? $t`Images and attachments` : $t`Images`);
   const full = $derived(images.length >= imageLimit(owner.type));
   let uploadInput = $state<HTMLInputElement>();
+  let attachments = $state<AttachmentSection>();
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDeleteId = $state<string | null>(null);
   let status = $state<UiMessage | null>(null);
   let uploading = $state(false);
+  // Attachments need neither the transcoder nor room for images.
+  const canAdd = $derived(!uploading && (hasAttachments || (app.mediaTransformAvailable && !full)));
   let viewerIndex = $state(-1);
 
-  /** Adds the chosen files one after another, as many as the item still has room for. */
+  /** Adds images to the images, and what else an album keeps to its attachments. */
+  async function addFiles(files: readonly File[]) {
+    const pictures = files.filter((file) => !hasAttachments || uploadKind(file) === "image");
+    const others = files.filter((file) => !pictures.includes(file));
+    uploading = true;
+    try {
+      if (pictures.length > 0) {
+        await upload(pictures);
+      }
+      if (others.length > 0) {
+        await attachments?.add(others);
+      }
+    } finally {
+      uploading = false;
+    }
+  }
+
+  /** Adds the chosen images one after another, as many as the item still has room for. */
   async function upload(files: readonly File[]) {
     const room = Math.max(0, imageLimit(owner.type) - images.length);
     const accepted = files.slice(0, room);
-    uploading = true;
     try {
       for (const [index, file] of accepted.entries()) {
         status =
@@ -109,11 +137,6 @@
             })}`;
     } catch (error) {
       status = errorMessage(error, msg`Image upload failed`);
-    } finally {
-      uploading = false;
-      if (uploadInput) {
-        uploadInput.value = "";
-      }
     }
   }
 
@@ -149,7 +172,7 @@
   }
 </script>
 
-<svelte:head><title>{$t`Images`} · {title} · Streamist</title></svelte:head>
+<svelte:head><title>{pageTitle} · {title} · Streamist</title></svelte:head>
 
 {#snippet preview(image: Image, sizes: string)}
   {const resolvedSources = $derived(
@@ -185,32 +208,38 @@
 {/snippet}
 
 {#snippet nameField(image: Image, compact: boolean)}
-  <input
-    {...style(
-      "form-control",
-      compact &&
-        "min-h-8 px-2 py-1 text-sm font-semibold bg-transparent border-transparent hover:border-line focus:bg-raised focus:border-line",
-    )}
-    value={image.name}
-    maxlength={TEXT_MAX_LENGTH}
-    aria-label={$t`Name`}
-    onkeydown={(event) => {
-      if (event.key === "Enter") {
-        event.currentTarget.blur();
-      } else if (event.key === "Escape") {
-        event.currentTarget.value = image.name;
-        event.currentTarget.blur();
-      }
-    }}
-    onblur={(event) => {
-      const name = event.currentTarget.value.trim();
-      if (name && name !== image.name) {
-        void rename(image, name);
-      } else {
-        event.currentTarget.value = image.name;
-      }
-    }}
-  />
+  {#if manages}
+    <input
+      {...style(
+        "form-control",
+        compact &&
+          "min-h-8 px-2 py-1 text-sm font-semibold bg-transparent border-transparent hover:border-line focus:bg-raised focus:border-line",
+      )}
+      value={image.name}
+      maxlength={TEXT_MAX_LENGTH}
+      aria-label={$t`Name`}
+      onkeydown={(event) => {
+        if (event.key === "Enter") {
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.currentTarget.value = image.name;
+          event.currentTarget.blur();
+        }
+      }}
+      onblur={(event) => {
+        const name = event.currentTarget.value.trim();
+        if (name && name !== image.name) {
+          void rename(image, name);
+        } else {
+          event.currentTarget.value = image.name;
+        }
+      }}
+    />
+  {:else}
+    <strong {...style("block truncate text-sm select-text", compact && "px-2")} title={image.name}>
+      {image.name}
+    </strong>
+  {/if}
 {/snippet}
 
 {#snippet imageMenu(image: Image, withRoles: boolean)}
@@ -229,7 +258,7 @@
       {$t`View`}
     </button>
     <div {...style("action-menu-divider")}></div>
-    {#if withRoles}
+    {#if manages && withRoles}
       {#if image.role !== "artwork"}
         <button
           {...style("action-menu-item")}
@@ -289,74 +318,84 @@
       <span {...style("icon-lucide--file-down")}></span>
       {$t`Export encoded`}
     </button>
-    <div {...style("action-menu-divider")}></div>
-    <button
-      {...style("text-danger action-menu-item")}
-      type="button"
-      onclick={() => {
-        pendingDeleteId = image.id;
-        deleteDialog?.showModal();
-      }}
-    >
-      <span {...style("icon-lucide--trash-2")}></span>
-      {$t`Delete`}
-    </button>
+    {#if manages}
+      <div {...style("action-menu-divider")}></div>
+      <button
+        {...style("text-danger action-menu-item")}
+        type="button"
+        onclick={() => {
+          pendingDeleteId = image.id;
+          deleteDialog?.showModal();
+        }}
+      >
+        <span {...style("icon-lucide--trash-2")}></span>
+        {$t`Delete`}
+      </button>
+    {/if}
   </ActionMenu>
 {/snippet}
 
-{#if app.canManageLibrary}
+{#snippet viewSwitch()}
+  <div
+    {...style("flex flex-none gap-1", hasAttachments ? "button-size-sm" : "button-size-md")}
+    role="group"
+    aria-label={$t`View`}
+  >
+    <button
+      {...style("button-icon-toggle")}
+      type="button"
+      aria-label={$t`Grid`}
+      aria-pressed={view === "grid"}
+      onclick={() => {
+        setView("grid");
+      }}
+    >
+      <span {...style("icon-lucide--layout-grid")}></span>
+    </button>
+    <button
+      {...style("button-icon-toggle")}
+      type="button"
+      aria-label={$t`List`}
+      aria-pressed={view === "list"}
+      onclick={() => {
+        setView("list");
+      }}
+    >
+      <span {...style("icon-lucide--list")}></span>
+    </button>
+  </div>
+{/snippet}
+
+{#if manages || hasAttachments}
   <div {...style("page-container")}>
     <a {...style("inline-flex mb-4 items-center gap-1.5 link-muted")} href={client.href(backHref)}>
       <span {...style("icon-lucide--arrow-left")}></span>
       {title}
     </a>
     <PageIntro
-      title={$t`Images`}
+      title={pageTitle}
       eyebrow={title}
-      description={full
+      description={manages && full
         ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
         : undefined}
     >
       {#snippet actions()}
-        <div
-          {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
-          role="group"
-          aria-label={$t`View`}
-        >
+        {#if !hasAttachments}
+          {@render viewSwitch()}
+        {/if}
+        {#if manages}
           <button
-            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+            {...style("button-primary")}
             type="button"
-            aria-label={$t`Grid`}
-            aria-pressed={view === "grid"}
+            disabled={!canAdd}
             onclick={() => {
-              setView("grid");
+              uploadInput?.click();
             }}
           >
-            <span {...style("icon-lucide--layout-grid")}></span>
+            <span {...style("icon-lucide--upload")}></span>
+            {hasAttachments ? $t`Add files` : $t`Add image`}
           </button>
-          <button
-            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
-            type="button"
-            aria-label={$t`List`}
-            aria-pressed={view === "list"}
-            onclick={() => {
-              setView("list");
-            }}
-          >
-            <span {...style("icon-lucide--list")}></span>
-          </button>
-        </div>
-        <button
-          {...style("button-primary")}
-          type="button"
-          disabled={!app.mediaTransformAvailable || full || uploading}
-          onclick={() => {
-            uploadInput?.click();
-          }}
-        >
-          <span {...style("icon-lucide--upload")}></span>
-          {$t`Add image`}
-        </button>
+        {/if}
       {/snippet}
     </PageIntro>
 
@@ -364,19 +403,31 @@
       bind:this={uploadInput}
       {...style("sr-only")}
       type="file"
-      accept={imageFileAccept}
+      accept={hasAttachments ? undefined : imageFileAccept}
       multiple
-      disabled={!app.mediaTransformAvailable || full || uploading}
+      disabled={!canAdd}
       tabindex="-1"
       aria-hidden="true"
       onchange={(event) => {
         const files = [...(event.currentTarget.files ?? [])];
+        // The same file can be chosen again, such as after an error.
+        event.currentTarget.value = "";
         if (files.length > 0) {
-          void upload(files);
+          void addFiles(files);
         }
       }}
     />
 
+    {#if hasAttachments}
+      <header {...style("mt-10 min-h-9 section-heading-row")}>
+        <h2>
+          {$t`Images`}
+        </h2>
+        {#if images.length}
+          {@render viewSwitch()}
+        {/if}
+      </header>
+    {/if}
     {#if status}
       <p {...style("mb-5 text-muted")} role="status">
         {typeof status === "string" ? status : $t(status)}
@@ -387,10 +438,16 @@
       <ul
         {...style(
           "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-split:grid-cols-2 max-split:gap-3",
+          // Below a heading, pictures start at their edge, while the rows of a list have space above
+          // their text: this makes both look equally far away.
+          hasAttachments && "mt-8",
         )}
       >
         {#each images as image (image.id)}
-          <li {...style("grid min-w-0 content-start gap-2")}>
+          <li
+            {@attach actionMenuOnContextMenu}
+            {...style("grid min-w-0 content-start gap-2 press-card")}
+          >
             <div {...style("relative")}>
               {@render preview(image, `${style.media("max-split")} 50vw, 14rem`)}
               {#if image.role}
@@ -404,7 +461,7 @@
               {/if}
             </div>
             <div {...style("flex min-w-0 items-start gap-1")}>
-              <div {...style("grid min-w-0 flex-1 gap-0.5")}>
+              <div {...style("grid min-w-0 flex-1 gap-0.5 select-text")}>
                 {@render nameField(image, true)}
                 <span {...style("px-2 text-xs text-muted tabular-nums")}>
                   {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
@@ -422,11 +479,12 @@
         {/each}
       </ul>
     {:else if images.length}
-      <ul {...style("grid rounded-ui-lg border border-line")}>
+      <ul {...style("item-list")}>
         {#each images as image (image.id)}
           <li
+            {@attach actionMenuOnContextMenu}
             {...style(
-              "grid p-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b last:border-b-0",
+              "grid px-1 py-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b press-row last:border-b-0",
               "max-editor-split:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-editor-split:gap-x-3 max-editor-split:gap-y-2",
             )}
           >
@@ -434,21 +492,35 @@
               {@render preview(image, "4.5rem")}
             </div>
             {@render nameField(image, false)}
-            <select
-              {...style("form-control max-editor-split:col-start-2 max-editor-split:row-start-2")}
-              aria-label={$t`Role`}
-              value={image.role ?? ""}
-              onchange={(event) => {
-                void setRole(image, event.currentTarget.value as Role);
-              }}
+            {#if manages}
+              <select
+                {...style("form-control max-editor-split:col-start-2 max-editor-split:row-start-2")}
+                aria-label={$t`Role`}
+                value={image.role ?? ""}
+                onchange={(event) => {
+                  void setRole(image, event.currentTarget.value as Role);
+                }}
+              >
+                <option value="">{$t`No role`}</option>
+                <option value="artwork">{$t`Artwork`}</option>
+                {#if owner.type === "artist"}
+                  <option value="heroBackground">{$t`Header background`}</option>
+                {/if}
+              </select>
+            {:else}
+              <span
+                {...style(
+                  "text-sm text-muted select-text max-editor-split:col-start-2 max-editor-split:row-start-2",
+                )}
+              >
+                {roleLabel(image.role) ?? ""}
+              </span>
+            {/if}
+            <span
+              {...style(
+                "text-right text-xs text-muted tabular-nums select-text max-editor-split:hidden",
+              )}
             >
-              <option value="">{$t`No role`}</option>
-              <option value="artwork">{$t`Artwork`}</option>
-              {#if owner.type === "artist"}
-                <option value="heroBackground">{$t`Header background`}</option>
-              {/if}
-            </select>
-            <span {...style("text-right text-xs text-muted tabular-nums max-editor-split:hidden")}>
               <span {...style("block")}>
                 {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
                   image.height}
@@ -481,6 +553,12 @@
           {$t`No images yet`}
         </p>
       </div>
+    {/if}
+
+    {#if hasAttachments}
+      {#key owner.id}
+        <AttachmentSection bind:this={attachments} albumId={owner.id} />
+      {/key}
     {/if}
   </div>
 

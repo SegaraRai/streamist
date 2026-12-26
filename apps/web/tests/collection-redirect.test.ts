@@ -35,8 +35,8 @@ async function redirectOf(routeId: string, path: string, id?: string, present: s
 }
 
 it("leads from a merged album or artist to the one it is part of now", async () => {
-  expect(await redirectOf("/(app)/albums/[id]/images", `/albums/${OLD}/images?x=1`, OLD)).toEqual({
-    target: `/albums/${MERGED}/images?x=1`,
+  expect(await redirectOf("/(app)/albums/[id]/files", `/albums/${OLD}/files?x=1`, OLD)).toEqual({
+    target: `/albums/${MERGED}/files?x=1`,
     asked: [`/api/library/redirects/album/${OLD}`],
   });
   expect((await redirectOf("/(app)/artists/[id]", `/artists/${OLD}`, OLD)).target).toBe(

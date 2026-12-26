@@ -7,7 +7,11 @@
 
   import ImageViewer, { type ViewerImage } from "#lib/images/ImageViewer.svelte";
   import ArtistLine from "#lib/library/ArtistLine.svelte";
-  import { collectionKey, collectionPath } from "#lib/library/collection-ref.ts";
+  import {
+    collectionFilesPath,
+    collectionKey,
+    collectionPath,
+  } from "#lib/library/collection-ref.ts";
   import { sortImages } from "#lib/library/image-order.ts";
   import { showsHeaderArtwork } from "#lib/shell/page-header.svelte.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
@@ -212,8 +216,6 @@
 
 <ImageViewer
   images={viewerImages}
-  manageHref={app.canManageLibrary
-    ? app.client.href(collectionPath(collection, "/images"))
-    : undefined}
+  manageHref={app.canManageLibrary ? app.client.href(collectionFilesPath(collection)) : undefined}
   bind:index={viewerIndex}
 />

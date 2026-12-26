@@ -153,7 +153,11 @@ function applyCommand(
     }
     case "album.delete":
       return withoutTracks(
-        without(command.albumId),
+        entities.filter(
+          (entity) =>
+            entity.id !== command.albumId &&
+            !(entity.entityType === "attachment" && entity.albumId === command.albumId),
+        ),
         new Set(
           entities.flatMap((entity) =>
             entity.entityType === "track" && entity.albumId === command.albumId ? [entity.id] : [],
@@ -206,6 +210,14 @@ function applyCommand(
       ];
     case "artist.update":
       return patch(command.artistId, command.patch);
+    case "attachment.update":
+      return patch(command.attachmentId, command.patch);
+    case "attachment.move":
+      return patch(command.attachmentId, {
+        albumId: command.albumId,
+      });
+    case "attachment.delete":
+      return without(command.attachmentId);
     case "tag.create":
       return [
         ...without(command.tagId),

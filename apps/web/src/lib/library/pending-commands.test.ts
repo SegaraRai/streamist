@@ -31,6 +31,12 @@ const library = [
     name: "BGM",
   },
   {
+    entityType: "attachment",
+    id: "at1",
+    name: "rip.log",
+    albumId: "al1",
+  },
+  {
     entityType: "playlist",
     id: "p1",
     title: "List",
@@ -101,6 +107,15 @@ it("changes only the fields a patch sets", () => {
     patch: { title: "Renamed", description: undefined },
   }).get("al1");
   expect(album).toMatchObject({ title: "Renamed", description: "Notes" });
+});
+
+it("renames, moves and removes an attachment", () => {
+  const changed = apply(
+    { type: "attachment.update", attachmentId: "at1", patch: { name: "eac.log" } },
+    { type: "attachment.move", attachmentId: "at1", albumId: "al2" },
+  );
+  expect(changed.get("at1")).toMatchObject({ name: "eac.log", albumId: "al2" });
+  expect(apply({ type: "attachment.delete", attachmentId: "at1" }).has("at1")).toBe(false);
 });
 
 it("removes what goes with a deleted album or tag", () => {

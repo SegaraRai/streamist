@@ -27,9 +27,9 @@ const REDIRECTABLE_PAGES: Partial<
     entityType: "album",
     suffix: "",
   },
-  "/(app)/albums/[id]/images": {
+  "/(app)/albums/[id]/files": {
     entityType: "album",
-    suffix: "/images",
+    suffix: "/files",
   },
   "/(app)/artists/[id]": {
     entityType: "artist",

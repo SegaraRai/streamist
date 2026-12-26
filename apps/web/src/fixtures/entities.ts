@@ -2,6 +2,7 @@ import type { ArtworkSource, Collection, LibrarySnapshot } from "@streamist/clie
 import type { PublicArtwork, PublicLibraryEntity } from "@streamist/core";
 
 import {
+  fixtureAttachments,
   fixtureImageEntities,
   fixtureLibraryFor,
   fixtureTrackText,
@@ -259,6 +260,32 @@ function snapshotToEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
       },
       downloadPath: null,
     } as unknown as PublicLibraryEntity);
+  }
+
+  for (const { id: albumId, kind, createdAt = EPOCH } of library.collections) {
+    if (kind !== "album") {
+      continue;
+    }
+    for (const { name, mediaType, byteSize } of fixtureAttachments[albumId] ?? []) {
+      const id = fixtureUuid("attachment", `${albumId}-${name}`);
+      const dates = { createdAt, updatedAt: createdAt };
+      entities.push({
+        entityType: "attachment",
+        id,
+        name,
+        albumId: fixtureUuid("album", albumId),
+        sourceFile: {
+          filename: name,
+          kind: "supplemental",
+          mediaType,
+          byteSize,
+          downloadPath: `/media/source/${id}`,
+          ...dates,
+        },
+        revision: 1,
+        ...dates,
+      } as unknown as PublicLibraryEntity);
+    }
   }
 
   return entities;

@@ -2,7 +2,13 @@ import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Collection, Job, TagView, Track } from "@streamist/client";
 import type { LibraryPart, MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
-import { sortByNameSimilarity, tagNameKey, uploadKind } from "@streamist/core";
+import {
+  albumAttachments,
+  companionFileLimit,
+  sortByNameSimilarity,
+  tagNameKey,
+  uploadKind,
+} from "@streamist/core";
 
 import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -353,6 +359,11 @@ export class LibraryState {
           entity.owner.id === owner.id,
       )
       .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
+  }
+
+  /** The files kept with an album, such as rip logs and booklets, by name. */
+  albumAttachments(albumId: string) {
+    return albumAttachments(this.#entities, albumId);
   }
 
   /** Downloads original or encoded files of tracks, images or collections to this device. */
@@ -711,6 +722,84 @@ export class LibraryState {
     }
     throw new LocalizedError(
       msg`The image is still being processed. It appears once processing finishes.`,
+    );
+  }
+
+  // Attachments.
+
+  /** Keeps files with an album as they are, one after another. */
+  async addAttachments(
+    albumId: string,
+    files: readonly File[],
+    onProgress: (index: number, progress: UploadProgress) => void,
+  ) {
+    for (const file of files) {
+      checkAttachment(file);
+    }
+    try {
+      await this.#host.imports.uploading(async () => {
+        for (const [index, file] of files.entries()) {
+          await uploadFile(
+            this.#host.client,
+            file,
+            (progress) => {
+              onProgress(index, progress);
+            },
+            undefined,
+            { attachmentAlbumId: albumId },
+          );
+        }
+      });
+    } catch (error) {
+      // Those before the one that failed are with the album already.
+      this.#host.syncInBackground();
+      throw error;
+    }
+    await this.#host.sync();
+  }
+
+  async renameAttachment(attachmentId: string, name: string) {
+    if (!name.trim()) {
+      return;
+    }
+    await this.#command({
+      type: "attachment.update",
+      attachmentId,
+      patch: { name: name.trim() },
+    });
+  }
+
+  async moveAttachment(attachmentId: string, albumId: string) {
+    await this.#command({
+      type: "attachment.move",
+      attachmentId,
+      albumId,
+    });
+  }
+
+  async deleteAttachment(attachmentId: string) {
+    await this.#command({
+      type: "attachment.delete",
+      attachmentId,
+    });
+  }
+}
+
+/** Refuses a file that the server would not keep with an album, before anything is sent. */
+function checkAttachment(file: File) {
+  if (uploadKind(file) === "audio") {
+    throw new LocalizedError(msg`“${file.name}” is music. Import it instead.`);
+  }
+  if (file.size === 0) {
+    throw new LocalizedError(msg`“${file.name}” is empty`);
+  }
+  const limit = companionFileLimit({
+    kind: "supplemental",
+    filename: file.name,
+  });
+  if (limit !== null && file.size > limit) {
+    throw new LocalizedError(
+      msg`“${file.name}” is larger than ${String(limit / (1024 * 1024))} MB`,
     );
   }
 }

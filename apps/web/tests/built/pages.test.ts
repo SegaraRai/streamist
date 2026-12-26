@@ -88,7 +88,7 @@ it.each([
   ["/", track.title],
   ["/albums", album.title],
   [`/albums/${album.id}`, album.title],
-  [`/albums/${album.id}/images`, album.title],
+  [`/albums/${album.id}/files`, album.title],
   ["/artists", artist.title],
   [`/artists/${artist.id}`, artist.title],
   [`/artists/${artist.id}/images`, artist.title],

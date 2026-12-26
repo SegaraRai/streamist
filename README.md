@@ -27,7 +27,7 @@ sign-up, no plan and no subscription to Streamist; you pay Cloudflare for what y
   daily.
 - **Get the details right.** Albums with several discs and editions, artists with credits and
   aliases, playlists, tags, and artwork and booklet scans in most image formats, including HEIC,
-  AVIF and JPEG XL. Duplicate artists and albums can be merged.
+  AVIF and JPEG XL. Albums also keep rip logs, notes and PDF booklets. Duplicate artists and albums can be merged.
 - **Show part of the library.** A profile hides albums, tracks or tags, for example for work or for
   the living room. Profiles are a view, not a lock: anyone signed in to your account can switch.
 

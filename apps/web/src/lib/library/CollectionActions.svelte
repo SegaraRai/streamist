@@ -16,7 +16,7 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -351,11 +351,11 @@
       type="button"
       aria-keyshortcuts="i"
       onclick={() => {
-        void goto(client.href(collectionPath(collection, "/images")));
+        void goto(client.href(collectionFilesPath(collection)));
       }}
     >
       <span {...style("icon-lucide--images")}></span>
-      {$t`Manage images`}
+      {collection.kind === "album" ? $t`Images and attachments` : $t`Manage images`}
     </button>
     {#if collection.kind === "album" && (collection.tags?.length ?? 0) > 0}
       <button

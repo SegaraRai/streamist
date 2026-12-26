@@ -4,7 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import { collectionPath } from "#lib/library/collection-ref.ts";
-  import ImageManager from "#lib/library/ImageManager.svelte";
+  import FileManager from "#lib/library/FileManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -16,7 +16,7 @@
 </script>
 
 {#if collection}
-  <ImageManager
+  <FileManager
     owner={{ type: "playlist", id: collection.id }}
     title={collection.title}
     backHref={collectionPath(collection)}

@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
 
   import { formatReleaseDay } from "#lib/dates.ts";
+  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CreditList from "#lib/library/CreditList.svelte";
@@ -22,6 +23,9 @@
   const data = $derived(collectionDetailPageData(app.library.contents, albumId));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
+  const attachmentCount = $derived(
+    collection ? app.library.albumAttachments(collection.id).length : 0,
+  );
   const otherCredits = $derived(
     (collection?.credits ?? []).filter((credit) => !isPerformingCredit(credit)),
   );
@@ -101,6 +105,15 @@
       <div {...style("mb-7")}>
         <TagChips tags={collection.tags} />
       </div>
+    {/if}
+    {#if attachmentCount}
+      <a
+        {...style("inline-flex mb-7 items-center gap-1.5 text-sm link-muted")}
+        href={client.href(`${collectionFilesPath(collection)}#attachments`)}
+      >
+        <span {...style("icon-lucide--paperclip")}></span>
+        {$plural(attachmentCount, { one: "# attachment", other: "# attachments" })}
+      </a>
     {/if}
     {#if discs.length > 1}
       <div {...style("grid gap-9")} data-list-group>
