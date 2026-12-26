@@ -303,6 +303,7 @@
               type="button"
               aria-label={$t`Actions for ${item.title}`}
               aria-haspopup="menu"
+              aria-expanded={menuFromButton && menuOpen && menuTarget?.id === item.id}
               data-card-menu
               onclick={(event) => {
                 void showMenu(item, event.currentTarget);

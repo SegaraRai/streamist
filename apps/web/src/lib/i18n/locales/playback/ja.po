@@ -61,7 +61,7 @@ msgstr "ほかの端末に接続中…"
 
 #: src/lib/playback/FullPlayer.svelte:81
 #: src/lib/playback/FullPlayerShowcase.svelte:78
-#: src/lib/playback/NowPlayingSidePanel.svelte:237
+#: src/lib/playback/NowPlayingSidePanel.svelte:238
 #: src/lib/playback/PlaybackContextSections.svelte:69
 msgid "Credits"
 msgstr "クレジット"
@@ -153,15 +153,15 @@ msgstr "過去7日間"
 msgid "Last hour"
 msgstr "過去1時間"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:131
-#: src/lib/playback/NowPlayingSidePanel.svelte:277
+#: src/lib/playback/NowPlayingSidePanel.svelte:132
+#: src/lib/playback/NowPlayingSidePanel.svelte:278
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
 #: src/lib/playback/FullPlayer.svelte:80
 #: src/lib/playback/FullPlayer.svelte:612
 #: src/lib/playback/FullPlayerShowcase.svelte:77
-#: src/lib/playback/NowPlayingSidePanel.svelte:213
+#: src/lib/playback/NowPlayingSidePanel.svelte:214
 #: src/lib/playback/PlaybackContextSections.svelte:29
 #: src/lib/playback/Player.svelte:448
 msgid "Lyrics"
@@ -234,7 +234,7 @@ msgstr "再生中の曲はありません"
 msgid "Now Playing"
 msgstr "再生中"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:112
+#: src/lib/playback/NowPlayingSidePanel.svelte:113
 msgid "Now Playing overview"
 msgstr "再生中の概要"
 
@@ -251,11 +251,11 @@ msgstr "再生中画面の表示"
 msgid "Open {0}"
 msgstr "{0}を開く"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:267
+#: src/lib/playback/NowPlayingSidePanel.svelte:268
 msgid "Open full player"
 msgstr "フルプレイヤーを開く"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:155
+#: src/lib/playback/NowPlayingSidePanel.svelte:156
 msgid "Open Now Playing"
 msgstr "再生中画面を開く"
 
@@ -313,7 +313,7 @@ msgid "Playback controls"
 msgstr "再生コントロール"
 
 #: src/lib/playback/history/HistoryPage.svelte:127
-#: src/lib/playback/NowPlayingSidePanel.svelte:303
+#: src/lib/playback/NowPlayingSidePanel.svelte:304
 #: src/lib/playback/PlaybackHistory.svelte:36
 #: src/routes/(app)/history/+page.svelte:13
 msgid "Playback history"
@@ -334,7 +334,7 @@ msgstr "再生中"
 msgid "Playing in another tab on this device"
 msgstr "この端末の別のタブで再生中"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:131
+#: src/lib/playback/NowPlayingSidePanel.svelte:132
 msgid "Playing now"
 msgstr "再生中"
 
@@ -360,12 +360,12 @@ msgstr "前へ"
 #: src/lib/playback/FullPlayerShowcase.svelte:168
 #: src/lib/playback/FullPlayerShowcase.svelte:170
 #: src/lib/playback/FullPlayerShowcase.svelte:264
-#: src/lib/playback/NowPlayingSidePanel.svelte:290
+#: src/lib/playback/NowPlayingSidePanel.svelte:291
 #: src/lib/playback/Player.svelte:459
 msgid "Queue"
 msgstr "キュー"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:113
+#: src/lib/playback/NowPlayingSidePanel.svelte:114
 msgid "Queue and playback history"
 msgstr "キューと再生履歴"
 

@@ -455,6 +455,7 @@
           type="button"
           aria-label={visibilityReasonLabel(subject, visible)}
           aria-describedby={`visibility-reason-${subject.type}-${subject.id}`}
+          data-tooltip=""
         >
           <span {...style("icon-lucide--info")} aria-hidden="true"></span>
         </button>
@@ -742,7 +743,7 @@
                           {...style("line-clamp-2 min-w-0 leading-tight select-text", {
                             [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
                           })}
-                          title={subject.label}
+                          data-tooltip-if-cut
                         >
                           {subject.label}
                         </strong>
@@ -754,7 +755,7 @@
                         })}
                       >
                         {#each subject.details as detail}
-                          <span {...style("truncate min-w-0")} title={detail}>
+                          <span {...style("truncate min-w-0")} data-tooltip-if-cut>
                             {detail}
                           </span>
                         {/each}
@@ -795,7 +796,7 @@
                       >
                         <strong
                           {...style("line-clamp-2 leading-tight select-text")}
-                          title={subject.label}
+                          data-tooltip-if-cut
                         >
                           {subject.label}
                         </strong>
@@ -805,7 +806,7 @@
                           {#each subject.details as detail}
                             <span
                               {...style("truncate min-w-0 last:max-w-full last:flex-none")}
-                              title={detail}
+                              data-tooltip-if-cut
                             >
                               {detail}
                             </span>

@@ -11,6 +11,7 @@
   viewBox="0.00 -38.77 264.07 41.60"
   role="img"
   aria-label="Streamist"
+  data-tooltip=""
   fill="currentColor"
 >
   <path

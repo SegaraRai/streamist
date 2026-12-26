@@ -124,6 +124,7 @@
           type="button"
           data-kind={collection.kind}
           aria-label={$t`View artwork`}
+          data-tooltip=""
           onclick={() => {
             viewerIndex = viewerImages.findIndex((image) => image.id === collection.artwork?.id);
           }}

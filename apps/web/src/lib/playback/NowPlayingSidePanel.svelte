@@ -91,6 +91,7 @@
   )}
   type="button"
   aria-label={$t`Close sidebar`}
+  data-tooltip=""
   data-open={playback.mode === "desktop-panel"}
   onclick={close}
 ></button>
@@ -133,8 +134,8 @@
     <button
       {...style("button-icon button-size-lg title-bar-button")}
       type="button"
-      onclick={close}
       aria-label={$t`Close sidebar`}
+      onclick={close}
     >
       <!-- Beside the button that closes the window, a second cross would look like it. -->
       <span {...style("icon-lucide--x text-xl title-bar:hidden")}></span>

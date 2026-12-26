@@ -163,6 +163,7 @@
     {...style("block size-full cursor-zoom-in artwork-shape")}
     type="button"
     aria-label={$t`View ${image.name}`}
+    data-tooltip=""
     data-kind={owner.type}
     onclick={() => {
       viewerIndex = images.indexOf(image);

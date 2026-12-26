@@ -418,6 +418,7 @@
       "fixed inset-0 z-60 hidden bg-black/55 backdrop-blur-xs app-sidebar-scrim max-shell:block",
     )}
     aria-label={$t`Close navigation`}
+    data-tooltip=""
     data-active={mobileNav || sidebarDragging || sidebarProgress > 0}
     data-dragging={sidebarDragging}
     hidden={playbackRoute}

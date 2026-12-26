@@ -23,7 +23,7 @@ msgstr ", "
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 
-#: src/lib/profiles/ProfileManager.svelte:557
+#: src/lib/profiles/ProfileManager.svelte:558
 msgid "“owner” stands for your own profile. Choose another name."
 msgstr "“owner” stands for your own profile. Choose another name."
 
@@ -48,7 +48,7 @@ msgid "{0, plural, one {# file to backfill} other {# files to backfill}}"
 msgstr "{0, plural, one {# file to backfill} other {# files to backfill}}"
 
 #. placeholder {0}: subjects.length
-#: src/lib/profiles/ProfileManager.svelte:655
+#: src/lib/profiles/ProfileManager.svelte:656
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
@@ -93,16 +93,16 @@ msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairin
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
 #. placeholder {0}: app.formatCount(hiddenCount)
-#: src/lib/profiles/ProfileManager.svelte:663
+#: src/lib/profiles/ProfileManager.svelte:664
 msgid "{0} hidden"
 msgstr "{0} hidden"
 
 #. placeholder {0}: app.formatCount(visibleCount)
-#: src/lib/profiles/ProfileManager.svelte:659
+#: src/lib/profiles/ProfileManager.svelte:660
 msgid "{0} visible"
 msgstr "{0} visible"
 
-#: src/lib/profiles/ProfileManager.svelte:666
+#: src/lib/profiles/ProfileManager.svelte:667
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 
@@ -143,7 +143,7 @@ msgstr "Added {0}"
 msgid "AI agents"
 msgstr "AI agents"
 
-#: src/lib/profiles/ProfileManager.svelte:638
+#: src/lib/profiles/ProfileManager.svelte:639
 msgid "Album, playlist, or track"
 msgstr "Album, playlist, or track"
 
@@ -152,11 +152,11 @@ msgstr "Album, playlist, or track"
 msgid "Albums"
 msgstr "Albums"
 
-#: src/lib/profiles/ProfileManager.svelte:839
+#: src/lib/profiles/ProfileManager.svelte:840
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 
-#: src/lib/profiles/ProfileManager.svelte:644
+#: src/lib/profiles/ProfileManager.svelte:645
 msgid "All items"
 msgstr "All items"
 
@@ -164,7 +164,7 @@ msgstr "All items"
 msgid "Amber"
 msgstr "Amber"
 
-#: src/lib/profiles/ProfileManager.svelte:561
+#: src/lib/profiles/ProfileManager.svelte:562
 msgid "Another profile has this name. Choose another name."
 msgstr "Another profile has this name. Choose another name."
 
@@ -268,7 +268,7 @@ msgstr "Choose which albums, playlists, and tracks each profile can see."
 msgid "Clear"
 msgstr "Clear"
 
-#: src/lib/profiles/ProfileManager.svelte:832
+#: src/lib/profiles/ProfileManager.svelte:833
 msgid "Clear filters"
 msgstr "Clear filters"
 
@@ -332,7 +332,7 @@ msgstr "Could not save this setting"
 msgid "Create link"
 msgstr "Create link"
 
-#: src/lib/profiles/ProfileManager.svelte:599
+#: src/lib/profiles/ProfileManager.svelte:600
 msgid "Create profile"
 msgstr "Create profile"
 
@@ -349,7 +349,7 @@ msgstr "Custom accent color"
 msgid "Dark"
 msgstr "Dark"
 
-#: src/lib/profiles/ProfileManager.svelte:566
+#: src/lib/profiles/ProfileManager.svelte:567
 msgid "Default visibility"
 msgstr "Default visibility"
 
@@ -371,7 +371,7 @@ msgstr "Delete {0}"
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
-#: src/lib/profiles/ProfileManager.svelte:590
+#: src/lib/profiles/ProfileManager.svelte:591
 msgid "Delete profile"
 msgstr "Delete profile"
 
@@ -425,7 +425,7 @@ msgstr "Expires {0}"
 msgid "Failed"
 msgstr "Failed"
 
-#: src/lib/profiles/ProfileManager.svelte:633
+#: src/lib/profiles/ProfileManager.svelte:634
 msgid "Find music"
 msgstr "Find music"
 
@@ -447,7 +447,7 @@ msgid "Group albums and tracks by your own labels. Tracks inherit the tags of th
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
 #: src/lib/profiles/ProfileManager.svelte:447
-#: src/lib/profiles/ProfileManager.svelte:646
+#: src/lib/profiles/ProfileManager.svelte:647
 msgid "Hidden"
 msgstr "Hidden"
 
@@ -478,11 +478,11 @@ msgstr "Invalid management API response"
 msgid "Invitations"
 msgstr "Invitations"
 
-#: src/lib/profiles/ProfileManager.svelte:610
+#: src/lib/profiles/ProfileManager.svelte:611
 msgid "Item type"
 msgstr "Item type"
 
-#: src/lib/profiles/ProfileManager.svelte:605
+#: src/lib/profiles/ProfileManager.svelte:606
 msgid "Item visibility"
 msgstr "Item visibility"
 
@@ -607,7 +607,7 @@ msgstr "Multi-device passkey"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 
-#: src/lib/profiles/ProfileManager.svelte:526
+#: src/lib/profiles/ProfileManager.svelte:527
 msgid "New profile"
 msgstr "New profile"
 
@@ -632,11 +632,11 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/profiles/ProfileManager.svelte:829
+#: src/lib/profiles/ProfileManager.svelte:830
 msgid "No items match these filters"
 msgstr "No items match these filters"
 
-#: src/lib/profiles/ProfileManager.svelte:677
+#: src/lib/profiles/ProfileManager.svelte:678
 msgid "No items to manage"
 msgstr "No items to manage"
 
@@ -687,7 +687,7 @@ msgstr "Open in browser"
 msgid "Originals"
 msgstr "Originals"
 
-#: src/lib/profiles/ProfileManager.svelte:647
+#: src/lib/profiles/ProfileManager.svelte:648
 msgid "Overrides only"
 msgstr "Overrides only"
 
@@ -769,7 +769,7 @@ msgstr "Profile created"
 msgid "Profile deleted"
 msgstr "Profile deleted"
 
-#: src/lib/profiles/ProfileManager.svelte:548
+#: src/lib/profiles/ProfileManager.svelte:549
 msgid "Profile name"
 msgstr "Profile name"
 
@@ -876,7 +876,7 @@ msgstr "Save"
 msgid "Save account information"
 msgstr "Save account information"
 
-#: src/lib/profiles/ProfileManager.svelte:580
+#: src/lib/profiles/ProfileManager.svelte:581
 msgid "Save visibility"
 msgstr "Save visibility"
 
@@ -917,11 +917,11 @@ msgstr "Settings"
 msgid "Show"
 msgstr "Show"
 
-#: src/lib/profiles/ProfileManager.svelte:569
+#: src/lib/profiles/ProfileManager.svelte:570
 msgid "Show selected music only"
 msgstr "Show selected music only"
 
-#: src/lib/profiles/ProfileManager.svelte:568
+#: src/lib/profiles/ProfileManager.svelte:569
 msgid "Show the whole library"
 msgstr "Show the whole library"
 
@@ -1010,7 +1010,7 @@ msgstr "Switch profile"
 msgid "System"
 msgstr "System"
 
-#: src/lib/profiles/ProfileManager.svelte:842
+#: src/lib/profiles/ProfileManager.svelte:843
 msgid "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 msgstr "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 
@@ -1133,12 +1133,12 @@ msgstr "Violet"
 msgid "Visibility for {0}"
 msgstr "Visibility for {0}"
 
-#: src/lib/profiles/ProfileManager.svelte:642
+#: src/lib/profiles/ProfileManager.svelte:643
 msgid "Visibility status"
 msgstr "Visibility status"
 
 #: src/lib/profiles/ProfileManager.svelte:447
-#: src/lib/profiles/ProfileManager.svelte:645
+#: src/lib/profiles/ProfileManager.svelte:646
 msgid "Visible"
 msgstr "Visible"
 
@@ -1216,6 +1216,6 @@ msgstr "Your library is always kept on this device. Save music offline from its 
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "Your other devices list this one by this name, and can play on it or control it while it plays."
 
-#: src/lib/profiles/ProfileManager.svelte:532
+#: src/lib/profiles/ProfileManager.svelte:533
 msgid "Your own profile always shows the whole library. Create a profile to show part of it."
 msgstr "Your own profile always shows the whole library. Create a profile to show part of it."
