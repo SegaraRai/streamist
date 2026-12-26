@@ -145,7 +145,7 @@ msgstr "別名を追加…"
 msgid "Add contributor"
 msgstr "参加者を追加"
 
-#: src/lib/library/ImageManager.svelte:358
+#: src/lib/library/ImageManager.svelte:357
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -240,7 +240,7 @@ msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
 #: src/lib/library/ImageManager.svelte:71
-#: src/lib/library/ImageManager.svelte:447
+#: src/lib/library/ImageManager.svelte:445
 msgid "Artwork"
 msgstr "アートワーク"
 
@@ -417,7 +417,7 @@ msgstr "CUEシート"
 
 #: src/lib/library/CollectionActions.svelte:488
 #: src/lib/library/ImageManager.svelte:301
-#: src/lib/library/ImageManager.svelte:495
+#: src/lib/library/ImageManager.svelte:493
 #: src/lib/library/PlaylistActions.svelte:159
 #: src/lib/library/PlaylistActions.svelte:211
 msgid "Delete"
@@ -449,7 +449,7 @@ msgstr "完全に削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/ImageManager.svelte:493
+#: src/lib/library/ImageManager.svelte:491
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
@@ -666,7 +666,7 @@ msgstr "ジャンル"
 msgid "Getting everything ready…"
 msgstr "準備しています…"
 
-#: src/lib/library/ImageManager.svelte:329
+#: src/lib/library/ImageManager.svelte:328
 msgid "Grid"
 msgstr "グリッド"
 
@@ -675,7 +675,7 @@ msgid "Guess from the text"
 msgstr "文字から推定"
 
 #: src/lib/library/ImageManager.svelte:73
-#: src/lib/library/ImageManager.svelte:449
+#: src/lib/library/ImageManager.svelte:447
 msgid "Header background"
 msgstr "ヘッダー背景"
 
@@ -743,7 +743,7 @@ msgstr "言語"
 msgid "Largest"
 msgstr "サイズが大きい順"
 
-#: src/lib/library/ImageManager.svelte:340
+#: src/lib/library/ImageManager.svelte:339
 msgid "List"
 msgstr "リスト"
 
@@ -851,7 +851,7 @@ msgstr "次の画像 (])"
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
-#: src/lib/library/ImageManager.svelte:482
+#: src/lib/library/ImageManager.svelte:480
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -859,7 +859,7 @@ msgstr "画像はまだありません"
 msgid "No playlists yet."
 msgstr "プレイリストはまだありません。"
 
-#: src/lib/library/ImageManager.svelte:446
+#: src/lib/library/ImageManager.svelte:444
 msgid "No role"
 msgstr "役割なし"
 
@@ -1107,7 +1107,7 @@ msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
 #: src/lib/library/CreditEditor.svelte:174
-#: src/lib/library/ImageManager.svelte:440
+#: src/lib/library/ImageManager.svelte:438
 msgid "Role"
 msgstr "役割"
 
@@ -1285,7 +1285,7 @@ msgstr "コレクションを彩る歌声と制作者。"
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
-#: src/lib/library/ImageManager.svelte:494
+#: src/lib/library/ImageManager.svelte:492
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
@@ -1369,7 +1369,7 @@ msgid "Use as header background"
 msgstr "ヘッダー背景にする"
 
 #: src/lib/library/ImageManager.svelte:228
-#: src/lib/library/ImageManager.svelte:324
+#: src/lib/library/ImageManager.svelte:323
 msgid "View"
 msgstr "表示"
 

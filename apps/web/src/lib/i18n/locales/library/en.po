@@ -145,7 +145,7 @@ msgstr "Add an alias…"
 msgid "Add contributor"
 msgstr "Add contributor"
 
-#: src/lib/library/ImageManager.svelte:358
+#: src/lib/library/ImageManager.svelte:357
 msgid "Add image"
 msgstr "Add image"
 
@@ -240,7 +240,7 @@ msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
 #: src/lib/library/ImageManager.svelte:71
-#: src/lib/library/ImageManager.svelte:447
+#: src/lib/library/ImageManager.svelte:445
 msgid "Artwork"
 msgstr "Artwork"
 
@@ -417,7 +417,7 @@ msgstr "CUE sheet"
 
 #: src/lib/library/CollectionActions.svelte:488
 #: src/lib/library/ImageManager.svelte:301
-#: src/lib/library/ImageManager.svelte:495
+#: src/lib/library/ImageManager.svelte:493
 #: src/lib/library/PlaylistActions.svelte:159
 #: src/lib/library/PlaylistActions.svelte:211
 msgid "Delete"
@@ -449,7 +449,7 @@ msgstr "Delete for good?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:493
+#: src/lib/library/ImageManager.svelte:491
 msgid "Delete image?"
 msgstr "Delete image?"
 
@@ -666,7 +666,7 @@ msgstr "Genre"
 msgid "Getting everything ready…"
 msgstr "Getting everything ready…"
 
-#: src/lib/library/ImageManager.svelte:329
+#: src/lib/library/ImageManager.svelte:328
 msgid "Grid"
 msgstr "Grid"
 
@@ -675,7 +675,7 @@ msgid "Guess from the text"
 msgstr "Guess from the text"
 
 #: src/lib/library/ImageManager.svelte:73
-#: src/lib/library/ImageManager.svelte:449
+#: src/lib/library/ImageManager.svelte:447
 msgid "Header background"
 msgstr "Header background"
 
@@ -743,7 +743,7 @@ msgstr "Language"
 msgid "Largest"
 msgstr "Largest"
 
-#: src/lib/library/ImageManager.svelte:340
+#: src/lib/library/ImageManager.svelte:339
 msgid "List"
 msgstr "List"
 
@@ -851,7 +851,7 @@ msgstr "Next image (])"
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
-#: src/lib/library/ImageManager.svelte:482
+#: src/lib/library/ImageManager.svelte:480
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -859,7 +859,7 @@ msgstr "No images yet"
 msgid "No playlists yet."
 msgstr "No playlists yet."
 
-#: src/lib/library/ImageManager.svelte:446
+#: src/lib/library/ImageManager.svelte:444
 msgid "No role"
 msgstr "No role"
 
@@ -1107,7 +1107,7 @@ msgid "Return to playlists"
 msgstr "Return to playlists"
 
 #: src/lib/library/CreditEditor.svelte:174
-#: src/lib/library/ImageManager.svelte:440
+#: src/lib/library/ImageManager.svelte:438
 msgid "Role"
 msgstr "Role"
 
@@ -1285,7 +1285,7 @@ msgstr "The voices and makers behind your collection."
 msgid "This file is not available"
 msgstr "This file is not available"
 
-#: src/lib/library/ImageManager.svelte:494
+#: src/lib/library/ImageManager.svelte:492
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 
@@ -1369,7 +1369,7 @@ msgid "Use as header background"
 msgstr "Use as header background"
 
 #: src/lib/library/ImageManager.svelte:228
-#: src/lib/library/ImageManager.svelte:324
+#: src/lib/library/ImageManager.svelte:323
 msgid "View"
 msgstr "View"
 

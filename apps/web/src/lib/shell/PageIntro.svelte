@@ -22,6 +22,7 @@
       eyebrow?: string;
       description?: string;
       artwork?: PageHeaderArtwork;
+      /** In the order of a wide screen, with the main action last. */
       actions?: Snippet;
     } = $props();
 </script>
@@ -46,7 +47,13 @@
     {/if}
   </div>
   {#if actions}
-    <div {...style("flex flex-none flex-wrap gap-2.5 max-split:justify-self-start")}>
+    <!-- The main action comes last and stays at the edge the row is aligned to: the right one beside
+         the title, the left one below it on a phone. -->
+    <div
+      {...style(
+        "flex flex-none flex-wrap items-center gap-2.5 max-split:flex-row-reverse max-split:justify-end max-split:justify-self-start",
+      )}
+    >
       {@render actions()}
     </div>
   {/if}

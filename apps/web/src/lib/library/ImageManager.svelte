@@ -317,47 +317,45 @@
         : undefined}
     >
       {#snippet actions()}
-        <div {...style("flex items-center gap-2")}>
-          <div
-            {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
-            role="group"
-            aria-label={$t`View`}
-          >
-            <button
-              {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
-              type="button"
-              aria-label={$t`Grid`}
-              aria-pressed={view === "grid"}
-              onclick={() => {
-                setView("grid");
-              }}
-            >
-              <span {...style("icon-lucide--layout-grid")}></span>
-            </button>
-            <button
-              {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
-              type="button"
-              aria-label={$t`List`}
-              aria-pressed={view === "list"}
-              onclick={() => {
-                setView("list");
-              }}
-            >
-              <span {...style("icon-lucide--list")}></span>
-            </button>
-          </div>
+        <div
+          {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
+          role="group"
+          aria-label={$t`View`}
+        >
           <button
-            {...style("button-primary")}
+            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
             type="button"
-            disabled={!app.mediaTransformAvailable || full || uploading}
+            aria-label={$t`Grid`}
+            aria-pressed={view === "grid"}
             onclick={() => {
-              uploadInput?.click();
+              setView("grid");
             }}
           >
-            <span {...style("icon-lucide--upload")}></span>
-            {$t`Add image`}
+            <span {...style("icon-lucide--layout-grid")}></span>
+          </button>
+          <button
+            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+            type="button"
+            aria-label={$t`List`}
+            aria-pressed={view === "list"}
+            onclick={() => {
+              setView("list");
+            }}
+          >
+            <span {...style("icon-lucide--list")}></span>
           </button>
         </div>
+        <button
+          {...style("button-primary")}
+          type="button"
+          disabled={!app.mediaTransformAvailable || full || uploading}
+          onclick={() => {
+            uploadInput?.click();
+          }}
+        >
+          <span {...style("icon-lucide--upload")}></span>
+          {$t`Add image`}
+        </button>
       {/snippet}
     </PageIntro>
 
