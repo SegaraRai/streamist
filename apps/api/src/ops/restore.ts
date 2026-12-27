@@ -92,8 +92,8 @@ restore.get("/users/:username", async (context) => {
   const user = await findUserByUsername.run(context.env.ACCOUNTS, {
     username: context.req.param("username"),
   });
-  const name = user?.id ? await libraryName(context.env.ACCOUNTS, user.id) : null;
-  if (!user?.id || !name) {
+  const name = user ? await libraryName(context.env.ACCOUNTS, user.id) : null;
+  if (!user || !name) {
     return jsonError("Unknown account", 404);
   }
   const backups: { key: string; byteSize: number; createdAt: string }[] = [];

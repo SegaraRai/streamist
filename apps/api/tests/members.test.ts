@@ -23,8 +23,9 @@ it("lists members, owner first, with when they were last active", async () => {
    VALUES ('m','member','Member','m',2,2,0), ('o','owner','Owner','o',1,1,1), ('n','new','New','n',3,3,0);
  INSERT INTO sessions(id,user_id,token_hash,created_at,last_seen_at,expires_at)
    VALUES ('s1','o','h1',1,40,100), ('s2','m','h2',1,10,100);
- INSERT INTO oauth_refresh_tokens(token_hash,family_id,generation,user_id,client_id,scope,expires_at,created_at)
-   VALUES ('r','f',0,'m','streamist-cli','library:read',100,30);
+ INSERT INTO oauth_grants(id,user_id,client_id,scope,created_at)
+   VALUES ('g','m','streamist-cli','library:read',5);
+ INSERT INTO oauth_refresh_tokens(token_hash,grant_id,expires_at,created_at) VALUES ('r','g',100,30);
  `);
     expect(
       (await listMembers.run(d1)).map((row) => [row.id, row.is_owner, row.last_active_at]),
@@ -75,19 +76,26 @@ it("makes, replaces, lists and revokes registration links", async () => {
     expect(await countOtherInvitations.run(d1, { now: 40, username: "guest" })).toEqual({
       count: 1,
     });
+    // Whoever registers through the earlier link has to start again with the new one.
+    db.exec(`INSERT INTO auth_challenges(id,challenge,invitation_id,username,display_name,expires_at)
+      VALUES ('c','v','i1','guest','Guest',100)`);
     expect(await create("h4", "guest", "i4", 40)).toBe(1);
+    expect(db.prepare("SELECT id FROM auth_challenges").all()).toEqual([]);
     expect(await findInvitation.run(d1, { tokenHash: "h1", now: 50 })).toBeNull();
     expect(await findInvitation.run(d1, { tokenHash: "h4", now: 50 })).toEqual({
+      id: "i4",
       username: "guest",
       owner: 0,
     });
 
     // The setup link is never listed or revoked here.
     db.exec("DELETE FROM users");
-    await insertSetupInvitation.run(d1, { tokenHash: "setup", expiresAt: week * 2 });
-    expect(
-      db.prepare("SELECT id IS NOT NULL AS has_id FROM account_invitations WHERE owner = 1").get(),
-    ).toEqual({ has_id: 1 });
+    await insertSetupInvitation.run(d1, {
+      id: "setup",
+      tokenHash: "setup",
+      createdAt: 1,
+      expiresAt: week * 2,
+    });
 
     expect(
       (await listInvitations.run(d1, { now: 50 })).map((row) => [row.id, row.username]),
@@ -96,8 +104,7 @@ it("makes, replaces, lists and revokes registration links", async () => {
       ["i2", null],
     ]);
     expect(await listInvitations.run(d1, { now: week + 25 })).toHaveLength(1);
-    const setupId = db.prepare("SELECT id FROM account_invitations WHERE owner = 1").get()?.id;
-    expect(await revokeInvitation.run(d1, { id: setupId as string })).toBeNull();
+    expect(await revokeInvitation.run(d1, { id: "setup" })).toBeNull();
     expect(await revokeInvitation.run(d1, { id: "i2" })).toEqual({ id: "i2" });
     expect(await listInvitations.run(d1, { now: 50 })).toHaveLength(1);
   } finally {

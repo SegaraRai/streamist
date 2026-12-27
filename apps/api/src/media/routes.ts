@@ -130,14 +130,12 @@ export async function archiveLink(
   { files, filename, missing }: ArchivePlan,
 ): Promise<Response> {
   const token = randomToken();
-  const now = Date.now();
-  const expiresAt = now + ARCHIVE_LINK_SECONDS * 1000;
+  const expiresAt = Date.now() + ARCHIVE_LINK_SECONDS * 1000;
   await insertArchiveLink.run(context.env.ACCOUNTS, {
     tokenHash: await sha256(token),
     userId: caller.userId,
     profileId: caller.profileId,
     request: JSON.stringify(request),
-    createdAt: now,
     expiresAt,
   });
   return context.json({

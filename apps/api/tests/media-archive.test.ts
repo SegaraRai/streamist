@@ -198,10 +198,15 @@ it("streams the archive a link was made for, and only until it expires", async (
     .run(userId);
   accountsDb
     .prepare(
-      `INSERT INTO oauth_access_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
-       VALUES (?, 'family', ?, 'streamist-cli', 'library:read', ?, ?)`,
+      `INSERT INTO oauth_grants (id, user_id, client_id, scope, created_at)
+       VALUES ('grant', ?, 'streamist-cli', 'library:read', 0)`,
     )
-    .run(tokenHash, userId, now + 60_000, now);
+    .run(userId);
+  accountsDb
+    .prepare(
+      "INSERT INTO oauth_access_tokens (token_hash, grant_id, expires_at) VALUES (?, 'grant', ?)",
+    )
+    .run(tokenHash, now + 60_000);
   try {
     const env = {
       APP_ORIGIN: "https://streamist.example",

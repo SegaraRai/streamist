@@ -107,10 +107,15 @@ async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
     .run(account.userId);
   accounts
     .prepare(
-      `INSERT INTO oauth_access_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
-       VALUES (?, 'family', ?, 'streamist-cli', 'library:read library:write uploads', ?, ?)`,
+      `INSERT INTO oauth_grants (id, user_id, client_id, scope, created_at)
+       VALUES ('grant', ?, 'streamist-cli', 'library:read library:write uploads', 0)`,
     )
-    .run(await sha256(bearer), account.userId, now + 60_000, now);
+    .run(account.userId);
+  accounts
+    .prepare(
+      "INSERT INTO oauth_access_tokens (token_hash, grant_id, expires_at) VALUES (?, 'grant', ?)",
+    )
+    .run(await sha256(bearer), now + 60_000);
   const env = {
     APP_ORIGIN: "https://streamist.example",
     R2_ACCOUNT_ID: "account",
@@ -314,20 +319,19 @@ it("completes an upload whose attachment the library has, instead of deleting it
   const abandoned = await stage("other.log", new Uint8Array([2]));
   // As if the answer of the library had been lost.
   accounts.exec(
-    "UPDATE uploads SET status = 'pending', completed_at = NULL, committed_at = NULL, last_activity_at = 1",
+    "UPDATE uploads SET completed_at = NULL, last_activity_at = 1; UPDATE upload_sources SET committed_at = NULL",
   );
   expect(await cleanupStaleUploads(env)).toMatchObject({ aborted: 1, failed: 0 });
   expect([staged.key, abandoned.key].map((key) => objects.has(key))).toEqual([true, false]);
   expect(
     accounts
       .prepare(
-        "SELECT status, committed_at IS NOT NULL AS kept FROM uploads ORDER BY filename DESC",
+        `SELECT filename, completed_at IS NOT NULL AS completed, committed_at IS NOT NULL AS committed
+         FROM uploads JOIN upload_sources ON upload_sources.id = source_id`,
       )
       .all(),
-  ).toEqual([
-    { status: "completed", kept: 1 },
-    { status: "aborted", kept: 0 },
-  ]);
+  ).toEqual([{ filename: "rip.log", completed: 1, committed: 1 }]);
+  expect(accounts.prepare("SELECT COUNT(*) AS n FROM upload_sources").get()).toEqual({ n: 1 });
 });
 
 it("refuses music and images as attachments, and albums that are not there", async () => {

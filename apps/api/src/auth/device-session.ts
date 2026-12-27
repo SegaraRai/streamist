@@ -147,7 +147,7 @@ deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (contex
     tokenHash,
     usedChallenge: session.device_challenge,
   });
-  if (!bound?.id) {
+  if (!bound) {
     return jsonError("The session changed while binding", 409);
   }
   return boundResponse(context, bound.id, next.token, next.challenge);

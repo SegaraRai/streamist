@@ -53,7 +53,7 @@ import renameGrant from "../accounts-db/ops/rename-grant.sql";
 import renamePasskey from "../accounts-db/ops/rename-passkey.sql";
 import updateUserAccount from "../accounts-db/ops/update-user-account.sql";
 import { instance } from "../auth/members.ts";
-import { changeGrantScope, grantClient, optionalScopes, revokeFamily } from "../auth/oauth.ts";
+import { changeGrantScope, endGrant, grantClient, optionalScopes } from "../auth/oauth.ts";
 import {
   authenticate,
   currentSessionHash,
@@ -483,15 +483,15 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
       : [];
     return [
       GrantSummarySchema.parse({
-        id: row.family_id,
+        id: row.id,
         client,
         name: row.name,
-        scopes: grantScopes(row.scope ?? ""),
+        scopes: grantScopes(row.scope),
         ...(optional.length ? { optionalScopes: optional } : {}),
         createdAt: new Date(row.created_at).toISOString(),
-        lastUsedAt: new Date(row.last_used_at ?? row.created_at).toISOString(),
-        expiresAt: new Date(row.expires_at ?? 0).toISOString(),
-        current: credential === `grant:${row.family_id}`,
+        lastUsedAt: new Date(row.last_used_at).toISOString(),
+        expiresAt: new Date(row.expires_at).toISOString(),
+        current: credential === `grant:${row.id}`,
       }),
     ];
   });
@@ -512,7 +512,7 @@ management.patch(
   })(async (context, { param, json }) => {
     const renamed = await renameGrant.run(context.env.ACCOUNTS, {
       name: json.name,
-      familyId: param.grantId,
+      grantId: param.grantId,
       userId: context.var.principal.user.id,
     });
     if (!renamed) {
@@ -536,7 +536,7 @@ management.put(
   })(async (context, { param, json }) => {
     const { user } = context.var.principal;
     const grant = await findGrant.run(context.env.ACCOUNTS, {
-      familyId: param.grantId,
+      grantId: param.grantId,
       userId: user.id,
     });
     if (!grant) {
@@ -548,7 +548,7 @@ management.put(
     const scope = await changeGrantScope(
       context.env,
       {
-        familyId: grant.family_id,
+        grantId: grant.id,
         clientId: grant.client_id,
         userId: user.id,
         owner: user.owner,
@@ -574,13 +574,13 @@ management.delete(
     const { user, credential } = context.var.principal;
     const { grantId } = param;
     const grant = await findGrant.run(context.env.ACCOUNTS, {
-      familyId: grantId,
+      grantId,
       userId: user.id,
     });
     if (!grant) {
       return context.json({ error: "grant not found" }, 404);
     }
-    await revokeFamily(context.env, grant.family_id);
+    await endGrant(context.env, grant.id);
     return context.json({
       ok: true,
       data: GrantRevokeResultSchema.parse({

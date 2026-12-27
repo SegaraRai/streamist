@@ -4,8 +4,8 @@
 
 - **API Worker** (`apps/api`): authentication, upload signing, routing, public API validation,
   and the MCP endpoint. The HTTP API and `/mcp` share one authorization and library layer.
-- **D1**: the small account directory, credentials, OAuth grants, and user-to-Durable-Object
-  routing.
+- **D1**: the small account directory, credentials, OAuth grants, user-to-Durable-Object routing,
+  and uploads until a week after their import is committed, when only the library knows the files.
 - **Library Durable Object**: one SQLite-backed object per account holding library metadata,
   sessions, monotonic sync events, mutations, jobs, artifacts, and tombstones.
 - **Playback Durable Object**: one per account and profile, the hub the profile's devices connect

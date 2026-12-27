@@ -339,7 +339,6 @@ export async function resolveClientMetadata(
       clientId,
       clientName: metadata.clientName,
       redirectUris: JSON.stringify(metadata.redirectUris),
-      fetchedAt: now,
       expiresAt: now + (fetched.maxAgeSeconds ?? DEFAULT_CACHE_SECONDS) * 1_000,
     });
     return {

@@ -1,16 +1,18 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { LIMITS } from "@streamist/core/limits";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DPOP_ALGORITHMS } from "../src/auth/dpop.ts";
 import { jwkThumbprint, publicKey, type KeyAlgorithm } from "../src/auth/key-proof.ts";
 import {
   changeGrantScope,
+  endGrant,
   oauth,
   oauthAuthorizationServerMetadata,
   optionalScopes,
-  revokeFamily,
 } from "../src/auth/oauth.ts";
+import { tokenPrincipal } from "../src/auth/principal.ts";
 import type { Env } from "../src/env.ts";
 import { base64Url, sha256 } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
@@ -124,10 +126,10 @@ async function authorizationCode(db: DatabaseSync, code = "code", client = clien
      VALUES ('u1', 'alice', 'Alice', 'u1', ?, ?, 1)`,
   ).run(now, now);
   db.prepare(
-    `INSERT INTO oauth_authorization_codes
-       (token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
-        expires_at, created_at)
-     VALUES (?, ?, 'u1', ?, ?, ?, 'library:read offline_access', ?, ?)`,
+    `INSERT INTO oauth_authorizations
+       (code_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope, state,
+        expires_at)
+     VALUES (?, ?, 'u1', ?, ?, ?, 'library:read offline_access', 'opaque', ?)`,
   ).run(
     await sha256(code),
     `request-${code}`,
@@ -135,7 +137,6 @@ async function authorizationCode(db: DatabaseSync, code = "code", client = clien
     redirectUri,
     await sha256(verifier),
     now + 60_000,
-    now,
   );
   return code;
 }
@@ -202,8 +203,8 @@ describe("renewing a grant", () => {
   const live = (db: DatabaseSync) =>
     db
       .prepare(
-        `SELECT token_hash FROM oauth_refresh_tokens WHERE revoked_at IS NULL
-         UNION ALL SELECT token_hash FROM oauth_access_tokens WHERE revoked_at IS NULL`,
+        `SELECT token_hash FROM oauth_refresh_tokens
+         UNION ALL SELECT token_hash FROM oauth_access_tokens`,
       )
       .all();
 
@@ -211,9 +212,9 @@ describe("renewing a grant", () => {
     const { db, env } = accounts();
     try {
       const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
-      const family = db.prepare("SELECT family_id AS id FROM oauth_grants").get()!.id as string;
+      const grantId = db.prepare("SELECT id FROM oauth_grants").get()!.id as string;
       const response = await renew(
-        interrupted(env, () => revokeFamily(env, family)),
+        interrupted(env, () => endGrant(env, grantId)),
         first,
       );
       expect(response.status).toBe(400);
@@ -271,31 +272,28 @@ describe("renewing a grant", () => {
 });
 
 describe("changing what a grant may do", () => {
-  const scopes = (db: DatabaseSync) =>
-    db
-      .prepare(
-        `SELECT scope FROM oauth_refresh_tokens
-         WHERE revoked_at IS NULL AND replaced_by_hash IS NULL
-         UNION ALL SELECT scope FROM oauth_access_tokens ORDER BY scope`,
-      )
-      .all()
-      .map(({ scope }) => scope);
+  /** What an access token may do, as the API sees it. */
+  const scopesOf = async (env: Env, response: Response) => {
+    const { access_token: accessToken } = await response.clone().json<{ access_token: string }>();
+    const request = new Request(origin, { headers: { authorization: `Bearer ${accessToken}` } });
+    return [...((await tokenPrincipal(request, env))?.scopes ?? [])].toSorted();
+  };
   const cli = { client_id: "streamist-cli" };
 
   it("applies to the tokens in use and to those renewed from them", async () => {
     const { db, env } = accounts();
     try {
-      const first = await refreshTokenOf(
-        await token(env, {
-          ...cli,
-          grant_type: "authorization_code",
-          code: await authorizationCode(db, "code", cli.client_id),
-          code_verifier: verifier,
-          redirect_uri: redirectUri,
-        }),
-      );
-      const familyId = db.prepare("SELECT family_id AS id FROM oauth_grants").get()!.id as string;
-      const grant = { familyId, clientId: cli.client_id, userId: "u1", owner: false };
+      const signedIn = await token(env, {
+        ...cli,
+        grant_type: "authorization_code",
+        code: await authorizationCode(db, "code", cli.client_id),
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+      });
+      const first = await refreshTokenOf(signedIn.clone());
+      expect(await scopesOf(env, signedIn)).toEqual(["library:read"]);
+      const grantId = db.prepare("SELECT id FROM oauth_grants").get()!.id as string;
+      const grant = { grantId, clientId: cli.client_id, userId: "u1", owner: false };
 
       // Beyond what the client asked for, with what a scope implies, within what the account holds.
       const widened = "history:read library:read library:write offline_access";
@@ -307,22 +305,27 @@ describe("changing what a grant may do", () => {
           "passkeys:write",
         ]),
       ).toBe(widened);
-      expect(scopes(db)).toEqual([widened, widened]);
+      const held = ["history:read", "library:read", "library:write"];
+      expect(await scopesOf(env, signedIn)).toEqual(held);
       const renewed = await token(env, {
         ...cli,
         grant_type: "refresh_token",
         refresh_token: first,
       });
-      expect(await renewed.json()).toMatchObject({ scope: widened });
+      expect(await renewed.clone().json()).toMatchObject({ scope: widened });
+      expect(await scopesOf(env, renewed)).toEqual(held);
 
       // What the client requires stays, and the access tokens already issued lose the rest too.
       const least = "library:read offline_access";
       expect(await changeGrantScope(env, grant, [])).toBe(least);
-      expect(scopes(db)).toEqual([least, least, least]);
+      expect(await scopesOf(env, signedIn)).toEqual(["library:read"]);
+      expect(await scopesOf(env, renewed)).toEqual(["library:read"]);
 
       expect(await changeGrantScope(env, { ...grant, userId: "u2" }, ["playback"])).toBeNull();
-      expect(scopes(db)).toEqual([least, least, least]);
-      await revokeFamily(env, familyId);
+      expect(await scopesOf(env, signedIn)).toEqual(["library:read"]);
+      expect(await scopesOf(env, renewed)).toEqual(["library:read"]);
+      await endGrant(env, grantId);
+      expect(await scopesOf(env, renewed)).toEqual([]);
       expect(await changeGrantScope(env, grant, ["playback"])).toBeNull();
     } finally {
       db.close();
@@ -350,13 +353,41 @@ describe("changing what a grant may do", () => {
       const { scope } = await response.clone().json<{ scope: string }>();
       expect(scope.split(" ")).toContain("history:read");
       expect(scope).not.toContain("members:");
-      expect(scopes(db)).toContain(scope);
       const again = await renew(env, await refreshTokenOf(response));
       expect(await again.json()).toMatchObject({ scope });
     } finally {
       db.close();
     }
   });
+});
+
+it("signs out the least recently used app past the limit, and no other account's", async () => {
+  const { db, env } = accounts();
+  try {
+    await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+    db.exec(`
+ INSERT INTO users(id, username, display_name, durable_object_name, created_at, updated_at)
+   VALUES ('u2', 'bob', 'Bob', 'u2', 1, 1);
+ INSERT INTO oauth_grants(id, user_id, client_id, scope, created_at) VALUES ('bob', 'u2', 'c', 's', 1);
+ INSERT INTO oauth_refresh_tokens(token_hash, grant_id, created_at, expires_at) VALUES ('bob', 'bob', 1, 9);
+ `);
+    for (let used = 1; used <= LIMITS.signedInDevices; used += 1) {
+      const id = `g${String(used)}`;
+      db.prepare(
+        "INSERT INTO oauth_grants(id, user_id, client_id, scope, created_at) VALUES (?, 'u1', 'c', 's', 1)",
+      ).run(id);
+      db.prepare(
+        "INSERT INTO oauth_refresh_tokens(token_hash, grant_id, created_at, expires_at) VALUES (?, ?, ?, 9)",
+      ).run(id, id, used);
+    }
+    await refreshTokenOf(await exchange(env, await authorizationCode(db, "another")));
+    const left = db.prepare("SELECT id, user_id FROM oauth_grants").all();
+    expect(left).toHaveLength(LIMITS.signedInDevices + 1);
+    expect(left.map(({ id }) => id)).toEqual(expect.arrayContaining(["bob", "g3"]));
+    expect(left.map(({ id }) => id)).not.toContain("g2");
+  } finally {
+    db.close();
+  }
 });
 
 describe("DPoP-bound grants", () => {

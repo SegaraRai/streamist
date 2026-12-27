@@ -1,3 +1,3 @@
-SELECT challenge, username, display_name
+SELECT challenge
 FROM auth_challenges
-WHERE id = :id AND kind = 'registration' AND expires_at > :now;
+WHERE id = :id AND invitation_id IS NOT NULL AND expires_at > :now;

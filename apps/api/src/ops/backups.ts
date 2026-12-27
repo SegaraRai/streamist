@@ -254,7 +254,7 @@ async function backUpEverything(
   const users = await listBackupUsers.run(env.ACCOUNTS);
   const failures = outcome.failures;
   for (const user of users) {
-    const userId = user.id!;
+    const userId = user.id;
     try {
       const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
       const body = await response.arrayBuffer();

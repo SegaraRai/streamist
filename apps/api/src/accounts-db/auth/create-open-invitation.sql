@@ -1,4 +1,4 @@
 INSERT INTO account_invitations
-  (token_hash, username, owner, expires_at, id, created_at)
-VALUES (:tokenHash, NULL, 0, :expiresAt, :id, :createdAt)
+  (id, token_hash, username, owner, created_at, expires_at)
+VALUES (:id, :tokenHash, NULL, 0, :createdAt, :expiresAt)
 RETURNING id;

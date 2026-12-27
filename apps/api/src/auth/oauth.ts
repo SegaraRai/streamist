@@ -15,24 +15,21 @@ import { defineMiddleware } from "hono/handler";
 import { batch } from "reylo";
 import { z } from "zod";
 
-import consumeAuthorizationCode from "../accounts-db/auth/consume-authorization-code.sql";
-import consumeAuthorizationRequest from "../accounts-db/auth/consume-authorization-request.sql";
+import acceptAuthorization from "../accounts-db/auth/accept-authorization.sql";
+import deleteAuthorization from "../accounts-db/auth/delete-authorization.sql";
+import deleteGrant from "../accounts-db/auth/delete-grant.sql";
 import findAuthorizationCode from "../accounts-db/auth/find-authorization-code.sql";
 import findAuthorizationRequest from "../accounts-db/auth/find-authorization-request.sql";
-import findRefreshTokenFamily from "../accounts-db/auth/find-refresh-token-family.sql";
 import findRefreshToken from "../accounts-db/auth/find-refresh-token.sql";
 import insertAccessToken from "../accounts-db/auth/insert-access-token.sql";
-import insertAuthorizationCode from "../accounts-db/auth/insert-authorization-code.sql";
 import insertAuthorizationRequest from "../accounts-db/auth/insert-authorization-request.sql";
 import insertRefreshToken from "../accounts-db/auth/insert-refresh-token.sql";
 import insertRenewedRefreshToken from "../accounts-db/auth/insert-renewed-refresh-token.sql";
-import listOverflowGrantFamilies from "../accounts-db/auth/list-overflow-grant-families.sql";
 import recordGrant from "../accounts-db/auth/record-grant.sql";
-import revokeFamilyAccessTokens from "../accounts-db/auth/revoke-family-access-tokens.sql";
-import revokeFamilyRefreshTokens from "../accounts-db/auth/revoke-family-refresh-tokens.sql";
+import refuseAuthorizationRequest from "../accounts-db/auth/refuse-authorization.sql";
 import rotateRefreshToken from "../accounts-db/auth/rotate-refresh-token.sql";
-import updateAccessTokenScope from "../accounts-db/auth/update-access-token-scope.sql";
-import updateRefreshTokenScope from "../accounts-db/auth/update-refresh-token-scope.sql";
+import trimUserGrants from "../accounts-db/auth/trim-user-grants.sql";
+import updateGrantScope from "../accounts-db/auth/update-grant-scope.sql";
 import type { Env } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog, type OperationContext } from "../ops/observability.ts";
@@ -322,13 +319,13 @@ export function optionalScopes(
 }
 
 /**
- * Changes what a grant may do, at once: its live tokens are looked up on every request. The choice
+ * Changes what a grant may do, at once: it is looked up on every request. The choice
  * follows the rules of the consent screen, except that it is not limited to what the client asked
  * for. Returns the new scope, or null when the grant has ended.
  */
 export async function changeGrantScope(
   env: Env,
-  grant: { familyId: string; clientId: string; userId: string; owner: boolean },
+  grant: { grantId: string; clientId: string; userId: string; owner: boolean },
   chosen: readonly string[],
 ): Promise<string | null> {
   const client = grantClientScopes(grant.clientId, env.APP_ORIGIN);
@@ -336,12 +333,12 @@ export async function changeGrantScope(
   if (!scope) {
     return null;
   }
-  const change = { scope, familyId: grant.familyId, userId: grant.userId };
-  const [changed] = await batch(env.ACCOUNTS, [
-    updateRefreshTokenScope.bindParams(change),
-    updateAccessTokenScope.bindParams(change),
-  ]);
-  return changed.length ? scope : null;
+  const changed = await updateGrantScope.run(env.ACCOUNTS, {
+    scope,
+    grantId: grant.grantId,
+    userId: grant.userId,
+  });
+  return changed ? scope : null;
 }
 
 /**
@@ -414,7 +411,6 @@ async function newTokens(scope: string) {
       tokenHash: accessHash,
       refreshTokenHash: refreshHash,
       expiresAt: now + ACCESS_TOKEN_SECONDS * 1_000,
-      createdAt: now,
     },
     pair: {
       access_token: accessToken,
@@ -432,34 +428,35 @@ async function startGrant(
   code: {
     codeHash: string;
     userId: string;
-    clientId: string;
     scope: string;
     /** The DPoP key the grant's refresh tokens are bound to, if the client sent a proof. */
     dpopJkt: string | null;
   },
 ): Promise<TokenPair> {
   const { now, refresh, access, pair } = await newTokens(code.scope);
+  const grantId = crypto.randomUUID();
+  // Without the authorization, which a use of the code ends, there is no grant for the token.
   await batch(env.ACCOUNTS, [
-    consumeAuthorizationCode.bindParams({
-      now,
-      tokenHash: code.codeHash,
-    }),
     recordGrant.bindParams({
+      id: grantId,
       now,
       codeHash: code.codeHash,
       dpopJkt: code.dpopJkt,
     }),
+    deleteAuthorization.bindParams({
+      codeHash: code.codeHash,
+    }),
     insertRefreshToken.bindParams({
       ...refresh,
-      familyId: code.codeHash,
-      generation: 0,
-      userId: code.userId,
-      clientId: code.clientId,
-      scope: code.scope,
+      grantId,
     }),
     insertAccessToken.bindParams(access),
   ]);
-  await revokeOldestGrants(env, code.userId);
+  // An account keeps a bounded number of grants: the least recently used is signed out.
+  await trimUserGrants.run(env.ACCOUNTS, {
+    userId: code.userId,
+    limit: LIMITS.signedInDevices,
+  });
   return pair;
 }
 
@@ -471,10 +468,9 @@ async function renewGrant(
     scope: string;
   },
 ): Promise<TokenPair | null> {
-  const { now, refresh, access, pair } = await newTokens(previous.scope);
+  const { refresh, access, pair } = await newTokens(previous.scope);
   const [, renewed] = await batch(env.ACCOUNTS, [
     rotateRefreshToken.bindParams({
-      now,
       replacedByHash: refresh.tokenHash,
       tokenHash: previous.tokenHash,
     }),
@@ -487,31 +483,11 @@ async function renewGrant(
   return renewed ? pair : null;
 }
 
-/** Keeps an account's live grants within the ceiling by signing out the least recently used. */
-async function revokeOldestGrants(env: Env, userId: string): Promise<void> {
-  const results = await listOverflowGrantFamilies.run(env.ACCOUNTS, {
-    userId,
-    now: Date.now(),
-    offset: LIMITS.signedInDevices,
+/** Signs out a grant, whose tokens stop working at once. */
+export async function endGrant(env: Env, grantId: string): Promise<void> {
+  await deleteGrant.run(env.ACCOUNTS, {
+    grantId,
   });
-  for (const { family_id: familyId } of results) {
-    await revokeFamily(env, familyId);
-  }
-}
-
-/** Signs out a grant: revokes every token of its family. */
-export async function revokeFamily(env: Env, familyId: string): Promise<void> {
-  const now = Date.now();
-  await batch(env.ACCOUNTS, [
-    revokeFamilyRefreshTokens.bindParams({
-      now,
-      familyId,
-    }),
-    revokeFamilyAccessTokens.bindParams({
-      now,
-      familyId,
-    }),
-  ]);
 }
 
 type OAuthEnv = {
@@ -655,17 +631,15 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
   const deviceName = native ? GrantNameSchema.safeParse(query.device_name) : null;
   const requestToken = randomToken();
   const requestHash = await sha256(requestToken);
-  const now = Date.now();
   await insertAuthorizationRequest.run(context.env.ACCOUNTS, {
-    tokenHash: requestHash,
+    requestHash,
     userId: user.id,
     clientId: client.id,
     redirectUri,
     codeChallenge: query.code_challenge,
     scope: scopeForAccount(scope, user.owner),
     state: query.state,
-    expiresAt: now + AUTHORIZATION_REQUEST_MILLIS,
-    createdAt: now,
+    expiresAt: Date.now() + AUTHORIZATION_REQUEST_MILLIS,
     deviceName: deviceName?.data ?? null,
   });
   return Response.redirect(
@@ -679,9 +653,8 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
   if (!user) {
     return jsonError("Authentication required", 401);
   }
-  const tokenHash = await sha256(context.req.param("token"));
   const request = await findAuthorizationRequest.run(context.env.ACCOUNTS, {
-    tokenHash,
+    requestHash: await sha256(context.req.param("token")),
     userId: user.id,
     now: Date.now(),
   });
@@ -736,9 +709,9 @@ oauth.post(
     if (!user) {
       return jsonError("Authentication required", 401);
     }
-    const tokenHash = await sha256(param.token);
+    const requestHash = await sha256(param.token);
     const request = await findAuthorizationRequest.run(context.env.ACCOUNTS, {
-      tokenHash,
+      requestHash,
       userId: user.id,
       now: Date.now(),
     });
@@ -746,11 +719,10 @@ oauth.post(
       return jsonError("Authorization request expired", 404);
     }
     const body = json;
-    const now = Date.now();
     if (!body.accept) {
-      await consumeAuthorizationRequest.run(context.env.ACCOUNTS, {
-        now,
-        tokenHash,
+      await refuseAuthorizationRequest.run(context.env.ACCOUNTS, {
+        requestHash,
+        userId: user.id,
       });
       return context.json({
         ok: true,
@@ -772,31 +744,19 @@ oauth.post(
       return jsonError("Choose at least one permission", 400);
     }
     const code = randomToken();
-    const codeHash = await sha256(code);
-    try {
-      await batch(context.env.ACCOUNTS, [
-        consumeAuthorizationRequest.bindParams({
-          now,
-          tokenHash,
-        }),
-        insertAuthorizationCode.bindParams({
-          tokenHash: codeHash,
-          requestHash: tokenHash,
-          userId: user.id,
-          clientId: request.client_id,
-          redirectUri: request.redirect_uri,
-          codeChallenge: request.code_challenge,
-          scope,
-          expiresAt:
-            now +
-            (request.redirect_uri === codePage(context.env.APP_ORIGIN)
-              ? COPIED_CODE_MILLIS
-              : AUTHORIZATION_CODE_MILLIS),
-          createdAt: now,
-          name: body.name || null,
-        }),
-      ]);
-    } catch {
+    const accepted = await acceptAuthorization.run(context.env.ACCOUNTS, {
+      requestHash,
+      userId: user.id,
+      codeHash: await sha256(code),
+      scope,
+      name: body.name || null,
+      expiresAt:
+        Date.now() +
+        (request.redirect_uri === codePage(context.env.APP_ORIGIN)
+          ? COPIED_CODE_MILLIS
+          : AUTHORIZATION_CODE_MILLIS),
+    });
+    if (!accepted) {
       return jsonError("Authorization request was already completed", 409);
     }
     return context.json({
@@ -865,12 +825,11 @@ oauth.post("/token", limitOAuth, async (context) => {
     }
     const codeHash = await sha256(code);
     const row = await findAuthorizationCode.run(context.env.ACCOUNTS, {
-      tokenHash: codeHash,
+      codeHash,
+      now: Date.now(),
     });
     if (
       !row ||
-      row.consumed_at ||
-      row.expires_at <= Date.now() ||
       row.client_id !== clientId ||
       row.redirect_uri !== redirectUri ||
       (await sha256(verifier)) !== row.code_challenge
@@ -879,9 +838,8 @@ oauth.post("/token", limitOAuth, async (context) => {
     }
     try {
       const pair = await startGrant(context.env, {
-        codeHash: row.token_hash,
+        codeHash,
         userId: row.user_id,
-        clientId: row.client_id,
         scope: row.scope,
         dpopJkt,
       });
@@ -903,8 +861,8 @@ oauth.post("/token", limitOAuth, async (context) => {
     if (!row || row.client_id !== clientId || row.expires_at <= Date.now()) {
       return oauthError("invalid_grant", "Refresh token is invalid or expired");
     }
-    if (row.revoked_at || row.replaced_by_hash) {
-      await revokeFamily(context.env, row.family_id);
+    if (row.replaced_by_hash) {
+      await endGrant(context.env, row.grant_id);
       return oauthError("invalid_grant", "Refresh token reuse was detected");
     }
     // A bound token renews only with its key. Without it the token is left as it is, so whoever
@@ -916,14 +874,14 @@ oauth.post("/token", limitOAuth, async (context) => {
     try {
       const scope = native ? completedScope(native, row.scope, row.is_owner === 1) : row.scope;
       if (scope !== row.scope) {
-        await updateRefreshTokenScope.run(context.env.ACCOUNTS, {
+        await updateGrantScope.run(context.env.ACCOUNTS, {
           scope,
-          familyId: row.family_id,
+          grantId: row.grant_id,
           userId: row.user_id,
         });
       }
       pair = await renewGrant(context.env, {
-        tokenHash: row.token_hash,
+        tokenHash,
         scope,
       });
     } catch (error) {
@@ -933,7 +891,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("temporarily_unavailable", "The token could not be renewed now", 503);
     }
     if (!pair) {
-      await revokeFamily(context.env, row.family_id);
+      await endGrant(context.env, row.grant_id);
       return oauthError("invalid_grant", "Concurrent refresh token use was detected");
     }
     return context.json(pair, 200, {
@@ -964,12 +922,11 @@ oauth.post("/revoke", limitOAuth, async (context) => {
   ) {
     return oauthError("invalid_request", "Client and token are required");
   }
-  const tokenHash = await sha256(token);
-  const refresh = await findRefreshTokenFamily.run(context.env.ACCOUNTS, {
-    tokenHash,
+  const refresh = await findRefreshToken.run(context.env.ACCOUNTS, {
+    tokenHash: await sha256(token),
   });
   if (refresh?.client_id === clientId) {
-    await revokeFamily(context.env, refresh.family_id);
+    await endGrant(context.env, refresh.grant_id);
   }
   return context.body(null, 200, { "cache-control": "no-store" });
 });

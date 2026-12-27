@@ -3,10 +3,10 @@ import { batch } from "reylo";
 import forgetUnusedClientMetadata from "../accounts-db/auth/forget-unused-client-metadata.sql";
 import deleteExpiredArchiveLinks from "../accounts-db/ops/delete-expired-archive-links.sql";
 import deleteExpiredAuthChallenges from "../accounts-db/ops/delete-expired-auth-challenges.sql";
+import deleteExpiredInvitations from "../accounts-db/ops/delete-expired-invitations.sql";
 import deleteExpiredOauthAccessTokens from "../accounts-db/ops/delete-expired-oauth-access-tokens.sql";
-import deleteExpiredOauthCodes from "../accounts-db/ops/delete-expired-oauth-codes.sql";
+import deleteExpiredOauthAuthorizations from "../accounts-db/ops/delete-expired-oauth-authorizations.sql";
 import deleteExpiredOauthRefreshTokens from "../accounts-db/ops/delete-expired-oauth-refresh-tokens.sql";
-import deleteExpiredOauthRequests from "../accounts-db/ops/delete-expired-oauth-requests.sql";
 import deleteExpiredSessions from "../accounts-db/ops/delete-expired-sessions.sql";
 import forgetExpiredGrants from "../accounts-db/ops/forget-expired-grants.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
@@ -22,9 +22,6 @@ async function runScheduledLibraryChecks(env: Env): Promise<void> {
   const users = await listBackupUsers.run(env.ACCOUNTS);
   for (const user of users) {
     const userId = user.id;
-    if (!userId) {
-      continue;
-    }
     try {
       await env.LIBRARIES.getByName(user.durable_object_name).repair(
         false,
@@ -48,13 +45,15 @@ async function forgetExpired(env: Env): Promise<void> {
   await batch(env.ACCOUNTS, [
     deleteExpiredSessions.bindParams({ now }),
     deleteExpiredAuthChallenges.bindParams({ now }),
-    deleteExpiredOauthRequests.bindParams({ now }),
-    deleteExpiredOauthCodes.bindParams({ now }),
+    deleteExpiredInvitations.bindParams({ now }),
+    deleteExpiredOauthAuthorizations.bindParams({ now }),
     deleteExpiredOauthAccessTokens.bindParams({ now }),
     deleteExpiredOauthRefreshTokens.bindParams({ now }),
     deleteExpiredArchiveLinks.bindParams({ now }),
     forgetExpiredGrants.bindParams(),
-    forgetUnusedClientMetadata.bindParams({ cutoff: unusedClientMetadataCutoff(now) }),
+    forgetUnusedClientMetadata.bindParams({
+      cutoff: unusedClientMetadataCutoff(now),
+    }),
   ]);
 }
 

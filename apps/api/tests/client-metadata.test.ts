@@ -85,9 +85,10 @@ describe("kept metadata documents", () => {
       db.exec(`
  INSERT INTO users(id, username, display_name, durable_object_name, created_at, updated_at, is_owner)
    VALUES ('a', 'alice', 'Alice', 'a', 1, 1, 1);
- INSERT INTO oauth_client_metadata VALUES ('${clientId}', 'Example Agent', '[]', 1, 2);
- INSERT INTO oauth_client_metadata VALUES ('https://gone.example/c', 'Gone', '[]', 1, 2);
- INSERT INTO oauth_grants VALUES ('family', 'a', '${clientId}', NULL, 1, NULL);
+ INSERT INTO oauth_client_metadata VALUES ('${clientId}', 'Example Agent', '[]', 2);
+ INSERT INTO oauth_client_metadata VALUES ('https://gone.example/c', 'Gone', '[]', 2);
+ INSERT INTO oauth_grants(id, user_id, client_id, scope, created_at)
+   VALUES ('grant', 'a', '${clientId}', 'library:read', 1);
  `);
       await forgetUnusedClientMetadata.run(env.ACCOUNTS, { cutoff: 10 });
       expect(db.prepare("SELECT client_id FROM oauth_client_metadata").all()).toEqual([

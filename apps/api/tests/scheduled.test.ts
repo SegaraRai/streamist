@@ -21,10 +21,11 @@ function instance() {
   db.exec(`
     INSERT INTO users(id, username, display_name, durable_object_name, created_at, updated_at)
       VALUES ('a', 'alice', 'Alice', 'a', 1, 1), ('b', 'bob', 'Bob', 'b', 1, 1);
+    INSERT INTO upload_sources(user_id, id) VALUES ('a', 'sa'), ('b', 'sb');
     INSERT INTO uploads(source_file_id, user_id, source_id, object_key, filename, kind, media_type,
-        byte_size, status, created_at, completed_at)
-      VALUES ('fa', 'a', 'sa', 'ka', 'a.flac', 'audio', 'audio/flac', 1, 'completed', 1, 1),
-             ('fb', 'b', 'sb', 'kb', 'b.flac', 'audio', 'audio/flac', 1, 'completed', 1, 2);
+        byte_size, created_at, last_activity_at, completed_at)
+      VALUES ('fa', 'a', 'sa', 'ka', 'a.flac', 'audio', 'audio/flac', 1, 1, 1, 1),
+             ('fb', 'b', 'sb', 'kb', 'b.flac', 'audio', 'audio/flac', 1, 1, 1, 2);
   `);
   const env = {
     STAGE: "production",
@@ -66,10 +67,8 @@ it("goes on when one library cannot discard its uncommitted uploads", async () =
   const { db, run, backups } = instance();
   try {
     await run();
-    expect(db.prepare("SELECT user_id, status FROM uploads ORDER BY user_id").all()).toEqual([
-      { user_id: "a", status: "completed" },
-      { user_id: "b", status: "aborted" },
-    ]);
+    expect(db.prepare("SELECT user_id FROM uploads").all()).toEqual([{ user_id: "a" }]);
+    expect(db.prepare("SELECT user_id FROM upload_sources").all()).toEqual([{ user_id: "a" }]);
     expect(backups()).toEqual([
       {
         libraries: 2,

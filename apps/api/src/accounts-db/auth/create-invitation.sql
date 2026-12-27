@@ -1,11 +1,6 @@
-INSERT INTO account_invitations
-  (token_hash, username, owner, expires_at, id, created_at)
-SELECT :tokenHash, :username, 0, :expiresAt, :id, :createdAt
+-- Takes the place of an earlier link for the username, whose open registrations end with it.
+INSERT OR REPLACE INTO account_invitations
+  (id, token_hash, username, owner, created_at, expires_at)
+SELECT :id, :tokenHash, :username, 0, :createdAt, :expiresAt
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = :username COLLATE NOCASE)
-ON CONFLICT(username) DO UPDATE SET
-  token_hash = excluded.token_hash,
-  username = excluded.username,
-  expires_at = excluded.expires_at,
-  id = excluded.id,
-  created_at = excluded.created_at
 RETURNING id;

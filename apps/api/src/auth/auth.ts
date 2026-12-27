@@ -21,7 +21,6 @@ import { z } from "zod";
 
 import consumeAuthenticationChallenge from "../accounts-db/auth/consume-authentication-challenge.sql";
 import deleteChallengeInvitation from "../accounts-db/auth/delete-challenge-invitation.sql";
-import deleteRegistrationChallenge from "../accounts-db/auth/delete-registration-challenge.sql";
 import deleteSessionByHash from "../accounts-db/auth/delete-session-by-hash.sql";
 import deleteUserChallenge from "../accounts-db/auth/delete-user-challenge.sql";
 import findAuthenticationChallenge from "../accounts-db/auth/find-authentication-challenge.sql";
@@ -150,9 +149,8 @@ auth.post(
     const { username, code } = json;
     const displayName = json.displayName || username;
 
-    const invitationHash = await sha256(code);
     const invitation = await findInvitation.run(context.env.ACCOUNTS, {
-      tokenHash: invitationHash,
+      tokenHash: await sha256(code),
       now: Date.now(),
     });
     if (
@@ -178,15 +176,13 @@ auth.post(
       },
     });
     const id = crypto.randomUUID();
-    const now = Date.now();
     await insertRegistrationChallenge.run(context.env.ACCOUNTS, {
       id,
       challenge: options.challenge,
       username,
       displayName,
-      expiresAt: now + CHALLENGE_MILLIS,
-      createdAt: now,
-      invitationHash,
+      expiresAt: Date.now() + CHALLENGE_MILLIS,
+      invitationId: invitation.id,
     });
     return context.json({
       challengeId: id,
@@ -255,7 +251,6 @@ auth.post(
           name,
         }),
         deleteChallengeInvitation.bindParams({ challengeId }),
-        deleteRegistrationChallenge.bindParams({ id: challengeId }),
       ]);
     } catch {
       return context.json({ error: "registration is no longer available" }, 409);
@@ -278,12 +273,10 @@ auth.post(
       json.mode,
     );
     const id = crypto.randomUUID();
-    const now = Date.now();
     await insertAuthenticationChallenge.run(context.env.ACCOUNTS, {
       id,
       challenge: options.challenge,
-      expiresAt: now + CHALLENGE_MILLIS,
-      createdAt: now,
+      expiresAt: Date.now() + CHALLENGE_MILLIS,
     });
     return context.json({
       challengeId: id,
@@ -369,15 +362,11 @@ auth.post("/passkeys/options", authenticate, requireScope("passkeys:write"), asy
     })),
   });
   const id = crypto.randomUUID();
-  const now = Date.now();
   await insertUserPasskeyChallenge.run(context.env.ACCOUNTS, {
     id,
     challenge: options.challenge,
-    username: user.username,
-    displayName: user.displayName,
     userId: user.id,
-    expiresAt: now + CHALLENGE_MILLIS,
-    createdAt: now,
+    expiresAt: Date.now() + CHALLENGE_MILLIS,
   });
   return context.json({ challengeId: id, options });
 });

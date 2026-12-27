@@ -1,2 +1,3 @@
+-- Its challenges go with it.
 DELETE FROM account_invitations
-WHERE token_hash = (SELECT invitation_hash FROM auth_challenges WHERE id = :challengeId);
+WHERE id = (SELECT invitation_id FROM auth_challenges WHERE id = :challengeId);

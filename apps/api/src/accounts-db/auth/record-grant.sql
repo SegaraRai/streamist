@@ -1,4 +1,4 @@
-INSERT INTO oauth_grants (family_id, user_id, client_id, name, created_at, dpop_jkt)
-SELECT token_hash, user_id, client_id, name, :now, :dpopJkt
-FROM oauth_authorization_codes
-WHERE token_hash = :codeHash;
+INSERT INTO oauth_grants (id, user_id, client_id, name, scope, dpop_jkt, created_at)
+SELECT :id, user_id, client_id, name, scope, :dpopJkt, :now
+FROM oauth_authorizations
+WHERE code_hash = :codeHash;

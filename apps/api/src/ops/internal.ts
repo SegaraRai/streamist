@@ -88,11 +88,14 @@ internal.get("/transcoder/healthz", deployment, async (context) => {
 // the bootstrap token itself never reaches a browser. Refused once the owner exists.
 internal.post("/setup-link", deployment, async (context) => {
   const code = randomToken();
-  const expiresAt = Date.now() + SETUP_LINK_MILLIS;
+  const now = Date.now();
+  const expiresAt = now + SETUP_LINK_MILLIS;
   const [, inserted] = await batch(context.env.ACCOUNTS, [
     clearSetupInvitations.bindParams(),
     insertSetupInvitation.bindParams({
+      id: crypto.randomUUID().replaceAll("-", ""),
       tokenHash: await sha256(code),
+      createdAt: now,
       expiresAt,
     }),
   ]);

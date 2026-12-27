@@ -20,7 +20,7 @@ import { batch } from "reylo";
 import { z } from "zod";
 
 import packageJson from "../../package.json" with { type: "json" };
-import abortUpload from "../accounts-db/uploads/abort-upload.sql";
+import deleteUpload from "../accounts-db/uploads/delete-upload.sql";
 import {
   authenticate,
   defineAppHandler,
@@ -349,13 +349,11 @@ library.delete(
     const { deletedSourceFileIds, removed } = result.data;
     // The files are gone, so the uploads can no longer be committed again. D1 refuses an empty
     // batch, which a job that imported everything leaves.
-    const now = Date.now();
     if (deletedSourceFileIds.length > 0) {
       await batch(
         context.env.ACCOUNTS,
         deletedSourceFileIds.map((sourceFileId) =>
-          abortUpload.bindParams({
-            now,
+          deleteUpload.bindParams({
             sourceFileId,
             userId: context.var.principal.user.id,
           }),

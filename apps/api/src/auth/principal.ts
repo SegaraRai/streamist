@@ -128,7 +128,7 @@ async function browserSession(
     tokenHash,
     now,
   });
-  if (!row?.session_id) {
+  if (!row) {
     return null;
   }
   if (row.last_seen_at < now - SESSION_TOUCH_MILLIS) {
@@ -167,7 +167,7 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
     user,
     scopes: grantedScopes(row.scope, user.owner),
     clientId: row.client_id,
-    credential: `grant:${row.family_id}`,
+    credential: `grant:${row.grant_id}`,
   };
 }
 

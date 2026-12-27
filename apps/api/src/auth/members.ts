@@ -27,9 +27,9 @@ import { defineAppHandler, requireScope, type AppEnv } from "./principal.ts";
 export const INVITATION_MILLIS = INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1_000;
 
 interface InvitationRow {
-  id: string | null;
+  id: string;
   username: string | null;
-  created_at: number | null;
+  created_at: number;
   expires_at: number;
 }
 
@@ -39,7 +39,7 @@ function invitationSummary(row: InvitationRow) {
   return InvitationSummarySchema.parse({
     id: row.id,
     username: row.username,
-    createdAt: iso(row.created_at ?? 0),
+    createdAt: iso(row.created_at),
     expiresAt: iso(row.expires_at),
   });
 }

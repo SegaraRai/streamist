@@ -15,12 +15,18 @@ it("creates the owner only through the setup link while the instance is empty", 
     const issue = async (tokenHash: string) => {
       const [, inserted] = await batch(d1, [
         clearSetupInvitations.bindParams(),
-        insertSetupInvitation.bindParams({ tokenHash, expiresAt: 100 }),
+        insertSetupInvitation.bindParams({
+          id: tokenHash,
+          tokenHash,
+          createdAt: 1,
+          expiresAt: 100,
+        }),
       ]);
       return inserted ? 1 : 0;
     };
     const add = db.prepare(
-      "INSERT INTO auth_challenges(id,challenge,kind,username,display_name,expires_at,created_at,invitation_hash) VALUES (?,'v','registration',?,'name',100,1,?)",
+      `INSERT INTO auth_challenges(id,challenge,username,display_name,expires_at,invitation_id)
+       SELECT ?,'v',?,'name',100,id FROM account_invitations WHERE token_hash = ?`,
     );
     const register = async (id: string, challengeId: string, now = 2) =>
       (await registerAccount.run(d1, {
@@ -34,11 +40,12 @@ it("creates the owner only through the setup link while the instance is empty", 
         ? 1
         : 0;
     expect(await issue("old")).toBe(1);
-    expect(await issue("setup")).toBe(1);
     add.run("1", "replaced", "old");
+    expect(await issue("setup")).toBe(1);
     add.run("2", "owner", "setup");
     add.run("3", "racer", "setup");
-    add.run("4", "nobody", null);
+    // One for signing in registers nobody.
+    db.exec("INSERT INTO auth_challenges(id,challenge,expires_at) VALUES ('4','v',100)");
     expect(await findInvitation.run(d1, { tokenHash: "setup", now: 2 })).toMatchObject({
       username: null,
       owner: 1,
@@ -64,12 +71,13 @@ it("registers members only under a live invitation and its username", async () =
     db.exec(`
  INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
    VALUES ('o','owner','Owner','o',1,1,1);
- INSERT INTO account_invitations(token_hash,username,owner,expires_at) VALUES ('named','Guest',0,50);
- INSERT INTO account_invitations(token_hash,username,owner,expires_at) VALUES ('open',NULL,0,50);
- INSERT INTO account_invitations(token_hash,username,owner,expires_at) VALUES ('stale-setup',NULL,1,50);
+ INSERT INTO account_invitations(id,token_hash,username,owner,created_at,expires_at) VALUES ('i1','named','Guest',0,1,50);
+ INSERT INTO account_invitations(id,token_hash,username,owner,created_at,expires_at) VALUES ('i2','open',NULL,0,1,50);
+ INSERT INTO account_invitations(id,token_hash,username,owner,created_at,expires_at) VALUES ('i3','stale-setup',NULL,1,1,50);
  `);
     const add = db.prepare(
-      "INSERT INTO auth_challenges(id,challenge,kind,username,display_name,expires_at,created_at,invitation_hash) VALUES (?,'v','registration',?,'name',100,1,?)",
+      `INSERT INTO auth_challenges(id,challenge,username,display_name,expires_at,invitation_id)
+       SELECT ?,'v',?,'name',100,id FROM account_invitations WHERE token_hash = ?`,
     );
     const register = async (id: string, challengeId: string, now = 2) =>
       (await registerAccount.run(d1, {

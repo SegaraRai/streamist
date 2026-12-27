@@ -29,24 +29,24 @@ import { Hono } from "hono";
 import { batch } from "reylo";
 import { z } from "zod";
 
-import abortCompletedSource from "../accounts-db/uploads/abort-completed-source.sql";
-import abortPendingUploadQuery from "../accounts-db/uploads/abort-pending-upload.sql";
-import abortStaleUpload from "../accounts-db/uploads/abort-stale-upload.sql";
-import commitSourceUploads from "../accounts-db/uploads/commit-source-uploads.sql";
+import commitSource from "../accounts-db/uploads/commit-source.sql";
 import completeUpload from "../accounts-db/uploads/complete-upload.sql";
 import countUploadLimits from "../accounts-db/uploads/count-upload-limits.sql";
 import declareUploadSha256 from "../accounts-db/uploads/declare-upload-sha256.sql";
+import deleteCompletedUploads from "../accounts-db/uploads/delete-completed-uploads.sql";
+import deletePendingUpload from "../accounts-db/uploads/delete-pending-upload.sql";
 import findPendingMultipartUpload from "../accounts-db/uploads/find-pending-multipart-upload.sql";
 import findPendingUploadForComplete from "../accounts-db/uploads/find-pending-upload-for-complete.sql";
 import findPendingUploadObject from "../accounts-db/uploads/find-pending-upload-object.sql";
 import findPendingUpload from "../accounts-db/uploads/find-pending-upload.sql";
+import forgetFinishedSources from "../accounts-db/uploads/forget-finished-sources.sql";
+import insertUploadSource from "../accounts-db/uploads/insert-upload-source.sql";
 import insertUpload from "../accounts-db/uploads/insert-upload.sql";
 import listCheckpointedParts from "../accounts-db/uploads/list-checkpointed-parts.sql";
 import listPendingUploads from "../accounts-db/uploads/list-pending-uploads.sql";
 import listSourceUploads from "../accounts-db/uploads/list-source-uploads.sql";
 import listStaleUploads from "../accounts-db/uploads/list-stale-uploads.sql";
 import listUncommittedSources from "../accounts-db/uploads/list-uncommitted-sources.sql";
-import markSourceCommitted from "../accounts-db/uploads/mark-source-committed.sql";
 import touchUploadActivity from "../accounts-db/uploads/touch-upload-activity.sql";
 import upsertUploadPart from "../accounts-db/uploads/upsert-upload-part.sql";
 import {
@@ -76,10 +76,13 @@ const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
  */
 const UNCOMMITTED_UPLOAD_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
+/** How long a committed source is remembered, for a client that did not get the answer to ask again. */
+const COMMITTED_SOURCE_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
+
 interface PendingUploadRow {
   user_id: string;
   source_id: string;
-  source_file_id: string | null;
+  source_file_id: string;
   upload_id: string | null;
   filename: string;
   kind: string;
@@ -202,7 +205,7 @@ async function pendingUploadResponse(env: Env, row: PendingUploadRow) {
     lastActivityAt: new Date(row.last_activity_at).toISOString(),
     uploadUrl: row.upload_id ? null : await signR2Object(env, row.object_key, "PUT"),
     expiresAt: row.upload_id ? null : expiresAt,
-    checkpointedParts: await loadCheckpointedParts(env, row.source_file_id!),
+    checkpointedParts: await loadCheckpointedParts(env, row.source_file_id),
   });
 }
 
@@ -221,6 +224,31 @@ async function abortPendingUpload(
   }
 }
 
+/** Records that a file is there. An attachment takes no commit: its album has it already. */
+async function recordCompletion(
+  env: Env,
+  row: Pick<PendingUploadRow, "source_file_id" | "source_id" | "user_id">,
+  attachment: z.infer<typeof UploadedAttachmentSchema> | null,
+): Promise<void> {
+  const now = Date.now();
+  await batch(env.ACCOUNTS, [
+    completeUpload.bindParams({
+      now,
+      sourceFileId: row.source_file_id,
+      userId: row.user_id,
+    }),
+    ...(attachment
+      ? [
+          commitSource.bindParams({
+            now,
+            userId: row.user_id,
+            sourceId: row.source_id,
+          }),
+        ]
+      : []),
+  ]);
+}
+
 export async function cleanupStaleUploads(
   env: Env,
   staleBefore = Date.now() - STALE_UPLOAD_AGE_MS,
@@ -236,17 +264,13 @@ export async function cleanupStaleUploads(
         (await env.LIBRARIES.getByName(row.durable_object_name).hasAttachment(attachment.id))
       ) {
         // The library took it, but the answer that would have completed the upload was lost.
-        await completeUpload.run(env.ACCOUNTS, {
-          now: Date.now(),
-          sourceFileId: row.source_file_id!,
-          userId: row.user_id,
-        });
+        await recordCompletion(env, row, attachment);
         continue;
       }
       await abortPendingUpload(env, row, row.user_id);
-      const updated = await abortStaleUpload.run(env.ACCOUNTS, {
-        now: Date.now(),
-        sourceFileId: row.source_file_id!,
+      const updated = await deletePendingUpload.run(env.ACCOUNTS, {
+        sourceFileId: row.source_file_id,
+        userId: row.user_id,
       });
       if (updated) {
         aborted += 1;
@@ -256,6 +280,9 @@ export async function cleanupStaleUploads(
     }
   }
   const uncommitted = await discardUncommittedUploads(env);
+  await forgetFinishedSources.run(env.ACCOUNTS, {
+    committedBefore: Date.now() - COMMITTED_SOURCE_AGE_MS,
+  });
   return {
     aborted,
     failed: failed + uncommitted.failed,
@@ -301,15 +328,17 @@ async function discardUncommittedUpload(
     source.source_id,
   );
   const upload = {
-    now: Date.now(),
     userId: source.user_id,
     sourceId: source.source_id,
   };
   if (result.committed) {
-    await markSourceCommitted.run(env.ACCOUNTS, upload);
+    await commitSource.run(env.ACCOUNTS, {
+      ...upload,
+      now: Date.now(),
+    });
     return false;
   }
-  await abortCompletedSource.run(env.ACCOUNTS, upload);
+  await deleteCompletedUploads.run(env.ACCOUNTS, upload);
   console.info(
     structuredLog("info", "upload.uncommitted_discarded", {
       userId: source.user_id,
@@ -405,24 +434,32 @@ uploads.post(
           name: attachmentName(json.filename),
         } satisfies z.infer<typeof UploadedAttachmentSchema>)
       : null;
+    const store = (uploadId: string | null) =>
+      batch(context.env.ACCOUNTS, [
+        insertUploadSource.bindParams({
+          userId: user.id,
+          sourceId,
+        }),
+        insertUpload.bindParams({
+          sourceFileId,
+          userId: user.id,
+          sourceId,
+          objectKey: key,
+          uploadId,
+          filename: json.filename,
+          kind: json.kind,
+          mediaType,
+          byteSize: json.byteSize,
+          expectedSha256: json.sha256 ?? null,
+          imageOwner,
+          cueBinding,
+          attachment,
+          textEncoding: json.textEncoding ?? null,
+          now: Date.now(),
+        }),
+      ]);
     if (json.byteSize < UPLOAD_MULTIPART_THRESHOLD_BYTES) {
-      await insertUpload.run(context.env.ACCOUNTS, {
-        sourceFileId,
-        userId: user.id,
-        sourceId,
-        objectKey: key,
-        uploadId: null,
-        filename: json.filename,
-        kind: json.kind,
-        mediaType,
-        byteSize: json.byteSize,
-        expectedSha256: json.sha256 ?? null,
-        imageOwner,
-        cueBinding,
-        attachment,
-        textEncoding: json.textEncoding ?? null,
-        now: Date.now(),
-      });
+      await store(null);
       return context.json({
         ok: true,
         data: {
@@ -447,23 +484,7 @@ uploads.post(
         ...(json.sha256 ? { expectedSha256: json.sha256 } : {}),
       },
     });
-    await insertUpload.run(context.env.ACCOUNTS, {
-      sourceFileId,
-      userId: user.id,
-      sourceId,
-      objectKey: key,
-      uploadId: upload.uploadId,
-      filename: json.filename,
-      kind: json.kind,
-      mediaType,
-      byteSize: json.byteSize,
-      expectedSha256: json.sha256 ?? null,
-      imageOwner,
-      cueBinding,
-      attachment,
-      textEncoding: json.textEncoding ?? null,
-      now: Date.now(),
-    });
+    await store(upload.uploadId);
     return context.json({
       ok: true,
       data: {
@@ -570,7 +591,6 @@ uploads.put(
           partNumber: part.partNumber,
           etag: part.etag,
           byteSize: part.byteSize,
-          now,
         }),
       ),
       touchUploadActivity.bindParams({
@@ -603,8 +623,7 @@ uploads.delete(
     } catch {
       return context.json({ error: "object storage abort failed" }, 502);
     }
-    await abortPendingUploadQuery.run(context.env.ACCOUNTS, {
-      now: Date.now(),
+    await deletePendingUpload.run(context.env.ACCOUNTS, {
       sourceFileId,
       userId: user.id,
     });
@@ -762,11 +781,15 @@ uploads.post(
         userId: user.id,
       });
     }
-    await completeUpload.run(context.env.ACCOUNTS, {
-      now: Date.now(),
-      sourceFileId,
-      userId: user.id,
-    });
+    await recordCompletion(
+      context.env,
+      {
+        source_file_id: sourceFileId,
+        source_id: sourceId,
+        user_id: user.id,
+      },
+      attachment,
+    );
     console.info(
       structuredLog("info", "upload.stored", {
         userId: user.id,
@@ -811,9 +834,7 @@ uploads.post(
       userId: user.id,
       sourceId,
     });
-    const actualIds = rows
-      .flatMap((row) => (row.source_file_id === null ? [] : [row.source_file_id]))
-      .toSorted(compareIds);
+    const actualIds = rows.map((row) => row.source_file_id).toSorted(compareIds);
     if (
       actualIds.length !== requestedIds.length ||
       actualIds.some((sourceFileId, index) => sourceFileId !== requestedIds[index])
@@ -831,7 +852,7 @@ uploads.post(
         LIMIT_EXCEEDED,
       );
     }
-    if (rows.some((row) => row.status !== "completed")) {
+    if (rows.some((row) => row.completed_at === null)) {
       return context.json({ error: "all source files must finish uploading before commit" }, 409);
     }
     const cueRows = rows.filter((row) => row.kind === "cueSheet");
@@ -848,13 +869,13 @@ uploads.post(
         const encoding = CueTextEncodingSchema.nullable().parse(row.text_encoding);
         const cue = parseCueSheet(decodeCueSheet(await object.arrayBuffer(), encoding));
         validateCueSheet(cue);
-        cueSheets.set(row.source_file_id!, cue);
+        cueSheets.set(row.source_file_id, cue);
       } catch {
         return context.json({ error: `invalid CUE sheet: ${row.filename}` }, 422);
       }
     }
     const files = rows.map((row) => ({
-      sourceFileId: row.source_file_id!,
+      sourceFileId: row.source_file_id,
       objectKey: row.object_key,
       filename: row.filename,
       kind: row.kind as SourceFileKind,
@@ -881,7 +902,7 @@ uploads.post(
         targetAlbumId: json.targetAlbumId,
         discNumber: json.discNumber,
         files: rows.map((row, index) => ({
-          sourceFileId: row.source_file_id!,
+          sourceFileId: row.source_file_id,
           objectKey: row.object_key,
           filename: row.filename,
           kind: row.kind as SourceFileKind,
@@ -907,7 +928,7 @@ uploads.post(
       return context.json({ error: committed.message }, committed.status);
     }
     const { created, job, queue } = committed.data;
-    await commitSourceUploads.run(context.env.ACCOUNTS, {
+    await commitSource.run(context.env.ACCOUNTS, {
       now: Date.now(),
       userId: user.id,
       sourceId,

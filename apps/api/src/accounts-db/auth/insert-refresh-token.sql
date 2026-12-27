@@ -1,3 +1,2 @@
-INSERT INTO oauth_refresh_tokens
-  (token_hash, family_id, generation, user_id, client_id, scope, expires_at, created_at)
-VALUES (:tokenHash, :familyId, :generation, :userId, :clientId, :scope, :expiresAt, :createdAt);
+INSERT INTO oauth_refresh_tokens (token_hash, grant_id, created_at, expires_at)
+VALUES (:tokenHash, :grantId, :createdAt, :expiresAt);

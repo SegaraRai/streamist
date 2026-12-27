@@ -1,3 +1,3 @@
 SELECT id, transports
 FROM passkeys
-WHERE user_id = :userId AND id IS NOT NULL;
+WHERE user_id = :userId;
