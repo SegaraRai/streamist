@@ -207,7 +207,7 @@
 <SettingsSection
   id="library"
   title={$t`Library`}
-  description={$t`What your library holds on the server.`}
+  description={$t`Your library contents and storage on the server.`}
 >
   <dl {...style("grid px-1 py-5 grid-cols-3 gap-4 settings-card max-split:grid-cols-2")}>
     {#each metrics as metric (metric.label)}
@@ -254,7 +254,7 @@
                   one: `# deletion · ${trashSize}`,
                   other: `# deletions · ${trashSize}`,
                 })
-            : $t`What you delete stays there for ${TRASH_RETENTION_DAYS} days.`}
+            : $t`Deleted items stay in the trash for ${TRASH_RETENTION_DAYS} days.`}
         </span>
       </span>
       <span {...style("text-muted button-icon-shape")}>

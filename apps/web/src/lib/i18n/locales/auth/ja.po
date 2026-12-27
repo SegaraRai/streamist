@@ -41,6 +41,10 @@ msgstr "アーティスト"
 msgid "Attachment"
 msgstr "添付ファイル"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:268
+msgid "Broken references are removed, unused files are deleted, and stuck imports are restarted."
+msgstr "破損した参照を取り除き、未使用のファイルを削除し、止まった取り込みを再開します。"
+
 #: src/lib/agents/AgentConfirmDialog.svelte:300
 msgid "Browser"
 msgstr "ブラウザ"
@@ -235,8 +239,8 @@ msgid "Invite members"
 msgstr "メンバーの招待"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:85
-msgid "Its files are deleted, and it leaves every playlist."
-msgstr "ファイルも削除され、すべてのプレイリストから外れます。"
+msgid "Its files are deleted and it is removed from all playlists."
+msgstr "ファイルも削除され、すべてのプレイリストから削除されます。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:111
 msgid "Its rules are deleted. The library is not changed."
@@ -408,10 +412,6 @@ msgstr "クレジット・別名・画像の移動先"
 msgid "Receives its tracks and images"
 msgstr "曲と画像の移動先"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:268
-msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
-msgstr "なくなったものへの参照を取り除き、どこからも使われていないファイルを削除し、止まった取り込みをやり直します。"
-
 #: src/routes/(public)/(web)/register/+page.svelte:81
 msgid "Register"
 msgstr "登録"
@@ -509,10 +509,6 @@ msgstr "タグ"
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
 
-#: src/routes/(public)/(web)/oauth/error/+page.svelte:60
-msgid "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
-msgstr "アプリからの要求をStreamistが受け付けられませんでした。ここでは解決できないため、下の情報を添えて報告してください。"
-
 #: src/lib/agents/AgentConfirmDialog.svelte:284
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "このアプリからアカウントを使えなくなります。あとでもう一度連携できます。"
@@ -524,6 +520,10 @@ msgstr "アプリと連携できませんでした"
 #: src/routes/(public)/(web)/oauth/done/+page.svelte:47
 msgid "The app is connected"
 msgstr "アプリと連携しました"
+
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:60
+msgid "The app sent an invalid authorization request. You cannot fix this here: report it with the details below."
+msgstr "アプリからの要求をStreamistが受け付けられませんでした。ここでは解決できないため、下記の情報を添えて報告してください。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:320
 msgid "The link stops working, and no one can join with it."
@@ -633,7 +633,7 @@ msgid "You can close this page once the app has opened. If it does not open by i
 msgstr "アプリが開いたら、このページは閉じて構いません。自動で開かない場合は、下のボタンを使ってください。"
 
 #: src/routes/(public)/(web)/oauth/done/+page.svelte:56
-msgid "You can close this page. To connect after all, start again from the app."
+msgid "You can close this page. To connect later, start again from the app."
 msgstr "このページは閉じて構いません。連携する場合は、アプリからもう一度始めてください。"
 
 #: src/routes/(public)/(web)/oauth/code/+page.svelte:62

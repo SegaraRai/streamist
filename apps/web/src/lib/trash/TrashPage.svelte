@@ -146,7 +146,7 @@
         feedback.fail(
           first
             ? msg`Restore “${first.name}” first: “${entry.name}” belonged to it.`
-            : msg`What “${entry.name}” belonged to was deleted for good, so it cannot be restored.`,
+            : msg`The parent item for “${entry.name}” was permanently deleted, so it cannot be restored.`,
         );
       }
     } catch {
@@ -178,7 +178,7 @@
 
 <PageIntro
   title={$t`Trash`}
-  description={$t`What you delete stays here for ${TRASH_RETENTION_DAYS} days, and then it is deleted for good.`}
+  description={$t`Deleted items stay here for ${TRASH_RETENTION_DAYS} days before being permanently deleted.`}
 >
   {#snippet actions()}
     {#if !entries?.length}

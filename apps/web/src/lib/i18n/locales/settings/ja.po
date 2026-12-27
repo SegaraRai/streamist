@@ -301,6 +301,10 @@ msgstr "この端末で、キーひとつで再生を操作したりページを
 msgid "Converted"
 msgstr "変換済み"
 
+#: src/lib/settings/DeviceSection.svelte:246
+msgid "Converts files locally without using server resources, and supports files longer than four hours. Conversion runs while Streamist is open and resumes the next time you open it."
+msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamistを開いている間に変換し、閉じても次に開いたときに再開します。"
+
 #: src/routes/(app)/instance/+page.svelte:333
 msgid "Copied"
 msgstr "コピーしました"
@@ -379,6 +383,10 @@ msgstr "パスキーを削除しますか？"
 #: src/lib/profiles/ProfileManager.svelte:591
 msgid "Delete profile"
 msgstr "プロファイルを削除"
+
+#: src/lib/settings/LibrarySection.svelte:257
+msgid "Deleted items stay in the trash for {TRASH_RETENTION_DAYS} days."
+msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ゴミ箱に残ります。"
 
 #: src/lib/settings/DeviceSection.svelte:80
 msgid "Device name"
@@ -464,10 +472,6 @@ msgstr "非表示"
 #: src/lib/settings/OfflineSection.svelte:143
 msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
-
-#: src/lib/settings/ClosingRow.svelte:45
-msgid "In the notification area, music, uploads and conversions go on without the window."
-msgstr "通知領域にしまうと、ウィンドウがなくても再生、アップロード、変換が続きます。"
 
 #: src/routes/(app)/instance/+page.svelte:121
 #: src/routes/(app)/instance/+page.svelte:125
@@ -807,6 +811,10 @@ msgstr "再ダウンロード"
 msgid "Redownload offline copies"
 msgstr "オフライン保存を再ダウンロード"
 
+#: src/lib/settings/DeviceSection.svelte:202
+msgid "Reduces loudness on louder tracks so songs play at a consistent volume. Auto preserves album dynamics when playing an album in order."
+msgstr "音の大きい曲を下げて、曲ごとの音量の差を減らします。「自動」では、アルバムを順に再生する間はアルバム内の音量差を保ちます。"
+
 #: src/lib/settings/OfflineSection.svelte:214
 msgid "Reload"
 msgstr "再読み込み"
@@ -1065,10 +1073,6 @@ msgstr "このアプリ"
 msgid "This computer"
 msgstr "このパソコン"
 
-#: src/lib/settings/DeviceSection.svelte:246
-msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
-msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamistを開いている間に変換し、閉じても次に開いたときに再開します。"
-
 #: src/lib/settings/DeviceSection.svelte:66
 #: src/lib/settings/OfflineSection.svelte:60
 #: src/lib/settings/SigninsSection.svelte:64
@@ -1103,10 +1107,6 @@ msgstr "この端末にオフライン保存した曲を削除します。ライ
 #: src/lib/settings/LibrarySection.svelte:247
 msgid "Trash"
 msgstr "ゴミ箱"
-
-#: src/lib/settings/DeviceSection.svelte:202
-msgid "Turns loud music down so that songs play at a similar volume. Auto keeps an album's own differences while you play it in order."
-msgstr "音の大きい曲を下げて、曲ごとの音量の差を減らします。「自動」では、アルバムを順に再生する間はアルバム内の音量差を保ちます。"
 
 #: src/lib/settings/SigninsSection.svelte:34
 msgid "Unknown browser"
@@ -1151,17 +1151,13 @@ msgstr "表示"
 msgid "Volume normalization"
 msgstr "音量の正規化"
 
-#: src/lib/settings/LibrarySection.svelte:257
-msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
-msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ゴミ箱に残ります。"
-
 #: src/lib/settings/LibrarySection.svelte:234
 msgid "What you played on all your devices. See it or erase it."
 msgstr "すべての端末で再生した曲の記録です。確認と消去ができます。"
 
-#: src/lib/settings/LibrarySection.svelte:210
-msgid "What your library holds on the server."
-msgstr "サーバーにあるライブラリの中身です。"
+#: src/lib/settings/ClosingRow.svelte:45
+msgid "When minimized to the notification area, playback, uploads, and conversions continue in the background."
+msgstr "通知領域にしまうと、ウィンドウがなくても再生、アップロード、変換が続きます。"
 
 #: src/lib/settings/ClosingRow.svelte:40
 msgid "When you close the app"
@@ -1212,6 +1208,10 @@ msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度�
 #: src/routes/(app)/settings/+page.svelte:112
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
+
+#: src/lib/settings/LibrarySection.svelte:210
+msgid "Your library contents and storage on the server."
+msgstr "サーバー上のライブラリの内容と容量です。"
 
 #: src/lib/settings/OfflineSection.svelte:51
 msgid "Your library is always kept on this device. Save music offline from its action menu."

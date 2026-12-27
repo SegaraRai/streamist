@@ -123,6 +123,10 @@ msgstr "コピー"
 msgid "Could not change the music saved offline"
 msgstr "オフライン保存を変更できませんでした"
 
+#: src/lib/about/UpdateRow.svelte:95
+msgid "Could not check for updates. Try again later."
+msgstr "アップデートを確認できませんでした。しばらくしてからもう一度お試しください。"
+
 #: src/lib/ui/ConfirmDialog.svelte:51
 #: src/lib/ui/DestructiveConfirmDialog.svelte:49
 msgid "Could not complete this action."
@@ -140,10 +144,6 @@ msgstr "一覧を読み込めませんでした。"
 msgid "Could not move the saved music"
 msgstr "保存した音楽を移動できませんでした"
 
-#: src/lib/about/UpdateRow.svelte:95
-msgid "Could not reach the updates. Try again later."
-msgstr "アップデートを確認できませんでした。しばらくしてからもう一度お試しください。"
-
 #: src/platform/web/offline-store.ts:251
 msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
@@ -158,7 +158,7 @@ msgid "Delete"
 msgstr "削除"
 
 #: src/lib/about/UpdateRow.svelte:52
-msgid "Download the portable archive and replace this one with it."
+msgid "Download the portable archive and replace your current installation."
 msgstr "ポータブル版をダウンロードして、今のものと置き換えてください。"
 
 #. placeholder {0}: update.progress
@@ -527,7 +527,7 @@ msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "埋め込みCUEシートの位置が音声の長さを超えています。"
 
 #: src/platform/native/client.ts:104
-msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
+msgid "The folder “Streamist Offline” already contains other files. Choose another location."
 msgstr "選んだ場所の「Streamist Offline」フォルダーには、すでに別のものが入っています。別の場所を選んでください。"
 
 #: src/lib/offline/offline-space.ts:21
@@ -540,8 +540,8 @@ msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
 #: src/routes/+error.svelte:68
-msgid "The link may be wrong, or what it showed was deleted."
-msgstr "リンクが間違っているか、表示していたものが削除された可能性があります。"
+msgid "The link may be invalid, or the item may have been deleted."
+msgstr "リンクが無効か、対象の項目が削除された可能性があります。"
 
 #: src/lib/ui/feedback.svelte.ts:24
 msgid "The operation failed"
@@ -573,14 +573,14 @@ msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "端末の空き容量がなくなったため、残りの曲はオフラインに保存されませんでした"
 
+#: src/lib/i18n.ts:103
+#: src/lib/i18n.ts:135
+msgid "This exceeds a service limit."
+msgstr "サービスの上限を超えています。"
+
 #: src/lib/offline/MediaFolderRow.svelte:77
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "このフォルダーが見つかりません。ドライブを接続するか、別のフォルダーを選んでオフライン保存をやり直してください。"
-
-#: src/lib/i18n.ts:103
-#: src/lib/i18n.ts:135
-msgid "This goes past a limit that keeps Streamist running smoothly."
-msgstr "Streamistを安定して動かすための上限を超えています。"
 
 #: src/lib/about/UpdateRow.svelte:57
 msgid "This is the latest version."

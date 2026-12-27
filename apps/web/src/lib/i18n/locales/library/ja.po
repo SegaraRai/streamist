@@ -101,7 +101,7 @@ msgid "{failedCount, plural, one {# failed} other {# failed}}"
 msgstr "{failedCount, plural, other {#件失敗}}"
 
 #: src/lib/library/FileManager.svelte:175
-msgid "{leftOut, plural, one {# file was left out, as it would go past the limit.} other {# files were left out, as they would go past the limit.}}"
+msgid "{leftOut, plural, one {# file was skipped because it exceeds the limit.} other {# files were skipped because they exceed the limit.}}"
 msgstr "{leftOut, plural, other {#件は上限を超えるため追加していません。}}"
 
 #: src/routes/(app)/albums/[id]/+page.svelte:49
@@ -521,6 +521,10 @@ msgstr "「{0}」を完全に削除しました"
 #: src/lib/trash/TrashPage.svelte:212
 msgid "Deleted for good soonest"
 msgstr "残り日数が少ない順"
+
+#: src/lib/trash/TrashPage.svelte:181
+msgid "Deleted items stay here for {TRASH_RETENTION_DAYS} days before being permanently deleted."
+msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ここに残り、その後完全に削除されます。"
 
 #: src/lib/trash/TrashPage.svelte:211
 msgid "Deleted most recently"
@@ -1337,6 +1341,11 @@ msgstr "クレジットにはメインアーティストが必要です"
 msgid "The lyrics are too long"
 msgstr "歌詞が長すぎます"
 
+#. placeholder {0}: entry.name
+#: src/lib/trash/TrashPage.svelte:149
+msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
+msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
+
 #: src/routes/(app)/search/+page.svelte:282
 msgid "The requested page could not be loaded."
 msgstr "要求されたページを読み込めませんでした。"
@@ -1461,15 +1470,6 @@ msgstr "{0}を表示"
 #: src/lib/library/CollectionHero.svelte:132
 msgid "View artwork"
 msgstr "アートワークを表示"
-
-#. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:149
-msgid "What “{0}” belonged to was deleted for good, so it cannot be restored."
-msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
-
-#: src/lib/trash/TrashPage.svelte:181
-msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
-msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ここに残り、その後完全に削除されます。"
 
 #: src/lib/library/CollectionActions.svelte:269
 msgid "Your library changed. Review the updated preview before merging."

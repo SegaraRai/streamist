@@ -49,7 +49,7 @@
           {:else if available.installs}
             {$t`Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps.`}
           {:else}
-            {$t`Download the portable archive and replace this one with it.`}
+            {$t`Download the portable archive and replace your current installation.`}
           {/if}
         {:else if update.checking}
           {$t`Looking for updates…`}
@@ -92,7 +92,7 @@
         type="button"
         disabled={update.checking}
         onclick={() => {
-          void run(() => update.check(), msg`Could not reach the updates. Try again later.`);
+          void run(() => update.check(), msg`Could not check for updates. Try again later.`);
         }}
       >
         {$t`Check for updates`}

@@ -42,7 +42,7 @@
       <small {...style("settings-preference-description")}>
         {choice.what === "app"
           ? $t`Choose what happens to the music when you swipe Streamist away from your recent apps.`
-          : $t`In the notification area, music, uploads and conversions go on without the window.`}
+          : $t`When minimized to the notification area, playback, uploads, and conversions continue in the background.`}
       </small>
     </span>
     <select

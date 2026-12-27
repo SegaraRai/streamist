@@ -411,8 +411,8 @@ msgid "The server will take over the remaining work, and the computer will stop 
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
 #: src/lib/upload/CueEncodingDialog.svelte:136
-msgid "This encoding does not read the file as a CUE sheet."
-msgstr "This encoding does not read the file as a CUE sheet."
+msgid "This file could not be parsed as a valid CUE sheet with this encoding."
+msgstr "This file could not be parsed as a valid CUE sheet with this encoding."
 
 #: src/lib/upload/file-uploads.svelte.ts:178
 #: src/lib/upload/refused-attachment.ts:13

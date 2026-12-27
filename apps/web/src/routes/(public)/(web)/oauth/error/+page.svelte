@@ -57,7 +57,7 @@
     {:else if authorizationMaySucceedLater(failure)}
       {$t`Streamist could not get the app's details. Start again from the app in a moment.`}
     {:else}
-      {$t`The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below.`}
+      {$t`The app sent an invalid authorization request. You cannot fix this here: report it with the details below.`}
     {/if}
   </p>
   {#if failure}

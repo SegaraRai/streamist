@@ -65,7 +65,7 @@
     </h1>
     <p {...style("text-muted")}>
       {{
-        missing: $t`The link may be wrong, or what it showed was deleted.`,
+        missing: $t`The link may be invalid, or the item may have been deleted.`,
         forbidden: $t`This profile or account does not have access to it.`,
         offline: $t`Connect to the internet and try again. Music saved offline still plays.`,
         failed: $t`The page could not be loaded. Try again in a moment.`,

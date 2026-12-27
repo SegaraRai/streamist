@@ -82,7 +82,7 @@
           name:
             app.library.tracks.find((track) => track.id === field("trackId"))?.title ??
             field("trackId"),
-          note: $t`Its files are deleted, and it leaves every playlist.`,
+          note: $t`Its files are deleted and it is removed from all playlists.`,
         };
       case "delete_playlist":
         return {
@@ -265,7 +265,7 @@
       </section>
     {:else if shown?.name === "repair_library"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again.`}
+        {$t`Broken references are removed, unused files are deleted, and stuck imports are restarted.`}
       </p>
     {:else if shown?.name === "delete_tag"}
       <p {...style("text-muted leading-relaxed")}>

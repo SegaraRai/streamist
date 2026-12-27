@@ -199,7 +199,7 @@
           {$t`Volume normalization`}
         </strong>
         <small {...style("settings-preference-description")}>
-          {$t`Turns loud music down so that songs play at a similar volume. Auto keeps an album's own differences while you play it in order.`}
+          {$t`Reduces loudness on louder tracks so songs play at a consistent volume. Auto preserves album dynamics when playing an album in order.`}
         </small>
       </span>
       <select
@@ -243,7 +243,7 @@
             {$t`Where to convert imports`}
           </strong>
           <small {...style("settings-preference-description")}>
-            {$t`This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it.`}
+            {$t`Converts files locally without using server resources, and supports files longer than four hours. Conversion runs while Streamist is open and resumes the next time you open it.`}
           </small>
         </span>
         <select

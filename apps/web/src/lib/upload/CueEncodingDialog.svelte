@@ -133,7 +133,7 @@
       </dl>
     {:else}
       <p {...style("text-muted")}>
-        {$t`This encoding does not read the file as a CUE sheet.`}
+        {$t`This file could not be parsed as a valid CUE sheet with this encoding.`}
       </p>
     {/if}
     <div {...style("modal-actions")}>

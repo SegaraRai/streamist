@@ -41,6 +41,10 @@ msgstr "Artist"
 msgid "Attachment"
 msgstr "Attachment"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:268
+msgid "Broken references are removed, unused files are deleted, and stuck imports are restarted."
+msgstr "Broken references are removed, unused files are deleted, and stuck imports are restarted."
+
 #: src/lib/agents/AgentConfirmDialog.svelte:300
 msgid "Browser"
 msgstr "Browser"
@@ -235,8 +239,8 @@ msgid "Invite members"
 msgstr "Invite members"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:85
-msgid "Its files are deleted, and it leaves every playlist."
-msgstr "Its files are deleted, and it leaves every playlist."
+msgid "Its files are deleted and it is removed from all playlists."
+msgstr "Its files are deleted and it is removed from all playlists."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:111
 msgid "Its rules are deleted. The library is not changed."
@@ -408,10 +412,6 @@ msgstr "Receives its credits, aliases and images"
 msgid "Receives its tracks and images"
 msgstr "Receives its tracks and images"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:268
-msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
-msgstr "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
-
 #: src/routes/(public)/(web)/register/+page.svelte:81
 msgid "Register"
 msgstr "Register"
@@ -509,10 +509,6 @@ msgstr "Tag"
 msgid "That username is already taken."
 msgstr "That username is already taken."
 
-#: src/routes/(public)/(web)/oauth/error/+page.svelte:60
-msgid "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
-msgstr "The app asked in a way that Streamist does not accept. You cannot fix this here: report it with the details below."
-
 #: src/lib/agents/AgentConfirmDialog.svelte:284
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "The app can no longer use your account. You can connect it again later."
@@ -524,6 +520,10 @@ msgstr "The app could not be connected"
 #: src/routes/(public)/(web)/oauth/done/+page.svelte:47
 msgid "The app is connected"
 msgstr "The app is connected"
+
+#: src/routes/(public)/(web)/oauth/error/+page.svelte:60
+msgid "The app sent an invalid authorization request. You cannot fix this here: report it with the details below."
+msgstr "The app sent an invalid authorization request. You cannot fix this here: report it with the details below."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:320
 msgid "The link stops working, and no one can join with it."
@@ -633,8 +633,8 @@ msgid "You can close this page once the app has opened. If it does not open by i
 msgstr "You can close this page once the app has opened. If it does not open by itself, use the button below."
 
 #: src/routes/(public)/(web)/oauth/done/+page.svelte:56
-msgid "You can close this page. To connect after all, start again from the app."
-msgstr "You can close this page. To connect after all, start again from the app."
+msgid "You can close this page. To connect later, start again from the app."
+msgstr "You can close this page. To connect later, start again from the app."
 
 #: src/routes/(public)/(web)/oauth/code/+page.svelte:62
 #: src/routes/(public)/(web)/oauth/done/+page.svelte:48

@@ -100,7 +100,7 @@ export function apiErrorMessage(error: unknown, status: number): MessageDescript
     return msg`Media processing is temporarily unavailable.`;
   }
   if (/limit[_ -]?exceeded/u.test(code)) {
-    return msg`This goes past a limit that keeps Streamist running smoothly.`;
+    return msg`This exceeds a service limit.`;
   }
   if (status === 401 || /unauthorized|session.*expired/u.test(code)) {
     return msg`Your session has expired. Sign in again.`;
@@ -132,7 +132,7 @@ export function errorCodeMessage(code: string | null | undefined): MessageDescri
     return msg`Media processing is temporarily unavailable.`;
   }
   if (/limit[_ -]?exceeded/u.test(normalized)) {
-    return msg`This goes past a limit that keeps Streamist running smoothly.`;
+    return msg`This exceeds a service limit.`;
   }
   if (/unauthorized|session.*expired/u.test(normalized)) {
     return msg`Your session has expired. Sign in again.`;

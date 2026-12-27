@@ -53,7 +53,7 @@
   <p {...style("mt-4 text-muted")}>
     {{
       connected: $t`You can close this page and go back to the app.`,
-      declined: $t`You can close this page. To connect after all, start again from the app.`,
+      declined: $t`You can close this page. To connect later, start again from the app.`,
       failed: $t`Close this page and start again from the app.`,
     }[result]}
   </p>

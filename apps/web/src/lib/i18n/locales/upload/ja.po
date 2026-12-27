@@ -411,7 +411,7 @@ msgid "The server will take over the remaining work, and the computer will stop 
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
 #: src/lib/upload/CueEncodingDialog.svelte:136
-msgid "This encoding does not read the file as a CUE sheet."
+msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "この文字コードではCUEシートとして読み込めません。"
 
 #: src/lib/upload/file-uploads.svelte.ts:178

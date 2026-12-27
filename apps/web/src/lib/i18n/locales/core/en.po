@@ -123,6 +123,10 @@ msgstr "Copy"
 msgid "Could not change the music saved offline"
 msgstr "Could not change the music saved offline"
 
+#: src/lib/about/UpdateRow.svelte:95
+msgid "Could not check for updates. Try again later."
+msgstr "Could not check for updates. Try again later."
+
 #: src/lib/ui/ConfirmDialog.svelte:51
 #: src/lib/ui/DestructiveConfirmDialog.svelte:49
 msgid "Could not complete this action."
@@ -140,10 +144,6 @@ msgstr "Could not load this list."
 msgid "Could not move the saved music"
 msgstr "Could not move the saved music"
 
-#: src/lib/about/UpdateRow.svelte:95
-msgid "Could not reach the updates. Try again later."
-msgstr "Could not reach the updates. Try again later."
-
 #: src/platform/web/offline-store.ts:251
 msgid "Could not save offline"
 msgstr "Could not save offline"
@@ -158,8 +158,8 @@ msgid "Delete"
 msgstr "Delete"
 
 #: src/lib/about/UpdateRow.svelte:52
-msgid "Download the portable archive and replace this one with it."
-msgstr "Download the portable archive and replace this one with it."
+msgid "Download the portable archive and replace your current installation."
+msgstr "Download the portable archive and replace your current installation."
 
 #. placeholder {0}: update.progress
 #: src/lib/about/UpdateRow.svelte:43
@@ -527,8 +527,8 @@ msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "The embedded CUE sheet points past the end of the audio."
 
 #: src/platform/native/client.ts:104
-msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
-msgstr "The folder “Streamist Offline” there already holds something else. Choose another place."
+msgid "The folder “Streamist Offline” already contains other files. Choose another location."
+msgstr "The folder “Streamist Offline” already contains other files. Choose another location."
 
 #: src/lib/offline/offline-space.ts:21
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
@@ -540,8 +540,8 @@ msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
 #: src/routes/+error.svelte:68
-msgid "The link may be wrong, or what it showed was deleted."
-msgstr "The link may be wrong, or what it showed was deleted."
+msgid "The link may be invalid, or the item may have been deleted."
+msgstr "The link may be invalid, or the item may have been deleted."
 
 #: src/lib/ui/feedback.svelte.ts:24
 msgid "The operation failed"
@@ -573,14 +573,14 @@ msgstr "This app {appVersion} · Server {serverVersion}"
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "This device is out of storage, so the remaining tracks were not saved offline"
 
+#: src/lib/i18n.ts:103
+#: src/lib/i18n.ts:135
+msgid "This exceeds a service limit."
+msgstr "This exceeds a service limit."
+
 #: src/lib/offline/MediaFolderRow.svelte:77
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
-
-#: src/lib/i18n.ts:103
-#: src/lib/i18n.ts:135
-msgid "This goes past a limit that keeps Streamist running smoothly."
-msgstr "This goes past a limit that keeps Streamist running smoothly."
 
 #: src/lib/about/UpdateRow.svelte:57
 msgid "This is the latest version."

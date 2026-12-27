@@ -101,7 +101,7 @@ async function moveMedia<T>(command: string, args?: Record<string, unknown>): Pr
     }
     if (kind === "inUse") {
       throw new LocalizedError(
-        msg`The folder “Streamist Offline” there already holds something else. Choose another place.`,
+        msg`The folder “Streamist Offline” already contains other files. Choose another location.`,
       );
     }
     throw error;

@@ -101,8 +101,8 @@ msgid "{failedCount, plural, one {# failed} other {# failed}}"
 msgstr "{failedCount, plural, one {# failed} other {# failed}}"
 
 #: src/lib/library/FileManager.svelte:175
-msgid "{leftOut, plural, one {# file was left out, as it would go past the limit.} other {# files were left out, as they would go past the limit.}}"
-msgstr "{leftOut, plural, one {# file was left out, as it would go past the limit.} other {# files were left out, as they would go past the limit.}}"
+msgid "{leftOut, plural, one {# file was skipped because it exceeds the limit.} other {# files were skipped because they exceed the limit.}}"
+msgstr "{leftOut, plural, one {# file was skipped because it exceeds the limit.} other {# files were skipped because they exceed the limit.}}"
 
 #: src/routes/(app)/albums/[id]/+page.svelte:49
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
@@ -521,6 +521,10 @@ msgstr "Deleted “{0}” for good"
 #: src/lib/trash/TrashPage.svelte:212
 msgid "Deleted for good soonest"
 msgstr "Deleted for good soonest"
+
+#: src/lib/trash/TrashPage.svelte:181
+msgid "Deleted items stay here for {TRASH_RETENTION_DAYS} days before being permanently deleted."
+msgstr "Deleted items stay here for {TRASH_RETENTION_DAYS} days before being permanently deleted."
 
 #: src/lib/trash/TrashPage.svelte:211
 msgid "Deleted most recently"
@@ -1337,6 +1341,11 @@ msgstr "The credits need a primary artist"
 msgid "The lyrics are too long"
 msgstr "The lyrics are too long"
 
+#. placeholder {0}: entry.name
+#: src/lib/trash/TrashPage.svelte:149
+msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
+msgstr "The parent item for “{0}” was permanently deleted, so it cannot be restored."
+
 #: src/routes/(app)/search/+page.svelte:282
 msgid "The requested page could not be loaded."
 msgstr "The requested page could not be loaded."
@@ -1461,15 +1470,6 @@ msgstr "View {0}"
 #: src/lib/library/CollectionHero.svelte:132
 msgid "View artwork"
 msgstr "View artwork"
-
-#. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:149
-msgid "What “{0}” belonged to was deleted for good, so it cannot be restored."
-msgstr "What “{0}” belonged to was deleted for good, so it cannot be restored."
-
-#: src/lib/trash/TrashPage.svelte:181
-msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
-msgstr "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 
 #: src/lib/library/CollectionActions.svelte:269
 msgid "Your library changed. Review the updated preview before merging."

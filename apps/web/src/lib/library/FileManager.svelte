@@ -173,8 +173,8 @@
     const { added, leftOut } = app.files.add(owner, files);
     status = leftOut
       ? msg`${plural(leftOut, {
-          one: "# file was left out, as it would go past the limit.",
-          other: "# files were left out, as they would go past the limit.",
+          one: "# file was skipped because it exceeds the limit.",
+          other: "# files were skipped because they exceed the limit.",
         })}`
       : null;
     if (added.length > 0 && added.every(({ kind }) => kind === "attachment")) {
