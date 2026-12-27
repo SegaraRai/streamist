@@ -17,7 +17,7 @@ export type { AgentTool } from "./tool.ts";
 
 /** Server-wide instructions for agents that connect with `library:read`. */
 export const AGENT_INSTRUCTIONS =
-  "Streamist is the user's personal music library. Before editing its metadata, call get_library_policy once: it tells how the user wants the library organized and lists guides to read.";
+  "Streamist is the user's personal music library. Before editing metadata, call get_library_policy once to read the user's organization policy and list available guides.";
 
 /**
  * Agent tools shared by the MCP endpoint and WebMCP in the web app so both expose identical names,

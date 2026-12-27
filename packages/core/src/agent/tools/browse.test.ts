@@ -2,16 +2,6 @@ import { expect, it } from "vite-plus/test";
 
 import { handlers } from "../test-fixtures.ts";
 
-it("returns the SQL schema locally without calling the server", async () => {
-  const { tools, requests } = handlers(() => Response.json({}));
-  const { value } = await tools.get_library_schema({});
-  expect(requests).toEqual([]);
-  expect((value as { tables: { name: string }[] }).tables.map(({ name }) => name)).toContain(
-    "tracks",
-  );
-  expect((value as { notes: string[] }).notes.join(" ")).toContain("LIKE");
-});
-
 it("executes a query and returns structured errors for query failures", async () => {
   const answer = {
     revision: 3,

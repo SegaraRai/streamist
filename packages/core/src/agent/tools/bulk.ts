@@ -80,7 +80,7 @@ const preserveCreditedAsInput = z
   );
 
 const splitSource = ArtistIdSchema.describe(
-  'ID of the artist whose name holds several artists, such as "A feat. B".',
+  'ID of the combined artist entry to split, such as "A feat. B".',
 );
 
 export const bulkTools = {
@@ -119,7 +119,7 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      'Dry run only. Preview replacing the credits of one artist whose name holds several ("A feat. B & C", "Character (CV. Actor)") with credits of each, in place. Join strings go in leadingJoin exactly as written, such as " feat." or " & ". Read the credits guide with read_guide for how to treat text in parentheses and those who sing without being named. Search for existing artists first; give createName instead of artistId only for new ones. creditedAs in the result lists every wording the artist is credited by; pass those to include. Changes whose artistLine differs come first: a correct split usually changes none. Check conflicts for artists that already exist. Pass the returned parts and creditedAs to split_artist. ' +
+      'Dry run only. Preview replacing credits for a combined artist entry ("A feat. B & C", "Character (CV. Actor)") with individual artist credits in place. Put exact separators in leadingJoin (e.g., " feat." or " & "). Read the credits guide via read_guide for parenthetical text and uncredited vocalists. Search for existing artists first; specify createName instead of artistId only for new artists. creditedAs in the result lists each credited spelling; pass the spellings to include. Changes that alter artistLine appear first (a clean split usually alters none). Check conflicts for existing artists, then pass the returned parts and creditedAs to split_artist. ' +
       FOLLOW_POLICY,
     input: {
       sourceArtistId: splitSource,
@@ -127,7 +127,9 @@ export const bulkTools = {
       parts: z
         .array(
           ArtistSplitPartSchema.extend({
-            artistId: ArtistIdSchema.optional().describe("Omit it for an artist to create."),
+            artistId: ArtistIdSchema.optional().describe(
+              "Omit when creating a new artist via createName.",
+            ),
           }),
         )
         .min(2)
@@ -142,7 +144,7 @@ export const bulkTools = {
     effect: "destructive",
     confirm: true,
     description:
-      "Replace the credits of one artist with credits of several, create the new artists, and delete the source artist if nothing uses it any more. There is no undo. Confirm the preview with the user first. Preview again on conflict.",
+      "Replace credits for a combined artist with individual artist credits, create any new artists, and delete the source artist if no longer referenced. There is no undo. Confirm the preview with the user first, and re-run preview_artist_split on conflict.",
     input: {
       sourceArtistId: splitSource,
       creditedAs: artistSplitFields.creditedAs,

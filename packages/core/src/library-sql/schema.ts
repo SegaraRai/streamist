@@ -1,6 +1,6 @@
 import type { SqlColumn, SqlTable, SqlType, SqlView } from "./columns.ts";
 import { fingerprint } from "./fingerprint.ts";
-import { PLAYS_SQL_TABLE, TRACK_PLAYS_SQL_VIEW } from "./history.ts";
+import { HISTORY_SQL_NAMES, PLAYS_SQL_TABLE, TRACK_PLAYS_SQL_VIEW } from "./history.ts";
 import { LIBRARY_SQL_TABLES } from "./tables.ts";
 import { LIBRARY_SQL_VIEWS } from "./views.ts";
 
@@ -82,25 +82,27 @@ export function librarySqlSchemaInfo(options: LibrarySqlOptions = {}): {
   ];
 }
 
-/** Environment-specific SQLite caveats and Durable Object limits appended to schema docs. */
-export const LIBRARY_SQL_NOTES: readonly string[] = [
-  "Queries run on SQLite in a Cloudflare Durable Object, whose limits are lower than SQLite's defaults.",
-  "LIKE and GLOB patterns hold at most 50 bytes, about 16 Japanese characters: find longer text with instr(lower(title), lower('text')) > 0, as instr() is case-sensitive.",
-  "LIKE and lower() fold the case of ASCII letters only, and text compares exactly otherwise: full and half width, accents and kana differ. Search finds text regardless of these.",
-  "UNION, INTERSECT and EXCEPT join at most 5 SELECTs: list more values with VALUES (1), (2), and join more SELECTs in groups, each a subquery in FROM.",
-  "REGEXP, median() and percentile() do not exist. Window functions and the JSON functions do.",
-];
-
-/** Formats a plain-text schema summary and environment notes for query authors. */
-export function librarySqlSchemaDescription(options: LibrarySqlOptions = {}): string {
-  const describe = (name: string, columns: readonly SqlColumn[]) =>
-    `${name}(${columns.map((column) => (column.doc ? `${column.name}: ${column.doc}` : column.name)).join(", ")})`;
+/**
+ * Formats the tables and views as Markdown for the queries guide. Without `history`, it says what
+ * would show the history tables instead of describing them.
+ */
+export function librarySqlSchemaMarkdown(options: LibrarySqlOptions = {}): string {
+  const names = HISTORY_SQL_NAMES.map((name) => `\`${name}\``).join(" and ");
   return [
-    ...sqlTables(options)
-      .filter((table) => !table.internal)
-      .map((table) => describe(table.name, table.columns)),
-    ...sqlViews(options).map((view) => describe(view.name, view.columns)),
-    "",
-    ...LIBRARY_SQL_NOTES,
-  ].join("\n");
+    ...librarySqlSchemaInfo(options).map(
+      ({ name, columns }) =>
+        `### ${name}\n\n${columns
+          .map((column) =>
+            column.description
+              ? `\`${column.name}\` (${column.description})`
+              : `\`${column.name}\``,
+          )
+          .join(", ")}`,
+    ),
+    ...(options.history
+      ? []
+      : [
+          `Playback history is in ${names}, which need the permission to see it. The user can give it under Connected apps in Settings.`,
+        ]),
+  ].join("\n\n");
 }

@@ -9,7 +9,7 @@ it("names and describes every tool in a form both MCP and WebMCP accept", () => 
     expect(name).toMatch(/^[a-z][a-z0-9_]{0,127}$/u);
     expect(tool.description.trim()).not.toBe("");
     // Some clients truncate longer descriptions, and all descriptions are loaded each session;
-    // detailed reference data belongs in tool responses (e.g., get_library_schema for query_library).
+    // detailed reference data belongs in tool responses (e.g., the queries guide for query_library).
     expect(tool.description.length, name).toBeLessThanOrEqual(1024);
     expect(tool.scopes.length).toBeGreaterThan(0);
   }

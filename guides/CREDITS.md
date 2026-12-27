@@ -4,10 +4,11 @@ summary: How to credit featured artists, voice actors, group members and affilia
 
 # Crediting artists
 
-A recommended way to enter credits, for people and for agents that edit a library. The first
-section describes how Streamist treats credits. The rest is a convention: Streamist does not
-enforce it, and a library may follow another. Before editing an existing library, look at how its
-credits are written and what its owner asked for, and follow that where it differs from this guide.
+A recommended convention for entering credits, intended for both users and agents editing a library.
+The first section describes how Streamist stores and displays credits. The remaining sections are
+conventions that Streamist does not enforce; individual libraries may follow different ones. Before
+editing an existing library, check how its credits are formatted and follow the owner's preferences
+where they differ from this guide.
 
 All names in the examples are fictional.
 
@@ -15,39 +16,39 @@ All names in the examples are fictional.
 
 An album or a track has one ordered list of credits. Each credit has these fields:
 
-| Field         | Meaning                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| `artistId`    | The artist, whose page lists the album or track.                                          |
-| `role`        | What the artist did. It decides where the credit is shown.                                |
-| `creditedAs`  | The name to show instead of the artist's own, as printed on this release.                 |
-| `leadingJoin` | The text before this credit when it follows another, such as `" & "` or `" feat. "`.      |
-| `roleLabel`   | The role in the release's own words, such as `Strings arrangement`. `role` classifies it. |
+| Field         | Meaning                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `artistId`    | Target artist ID; the album or track appears on this artist's page.                                |
+| `role`        | Artist's role; determines where the credit is displayed.                                           |
+| `creditedAs`  | Display name override as printed on the release, shown instead of the artist's canonical name.     |
+| `leadingJoin` | Separator text placed before this credit when following another, such as `" & "` or `" feat. "`.   |
+| `roleLabel`   | Custom role label as printed on the release, such as `Strings arrangement` (`role` classifies it). |
 
-- **The artist line** ("A & B feat. C") shows the `primary` and `featured` credits in order. All
+- **The artist line** ("A & B feat. C") displays `primary` and `featured` credits in order. All
   other roles are listed separately, grouped by role.
-- **The first `primary` credit** is the artist that an album or track is filed under.
-- **`primary`, `featured` and `vocalist` credits** count as performing: the track is listed and
-  played on the artist's page. Other roles are listed there as credits.
-- **`leadingJoin` is kept exactly**, including its spaces. The first credit shown does not use its
-  own. When it is null, the default is `" feat. "` before the first featured artist and `", "`
-  otherwise.
-- **An update replaces the whole list.** Read the current credits first and send all of them back,
-  including the fields that do not change.
+- **The first `primary` credit** is the main artist under which an album or track is filed.
+- **`primary`, `featured`, and `vocalist` credits** count as performing credits: the track is listed
+  and playable on the artist's page. Other roles are listed under non-performing credits.
+- **`leadingJoin` is preserved verbatim**, including whitespace. The first displayed credit ignores
+  its own `leadingJoin`. When null, the default is `" feat. "` before the first featured artist and
+  `", "` otherwise.
+- **Updates replace the entire credit list.** Read the current credits first and send the complete
+  list back, including unchanged fields.
 
 ## Recommended convention
 
-1. **Give each person, character or group an artist of their own.** Do not create an artist for a
-   combination such as "Aoi Minase & Ren Tachikawa".
-2. **Keep the artist line as printed.** Put variations of a name in `creditedAs` and separators in
-   `leadingJoin`, so that the line reads like the release while each name links to its artist.
-3. **Do not split off text in parentheses.** Keep it in the `creditedAs` of the artist it describes.
-   If it covers several artists, keep it with the last of them.
-4. **Credit whoever sings but is not named as an artist of the line as `vocalist`.** This includes
-   the voice actor of a character and the singer in a group's parentheses. Say how in `roleLabel`,
-   such as `CV`, or `as Hinata` when several characters sing.
-5. **Do not guess.** Parentheses may hold a voice actor, a member, an affiliation or another name of
-   the same person. Check the booklet or another reliable source, and leave the credit as it is when
-   it stays unclear.
+1. **Create a separate artist entry for each person, character, or group.** Do not create a single
+   artist entry for combined names such as "Aoi Minase & Ren Tachikawa".
+2. **Preserve the printed artist line.** Put name variations in `creditedAs` and separators in
+   `leadingJoin` so the displayed line matches the release while each name links to its own artist.
+3. **Do not split off parenthetical text.** Keep it in the `creditedAs` field of the artist it
+   describes. If it applies to multiple artists, keep it on the last one.
+4. **Credit singers not listed as separate artists in the artist line as `vocalist`.** This includes
+   a character's voice actor and a group's featured singer shown in parentheses. Specify the detail
+   in `roleLabel`, such as `CV`, or `as Hinata` when multiple characters sing.
+5. **Do not guess.** Parentheses may indicate a voice actor, group member, affiliation, or alternate
+   name of the same person. Verify against the booklet or another reliable source, and leave the
+   credit unchanged if it remains unclear.
 
 ### Examples
 
@@ -58,7 +59,7 @@ An album or a track has one ordered list of credits. Each credit has these field
 | Lumen Works | `primary`  |               |
 | Mio Asakura | `featured` | `" feat."`    |
 
-The release prints no space after "feat.", so `leadingJoin` has none either.
+The release prints no space after "feat.", so `leadingJoin` omits the trailing space as well.
 
 **Character and voice actor:** `Hinata Kazami (CV. Yui Shiraishi)`
 
@@ -67,8 +68,8 @@ The release prints no space after "feat.", so `leadingJoin` has none either.
 | Hinata Kazami | `primary`  | `Hinata Kazami (CV. Yui Shiraishi)` |             |
 | Yui Shiraishi | `vocalist` |                                     | `CV`        |
 
-The voice of a character can differ between releases, so it belongs to the credit and not to the
-artist.
+Credit formats (and occasionally voice actors) vary across releases, so keep the `CV.` notation on
+the credit rather than in the character's artist name.
 
 **Several characters:** `Hinata Kazami (CV. Yui Shiraishi) & Sora Amagi (CV. Nana Kisaragi)`
 
@@ -88,7 +89,7 @@ artist.
 | Yui Shiraishi | `vocalist` |               |                                       | `as Hinata` |
 | Nana Kisaragi | `vocalist` |               |                                       | `as Sora`   |
 
-`creditedAs` only reproduces the printed text. The `vocalist` credits say who sings as whom.
+`creditedAs` reproduces the printed text; the `vocalist` credits map each singer to their character.
 
 **Singer of a group:** `Prism Arc (Mio Asakura)`
 
@@ -103,21 +104,23 @@ artist.
 | -------------- | ---------- | ------------------------------ |
 | Kei Tsukishiro | `composer` | `Kei Tsukishiro (Lumen Works)` |
 
-The group gets no credit of its own, since only the person is credited.
+Normally, only the individual is credited here, though a library may also credit the group if
+it wants to browse works by affiliation.
 
 ## Cleaning up an existing library
 
-- **One artist under several spellings:** merge them. The merge keeps each spelling as
-  `creditedAs` on the credits it moves and as an alias, so later imports find the same artist.
-- **One artist whose name holds several:** split it with **Split** on the artist page,
-  `streamist artist split`, or the agent tools `preview_artist_split` and `split_artist`. The credits
-  are replaced in place, so composers and other credits stay as they are.
-- **Different spellings of the same combination:** split each into the same artists. They need not
-  be merged first.
-- **Check the preview.** It lists the artist lines that would change first. A split that follows
-  this guide usually changes none. Neither a merge nor a split can be undone.
-- **Do not split at every separator.** `&`, `×`, `、` and similar characters are also part of the
-  names of groups.
+- **One artist under multiple spellings:** merge the duplicate entries. Merging preserves each
+  spelling as `creditedAs` on moved credits and adds it as an alias so future imports match the same
+  artist.
+- **One artist entry containing multiple artists:** split it using **Split** on the artist page,
+  `streamist artist split`, or the `preview_artist_split` and `split_artist` agent tools. Credits
+  are replaced in place, leaving composers and other credits unchanged.
+- **Different spellings of the same combination:** split each entry into the same target artists.
+  You do not need to merge them first.
+- **Check the preview.** The preview lists any artist lines that will change first; a split that
+  follows this guide usually changes none. Neither merges nor splits can be undone.
+- **Do not split on every separator.** Characters such as `&`, `×`, and `、` can also be part of a
+  single group's name.
 
-Imports do not apply this convention. Importing files tagged with a combined name again creates an
-artist of that name again, unless the name is an alias of an existing artist.
+Imports do not apply this convention automatically. Importing files tagged with a combined name
+creates a combined artist again unless that string is registered as an alias of an existing artist.

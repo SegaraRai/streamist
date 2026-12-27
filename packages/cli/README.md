@@ -149,10 +149,11 @@ in use.
 
 ### Ask the library anything
 
-`library query` runs one read-only SQL `SELECT` over the library, and `--schema` lists the tables:
+`library query` runs one read-only SQL `SELECT` over the library, and the `queries` guide lists
+the tables and shows examples:
 
 ```sh
-streamist library query --schema
+streamist guide queries
 streamist library query "SELECT release_year, count(*) AS albums FROM albums GROUP BY 1 ORDER BY 1"
 ```
 

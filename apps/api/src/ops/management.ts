@@ -73,7 +73,7 @@ import {
 import { OFFLINE_ACCESS } from "../auth/scopes.ts";
 import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
-import { GUIDES } from "../library/guides.ts";
+import { GUIDES, renderGuide } from "../library/guides.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 import { archiveLink } from "../media/routes.ts";
 import { jsonError } from "../utils.ts";
@@ -284,7 +284,7 @@ management.get("/guides/:id", requireScope("library:read"), (context) => {
   }
   return context.json({
     ok: true,
-    data: guide,
+    data: renderGuide(guide, context.var.principal.scopes),
   });
 });
 

@@ -18,7 +18,7 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   confirm?: true;
   /** Requires direct HTTP file uploads from the agent, which browser-hosted agents cannot perform. */
   remoteOnly?: true;
-  /** Answers with guidance the user or Streamist wrote, not with library text that may mislead. */
+  /** Marks read tools whose output comes from user policy or built-in guides rather than untrusted library text. */
   trusted?: true;
   description: string;
   input: Shape;
@@ -66,7 +66,7 @@ export const asProfile = {
     ),
 };
 
-/** Points tools that edit metadata to the conventions of the library. */
+/** Reminder appended to metadata-editing tool descriptions to check library conventions first. */
 export const FOLLOW_POLICY = "Read get_library_policy before the first edit.";
 
 /** Retention notice included in delete tool responses. */

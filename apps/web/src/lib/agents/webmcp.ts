@@ -61,12 +61,11 @@ export function webMcpTools({
   return agentToolsFor(heldScopes({ owner: instanceOwner, browser: true })).filter((name) => {
     const tool: AgentTool = AGENT_TOOLS[name];
     // Preview tools prepare write operations, which managed profiles cannot perform.
-    // The policy that guides them is hidden from managed profiles.
+    // Library policy and guides are also hidden from managed profiles.
     const changes =
       tool.scopes.includes("library:write") ||
       name.startsWith("preview_") ||
-      name === "get_library_policy" ||
-      name === "read_guide";
+      name === "get_library_policy";
     return !tool.remoteOnly && (canManageLibrary || !changes);
   });
 }

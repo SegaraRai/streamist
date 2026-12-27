@@ -61,7 +61,7 @@
 
   const artistName = (id: string) => collectionName("artist", id);
 
-  /** Names of the artists that a split credits instead. */
+  /** Display names of the replacement artists in a split operation. */
   const splitNames = $derived.by(() => {
     const parts = ArtistSplitRequestSchema.safeParse(shown?.input).data?.parts ?? [];
     return parts.map(({ artistId, createName }) => createName ?? artistName(artistId));

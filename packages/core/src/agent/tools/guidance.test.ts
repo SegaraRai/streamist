@@ -26,13 +26,13 @@ function handlers(text: string) {
   });
 }
 
-it("answers the policy with the guides to read", async () => {
+it("returns the library policy and available guides", async () => {
   const { value } = await handlers("Leave genres empty.").get_library_policy({});
   expect(value).toMatchObject({ policy: "Leave genres empty.", guides: [credits] });
   expect((await handlers("").get_library_policy({})).value).toMatchObject({ policy: null });
 });
 
-it("reads a guide by ID and lists the guides for an unknown one", async () => {
+it("reads a guide by ID and returns available guides when not found", async () => {
   const { read_guide: read } = handlers("");
   expect((await read({ id: "CREDITS" })).value).toMatchObject({ text: "# Crediting artists" });
   expect(await read({ id: "unknown" })).toEqual({
@@ -41,7 +41,7 @@ it("reads a guide by ID and lists the guides for an unknown one", async () => {
   });
 });
 
-it("gives agents no way to write the policy", () => {
+it("prevents agents from acquiring policy:write scope", () => {
   expect(SCOPE_POLICIES["policy:write"].tokens).toBe(false);
   for (const tool of Object.values(AGENT_TOOLS) as AgentTool[]) {
     expect(tool.scopes).not.toContain("policy:write");

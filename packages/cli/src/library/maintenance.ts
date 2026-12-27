@@ -1,5 +1,4 @@
 import type { Command } from "@commander-js/extra-typings";
-import { HISTORY_SQL_NAMES, librarySqlSchemaDescription } from "@streamist/core/library-sql";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
@@ -43,21 +42,11 @@ export function registerMaintenance(program: Command) {
   library
     .command("query")
     .description(
-      "Run a read-only SQL SELECT query over the library (pass - to read from stdin; use --schema to list tables)",
+      "Run a read-only SQL SELECT query over the library (pass - to read from stdin; see streamist guide queries for tables and examples)",
     )
-    .argument("[sql]", "The query, or - for standard input")
-    .option("--schema", "Print available tables and views")
-    .action(async (sql, options, command) => {
+    .argument("<sql>", "The query, or - for standard input")
+    .action(async (sql, _options, command) => {
       const ctx = contextOf(command);
-      if (options.schema || !sql) {
-        process.stdout.write(
-          librarySqlSchemaDescription({
-            history: true,
-          }) +
-            `\n${HISTORY_SQL_NAMES.join(" and ")} need the permission to see your playback history, which you give when you sign in.\n`,
-        );
-        return;
-      }
       const text = sql === "-" ? await readStdin() : sql;
       const answer = await (await ctx.client()).queryLibrary(text);
       ctx.out.data(answer, () => {

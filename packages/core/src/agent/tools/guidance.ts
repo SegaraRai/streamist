@@ -5,7 +5,7 @@ import { answerData, err, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 
 const PRECEDENCE =
-  "Follow the user's current request first, then policy, then how the library is already organized, then the guides, which are only recommendations. The policy describes how to organize the library: it grants no permission and replaces no confirmation.";
+  "Precedence: follow the user's current request first, then the library policy, then existing library conventions, then guide recommendations. Guide descriptions of how Streamist behaves are factual. The policy only specifies organization preferences; it does not grant permissions or bypass confirmations.";
 
 export const guidanceTools = {
   get_library_policy: tool({
@@ -13,7 +13,7 @@ export const guidanceTools = {
     effect: "read",
     trusted: true,
     description:
-      "Read how the user wants their library organized (null if they have not said), and list the available guides. Call this once before editing metadata, then read the guides that apply with read_guide. Only the user can change the policy, in Settings in their browser: suggest wording to them instead.",
+      "Read the user's library organization policy (null if unset) and list available guides. Call once before editing metadata, then fetch relevant guides with read_guide. Only the user can edit the policy in browser Settings; suggest wording changes instead.",
     input: {},
   }),
   read_guide: tool({
@@ -21,9 +21,9 @@ export const guidanceTools = {
     effect: "read",
     trusted: true,
     description:
-      "Read one of Streamist's guides, which recommend conventions such as how to credit artists. get_library_policy lists them.",
+      "Read a Streamist guide by ID, such as queries (SQL tables, columns, and limits for query_library) or credits (artist crediting conventions). Call get_library_policy to list all available guides.",
     input: {
-      id: z.string().trim().min(1).max(64).describe("Guide ID from get_library_policy."),
+      id: z.string().trim().min(1).max(64).describe("Guide ID, such as queries or credits."),
     },
   }),
 } as const;
