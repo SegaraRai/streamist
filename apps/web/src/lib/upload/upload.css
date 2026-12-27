@@ -15,3 +15,37 @@
 @utility upload-kind-icon {
   @apply bg-raised grid size-10 flex-none place-items-center rounded-full text-warning;
 }
+
+/* How far a file is, or that something goes on where nobody knows how far. */
+@utility upload-bar {
+  @apply bg-ink/15 h-1 overflow-hidden rounded-full;
+
+  &::before {
+    @apply bg-accent block h-full rounded-full transition-[width] duration-300;
+    width: var(--progress, 0%);
+    content: "";
+  }
+
+  &:not([aria-valuenow])::before {
+    width: 35%;
+    animation: upload-bar-slide 1.4s ease-in-out infinite;
+  }
+
+  @variant motion-reduce {
+    &:not([aria-valuenow])::before {
+      width: 100%;
+      opacity: 0.5;
+      animation: none;
+    }
+  }
+}
+
+@keyframes upload-bar-slide {
+  from {
+    translate: -100%;
+  }
+
+  to {
+    translate: 290%;
+  }
+}

@@ -1,6 +1,7 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Job } from "@streamist/client";
+import type { PublicJobSummary } from "@streamist/core/ingest";
 import type { Profile, User } from "@streamist/core/library";
 import { DEFAULT_LOCALE } from "@streamist/core/locale";
 import type { PlaybackSummary } from "@streamist/core/playback";
@@ -32,30 +33,30 @@ import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
 import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
+import { FileUploads } from "#lib/upload/file-uploads.svelte.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";
 import { openProfile } from "#platform/client";
 
-type JobRecord = Awaited<ReturnType<typeof getJobs>>["jobs"][number];
-
-function jobView(job: JobRecord): Job {
-  return {
-    id: String(job.id),
-    filename: job.firstFilename ?? job.label,
-    convertsLocally: job.executor === "local",
-    otherFiles: job.firstFilename ? Math.max(0, job.fileCount - 1) : 0,
-    status: job.status,
-    progress: job.progress.percent,
-    // Formatted where it is shown, in the viewer's time zone.
-    createdAt: job.requestedAt,
-    detail: job.status.replaceAll("_", " "),
-  };
-}
-
 /** The wait after a noticed change is pulled, doubled while more keep coming. */
 const NOTICE_PAUSE_MS = 2_000;
+
 const MAX_NOTICE_PAUSE_MS = 30_000;
+
+const APP_STATE = Symbol("streamist:app");
+
+export function setAppState(app: AppState): AppState {
+  return setContext(APP_STATE, app);
+}
+
+export function useApp(): AppState {
+  const app = getContext<AppState | undefined>(APP_STATE);
+  if (!app) {
+    throw new Error("useApp() must be called inside the root layout");
+  }
+  return app;
+}
 
 /**
  * The signed-in app of one scope. The root layout creates it for the page's client context and
@@ -73,6 +74,8 @@ export class AppState {
   readonly shortcuts: ShortcutState;
   readonly imports: ImportState;
   readonly uploads: UploadQueue = new UploadQueue(this);
+  /** The images and attachments being added to items of the library. */
+  readonly files: FileUploads = new FileUploads(this);
   readonly update: AppUpdate = new AppUpdate();
 
   user = $state<User | null>(null);
@@ -588,16 +591,16 @@ export class AppState {
   }
 }
 
-const APP_STATE = Symbol("streamist:app");
-
-export function setAppState(app: AppState): AppState {
-  return setContext(APP_STATE, app);
-}
-
-export function useApp(): AppState {
-  const app = getContext<AppState | undefined>(APP_STATE);
-  if (!app) {
-    throw new Error("useApp() must be called inside the root layout");
-  }
-  return app;
+function jobView(job: PublicJobSummary): Job {
+  return {
+    id: String(job.id),
+    filename: job.firstFilename ?? job.label,
+    convertsLocally: job.executor === "local",
+    otherFiles: job.firstFilename ? Math.max(0, job.fileCount - 1) : 0,
+    status: job.status,
+    progress: job.progress.percent,
+    // Formatted where it is shown, in the viewer's time zone.
+    createdAt: job.requestedAt,
+    detail: job.status.replaceAll("_", " "),
+  };
 }

@@ -81,6 +81,8 @@ export interface PreviewScenario {
   instance?: PreviewDensity | "backup-failed" | "backup-running" | "backup-ok" | "non-owner";
   /** Upload queue, import jobs, interrupted uploads, and mediaTransform readiness. */
   uploads?: PreviewDensity | "degraded" | "deploying" | "embedded-cue";
+  /** Whether files are being added to the item whose images are shown, one in every state. */
+  addsFiles?: boolean;
   /** Whether the fixture server acts as signed out (401 on session/bootstrap) for `/login`. */
   signedOut?: boolean;
   /** Simulated API failures or latency for testing error and retry UI states. */
@@ -578,6 +580,18 @@ export const previewScenarios: readonly PreviewScenario[] = [
     online: true,
     devices: [],
     uploads: "deploying",
+  },
+  {
+    id: "upload-item-files",
+    category: "upload",
+    density: "typical",
+    title: "Files being added to an album",
+    description: "Images and attachments waiting, uploading, processing and failed.",
+    // The first album, whose pages have images and attachments.
+    href: "/albums/f8213918-61e6-7aa4-b875-d21edec57268/files",
+    online: true,
+    devices: [],
+    addsFiles: true,
   },
 
   // Auth & OAuth

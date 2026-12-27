@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { LIMITS } from "@streamist/core/limits";
+  import type { PublicAttachment } from "@streamist/core/library";
   import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
-  import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
@@ -16,21 +16,34 @@
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
-  import { uploadProgressMessage } from "#lib/upload/upload.ts";
+  import { withUploads } from "#lib/upload/added-items.ts";
+  import UploadingFile from "#lib/upload/UploadingFile.svelte";
 
   const app = useApp();
 
   let { albumId }: { albumId: string } = $props();
 
   const attachments = $derived(app.library.albumAttachments(albumId));
-  type Attachment = (typeof attachments)[number];
+  const items = $derived(
+    withUploads(
+      attachments,
+      app.files.of(
+        {
+          type: "album",
+          id: albumId,
+        },
+        "attachment",
+      ),
+      (upload) => app.files.result(upload),
+    ),
+  );
 
   let section = $state<HTMLElement>();
   let renameDialog = $state<HTMLDialogElement>();
   let moveDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
   // What the open dialog is about. It outlives the dialog, whose text would change as it closes.
-  let chosen = $state.raw<Attachment>();
+  let chosen = $state.raw<PublicAttachment>();
   let name = $state("");
   let targetId = $state("");
   let status = $state<UiMessage | null>(null);
@@ -43,40 +56,15 @@
     failed = failure;
   }
 
-  /** Adds the chosen files, as many as the album still has room for. */
-  export async function add(files: readonly File[]) {
-    const accepted = files.slice(0, Math.max(0, LIMITS.albumAttachments - attachments.length));
-    report(msg`Preparing files…`);
-    // The images above may fill the screen, and what happens now shows here.
+  /** Shows the list, which the images above may push off the screen, after files are added to it. */
+  export async function reveal() {
     await tick();
-    section?.scrollIntoView({ block: "nearest" });
-    try {
-      await app.library.addAttachments(albumId, accepted, (index, progress) => {
-        const step = uploadProgressMessage(progress);
-        const text = $t(step);
-        report(
-          accepted.length > 1
-            ? msg`File ${String(index + 1)} of ${String(accepted.length)}: ${text}`
-            : step,
-        );
-      });
-      report(
-        accepted.length < files.length
-          ? msg`${plural(accepted.length, {
-              one: "Added # file; the rest would go past the limit.",
-              other: "Added # files; the rest would go past the limit.",
-            })}`
-          : msg`${plural(accepted.length, {
-              one: "File added",
-              other: "Added # files",
-            })}`,
-      );
-    } catch (error) {
-      report(errorMessage(error, msg`Could not add the file`), true);
-    }
+    section?.scrollIntoView({
+      block: "nearest",
+    });
   }
 
-  async function download(attachment: Attachment) {
+  async function download(attachment: PublicAttachment) {
     try {
       const { saved } = await app.library.saveMedia([attachment.id], "original");
       report(saved === 0 ? msg`This file is not available` : null, saved === 0);
@@ -85,14 +73,14 @@
     }
   }
 
-  function details({ name: filename, sourceFile }: Attachment) {
+  function details({ name: filename, sourceFile }: PublicAttachment) {
     const extension = /.\.([^.\s]{1,8})$/u.exec(filename)?.[1]?.toUpperCase();
     return [extension, sourceFile && formatBytes(sourceFile.byteSize, app.user?.locale)]
       .filter(Boolean)
       .join(" · ");
   }
 
-  function fileType({ sourceFile }: Attachment) {
+  function fileType({ sourceFile }: PublicAttachment) {
     const mediaType = sourceFile?.mediaType ?? "";
     return mediaType === "application/pdf"
       ? "pdf"
@@ -135,89 +123,96 @@
       {$t`Attachments`}
     </h2>
   </header>
-  {#if attachments.length}
+  {#if items.length}
     <ul {...style("item-list")}>
-      {#each attachments as attachment (attachment.id)}
-        <li {@attach actionMenuOnContextMenu} {...style("item-row press-row")}>
-          <span {...style("item-row-icon")}>
-            <span
-              {...style(
-                {
-                  pdf: "icon-lucide--book-open",
-                  text: "icon-lucide--file-text",
-                  other: "icon-lucide--file",
-                }[fileType(attachment)],
-              )}
-            ></span>
-          </span>
-          <div {...style("select-text item-row-content")}>
-            <strong {...style("block truncate font-medium")} title={attachment.name}>
-              {attachment.name}
-            </strong>
-            <small {...style("text-muted")}>
-              {details(attachment)}
-            </small>
-          </div>
-          <ActionMenu
-            id={`attachment-actions-${attachment.id}`}
-            label={$t`Actions for ${attachment.name}`}
-          >
-            {#snippet trigger()}
-              <span {...style("icon-lucide--ellipsis text-lg")}></span>
-            {/snippet}
-            <button
-              {...style("action-menu-item")}
-              type="button"
-              disabled={!attachment.sourceFile?.downloadPath}
-              onclick={() => {
-                void download(attachment);
-              }}
+      {#each items as entry (entry.key)}
+        {#if entry.upload}
+          <li {...style("item-row")}>
+            <UploadingFile upload={entry.upload} layout="file" />
+          </li>
+        {:else}
+          {const attachment = $derived(entry.item)}
+          <li {@attach actionMenuOnContextMenu} {...style("item-row press-row")}>
+            <span {...style("item-row-icon")}>
+              <span
+                {...style(
+                  {
+                    pdf: "icon-lucide--book-open",
+                    text: "icon-lucide--file-text",
+                    other: "icon-lucide--file",
+                  }[fileType(attachment)],
+                )}
+              ></span>
+            </span>
+            <div {...style("select-text item-row-content")}>
+              <strong {...style("block truncate font-medium")} title={attachment.name}>
+                {attachment.name}
+              </strong>
+              <small {...style("text-muted")}>
+                {details(attachment)}
+              </small>
+            </div>
+            <ActionMenu
+              id={`attachment-actions-${attachment.id}`}
+              label={$t`Actions for ${attachment.name}`}
             >
-              <span {...style("icon-lucide--download")}></span>
-              {$t`Download`}
-            </button>
-            {#if app.canManageLibrary}
-              <div {...style("action-menu-divider")} role="separator"></div>
+              {#snippet trigger()}
+                <span {...style("icon-lucide--ellipsis text-lg")}></span>
+              {/snippet}
               <button
                 {...style("action-menu-item")}
                 type="button"
+                disabled={!attachment.sourceFile?.downloadPath}
                 onclick={() => {
-                  chosen = attachment;
-                  name = attachment.name;
-                  renameDialog?.showModal();
+                  void download(attachment);
                 }}
               >
-                <span {...style("icon-lucide--pencil")}></span>
-                {$t`Rename`}
+                <span {...style("icon-lucide--download")}></span>
+                {$t`Download`}
               </button>
-              <button
-                {...style("action-menu-item")}
-                type="button"
-                disabled={!targets.length}
-                onclick={() => {
-                  chosen = attachment;
-                  targetId = "";
-                  moveDialog?.showModal();
-                }}
-              >
-                <span {...style("icon-lucide--folder-input")}></span>
-                {$t`Move to another album`}
-              </button>
-              <div {...style("action-menu-divider")} role="separator"></div>
-              <button
-                {...style("text-danger action-menu-item")}
-                type="button"
-                onclick={() => {
-                  chosen = attachment;
-                  deleteDialog?.showModal();
-                }}
-              >
-                <span {...style("icon-lucide--trash-2")}></span>
-                {$t`Delete`}
-              </button>
-            {/if}
-          </ActionMenu>
-        </li>
+              {#if app.canManageLibrary}
+                <div {...style("action-menu-divider")} role="separator"></div>
+                <button
+                  {...style("action-menu-item")}
+                  type="button"
+                  onclick={() => {
+                    chosen = attachment;
+                    name = attachment.name;
+                    renameDialog?.showModal();
+                  }}
+                >
+                  <span {...style("icon-lucide--pencil")}></span>
+                  {$t`Rename`}
+                </button>
+                <button
+                  {...style("action-menu-item")}
+                  type="button"
+                  disabled={!targets.length}
+                  onclick={() => {
+                    chosen = attachment;
+                    targetId = "";
+                    moveDialog?.showModal();
+                  }}
+                >
+                  <span {...style("icon-lucide--folder-input")}></span>
+                  {$t`Move to another album`}
+                </button>
+                <div {...style("action-menu-divider")} role="separator"></div>
+                <button
+                  {...style("text-danger action-menu-item")}
+                  type="button"
+                  onclick={() => {
+                    chosen = attachment;
+                    deleteDialog?.showModal();
+                  }}
+                >
+                  <span {...style("icon-lucide--trash-2")}></span>
+                  {$t`Delete`}
+                </button>
+              {/if}
+            </ActionMenu>
+          </li>
+        {/if}
       {/each}
     </ul>
   {:else}

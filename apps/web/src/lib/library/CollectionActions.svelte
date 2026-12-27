@@ -30,7 +30,7 @@
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
-  import { uploadProgressMessage } from "#lib/upload/upload.ts";
+  import { fileUploadLabel } from "#lib/upload/status-label.ts";
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import AliasEditor from "./AliasEditor.svelte";
@@ -120,6 +120,7 @@
 
   async function saveFiles(quality: "original" | "encoded") {
     artworkStatus = null;
+    artworkUploadId = null;
     try {
       await app.library.exportArchive([collection.id], quality);
     } catch (cause) {
@@ -294,20 +295,24 @@
     );
   }
 
-  async function artwork(file: File) {
-    artworkStatus = msg`Preparing artwork…`;
-    try {
-      await app.library.uploadCollectionArtwork(
-        { type: collection.kind as "album" | "artist", id: collection.id },
-        file,
-        (progress) => {
-          artworkStatus = uploadProgressMessage(progress);
-        },
-      );
-      artworkStatus = msg`Artwork attached`;
-    } catch (error) {
-      artworkStatus = errorMessage(error, msg`Artwork upload failed`);
-    }
+  let artworkUploadId = $state<string | null>(null);
+  const artworkUpload = $derived(app.files.find(artworkUploadId));
+  const menuStatus = $derived(
+    !artworkUpload
+      ? artworkStatus
+      : artworkUpload.status === "done"
+        ? msg`Artwork attached`
+        : (artworkUpload.error ?? fileUploadLabel(artworkUpload)),
+  );
+
+  function artwork(file: File) {
+    const { added } = app.files.add(
+      { type: collection.kind, id: collection.id },
+      [file],
+      "artwork",
+    );
+    artworkUploadId = added[0]?.id ?? null;
+    artworkStatus = added.length ? null : msg`This item has as many images as it can hold.`;
   }
 </script>
 
@@ -403,7 +408,7 @@
       aria-hidden="true"
       onchange={(event) => {
         if (event.currentTarget.files?.[0]) {
-          void artwork(event.currentTarget.files[0]);
+          artwork(event.currentTarget.files[0]);
         }
       }}
     />
@@ -484,9 +489,9 @@
       {$t`Delete`}
     </button>
   {/if}
-  {#if artworkStatus}
+  {#if menuStatus}
     <small>
-      {typeof artworkStatus === "string" ? artworkStatus : $t(artworkStatus)}
+      {typeof menuStatus === "string" ? menuStatus : $t(menuStatus)}
     </small>
   {/if}
 </ActionMenu>

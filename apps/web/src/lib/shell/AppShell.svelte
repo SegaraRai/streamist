@@ -260,14 +260,21 @@
     const uploading = app.imports.isUploading;
     void askBeforeClosing(
       uploading
-        ? {
-            title: $t`Music is still being uploaded`,
-            message: app.uploads.isStoring
-              ? $t`Streamist is still reading the files you chose. If you close it now, some of them won't be imported.`
-              : $t`If you close Streamist now, the upload will pause and resume the next time you open Streamist.`,
-            close: $t`Close anyway`,
-            stay: $t`Keep uploading`,
-          }
+        ? app.files.isUploading
+          ? {
+              title: $t`Files are still being uploaded`,
+              message: $t`If you close Streamist now, the images and attachments that are not uploaded yet won't be added.`,
+              close: $t`Close anyway`,
+              stay: $t`Keep uploading`,
+            }
+          : {
+              title: $t`Music is still being uploaded`,
+              message: app.uploads.isStoring
+                ? $t`Streamist is still reading the files you chose. If you close it now, some of them won't be imported.`
+                : $t`If you close Streamist now, the upload will pause and resume the next time you open Streamist.`,
+              close: $t`Close anyway`,
+              stay: $t`Keep uploading`,
+            }
         : null,
     );
     if (!uploading) {

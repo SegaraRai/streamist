@@ -1,19 +1,20 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Collection, Job, TagView, Track } from "@streamist/client";
-import { companionFileLimit } from "@streamist/core/ingest";
 import {
-  type MediaQuality,
-  type PublicLibraryEntity,
-  type User,
   albumAttachments,
   tagNameKey,
+  type MediaQuality,
+  type PublicAttachment,
+  type PublicImage,
+  type PublicLibraryEntity,
+  type PublicPlaylist,
+  type User,
 } from "@streamist/core/library";
 import type { LibraryPart } from "@streamist/core/library-part";
-import { uploadKind } from "@streamist/core/media";
 import { sortByNameSimilarity } from "@streamist/core/text";
 
-import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
+import { enqueueLibraryCommand, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import {
@@ -30,7 +31,6 @@ import {
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
-import { uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
 
 type ImageOwner = {
   type: "album" | "artist" | "playlist";
@@ -356,7 +356,7 @@ export class LibraryState {
   collectionImages(owner: ImageOwner) {
     return this.#entities
       .filter(
-        (entity): entity is Extract<PublicLibraryEntity, { entityType: "image" }> =>
+        (entity): entity is PublicImage =>
           entity.entityType === "image" &&
           entity.owner.type === owner.type &&
           entity.owner.id === owner.id,
@@ -364,9 +364,19 @@ export class LibraryState {
       .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
   }
 
+  /** The image that was made from an uploaded file. */
+  imageOfFile(sourceFileId: string) {
+    const path = `/media/source/${sourceFileId}`;
+    return this.#entities.find(
+      (entity): entity is PublicImage =>
+        // The apps get whole URLs of media.
+        entity.entityType === "image" && Boolean(entity.downloadPath?.endsWith(path)),
+    );
+  }
+
   attachment(id: string) {
     return this.#entities.find(
-      (entity): entity is Extract<PublicLibraryEntity, { entityType: "attachment" }> =>
+      (entity): entity is PublicAttachment =>
         entity.entityType === "attachment" && entity.id === id,
     );
   }
@@ -452,7 +462,7 @@ export class LibraryState {
 
   async movePlaylistEntry(playlistId: string, entryId: string, direction: -1 | 1) {
     const playlist = this.#entities.find(
-      (entity): entity is Extract<PublicLibraryEntity, { entityType: "playlist" }> =>
+      (entity): entity is PublicPlaylist =>
         entity.entityType === "playlist" && entity.id === playlistId,
     );
     if (!playlist) {
@@ -676,97 +686,7 @@ export class LibraryState {
     });
   }
 
-  async uploadCollectionArtwork(
-    owner: { type: "album" | "artist"; id: string },
-    file: File,
-    onProgress: (progress: UploadProgress) => void,
-  ) {
-    return this.uploadCollectionImage(owner, file, "artwork", onProgress);
-  }
-
-  async uploadCollectionImage(
-    owner: ImageOwner,
-    file: File,
-    role: "artwork" | "heroBackground" | null,
-    onProgress: (progress: UploadProgress) => void,
-  ) {
-    const client = this.#host.client;
-    const existingImageIds = new Set(this.collectionImages(owner).map((image) => image.id));
-    // An image converted on this device does not need the server's media processing.
-    if (!this.#host.imports.convertsLocally && !(await this.#host.refreshMediaReadiness())) {
-      throw new LocalizedError(msg`Media processing is temporarily unavailable.`);
-    }
-    if (!this.#host.user || uploadKind(file) !== "image") {
-      throw new LocalizedError(msg`Choose an image file`);
-    }
-    const job = await this.#host.imports.uploading(async () => {
-      const result = await uploadFile(client, file, onProgress, undefined, {
-        kind: "image",
-        imageOwner: owner,
-        imageRole: role,
-      });
-      if (result.job) {
-        return result.job;
-      }
-      // Converted where this device converts imports, as music is.
-      await this.#host.imports.handOver(result.sourceFileId, file);
-      return await this.#host.imports.commit(result.sourceId, [result.sourceFileId]);
-    });
-    // Encoding the largest variant of a big image can take a while; the wait grows to 5 s
-    // between checks and gives up after about three minutes.
-    const deadline = Date.now() + 180_000;
-    for (let delay = 1_000; Date.now() < deadline; delay = Math.min(delay * 1.5, 5_000)) {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      const { status } = await getJob(client, job.id);
-      if (status === "failed") {
-        throw new LocalizedError(msg`Image processing failed`);
-      }
-      if (status !== "succeeded") {
-        continue;
-      }
-      await this.#host.sync();
-      if (!this.collectionImages(owner).some((image) => !existingImageIds.has(image.id))) {
-        throw new LocalizedError(msg`The processed image was not added`);
-      }
-      return;
-    }
-    throw new LocalizedError(
-      msg`The image is still being processed. It appears once processing finishes.`,
-    );
-  }
-
   // Attachments.
-
-  /** Keeps files with an album as they are, one after another. */
-  async addAttachments(
-    albumId: string,
-    files: readonly File[],
-    onProgress: (index: number, progress: UploadProgress) => void,
-  ) {
-    for (const file of files) {
-      checkAttachment(file);
-    }
-    try {
-      await this.#host.imports.uploading(async () => {
-        for (const [index, file] of files.entries()) {
-          await uploadFile(
-            this.#host.client,
-            file,
-            (progress) => {
-              onProgress(index, progress);
-            },
-            undefined,
-            { attachmentAlbumId: albumId },
-          );
-        }
-      });
-    } catch (error) {
-      // Those before the one that failed are with the album already.
-      this.#host.syncInBackground();
-      throw error;
-    }
-    await this.#host.sync();
-  }
 
   async renameAttachment(attachmentId: string, name: string) {
     if (!name.trim()) {
@@ -792,24 +712,5 @@ export class LibraryState {
       type: "attachment.delete",
       attachmentId,
     });
-  }
-}
-
-/** Refuses a file that the server would not keep with an album, before anything is sent. */
-function checkAttachment(file: File) {
-  if (uploadKind(file) === "audio") {
-    throw new LocalizedError(msg`“${file.name}” is music. Import it instead.`);
-  }
-  if (file.size === 0) {
-    throw new LocalizedError(msg`“${file.name}” is empty`);
-  }
-  const limit = companionFileLimit({
-    kind: "supplemental",
-    filename: file.name,
-  });
-  if (limit !== null && file.size > limit) {
-    throw new LocalizedError(
-      msg`“${file.name}” is larger than ${String(limit / (1024 * 1024))} MB`,
-    );
   }
 }

@@ -81,6 +81,8 @@ export interface UploadFileResult {
   sourceFileId: SourceFileId;
   outcome: "stored" | "queued" | "attached";
   job: PublicJobSummary | null;
+  /** What the file became, where it was uploaded as an attachment. */
+  attachmentId: string | null;
 }
 
 export interface UploadCheckpoint {
@@ -558,5 +560,6 @@ export async function uploadFile(
     sourceFileId: created.sourceFileId,
     outcome: completed.outcome,
     job: completed.outcome === "queued" ? completed.job : null,
+    attachmentId: completed.outcome === "attached" ? completed.attachmentId : null,
   };
 }

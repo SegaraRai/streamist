@@ -2,6 +2,9 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { Job } from "@streamist/client";
 
+import type { FileUpload } from "./file-uploads.svelte.ts";
+import { uploadProgressMessage } from "./upload.ts";
+
 /** What an upload, a job or one of its files is doing, as the import screen says it. */
 export function uploadStatusLabel(status: string): MessageDescriptor {
   switch (status) {
@@ -32,6 +35,20 @@ export function uploadStatusLabel(status: string): MessageDescriptor {
     default:
       return msg`Failed`;
   }
+}
+
+/** What a file being added to an item is doing, with how far it is where that is known. */
+export function fileUploadLabel({
+  status,
+  progress,
+}: Pick<FileUpload, "status" | "progress">): MessageDescriptor {
+  return status === "hashing" || status === "uploading"
+    ? uploadProgressMessage({
+        phase: status,
+        loaded: progress,
+        total: 1,
+      })
+    : uploadStatusLabel(status === "processing" ? "running" : status);
 }
 
 /** What a job waits for, where that is not the server. */

@@ -35,6 +35,11 @@ msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# mor
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:38
+msgid "Adding {0}"
+msgstr "Adding {0}"
+
 #: src/lib/upload/CueEncodingDialog.svelte:112
 msgid "Artist"
 msgstr "Artist"
@@ -44,14 +49,20 @@ msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 
 #: src/lib/upload/CueEncodingDialog.svelte:141
+#: src/lib/upload/UploadingFile.svelte:112
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/upload/status-label.ts:30
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:111
+msgid "Cancel adding {0}"
+msgstr "Cancel adding {0}"
+
+#: src/lib/upload/status-label.ts:33
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/lib/upload/status-label.ts:11
+#: src/lib/upload/status-label.ts:14
 msgid "Checking file"
 msgstr "Checking file"
 
@@ -79,7 +90,7 @@ msgstr "Choose the text encoding of <0>{filename}</0>"
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/upload/status-label.ts:24
+#: src/lib/upload/status-label.ts:27
 msgid "Completed"
 msgstr "Completed"
 
@@ -100,7 +111,7 @@ msgstr "Convert on the server"
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
-#: src/lib/upload/status-label.ts:43
+#: src/lib/upload/status-label.ts:60
 msgid "Converting on a computer"
 msgstr "Converting on a computer"
 
@@ -134,11 +145,20 @@ msgstr "CUE sheets and lyrics files must be 1 MB or smaller"
 msgid "Discard {0}"
 msgstr "Discard {0}"
 
+#: src/lib/upload/UploadingFile.svelte:112
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:111
+msgid "Dismiss {0}"
+msgstr "Dismiss {0}"
+
 #: src/lib/upload/UploadDropZone.svelte:73
 msgid "Drop your music here"
 msgstr "Drop your music here"
 
-#: src/lib/upload/status-label.ts:33
+#: src/lib/upload/status-label.ts:36
 msgid "Failed"
 msgstr "Failed"
 
@@ -151,7 +171,7 @@ msgstr "File"
 msgid "Files of {0}"
 msgstr "Files of {0}"
 
-#: src/lib/upload/status-label.ts:15
+#: src/lib/upload/status-label.ts:18
 msgid "Finalizing"
 msgstr "Finalizing"
 
@@ -170,6 +190,10 @@ msgstr "Hide older completed uploads"
 #: src/lib/upload/ImportJobsSection.svelte:452
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
+
+#: src/lib/upload/file-uploads.svelte.ts:432
+msgid "Image processing failed"
+msgstr "Image processing failed"
 
 #: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
@@ -209,6 +233,7 @@ msgstr "Logs, notes and booklets must be 200 MB or smaller"
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
+#: src/lib/upload/file-uploads.svelte.ts:330
 #: src/routes/(app)/upload/+page.svelte:60
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -227,7 +252,7 @@ msgstr "Not enough browser storage to save this upload so it can resume later"
 msgid "Original file required to continue"
 msgstr "Original file required to continue"
 
-#: src/lib/upload/status-label.ts:26
+#: src/lib/upload/status-label.ts:29
 msgid "Partly completed"
 msgstr "Partly completed"
 
@@ -236,11 +261,11 @@ msgstr "Partly completed"
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/lib/upload/status-label.ts:17
+#: src/lib/upload/status-label.ts:20
 msgid "Paused"
 msgstr "Paused"
 
-#: src/lib/upload/status-label.ts:21
+#: src/lib/upload/status-label.ts:24
 msgid "Processing"
 msgstr "Processing"
 
@@ -251,7 +276,7 @@ msgstr "Processing"
 msgid "Processing {0}"
 msgstr "Processing {0}"
 
-#: src/lib/upload/status-label.ts:9
+#: src/lib/upload/status-label.ts:12
 msgid "Queued"
 msgstr "Queued"
 
@@ -288,11 +313,12 @@ msgstr "Resume {0}"
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
+#: src/lib/upload/file-uploads.svelte.ts:231
 #: src/lib/upload/ImportJobsSection.svelte:148
 msgid "Retry failed"
 msgstr "Retry failed"
 
-#: src/lib/upload/upload.ts:394
+#: src/lib/upload/upload.ts:396
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
@@ -317,11 +343,12 @@ msgstr "Select the original files again to continue, or discard these items."
 msgid "Show details"
 msgstr "Show details"
 
+#: src/lib/upload/file-uploads.svelte.ts:322
 #: src/lib/upload/upload-queue.svelte.ts:73
 msgid "Sign in before uploading"
 msgstr "Sign in before uploading"
 
-#: src/lib/upload/status-label.ts:28
+#: src/lib/upload/status-label.ts:31
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -349,17 +376,21 @@ msgstr "The import stops, and the files that are not imported yet are deleted fr
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
+#: src/lib/upload/file-uploads.svelte.ts:449
+msgid "The same image is already here"
+msgstr "The same image is already here"
+
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:499
+#: src/lib/upload/upload.ts:501
 msgid "The server did not confirm part {0} of the upload."
 msgstr "The server did not confirm part {0} of the upload."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:487
+#: src/lib/upload/upload.ts:489
 msgid "The server did not return an upload link for part {0}."
 msgstr "The server did not return an upload link for part {0}."
 
-#: src/lib/upload/upload.ts:362
+#: src/lib/upload/upload.ts:364
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -371,23 +402,51 @@ msgstr "The server will take over the remaining work, and the computer will stop
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "This encoding does not read the file as a CUE sheet."
 
+#: src/lib/upload/file-uploads.svelte.ts:179
+#: src/lib/upload/refused-attachment.ts:13
+msgid "This file is empty"
+msgstr "This file is empty"
+
+#. placeholder {0}: String(limit / (1024 * 1024))
+#: src/lib/upload/refused-attachment.ts:17
+msgid "This file is larger than {0} MB"
+msgstr "This file is larger than {0} MB"
+
+#: src/lib/upload/refused-attachment.ts:10
+msgid "This is music. Import it instead."
+msgstr "This is music. Import it instead."
+
+#: src/lib/upload/file-uploads.svelte.ts:182
+msgid "This is not an image"
+msgstr "This is not an image"
+
 #: src/lib/upload/CueEncodingDialog.svelte:104
 msgid "Title"
 msgstr "Title"
+
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:98
+msgid "Try {0} again"
+msgstr "Try {0} again"
+
+#: src/lib/upload/UploadingFile.svelte:99
+msgid "Try again"
+msgstr "Try again"
 
 #: src/lib/upload/ImportJobsSection.svelte:236
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
+#: src/lib/upload/file-uploads.svelte.ts:309
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:221
+#: src/lib/upload/upload.ts:223
 #: src/routes/(app)/upload/+page.svelte:74
 #: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "Upload failed"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:199
+#: src/lib/upload/upload.ts:201
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
@@ -395,7 +454,7 @@ msgstr "Upload failed ({0})"
 msgid "Upload queue"
 msgstr "Upload queue"
 
-#: src/lib/upload/status-label.ts:13
+#: src/lib/upload/status-label.ts:16
 msgid "Uploading"
 msgstr "Uploading"
 
@@ -403,10 +462,10 @@ msgstr "Uploading"
 msgid "Uploading… {percent}%"
 msgstr "Uploading… {percent}%"
 
-#: src/lib/upload/status-label.ts:19
+#: src/lib/upload/status-label.ts:22
 msgid "Waiting"
 msgstr "Waiting"
 
-#: src/lib/upload/status-label.ts:40
+#: src/lib/upload/status-label.ts:57
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"

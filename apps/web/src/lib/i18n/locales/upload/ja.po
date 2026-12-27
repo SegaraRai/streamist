@@ -35,6 +35,11 @@ msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待って
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:38
+msgid "Adding {0}"
+msgstr "{0}を追加中"
+
 #: src/lib/upload/CueEncodingDialog.svelte:112
 msgid "Artist"
 msgstr "アーティスト"
@@ -44,14 +49,20 @@ msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "音声、アートワーク、歌詞（LRC）、CUE、LOG、ノート"
 
 #: src/lib/upload/CueEncodingDialog.svelte:141
+#: src/lib/upload/UploadingFile.svelte:112
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/lib/upload/status-label.ts:30
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:111
+msgid "Cancel adding {0}"
+msgstr "{0}の追加を中止"
+
+#: src/lib/upload/status-label.ts:33
 msgid "Cancelled"
 msgstr "キャンセル済み"
 
-#: src/lib/upload/status-label.ts:11
+#: src/lib/upload/status-label.ts:14
 msgid "Checking file"
 msgstr "ファイルを確認中"
 
@@ -79,7 +90,7 @@ msgstr "<0>{filename}</0> の文字コードを選択"
 msgid "Close"
 msgstr "閉じる"
 
-#: src/lib/upload/status-label.ts:24
+#: src/lib/upload/status-label.ts:27
 msgid "Completed"
 msgstr "完了"
 
@@ -100,7 +111,7 @@ msgstr "サーバーで変換"
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
-#: src/lib/upload/status-label.ts:43
+#: src/lib/upload/status-label.ts:60
 msgid "Converting on a computer"
 msgstr "パソコンで変換中"
 
@@ -134,11 +145,20 @@ msgstr "CUEシートと歌詞ファイルは1 MB以下にしてください"
 msgid "Discard {0}"
 msgstr "{0}を破棄"
 
+#: src/lib/upload/UploadingFile.svelte:112
+msgid "Dismiss"
+msgstr "閉じる"
+
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:111
+msgid "Dismiss {0}"
+msgstr "{0}を閉じる"
+
 #: src/lib/upload/UploadDropZone.svelte:73
 msgid "Drop your music here"
 msgstr "音楽をここにドロップ"
 
-#: src/lib/upload/status-label.ts:33
+#: src/lib/upload/status-label.ts:36
 msgid "Failed"
 msgstr "失敗"
 
@@ -151,7 +171,7 @@ msgstr "ファイル"
 msgid "Files of {0}"
 msgstr "{0}のファイル"
 
-#: src/lib/upload/status-label.ts:15
+#: src/lib/upload/status-label.ts:18
 msgid "Finalizing"
 msgstr "完了処理中"
 
@@ -170,6 +190,10 @@ msgstr "完了済みの古いアップロードを隠す"
 #: src/lib/upload/ImportJobsSection.svelte:452
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
+
+#: src/lib/upload/file-uploads.svelte.ts:432
+msgid "Image processing failed"
+msgstr "画像の処理に失敗しました"
 
 #: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
@@ -209,6 +233,7 @@ msgstr "ログ、メモ、ブックレットは200 MB以下にしてください
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
+#: src/lib/upload/file-uploads.svelte.ts:330
 #: src/routes/(app)/upload/+page.svelte:60
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -227,7 +252,7 @@ msgstr "再開用アップロードを保存する端末容量が不足してい
 msgid "Original file required to continue"
 msgstr "続行するには元のファイルが必要です"
 
-#: src/lib/upload/status-label.ts:26
+#: src/lib/upload/status-label.ts:29
 msgid "Partly completed"
 msgstr "一部完了"
 
@@ -236,11 +261,11 @@ msgstr "一部完了"
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/lib/upload/status-label.ts:17
+#: src/lib/upload/status-label.ts:20
 msgid "Paused"
 msgstr "一時停止"
 
-#: src/lib/upload/status-label.ts:21
+#: src/lib/upload/status-label.ts:24
 msgid "Processing"
 msgstr "処理中"
 
@@ -251,7 +276,7 @@ msgstr "処理中"
 msgid "Processing {0}"
 msgstr "{0}の処理状況"
 
-#: src/lib/upload/status-label.ts:9
+#: src/lib/upload/status-label.ts:12
 msgid "Queued"
 msgstr "待機中"
 
@@ -288,11 +313,12 @@ msgstr "{0}を再開"
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
+#: src/lib/upload/file-uploads.svelte.ts:231
 #: src/lib/upload/ImportJobsSection.svelte:148
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
-#: src/lib/upload/upload.ts:394
+#: src/lib/upload/upload.ts:396
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
@@ -317,11 +343,12 @@ msgstr "続けるには元のファイルを選び直すか、不要な項目を
 msgid "Show details"
 msgstr "詳細を表示"
 
+#: src/lib/upload/file-uploads.svelte.ts:322
 #: src/lib/upload/upload-queue.svelte.ts:73
 msgid "Sign in before uploading"
 msgstr "アップロードする前にサインインしてください"
 
-#: src/lib/upload/status-label.ts:28
+#: src/lib/upload/status-label.ts:31
 msgid "Skipped"
 msgstr "スキップ"
 
@@ -349,17 +376,21 @@ msgstr "取り込みをやめ、まだ取り込んでいないファイルをサ
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
+#: src/lib/upload/file-uploads.svelte.ts:449
+msgid "The same image is already here"
+msgstr "同じ画像がすでにあります"
+
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:499
+#: src/lib/upload/upload.ts:501
 msgid "The server did not confirm part {0} of the upload."
 msgstr "パート{0}のアップロード完了を確認できませんでした。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:487
+#: src/lib/upload/upload.ts:489
 msgid "The server did not return an upload link for part {0}."
 msgstr "パート{0}のアップロードURLを取得できませんでした。"
 
-#: src/lib/upload/upload.ts:362
+#: src/lib/upload/upload.ts:364
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -371,23 +402,51 @@ msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "この文字コードではCUEシートとして読み込めません。"
 
+#: src/lib/upload/file-uploads.svelte.ts:179
+#: src/lib/upload/refused-attachment.ts:13
+msgid "This file is empty"
+msgstr "空のファイルです"
+
+#. placeholder {0}: String(limit / (1024 * 1024))
+#: src/lib/upload/refused-attachment.ts:17
+msgid "This file is larger than {0} MB"
+msgstr "{0} MBを超えています"
+
+#: src/lib/upload/refused-attachment.ts:10
+msgid "This is music. Import it instead."
+msgstr "音楽ファイルです。インポートで追加してください。"
+
+#: src/lib/upload/file-uploads.svelte.ts:182
+msgid "This is not an image"
+msgstr "画像ではありません"
+
 #: src/lib/upload/CueEncodingDialog.svelte:104
 msgid "Title"
 msgstr "タイトル"
+
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:98
+msgid "Try {0} again"
+msgstr "{0}を再試行"
+
+#: src/lib/upload/UploadingFile.svelte:99
+msgid "Try again"
+msgstr "再試行"
 
 #: src/lib/upload/ImportJobsSection.svelte:236
 msgid "Unable to load jobs"
 msgstr "取り込み履歴を読み込めませんでした"
 
+#: src/lib/upload/file-uploads.svelte.ts:309
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:221
+#: src/lib/upload/upload.ts:223
 #: src/routes/(app)/upload/+page.svelte:74
 #: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:199
+#: src/lib/upload/upload.ts:201
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 
@@ -395,7 +454,7 @@ msgstr "アップロードに失敗しました（{0}）"
 msgid "Upload queue"
 msgstr "アップロードキュー"
 
-#: src/lib/upload/status-label.ts:13
+#: src/lib/upload/status-label.ts:16
 msgid "Uploading"
 msgstr "アップロード中"
 
@@ -403,10 +462,10 @@ msgstr "アップロード中"
 msgid "Uploading… {percent}%"
 msgstr "アップロード中… {percent}%"
 
-#: src/lib/upload/status-label.ts:19
+#: src/lib/upload/status-label.ts:22
 msgid "Waiting"
 msgstr "処理待ち"
 
-#: src/lib/upload/status-label.ts:40
+#: src/lib/upload/status-label.ts:57
 msgid "Waiting for its computer"
 msgstr "パソコンでの変換待ち"

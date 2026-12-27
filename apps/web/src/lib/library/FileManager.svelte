@@ -1,14 +1,16 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolveMediaUrl } from "@streamist/client/media";
-  import { artworkSrcset, pickArtworkSource } from "@streamist/core/library";
+  import { artworkSrcset, pickArtworkSource, type PublicImage } from "@streamist/core/library";
   import { imageLimit } from "@streamist/core/limits";
   import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
-  import { imageFileAccept, uploadKind } from "@streamist/core/media";
+  import { imageFileAccept } from "@streamist/core/media";
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { onMount, untrack } from "svelte";
 
+  import { seedFixtureFileUploads } from "#fixtures/upload";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import ImageViewer from "#lib/images/ImageViewer.svelte";
   import AttachmentSection from "#lib/library/AttachmentSection.svelte";
@@ -19,7 +21,11 @@
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
-  import { uploadProgressMessage } from "#lib/upload/upload.ts";
+  import { withUploads } from "#lib/upload/added-items.ts";
+  import UploadingFile from "#lib/upload/UploadingFile.svelte";
+
+  type Role = PublicImage["role"];
+  type StringRole = Exclude<Role, null> | "";
 
   const app = useApp();
   const client = app.client;
@@ -29,7 +35,10 @@
     title,
     backHref,
   }: {
-    owner: { type: "album" | "artist" | "playlist"; id: string };
+    owner: {
+      type: "album" | "artist" | "playlist";
+      id: string;
+    };
     title: string;
     backHref: string;
   } = $props();
@@ -37,6 +46,28 @@
   // Only an album keeps other files than images.
   const hasAttachments = $derived(owner.type === "album");
   const manages = $derived(app.canManageLibrary);
+
+  const roleOptions = $derived([
+    {
+      label: $t`No role`,
+      role: "",
+    },
+    {
+      label: $t`Artwork`,
+      role: "artwork" as const,
+    },
+    ...(owner.type === "artist"
+      ? [
+          {
+            label: $t`Header background`,
+            role: "heroBackground" as const,
+          },
+        ]
+      : []),
+  ]) satisfies {
+    label: string;
+    role: StringRole;
+  }[];
 
   // A managed profile only views the library. The page of an album still shows it the attachments;
   // that of another item, opened by hand, leads back to the item.
@@ -48,14 +79,11 @@
     }
   });
 
-  type Image = ReturnType<typeof app.library.collectionImages>[number];
-  type Role = "" | "artwork" | "heroBackground";
-
   // The name each image had when this page first showed it: renaming one does not move it until
   // the page is opened again, so that it does not jump away while someone edits it.
   const sortNames = new Map<string, string>();
 
-  const images = $derived.by(() => {
+  const sorted = $derived.by(() => {
     const current = app.library.collectionImages(owner);
     for (const image of current) {
       if (!sortNames.has(image.id)) {
@@ -64,13 +92,49 @@
     }
     return sortImages(current, (image) => sortNames.get(image.id) ?? image.name);
   });
+  const items = $derived(
+    withUploads(sorted, app.files.of(owner, "image"), (upload) => app.files.result(upload)),
+  );
+  /** The images as they are listed, which is how the viewer goes through them. */
+  const images = $derived(items.flatMap(({ item }) => item ?? []));
+
+  onMount(() => {
+    seedFixtureFileUploads(owner, (uploads) => {
+      app.files.entries = uploads;
+    });
+  });
+
+  // What was added stays in front until the page is left.
+  $effect(() => {
+    const current = owner;
+    untrack(() => {
+      app.files.settle(current);
+    });
+    return () => {
+      app.files.settle(current);
+    };
+  });
+
+  const underway = $derived(app.files.of(owner));
+  const failedCount = $derived(underway.filter((upload) => upload.status === "failed").length);
+  const activeCount = $derived(
+    underway.filter((upload) => upload.status !== "failed" && upload.status !== "done").length,
+  );
+  const summary = $derived(
+    [
+      activeCount ? $plural(activeCount, { one: "Adding # file", other: "Adding # files" }) : null,
+      failedCount ? $plural(failedCount, { one: "# failed", other: "# failed" }) : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
   const view = $derived(app.device.values.imageView);
 
   function setView(next: "grid" | "list") {
     app.device.set("imageView", next);
   }
 
-  function roleLabel(role: Image["role"]) {
+  function roleLabel(role: Role) {
     return role === "artwork"
       ? $t`Artwork`
       : role === "heroBackground"
@@ -85,54 +149,21 @@
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDeleteId = $state<string | null>(null);
   let status = $state<UiMessage | null>(null);
-  let uploading = $state(false);
   // Attachments need neither the transcoder nor room for images.
-  const canAdd = $derived(!uploading && (hasAttachments || (app.mediaTransformAvailable && !full)));
+  const canAdd = $derived(hasAttachments || (app.mediaTransformAvailable && !full));
   let viewerIndex = $state(-1);
 
   /** Adds images to the images, and what else an album keeps to its attachments. */
-  async function addFiles(files: readonly File[]) {
-    const pictures = files.filter((file) => !hasAttachments || uploadKind(file) === "image");
-    const others = files.filter((file) => !pictures.includes(file));
-    uploading = true;
-    try {
-      if (pictures.length > 0) {
-        await upload(pictures);
-      }
-      if (others.length > 0) {
-        await attachments?.add(others);
-      }
-    } finally {
-      uploading = false;
-    }
-  }
-
-  /** Adds the chosen images one after another, as many as the item still has room for. */
-  async function upload(files: readonly File[]) {
-    const room = Math.max(0, imageLimit(owner.type) - images.length);
-    const accepted = files.slice(0, room);
-    try {
-      for (const [index, file] of accepted.entries()) {
-        status =
-          accepted.length > 1
-            ? msg`Preparing image ${String(index + 1)} of ${String(accepted.length)}…`
-            : msg`Preparing image…`;
-        await app.library.uploadCollectionImage(owner, file, null, (progress) => {
-          status = uploadProgressMessage(progress);
-        });
-      }
-      status =
-        accepted.length < files.length
-          ? msg`${plural(accepted.length, {
-              one: "Added # image; the rest would go past the limit.",
-              other: "Added # images; the rest would go past the limit.",
-            })}`
-          : msg`${plural(accepted.length, {
-              one: "Image added",
-              other: "Added # images",
-            })}`;
-    } catch (error) {
-      status = errorMessage(error, msg`Image upload failed`);
+  function addFiles(files: readonly File[]) {
+    const { added, leftOut } = app.files.add(owner, files);
+    status = leftOut
+      ? msg`${plural(leftOut, {
+          one: "# file was left out, as it would go past the limit.",
+          other: "# files were left out, as they would go past the limit.",
+        })}`
+      : null;
+    if (added.length > 0 && added.every(({ kind }) => kind === "attachment")) {
+      attachments?.reveal();
     }
   }
 
@@ -145,7 +176,7 @@
     }
   }
 
-  async function setRole(image: Image, value: Role) {
+  async function setRole(image: PublicImage, value: StringRole) {
     if (value === "") {
       if (image.role) {
         await app.library.replaceImageRole(owner, image.role, null);
@@ -163,14 +194,14 @@
     pendingDeleteId = null;
   }
 
-  async function rename(image: Image, name: string) {
+  async function rename(image: PublicImage, name: string) {
     await app.library.renameImage(image.id, name);
   }
 </script>
 
 <svelte:head><title>{pageTitle} · {title} · Streamist</title></svelte:head>
 
-{#snippet preview(image: Image, sizes: string)}
+{#snippet preview(image: PublicImage, sizes: string)}
   {const resolvedSources = $derived(
     image.preview.sources.map((source) => ({
       ...source,
@@ -203,7 +234,7 @@
   </button>
 {/snippet}
 
-{#snippet nameField(image: Image, compact: boolean)}
+{#snippet nameField(image: PublicImage, compact: boolean)}
   {#if manages}
     <input
       {...style(
@@ -238,7 +269,7 @@
   {/if}
 {/snippet}
 
-{#snippet imageMenu(image: Image, withRoles: boolean)}
+{#snippet imageMenu(image: PublicImage, withRoles: boolean)}
   <ActionMenu id={`image-actions-${image.id}`} label={$t`Image actions`}>
     {#snippet trigger()}
       <span {...style("icon-lucide--ellipsis text-lg")}></span>
@@ -371,9 +402,11 @@
     <PageIntro
       title={pageTitle}
       eyebrow={title}
-      description={manages && full
-        ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
-        : undefined}
+      description={summary
+        ? summary
+        : manages && full
+          ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+          : undefined}
     >
       {#snippet actions()}
         {#if !hasAttachments}
@@ -409,7 +442,7 @@
         // The same file can be chosen again, such as after an error.
         event.currentTarget.value = "";
         if (files.length > 0) {
-          void addFiles(files);
+          addFiles(files);
         }
       }}
     />
@@ -419,7 +452,7 @@
         <h2>
           {$t`Images`}
         </h2>
-        {#if images.length}
+        {#if items.length}
           {@render viewSwitch()}
         {/if}
       </header>
@@ -430,7 +463,7 @@
       </p>
     {/if}
 
-    {#if images.length && view === "grid"}
+    {#if items.length && view === "grid"}
       <ul
         {...style(
           "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-split:grid-cols-2 max-split:gap-3",
@@ -439,103 +472,119 @@
           hasAttachments && "mt-8",
         )}
       >
-        {#each images as image (image.id)}
-          <li
-            {@attach actionMenuOnContextMenu}
-            {...style("grid min-w-0 content-start gap-2 press-card")}
-          >
-            <div {...style("relative")}>
-              {@render preview(image, `${style.media("max-split")} 50vw, 14rem`)}
-              {#if image.role}
+        {#each items as entry (entry.key)}
+          {#if entry.upload}
+            <li {...style("grid min-w-0 content-start gap-2")} data-kind={owner.type}>
+              <UploadingFile upload={entry.upload} layout="tile" />
+            </li>
+          {:else}
+            {const image = $derived(entry.item)}
+            <li
+              {@attach actionMenuOnContextMenu}
+              {...style("grid min-w-0 content-start gap-2 press-card")}
+            >
+              <div {...style("relative")}>
+                {@render preview(image, `${style.media("max-split")} 50vw, 14rem`)}
+                {#if image.role}
+                  <span
+                    {...style(
+                      "absolute top-2 left-2 px-2 py-0.5 text-xs text-ink font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
+                    )}
+                  >
+                    {roleLabel(image.role)}
+                  </span>
+                {/if}
+              </div>
+              <div {...style("flex min-w-0 items-start gap-1")}>
+                <div {...style("grid min-w-0 flex-1 gap-0.5 select-text")}>
+                  {@render nameField(image, true)}
+                  <span {...style("px-2 text-xs text-muted tabular-nums")}>
+                    {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
+                      image.height}
+                  </span>
+                  {#if image.sourceInfo}
+                    <span {...style("px-2 text-[0.7rem] text-muted")}>
+                      {formatSourceImageInfo(image.sourceInfo)}
+                    </span>
+                  {/if}
+                </div>
+                {@render imageMenu(image, true)}
+              </div>
+            </li>
+          {/if}
+        {/each}
+      </ul>
+    {:else if items.length}
+      <ul {...style("item-list")}>
+        {#each items as entry (entry.key)}
+          {#if entry.upload}
+            <li
+              {...style("flex px-1 py-3 items-center gap-4 border-line border-b last:border-b-0")}
+            >
+              <UploadingFile upload={entry.upload} layout="image" />
+            </li>
+          {:else}
+            {const image = $derived(entry.item)}
+            <li
+              {@attach actionMenuOnContextMenu}
+              {...style(
+                "grid px-1 py-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b press-row last:border-b-0",
+                "max-editor-split:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-editor-split:gap-x-3 max-editor-split:gap-y-2",
+              )}
+            >
+              <div {...style("max-editor-split:row-span-2")}>
+                {@render preview(image, "4.5rem")}
+              </div>
+              {@render nameField(image, false)}
+              {#if manages}
+                <select
+                  {...style(
+                    "form-control max-editor-split:col-start-2 max-editor-split:row-start-2",
+                  )}
+                  aria-label={$t`Role`}
+                  value={image.role ?? ""}
+                  onchange={(event) => {
+                    void setRole(image, event.currentTarget.value as StringRole);
+                  }}
+                >
+                  {#each roleOptions as roleOption (roleOption.role)}
+                    <option value={roleOption.role}>{roleOption.label}</option>
+                  {/each}
+                </select>
+              {:else}
                 <span
                   {...style(
-                    "absolute top-2 left-2 px-2 py-0.5 text-xs text-ink font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
+                    "text-sm text-muted select-text max-editor-split:col-start-2 max-editor-split:row-start-2",
                   )}
                 >
-                  {roleLabel(image.role)}
+                  {roleLabel(image.role) ?? ""}
                 </span>
               {/if}
-            </div>
-            <div {...style("flex min-w-0 items-start gap-1")}>
-              <div {...style("grid min-w-0 flex-1 gap-0.5 select-text")}>
-                {@render nameField(image, true)}
-                <span {...style("px-2 text-xs text-muted tabular-nums")}>
+              <span
+                {...style(
+                  "text-right text-xs text-muted tabular-nums select-text max-editor-split:hidden",
+                )}
+              >
+                <span {...style("block")}>
                   {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
                     image.height}
                 </span>
                 {#if image.sourceInfo}
-                  <span {...style("px-2 text-[0.7rem] text-muted")}>
+                  <span {...style("block text-[0.7rem]")}>
                     {formatSourceImageInfo(image.sourceInfo)}
                   </span>
                 {/if}
-              </div>
-              {@render imageMenu(image, true)}
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {:else if images.length}
-      <ul {...style("item-list")}>
-        {#each images as image (image.id)}
-          <li
-            {@attach actionMenuOnContextMenu}
-            {...style(
-              "grid px-1 py-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b press-row last:border-b-0",
-              "max-editor-split:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-editor-split:gap-x-3 max-editor-split:gap-y-2",
-            )}
-          >
-            <div {...style("max-editor-split:row-span-2")}>
-              {@render preview(image, "4.5rem")}
-            </div>
-            {@render nameField(image, false)}
-            {#if manages}
-              <select
-                {...style("form-control max-editor-split:col-start-2 max-editor-split:row-start-2")}
-                aria-label={$t`Role`}
-                value={image.role ?? ""}
-                onchange={(event) => {
-                  void setRole(image, event.currentTarget.value as Role);
-                }}
-              >
-                <option value="">{$t`No role`}</option>
-                <option value="artwork">{$t`Artwork`}</option>
-                {#if owner.type === "artist"}
-                  <option value="heroBackground">{$t`Header background`}</option>
+                {#if image.sourceFile}
+                  <span {...style("block truncate text-[0.7rem]")}>
+                    {image.sourceFile.filename}
+                  </span>
                 {/if}
-              </select>
-            {:else}
-              <span
-                {...style(
-                  "text-sm text-muted select-text max-editor-split:col-start-2 max-editor-split:row-start-2",
-                )}
-              >
-                {roleLabel(image.role) ?? ""}
               </span>
-            {/if}
-            <span
-              {...style(
-                "text-right text-xs text-muted tabular-nums select-text max-editor-split:hidden",
-              )}
-            >
-              <span {...style("block")}>
-                {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
-                  image.height}
-              </span>
-              {#if image.sourceInfo}
-                <span {...style("block text-[0.7rem]")}>
-                  {formatSourceImageInfo(image.sourceInfo)}
-                </span>
-              {/if}
-              {#if image.sourceFile}
-                <span {...style("block truncate text-[0.7rem]")}>
-                  {image.sourceFile.filename}
-                </span>
-              {/if}
-            </span>
-            <div {...style("max-editor-split:col-start-3 max-editor-split:row-start-1")}>
-              {@render imageMenu(image, false)}
-            </div>
-          </li>
+              <div {...style("max-editor-split:col-start-3 max-editor-split:row-start-1")}>
+                {@render imageMenu(image, false)}
+              </div>
+            </li>
+          {/if}
         {/each}
       </ul>
     {:else}
