@@ -14,7 +14,8 @@
   name and volume.
 - **Query sandbox Durable Object**: one per account and profile. It holds a copy of what that
   profile shows and nothing else, and runs the read-only SQL of `streamist library query` and the
-  `query_library` agent tool, so a query cannot reach or slow down the library itself.
+  `query_library` agent tool, so a query cannot reach or slow down the library itself. It deletes itself a day
+  after the last query.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
   Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.

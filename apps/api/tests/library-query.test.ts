@@ -121,6 +121,18 @@ function sandboxState(db: DatabaseSync, name = "library/owner") {
         databaseSize: 0,
         exec,
       },
+      setAlarm: async (time: number) => {
+        alarm = time;
+      },
+      deleteAll: async () => {
+        for (const type of ["view", "table"]) {
+          for (const { name: object } of db
+            .prepare("SELECT name FROM sqlite_schema WHERE type = ? AND name NOT LIKE 'sqlite%'")
+            .all(type)) {
+            db.exec(`DROP ${type} "${String(object)}"`);
+          }
+        }
+      },
       transactionSync<T>(fn: () => T): T {
         db.exec("BEGIN");
         try {
@@ -145,6 +157,8 @@ type Changes = {
 };
 
 let db: DatabaseSync;
+/** When the copy last asked to be woken. */
+let alarm: number | null;
 let writes: string[];
 let changes: Changes;
 let sync: ReturnType<typeof vi.fn>;
@@ -156,6 +170,7 @@ let sandbox: LibraryQuerySandbox;
 
 beforeEach(() => {
   db = new DatabaseSync(":memory:");
+  alarm = null;
   const made = sandboxState(db);
   writes = made.writes;
   changes = {
@@ -688,4 +703,22 @@ describe("POST /library/query", () => {
     });
     expect(JSON.stringify(logged.mock.calls)).toContain("library.query_failed");
   });
+});
+
+it("deletes a copy that is not queried for a day, and makes it again when it is", async () => {
+  const titles = async () => {
+    const result = await query("SELECT title FROM albums");
+    return result.ok ? result.data.rows : result;
+  };
+  const before = Date.now();
+  expect(await titles()).toEqual([["Soundtrack"]]);
+  expect(alarm).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
+
+  await sandbox.alarm();
+  expect(db.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
+  // The object may still be in memory, or start anew.
+  expect(await titles()).toEqual([["Soundtrack"]]);
+  await sandbox.alarm();
+  sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
+  expect(await titles()).toEqual([["Soundtrack"]]);
 });

@@ -220,10 +220,7 @@ export async function cacheLibrarySnapshot(
     await db.entities.bulkPut(
       snapshot.entities.map((entity) => ({
         key: entityKey(entity.entityType, entity.id),
-        entityType: entity.entityType,
-        entityId: entity.id,
         value: entity,
-        revision: entity.revision,
       })),
     );
     await db.state.put({
@@ -278,10 +275,7 @@ async function pullOnce(
     await db.entities.bulkPut(
       data.entities.map((entity) => ({
         key: entityKey(entity.entityType, entity.id),
-        entityType: entity.entityType,
-        entityId: entity.id,
         value: entity,
-        revision: entity.revision,
       })),
     );
     await db.state.put({

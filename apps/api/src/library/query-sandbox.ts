@@ -43,6 +43,9 @@ const MAX_ANSWER_CHARACTERS = 512 * 1024;
 /** The tracks whose texts are asked for at once, so that no step holds the library for long. */
 const TEXTS_STEP = 500;
 
+/** How long a copy outlives its last query. */
+const UNUSED_COPY_MS = 24 * 60 * 60 * 1000;
+
 const HISTORY_SUFFIX = "/history";
 
 const ROLLBACK = Symbol("rollback");
@@ -79,6 +82,9 @@ export function querySandboxName(
  * that changed. That is a call of its own, so that when the platform stops one of the two, the
  * caller knows whether the query was at fault. A copy named by {@link querySandboxName} for the
  * history also holds what the profile played.
+ *
+ * A copy that is no longer queried deletes itself: nothing else knows of the one that a deleted
+ * profile or a replaced library leaves, and one that stayed would still hold what was erased since.
  */
 export class LibraryQuerySandbox extends DurableObject<Env> {
   readonly #sql: SqlStorage;
@@ -94,6 +100,13 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     void state.blockConcurrencyWhile(async () => {
       this.#prepare();
     });
+  }
+
+  /** Deletes the copy, unused for a while. The next query makes it again. */
+  override async alarm(): Promise<void> {
+    if (!this.#catchingUp) {
+      await this.ctx.storage.deleteAll();
+    }
   }
 
   /** Brings the tables up to date with the library, and answers the revision they are at. */
@@ -179,6 +192,9 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   async #catchUp(library: string, caller: LibraryCaller): Promise<number> {
+    await this.ctx.storage.setAlarm(Date.now() + UNUSED_COPY_MS);
+    // The copy may have been deleted while this object stayed in memory.
+    this.#prepare();
     const revision = await this.#catchUpLibrary(library, caller);
     if (this.#history) {
       await this.#catchUpHistory(library, caller);

@@ -24,10 +24,7 @@ export interface SyncState {
 
 export interface StoredEntity {
   key: string;
-  entityType: PublicLibraryEntity["entityType"];
-  entityId: string;
   value: PublicLibraryEntity;
-  revision: number;
 }
 
 export interface PlayerState {
@@ -84,12 +81,12 @@ export class UserDatabase extends Dexie {
 
   constructor(userId: string) {
     super(`streamist-${userId}`);
-    this.version(6).stores({
-      entities: "&key,entityType,entityId,revision",
-      state: "&key,userId,revision",
+    this.version(7).stores({
+      entities: "&key",
+      state: "&key",
       player: "&key",
-      uploads: "&id,status,createdAt",
-      commands: "&commandId,createdAt,baseRevision",
+      uploads: "&id,status",
+      commands: "&commandId,createdAt",
       offline: "&id",
       plays: "&id,open",
     });
