@@ -25,8 +25,11 @@ export const LIMITS = {
   albumImages: 200,
   /** A file kept beside the music, such as a rip log or a booklet; the Worker reads it to measure it. */
   attachmentBytes: 200 * 1024 * 1024,
-  /** Attachments of one album. */
-  albumAttachments: 100,
+  /**
+   * Attachments of one album, which may have a lyrics file for each track. An import may bring more,
+   * as nothing else would hold them.
+   */
+  albumAttachments: 500,
   /** Pictures imported from one audio file's tags; more are left out and reported. */
   embeddedPictures: 48,
   /** Outputs of one transcoder request, which the transcoder refuses beyond. */

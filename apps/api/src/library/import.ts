@@ -231,18 +231,21 @@ function limitProblems(
     images.set(owner, (images.get(owner) ?? 0) + 1);
   }
   const attachments = new Map<string, number>();
+  const attached = listAttachments.runSync(lib.sql);
   for (const albumId of [
-    ...listAttachments
-      .runSync(lib.sql)
-      .flatMap(({ attachment_id, album_id }) =>
-        replaced.has(entityKey("attachment", attachment_id)) ? [] : [album_id],
-      ),
+    ...attached.flatMap(({ attachment_id, album_id }) =>
+      replaced.has(entityKey("attachment", attachment_id)) ? [] : [album_id],
+    ),
     ...entities.flatMap((entity) => (entity.entityType === "attachment" ? [entity.albumId] : [])),
   ]) {
     attachments.set(albumId, (attachments.get(albumId) ?? 0) + 1);
   }
   for (const [albumId, count] of attachments) {
-    if (count > LIMITS.albumAttachments) {
+    // An album may have more already, from an import that brought them.
+    if (
+      count > LIMITS.albumAttachments &&
+      count > attached.filter(({ album_id }) => album_id === albumId).length
+    ) {
       found.push(
         `${entityKey("album", albumId)} would have ${count} attachments; the limit is ${LIMITS.albumAttachments}`,
       );

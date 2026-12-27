@@ -126,11 +126,6 @@ export function isLyricsFile(name: string): boolean {
   return /\.lrc$/iu.test(name);
 }
 
-/** Whether an import keeps a file with the album it makes: one that is neither music nor used for it. */
-export function isAttachable({ kind, filename }: { kind: string; filename: string }): boolean {
-  return kind === "supplemental" && !isLyricsFile(filename);
-}
-
 /** What a file and its companions, such as its lyrics, have in common: its name without extension. */
 export function fileStem(name: string): string {
   const filename = leafName(name);

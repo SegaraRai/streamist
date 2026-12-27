@@ -88,7 +88,7 @@ import setJobExecutorCloud from "./queries/jobs/set-job-executor-cloud.sql";
 import updateJobStatus from "./queries/jobs/update-job-status.sql";
 import upsertLateUploadDeletion from "./queries/jobs/upsert-late-upload-deletion.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
-import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
+import { applySourceFileDeletes, discardedSourceFileDeletes } from "./source-cleanup.ts";
 import type { LibraryCaller } from "./types.ts";
 
 export function jobFiles(
@@ -727,7 +727,7 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
     } else {
       recomputeJob(lib, jobId);
     }
-    const deletes = unusedSourceFileDeletes(lib, sourceFileIds);
+    const deletes = discardedSourceFileDeletes(lib, sourceFileIds);
     applySourceFileDeletes(lib, deletes, "discarded_job");
     deleted = deletes.map(({ entityId }) => entityId);
   });

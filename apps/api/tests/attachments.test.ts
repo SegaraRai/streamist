@@ -5,7 +5,8 @@ import { agentToolHandlers } from "@streamist/core/agent";
 import { CompleteUploadResponseSchema, CreateUploadApiResponseSchema } from "@streamist/core/api";
 import { crc32 } from "@streamist/core/crc32";
 import { plannedArtifacts } from "@streamist/core/ingest";
-import type { PublicAttachment } from "@streamist/core/library";
+import { EntitySchema, type PublicAttachment } from "@streamist/core/library";
+import { LIMITS } from "@streamist/core/limits";
 import { RepairReportSchema } from "@streamist/core/maintenance";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import type { SourceFileKind } from "@streamist/core/media";
@@ -13,6 +14,7 @@ import { searchReadings } from "@streamist/core/search";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
+import { persistEntity } from "../src/library/entity-writes.ts";
 import { materializeIngest } from "../src/library/ingest.ts";
 import { profileCanAccessMedia } from "../src/library/media.ts";
 import { publicLibrarySnapshot } from "../src/library/public-library.ts";
@@ -471,9 +473,9 @@ const names = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
     .map(({ name }) => name)
     .toSorted();
 
-it("attaches the files of an import to its album, but not its lyrics", async () => {
+it("attaches the files of an import to its album, its lyrics too", async () => {
   const { library, caller, userId, finish } = await importWithFiles();
-  expect(names(library)).toEqual(["Booklet.pdf", "rip.log"]);
+  expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
   const album = publicLibrarySnapshot(library).entities.find(
     ({ entityType }) => entityType === "album",
   )!;
@@ -482,7 +484,9 @@ it("attaches the files of an import to its album, but not its lyrics", async () 
     data(library.mediaArchive(caller, { ids: [album.id], quality })).files.map(({ name }) =>
       name.split("/").at(-1),
     );
-  expect(exported("original")).toEqual(expect.arrayContaining(["Booklet.pdf", "rip.log"]));
+  expect(exported("original")).toEqual(
+    expect.arrayContaining(["Booklet.pdf", "rip.log", "take.lrc"]),
+  );
   expect(exported("encoded")).toHaveLength(1);
 
   // A file that finishes again brings back neither what was deleted nor a second of the rest.
@@ -497,7 +501,7 @@ it("attaches the files of an import to its album, but not its lyrics", async () 
     }),
   );
   finish();
-  expect(names(library)).toEqual(["Booklet.pdf"]);
+  expect(names(library)).toEqual(["Booklet.pdf", "take.lrc"]);
 });
 
 /** Leaves the library as one from before albums had attachments. */
@@ -510,10 +514,104 @@ it("attaches the files of earlier imports when it repairs", async () => {
   forgetAttachments(db);
   const repair = async (apply: boolean) =>
     RepairReportSchema.parse(data(await library.repair(apply, userId))).unattachedFiles;
-  expect(await repair(false)).toBe(2);
+  expect(await repair(false)).toBe(3);
   library.publicSnapshotCache = null;
   expect(names(library)).toEqual([]);
-  expect(await repair(true)).toBe(2);
-  expect(names(library)).toEqual(["Booklet.pdf", "rip.log"]);
+  expect(await repair(true)).toBe(3);
+  expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
   expect(await repair(true)).toBe(0);
+});
+
+it("keeps what came with an import until its album is deleted, not with its tracks", async () => {
+  const { db, library, caller, userId } = await importWithFiles();
+  const execute = (command: object) =>
+    expect(
+      data(
+        library.execute(caller, {
+          commandId: randomUUIDv7(),
+          userId,
+          baseRevision: library.revision(),
+          createdAt: new Date().toISOString(),
+          command,
+        }),
+      ),
+    ).toMatchObject({ outcome: "applied" });
+  const idOf = (type: string) =>
+    publicLibrarySnapshot(library).entities.find(({ entityType }) => entityType === type)!.id;
+  const files = () =>
+    db
+      .prepare("SELECT filename FROM source_files ORDER BY filename")
+      .all()
+      .map(({ filename }) => filename);
+  execute({
+    type: "track.delete",
+    trackId: idOf("track"),
+  });
+  expect(files()).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
+  execute({
+    type: "album.delete",
+    albumId: idOf("album"),
+  });
+  expect(files()).toEqual([]);
+});
+
+it("takes every file of an import, though the album has as many as people may add", async () => {
+  const { db, library, userId, finish } = await importWithFiles();
+  forgetAttachments(db);
+  library.publicSnapshotCache = null;
+  const { id: albumId } = db.prepare("SELECT id FROM albums").get() as { id: string };
+  const { id: sourceId } = db.prepare("SELECT id FROM sources").get() as { id: string };
+  const record = {
+    userId,
+    revision: 0,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  const attachment = () => {
+    const sourceFileId = randomUUIDv7();
+    return [
+      {
+        entityType: "sourceFile",
+        id: sourceFileId,
+        sourceId,
+        kind: "supplemental",
+        filename: "more.log",
+        mediaType: "text/plain",
+        byteSize: 1,
+        ...record,
+      },
+      {
+        entityType: "attachment",
+        id: randomUUIDv7(),
+        name: "more.log",
+        albumId,
+        sourceFileId,
+        ...record,
+      },
+    ];
+  };
+  library.ctx.storage.transactionSync(() => {
+    for (const entity of Array.from({ length: LIMITS.albumAttachments }, attachment).flat()) {
+      persistEntity(library, EntitySchema.parse(entity), library.revision(), Date.now());
+    }
+  });
+  finish();
+  expect(names(library)).toHaveLength(LIMITS.albumAttachments + 3);
+  expect(library.attachmentRoom(albumId)).toBe(0);
+
+  // It holds up no import of anything else, but takes no more from one.
+  const importBatch = (batchId: string, entities: object[]) =>
+    library.importLibraryBatch({
+      batchId,
+      userId,
+      batch: {
+        entities,
+      },
+    });
+  expect(
+    await importBatch("tag", [{ entityType: "tag", id: randomUUIDv7(), name: "Tag", ...record }]),
+  ).toMatchObject({ ok: true });
+  expect(JSON.stringify(await importBatch("more", attachment()))).toContain(
+    `the limit is ${String(LIMITS.albumAttachments)}`,
+  );
 });

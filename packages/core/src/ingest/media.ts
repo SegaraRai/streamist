@@ -18,7 +18,7 @@ import { AudioAnalysisSchema } from "../media/audio-analysis.ts";
 import { ENCODED_IMAGE_FORMATS } from "../media/media-types.ts";
 import {
   SourceFileKindSchema,
-  isAttachable,
+  isLyricsFile,
   uploadKind,
   type SourceFileKind,
 } from "../media/upload-formats.ts";
@@ -122,7 +122,9 @@ export function companionFileLimit(file: {
   if (file.kind !== "cueSheet" && file.kind !== "supplemental") {
     return null;
   }
-  return isAttachable(file) ? LIMITS.attachmentBytes : LIMITS.textFileBytes;
+  return file.kind === "cueSheet" || isLyricsFile(file.filename)
+    ? LIMITS.textFileBytes
+    : LIMITS.attachmentBytes;
 }
 
 function requestedKind(request: {

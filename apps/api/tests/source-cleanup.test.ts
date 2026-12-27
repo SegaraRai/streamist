@@ -2,15 +2,17 @@ import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import { plannedArtifacts } from "@streamist/core/ingest";
-import type { ImagePalette } from "@streamist/core/library";
+import { EntitySchema, type ImagePalette } from "@streamist/core/library";
 import type { SourceFileKind } from "@streamist/core/media";
 import { expect, it, vi } from "vite-plus/test";
 
+import { libraryEntity } from "../src/library/entities.ts";
+import { persistEntity } from "../src/library/entity-writes.ts";
 import { discardObjects, materializeIngest } from "../src/library/ingest.ts";
 import { recomputeJob } from "../src/library/jobs.ts";
 import { publicLibrarySnapshot } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
-import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
+import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -527,6 +529,90 @@ it("discards an upload that was never committed, and keeps a committed one", asy
     });
     expect(liveSourceFiles(db)).toEqual([]);
     expect(queuedDeletions(db)).toEqual([objectKey]);
+  } finally {
+    db.close();
+  }
+});
+
+it("deletes a CUE sheet with the last file it cuts, though a scan it came with stays", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const execute = (command: object) =>
+      expect(
+        data(
+          library.execute(caller, {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: library.revision(),
+            createdAt: new Date().toISOString(),
+            command,
+          }),
+        ),
+      ).toMatchObject({ outcome: "applied" });
+    const [artistId, albumId, cueSheetFileId, scan] = [1, 2, 3, 4].map(() => randomUUIDv7()) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    execute({
+      type: "artist.create",
+      artistId,
+      name: "Artist",
+    });
+    execute({
+      type: "album.create",
+      albumId,
+      title: "Album",
+      credits: [{ artistId, role: "primary" }],
+    });
+    const discs = [randomUUIDv7(), randomUUIDv7()];
+    for (const id of discs) {
+      createTrack(library, {
+        userId,
+        revision: library.revision(),
+        track: { id, albumId, artistId, cueSheetFileId },
+      });
+    }
+    const { sourceId } = libraryEntity(library, "sourceFile", cueSheetFileId)!;
+    const now = new Date().toISOString();
+    const record = { userId, revision: 0, createdAt: now, updatedAt: now };
+    for (const entity of [
+      {
+        entityType: "sourceFile",
+        id: scan,
+        sourceId,
+        kind: "image",
+        filename: "scan.png",
+        mediaType: "image/png",
+        byteSize: 1,
+        ...record,
+      },
+      {
+        entityType: "image",
+        id: randomUUIDv7(),
+        name: "scan",
+        owner: { type: "album", id: albumId },
+        sourceFileId: scan,
+        width: 1,
+        height: 1,
+        palette,
+        ...record,
+      },
+    ]) {
+      persistEntity(library, EntitySchema.parse(entity), library.revision(), Date.now());
+    }
+    execute({ type: "track.delete", trackId: discs[0] });
+    expect(liveSourceFiles(db)).toContain(cueSheetFileId);
+    execute({ type: "track.delete", trackId: discs[1] });
+    expect(liveSourceFiles(db)).toEqual([scan]);
   } finally {
     db.close();
   }

@@ -29,7 +29,6 @@ import { LIMITS } from "@streamist/core/limits";
 import {
   fileStem,
   formatForFilename,
-  isAttachable,
   isLyricsFile,
   uploadFormat,
   type SourceFileKind,
@@ -191,13 +190,8 @@ export async function planSources(
     );
     for (const { name, path } of siblings) {
       const kind = formatForFilename(name)?.kind;
-      if (
-        kind !== "supplemental" ||
-        !isAttachable({
-          kind,
-          filename: name,
-        })
-      ) {
+      // Those of its audio are taken already.
+      if (kind !== "supplemental" || isLyricsFile(name)) {
         continue;
       }
       const { size } = await stat(path);

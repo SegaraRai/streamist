@@ -63,7 +63,8 @@ uploading:
 - Images in a directory that holds a single import become its artwork, and `.log`, `.txt`, `.nfo`,
   `.md` and `.pdf` files of up to 200 MiB the attachments of its album.
 - An `.lrc` file beside audio without a CUE sheet becomes the lyrics of the track with its name, such
-  as `01 Intro.lrc` for `01 Intro.flac`, and goes before lyrics in the tags.
+  as `01 Intro.lrc` for `01 Intro.flac`, and goes before lyrics in the tags. The album keeps the file
+  as an attachment.
 
 | Option                    | Effect                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------ |

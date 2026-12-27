@@ -122,10 +122,14 @@ changes, not because an alternative became popular.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.
+- **A stored file stays while something uses it, whatever it was imported with.** Tracks use audio,
+  images use pictures, audio uses its CUE sheet, and an album uses its attachments. A CUE sheet is no
+  attachment, because the tracks it cuts may be moved to another album.
 - **Attachments belong to one album and live apart from their import.** A rip log or a booklet
   describes the release, so it stays while the album does, even when the tracks it came with are
-  deleted. It is stored as it came and never transcoded, so adding one makes no job. Scans that are
-  images go to the album's images instead, which render them.
+  deleted. Lyrics files are attachments too: their text is copied to the tracks, which then change
+  apart from them. An attachment is stored as it came and never transcoded, so adding one makes no
+  job. Scans that are images go to the album's images instead, which render them.
 - **Embedded pictures become originals of their own.** Each picture an audio file embeds is
   stored as the tags hold it, as a source file derived from the audio file, so it can be
   downloaded and rendered again without the audio, and an import keeps one image of a picture

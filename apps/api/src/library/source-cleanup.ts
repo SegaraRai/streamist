@@ -10,6 +10,7 @@ import getJobByIdempotencyKey from "./queries/source-cleanup/get-job-by-idempote
 import getLiveSourceFile from "./queries/source-cleanup/get-live-source-file.sql";
 import getTrackSourceFileId from "./queries/source-cleanup/get-track-source-file-id.sql";
 import hasAttachmentInSource from "./queries/source-cleanup/has-attachment-in-source.sql";
+import listFilesByCueSheet from "./queries/source-cleanup/list-files-by-cue-sheet.sql";
 import listImagesBySourceFile from "./queries/source-cleanup/list-images-by-source-file.sql";
 import listLiveSourceFilesBySource from "./queries/source-cleanup/list-live-source-files-by-source.sql";
 import listTracksBySourceFile from "./queries/source-cleanup/list-tracks-by-source-file.sql";
@@ -23,17 +24,33 @@ interface Gone {
   attachments: ReadonlySet<string>;
 }
 
-function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
-  return getLiveSourceFile.runSync(lib.sql, {
-    sourceFileId,
-  });
-}
+const NOTHING_GONE: Gone = {
+  tracks: new Set(),
+  images: new Set(),
+  attachments: new Set(),
+};
+
+/** Files to delete, by ID, with where each is stored and what it came with. */
+type DeletedFiles = Map<
+  string,
+  {
+    source_id: string;
+    object_key: string | null;
+    cue_sheet_file_id: string | null;
+  }
+>;
 
 /**
- * Whether a track, an image or an attachment still uses a source file. A picture embedded in an audio file is a
- * source file of its own, derived from the audio file, so its image never keeps the audio file.
+ * Whether something still uses a source file: a track, an image or an attachment, or for a CUE
+ * sheet a file it cuts. A picture embedded in an audio file is a source file of its own, derived
+ * from the audio file, so its image never keeps the audio file.
  */
-function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boolean {
+function inUse(
+  lib: LibraryDurableObject,
+  sourceFileId: string,
+  gone: Gone,
+  deleted: DeletedFiles,
+): boolean {
   const tracks = listTracksBySourceFile.runSync(lib.sql, {
     sourceFileId,
   });
@@ -43,62 +60,83 @@ function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boo
   const attachment = getAttachmentBySourceFile.runSync(lib.sql, {
     sourceFileId,
   });
-  if (attachment?.id && !gone.attachments.has(attachment.id)) {
+  if (attachment && !gone.attachments.has(attachment.id)) {
     return true;
   }
   const images = listImagesBySourceFile.runSync(lib.sql, {
     sourceFileId,
   });
-  return images.some(({ id }) => id !== null && !gone.images.has(id));
+  if (images.some(({ id }) => !gone.images.has(id))) {
+    return true;
+  }
+  const cut = listFilesByCueSheet.runSync(lib.sql, {
+    sourceFileId,
+  });
+  return cut.some(({ id }) => !deleted.has(id));
 }
 
-/**
- * Deletes for those of `candidates` that nothing uses once `gone` is deleted, together with the
- * CUE sheets and notes of every source left without an audio or image file. Those that an album
- * keeps as attachments stay with it.
- */
-export function unusedSourceFileDeletes(
+/** Those of `candidates` that nothing uses once `gone` is deleted, and the CUE sheets only they used. */
+function unusedFiles(
   lib: LibraryDurableObject,
   candidates: Iterable<string>,
-  gone: Gone = { tracks: new Set(), images: new Set(), attachments: new Set() },
-): SourceFileDelete[] {
-  const deleted = new Map<string, string | null>();
-  const sources = new Set<string>();
-  for (const sourceFileId of new Set(candidates)) {
-    const file = liveSourceFile(lib, sourceFileId);
-    if (!file || inUse(lib, sourceFileId, gone)) {
-      continue;
-    }
-    deleted.set(sourceFileId, file.object_key);
-    sources.add(file.source_id);
-  }
-  for (const sourceId of sources) {
-    const files = listLiveSourceFilesBySource.runSync(lib.sql, {
-      sourceId,
-    });
-    // The CUE sheets and notes of a source go with its uploaded audio and images. Pictures
-    // embedded in its audio files stay while their images do.
-    const uploaded = files.filter(({ parent_source_file_id }) => parent_source_file_id === null);
-    const media = uploaded.filter(({ kind }) => kind === "audio" || kind === "image");
-    if (media.every(({ source_file_id }) => deleted.has(source_file_id))) {
-      for (const file of uploaded) {
-        if (!inUse(lib, file.source_file_id, gone)) {
-          deleted.set(file.source_file_id, file.object_key);
-        }
+  gone: Gone,
+): DeletedFiles {
+  const deleted: DeletedFiles = new Map();
+  const deleteUnused = (sourceFileIds: Iterable<string>) => {
+    for (const sourceFileId of new Set(sourceFileIds)) {
+      const file = getLiveSourceFile.runSync(lib.sql, {
+        sourceFileId,
+      });
+      if (file && !inUse(lib, sourceFileId, gone, deleted)) {
+        deleted.set(sourceFileId, file);
       }
     }
-  }
-  return [...deleted].map(([entityId, objectKey]) => ({
+  };
+  deleteUnused(candidates);
+  deleteUnused([...deleted.values()].flatMap(({ cue_sheet_file_id }) => cue_sheet_file_id ?? []));
+  return deleted;
+}
+
+const deletesOf = (files: DeletedFiles) =>
+  [...files].map(([entityId, { object_key }]): SourceFileDelete => ({
     type: "delete",
     entityType: "sourceFile",
     entityId,
-    objectKey,
+    objectKey: object_key,
   }));
+
+/**
+ * Deletes for the files of an import that is given up. Once none of its audio is left, what came
+ * with it goes too: no album was made that could have taken it.
+ */
+export function discardedSourceFileDeletes(
+  lib: LibraryDurableObject,
+  sourceFileIds: Iterable<string>,
+): SourceFileDelete[] {
+  const deleted = unusedFiles(lib, sourceFileIds, NOTHING_GONE);
+  for (const sourceId of new Set([...deleted.values()].map(({ source_id }) => source_id))) {
+    const left = listLiveSourceFilesBySource
+      .runSync(lib.sql, {
+        sourceId,
+      })
+      .filter(({ source_file_id }) => !deleted.has(source_file_id));
+    if (left.some(({ kind }) => kind === "audio")) {
+      continue;
+    }
+    for (const file of left) {
+      if (!inUse(lib, file.source_file_id, NOTHING_GONE, deleted)) {
+        deleted.set(file.source_file_id, file);
+      }
+    }
+  }
+  return deletesOf(deleted);
 }
 
 /**
  * The source files that `writes` leave unused: those of the tracks, uploaded images and
- * attachments they delete. An original can no longer be listed or downloaded once nothing uses it.
+ * attachments they delete, and the CUE sheets of those. Whatever uses a file decides how long it
+ * stays, never what it was imported with. An original can no longer be listed or downloaded once
+ * nothing uses it.
  */
 export function sourceFilesLeftUnused(
   lib: LibraryDurableObject,
@@ -136,7 +174,7 @@ export function sourceFilesLeftUnused(
       return id ? [id] : [];
     }),
   ];
-  return unusedSourceFileDeletes(lib, candidates, gone).filter(
+  return deletesOf(unusedFiles(lib, candidates, gone)).filter(
     ({ entityId }) => !alreadyDeleted.has(entityId),
   );
 }
