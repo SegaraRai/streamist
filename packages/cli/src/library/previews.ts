@@ -5,7 +5,11 @@ import {
   type PublicLibraryEntity,
   type ReleaseDate,
 } from "@streamist/core/library";
-import type { AlbumMergePreview, TrackBatchPreview } from "@streamist/core/management";
+import type {
+  AlbumMergePreview,
+  ArtistSplitPreview,
+  TrackBatchPreview,
+} from "@streamist/core/management";
 
 /** Map of artist and tag IDs to display names, used to format previews. */
 export type Names = ReadonlyMap<string, string>;
@@ -116,6 +120,52 @@ export function albumMergeLines(preview: AlbumMergePreview, names: Names): strin
   if (deletedArtists.length > 0) {
     lines.push(deletedArtistsLine(deletedArtists));
   }
+  return lines;
+}
+
+/** Formats a line-by-line summary of an artist split, including every changed artist line. */
+export function artistSplitLines(preview: ArtistSplitPreview): string[] {
+  const { sourceArtist, artists, creditedAs, albums, tracks } = preview;
+  const lines = [
+    `Split ${sourceArtist.name} into ${artists
+      .map(({ name, created }) => (created ? `${name} (new)` : name))
+      .join(", ")}, on ${count(albums.length, "album")} and ${count(tracks.length, "track")}.`,
+  ];
+  for (const { name, addedAliases, conflicts } of artists) {
+    if (addedAliases.length > 0) {
+      lines.push(`${name} gets the aliases ${addedAliases.join(", ")}.`);
+    }
+    if (conflicts.length > 0) {
+      lines.push(
+        `Names of ${name} are already used by ${conflicts
+          .map((artist) => `${artist.name} (${artist.id})`)
+          .join(", ")}.`,
+      );
+    }
+  }
+  const changed = [...albums, ...tracks].filter(
+    ({ before, after }) => before.artistLine !== after.artistLine,
+  );
+  for (const { title, before, after } of changed) {
+    lines.push(`${title}: ${before.artistLine} → ${after.artistLine}`);
+  }
+  const left = creditedAs.filter(({ split }) => !split);
+  if (left.length > 0) {
+    lines.push(
+      `Not split: ${left
+        .map(
+          (wording) =>
+            `${wording.creditedAs === null ? "credits without creditedAs" : JSON.stringify(wording.creditedAs)} ` +
+            `(${count(wording.albums, "album")}, ${count(wording.tracks, "track")})`,
+        )
+        .join(", ")}.`,
+    );
+  }
+  lines.push(
+    sourceArtist.deleted
+      ? `${sourceArtist.name} is deleted, as nothing uses it any more.`
+      : `${sourceArtist.name} is kept, as something still uses it.`,
+  );
   return lines;
 }
 

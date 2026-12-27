@@ -281,6 +281,20 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         },
       );
       break;
+    case "artist.split":
+      keys.push(
+        ...[command.sourceArtistId, ...command.parts.map(({ artistId }) => artistId)].map(
+          (entityId) => ({
+            entityType: "artist" as const,
+            entityId,
+          }),
+        ),
+      );
+      related.push({
+        relation: "creditedWorks",
+        of: [command.sourceArtistId],
+      });
+      break;
     case "image.update":
       keys.push({
         entityType: "image",

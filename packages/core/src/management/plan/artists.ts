@@ -1,3 +1,5 @@
+import { planArtistSplit } from "./artist-split.ts";
+import { uniqueCredit } from "./credits.ts";
 import {
   LibraryCommandPlanError,
   mergeDefined,
@@ -20,7 +22,6 @@ function replaceCreditArtist<
   targetId: string,
   preservedCreditedAs: string | null,
 ): T[] {
-  const seen = new Set<string>();
   return credits
     .map((credit) =>
       credit.artistId === sourceId
@@ -33,19 +34,7 @@ function replaceCreditArtist<
           }
         : { ...credit },
     )
-    .filter((credit) => {
-      const creditKey = JSON.stringify([
-        credit.artistId,
-        credit.role,
-        credit.roleLabel,
-        credit.creditedAs,
-      ]);
-      if (seen.has(creditKey)) {
-        return false;
-      }
-      seen.add(creditKey);
-      return true;
-    });
+    .filter(uniqueCredit());
 }
 
 export function planArtistCommand(draft: PlanDraft, command: CommandOf<"artist">): void {
@@ -144,5 +133,8 @@ export function planArtistCommand(draft: PlanDraft, command: CommandOf<"artist">
       remove(source);
       break;
     }
+    case "artist.split":
+      planArtistSplit(draft, command);
+      break;
   }
 }

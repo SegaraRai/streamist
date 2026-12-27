@@ -32,6 +32,8 @@ import {
 import {
   AlbumMergeCommandSchema,
   AlbumMergePreviewSchema,
+  ArtistSplitPreviewSchema,
+  ArtistSplitRequestSchema,
   ArtistMergeCommandSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
@@ -268,6 +270,25 @@ management.get(
     return context.json({
       ok: true,
       data: AlbumMergePreviewSchema.parse(result.data),
+    });
+  }),
+);
+
+management.post(
+  "/library/artist-split-preview",
+  requireScope("library:read"),
+  requireOwnerView,
+  defineAppHandler({ json: ArtistSplitRequestSchema })(async (context, { json }) => {
+    const result = await callerLibrary(context).previewArtistSplit(libraryCaller(context), {
+      ...json,
+      type: "artist.split",
+    });
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: ArtistSplitPreviewSchema.parse(result.data),
     });
   }),
 );

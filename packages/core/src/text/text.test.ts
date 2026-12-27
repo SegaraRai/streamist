@@ -96,7 +96,7 @@ function strings(schema: z.ZodType, path: string, found: Map<string, z.ZodType>)
 
 /** Field path patterns for non-display identifiers and machine-parsed strings excluded from text tidying. */
 const NOT_KEPT_AS_TEXT =
-  /\.(?:\w*[iI]d|ids|started|profile|query|sql|cursor|etag|filename|cueFileName|mediaType)$/u;
+  /\.(?:\w*[iI]d|ids|started|profile|query|sql|cursor|etag|filename|cueFileName|mediaType)$|\.(?:artist\.split|\w*artist_split|split_artist)\.creditedAs$/u;
 
 it("normalizes every user-facing text field across all request and agent tool schemas", () => {
   const requests = new Map<string, z.ZodType>([

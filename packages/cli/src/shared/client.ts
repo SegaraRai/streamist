@@ -36,6 +36,8 @@ import {
 } from "@streamist/core/maintenance";
 import {
   AlbumMergePreviewSchema,
+  ArtistSplitPreviewSchema,
+  type ArtistSplitRequest,
   ArtistMergePreviewSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
@@ -302,6 +304,15 @@ export class StreamistClient {
     return ArtistMergePreviewSchema.parse(
       await this.api.json("/api/manage/library/artist-merge-preview?" + params),
     );
+  }
+
+  async artistSplitPreview(split: ArtistSplitRequest) {
+    return z
+      .object({
+        ok: z.literal(true),
+        data: ArtistSplitPreviewSchema,
+      })
+      .parse(await this.api.json("/api/manage/library/artist-split-preview", { body: split })).data;
   }
 
   async albumMergePreview(sourceAlbumId: string, targetAlbumId: string) {

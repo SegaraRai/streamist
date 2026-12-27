@@ -117,6 +117,7 @@ streamist album update ALBUM_ID --patch '{"releaseDate":{"value":"2024-01-01","p
 streamist track batch-update --query "live tag:demo" --add-tag TAG_ID --dry-run
 streamist album merge DUPLICATE_ID ALBUM_ID --dry-run
 streamist artist merge DUPLICATE_ID ARTIST_ID
+streamist artist split ARTIST_ID --parts '[{"artistId":"…"},{"createName":"B","role":"featured","leadingJoin":" feat. "}]' --dry-run
 streamist playlist create "Road trip" TRACK_ID TRACK_ID
 streamist tag create "Live"
 streamist image upload album ALBUM_ID cover.jpg

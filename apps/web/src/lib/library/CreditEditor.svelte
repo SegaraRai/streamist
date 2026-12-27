@@ -15,6 +15,7 @@
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import { uuidV7 } from "#lib/api.ts";
   import { errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import { moveCredit, neighbouringCredit, type CreditDraft } from "#lib/library/credits.ts";
@@ -26,27 +27,41 @@
 
   let {
     credits = $bindable(),
+    created = $bindable(),
     id,
   }: {
     credits: CreditDraft[];
+    /**
+     * Names of artists to create later, by ID. When given, a new artist is only recorded here
+     * instead of being added to the library.
+     */
+    created?: Record<string, string>;
     id: string;
   } = $props();
 
   let nextKey = 0;
 
   // Populate artist options from library collections, matching the album editor.
-  const artistOptions = $derived(
-    app.library.collections
+  const artistOptions = $derived([
+    ...Object.entries(created ?? {}).map(([artistId, name]) => ({
+      id: artistId,
+      label: name,
+      detail: $t`New artist`,
+    })),
+    ...app.library.collections
       .filter((collection) => collection.kind === "artist")
       .map((artist) => ({
         id: artist.id,
         label: artist.title,
         keywords: collectionKeywords(artist),
       })),
-  );
+  ]);
 
   const artistNames = $derived(
-    new Map<string, string>(app.library.artists().map((artist) => [artist.id, artist.title])),
+    new Map<string, string>([
+      ...app.library.artists().map((artist) => [artist.id, artist.title] as const),
+      ...Object.entries(created ?? {}),
+    ]),
   );
 
   const artistLine = $derived(
@@ -97,6 +112,12 @@
 
   /** Creates a new artist with `name` and assigns it to `credit`. */
   async function createArtist(credit: CreditDraft, name: string) {
+    if (created) {
+      const artistId = uuidV7();
+      created = { ...created, [artistId]: name.trim() };
+      credit.artistId = artistId;
+      return;
+    }
     try {
       const artistId = await app.library.createArtist(name);
       if (artistId) {

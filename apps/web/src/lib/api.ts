@@ -22,10 +22,13 @@ import type { RetryJobRequest } from "@streamist/core/ingest";
 import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
 import {
   ArtistMergePreviewSchema,
+  ArtistSplitPreviewSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibraryCommandSchema,
   type ArtistMergePreview,
+  type ArtistSplitRequest,
+  type LibraryCommand,
   type LibraryCommandEnvelope,
 } from "@streamist/core/management";
 
@@ -424,24 +427,54 @@ export async function getArtistMergePreview(
   return preview;
 }
 
-// A confirmed merge must never enter the offline queue, which rebases edits on conflict.
+// A confirmed merge or split must never enter the offline queue, which rebases edits on conflict.
 export async function applyArtistMerge(
   client: ClientContext,
   userId: string,
   preview: ArtistMergePreview,
   preserveCreditedAs = true,
 ) {
+  return applyReviewed(client, userId, preview.revision, {
+    type: "artist.merge",
+    sourceArtistId: preview.removedArtist.id,
+    targetArtistId: preview.retainedArtist.id,
+    preserveCreditedAs,
+  });
+}
+
+export async function getArtistSplitPreview(client: ClientContext, split: ArtistSplitRequest) {
+  return ArtistSplitPreviewSchema.parse(
+    unwrap(
+      (await requestJson(client, "/manage/library/artist-split-preview", {
+        method: "POST",
+        body: JSON.stringify(split),
+      })) as { ok: boolean; data?: unknown },
+    ),
+  );
+}
+
+export async function applyArtistSplit(
+  client: ClientContext,
+  userId: string,
+  revision: number,
+  split: ArtistSplitRequest,
+) {
+  return applyReviewed(client, userId, revision, { type: "artist.split", ...split });
+}
+
+/** Applies a command at the revision its preview was reviewed at; returns false on a conflict. */
+async function applyReviewed(
+  client: ClientContext,
+  userId: string,
+  baseRevision: number,
+  command: LibraryCommand,
+): Promise<boolean> {
   const envelope = LibraryCommandEnvelopeSchema.parse({
     commandId: uuidV7(),
     userId,
-    baseRevision: preview.revision,
+    baseRevision,
     createdAt: new Date().toISOString(),
-    command: {
-      type: "artist.merge",
-      sourceArtistId: preview.removedArtist.id,
-      targetArtistId: preview.retainedArtist.id,
-      preserveCreditedAs,
-    },
+    command,
   });
   const receipt = LibraryCommandReceiptSchema.parse(
     unwrap(

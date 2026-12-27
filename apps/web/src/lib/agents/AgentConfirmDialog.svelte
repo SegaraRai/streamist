@@ -1,5 +1,6 @@
 <script lang="ts">
   import { INVITATION_EXPIRY_DAYS } from "@streamist/core/account";
+  import { ArtistSplitRequestSchema } from "@streamist/core/management";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -59,6 +60,12 @@
   }
 
   const artistName = (id: string) => collectionName("artist", id);
+
+  /** Names of the artists that a split credits instead. */
+  const splitNames = $derived.by(() => {
+    const parts = ArtistSplitRequestSchema.safeParse(shown?.input).data?.parts ?? [];
+    return parts.map(({ artistId, createName }) => createName ?? artistName(artistId));
+  });
 
   /** Details of the item to be deleted, using its display name from the library. */
   const deletions = $derived.by(() => {
@@ -163,6 +170,7 @@
 
   const titles = $derived({
     merge_artists: $t`Let the agent merge artists?`,
+    split_artist: $t`Let the agent split an artist?`,
     delete_tag: $t`Let the agent delete a tag?`,
     merge_albums: $t`Let the agent merge albums?`,
     delete_album: $t`Let the agent delete an album?`,
@@ -181,6 +189,7 @@
 
   const confirmLabels = $derived({
     merge_artists: $t`Merge`,
+    split_artist: $t`Split`,
     delete_tag: $t`Delete`,
     merge_albums: $t`Merge`,
     delete_album: $t`Delete`,
@@ -230,6 +239,23 @@
         </span>
         <strong>
           {artistName(field("targetArtistId"))}
+        </strong>
+      </section>
+    {:else if shown?.name === "split_artist"}
+      <section {...style("action-details-card")}>
+        <span {...style("detail-label")}>
+          {$t`Artist to split`}
+        </span>
+        <strong>
+          {artistName(field("sourceArtistId"))}
+        </strong>
+      </section>
+      <section {...style("action-details-card")}>
+        <span {...style("detail-label")}>
+          {$t`Artists credited instead`}
+        </span>
+        <strong>
+          {splitNames.join(", ")}
         </strong>
       </section>
     {:else if deletions}

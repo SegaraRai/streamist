@@ -1,7 +1,7 @@
-import type { AlbumMergePreview } from "@streamist/core/management";
+import type { AlbumMergePreview, ArtistSplitPreview } from "@streamist/core/management";
 import { expect, it } from "vite-plus/test";
 
-import { albumMergeLines, trackChange } from "../src/library/previews.ts";
+import { albumMergeLines, artistSplitLines, trackChange } from "../src/library/previews.ts";
 
 const names = new Map([
   ["live", "Live"],
@@ -157,4 +157,32 @@ it("lists all changes and losses from an album merge and omits unchanged fields"
     deletedArtists: [],
   };
   expect(albumMergeLines(plain, names)).toHaveLength(1);
+});
+
+it("lists changed artist lines, name conflicts and what an artist split leaves", () => {
+  const lines = (before: string, after: string) => ({
+    before: { artistLine: before },
+    after: { artistLine: after },
+  });
+  const preview = {
+    sourceArtist: { name: "A & B", deleted: false },
+    artists: [
+      { name: "A", created: false, addedAliases: ["A & B"], conflicts: [] },
+      { name: "B", created: true, addedAliases: [], conflicts: [{ id: "b", name: "b" }] },
+    ],
+    creditedAs: [
+      { creditedAs: null, albums: 1, tracks: 2, split: true },
+      { creditedAs: "A and B", albums: 0, tracks: 1, split: false },
+    ],
+    albums: [{ title: "Same", ...lines("A & B", "A & B") }],
+    tracks: [{ title: "Song", ...lines("A & B", "A, B") }],
+  } as unknown as ArtistSplitPreview;
+  expect(artistSplitLines(preview)).toEqual([
+    "Split A & B into A, B (new), on 1 album and 1 track.",
+    "A gets the aliases A & B.",
+    "Names of B are already used by b (b).",
+    "Song: A & B → A, B",
+    'Not split: "A and B" (0 albums, 1 track).',
+    "A & B is kept, as something still uses it.",
+  ]);
 });

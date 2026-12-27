@@ -30,6 +30,7 @@ export function planLibraryCommand(
     case "artist.update":
     case "artist.delete":
     case "artist.merge":
+    case "artist.split":
       planArtistCommand(draft, command);
       break;
     case "album.create":

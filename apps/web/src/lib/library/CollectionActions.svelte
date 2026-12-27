@@ -34,6 +34,7 @@
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import AliasEditor from "./AliasEditor.svelte";
+  import ArtistSplitDialog from "./ArtistSplitDialog.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
@@ -60,6 +61,7 @@
   let dialog = $state<HTMLDialogElement>();
   let moveTagsDialog = $state<HTMLDialogElement>();
   let mergeDialog = $state<HTMLDialogElement>();
+  let splitDialog = $state<ArtistSplitDialog>();
   let deleteDialog = $state<HTMLDialogElement>();
   let movingTagIds = $state<string[]>([]);
   let movingTags = $state(false);
@@ -481,6 +483,18 @@
         </button>
       {/if}
     </ActionSubmenu>
+    {#if collection.kind === "artist"}
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          splitDialog?.open();
+        }}
+      >
+        <span {...style("icon-lucide--split")}></span>
+        {$t`Split…`}
+      </button>
+    {/if}
     <button
       {...style("text-danger action-menu-item")}
       type="button"
@@ -774,6 +788,14 @@
     </div>
   </form>
 </ModalDialog>
+
+{#if collection.kind === "artist"}
+  <ArtistSplitDialog
+    bind:this={splitDialog}
+    artist={collection}
+    id={`artist-split-${instanceId}`}
+  />
+{/if}
 
 <ModalDialog bind:element={moveTagsDialog} labelledby={`collection-move-tags-title-${instanceId}`}>
   <form

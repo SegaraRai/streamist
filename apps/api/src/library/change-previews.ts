@@ -2,8 +2,10 @@ import type { Entity } from "@streamist/core/library";
 import {
   LibraryCommandPlanError,
   previewAlbumMerge,
+  previewArtistSplit,
   previewTrackBatch,
   type AlbumMergePreview,
+  type ArtistSplitPreview,
   type LibraryCommand,
   type PlannedEntityWrite,
   type TrackBatchPreview,
@@ -11,7 +13,7 @@ import {
 
 import { commandWrites } from "./commands.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { entitiesByKeys } from "./entities.ts";
+import { entitiesByKeys, entitiesByTypes } from "./entities.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -61,5 +63,16 @@ export function previewAlbumMergeChange(
 ): LibraryResult<AlbumMergePreview> {
   return previewed(lib, caller, command, (entities, writes) =>
     previewAlbumMerge(entities, command, writes),
+  );
+}
+
+export function previewArtistSplitChange(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  command: Extract<LibraryCommand, { type: "artist.split" }>,
+): LibraryResult<ArtistSplitPreview> {
+  // Every artist is needed to name the credited ones and to find those with the same name.
+  return previewed(lib, caller, command, (entities, writes) =>
+    previewArtistSplit([...entities, ...entitiesByTypes(lib, ["artist"])], command, writes),
   );
 }

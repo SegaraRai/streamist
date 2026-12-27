@@ -58,14 +58,17 @@ export function commandWrites(
     UserIdSchema.parse(userId),
     new Date().toISOString(),
   );
+  const unusedArtists = artistsLeftUnused(lib, writes, {
+    trashed: isTrashedCommand(command),
+  });
+  const deleted = new Set(unusedArtists.map(({ entityId }) => entityId));
   return {
     entities,
     writes: [
-      ...writes,
+      // A split takes aliases from an artist that may then be unused.
+      ...writes.filter((write) => write.type !== "put" || !deleted.has(write.entity.id)),
       ...sourceFilesLeftUnused(lib, writes),
-      ...artistsLeftUnused(lib, writes, {
-        trashed: isTrashedCommand(command),
-      }),
+      ...unusedArtists,
     ],
   };
 }
@@ -208,6 +211,11 @@ export function commitCommandPlan(
         envelope.command.sourceArtistId,
         envelope.command.targetArtistId,
       );
+    } else if (envelope.command.type === "artist.split") {
+      const { sourceArtistId, parts } = envelope.command;
+      if (writes.some((write) => write.type === "delete" && write.entityId === sourceArtistId)) {
+        recordEntityRedirect(lib, "artist", sourceArtistId, parts[0]!.artistId);
+      }
     }
     const writer = entityWriter(lib, envelope.commandId);
     for (const write of writes) {

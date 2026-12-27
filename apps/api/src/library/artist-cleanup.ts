@@ -24,6 +24,8 @@ function uncreditedArtistIds(
   lib: LibraryDurableObject,
   candidates: Iterable<string>,
   ignoredOwners: Iterable<string> = [],
+  /** Artists whose stored aliases are being removed along with their credits. */
+  losingAliases: Iterable<string> = [],
 ): string[] {
   const artistIds = [...new Set(candidates)];
   return artistIds.length === 0
@@ -32,6 +34,7 @@ function uncreditedArtistIds(
         listUnusedArtists.runSync(lib.sql, {
           artistIds: JSON.stringify(artistIds),
           ignoredOwnerIds: JSON.stringify([...ignoredOwners]),
+          losingAliasIds: JSON.stringify([...losingAliases]),
         }),
       );
 }
@@ -88,6 +91,7 @@ export function artistsLeftUnused(
   const ownerIds = new Set<string>();
   const credited = new Set<string>();
   const alreadyDeleted = new Set<string>();
+  const losingAliases = new Set<string>();
   for (const write of writes) {
     if (write.type === "delete") {
       if (write.entityType === "album" || write.entityType === "track") {
@@ -103,6 +107,12 @@ export function artistsLeftUnused(
       for (const { artistId } of write.entity.credits) {
         credited.add(artistId);
       }
+    } else if (
+      write.type === "put" &&
+      write.entity.entityType === "artist" &&
+      write.entity.aliases.length === 0
+    ) {
+      losingAliases.add(write.entity.id);
     }
   }
   if (ownerIds.size === 0) {
@@ -113,7 +123,7 @@ export function artistsLeftUnused(
       ownerIds: JSON.stringify([...ownerIds]),
     }),
   ).filter((artistId) => !credited.has(artistId) && !alreadyDeleted.has(artistId));
-  const unused = uncreditedArtistIds(lib, dropped, ownerIds);
+  const unused = uncreditedArtistIds(lib, dropped, ownerIds, losingAliases);
   return (trashed ? unused : withoutTrashed(lib, unused)).map((entityId) => ({
     type: "delete",
     entityType: "artist",

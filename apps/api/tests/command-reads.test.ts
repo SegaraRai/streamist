@@ -70,6 +70,7 @@ type Fixture = Awaited<ReturnType<typeof openFixture>>;
 /** Generates all commands that read related entities beyond the IDs named in the command. */
 function commandsOf({ entities, idsOf }: Fixture): LibraryCommand[] {
   const missing = randomUUIDv7();
+  const created = randomUUIDv7();
   const withMissing = (type: Entity["entityType"]) => [...idsOf(type), missing];
   const [albums, artists, playlists, images, tags] = (
     ["album", "artist", "playlist", "image", "tag"] as const
@@ -100,6 +101,12 @@ function commandsOf({ entities, idsOf }: Fixture): LibraryCommand[] {
       type: "artist.merge",
       sourceArtistId,
       targetArtistId,
+    })),
+    ...pairs(artists).map(([sourceArtistId, artistId]) => ({
+      type: "artist.split",
+      sourceArtistId,
+      creditedAs: [null],
+      parts: [{ artistId }, { artistId: created, createName: "Created" }],
     })),
     ...playlists.map((playlistId) => ({ type: "playlist.delete", playlistId })),
     ...withMissing("track").map((trackId) => ({ type: "track.delete", trackId })),
@@ -172,6 +179,7 @@ it.each([
       expect.arrayContaining([
         "album.delete",
         "artist.merge",
+        "artist.split",
         "tag.delete",
         "artist_referenced",
         "image_role_conflict",

@@ -1,7 +1,5 @@
-import type { ReleaseDate, Track } from "@streamist/core/library";
+import { artistNameKey, type ReleaseDate, type Track } from "@streamist/core/library";
 import { compareIds } from "@streamist/core/ordering";
-
-import { artistNameKey } from "./artist-names.ts";
 
 /** Fallback artist name when tracks specify no album artist and share no common track artist. */
 export const VARIOUS_ARTISTS = "Various Artists";

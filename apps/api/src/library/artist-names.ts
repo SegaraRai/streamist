@@ -1,3 +1,5 @@
+import { artistNameKey } from "@streamist/core/library";
+
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import listArtistNames from "./queries/entities/list-artist-names.sql";
@@ -6,11 +8,6 @@ export interface ResolvedArtistName {
   id: string;
   /** Set when the tag name matched an existing artist's alias rather than its canonical name. */
   creditedAs: string | null;
-}
-
-/** Normalizes an artist name for case-, width-, and whitespace-insensitive matching. */
-export function artistNameKey(name: string): string {
-  return name.normalize("NFKC").replaceAll(/\s+/gu, " ").trim().toLocaleLowerCase("en-US");
 }
 
 function parseAliases(raw: readonly string[] | string | null | undefined): readonly string[] {

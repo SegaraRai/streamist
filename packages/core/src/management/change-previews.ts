@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { ArtistCreditsSchema } from "../library/credits.ts";
+import { artistNameKey } from "../library/artist-name-key.ts";
+import { ArtistCreditsSchema, formatArtistCredits, type ArtistCredit } from "../library/credits.ts";
 import {
   AlbumSchema,
   ArtistSchema,
@@ -12,7 +13,7 @@ import {
 } from "../library/entities.ts";
 import { entityKey } from "../library/entity-key.ts";
 import { ImageIdSchema, NonEmptyTextSchema, RevisionSchema } from "../primitives.ts";
-import type { AlbumMergeCommandSchema } from "./management.ts";
+import type { AlbumMergeCommandSchema, ArtistSplitCommandSchema } from "./management.ts";
 import { LibraryCommandPlanError, type PlannedEntityWrite } from "./plan/draft.ts";
 
 /*
@@ -107,6 +108,55 @@ export const AlbumMergePreviewSchema = z.object({
 });
 
 export type AlbumMergePreview = z.infer<typeof AlbumMergePreviewSchema>;
+
+const splitCredits = z.object({
+  credits: ArtistCreditsSchema,
+  /** The artist line as displayed; a split that divides the name correctly leaves it unchanged. */
+  artistLine: z.string(),
+});
+
+const splitChange = z.object({
+  title: NonEmptyTextSchema,
+  before: splitCredits,
+  after: splitCredits,
+});
+
+const namedArtist = ArtistSchema.pick({ id: true, name: true });
+
+export const ArtistSplitPreviewSchema = z.object({
+  revision: RevisionSchema,
+  sourceArtist: namedArtist.extend({
+    /** False when credits, aliases, images, a description or the trash still need the artist. */
+    deleted: z.boolean(),
+    /** Aliases that stay with the artist. */
+    aliases: z.array(NonEmptyTextSchema),
+  }),
+  /** Every wording the source artist is credited by, and whether the split covers it. */
+  creditedAs: z.array(
+    z.object({
+      creditedAs: NonEmptyTextSchema.nullable(),
+      albums: z.int().nonnegative(),
+      tracks: z.int().nonnegative(),
+      split: z.boolean(),
+    }),
+  ),
+  artists: z.array(
+    namedArtist.extend({
+      created: z.boolean(),
+      addedAliases: z.array(NonEmptyTextSchema),
+      /**
+       * Other artists that already have the name of a created artist or one of `addedAliases`.
+       * Use the existing artist instead of creating a duplicate; an alias two artists share is
+       * ambiguous to imports.
+       */
+      conflicts: z.array(namedArtist),
+    }),
+  ),
+  albums: z.array(splitChange.extend({ id: AlbumSchema.shape.id })),
+  tracks: z.array(splitChange.extend({ id: TrackSchema.shape.id })),
+});
+
+export type ArtistSplitPreview = z.infer<typeof ArtistSplitPreviewSchema>;
 
 /** Pairs each updated entity write of `entityType` with its pre-change entity state. */
 function changesOf<T extends Entity["entityType"]>(
@@ -237,5 +287,105 @@ export function previewAlbumMerge(
       role: next.role,
     })),
     deletedArtists: artistsDeletedBy(before, writes),
+  };
+}
+
+/**
+ * Builds an `ArtistSplitPreview` by diffing `artist.split` planned writes against `entities`,
+ * which must include every artist of the library.
+ */
+export function previewArtistSplit(
+  entities: readonly Entity[],
+  split: z.infer<typeof ArtistSplitCommandSchema>,
+  writes: readonly PlannedEntityWrite[],
+): Omit<ArtistSplitPreview, "revision"> {
+  const before = byKey(entities);
+  const artists = new Map(
+    entities.flatMap((entity) => (entity.entityType === "artist" ? [[entity.id, entity]] : [])),
+  );
+  const source = artists.get(split.sourceArtistId);
+  if (!source) {
+    throw new LibraryCommandPlanError("artist_not_found");
+  }
+  const others = [...artists.values()].filter(({ id }) => id !== source.id);
+  const next = new Map(artists);
+  for (const write of writes) {
+    if (write.type === "put" && write.entity.entityType === "artist") {
+      next.set(write.entity.id, write.entity);
+    }
+  }
+  const described = (credits: readonly ArtistCredit[]) => ({
+    credits: [...credits],
+    artistLine: formatArtistCredits(
+      credits.map((credit) => ({
+        ...credit,
+        artistName: next.get(credit.artistId)?.name ?? credit.artistId,
+      })),
+    ),
+  });
+  const changes = <Id extends string>(
+    changed: readonly Record<
+      "old" | "next",
+      { id: Id; title: string; credits: readonly ArtistCredit[] }
+    >[],
+  ) =>
+    changed.map(({ old, next: after }) => ({
+      id: old.id,
+      title: old.title,
+      before: described(old.credits),
+      after: described(after.credits),
+    }));
+
+  const wordings = new Map<string | null, { albums: number; tracks: number }>();
+  for (const entity of entities) {
+    if (entity.entityType !== "album" && entity.entityType !== "track") {
+      continue;
+    }
+    const used = new Set(
+      entity.credits.flatMap(({ artistId, creditedAs }) =>
+        artistId === source.id ? [creditedAs] : [],
+      ),
+    );
+    for (const creditedAs of used) {
+      const count = wordings.get(creditedAs) ?? { albums: 0, tracks: 0 };
+      count[entity.entityType === "album" ? "albums" : "tracks"] += 1;
+      wordings.set(creditedAs, count);
+    }
+  }
+
+  const deleted = writes.some((write) => write.type === "delete" && write.entityId === source.id);
+  return {
+    sourceArtist: {
+      id: source.id,
+      name: source.name,
+      deleted,
+      // An artist is only deleted once it has no aliases left.
+      aliases: deleted ? [] : next.get(source.id)!.aliases,
+    },
+    creditedAs: [...wordings].map(([creditedAs, count]) => ({
+      creditedAs,
+      ...count,
+      split: split.creditedAs.includes(creditedAs),
+    })),
+    artists: split.parts.map(({ artistId }) => {
+      const artist = next.get(artistId)!;
+      const old = artists.get(artistId);
+      const addedAliases = artist.aliases.filter((alias) => !old?.aliases.includes(alias));
+      const added = new Set([...(old ? [] : [artist.name]), ...addedAliases].map(artistNameKey));
+      return {
+        id: artist.id,
+        name: artist.name,
+        created: !old,
+        addedAliases,
+        conflicts: others
+          .filter(
+            ({ id, name, aliases }) =>
+              id !== artistId && [name, ...aliases].some((held) => added.has(artistNameKey(held))),
+          )
+          .map(({ id, name }) => ({ id, name })),
+      };
+    }),
+    albums: changes(changesOf(before, writes, "album")),
+    tracks: changes(changesOf(before, writes, "track")),
   };
 }

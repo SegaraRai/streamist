@@ -3,6 +3,7 @@ import { randomUUIDv7 } from "node:crypto";
 import type { Entity } from "@streamist/core/library";
 import {
   AlbumMergePreviewSchema,
+  ArtistSplitPreviewSchema,
   LibraryCommandReceiptSchema,
   TrackBatchPreviewSchema,
 } from "@streamist/core/management";
@@ -314,6 +315,65 @@ it("previews a track batch update accurately without writing to the database", a
     expect(find("artist", guest)).toBeUndefined();
     // The library has changed since the preview.
     expect(apply(command, preview.revision).outcome).toBe("conflict");
+  } finally {
+    db.close();
+  }
+});
+
+it("splits an artist as previewed, then deletes it and redirects to the first part", async () => {
+  const opened = await openAlbums();
+  const { db, library, caller, apply, guest, main, source, find } = opened;
+  try {
+    apply({
+      type: "artist.update",
+      artistId: guest,
+      patch: { name: "Main (CV. Voice)", aliases: ["Main (Voice)"] },
+    });
+    apply({
+      type: "track.update",
+      trackId: source.trackId,
+      patch: { credits: [{ artistId: guest, creditedAs: "Main (Voice)" }] },
+    });
+    const split = {
+      sourceArtistId: guest,
+      creditedAs: [null, "Main (Voice)"],
+      parts: [
+        { artistId: main, creditedAs: "Main (CV. Voice)" },
+        { artistId: randomUUIDv7(), createName: "Voice", role: "vocalist", roleLabel: "CV" },
+      ],
+    };
+    const before = library.revision();
+    const answer = await browserRequest(opened, "POST", "/manage/library/artist-split-preview", {
+      body: JSON.stringify(split),
+    });
+    expect(answer.status).toBe(200);
+    const preview = ArtistSplitPreviewSchema.parse((answer.body as { data: unknown }).data);
+    expect(library.revision()).toBe(before);
+    expect(preview.sourceArtist).toMatchObject({ id: guest, deleted: true, aliases: [] });
+
+    expect(apply({ type: "artist.split", ...split }, preview.revision).outcome).toBe("applied");
+    expect(find("track", source.trackId)!.credits).toEqual(preview.tracks[0]!.after.credits);
+    expect(find("album", source.id)!.credits).toEqual(preview.albums[0]!.after.credits);
+    expect(find("artist", guest)).toBeUndefined();
+    expect(find("artist", main)!.aliases).toEqual(["Main (CV. Voice)", "Main (Voice)"]);
+    expect(data(library.entityRedirect(caller, "artist", guest))).toEqual({ targetId: main });
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps a split artist that the trash or an unsplit credit still needs", async () => {
+  const { db, library, caller, apply, guest, main, source, find } = await openAlbums();
+  try {
+    const split = {
+      type: "artist.split",
+      sourceArtistId: guest,
+      parts: [{ artistId: main }, { artistId: randomUUIDv7(), createName: "New" }],
+    };
+    expect(apply({ type: "track.delete", trackId: source.trackId }).outcome).toBe("applied");
+    expect(apply(split).outcome).toBe("applied");
+    expect(find("artist", guest)).toBeDefined();
+    expect(data(library.entityRedirect(caller, "artist", guest))).toEqual({ targetId: null });
   } finally {
     db.close();
   }

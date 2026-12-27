@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { ArtistCreditsInputSchema, ArtistCreditsSchema } from "../library/credits.ts";
+import {
+  ArtistCreditInputSchema,
+  ArtistCreditsInputSchema,
+  ArtistCreditsSchema,
+} from "../library/credits.ts";
 import {
   AlbumDiscSchema,
   AlbumSchema,
@@ -230,6 +234,76 @@ export const ArtistMergeCommandSchema = z
   })
   .refine((value) => value.sourceArtistId !== value.targetArtistId, "Artists must differ");
 
+const splitCredit = ArtistCreditInputSchema.shape;
+
+/** One of the artists that replace the credits of a split artist. */
+export const ArtistSplitPartSchema = z.object({
+  artistId: ArtistIdSchema,
+  createName: lineInput()
+    .optional()
+    .describe("Creates the artist with this name and artistId; omit it for an existing artist."),
+  role: splitCredit.role
+    .unwrap()
+    .optional()
+    .describe(
+      "Role on credits in the artist line (primary or featured); omit it to keep the role of the split credit. On other credits, such as composer, primary and featured parts take that role and parts of any other role are left out.",
+    ),
+  roleLabel: splitCredit.roleLabel.unwrap().optional(),
+  creditedAs: splitCredit.creditedAs.unwrap().optional(),
+  leadingJoin: splitCredit.leadingJoin.unwrap().optional(),
+});
+
+export type ArtistSplitPart = z.infer<typeof ArtistSplitPartSchema>;
+
+export const artistSplitFields = {
+  sourceArtistId: ArtistIdSchema,
+  creditedAs: z
+    .array(z.string().min(1).nullable())
+    .min(1)
+    .max(LIMITS.credits)
+    .default([null])
+    .describe(
+      "Which credits of the source artist to split, by their exact creditedAs; null is a credit without one. Other credits stay as they are. Default [null].",
+    ),
+  parts: z
+    .array(ArtistSplitPartSchema)
+    .min(2)
+    .max(LIMITS.credits)
+    .describe(
+      "The artists that replace each split credit, in order. The first keeps its role and leadingJoin.",
+    ),
+};
+
+/** Checks what the fields of a split cannot express alone. */
+export function checkArtistSplit(
+  { sourceArtistId, parts }: { sourceArtistId: string; parts: readonly ArtistSplitPart[] },
+  context: z.RefinementCtx,
+): void {
+  const issue = (index: number, field: string, message: string) => {
+    context.addIssue({ code: "custom", path: ["parts", index, field], message });
+  };
+  const seen = new Set<string>([sourceArtistId]);
+  for (const [index, { artistId }] of parts.entries()) {
+    if (seen.has(artistId)) {
+      issue(index, "artistId", "Artists must differ");
+    }
+    seen.add(artistId);
+  }
+  for (const field of ["role", "leadingJoin"] as const) {
+    if (parts[0]?.[field] != null) {
+      issue(0, field, "The first part keeps this from the split credit");
+    }
+  }
+}
+
+export const ArtistSplitRequestSchema = z.object(artistSplitFields).superRefine(checkArtistSplit);
+
+export type ArtistSplitRequest = z.infer<typeof ArtistSplitRequestSchema>;
+
+export const ArtistSplitCommandSchema = z
+  .object({ type: z.literal("artist.split"), ...artistSplitFields })
+  .superRefine(checkArtistSplit);
+
 const mergeCredits = z.object({
   credits: ArtistCreditsSchema,
 });
@@ -355,6 +429,7 @@ export const LibraryCommandSchema = z.discriminatedUnion("type", [
   ArtistUpdateCommandSchema,
   ArtistDeleteCommandSchema,
   ArtistMergeCommandSchema,
+  ArtistSplitCommandSchema,
   ImageUpdateCommandSchema,
   ImageMoveCommandSchema,
   ImageDeleteCommandSchema,

@@ -7,16 +7,18 @@ import {
   searchLibrary,
   tracksToEdit,
 } from "@streamist/core/library";
+import { ArtistSplitRequestSchema } from "@streamist/core/management";
 import { searchReadings } from "@streamist/core/search";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
 import { contextOf, type Context } from "../shared/context.ts";
 import { formatBytes, formatDuration } from "../shared/format.ts";
-import { buildPatch, nonNegativeInt, positiveInt } from "../shared/options.ts";
+import { buildPatch, nonNegativeInt, parseJsonArray, positiveInt } from "../shared/options.ts";
 import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 import {
   albumMergeLines,
+  artistSplitLines,
   creditLine,
   deletedArtistsLine,
   namesOf,
@@ -575,5 +577,68 @@ function registerArtists(program: Command) {
         },
         preview.revision,
       );
+    });
+  artist
+    .command("split")
+    .description(
+      'Replace the credits of an artist whose name holds several, such as "A feat. B", with credits of each',
+    )
+    .argument("<sourceArtistId>")
+    .addOption(
+      new Option(
+        "--parts <json>",
+        'Artists in order: \'[{"artistId":"…"},{"createName":"B","role":"featured","leadingJoin":" feat. "}]\'',
+      )
+        .argParser(parseJsonArray)
+        .makeOptionMandatory(),
+    )
+    .addOption(
+      new Option(
+        "--credited-as <json>",
+        "Which credits to split, by their creditedAs; null is a credit without one",
+      )
+        .argParser(parseJsonArray)
+        .default([null] as unknown[], "[null]"),
+    )
+    .option("-y, --yes", "Split after the preview without asking")
+    .option("--dry-run", "Show split preview without applying changes")
+    .action(async (sourceArtistId, options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const parsed = ArtistSplitRequestSchema.safeParse({
+        sourceArtistId,
+        creditedAs: options.creditedAs,
+        parts: options.parts.map((part) =>
+          typeof part === "object" && part !== null && "createName" in part && !("artistId" in part)
+            ? { ...part, artistId: randomUUIDv7() }
+            : part,
+        ),
+      });
+      if (!parsed.success) {
+        throw new Error(
+          "Invalid input: " +
+            parsed.error.issues
+              .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+              .join("; "),
+        );
+      }
+      const preview = await client.artistSplitPreview(parsed.data);
+      if (options.dryRun && ctx.out.json) {
+        ctx.out.data(preview);
+      }
+      if (!ctx.out.json) {
+        for (const line of artistSplitLines(preview)) {
+          ctx.out.info(line);
+        }
+      }
+      if (options.dryRun) {
+        return;
+      }
+      if (!options.yes && !(await confirm(`Split ${preview.sourceArtist.name}?`))) {
+        ctx.out.warn("Cancelled");
+        process.exitCode = 1;
+        return;
+      }
+      await applyCommand(ctx, { type: "artist.split", ...parsed.data }, preview.revision);
     });
 }

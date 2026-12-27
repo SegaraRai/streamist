@@ -222,6 +222,7 @@ describe("route scopes", () => {
       ["POST", "/api/manage/library/commands"],
       ["GET", "/api/manage/library/artist-merge-preview"],
       ["GET", "/api/manage/library/album-merge-preview"],
+      ["POST", "/api/manage/library/artist-split-preview"],
       ["POST", "/api/manage/library/track-batch-preview"],
       ["POST", "/api/manage/profiles"],
       ["PUT", "/api/manage/profiles/p/rules"],

@@ -3,7 +3,10 @@ FROM artists AS artist
 WHERE artist.id IN (SELECT value FROM json_each(:artistIds))
   AND artist.description = ''
   AND artist.sort_name IS NULL
-  AND NOT EXISTS (SELECT 1 FROM artist_aliases AS alias WHERE alias.artist_id = artist.id)
+  AND (
+    artist.id IN (SELECT value FROM json_each(:losingAliasIds))
+    OR NOT EXISTS (SELECT 1 FROM artist_aliases AS alias WHERE alias.artist_id = artist.id)
+  )
   AND NOT EXISTS (
     SELECT 1 FROM album_credits AS credit
     WHERE credit.artist_id = artist.id

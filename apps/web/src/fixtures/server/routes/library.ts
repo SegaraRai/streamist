@@ -1,12 +1,19 @@
 import type { PublicJobDetail, PublicJobSummary } from "@streamist/core/ingest";
+import { EntitySchema } from "@streamist/core/library";
 import {
   LibraryViewSchema,
   libraryIndexOf,
   partOfLibrary,
   selectTracks,
 } from "@streamist/core/library-part";
+import {
+  ArtistSplitRequestSchema,
+  LibraryCommandPlanError,
+  planLibraryCommand,
+  previewArtistSplit,
+} from "@streamist/core/management";
 import { playbackSummary, playerView, playerViewTrackIds } from "@streamist/core/playback";
-import { createUuidV7 } from "@streamist/core/primitives";
+import { UserIdSchema, createUuidV7 } from "@streamist/core/primitives";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 
@@ -299,6 +306,30 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       tracks,
       images: [],
     });
+  })
+  .post("/manage/library/artist-split-preview", async (c) => {
+    const command = {
+      ...ArtistSplitRequestSchema.parse(await readJsonBody(c)),
+      type: "artist.split" as const,
+    };
+    const userId = UserIdSchema.parse(createUuidV7());
+    const entities = fixtureEntitiesFor(c.get("profile")).flatMap((entity) =>
+      ["artist", "album", "track"].includes(entity.entityType)
+        ? [EntitySchema.parse({ ...entity, userId, sourceFileId: createUuidV7() })]
+        : [],
+    );
+    try {
+      const { writes } = planLibraryCommand(entities, command, userId, new Date().toISOString());
+      return ok(c, {
+        revision: c.get("state").revision,
+        ...previewArtistSplit(entities, command, writes),
+      });
+    } catch (error) {
+      if (error instanceof LibraryCommandPlanError) {
+        return fail(c, 422, error.code, error.code);
+      }
+      throw error;
+    }
   })
   .get("/manage/library/repair", (c) => {
     const account = c.get("account");

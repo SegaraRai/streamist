@@ -129,6 +129,11 @@ condition changes, not simply because an alternative becomes popular.
   that counts as performing but is not named in the artist line. Join strings only precede a
   credit, so they cannot hold the closing parenthesis, and parentheses also name affiliations,
   members and aliases, so an import cannot tell from the text who sings.
+- **Splitting an artist leaves other wordings alone and moves aliases.** `artist.split` covers only
+  the `creditedAs` values it is given, since a credit worded differently may name different people.
+  Names of the split artist pass to the part credited by one of them, so importing the same tags
+  again finds that artist; copying them instead would leave two artists with one alias, which
+  imports treat as ambiguous.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.

@@ -302,6 +302,64 @@ describe("change previews", () => {
     });
   });
 
+  it("creates IDs for new artists in a split preview and binds the split to its fields", async () => {
+    const line = (artistLine: string) => ({ credits: [], artistLine });
+    const { tools, requests } = handlers((path) =>
+      Response.json({
+        ok: true,
+        data: path.includes("artist-split-preview")
+          ? {
+              revision: 5,
+              sourceArtist: { id: source, name: "A & B", deleted: true, aliases: [] },
+              creditedAs: [{ creditedAs: null, albums: 0, tracks: 2, split: true }],
+              artists: [],
+              albums: [],
+              tracks: [
+                { id: first, title: "One", before: line("A & B"), after: line("A & B") },
+                { id: second, title: "Two", before: line("A & B"), after: line("A, B") },
+              ],
+            }
+          : path.endsWith("/commands")
+            ? applied
+            : { revision: 5 },
+      }),
+    );
+    const input = {
+      sourceArtistId: source,
+      creditedAs: [null],
+      parts: [{ artistId: target }, { createName: "B", leadingJoin: " & " }],
+    };
+    expect(
+      await tools.preview_artist_split({ ...input, parts: [{ artistId: target }, {}] }),
+    ).toMatchObject({ isError: true });
+    const preview = (await tools.preview_artist_split({ ...input, limit: 1 })).value as {
+      previewKey: string;
+      parts: { artistId: typeof target; createName?: string }[];
+    };
+    // The track whose artist line changes comes first.
+    expect(preview).toMatchObject({
+      counts: { tracks: 2, artistLinesChanged: 1 },
+      changes: [{ lineChanged: true, track: { id: second } }],
+      nextOffset: 1,
+      parts: [{ artistId: target }, { artistId: expect.any(String), createName: "B" }],
+    });
+    const split = {
+      ...input,
+      parts: preview.parts,
+      baseRevision: 5,
+      previewKey: preview.previewKey,
+    };
+    for (const change of [{ creditedAs: [null, "A and B"] }, { baseRevision: 6 }]) {
+      expect(await tools.split_artist({ ...split, ...change })).toMatchObject({
+        value: { outcome: "preview_required" },
+      });
+    }
+    await tools.split_artist(split);
+    expect(requests.at(-1)).toMatchObject({
+      body: { baseRevision: 5, command: { type: "artist.split", parts: preview.parts } },
+    });
+  });
+
   it("paginates track batch-update previews", async () => {
     const { tools, requests } = open();
     const input = {

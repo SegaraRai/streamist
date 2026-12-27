@@ -86,21 +86,22 @@ export const PrimaryArtistCreditsSchema = ArtistCreditsSchema.refine(
 
 const { creditedAs, leadingJoin, roleLabel } = ArtistCreditSchema.shape;
 
+/** Request input schema for one artist credit with text normalization applied. */
+export const ArtistCreditInputSchema = ArtistCreditSchema.extend({
+  creditedAs: lineInput().nullable().describe(creditedAs.description!).default(null),
+  leadingJoin: joinInput(LEADING_JOIN_MAX_LENGTH)
+    .nullable()
+    .describe(leadingJoin.description!)
+    .default(null),
+  roleLabel: lineInput(ROLE_LABEL_MAX_LENGTH)
+    .nullable()
+    .describe(roleLabel.description!)
+    .default(null),
+});
+
 /** Request input schema for artist credits with text normalization applied. */
 export const ArtistCreditsInputSchema = z
-  .array(
-    ArtistCreditSchema.extend({
-      creditedAs: lineInput().nullable().default(null).describe(creditedAs.description!),
-      leadingJoin: joinInput(LEADING_JOIN_MAX_LENGTH)
-        .nullable()
-        .default(null)
-        .describe(leadingJoin.description!),
-      roleLabel: lineInput(ROLE_LABEL_MAX_LENGTH)
-        .nullable()
-        .default(null)
-        .describe(roleLabel.description!),
-    }),
-  )
+  .array(ArtistCreditInputSchema)
   .max(LIMITS.credits)
   .refine(hasPrimaryArtist, "A primary artist is required");
 

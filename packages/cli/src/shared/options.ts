@@ -74,3 +74,17 @@ export function buildPatch(options: {
   }
   return patch;
 }
+
+/** Parses a JSON array option value. */
+export function parseJsonArray(value: string): unknown[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new InvalidArgumentError("Expected a JSON array");
+  }
+  if (!Array.isArray(parsed)) {
+    throw new InvalidArgumentError("Expected a JSON array");
+  }
+  return parsed;
+}

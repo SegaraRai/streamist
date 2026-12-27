@@ -4,12 +4,17 @@ import { SEARCH_QUERY_MAX_LENGTH, tracksToEdit } from "../../library/search.ts";
 import { LIMITS } from "../../limits.ts";
 import {
   AlbumMergePreviewSchema,
+  ArtistSplitPreviewSchema,
   TrackBatchPreviewSchema,
 } from "../../management/change-previews.ts";
 import {
   ArtistMergePreviewSchema,
+  ArtistSplitPartSchema,
+  ArtistSplitRequestSchema,
   TrackBatchPatchSchema,
   TrackBatchUpdateCommandSchema,
+  artistSplitFields,
+  type ArtistSplitRequest,
 } from "../../management/management.ts";
 import { AlbumIdSchema, ArtistIdSchema } from "../../primitives.ts";
 import {
@@ -61,12 +66,22 @@ const trackBatch = {
   patch: TrackBatchPatchSchema.strict(),
 };
 
+const lineChanged = ({
+  before,
+  after,
+}: Record<"before" | "after", { artistLine: string }>): boolean =>
+  before.artistLine !== after.artistLine;
+
 const preserveCreditedAsInput = z
   .boolean()
   .optional()
   .describe(
     "Keep the source artist's name as creditedAs on moved credits that had none. Default true.",
   );
+
+const splitSource = ArtistIdSchema.describe(
+  'ID of the artist whose name holds several artists, such as "A feat. B".',
+);
 
 export const bulkTools = {
   preview_artist_merge: tool({
@@ -97,6 +112,44 @@ export const bulkTools = {
         .describe(
           "previewKey from preview_artist_merge with the same artists and preserveCreditedAs.",
         ),
+    },
+  }),
+  preview_artist_split: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      'Dry run only. Preview replacing the credits of one artist whose name holds several ("A feat. B & C", "Character (CV. Actor)") with credits of each, in place. Join strings go in leadingJoin exactly as written, such as " feat." or " & ". Text in parentheses is not split off: keep the whole name as creditedAs of the artist it belongs to (the last one if it covers several), and add whoever sings as a further part with role vocalist and a roleLabel such as "CV". Search for existing artists first; give createName instead of artistId only for new ones. creditedAs in the result lists every wording the artist is credited by; pass those to include. Changes whose artistLine differs come first: a correct split usually changes none. Check conflicts for artists that already exist. Pass the returned parts and creditedAs to split_artist.',
+    input: {
+      sourceArtistId: splitSource,
+      creditedAs: artistSplitFields.creditedAs,
+      parts: z
+        .array(
+          ArtistSplitPartSchema.extend({
+            artistId: ArtistIdSchema.optional().describe("Omit it for an artist to create."),
+          }),
+        )
+        .min(2)
+        .max(LIMITS.credits)
+        .describe(artistSplitFields.parts.description!),
+      offset: z.int().nonnegative().optional(),
+      limit: pageLimit,
+    },
+  }),
+  split_artist: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Replace the credits of one artist with credits of several, create the new artists, and delete the source artist if nothing uses it any more. There is no undo. Confirm the preview with the user first. Preview again on conflict.",
+    input: {
+      sourceArtistId: splitSource,
+      creditedAs: artistSplitFields.creditedAs,
+      parts: artistSplitFields.parts,
+      baseRevision: baseRevisionInput,
+      previewKey: z
+        .string()
+        .length(43)
+        .describe("previewKey from preview_artist_split with the same creditedAs and parts."),
     },
   }),
   preview_album_merge: tool({
@@ -159,6 +212,19 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
     revision: number,
     ...options: boolean[]
   ) => digest(JSON.stringify([type, source, target, revision, ...options, runtime.previewSecret]));
+
+  /** Computes the digest binding every field of a split to a prior preview. */
+  const splitKey = (split: ArtistSplitRequest, revision: number) =>
+    digest(
+      JSON.stringify([
+        "artist.split",
+        split.sourceArtistId,
+        split.creditedAs,
+        split.parts.map((part) => Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1))),
+        revision,
+        runtime.previewSecret,
+      ]),
+    );
 
   /** Requests a change preview, converting HTTP 422 responses into structured rejection results. */
   async function preview<T>(
@@ -320,6 +386,66 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
         sourceArtistId,
         targetArtistId,
         preserveCreditedAs,
+      });
+    },
+
+    async preview_artist_split({ sourceArtistId, creditedAs, parts, offset = 0, limit = 25 }) {
+      if (parts.some(({ artistId, createName }) => Boolean(artistId) === Boolean(createName))) {
+        return err({
+          error: "Give each part either artistId or createName",
+        });
+      }
+      const split = ArtistSplitRequestSchema.safeParse({
+        sourceArtistId,
+        creditedAs,
+        parts: parts.map((part) => ({ ...part, artistId: part.artistId ?? runtime.newId() })),
+      });
+      if (!split.success) {
+        return err({
+          error: z.prettifyError(split.error),
+        });
+      }
+      const answer = await preview(
+        ArtistSplitPreviewSchema,
+        "/manage/library/artist-split-preview",
+        split.data,
+      );
+      if ("refusal" in answer) {
+        return answer.refusal;
+      }
+      const { revision, sourceArtist, artists, albums, tracks, ...impact } = answer.preview;
+      const changes = [
+        ...albums.map((album) => ({ lineChanged: lineChanged(album), album })),
+        ...tracks.map((track) => ({ lineChanged: lineChanged(track), track })),
+      ].toSorted((left, right) => Number(right.lineChanged) - Number(left.lineChanged));
+      return ok({
+        revision,
+        sourceArtist,
+        creditedAs: impact.creditedAs,
+        artists,
+        counts: {
+          albums: albums.length,
+          tracks: tracks.length,
+          artistLinesChanged: changes.filter((change) => change.lineChanged).length,
+        },
+        changes: changes.slice(offset, offset + limit),
+        nextOffset: offset + limit < changes.length ? offset + limit : null,
+        parts: split.data.parts,
+        ...(runtime.scopes.has("library:write")
+          ? { previewKey: await splitKey(split.data, revision) }
+          : {}),
+      });
+    },
+
+    async split_artist({ baseRevision, previewKey, ...split }) {
+      if (previewKey !== (await splitKey(split, baseRevision))) {
+        return err({
+          outcome: "preview_required",
+        });
+      }
+      return apply(baseRevision, {
+        ...split,
+        type: "artist.split",
       });
     },
 

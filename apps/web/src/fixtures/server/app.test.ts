@@ -14,7 +14,11 @@ import {
   TrashListSchema,
   TrashRestoreResultSchema,
 } from "@streamist/core/maintenance";
-import { ArtistMergePreviewSchema, LibraryCommandReceiptSchema } from "@streamist/core/management";
+import {
+  ArtistMergePreviewSchema,
+  ArtistSplitPreviewSchema,
+  LibraryCommandReceiptSchema,
+} from "@streamist/core/management";
 import { createUuidV7 } from "@streamist/core/primitives";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -234,6 +238,17 @@ describe("fixture Hono server", () => {
     );
     expect(mergeRes.status).toBe(200);
     ArtistMergePreviewSchema.parse(((await mergeRes.json()) as { data: unknown }).data);
+
+    const splitRes = await fixtureApp.request("/api/manage/library/artist-split-preview", {
+      method: "POST",
+      headers: { ...cookie("alone"), "content-type": "application/json" },
+      body: JSON.stringify({
+        sourceArtistId: artists[0]!.id,
+        parts: [{ artistId: artists[1]!.id }, { artistId: artists[2]!.id }],
+      }),
+    });
+    expect(splitRes.status).toBe(200);
+    ArtistSplitPreviewSchema.parse(((await splitRes.json()) as { data: unknown }).data);
 
     const repairRes = await fixtureApp.request("/api/manage/library/repair", {
       method: "POST",

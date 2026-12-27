@@ -22,7 +22,11 @@ import { structuredLog } from "../ops/observability.ts";
 import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
 import { attachmentRoom } from "./attachments.ts";
-import { previewAlbumMergeChange, previewTrackBatchChange } from "./change-previews.ts";
+import {
+  previewAlbumMergeChange,
+  previewArtistSplitChange,
+  previewTrackBatchChange,
+} from "./change-previews.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
@@ -406,6 +410,13 @@ export class LibraryDurableObject extends DurableObject<Env> {
       }
       throw error;
     }
+  }
+
+  previewArtistSplit(
+    caller: LibraryCaller,
+    split: Extract<LibraryCommand, { type: "artist.split" }>,
+  ) {
+    return previewArtistSplitChange(this, caller, split);
   }
 
   previewTrackBatch(
