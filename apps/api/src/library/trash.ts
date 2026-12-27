@@ -4,7 +4,11 @@ import {
   TRASH_RETENTION_DAYS,
   type TrashEntry,
 } from "@streamist/core/maintenance";
-import type { LibraryCommand, PlannedEntityWrite } from "@streamist/core/management";
+import {
+  uniqueCredit,
+  type LibraryCommand,
+  type PlannedEntityWrite,
+} from "@streamist/core/management";
 
 import { safeName, type ArchiveFile, type ArchivePlan } from "../media/archive-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
@@ -29,6 +33,7 @@ import listTrashObjects from "./queries/trash/list-trash-objects.sql";
 import listVisibilityRules from "./queries/trash/list-visibility-rules.sql";
 import restoreSourceFileTags from "./queries/trash/restore-source-file-tags.sql";
 import restoreVisibilityRule from "./queries/trash/restore-visibility-rule.sql";
+import { mergedInto } from "./redirects.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 
 const TRASH_RETENTION_MILLIS = TRASH_RETENTION_DAYS * 24 * 60 * 60_000;
@@ -420,6 +425,65 @@ function requiredEntities(entity: Entity): {
   }
 }
 
+/**
+ * Points `entity` at the artists and albums that its own were merged into while it was in the
+ * trash. References that `present` finds, or that were not merged, stay as they are.
+ */
+function withMergedParents(
+  lib: LibraryDurableObject,
+  entity: Entity,
+  present: (entityType: string, entityId: string) => boolean,
+): Entity {
+  const current = <Id extends string>(entityType: "artist" | "album", id: Id): Id =>
+    present(entityType, id) ? id : ((mergedInto(lib, entityType, id) as Id | null) ?? id);
+  const credited = <T extends Extract<Entity, { entityType: "album" | "track" }>>(work: T): T => ({
+    ...work,
+    credits: work.credits
+      .map((credit) => ({
+        ...credit,
+        artistId: current("artist", credit.artistId),
+      }))
+      .filter(uniqueCredit()),
+  });
+  switch (entity.entityType) {
+    case "album":
+      return credited(entity);
+    case "track":
+      return {
+        ...credited(entity),
+        albumId: current("album", entity.albumId),
+      };
+    case "attachment":
+      return {
+        ...entity,
+        albumId: current("album", entity.albumId),
+      };
+    case "image":
+      switch (entity.owner.type) {
+        case "album":
+          return {
+            ...entity,
+            owner: {
+              type: "album",
+              id: current("album", entity.owner.id),
+            },
+          };
+        case "artist":
+          return {
+            ...entity,
+            owner: {
+              type: "artist",
+              id: current("artist", entity.owner.id),
+            },
+          };
+        default:
+          return entity;
+      }
+    default:
+      return entity;
+  }
+}
+
 /** Returns the sourceFile ID referenced by `entity` (or the CUE sheet ID for an audio sourceFile). */
 function originalOf(entity: Entity): string | null {
   switch (entity.entityType) {
@@ -499,7 +563,7 @@ function trashHolding(lib: LibraryDurableObject, keys: ReadonlySet<string>, exce
 /**
  * Restores a trash entry's entities and relations as synced changes and removes the entry from
  * trash. Fails with `restore_requires` if a required parent (e.g., a track's album) is missing.
- * Omits references to deleted tags/tracks and clears image roles already claimed by another image.
+ * Follows merges of its artists and albums, omits references to deleted tags/tracks, and clears image roles already claimed by another image.
  */
 export function restoreTrash(
   lib: LibraryDurableObject,
@@ -516,7 +580,7 @@ export function restoreTrash(
     return fail(404, "Trash entry not found");
   }
   const snapshot = JSON.parse(row.snapshot) as TrashSnapshot;
-  const restoring = snapshot.entities.filter(({ entityType, id }) => !isLive(lib, entityType, id));
+  let restoring = snapshot.entities.filter(({ entityType, id }) => !isLive(lib, entityType, id));
   // An original that tracks of several deletions shared went with the last of them; it comes back
   // with any of them. Its other deletion keeps it in the bucket until then.
   const sharedOriginals = sharedSourceFiles(lib, restoring, trashId);
@@ -525,6 +589,7 @@ export function restoreTrash(
   const restoringKeys = new Set(restoring.map(({ entityType, id }) => entityKey(entityType, id)));
   const present = (entityType: string, entityId: string) =>
     restoringKeys.has(entityKey(entityType, entityId)) || isLive(lib, entityType, entityId);
+  restoring = restoring.map((entity) => withMergedParents(lib, entity, present));
   const missing = new Set(
     restoring.flatMap((entity) =>
       requiredEntities(entity).flatMap(({ entityType, entityId }) =>

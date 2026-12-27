@@ -163,6 +163,71 @@ it("requires restoring a deleted parent album before restoring its previously de
   }
 });
 
+it("restores a track to the album and the artist its own were merged into", async () => {
+  const { db, apply, restore, find, ids } = await openTrashLibrary();
+  try {
+    const [artistId, finalArtistId, albumId] = [randomUUIDv7(), randomUUIDv7(), randomUUIDv7()];
+    apply({
+      type: "artist.create",
+      artistId,
+      name: "Other",
+    });
+    apply({
+      type: "artist.create",
+      artistId: finalArtistId,
+      name: "Final",
+    });
+    apply({
+      type: "album.create",
+      albumId,
+      title: "Edition",
+      credits: [{ artistId, role: "primary" }],
+    });
+    // Both artists end up as one, which is then credited once.
+    apply({
+      type: "track.update",
+      trackId: ids.tracks[0],
+      patch: { credits: [{ artistId: ids.artistId }, { artistId }] },
+    });
+    const track = apply({ type: "track.delete", trackId: ids.tracks[0] });
+    const album = apply({ type: "album.delete", albumId: ids.albumId });
+    expect(restore(track)).toMatchObject({ ok: false, code: TRASH_RESTORE_REQUIRES });
+
+    // The artist left with the album, so the album comes back before it is merged away.
+    expect(restore(album)).toMatchObject({ ok: true });
+    apply({ type: "artist.merge", sourceArtistId: ids.artistId, targetArtistId: artistId });
+    apply({ type: "artist.merge", sourceArtistId: artistId, targetArtistId: finalArtistId });
+    apply({ type: "album.merge", sourceAlbumId: ids.albumId, targetAlbumId: albumId });
+    expect(restore(track)).toMatchObject({ ok: true });
+    expect(find("track", ids.tracks[0])).toMatchObject({
+      albumId,
+      credits: [{ artistId: finalArtistId, role: "primary" }],
+    });
+  } finally {
+    db.close();
+  }
+});
+
+it("restores an album whose artist was merged", async () => {
+  const { db, apply, restore, find, ids } = await openTrashLibrary();
+  try {
+    const targetArtistId = randomUUIDv7();
+    apply({ type: "artist.create", artistId: targetArtistId, name: "Target" });
+    apply({ type: "artist.update", artistId: ids.artistId, patch: { description: "Kept" } });
+    const trashId = apply({ type: "album.delete", albumId: ids.albumId });
+    apply({ type: "artist.merge", sourceArtistId: ids.artistId, targetArtistId });
+    expect(restore(trashId)).toMatchObject({ ok: true });
+    for (const [type, id] of [
+      ["album", ids.albumId],
+      ["track", ids.tracks[0]],
+    ] as const) {
+      expect(find(type, id)).toMatchObject({ credits: [{ artistId: targetArtistId }] });
+    }
+  } finally {
+    db.close();
+  }
+});
+
 it("restores a deleted tag and re-attaches it to previously tagged entities", async () => {
   const { db, apply, restore, find, ids } = await openTrashLibrary();
   try {

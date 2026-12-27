@@ -47,6 +47,20 @@ export function pruneEntityRedirects(
   });
 }
 
+/** Returns the entity that `sourceId` was merged into, or null if it was not merged. */
+export function mergedInto(
+  lib: LibraryDurableObject,
+  entityType: EntityRedirectType,
+  sourceId: string,
+): string | null {
+  return (
+    getEntityRedirect.runSync(lib.sql, {
+      entityType,
+      sourceId,
+    })?.target_id ?? null
+  );
+}
+
 export function resolveEntityRedirect(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
