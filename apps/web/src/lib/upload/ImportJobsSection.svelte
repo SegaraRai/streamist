@@ -54,8 +54,8 @@
 
   let loop: JobRefreshLoop | null = null;
 
-  // The jobs, and the details that are open, follow the server while something runs: as the hub
-  // says they move on, or by asking while it cannot.
+  // The jobs follow the server while something runs: as the hub says they move on, or by asking
+  // while it cannot.
   $effect(() => {
     if (!app.user) {
       return;
@@ -63,7 +63,6 @@
     const current = new JobRefreshLoop(
       async () => {
         await app.refreshJobs();
-        await refreshOpenJobDetails();
         return {
           active: app.library.jobs.some(isUnfinished),
         };
@@ -90,6 +89,15 @@
     if (app.jobsNotices > 0) {
       untrack(() => loop?.wake());
     }
+  });
+
+  // The list is also read elsewhere, such as with a change of the library, and the details that are
+  // open must not fall behind it.
+  $effect(() => {
+    void app.library.jobs;
+    untrack(() => {
+      void refreshOpenJobDetails();
+    });
   });
 
   async function convertInCloud() {
@@ -194,12 +202,19 @@
     );
   }
 
+  /** Counts the reads of the open details, of which only the last one may be shown. */
+  let detailReads = 0;
+
   async function refreshOpenJobDetails() {
     const openJobIds = Object.keys(jobDetails);
     if (!openJobIds.length) {
       return;
     }
+    const read = ++detailReads;
     const refreshed = await Promise.allSettled(openJobIds.map((jobId) => getJob(client, jobId)));
+    if (read !== detailReads) {
+      return;
+    }
     for (const [index, result] of refreshed.entries()) {
       const jobId = openJobIds[index];
       if (jobId && result.status === "fulfilled" && jobId in jobDetails) {
@@ -215,10 +230,15 @@
       return;
     }
     loadingJobDetails[jobId] = true;
+    const listed = app.library.jobs;
     try {
       const detail = await getJob(client, jobId);
       if (loadingJobDetails[jobId]) {
         jobDetails[jobId] = detail;
+        if (app.library.jobs !== listed) {
+          // The list moved on meanwhile.
+          void refreshOpenJobDetails();
+        }
       }
     } catch (error) {
       detailErrors[jobId] = errorMessage(error, msg`Could not load the details of this import.`);
