@@ -1,10 +1,5 @@
-import { isPerformingCredit } from "../library/credits.ts";
-import {
-  albumPrimaryArtistIds,
-  creditedArtistIds,
-  type Credited,
-  type LibraryIndex,
-} from "./library-index.ts";
+import { creditedArtistIds, isPerformingCredit } from "../library/credits.ts";
+import { albumPrimaryArtistIds, type Credited, type LibraryIndex } from "./library-index.ts";
 import type { LibraryPart, LibraryView } from "./schema.ts";
 
 /** IDs of the entities in a part, and the collection whose images and attachments belong to it. */

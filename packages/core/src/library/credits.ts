@@ -104,6 +104,20 @@ export function isPerformingCredit(credit: Pick<ArtistCredit, "role">): boolean 
   return (PERFORMING_CREDIT_ROLES as readonly string[]).includes(credit.role);
 }
 
+/** Every artist credited on each track, in any role, on the track itself or on its album. */
+export function creditedArtistIds(library: {
+  albums: readonly { id: string; credits: readonly { artistId: string }[] }[];
+  tracks: readonly { id: string; albumId: string; credits: readonly { artistId: string }[] }[];
+}): Map<string, ReadonlySet<string>> {
+  const albums = new Map(library.albums.map(({ id, credits }) => [id, credits]));
+  return new Map(
+    library.tracks.map(({ id, albumId, credits }) => [
+      id,
+      new Set([...(albums.get(albumId) ?? []), ...credits].map(({ artistId }) => artistId)),
+    ]),
+  );
+}
+
 /** The join shown before a performer when its own is absent: " feat. " opens the featured artists. */
 export function defaultLeadingJoin(
   credit: Pick<ArtistCredit, "role">,

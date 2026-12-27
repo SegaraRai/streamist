@@ -1,5 +1,9 @@
 import {
+  compareAlbums,
+  compareArtists,
   compareLibraryTracks,
+  comparePlaylists,
+  creditedArtistIds,
   formatArtistCredits,
   isPerformingCredit,
   primaryArtistId,
@@ -8,12 +12,6 @@ import {
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core/library";
-import {
-  compareAlbums,
-  compareArtists,
-  comparePlaylists,
-  creditedArtistIds,
-} from "@streamist/core/library-part";
 import { compareNames, textLanguage } from "@streamist/core/text";
 
 import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "./library.ts";
