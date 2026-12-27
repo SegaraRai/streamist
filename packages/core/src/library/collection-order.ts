@@ -1,3 +1,4 @@
+import { compareIds } from "../ordering.ts";
 import { compareNames } from "../text/name-order.ts";
 
 /*
@@ -5,8 +6,6 @@ import { compareNames } from "../text/name-order.ts";
  * the app shows it in them, so they depend only on the items. Tracks are listed in the order of
  * `compareLibraryTracks`.
  */
-
-const compareIds = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 
 /** Newest first. */
 export function compareAlbums(

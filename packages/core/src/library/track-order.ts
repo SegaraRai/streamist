@@ -1,3 +1,4 @@
+import { compareIds } from "../ordering.ts";
 import { isPerformingCredit, type CreditRole } from "./credits.ts";
 
 /** The fields of a track that decide which contexts it is in and where. */
@@ -27,10 +28,6 @@ export function isArtistPlayableTrack(track: ContextTrack, artistId: string): bo
         (credit.role === undefined || isPerformingCredit({ role: credit.role })),
     )
   );
-}
-
-function compareIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core/library";
+import { compareIds } from "@streamist/core/ordering";
 import { compareNames, textLanguage } from "@streamist/core/text";
 
 import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "./library.ts";
@@ -20,7 +21,7 @@ import { resolveMediaUrl } from "./media.ts";
 /** Pages rendered on the server keep their order once the browser takes over. */
 function byName<T extends { id: string }>(name: (item: T) => string) {
   return (left: T, right: T) =>
-    compareNames(name(left), name(right)) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+    compareNames(name(left), name(right)) || compareIds(left.id, right.id);
 }
 
 function isType<T extends PublicLibraryEntity["entityType"]>(

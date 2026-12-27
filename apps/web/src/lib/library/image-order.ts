@@ -1,3 +1,4 @@
+import { compareIds } from "@streamist/core/ordering";
 import { compareNames } from "@streamist/core/text";
 
 interface OrderedImage {
@@ -28,6 +29,6 @@ export function sortImages<T extends OrderedImage>(
         (roleRank[right.role ?? ""] ?? ROLE_RANK_OTHER) ||
       compareNames(nameOf(left), nameOf(right)) ||
       left.createdAt.localeCompare(right.createdAt) ||
-      (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
+      compareIds(left.id, right.id),
   );
 }

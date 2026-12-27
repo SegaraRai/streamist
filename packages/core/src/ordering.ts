@@ -1,3 +1,8 @@
+/** By the characters alone, whatever the locale, so that every device agrees. */
+export function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 export type ReorderRequest<T extends string> = Readonly<{
   itemId: T;
   beforeId?: T | undefined;

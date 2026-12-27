@@ -5,6 +5,7 @@ import {
   isPerformingCredit,
   type ReleaseDate,
 } from "@streamist/core/library";
+import { compareIds } from "@streamist/core/ordering";
 
 import type { LibraryLists } from "./library-query.ts";
 
@@ -43,7 +44,7 @@ function compareAlbumsNewestFirst(left: Collection, right: Collection): number {
   if (leftCreated !== rightCreated) {
     return leftCreated < rightCreated ? 1 : -1;
   }
-  return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  return compareIds(left.id, right.id);
 }
 
 /** Splits an artist's discography into albums, appearances, performing tracks, and other credits. */

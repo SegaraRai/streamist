@@ -23,6 +23,7 @@ import {
   uploadMediaType,
   type SourceFileKind,
 } from "@streamist/core/media";
+import { compareIds } from "@streamist/core/ordering";
 import { SourceFileIdSchema, SourceIdSchema } from "@streamist/core/primitives";
 import { Hono } from "hono";
 import { batch } from "reylo";
@@ -802,9 +803,7 @@ uploads.post(
     }
     const user = context.var.principal.user;
     const { sourceId } = param;
-    const requestedIds = [...new Set(json.sourceFileIds)].toSorted((left, right) =>
-      left.localeCompare(right),
-    );
+    const requestedIds = [...new Set(json.sourceFileIds)].toSorted(compareIds);
     if (requestedIds.length !== json.sourceFileIds.length) {
       return context.json({ error: "sourceFileIds must be unique" }, 400);
     }
@@ -814,7 +813,7 @@ uploads.post(
     });
     const actualIds = rows
       .flatMap((row) => (row.source_file_id === null ? [] : [row.source_file_id]))
-      .toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+      .toSorted(compareIds);
     if (
       actualIds.length !== requestedIds.length ||
       actualIds.some((sourceFileId, index) => sourceFileId !== requestedIds[index])

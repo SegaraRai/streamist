@@ -1,4 +1,5 @@
 import type { ReleaseDate, Track } from "@streamist/core/library";
+import { compareIds } from "@streamist/core/ordering";
 
 import { artistNameKey } from "./artist-names.ts";
 
@@ -45,7 +46,7 @@ export function albumFromTags(
       (left, right) =>
         left.discNumber - right.discNumber ||
         left.trackNumber - right.trackNumber ||
-        (left.id < right.id ? -1 : 1),
+        compareIds(left.id, right.id),
     )
     .flatMap(({ sourceTags }) => (sourceTags ? [sourceTags] : []));
   const listKey = (list: readonly string[]) => JSON.stringify(list.map(artistNameKey));
