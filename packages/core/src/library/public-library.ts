@@ -3,7 +3,6 @@ import { z } from "zod";
 import { AlbumAnalysisSummarySchema, TrackAnalysisSummarySchema } from "../media/audio-analysis.ts";
 import { isStreamingMediaType } from "../media/media-types.ts";
 import { SourceFileKindSchema } from "../media/upload-formats.ts";
-import type { PlaybackQuality } from "../playback/playback.ts";
 import { ByteSizeSchema, RevisionSchema, TimestampSchema } from "../primitives.ts";
 import { FILENAME_MAX_LENGTH, MEDIA_TYPE_MAX_LENGTH } from "../text/text.ts";
 import {
@@ -261,7 +260,7 @@ export function pickAudioVariant<
     mediaType: string;
     bitrateKbps?: number | null | undefined;
   },
->(variants: readonly T[], preference: PlaybackQuality): T | undefined {
+>(variants: readonly T[], preference: "low" | "high"): T | undefined {
   const playable = variants.filter(({ mediaType }) => isStreamingMediaType(mediaType));
   if (playable.length === 0) {
     return undefined;

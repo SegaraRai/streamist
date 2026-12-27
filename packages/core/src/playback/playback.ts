@@ -21,10 +21,6 @@ export const RepeatModeSchema = z.enum(["off", "all", "one"]);
 
 export type RepeatMode = z.infer<typeof RepeatModeSchema>;
 
-const PlaybackQualitySchema = z.enum(["low", "high"]);
-
-export type PlaybackQuality = z.infer<typeof PlaybackQualitySchema>;
-
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
 export type PlaybackDeviceKind = z.infer<typeof PlaybackDeviceKindSchema>;
