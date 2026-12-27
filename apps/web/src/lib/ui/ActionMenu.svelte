@@ -150,7 +150,7 @@
               ? "text-ink bg-hover"
               : null,
         },
-        style.forward(triggerStyle ?? {}),
+        style.forward(triggerStyle),
       )}
       data-bordered={bordered}
       data-row-menu={fillsRow ? "" : undefined}

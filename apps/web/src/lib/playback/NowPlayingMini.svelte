@@ -22,7 +22,7 @@
   <div
     {...style(
       "flex overflow-hidden min-w-0 items-center gap-3 text-left",
-      style.forward({ class: className, style: inline ?? null }),
+      style.forward({ class: className, style: inline }),
     )}
   >
     <div {@attach swipe.gesture} {...style("min-w-0 flex-1 touch-pan-y")}>

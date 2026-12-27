@@ -25,12 +25,16 @@
   } = $props();
 
   // Each performer links to its own page; the joins between them ("feat.", "&") are text.
-  const href = (id: string) => app.client.href(collectionPath({ kind: "artist", id }));
+  const href = (id: string) =>
+    app.client.href(
+      collectionPath({
+        kind: "artist",
+        id,
+      }),
+    );
 
   const parts = $derived(artistLineParts(credits ?? []));
-  const link = $derived(
-    style("link-muted", style.forward({ class: className, style: inline ?? null })),
-  );
+  const link = $derived(style("link-muted", style.forward({ class: className, style: inline })));
 </script>
 
 <!-- Inline, so that the element around it decides how the line wraps or truncates. -->

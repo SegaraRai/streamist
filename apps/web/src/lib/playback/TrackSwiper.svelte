@@ -71,7 +71,7 @@
       "--swipe-offset": `${swipe.offset}px`,
       "--swipe-duration": `${swipe.duration}ms`,
     },
-    style.forward({ class: className, style: inline ?? null }),
+    style.forward({ class: className, style: inline }),
   )}
   data-wide={wide}
 >

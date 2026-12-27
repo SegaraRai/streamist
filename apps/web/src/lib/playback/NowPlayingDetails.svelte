@@ -28,7 +28,7 @@
   );
 </script>
 
-<div {...style("grid gap-4 text-left", style.forward({ class: className, style: inline ?? null }))}>
+<div {...style("grid gap-4 text-left", style.forward({ class: className, style: inline }))}>
   {#if view === "credits"}
     {#if playback.credits.length}
       <dl {...style("grid gap-5")}>

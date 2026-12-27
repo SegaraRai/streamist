@@ -34,7 +34,7 @@
   {...style(
     "mb-8",
     actions && "flex items-end justify-between gap-8 max-split:grid",
-    style.forward({ class: className, style: inline ?? null }),
+    style.forward({ class: className, style: inline }),
   )}
 >
   <div {...style("min-w-0")}>

@@ -221,7 +221,7 @@
       </div>
     {/each}
   </dl>
-  <div {...style("border-t-0 item-list")}>
+  <div {...style("overflow-hidden border-line border-b")}>
     <a {...style("item-row hover:bg-current/5")} href={app.client.href("/history")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--history")}></span>

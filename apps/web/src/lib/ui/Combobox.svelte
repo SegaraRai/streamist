@@ -221,7 +221,7 @@
   {...style(
     style.anchorScope([field]),
     "relative min-w-0",
-    style.forward({ class: className, style: inline ?? null }),
+    style.forward({ class: className, style: inline }),
   )}
 >
   <input

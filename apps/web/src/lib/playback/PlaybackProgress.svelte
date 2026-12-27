@@ -36,7 +36,7 @@
   data-progress-transition={transition}
   {...style(
     { "playback-progress-named:": playbackTransition.for("progress") },
-    style.forward({ class: className, style: inline ?? null }),
+    style.forward({ class: className, style: inline }),
   )}
 >
   {#if showTimes && layout === "inline"}

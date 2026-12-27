@@ -13,7 +13,7 @@
 <span
   {...style(
     playing ? "icon-ui--pause" : "icon-ui--play",
-    style.forward({ class: className, style: inline ?? null }),
+    style.forward({ class: className, style: inline }),
   )}
   aria-hidden="true"
 ></span>

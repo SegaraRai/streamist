@@ -71,7 +71,7 @@
 <header
   bind:this={element}
   {...attributes}
-  {...style(style.forward({ class: className, style: inline ?? null }))}
+  {...style(style.forward({ class: className, style: inline }))}
 >
   {@render children()}
 </header>

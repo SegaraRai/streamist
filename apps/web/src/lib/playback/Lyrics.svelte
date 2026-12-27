@@ -82,7 +82,7 @@
 </script>
 
 {#if lyrics.lines}
-  <div bind:this={list} {...style(style.forward({ class: className, style: inline ?? null }))}>
+  <div bind:this={list} {...style(style.forward({ class: className, style: inline }))}>
     {#each lyrics.lines as { startMs, text }, index (index)}
       {#if text}
         <button
@@ -107,7 +107,7 @@
   <p
     {...style(
       "whitespace-pre-wrap select-text",
-      style.forward({ class: className, style: inline ?? null }),
+      style.forward({ class: className, style: inline }),
     )}
   >
     {lyrics.text}
