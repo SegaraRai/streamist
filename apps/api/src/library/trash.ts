@@ -421,49 +421,63 @@ function requiredEntities(entity: Entity): {
   }
 }
 
+/** The file an entity comes from; for an audio file, the CUE sheet that cuts it. */
+function originalOf(entity: Entity): string | null {
+  switch (entity.entityType) {
+    case "track":
+    case "image":
+    case "attachment":
+      return entity.sourceFileId;
+    case "sourceFile":
+      return entity.cueSheetFileId;
+    default:
+      return null;
+  }
+}
+
 /**
  * The originals that `restoring` uses which another deletion in the trash holds: one source file
- * can carry the tracks of a whole CUE sheet, and it goes with the last of them.
+ * can carry several tracks and one CUE sheet cut several files, and each goes with the last of them.
  */
 function sharedSourceFiles(
   lib: LibraryDurableObject,
   restoring: readonly Entity[],
   trashId: string,
 ): Pick<TrashSnapshot, "entities" | "sourceFileTags"> {
-  const restoringIds = new Set(
-    restoring.flatMap((entity) => (entity.entityType === "sourceFile" ? [entity.id] : [])),
-  );
-  const wanted = new Set(
-    restoring.flatMap((entity) =>
-      (entity.entityType === "track" ||
-        entity.entityType === "image" ||
-        entity.entityType === "attachment") &&
-      !restoringIds.has(entity.sourceFileId) &&
-      !isLive(lib, "sourceFile", entity.sourceFileId)
-        ? [entity.sourceFileId]
-        : [],
-    ),
-  );
   const found: Pick<TrashSnapshot, "entities" | "sourceFileTags"> = {
     entities: [],
     sourceFileTags: [],
   };
-  if (wanted.size === 0) {
-    return found;
-  }
-  for (const other of listOtherSnapshots.runSync(lib.sql, {
-    trashId,
-    now: Date.now(),
-  })) {
-    const snapshot = JSON.parse(other.snapshot) as TrashSnapshot;
-    for (const entity of snapshot.entities) {
-      if (entity.entityType === "sourceFile" && wanted.delete(entity.id)) {
-        found.entities.push(entity);
-        found.sourceFileTags.push(
-          ...snapshot.sourceFileTags.filter(({ sourceFileId }) => sourceFileId === entity.id),
-        );
+  const held = new Set<string>(
+    restoring.flatMap((entity) => (entity.entityType === "sourceFile" ? [entity.id] : [])),
+  );
+  const wantedBy = (entities: readonly Entity[]) =>
+    new Set<string>(
+      entities.flatMap((entity) => {
+        const id = originalOf(entity);
+        return id && !held.has(id) && !isLive(lib, "sourceFile", id) ? [id] : [];
+      }),
+    );
+  // An audio file found in one deletion may name a CUE sheet that went with another.
+  for (let wanted = wantedBy(restoring); wanted.size > 0;) {
+    const added: Entity[] = [];
+    for (const other of listOtherSnapshots.runSync(lib.sql, {
+      trashId,
+      now: Date.now(),
+    })) {
+      const snapshot = JSON.parse(other.snapshot) as TrashSnapshot;
+      for (const entity of snapshot.entities) {
+        if (entity.entityType === "sourceFile" && wanted.delete(entity.id)) {
+          held.add(entity.id);
+          added.push(entity);
+          found.sourceFileTags.push(
+            ...snapshot.sourceFileTags.filter(({ sourceFileId }) => sourceFileId === entity.id),
+          );
+        }
       }
     }
+    found.entities.push(...added);
+    wanted = wantedBy(added);
   }
   return found;
 }
@@ -562,6 +576,15 @@ export function restoreTrash(
           ...entity,
           role:
             entity.role !== null && liveRoleTaken(entity.owner, entity.role) ? null : entity.role,
+        });
+      } else if (entity.entityType === "sourceFile") {
+        // The sheet may have been purged; the tracks hold the ranges it cut.
+        put({
+          ...entity,
+          cueSheetFileId:
+            entity.cueSheetFileId && present("sourceFile", entity.cueSheetFileId)
+              ? entity.cueSheetFileId
+              : null,
         });
       } else {
         put(entity);

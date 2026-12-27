@@ -30,14 +30,14 @@ async function openTrashLibrary(trackCount = 3) {
     mediaOrigin: null,
   };
   let revision = 0;
-  const apply = (command: unknown) => {
+  const apply = (command: unknown, baseRevision = revision) => {
     const commandId = randomUUIDv7();
     const receipt = LibraryCommandReceiptSchema.parse(
       data(
         library.execute(caller, {
           commandId,
           userId,
-          baseRevision: revision,
+          baseRevision,
           createdAt: new Date().toISOString(),
           command,
         }),
@@ -260,6 +260,82 @@ it("deletes and restores an album with more tracks than a query takes parameters
     data(restore(trashId));
     expect(find("track", ids.tracks[119]!)).toBeDefined();
     expect(playlistTracks()).toEqual(ids.tracks);
+  } finally {
+    db.close();
+  }
+});
+
+/** An album of two tracks from two audio files that one CUE sheet cuts, each deleted on its own. */
+async function deleteDiscs() {
+  const opened = await openTrashLibrary();
+  const { library, caller, apply, ids } = opened;
+  const cueSheetFileId = randomUUIDv7();
+  const [first, second] = [randomUUIDv7(), randomUUIDv7()];
+  for (const id of [first, second]) {
+    createTrack(library, {
+      userId: caller.userId,
+      revision: library.revision(),
+      track: {
+        id,
+        albumId: ids.albumId,
+        artistId: ids.artistId,
+        cueSheetFileId,
+      },
+    });
+  }
+  // The library moved on without `apply`, whose commands name the revision they follow.
+  const remove = (trackId: string) =>
+    apply(
+      {
+        type: "track.delete",
+        trackId,
+      },
+      library.revision(),
+    );
+  const deletions = [remove(first), remove(second)] as const;
+  expect(opened.find("sourceFile", cueSheetFileId)).toBeUndefined();
+  const sheetOf = (trackId: string) => {
+    const track = opened.find("track", trackId);
+    const file =
+      track?.entityType === "track" ? opened.find("sourceFile", track.sourceFileId) : undefined;
+    return file?.entityType === "sourceFile" ? file.cueSheetFileId : undefined;
+  };
+  return {
+    ...opened,
+    cueSheetFileId,
+    first,
+    second,
+    deletions,
+    sheetOf,
+  };
+}
+
+it("restores a track before the one whose deletion took the CUE sheet they share", async () => {
+  const { db, restore, find, cueSheetFileId, first, second, deletions, sheetOf } =
+    await deleteDiscs();
+  try {
+    data(restore(deletions[0]));
+    expect(sheetOf(first)).toBe(cueSheetFileId);
+    expect(find("sourceFile", cueSheetFileId)).toBeDefined();
+    data(restore(deletions[1]));
+    expect(sheetOf(second)).toBe(cueSheetFileId);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("restores a track without its CUE sheet once that is purged", async () => {
+  const { db, library, restore, first, deletions, sheetOf } = await deleteDiscs();
+  try {
+    expect(
+      purgeTrash(library, {
+        ids: [deletions[1]],
+      }),
+    ).toBe(1);
+    data(restore(deletions[0]));
+    expect(sheetOf(first)).toBeNull();
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
   }

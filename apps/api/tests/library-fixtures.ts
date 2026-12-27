@@ -11,6 +11,7 @@ import type { AudioAnalysis } from "@streamist/core/media";
 import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { libraryEntity } from "../src/library/entities.ts";
 import { persistEntity } from "../src/library/entity-writes.ts";
 import type { LibraryFailure } from "../src/library/result.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
@@ -145,28 +146,36 @@ export function audioAnalysis(lufs = -14, blocks = 1_800, truePeakDbtp = -1): Au
 
 /**
  * Stores an audio file for a track to come from and returns its ID. It is no change of its own, so
- * that a test counts only those it makes.
+ * that a test counts only those it makes. With `cueSheetFileId`, that sheet cuts the file into
+ * tracks, and is stored in the same source if it is not there yet.
  */
 export function storeAudioFile(
   library: LibraryDurableObject,
-  { userId, revision }: { userId: string; revision: number },
+  {
+    userId,
+    revision,
+    cueSheetFileId = null,
+  }: { userId: string; revision: number; cueSheetFileId?: string | null },
 ): string {
-  const [sourceId, id] = [randomUUIDv7(), randomUUIDv7()];
+  const sheet = cueSheetFileId && libraryEntity(library, "sourceFile", cueSheetFileId);
+  const sourceId = sheet ? sheet.sourceId : randomUUIDv7();
+  const id = randomUUIDv7();
   const now = new Date().toISOString();
   const record = { userId, revision, createdAt: now, updatedAt: now };
+  const file = (kind: "audio" | "cueSheet") => ({
+    entityType: "sourceFile",
+    sourceId,
+    kind,
+    filename: kind === "audio" ? "track.flac" : "album.cue",
+    mediaType: kind === "audio" ? "audio/flac" : "application/x-cue",
+    byteSize: 0,
+    ...record,
+  });
   library.ctx.storage.transactionSync(() => {
     for (const entity of [
-      { entityType: "source", id: sourceId, kind: "upload", ...record },
-      {
-        entityType: "sourceFile",
-        id,
-        sourceId,
-        kind: "audio",
-        filename: "track.flac",
-        mediaType: "audio/flac",
-        byteSize: 0,
-        ...record,
-      },
+      ...(sheet ? [] : [{ entityType: "source", id: sourceId, kind: "upload", ...record }]),
+      ...(cueSheetFileId && !sheet ? [{ id: cueSheetFileId, ...file("cueSheet") }] : []),
+      { id, cueSheetFileId, ...file("audio") },
     ]) {
       persistEntity(library, EntitySchema.parse(entity), revision, Date.now());
     }
@@ -194,13 +203,18 @@ export function createTrack(
       artistId: string;
       title?: string;
       tagIds?: string[];
+      cueSheetFileId?: string;
     };
     analysis?: AudioAnalysis;
   },
 ): number {
   const now = new Date().toISOString();
   let receipt: MutationReceipt | undefined;
-  const sourceFileId = storeAudioFile(library, { userId, revision });
+  const sourceFileId = storeAudioFile(library, {
+    userId,
+    revision,
+    cueSheetFileId: track.cueSheetFileId ?? null,
+  });
   library.ctx.storage.transactionSync(() => {
     storeTrackAnalysis(library, track.id, analysis);
     receipt = applyMutationInTransaction(
