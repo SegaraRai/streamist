@@ -35,7 +35,7 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description: `Delete an artist that no album or track credits, with its images. Merge or edit credits first otherwise. ${IN_THE_TRASH} Confirm with the user first.`,
+    description: `Delete an unreferenced artist (not credited on any album or track) along with its images. Merge or update credits first if the artist is still referenced. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       artistId: ArtistIdSchema,
       baseRevision: baseRevisionInput,
@@ -44,7 +44,8 @@ export const catalogTools = {
   create_album: tool({
     scopes: ["library:read", "library:write"],
     effect: "additive",
-    description: "Create a separate edition. Include at least one primary credit.",
+    description:
+      "Create a new album (or separate edition). Must include at least one primary artist credit.",
     input: AlbumCreateCommandSchema.omit({ type: true, albumId: true }).extend({
       baseRevision: baseRevisionInput,
     }).shape,
@@ -53,7 +54,7 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Edit a release, including ordered credits, release date, discs and tagIds. tagIds replaces the album's tags, which its tracks inherit.",
+      "Update an album's metadata, including ordered credits, release date, discs, and tagIds. Setting tagIds replaces all album tags (which its tracks inherit).",
     input: {
       albumId: AlbumIdSchema,
       baseRevision: baseRevisionInput,
@@ -64,7 +65,7 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Move tags from an album onto every track on that album and remove them from the album in one atomic step, so individual tracks can then opt out.",
+      "Atomically move specified tags from an album to every track on that album and remove them from the album, allowing per-track tag removal afterward.",
     input: {
       albumId: AlbumIdSchema,
       tagIds: AlbumTagsMoveToTracksCommandSchema.shape.tagIds,
@@ -75,7 +76,7 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description: `Delete an album with its tracks, images and their files. Artists that nothing credits any more are deleted too, unless they have a description. ${IN_THE_TRASH} Confirm with the user first.`,
+    description: `Delete an album along with its tracks, images, and stored files. Any artists left with no remaining credits are also deleted unless they have a description. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       albumId: AlbumIdSchema,
       baseRevision: baseRevisionInput,
@@ -85,7 +86,7 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Patch one track. tagIds replaces the track's own tags; album tags still apply. lyrics takes plain text, or LRC for lyrics that follow the music. On conflict, read again and review the changes before retrying.",
+      "Update one track. Setting tagIds replaces the track's direct tags while album tags remain inherited. lyrics accepts plain text or timed LRC. On conflict, re-read and review changes before retrying.",
     input: {
       trackId: TrackIdSchema,
       baseRevision: baseRevisionInput,
@@ -114,7 +115,8 @@ export const catalogTools = {
   rename_tag: tool({
     scopes: ["library:read", "library:write"],
     effect: "destructive",
-    description: "Rename a tag. Albums, tracks and profile rules keep it.",
+    description:
+      "Rename a tag. Existing album, track, and profile rule associations are preserved.",
     input: {
       tagId: TagIdSchema,
       baseRevision: baseRevisionInput,

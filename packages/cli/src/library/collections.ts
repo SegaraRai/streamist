@@ -114,7 +114,7 @@ function registerPlaylists(program: Command) {
     });
   playlist
     .command("add")
-    .description("Append tracks; a track already in the playlist is added again")
+    .description("Append tracks to a playlist (duplicates are allowed)")
     .argument("<playlistId>")
     .argument("<trackId...>")
     .addOption(revisionOption())
@@ -277,7 +277,9 @@ function registerImages(program: Command) {
     });
   image
     .command("role")
-    .description("Make an existing image the artwork or artist heroBackground; 'none' clears it")
+    .description(
+      "Assign an existing image as artwork or artist heroBackground; pass 'none' to clear",
+    )
     .addArgument(ownerType())
     .argument("<ownerId>")
     .addArgument(new Argument("<role>").choices(["artwork", "heroBackground"] as const))
@@ -321,7 +323,10 @@ function registerImages(program: Command) {
     .addArgument(ownerType())
     .argument("<ownerId>")
     .addOption(
-      new Option("--role <role>", "Its role there").choices(["artwork", "heroBackground"] as const),
+      new Option("--role <role>", "Role to assign on the target owner").choices([
+        "artwork",
+        "heroBackground",
+      ] as const),
     )
     .addOption(revisionOption())
     .action(async (imageId, type, id, options, command) => {
@@ -352,11 +357,11 @@ function registerImages(program: Command) {
 function registerAttachments(program: Command) {
   const attachment = program
     .command("attachment")
-    .description("List, add and edit the files kept with an album, such as rip logs and booklets");
+    .description("List, add, and manage album attachments (such as rip logs and booklets)");
   attachment
     .command("list")
     .alias("ls")
-    .description("List the attachments of an album; download takes their IDs")
+    .description("List attachments of an album (use their IDs with the download command)")
     .argument("<albumId>")
     .action(async (albumId, _options, command) => {
       const ctx = contextOf(command);
@@ -379,9 +384,9 @@ function registerAttachments(program: Command) {
     });
   attachment
     .command("add")
-    .description("Keep files with an album as they are")
+    .description("Attach non-media files to an album unchanged")
     .argument("<albumId>")
-    .argument("<file...>", "Logs, notes, PDF booklets or anything but music and images")
+    .argument("<file...>", "Non-audio, non-image files (e.g., rip logs, notes, PDF booklets)")
     .action(async (albumId, files, _options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
@@ -425,7 +430,7 @@ function registerAttachments(program: Command) {
     });
   attachment
     .command("rename")
-    .description("Rename an attachment; downloads use the name, so keep its extension")
+    .description("Rename an attachment (preserve the file extension used for downloads)")
     .argument("<attachmentId>")
     .argument("<name>")
     .addOption(revisionOption())

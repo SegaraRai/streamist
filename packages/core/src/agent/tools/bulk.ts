@@ -33,13 +33,17 @@ async function digest(value: string): Promise<string> {
 }
 
 const artistPair = {
-  sourceArtistId: ArtistIdSchema.describe("The artist to delete."),
-  targetArtistId: ArtistIdSchema.describe("The artist that keeps everything."),
+  sourceArtistId: ArtistIdSchema.describe("ID of the artist to merge and delete."),
+  targetArtistId: ArtistIdSchema.describe(
+    "ID of the target artist that retains all merged credits, aliases, and images.",
+  ),
 };
 
 const albumPair = {
-  sourceAlbumId: AlbumIdSchema.describe("The album to delete."),
-  targetAlbumId: AlbumIdSchema.describe("The album that keeps everything."),
+  sourceAlbumId: AlbumIdSchema.describe("ID of the album to merge and delete."),
+  targetAlbumId: AlbumIdSchema.describe(
+    "ID of the target album that retains all merged tracks, images, and tags.",
+  ),
 };
 
 /** Shared input fields for selecting tracks and specifying a batch-update patch. */
@@ -51,7 +55,9 @@ const trackBatch = {
     .min(1)
     .max(SEARCH_QUERY_MAX_LENGTH)
     .optional()
-    .describe("Selects the tracks instead of trackIds; tag: filters work as in search_library."),
+    .describe(
+      "Query string to select tracks instead of trackIds; supports tag: filters as in search_library.",
+    ),
   patch: TrackBatchPatchSchema.strict(),
 };
 
@@ -97,7 +103,7 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Review the album that would be deleted, the tracks and images that move, images that lose their role, and the tags, release date, description and discs of the album that stays. Its tags become those of both albums and apply to all its tracks, those it has already included. Titles and credits of the source are not copied; lostDiscs and deletedArtists go with it. Page through moves before confirming.",
+      "Dry run only. Preview the album to be deleted, tracks and images to move, images that lose their role, and resulting tags, release date, description, and discs of the target album. Tags from both albums are combined and inherited by all target tracks (including existing ones). Source titles and credits are not copied; lostDiscs and deletedArtists are removed. Page through moves before confirming.",
     input: {
       ...albumPair,
       offset: z.int().nonnegative().optional(),
@@ -123,7 +129,7 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. See which tracks batch_update_tracks would choose with the same trackIds or query and patch, and the fields that would change, before and after. deletedArtists would be left without a credit and deleted. Then pass its revision as baseRevision, so that the edit is refused if anything changed since.",
+      "Dry run only. Preview which tracks batch_update_tracks would select for the given trackIds or query and patch, showing before/after field values and any deletedArtists that would lose all credits and be deleted. Pass the returned revision as baseRevision to reject the edit if the library changes before execution.",
     input: {
       ...trackBatch,
       offset: z.int().nonnegative().optional(),
@@ -134,7 +140,7 @@ export const bulkTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query. A query changes every track that has it in its title or an artist name, regardless of width and case only: it leaves out what search_library also finds, such as other spellings and readings. To change those too, pass the trackIds of the search results you checked. There is no undo: see with preview_batch_update what a query chooses.",
+      "Apply one edit atomically to multiple tracks: add/remove tags, set genre or release date, or replace credits. Select tracks via trackIds or query. A query matches tracks containing the text in their title or an artist name (case- and width-insensitive only, excluding fuzzy spellings or phonetic readings that search_library matches); pass explicit trackIds to include those. There is no undo: run preview_batch_update first to verify query matches.",
     input: {
       ...trackBatch,
       baseRevision: baseRevisionInput,

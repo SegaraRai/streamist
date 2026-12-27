@@ -10,7 +10,7 @@ const date = (value: string) => new Date(value).toLocaleString();
 export function registerSignins(program: Command) {
   const signins = program
     .command("signins")
-    .description("See and end where your account is signed in");
+    .description("List and revoke active sign-ins for your account");
 
   signins
     .command("list", { isDefault: true })
@@ -59,7 +59,9 @@ export function registerSignins(program: Command) {
 
   signins
     .command("rename")
-    .description("Name a connected app; without a name it shows the app's own name")
+    .description(
+      "Set a display name for a connected app; omit name to reset to the app's default name",
+    )
     .argument("<appId>")
     .argument("[name]")
     .action(async (appId, name, _options, cmd) => {
@@ -73,7 +75,7 @@ export function registerSignins(program: Command) {
 
   signins
     .command("disconnect")
-    .description("Disconnect a connected app at once")
+    .description("Immediately disconnect a connected app")
     .argument("<appId>")
     .option("-y, --yes", "Disconnect without asking")
     .action(async (appId, options, cmd) => {
@@ -95,7 +97,7 @@ export function registerSignins(program: Command) {
 
   signins
     .command("sign-out")
-    .description("Sign out a browser at once")
+    .description("Immediately sign out a browser session")
     .argument("<sessionId>")
     .option("-y, --yes", "Sign out without asking")
     .action(async (sessionId, options, cmd) => {

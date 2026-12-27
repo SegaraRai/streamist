@@ -17,14 +17,14 @@ export const profileTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "List the profiles of the library: the owner profile, which sees everything, and managed ones that see a part, each with what it shows by default. activeProfileId is the profile tools use when no profile is given.",
+      "List all library profiles (the owner profile with full access, and managed profiles with restricted visibility and their default visibility). activeProfileId is used when no profile parameter is provided.",
     input: {},
   }),
   get_profile_rules: tool({
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Read a managed profile's rules: albums, tracks, playlists and tags it includes or excludes against its default. A track's own rule wins over its album's, and an exclusion over an inclusion.",
+      "Read a managed profile's visibility rules (included/excluded albums, tracks, playlists, and tags relative to its default visibility). Track-level rules override album-level rules, and exclusions override inclusions.",
     input: {
       profileId: ProfileIdSchema,
     },
@@ -33,13 +33,13 @@ export const profileTools = {
     scopes: ["library:read", "library:write"],
     effect: "additive",
     description:
-      "Create a managed profile, which sees only part of the library: everything but what its rules exclude (defaultVisibility visible), or only what they include (hidden).",
+      "Create a managed profile with restricted library visibility: either show everything except excluded items (defaultVisibility: visible) or hide everything except included items (defaultVisibility: hidden).",
     input: LibraryProfileCreateRequestSchema.shape,
   }),
   update_profile: tool({
     scopes: ["library:read", "library:write"],
     effect: "destructive",
-    description: "Rename a managed profile or change what it shows by default.",
+    description: "Rename a managed profile or update its default visibility.",
     input: {
       profileId: ProfileIdSchema,
       patch: LibraryProfileUpdateRequestSchema,
@@ -49,7 +49,7 @@ export const profileTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Replace every rule of a managed profile. Read them with get_profile_rules and send them back changed.",
+      "Replace all visibility rules for a managed profile. Fetch existing rules with get_profile_rules before submitting the full updated list.",
     input: {
       profileId: ProfileIdSchema,
       ...LibraryProfileRulesReplaceRequestSchema.shape,

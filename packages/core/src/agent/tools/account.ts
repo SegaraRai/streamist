@@ -19,30 +19,30 @@ import { USERNAME_MAX_LENGTH, lineInput } from "../../text/text.ts";
 import { answerData, assertOk, err, notFound, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 
-const appIdInput = z.string().min(1).describe("A connected app's ID, as list_signins lists it.");
+const appIdInput = z.string().min(1).describe("Connected app ID from list_signins.");
 
 export const accountTools = {
   update_account: tool({
     scopes: ["account:write"],
     effect: "destructive",
     description:
-      "Change the account's display name, or its language (locale: en, ja, or auto to follow each device's language).",
+      "Update the account's display name or language (locale: en, ja, or auto to match each device's language).",
     input: AccountUpdateRequestSchema.shape,
   }),
   list_signins: tool({
     scopes: ["signins:read"],
     effect: "read",
     description:
-      "List where the account is signed in: browser sessions, connected apps (the CLI, MCP clients like this one, the native apps) and the names of passkeys. current marks the caller's own.",
+      "List active browser sessions, connected apps (CLI, MCP clients, native apps), and registered passkey names for the account. The caller's own grant is marked with current.",
     input: {},
   }),
   rename_app: tool({
     scopes: ["signins:read", "signins:write"],
     effect: "destructive",
-    description: "Name a connected app so the account holder can tell it apart.",
+    description: "Set a display name for a connected app to distinguish it from others.",
     input: {
       appId: appIdInput,
-      name: GrantNameSchema.nullable().describe("null shows the app's own name."),
+      name: GrantNameSchema.nullable().describe("Pass null to revert to the app's default name."),
     },
   }),
   disconnect_app: tool({
@@ -50,7 +50,7 @@ export const accountTools = {
     effect: "destructive",
     confirm: true,
     description:
-      "Disconnect a connected app at once; it must be connected again to return. Disconnecting the caller's own ends this connection. Confirm with the user first.",
+      "Immediately revoke a connected app's access; it must re-authorize to reconnect. Disconnecting the caller's own grant terminates this session. Confirm with the user first.",
     input: {
       appId: appIdInput,
     },
@@ -60,27 +60,27 @@ export const accountTools = {
     effect: "destructive",
     confirm: true,
     description:
-      "Sign out a browser session at once; whoever uses it must sign in again with a passkey. Confirm with the user first.",
+      "Immediately sign out a browser session; the user must sign in again with a passkey. Confirm with the user first.",
     input: {
-      sessionId: z.string().min(1).describe("A browser session's ID, as list_signins lists it."),
+      sessionId: z.string().min(1).describe("Browser session ID from list_signins."),
     },
   }),
   list_members: tool({
     scopes: ["members:read"],
     effect: "read",
     description:
-      "List the members of this Streamist instance and its open invitation links. Only the instance owner may.",
+      "List members of this Streamist instance and its open invitation links. Only the instance owner may call this tool.",
     input: {},
   }),
   create_invitation: tool({
     scopes: ["members:read", "members:write"],
     effect: "destructive",
     confirm: true,
-    description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
+    description: `Create a single-use invitation link to register one new member of this Streamist instance. Expires in ${String(INVITATION_EXPIRY_DAYS)} days. Creating a link for a username replaces any existing link for that username. The URL is returned only once in this response: share it only with the user. Only the instance owner may call this tool. Confirm with the user first.`,
     input: {
       username: lineInput(USERNAME_MAX_LENGTH)
         .nullable()
-        .describe("The username the invitee registers; null lets them choose."),
+        .describe("Fixed username for the invitee, or null to let them choose their own."),
     },
   }),
   revoke_invitation: tool({
@@ -88,12 +88,9 @@ export const accountTools = {
     effect: "destructive",
     confirm: true,
     description:
-      "Revoke an open invitation link at once; whoever has it can no longer register. Only the instance owner may. Confirm with the user first.",
+      "Immediately revoke an open invitation link so it can no longer be used to register. Only the instance owner may call this tool. Confirm with the user first.",
     input: {
-      invitationId: z
-        .string()
-        .min(1)
-        .describe("An open invitation's ID, as list_members lists it."),
+      invitationId: z.string().min(1).describe("Open invitation ID from list_members."),
     },
   }),
 } as const;

@@ -108,11 +108,11 @@ function command(parent: Command, name: string, description: string, build: () =
 export function registerPlayback(program: Command) {
   const playback = program
     .command("playback")
-    .description("See and control what your devices play");
+    .description("Inspect and control playback on connected devices");
 
   playback
     .command("status", { isDefault: true })
-    .description("Show the playing device, its track and position")
+    .description("Show the active device, current track, and playback position")
     .action(async (_options, cmd) => {
       const ctx = contextOf(cmd);
       report(ctx, await (await ctx.client()).playback());
@@ -120,11 +120,11 @@ export function registerPlayback(program: Command) {
 
   playback
     .command("queue")
-    .description("List the queue in playing order, from the current track on by default")
-    .option("--offset <index>", "start at this position of the queue", nonNegativeInt)
+    .description("List the playback queue in order, starting from the current track by default")
+    .option("--offset <index>", "Start at this queue index", nonNegativeInt)
     .option(
       "--limit <count>",
-      `list at most this many tracks (1-${String(MAX_QUEUE_PAGE)})`,
+      `Maximum number of tracks to list (1-${String(MAX_QUEUE_PAGE)})`,
       intUpTo(MAX_QUEUE_PAGE),
       50,
     )
@@ -186,10 +186,14 @@ export function registerPlayback(program: Command) {
 
   playback
     .command("play")
-    .description("Resume, or play tracks; starts the last device when none plays")
+    .description(
+      "Resume playback or play specified tracks; uses the last active device if none is active",
+    )
     .argument("[trackId...]", "Tracks to play in order, replacing the queue")
     .addOption(
-      new Option("-d, --device <id>", "Device to start when none plays").argParser(parseDeviceId),
+      new Option("-d, --device <id>", "Target device to start when no device is active").argParser(
+        parseDeviceId,
+      ),
     )
     .action(async (trackIds, options, cmd) => {
       const ids = trackIds.map((id) => TrackIdSchema.parse(id));
@@ -262,7 +266,9 @@ export function registerPlayback(program: Command) {
     .description("Set a device's volume")
     .argument("<percent>", "0 to 100", volume)
     .addOption(
-      new Option("-d, --device <id>", "Device (default: the playing one)").argParser(parseDeviceId),
+      new Option("-d, --device <id>", "Target device ID (defaults to the active device)").argParser(
+        parseDeviceId,
+      ),
     )
     .action(async (value, options, cmd) => {
       const ctx = contextOf(cmd);
@@ -281,8 +287,8 @@ export function registerPlayback(program: Command) {
     .command("transfer")
     .description("Move playback to another device, keeping the queue and position")
     .argument("<deviceId>", "Device ID", parseDeviceId)
-    .option("--play", "Start playing there")
-    .option("--pause", "Pause there")
+    .option("--play", "Start playing on the target device")
+    .option("--pause", "Pause on the target device")
     .action(async (target, options, cmd) =>
       control(contextOf(cmd), {
         type: "transfer",

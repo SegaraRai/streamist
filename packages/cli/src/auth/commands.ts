@@ -47,7 +47,7 @@ export function registerAuth(program: Command) {
     .command("login")
     .description("Sign in to a server in the browser and save it as a named account")
     .argument("<server>", "Server domain or URL")
-    .option("--code", "Paste a code from the browser, for when it cannot reach this computer")
+    .option("--code", "Use manual code entry from the browser when local callback is unreachable")
     .action(async (input, options, command) => {
       const ctx = contextOf(command);
       const data = await readAccounts();
@@ -153,7 +153,7 @@ export function registerAuth(program: Command) {
   account
     .command("remove")
     .alias("rm")
-    .description("Sign out and forget an account")
+    .description("Sign out and remove a saved account")
     .argument("<name>")
     .action(async (name) => {
       const data = await readAccounts();

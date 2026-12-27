@@ -26,19 +26,21 @@ function parseSubject(value: string, previous: Subject[] = []): Subject[] {
 }
 
 const visibility = () =>
-  new Option("--default <visibility>", "What the profile shows without a rule").choices([
-    "visible",
-    "hidden",
-  ] as const);
+  new Option(
+    "--default <visibility>",
+    "Default visibility for items without an explicit rule",
+  ).choices(["visible", "hidden"] as const);
 
 export function registerProfiles(program: Command) {
   const profile = program
     .command("profile")
-    .description("Profiles: the owner's, which sees everything, and managed ones that see a part");
+    .description(
+      "Manage library profiles (owner profile with full access, and managed profiles with filtered visibility)",
+    );
   profile
     .command("list")
     .alias("ls")
-    .description("List profiles; * marks the one commands act as")
+    .description("List profiles; * marks the active profile")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       // Query as the owner so a deleted saved profile does not block listing or switching profiles.
@@ -64,7 +66,7 @@ export function registerProfiles(program: Command) {
   profile
     .command("use")
     .description(
-      "Act as a profile, by name or ID, in this account's later commands; owner for the whole library",
+      "Set the default profile (by name, ID, or 'owner') for subsequent commands on this account",
     )
     .argument("<profile>")
     .action(async (selector, _options, command) => {
@@ -123,7 +125,7 @@ export function registerProfiles(program: Command) {
     });
   profile
     .command("update")
-    .description("Rename a profile or change what it shows by default")
+    .description("Rename a profile or update its default visibility")
     .argument("<profileId>")
     .option("--name <name>")
     .addOption(visibility())
@@ -162,9 +164,7 @@ export function registerProfiles(program: Command) {
         () => ctx.out.success("Deleted"),
       );
     });
-  const rules = profile
-    .command("rules")
-    .description("What a profile includes and excludes against its default");
+  const rules = profile.command("rules").description("Manage visibility rules for a profile");
   rules
     .command("get", { isDefault: true })
     .description("List the rules")
@@ -186,10 +186,10 @@ export function registerProfiles(program: Command) {
     });
   rules
     .command("set")
-    .description("Replace every rule, e.g. --include album:ID --exclude tag:ID")
+    .description("Replace all visibility rules, e.g. --include album:ID --exclude tag:ID")
     .argument("<profileId>")
-    .option("--include <kind:id>", "Show this (repeatable)", parseSubject)
-    .option("--exclude <kind:id>", "Hide this (repeatable)", parseSubject)
+    .option("--include <kind:id>", "Include subject in profile (repeatable)", parseSubject)
+    .option("--exclude <kind:id>", "Exclude subject from profile (repeatable)", parseSubject)
     .action(async (profileId, options, command) => {
       const ctx = contextOf(command);
       const replaced = await (

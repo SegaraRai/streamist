@@ -11,13 +11,13 @@ vp run check
 vp run test
 ```
 
-After changing a dependency, rewrite the license lists that ship with each program
-(`vp run @streamist/tool-release#licenses write`); `vp run check` fails while one is out of date.
+After changing dependencies, regenerate the bundled license lists
+(`vp run @streamist/tool-release#licenses write`); `vp run check` fails if any list is out of date.
 
-Run the API and the web app in two terminals. `cf dev` keeps local D1, R2, KV, Queues,
-Workflows, and Durable Objects under `apps/api/.cloudflare/state`; put local secrets such as
-`BOOTSTRAP_TOKEN` in an ignored `.env` next to `apps/api/cloudflare.config.ts`. The API's task first
-applies the D1 migrations that the local database lacks.
+Run the API and web app in two terminals. `cf dev` stores local D1, R2, KV, Queues, Workflows,
+and Durable Objects under `apps/api/.cloudflare/state`; place local secrets such as
+`BOOTSTRAP_TOKEN` in a gitignored `.env` file next to `apps/api/cloudflare.config.ts`. The API
+dev task automatically applies any pending D1 migrations to the local database before starting.
 
 ```sh
 vp run @streamist/api#dev
@@ -36,13 +36,14 @@ To create the first local account, issue a setup link and open it:
 curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:8717/internal/setup-link
 ```
 
-For UI work without an API, set `$env:STREAMIST_USE_FIXTURES = "true"` before starting the web app.
-The fixture library stands in for your account. Preview scenarios reproduce states that otherwise
-need an API or other devices, such as another device playing or an agent's consent screen. Open any
-page with `?preview=<id>`, for example `/tracks?preview=remote`, or pick one from the library menu at
-the bottom of the sidebar. Playback scenarios run the API's own playback hub in the page with
-simulated devices, so the device menu and remote controls work. Scenarios live in
-`apps/web/src/lib/preview/scenarios.ts`; add one when a change adds such a state.
+For UI work without running the API, set `$env:STREAMIST_USE_FIXTURES = "true"` before starting
+the web app to use the fixture library instead of a real account. Preview scenarios simulate states
+that otherwise require an API or multiple devices, such as remote playback or an agent consent
+screen. Open any page with `?preview=<id>` (for example, `/tracks?preview=remote`) or select a
+scenario from the library menu at the bottom of the sidebar. Playback scenarios run the API's
+playback hub in-page with simulated devices so the device menu and remote controls work. Scenarios
+are defined in `apps/web/src/lib/preview/scenarios.ts`; add a scenario whenever a change introduces
+a new UI state of this kind.
 
 ## Repository
 
@@ -52,8 +53,8 @@ simulated devices, so the device menu and remote controls work. Scenarios live i
 | `apps/web`                            | SvelteKit app for the Web, the PWA, and the native frontend                  |
 | `apps/native`                         | Tauri host for Windows and Android                                           |
 | `packages/core`                       | Shared domain schemas and rules, with one export per domain                  |
-| `packages/client`                     | API requests, the view of the library, and audio in the browser and the apps |
-| `packages/player`                     | The player, for pages and the native host alike                              |
+| `packages/client`                     | API client, library state, and browser/app audio playback                    |
+| `packages/player`                     | Core player shared by web pages and the native host                          |
 | `packages/cli`, `cli-native`          | `@streamist/cli` and its per-platform transcoder packages                    |
 | `crates/media`, `transcoder`          | Rust media pipeline and the Container/CLI transcoder                         |
 | `crates/{media-sys,tak,tta}`          | Vendored codecs and decoders                                                 |

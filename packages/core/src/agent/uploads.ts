@@ -7,12 +7,16 @@ import { Sha256Schema } from "../primitives.ts";
 import { data, ok, type AgentClient } from "./client.ts";
 
 export const sha256Input = Sha256Schema.optional().describe(
-  "Optional: the server measures the file itself, and checks it against this when given.",
+  "Optional SHA-256 hex digest; when provided, the server verifies the uploaded file against it.",
 );
 
 /** Schema fields for completing a multipart upload (upload ID and uploaded part ETags). */
 export const multipartCompletion = {
-  uploadId: z.string().min(1).optional().describe("uploadId from the prepare answer, for parts."),
+  uploadId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Multipart uploadId returned by the prepare tool (required for multipart uploads)."),
   parts: z
     .array(
       z.object({
@@ -22,7 +26,7 @@ export const multipartCompletion = {
     )
     .max(LIMITS.uploadParts)
     .optional()
-    .describe("Every part sent, for a file staged in parts."),
+    .describe("All uploaded parts (required for multipart uploads)."),
 };
 
 /** Shared upload staging helpers for audio and image files. */

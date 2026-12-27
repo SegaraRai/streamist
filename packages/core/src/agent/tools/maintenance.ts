@@ -8,21 +8,21 @@ import { LibraryUsageSchema, ObjectReconciliationReportSchema } from "../../main
 import { answerData, assertOk, err, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 
-const trashIdInput = z.string().min(1).describe("A deletion's ID, as list_trash lists it.");
+const trashIdInput = z.string().min(1).describe("Trash entry ID from list_trash.");
 
 export const maintenanceTools = {
   list_trash: tool({
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Deletions that can still be restored, newest first, with what each removed and when it is purged for good.",
+      "List restorable trash entries, newest first, including what was deleted and its permanent purge timestamp.",
     input: {},
   }),
   get_trash_originals: tool({
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Create a temporary download URL (about 15 minutes) for a ZIP of the uploaded originals a deletion in list_trash still holds, such as when it cannot be restored. GET it without Authorization; it downloads as an attachment and stops working once the deletion is purged. Keep the URL private.",
+      "Generate a temporary download URL (valid for ~15 minutes) for a ZIP archive of the original uploaded files still retained by a trash entry (e.g., when restoration is not possible). Fetch via GET without an Authorization header; downloads as an attachment and expires once purged. Keep the URL private.",
     input: {
       trashId: trashIdInput,
     },
@@ -31,7 +31,7 @@ export const maintenanceTools = {
     scopes: ["library:read", "library:write"],
     effect: "additive",
     description:
-      "Restore a deletion from list_trash. If what it belonged to was deleted too, such as a track's album, the answer names the deletions to restore first.",
+      "Restore a trash entry from list_trash. If a parent entity (e.g., a track's album) was also deleted, the response lists the prerequisite trash entry IDs to restore first.",
     input: {
       trashId: trashIdInput,
     },
@@ -40,14 +40,14 @@ export const maintenanceTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Count the library's entities, the bytes of original and transcoded files, jobs by status, what the trash keeps, and files waiting to be deleted.",
+      "Return counts of library entities, storage usage in bytes for original and transcoded files, job counts by status, trash usage, and files pending deletion.",
     input: {},
   }),
   check_library: tool({
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Look for inconsistencies, such as playlist entries or images whose track or owner is gone, artists that nothing credits any more, stored files that are missing or unused, and images rendered at sizes Streamist no longer makes. Changes nothing; repair_library fixes what it finds.",
+      "Scan for library inconsistencies (dangling playlist entries or images, unreferenced artists, missing or orphaned stored files, and obsolete image variants). Read-only; run repair_library to fix reported issues.",
     input: {},
   }),
   repair_library: tool({
@@ -55,14 +55,14 @@ export const maintenanceTools = {
     effect: "destructive",
     confirm: true,
     description:
-      "Fix what check_library finds: remove dangling references and artists that nothing credits, queue unused files for deletion, requeue stuck jobs and render images of old sizes again from their originals. Confirm with the user first.",
+      "Repair issues reported by check_library: remove dangling references and unreferenced artists, queue orphaned files for deletion, requeue stuck jobs, and regenerate obsolete image variants from originals. Confirm with the user first.",
     input: {},
   }),
   get_backup_status: tool({
     scopes: ["members:read"],
     effect: "read",
     description:
-      "See how the daily backup of this Streamist instance went: the latest run, whether it wrote every library and why not, when the last complete one finished, and when the next is due. Only the instance owner may.",
+      "Return the status of the instance's daily backups: the latest run outcome, whether all libraries succeeded (with failure reasons if not), the last complete backup timestamp, and the next scheduled run. Only the instance owner may call this tool.",
     input: {},
   }),
 } as const;

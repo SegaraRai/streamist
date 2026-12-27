@@ -12,10 +12,10 @@ import { binaryTranscoder, runLocalRemoteJob } from "../upload/upload.ts";
 export function registerMaintenance(program: Command) {
   const library = program
     .command("library")
-    .description("See what the library holds, and check and repair it");
+    .description("Inspect library usage, run SQL queries, and check or repair integrity");
   library
     .command("usage")
-    .description("Entities, stored bytes, jobs and files waiting to be deleted")
+    .description("Show entity counts, storage usage, job counts, and files pending deletion")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const usage = await (await ctx.client()).usage();
@@ -43,10 +43,10 @@ export function registerMaintenance(program: Command) {
   library
     .command("query")
     .description(
-      "Run one read-only SQL SELECT over the library; - reads it from standard input. See the tables with --schema",
+      "Run a read-only SQL SELECT query over the library (pass - to read from stdin; use --schema to list tables)",
     )
     .argument("[sql]", "The query, or - for standard input")
-    .option("--schema", "Print the tables and views a query reads")
+    .option("--schema", "Print available tables and views")
     .action(async (sql, options, command) => {
       const ctx = contextOf(command);
       if (options.schema || !sql) {
@@ -92,7 +92,7 @@ export function registerMaintenance(program: Command) {
   };
   library
     .command("check")
-    .description("Look for inconsistencies without changing anything")
+    .description("Scan for library inconsistencies without making changes")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const found = await (await ctx.client()).checkLibrary();
@@ -105,7 +105,7 @@ export function registerMaintenance(program: Command) {
   library
     .command("repair")
     .description(
-      "Fix what check finds, backfill outdated metadata/images, and delete the files that nothing uses",
+      "Repair issues found by check, backfill outdated metadata and image variants, and delete orphaned files",
     )
     .option("-y, --yes", "Repair without asking")
     .option(

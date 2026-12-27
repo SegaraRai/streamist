@@ -1,42 +1,47 @@
 # Playback model
 
-How the queue behaves on every device. The model is `packages/core/src/playback/play-queue.ts`; the web
-player and the preview hub apply commands through it, and its tests state the rules below.
+This document specifies how the playback queue behaves across all devices. The queue model is
+implemented in `packages/core/src/playback/play-queue.ts`; both the web player and the preview hub
+apply commands through it, and its unit tests enforce the rules below.
 
-The player itself is `PlayerCore` (`packages/player`): the queue, the audio, the hub and the
-history. It asks for whatever depends on where it runs through `PlayerEnvironment`, so it needs
-neither a page nor Svelte. `PlayerState` (`apps/web/src/lib/playback/player`) is the player of a
-page, with what the page shows. The player keeps its state in cells that its environment makes: a
-page's are followed by Svelte, and those of the app's host are plain values.
+The core player is `PlayerCore` (`packages/player`), which manages the queue, audio backend, hub
+connection, and play history. It accesses host-specific capabilities through `PlayerEnvironment`,
+so it has no dependency on a browser page or Svelte. `PlayerState`
+(`apps/web/src/lib/playback/player`) wraps it for web pages with UI-specific state. The player
+stores its state in reactive cells provided by the host environment: web pages supply Svelte
+reactive cells, while the native host supplies plain value cells.
 
 ## Concepts
 
-- **Context**: what playback was started from: an album, artist, playlist, tag, search result,
-  the library, or an ad-hoc selection (`PlaybackContext`). Its tracks are a snapshot taken when
-  playback started, not a live view.
-- **Entry**: one occurrence of a track in the queue, with an id of its own. The same track may be
-  queued several times; every command names entries, never track ids or positions, so a remote
-  whose view lags never hits a neighbour: an entry that is gone makes the command a no-op.
-- **Queue**: the entries in playing order. Entries that already played stay before the current
-  one, so Previous walks back through what played.
-- **User entries** ("Play next", "Add to queue"): they play before the rest of the context and
-  are never shuffled. When the queue starts over, the ones that played are dropped.
-- **Natural order**: the context entries in the context's own order, kept so that shuffle can be
-  undone.
+- **Context**: the source from which playback was started: an album, artist, playlist, tag, search
+  result, the full library, or an ad-hoc selection (`PlaybackContext`). Its track list is a
+  snapshot captured when playback started, not a live view.
+- **Entry**: a single occurrence of a track in the queue, identified by its own entry ID. Because
+  the same track may appear multiple times, every command targets queue entry IDs rather than
+  track IDs or indices. This prevents a remote with a stale view from affecting an adjacent entry:
+  targeting a removed entry is a no-op.
+- **Queue**: entries in playback order. Already-played entries remain before the current entry so
+  Previous steps backward through played tracks.
+- **User entries** ("Play next", "Add to queue"): play before the remaining context entries and
+  are never shuffled. When the queue restarts from the beginning, already-played user entries are
+  dropped.
+- **Natural order**: the context entries in their original unshuffled order, retained so disabling
+  shuffle can restore them.
 
-Devices share how to build the queue rather than its entries (`PlaybackQueueSchema`, in
-`packages/core/src/playback/shared-queue.ts`): the context, its tracks for a listed context, where it
-started, the shuffle seed, and the edits made since, each with the entry that was current and
-any seed it needs. Every device replays them with the same seeded randomness and gets the same
-entries with the same ids; a device that already built the queue replays only the new edits.
-The current entry is shared by id and by track; the track wins when a library change moved the
-entries. Beside the queue the state has `playing`, `positionMs`, `repeat` and `shuffled`.
+Devices synchronize the instructions to build the queue rather than the full entry list
+(`PlaybackQueueSchema` in `packages/core/src/playback/shared-queue.ts`): the context, the track
+list (for listed contexts), the starting point, the shuffle seed, and subsequent queue edits (each
+recording the current entry at the time and any required seed). Every device replays these
+operations using the same seeded PRNG to produce identical entries and entry IDs; a device that
+has already built the queue only replays newly arrived edits. The current entry is identified by
+both entry ID and track ID; if a library change shifts entries, the track ID takes precedence.
+Alongside the queue, shared state includes `playing`, `positionMs`, `repeat`, and `shuffled`.
 
 ## Starting playback
 
-- Playing track _k_ of a list makes the list the queue with entry _k_ current; _k+1, k+2, …_
-  follow, and the tracks before _k_ count as played. With repeat all, after the last track it
-  wraps to the first.
+- Playing track _k_ of a list builds the queue from that list with entry _k_ current;
+  _k+1, k+2, …_ follow, and tracks before _k_ are treated as already played. With repeat all
+  enabled, playback wraps from the last track back to the first.
 - With shuffle on, the clicked track plays first and the rest follow in a random order. "Shuffle
   play" starts at a random track.
 - Starting a new context replaces the whole queue, user entries included.
@@ -44,44 +49,46 @@ entries. Beside the queue the state has `playing`, `positionMs`, `repeat` and `s
 
 ## Next, previous, end of track
 
-- Repeat one replays the current entry when it finishes on its own, without advancing the queue.
-  Skipping manually — with Next, by picking another entry, or with Previous when it moves to an
-  earlier track — drops back to repeat all. Turning repeat off leaves the rest of the queue and
-  its order untouched.
-- Up next shows what will play if you skip forward. When repeat is on, it continues into the next
-  pass up to the current track (or the first entry already shown), leaving out user-queued tracks
-  that have already played. Swipe previews follow the same list.
-- Previous restarts the track after 3 s of it, and otherwise plays the entry before; at the first
-  entry it restarts the track.
-- A track that the library lost, that has no audio, or that fails to load or play is skipped.
-  After 3 failures in a row playback stops with an error.
+- Repeat one replays the current entry when it ends naturally without advancing the queue. Manual
+  skips—via Next, selecting another entry, or Previous when it moves to an earlier track—switch
+  back to repeat all. Turning repeat off leaves the rest of the queue and its order unchanged.
+- Up next displays the entries that will play on forward progression. With repeat enabled, it
+  wraps into the next pass up to the current track (or the first already-displayed entry),
+  excluding already-played user-queued tracks. Swipe previews use the same list.
+- Previous restarts the current track if playback is past 3 seconds, and otherwise moves to the
+  previous entry; on the first entry it always restarts the track.
+- Tracks deleted from the library, lacking audio, or failing to load or play are skipped
+  automatically. After 3 consecutive failures, playback stops with an error.
 
 ### From one track to the next
 
-The player reserves what plays next with its backend (`setNext`), and reserves again whenever the
-queue, repeat, shuffle, the settings or the library change that. The backend then goes on into it by
-itself, without a gap, and says so ("advanced"); the page moves the queue along without loading
-anything. Nothing is reserved after the last entry with repeat off, or while the device's setting
-"Gapless playback" is off. What cannot be reserved, such as a track without audio, is loaded when
-the current one ends, as is any track that failed ahead of its turn.
+The player pre-queues the next track with its audio backend (`setNext`) and updates that
+reservation whenever the queue, repeat mode, shuffle mode, settings, or library change the next
+track. When the current track ends, the backend transitions seamlessly into the reserved track
+and emits an `"advanced"` event; the player advances its queue state without reloading. Nothing is
+reserved after the last entry when repeat is off, or when the device's "Gapless playback" setting
+is disabled. Unreservable tracks (such as tracks without audio) and tracks that failed pre-loading
+are loaded when the current track ends.
 
-- **Browsers** append both tracks to one timeline with Media Source Extensions
-  (`packages/client/src/html-playback.ts`). Files over 16 MB, files that are not WebM Opus, and
-  browsers without it (Safari on iPhone) play from the address, with a short gap between tracks.
+- **Browsers** append consecutive tracks onto a single timeline using Media Source Extensions
+  (`packages/client/src/html-playback.ts`). Files over 16 MB, non-WebM Opus files, and browsers
+  without MSE support (such as Safari on iOS) fall back to direct URL playback, which introduces a
+  brief gap between tracks.
 - **Windows** plays a `MediaPlaybackList`, which leaves about 4 ms of silence.
 - **Android** plays an ExoPlayer playlist.
 
-Apart from that, a native app fetches the next three tracks while music plays, or only the next one
-on a mobile connection (`prefetch`), also with gapless playback off. They come one after another
-while neither the current nor the reserved track needs the connection, and stay on the device once
-they have arrived. A track of more than 32 MB is not fetched ahead.
+Separately, native apps prefetch the next three tracks during playback—or only the next one on
+mobile data (`prefetch`)—even when gapless playback is off. Tracks are downloaded sequentially
+whenever neither the current nor reserved track is using the network, and remain cached on the
+device once downloaded. Tracks larger than 32 MB are not prefetched.
 
 ### End of the queue
 
-With repeat off, after the last entry ends the queue starts over: the first entry becomes
-current, loaded and paused at 0, and play plays the context again. Play is never a no-op.
-With repeat all it plays on from the first entry. Either way a shuffled queue gets a new order
-that does not start with the track that just ended.
+With repeat off, finishing the last entry resets the queue: the first entry becomes current,
+loaded and paused at position 0, so pressing Play replays the context from the start (Play is
+never a no-op). With repeat all enabled, playback continues immediately from the first entry. In
+both cases, a shuffled queue generates a new shuffle order that does not begin with the track that
+just finished.
 
 ## Shuffle
 
@@ -93,13 +100,13 @@ that does not start with the track that just ended.
 
 ## Loudness
 
-The setting "Volume normalization" belongs to the device and is off by default. It turns tracks down
-to −14 LUFS and never up, since a player's volume ends at 1: quieter tracks stay as they are
-(`playbackGain`). By album, every track is turned down as much as its album, which keeps the
-differences it was mastered with. Auto does that while entries play in album order, which is an
-album, an artist or the library without shuffle, and goes by track otherwise. The gain travels with
-the media, so that it changes together with the track, and is no part of the volume that the slider
-and other devices show.
+The "Volume normalization" setting is per-device and disabled by default. It attenuates tracks
+down to −14 LUFS and never applies positive gain (since player volume caps at 1.0); quieter
+tracks play unadjusted (`playbackGain`). In album mode, all tracks on an album share the album's
+attenuation to preserve relative mastering dynamics. Auto mode uses album gain when playing in
+album order (an unshuffled album, artist, or library context) and track gain otherwise.
+Normalization gain is attached to the media item so it switches atomically with the track and is
+independent of the user-facing volume slider and remote volume display.
 
 ## Editing the queue
 
@@ -112,155 +119,174 @@ and other devices show.
 
 ## Library changes during playback
 
-- The current track and the queue view read tracks from the library as it is now, so a changed
-  title or artwork shows at once.
-- Entries whose track the library no longer has stay in the shared queue, are hidden from the
-  queue view, and are skipped when their turn comes.
+- The current track and queue view resolve track metadata from the live library, so edited titles
+  or artwork appear immediately.
+- Entries whose tracks were deleted from the library remain in the shared queue, are hidden from
+  the queue view, and are skipped when reached.
 
 ## Persistence and devices
 
 - Each profile of an account shares one durable playback session across all its connected pages,
   even while paused or when no device is actively playing. IndexedDB, or SQLite in the native
   apps, keeps an offline fallback copy of the queue.
-- The hub routes playback commands to whichever connection currently owns audio, including across
-  browser tabs. A paused player keeps playback for 15 minutes (`PAUSED_PLAYER_MILLIS`): starting
-  playback anywhere, a new track included, plays there, as with Spotify Connect, whose paused
-  device stops being active after about 10 minutes. After that the session is `dormant`: other
-  devices no longer name that player, as this would promise that the music comes from there, though
-  it can still go on by itself at once. Then, or with no player connected, whatever the user does
-  on a tab or device, even a skip or a change of the queue, moves playback to it. Explicit
-  transfers move playback to the chosen device and restart the 15 minutes when it arrives paused.
-  Every ownership change increments a generation counter so delayed reports from a previous player
-  cannot overwrite the session.
-- Losing the hub does not stop the player: it plays on by itself, and its controls act here. Back
-  at the hub, it goes on as the player and reports what it has. Only if another device plays by
-  then does it stop and show that one. If it was paused meanwhile, its place counts unless another
-  device has played since. It asks for playback on the session it knows, and the hub refuses if
-  that has changed, so a device that starts in that moment keeps playing. A player that does not
-  come back within 15 seconds (`RECONNECT_GRACE_MILLIS`) is paused where it was lost. A device that
-  mirrors another one shows it as stopped while the hub is away. The player also obeys its own page
-  at once, without the hub, as a connection can be dead for 40 seconds before anyone notices.
-- A headset can resume music on Android after the app has ended, without the hub. The app then takes
-  playback for this device and goes on, with the queue it had here last, unless another device
-  plays: then the music here stops.
+- The hub routes playback commands to whichever connection currently owns audio output, including
+  across browser tabs. A paused player retains ownership for 15 minutes (`PAUSED_PLAYER_MILLIS`):
+  starting playback on any client (including a new track) plays on that paused player, matching
+  Spotify Connect (which deactivates a paused device after ~10 minutes). After 15 minutes the
+  session becomes `dormant`: other devices stop displaying that player as active, though it can
+  still resume locally at any time. While dormant—or when no player is connected—any user action
+  on a tab or device (even skipping or editing the queue) claims playback for that device.
+  Explicit device transfers move playback to the target device and reset the 15-minute timer if it
+  arrives paused. Every ownership change increments a generation counter so delayed state reports
+  from a previous player cannot overwrite the session.
+- Losing the hub connection does not interrupt the active player: it continues playing locally and
+  responds to local controls. Upon reconnecting, it retains the player role and reports its
+  current state unless another device has started playing in the meantime, in which case it stops
+  and mirrors that device. If it paused while disconnected, its position is preserved unless
+  another device played since. Reclaiming playback includes the last known session generation,
+  which the hub rejects if another device has already taken over. A player that fails to reconnect
+  within 15 seconds (`RECONNECT_GRACE_MILLIS`) is marked paused at its last known position. Remote
+  devices mirroring that player show it as stopped while disconnected from the hub. The active
+  player also applies commands from its own UI immediately without waiting for a hub round-trip,
+  since a dead WebSocket can take up to 40 seconds to detect.
+- On Android, a headset button can resume playback after the app process has been killed, without
+  contacting the hub first. The app claims playback for the device and resumes its last local
+  queue; if another device is already playing when it reconnects, local playback stops.
 - The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
   does not record a duplicate play. Home lists the current track followed by distinct recent
   tracks, resolved against the active profile on both the server and the browser.
-- A page comes with what the player shows (`PlayerView`): the server asks the hub, builds the queue
-  as a device does and sends the entries around the current one, with their tracks where the page
-  has only a part of the library. The page shows it until it has joined the hub, and holds what the
-  user does until then. It never edits, saves or plays it. If the hub cannot be reached, the page
-  drops it and restores the queue this device had last.
-- The system's controls (media keys, the lock screen, the notification, the Windows taskbar) steer
-  the same playback. While this device plays, a native app obeys play, pause and seek at once,
-  without the hub, and the player then reports the change. While another device plays
-  (`forwardControls`), they show its track and send it what they are asked for, through the hub.
-  Where the system cannot show that track, as in a browser or while its data is missing here, it
-  shows this device's own, paused: its play button then both starts and stops the other device, and
-  a seek does nothing. Previous is always the player's to decide, and so is Next unless an Android
-  app already holds the track that follows.
-- Volume is per device and not part of the shared state; a remote's slider leads the device's
-  reported volume for a second after it moves, since the device's reports trail it.
+- Server-rendered pages include an initial player snapshot (`PlayerView`): the server queries the
+  hub, builds the queue the same way a client does, and sends the entries surrounding the current
+  entry along with their track metadata (for pages that only loaded a partial library). The page
+  displays this snapshot until it connects to the hub, queuing any user actions until then, and
+  never mutates, persists, or plays from it directly. If the hub is unreachable, the page discards
+  the snapshot and restores the device's last local queue.
+- OS media controls (media keys, lock screen, notifications, and the Windows taskbar) control the
+  same playback session. When the local device is the active player, native apps apply play,
+  pause, and seek immediately without waiting for the hub, then report the updated state. When
+  another device is playing (`forwardControls`), OS controls display that device's track and
+  forward commands through the hub. Where the OS cannot display remote track metadata (such as in
+  a browser or when the track is not yet loaded locally), it shows the local device's track as
+  paused: pressing Play toggles playback on the remote device, and seeking is a no-op. Previous is
+  always handled by the active player, as is Next unless the Android app already has the next
+  track queued.
+- Volume is per device and excluded from shared playback state; a remote's volume slider ignores
+  incoming volume reports for one second after user adjustment so lagging device updates do not
+  cause jitter.
 
 ## In the native apps
 
-The player of a native app runs in its host, so that it does not depend on a page. It is the player
-of a browser page (`PlayerCore`) with another environment, built as a script of its own
-(`packages/player/src/host`) and run by fetchlet in a single call that lasts as long as the app
-(`playback/session` in the host). The host gives it the native player, the API, the connection to the
-hub and what it keeps in SQLite: the library, the last queue and the history that waits.
+In native apps, the player runs inside the native host process rather than inside a web page. It
+uses the same `PlayerCore` as the browser with a host-specific `PlayerEnvironment`, bundled as a
+standalone script (`packages/player/src/host`) and executed by fetchlet in a long-lived session
+(`playback/session`). The host supplies the native audio player, API client, hub WebSocket, and
+SQLite storage for the cached library, last queue, and pending play history.
 
-- **A page is a remote of its host.** It sends what the user does and mirrors what the host tells it
-  (`HostLink`), just as a page mirrors another device, so reloading or leaving it does not touch the
-  music. The host leaves out a queue that has not changed, and tells a position only when the page
-  would be off by more than half a second.
-- **The player belongs to the account and profile opened last.** Opening another stops the music,
-  reports it to the hub as paused and only then leaves that hub, which would otherwise wait for the
-  device and count on. The history goes to the account that played. The player then joins the
-  other hub and shows what it has; it never starts by itself. Choosing an account or signing in to
-  one changes nothing until a page of it opens.
-- **Nothing runs effects in the host.** `follow` tells the native player what changed, after every
-  event.
-- **It holds few tracks.** A large library whole would take over 100 MB, so the script has only what
-  orders the tracks and reads a track from SQLite when its turn comes.
-- **The page keeps the device's settings** and tells the host those that playback goes by. The
-  volume can also change in the host, by another device, which then tells the page.
-- **On Android it goes on without a page.** Closing the app leaves the player as it is: tracks follow
-  each other, other devices control it, and the history is sent. The host remembers what the last
-  page opened the player with (`opening`), so that it can start over without one when a headset
-  resumes music after the process ended. Without a page it also pulls library changes itself, which
-  the page does otherwise.
-- **What closing the app does is the user's choice** (`src/closing` in the host, which keeps it as no
-  page may be there). On Android the music plays on, or it stops: the hub hears that it is paused,
-  the notification goes, and a headset can still resume it. On Windows the window closes and ends the
-  app, or it is only hidden and the app stays in the notification area. An update and the end of the
-  Windows session end the app either way.
-- **The system's controls show the device that plays**, even when that is another one: its track,
-  position and name, with the device's volume on Android. The session describes it (`RemotePlayback`); the host shows it in place of its own
-  player, which stays as it is. A device that has only stood paused since this app started is not
-  shown, as nobody asked for it.
-- **On Android the account's other devices are outputs of music** (`OutputDevices`), listed where the
-  media controls name the output. Choosing one sends playback there, and choosing an output of this
-  device brings it back. Stopping the device there, as Android 17 offers, brings it back paused. The controls also take the name of the device that plays from there, so the
-  app chooses its output itself when playback moved by other means; no permission to name it
-  directly is given to apps. The system only listens to that while the app is in front. A device
-  that takes over behind it stands beside the artist until then, as it always does on Windows, whose
-  controls have no place for it.
-- **The notification of Android is the way to stop the music** once the app is closed, so dismissing
-  it pauses what plays here. What another device plays goes on, and is only not shown any more. The
-  notification comes back when the user returns to the app, or when music plays here again.
+- **Web pages act as remotes to the host.** A page sends user actions and mirrors state updates
+  from the host (`HostLink`), just as a page mirrors another device, so reloading or navigating
+  away does not interrupt playback. The host omits unchanged queues from updates and only sends
+  position updates when the page's estimate would drift by more than 0.5 seconds.
+- **The player is bound to the most recently opened account and profile.** Opening a different
+  account or profile pauses playback, reports the paused state to the hub, and then disconnects
+  (preventing the hub from waiting out the reconnect grace period). Play history is recorded under
+  the account that played the track. The player then joins the new hub and mirrors its state
+  without auto-playing. Selecting or signing into an account changes nothing until a page for that
+  account opens.
+- **No reactive effects run in the host.** After each event, `follow` explicitly pushes state
+  changes to the native player.
+- **Low memory footprint.** Loading a large library into JS memory would exceed 100 MB, so the
+  host script keeps only the track ordering in memory and reads individual track records from
+  SQLite on demand.
+- **The page owns device settings** and forwards playback-relevant settings to the host. Volume
+  can also be changed remotely via the host, which then syncs the updated value back to the page.
+- **Background playback on Android.** Closing the UI leaves the player running in the host: tracks
+  advance automatically, remote devices can control it, and play history continues to sync. The
+  host persists the last opening parameters (`opening`) so a headset button can restart playback
+  after the process is killed. When no page is open, the host also pulls library updates directly.
+- **Close behavior is user-configurable** (`src/closing` in the host, stored there because no page
+  may be open). On Android, closing the app either continues playback or stops it (reporting
+  paused to the hub and dismissing the notification while still allowing headset resume). On
+  Windows, closing the window either exits the app or minimizes it to the notification area. App
+  updates and Windows session shutdown always exit the app.
+- **OS media controls display the active device**, even when it is a remote device—showing its
+  track, position, and device name (plus its volume on Android). The session exposes this as
+  `RemotePlayback`, and the host displays it in place of its own player without altering local
+  player state. A remote device that has remained paused since app startup is not shown.
+- **Android output switcher integration (`OutputDevices`).** Other devices on the account appear
+  in Android's system media output picker. Selecting a remote device transfers playback to it;
+  selecting a local output transfers playback back; stopping a remote device from the picker
+  (supported on Android 17+) transfers playback back paused. Because Android derives the displayed
+  device name from the selected output route and offers no API to set it directly, the app selects
+  the corresponding output route whenever playback moves externally. Android only honors
+  programmatic route selection while the app is in the foreground; if a remote device takes over
+  while the app is backgrounded, its name is appended beside the artist name until foregrounded
+  (which is also the permanent fallback on Windows, where system controls have no device-name
+  field).
+- **Dismissing the Android notification stops playback** once the app UI is closed: swiping away
+  the notification pauses local playback, or stops mirroring remote playback without pausing the
+  remote device. The notification reappears when the user reopens the app or starts local playback
+  again.
 
 ## History
 
-What a profile played is kept in the library's Durable Object (`plays`), apart from the 50 recent
-starts of the session, which only serve the player and Home. It is not part of the library:
-recording a play makes no new revision, and managed profiles record too, each for itself.
+Playback history per profile is stored in the Library Durable Object (`plays`), separate from the
+session's 50 recent starts (which only back the player and Home view). History is outside the
+synced library model: recording a play does not increment the library revision, and managed
+profiles record their own history independently.
 
-- **A record is one stretch** of playing a track on one device (`PlaySchema`). It says when it
-  began and ended, how long the track sounded, where it stopped, and why it began and ended.
-  Stretches of a play that moved between devices share a `playId`, the ID the hub knows the start
-  by. A track that never sounded leaves no record.
-- **What counts is decided when reading.** A play counts when its stretches together sounded for
-  half of the track or for 4 minutes, and it was skipped when it was left with Next before that.
-  Only the `track_plays` view knows the rule, so it can change for the past as well.
-- **The device that plays records** (`PlayRecorder`). Time listened adds up from the position: a
-  jump further than the clock went is a seek. The device saves the record every 5 seconds while the
-  play lasts, under a lock of its tab, and sends it once it ended, in batches and without the hub;
-  what cannot be sent waits. A record whose tab is gone ends where it was saved last, as
+- **Each record represents one continuous playback segment** on a single device (`PlaySchema`),
+  recording start and end timestamps, elapsed playback duration, stop position, and start/end
+  reasons. Segments from a play transferred across devices share the same `playId` (assigned by
+  the hub when playback started). A track that never produced audible playback is not recorded.
+- **Play and skip thresholds are evaluated at query time.** A play counts if its combined segments
+  played for at least half the track's duration or 4 minutes, and is classified as skipped if ended
+  via Next before reaching that threshold. Because this rule lives only in the `track_plays` SQL
+  view, changing the threshold applies retroactively.
+- **The active player records plays** (`PlayRecorder`). Listened duration is accumulated from
+  playback position; a jump larger than elapsed wall-clock time is treated as a seek. The device
+  checkpoints the in-progress record every 5 seconds under a tab lock and uploads completed
+  records in batches directly to the API (bypassing the hub), queuing any that fail to send. If a
+  tab crashes or closes unexpectedly, its record ends at the last checkpoint with reason
   `interrupted`.
-- **Records arrive late and more than once.** The device mints their IDs, so a repeated one is
-  kept once, and copies follow the order of arrival (`seq`), not the time played.
-- **Names are kept as they were**, since a record outlives its track. A managed profile sees only
-  plays of tracks that it can see now, so the plays of deleted tracks are the owner's alone.
-- **Erasing is final** and takes `history:purge`, which no token carries. The erased time is
-  remembered (`play_purges`), so that a device which was offline does not bring it back.
-- **Agents and the CLI read it with SQL**, given `history:read`. Callers with it query a copy of
-  their own (`querySandboxName`); the copy that others query holds no plays at all.
+- **Out-of-order and duplicate delivery.** Devices generate record IDs locally so duplicate
+  uploads are deduplicated idempotently, and incremental sync copies follow server arrival order
+  (`seq`) rather than play timestamp.
+- **Metadata is snapshotted at play time** so history records outlive deleted tracks. Managed
+  profiles only see history for tracks currently visible to them; plays of deleted tracks are
+  visible only to the owner.
+- **Purging history is permanent** and requires `history:purge` (which no OAuth token can hold).
+  Purge timestamps are recorded in `play_purges` so offline devices cannot re-upload
+  already-purged plays.
+- **SQL access for agents and CLI** requires `history:read`. Callers with `history:read` query a
+  dedicated sandbox copy (`querySandboxName`); sandboxes created without it contain no play
+  records.
 
 ## Large contexts
 
-The whole library can hold tens of thousands of tracks, more than a state message
-(`LIMITS.playbackMessageBytes`) or a command can carry. So a context is one of two kinds:
+A full library can contain tens of thousands of tracks—too large to fit in a single state message
+(`LIMITS.playbackMessageBytes`) or command payload. Contexts are therefore divided into two types:
 
-- **Listed contexts** (an album, a playlist, search results, any other selection) carry their
-  track ids, at most `LIMITS.playlistTracks`.
-- **Referenced contexts** (the whole library, an artist) carry only their kind and id. Every
-  device builds the tracks from the library it syncs with `referencedContextTrackIds`: by album,
-  disc and track, then id, an order that is total and independent of locale. The library's
-  track list uses the same order, so the list on screen is the context.
+- **Listed contexts** (albums, playlists, search results, or ad-hoc selections) carry their
+  explicit track IDs, capped at `LIMITS.playlistTracks`.
+- **Referenced contexts** (the full library or an artist) carry only their kind and ID. Each device
+  reconstructs the track list from its synced library using `referencedContextTrackIds` (sorted by
+  album, disc, track number, and ID—a total, locale-independent order). The library track list
+  uses the same order, matching what is shown on screen.
 
-A referenced context keeps the tracks it had when it started: tracks added later do not join it,
-and tracks deleted later are skipped when their turn comes. A remote starts one with
-`playContext`, naming the context, the index of the track and the track itself.
+A referenced context preserves the tracks that existed when playback started: tracks added
+afterward are not inserted, and deleted tracks are skipped when reached. A remote starts a
+referenced context via `playContext`, specifying the context, the starting index, and the starting
+track ID.
 
-The CLI (`streamist playback queue`) and agents (`get_playback_queue`) read the queue a page at
-a time from `GET /api/playback/queue`, from the current entry on unless they give an offset. The
-server builds it as a device would, from the caller's library, and lists each entry's index,
-entry id and track; the entry ids are what `skipToEntry`, `removeEntries` and `moveEntry` take.
+The CLI (`streamist playback queue`) and agents (`get_playback_queue`) paginate the queue via
+`GET /api/playback/queue`, starting from the current entry unless an offset is given. The server
+reconstructs the queue from the caller's library just as a client does, returning each entry's
+index, entry ID, and track; `skipToEntry`, `removeEntries`, and `moveEntry` accept those entry
+IDs.
 
-A queue keeps at most `MAX_QUEUE_OPS` edits and `LIMITS.playlistTracks` queued tracks. Past them
-edits are dropped until a new context starts; when the queue ends with no room to record that,
-the context starts afresh without its edits.
+A queue retains at most `MAX_QUEUE_OPS` edits and `LIMITS.playlistTracks` queued tracks. Beyond
+those limits, further edits are dropped until a new context starts; if the queue ends with no room
+to record the restart, the context restarts cleanly without prior edits.
 
 ## References
 

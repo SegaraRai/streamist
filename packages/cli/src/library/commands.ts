@@ -147,7 +147,7 @@ function registerTracks(program: Command) {
     .argument("[trackId...]")
     .option(
       "-q, --query <query>",
-      "Select tracks with this in the title or an artist name (supports tag: filters)",
+      "Select tracks matching this text in title or artist name (supports tag: filters)",
     )
     .option(
       "--add-tag <tagId>",
@@ -164,7 +164,7 @@ function registerTracks(program: Command) {
     .addOption(setOption())
     .addOption(patchOption())
     .addOption(revisionOption())
-    .option("--dry-run", "Only show which tracks change, and how")
+    .option("--dry-run", "Preview matching tracks and changes without applying them")
     .action(async (trackIds, options, command) => {
       const ctx = contextOf(command);
       if (trackIds.length > 0 && options.query) {
@@ -389,7 +389,7 @@ function registerAlbums(program: Command) {
     .argument("<sourceAlbumId>")
     .argument("<targetAlbumId>")
     .option("-y, --yes", "Merge after the preview without asking")
-    .option("--dry-run", "Only show the preview")
+    .option("--dry-run", "Show merge preview without applying changes")
     .addOption(revisionOption())
     .action(async (sourceAlbumId, targetAlbumId, options, command) => {
       const ctx = contextOf(command);
@@ -516,7 +516,7 @@ function registerArtists(program: Command) {
       );
     });
   deleteCommand(artist, {
-    what: "artist that nothing credits",
+    what: "unreferenced artist",
     describe: async (ctx, id) => (await (await ctx.client()).entity("artist", id)).name,
     command: (artistId) => ({
       type: "artist.delete",
@@ -533,7 +533,7 @@ function registerArtists(program: Command) {
       "Do not keep the source name as creditedAs on migrated credits",
     )
     .option("-y, --yes", "Merge after the preview without asking")
-    .option("--dry-run", "Only show the preview")
+    .option("--dry-run", "Show merge preview without applying changes")
     .action(async (sourceArtistId, targetArtistId, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();

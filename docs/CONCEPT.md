@@ -1,34 +1,33 @@
 # Concept
 
-Streamist is a personal music streaming service that its owner hosts on Cloudflare. Three
-commitments decide what belongs in it.
+Streamist is a self-hosted personal music streaming service built on Cloudflare. Three core
+principles define its scope.
 
 ## Self-hosted, never a SaaS
 
-Each instance belongs to one owner, who may invite a few more accounts. Streamist is not offered
-to the public as a service, so it has no plans, quotas, billing, or sign-up. The only limits are
-the owner's Cloudflare account and the technical ceilings of the media pipeline, which exist to
-protect the instance rather than to meter it.
+Each instance has a single owner who can invite additional accounts. Streamist is not a public
+multi-tenant service, so it has no plans, quotas, billing, or open sign-up. The only limits are
+the owner's Cloudflare account limits and fixed technical limits in the media pipeline, which
+protect the instance rather than meter usage.
 
-An instance is deployed from a fork of this repository by its GitHub Actions; every setting comes
-from the `production` environment, so a fork deploys without source changes. The maintainer's own
-instance is deployed the same way and serves as the working example.
+Instances deploy from a fork of this repository using GitHub Actions. All configuration comes
+from the `production` environment, so forks deploy without modifying source files. The
+maintainer's instance deploys the same way and serves as the reference deployment.
 
 ## One build of every client
 
-The CLI and the native apps connect to any instance: the user enters the server origin when
-signing in, and nothing in a release is bound to a hostname, signing identity, or resource name
-of a particular instance. This repository builds and distributes them once, through npm and
-GitHub Releases, so neither instance owners nor users build a client themselves. Server and
-clients share one version.
+The CLI and native apps work with any instance: users enter the server origin when signing in,
+and release builds contain no hardcoded hostname, signing identity, or instance-specific resource
+names. This repository builds and distributes all clients once via npm and GitHub Releases, so
+neither instance owners nor users need to build clients from source. The server and clients share
+a single version number.
 
 ## A data store that agents manage
 
-Everything a user can do to a library is also available to AI agents: through the CLI, through
-the MCP endpoint at `/mcp`, and through WebMCP in the web app. These surfaces use the same
-commands, validation, and authorization as the UI, so an agent can neither do less nor bypass
-more than a person.
+Every library operation available to a user is also exposed to AI agents via the CLI, the `/mcp`
+endpoint, and WebMCP in the web app. These interfaces share the same commands, validation, and
+authorization as the UI, so agents have the exact same capabilities and restrictions as users.
 
-Streamist itself contains no AI features, such as tagging, recommendation, or summarization, and
-calls no model. It stays a well-structured, well-validated store whose data agents read and
-edit; the intelligence lives in the agent the user chooses.
+Streamist itself includes no built-in AI features (such as tagging, recommendations, or
+summarization) and makes no model calls. It remains a structured, validated data store that
+external agents read and modify.

@@ -101,7 +101,10 @@ export function registerDownload(program: Command) {
       "--attachments",
       "Also download the attachments of each album, such as logs and booklets",
     )
-    .option("--flat", "Write every file directly into the destination")
+    .option(
+      "--flat",
+      "Write all files directly into the destination directory without subdirectories",
+    )
     .option("-f, --force", "Overwrite existing files")
     .option("-j, --jobs <n>", "Parallel downloads", intUpTo(MAX_PARALLEL), 3)
     .option("--dry-run", "List the files without downloading")

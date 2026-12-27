@@ -20,11 +20,13 @@ const RefusalSchema = z.object({
 export function registerTrash(program: Command) {
   const trash = program
     .command("trash")
-    .description("List, restore and download deletions; the web app alone purges them early");
+    .description(
+      "List, restore, and download deleted items (early permanent purge is only available in the web app)",
+    );
   trash
     .command("list")
     .alias("ls")
-    .description("Deletions that can still be restored, newest first")
+    .description("List restorable trash entries, newest first")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const entries = await (await ctx.client()).trash();
@@ -46,8 +48,8 @@ export function registerTrash(program: Command) {
     });
   trash
     .command("restore")
-    .description("Put back what a deletion removed")
-    .argument("<id>", "The deletion's ID from trash list")
+    .description("Restore a deleted item from the trash")
+    .argument("<id>", "Trash entry ID from trash list")
     .action(async (id, _options, command) => {
       const ctx = contextOf(command);
       try {
@@ -77,10 +79,8 @@ export function registerTrash(program: Command) {
     });
   trash
     .command("download")
-    .description(
-      "Download a ZIP of the originals a deletion still holds, to rescue what cannot be restored",
-    )
-    .argument("<id>", "The deletion's ID from trash list")
+    .description("Download a ZIP archive of the original files retained by a trash entry")
+    .argument("<id>", "Trash entry ID from trash list")
     .option("-o, --output <dir>", "Directory to save the ZIP in", ".")
     .action(async (id, options, command) => {
       const ctx = contextOf(command);

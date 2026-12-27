@@ -3,10 +3,12 @@ import type { Command } from "@commander-js/extra-typings";
 import { contextOf } from "../shared/context.ts";
 
 export function registerUser(program: Command) {
-  const user = program.command("user").description("The signed-in user's name and language");
+  const user = program
+    .command("user")
+    .description("Manage the signed-in user's display name and language");
   user
     .command("update")
-    .description("Change the display name or the language (en, ja, or auto to follow each device)")
+    .description("Update the display name or language (en, ja, or auto to match each device)")
     .option("--name <displayName>")
     .option("--locale <locale>")
     .action(async (options, command) => {

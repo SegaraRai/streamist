@@ -20,10 +20,10 @@ export function createProgram() {
     .name("streamist")
     .description("Manage a self-hosted Streamist library from the command line")
     .version(packageJson.version)
-    .option("-a, --account <name>", "Saved account to use (default: the selected one)")
+    .option("-a, --account <name>", "Saved account to use (defaults to the active account)")
     .option(
       "-p, --profile <profile>",
-      "Profile to act as, by name or ID, or owner (default: the account's, see profile use)",
+      "Profile name, ID, or 'owner' (defaults to the account's active profile; see profile use)",
     )
     .option("--json", "Print machine-readable JSON")
     .showHelpAfterError()

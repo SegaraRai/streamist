@@ -42,18 +42,18 @@ export const imageTools = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage a new image, such as a cover or a booklet scan, without replacing current artwork. Upload the largest original as it is (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF and more): Streamist renders the sizes it shows. PUT it as prepare_import_upload says, then call finish_image_upload. Keep the URLs private.",
+      "Stage a new image (e.g., cover art or booklet scan) without replacing current artwork. Upload the highest-resolution original unchanged (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF, etc.); Streamist generates display variants automatically. Upload via PUT using the returned presigned URL(s) as described in prepare_import_upload, then call finish_image_upload. Keep the URLs private.",
     input: {
       owner: ImageOwnerSchema,
       name: lineInput()
         .optional()
-        .describe("The name list_images shows; the file name without its extension when omitted."),
+        .describe("Display name shown by list_images; defaults to the filename without extension."),
       filename: z
         .string()
         .trim()
         .min(1)
         .max(FILENAME_MAX_LENGTH)
-        .describe("The file's name with its extension, which tells its format."),
+        .describe("Filename with extension (used to detect the image format)."),
       byteSize: z.int().positive().max(LIMITS.uploadBytes),
       sha256: sha256Input,
     },
@@ -85,7 +85,7 @@ export const imageTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Rename an image, or give it a role (artwork, artist heroBackground) or null for none. Another image with that role keeps its file but loses the role.",
+      "Rename an image or assign its role (artwork, artist heroBackground, or null to clear). Any other image previously holding that role retains its file but loses the role.",
     input: {
       imageId: ImageIdSchema,
       baseRevision: baseRevisionInput,
@@ -96,7 +96,7 @@ export const imageTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Move an image to another album, artist or playlist, optionally with a role there.",
+      "Move an image to another album, artist, or playlist, optionally assigning a role on the target.",
     input: {
       ...commandFields(ImageMoveCommandSchema.shape),
       baseRevision: baseRevisionInput,

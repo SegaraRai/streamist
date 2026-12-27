@@ -4,18 +4,19 @@
 
 - **API Worker** (`apps/api`): authentication, upload signing, routing, public API validation,
   and the MCP endpoint. The HTTP API and `/mcp` share one authorization and library layer.
-- **D1**: the small account directory, credentials, OAuth grants, user-to-Durable-Object routing,
-  and uploads until a week after their import is committed, when only the library knows the files.
+- **D1**: the account directory, credentials, OAuth grants, user-to-Durable-Object routing,
+  and upload records (retained for one week after an import commits, after which only the Library
+  Durable Object tracks the files).
 - **Library Durable Object**: one SQLite-backed object per account holding library metadata,
   sessions, monotonic sync events, mutations, jobs, artifacts, and tombstones.
-- **Playback Durable Object**: one per account and profile, the hub the profile's devices connect
-  to. Every open client holds a hibernatable WebSocket there; one connection plays and the others
-  control it, and the hub keeps the queue, the position anchored to its clock, and each device's
-  name and volume.
-- **Query sandbox Durable Object**: one per account and profile. It holds a copy of what that
-  profile shows and nothing else, and runs the read-only SQL of `streamist library query` and the
-  `query_library` agent tool, so a query cannot reach or slow down the library itself. It deletes itself a day
-  after the last query.
+- **Playback Durable Object**: one per account and profile, acting as the hub for that profile's
+  devices. Each open client maintains a hibernatable WebSocket connection; one connection acts as
+  the active player while the others control it remotely. The hub stores the playback queue, the
+  playback position anchored to its server clock, and each device's name and volume.
+- **Query sandbox Durable Object**: one per account and profile. It stores a copy of only the
+  data visible to that profile and executes the read-only SQL for `streamist library query` and
+  the `query_library` agent tool, isolating queries from the primary Library Durable Object. It
+  expires and deletes itself one day after the last query.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
   Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.
@@ -25,14 +26,14 @@
   transcoding.
 - **Web app** (`apps/web`): one SvelteKit application, built for Workers (Web and PWA) and for
   the fetchlet runtime inside the Tauri host. Pages read data through remote functions. The
-  client keeps a Dexie metadata cache, an opt-in Cache API media store, and an offline mutation
-  queue.
+  client maintains a Dexie metadata cache, an opt-in Cache API media store, and an offline
+  mutation queue.
 - **Native apps** (`apps/native`): Windows and Android shells with native playback, OS media
   sessions, system-browser OAuth, secure refresh-token storage, and app-private offline media.
   The native build selects `src/platform/native` through the `native` import condition; only
   login, the API proxy, secure storage, media transport, and OS playback differ.
 - **CLI** (`packages/cli`): authentication, local files, imports, downloads, and local
-  transcoding. Only the CLI touches local paths.
+  transcoding. Only the CLI accesses local filesystem paths.
 
 ## Routing and authentication
 
@@ -43,115 +44,126 @@ serves SSR and local development, not the public API.
 
 Browsers use an HttpOnly passkey session cookie. The native apps, the CLI, and MCP clients are
 fixed first-party public OAuth clients using Authorization Code with PKCE S256 in the system
-browser, returning through a loopback listener or, on Android, the app's custom scheme. Other MCP
-clients name themselves by the HTTPS URL of a Client ID Metadata Document: the server fetches it
-(no redirects, at most 5 KB, never from an IP address or local name), keeps the validated name and
-redirect URIs in D1 for as long as its `Cache-Control` says within five minutes and a day, and
-then gives the client what its own MCP client may get. The consent page shows the URL's host
-beside the claimed name, and says so when the client runs on the computer (loopback redirects only).
-The apps and the CLI name the device they run on in `device_name`, which the consent page suggests
-as the name of the grant. A request whose client or redirect URI cannot be trusted is not sent back:
-the person stays on `/oauth/error`, which takes only fixed codes, host names and the correlation ID
-from its address. The CLI and the Windows app end the browser's part on `/oauth/done` once they have
-their tokens. There is no dynamic client registration. Codes and tokens are stored as hashes, refresh
-tokens rotate on every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS
-credential store owns them, and access tokens stay in native memory.
+browser, returning through a loopback listener or, on Android, the app's custom scheme.
+Third-party MCP clients identify themselves using the HTTPS URL of a Client ID Metadata Document.
+The server fetches the document (following no redirects, capping size at 5 KB, and rejecting IP
+addresses and local hostnames), caches the validated client name and redirect URIs in D1
+according to `Cache-Control` (clamped between 5 minutes and 24 hours), and grants the client the
+same scope eligibility as Streamist's own MCP client. The consent page displays the document
+URL's host alongside the claimed client name and indicates when the client runs locally (loopback
+redirects only). The apps and CLI pass their device name in `device_name`, which the consent page
+pre-fills as the grant name. Requests with an untrusted client or redirect URI are never
+redirected back; the user remains on `/oauth/error`, which accepts only fixed error codes,
+hostnames, and the correlation ID in its query parameters. The CLI and Windows app conclude the
+browser flow at `/oauth/done` after obtaining tokens. Dynamic client registration is not
+supported. Authorization codes and tokens are stored as hashes, refresh tokens rotate on every
+use, and token reuse revokes the grant. Refresh tokens never enter a WebView: they are stored in
+the OS credential store, and access tokens remain in native memory.
 
-Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
-`SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the
-instance owner holds it (`members:read`, `members:write`), whether a token may carry it (all but
-`passkeys:write`, `grants:write`, `library:purge` and `history:purge`), and which scopes it brings
-along. A browser session holds every scope its account holds; a token holds what the account holder
-granted within that. The apps require every scope a token may carry. The CLI and agents may hold
-them too: the consent page lists each scope the client asked for, less those the account does not
-hold, and the account holder picks which to grant; reads and playback start checked for agents, and
-library edits and uploads also for the CLI, while the playback history, the profile, sign-ins and
-members start unchecked. In a browser, Settings changes that choice later: the live tokens of the
-grant change with it, so it applies at once. An app whose grant lacks a scope that it has come to
-require gets it when it renews its tokens. A test fails when an authenticated route declares nothing.
+Every authenticated route declares its required scope, or accepts any authenticated principal.
+`SCOPE_POLICIES` in `packages/core/src/scopes.ts` defines all scopes and specifies, for each,
+whether it is restricted to the instance owner (`members:read`, `members:write`), whether an
+OAuth token may hold it (all except `passkeys:write`, `grants:write`, `library:purge`, and
+`history:purge`), and any implied scopes. A browser session has all scopes available to its
+account; an OAuth token has only the subset granted by the user. The native apps require every
+token-eligible scope. The CLI and agents may also request them: the consent page lists each
+requested scope (excluding any the account lacks), and the user selects which to grant. For
+agents, read and playback scopes are checked by default; for the CLI, library edit and upload
+scopes are also checked by default; playback history, profile, sign-in, and member scopes start
+unchecked. Users can modify a grant's scopes later in browser Settings, which updates its active
+tokens immediately. If a native app's grant is missing a newly required scope, it receives that
+scope on its next token refresh. A test verifies that every authenticated route declares an
+authorization policy.
 
-Rate limits protect the instance from a runaway client or a leaked credential. Requests without
-an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted
-per address (an IPv6 address by its /48, since one subscriber can hold a whole /48); signed-in
-requests per credential, so each browser session, app, CLI and MCP grant counts apart, with media
-counted separately because players read it in many Range requests. MCP tool calls count once at
-`/mcp`, not again for the API requests they make. Each account also has a daily ceiling counted in
-its library, and the playback hub closes a connection that floods it. A refusal is `429` with
-`Retry-After` and the code `rate_limited`; the clients wait and retry. A request body has a ceiling
-too, 64 KiB without an account and 16 MiB with one, and a larger one is refused with `413`. The
-limits live in `apps/api/src/ops/rate-limits.config.ts`.
+Rate limits protect the instance from runaway clients and leaked credentials. Unauthenticated
+requests (sign-in, registration, OAuth, playback connections, and unauthenticated MCP requests)
+are rate-limited per IP address (grouped by `/48` prefix for IPv6, since a single subscriber may
+control an entire `/48`). Authenticated requests are rate-limited per credential, so each browser
+session, native app, CLI, and MCP grant has an independent bucket; media requests have a separate
+bucket because players issue many HTTP Range requests. MCP tool calls are counted once at `/mcp`,
+not again for their internal API calls. Each account also has a daily limit tracked in its
+Library Durable Object, and the Playback Durable Object closes connections that flood it.
+Exceeded limits return HTTP `429` with `Retry-After` and error code `rate_limited`; clients back
+off and retry. Request bodies are capped at 64 KiB unauthenticated and 16 MiB authenticated;
+larger payloads return HTTP `413`. Limits are defined in `apps/api/src/ops/rate-limits.config.ts`.
 
-Count ceilings (`LIMITS` in `@streamist/core/limits`) bound what one account can store where it would
-hurt the instance: files per import, images per owner, playlist length, tags, profiles,
-remembered devices, sessions and grants, and open invitations. They are the same for every
-account. Requests past one fail with the code `limit_exceeded`, and library commands are
-rejected with it; sessions, grants and devices instead forget the oldest.
+Count limits (`LIMITS` in `@streamist/core/limits`) bound per-account storage where unbounded
+growth would degrade the instance: files per import, images per owner, playlist length, tags,
+profiles, remembered devices, sessions and grants, and open invitations. Limits are identical for
+all accounts. Requests exceeding a limit fail with error code `limit_exceeded` and library
+commands are rejected; for sessions, grants, and devices, the oldest entries are evicted instead.
 
 Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.
 
-A page renders on the server from `/api/bootstrap?view=…`, which names what the page shows. A small
-library is answered whole; of a large one, the library Durable Object selects only those entities
-from its database (`library-part` in `packages/core`), so neither the Workers' 128 MB nor the
-page grows with the library. The app layout seeds `AppState` with the answer, on the server and in
-the browser alike, and pages and dialogs read only that state, so both render the same. The state
-knows whether it holds all of the library, a part or nothing yet, and shows a list as empty only
-when it holds what the list would show. The answer also has what the player shows, for which every
-page render asks the playback hub once; client navigation does not. The browser opens the whole
-library from its own copy in Dexie and asks for the changes since. It reads everything again when
-another release saved that copy or the profile's rules changed, since neither makes a new revision.
+Pages render on the server using `/api/bootstrap?view=…`, which specifies the data required by
+the requested view. Small libraries are returned in full; for large libraries, the Library
+Durable Object selects only the entities needed for that view (`library-part` in
+`packages/core`), keeping memory usage within the Workers 128 MB limit and preventing page
+payloads from growing with library size. The app layout initializes `AppState` with the bootstrap
+response on both the server and the browser, and pages and dialogs read exclusively from
+`AppState` so SSR and client rendering match. `AppState` tracks whether it holds the full
+library, a partial slice, or nothing yet, and renders an empty state only when the relevant slice
+is loaded. The bootstrap response also includes the current player view, fetched once from the
+Playback Durable Object during SSR (not during client-side navigation). In the browser, the app
+loads the full library from its local Dexie cache and fetches incremental changes since the
+cached revision. It performs a full reload if the cache was written by a different release or if
+the active profile's visibility rules changed, since neither increments the library revision.
 
-Data that belongs to one page, such as the trash, sign-ins or members, stays out of `AppState`: a
-remote query of the page (`*.remote.ts`) reads it with the page's credentials, and the page takes
-over from what it read. `apps/web/tests/built` renders every page with the built server and fails
-if one arrives without its content.
+Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
+Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and
+the page hydrates from that response. `apps/web/tests/built` renders every page against the built
+server and fails if any page renders without its expected content.
 
-Settings of the device, such as its theme, quality, name and volume, live in localStorage and are
-read and changed only through `DeviceSettingsState`. It repeats those that differ from the default
-in a cookie, so that the server renders pages with them. The cookie is only a copy: a page reads
-localStorage as soon as it runs. The theme itself is applied before the first paint by a small
-script in the page's head, which needs no cookie.
+Per-device settings (such as theme, audio quality, device name, and volume) are stored in
+`localStorage` and accessed exclusively through `DeviceSettingsState`. Non-default values are
+mirrored to a cookie so the server can apply them during SSR. The cookie is only a mirror; pages
+read `localStorage` immediately on load. Theme selection is applied before first paint by a small
+inline script in `<head>` without needing a cookie.
 
-Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
-gives the library in Dexie to the query the app starts from, and then opens the page that was asked
-for; library pages themselves are never cached, so none can show an older library. Edits wait in
-the command queue and are applied over the Dexie copy for display only. The shell is stored per
-release, and the one before it stays until the new one is complete. Saved media is served only to
-pages whose profile may read it, by an allow-list the page sends and the worker stores.
+When offline, the web service worker responds to all navigations with a single cached page,
+`/offline`. That page loads the library from Dexie into the initial app query and navigates to
+the requested route; library pages themselves are never cached, preventing stale snapshots.
+Offline edits are queued in the command queue and applied optimistically over the Dexie copy for
+display. The app shell is cached per release, and the previous release's cache is retained until
+the new cache is complete. Cached media is served only to pages whose active profile is
+authorized to read it, enforced via an allow-list that the page sends to the service worker.
 
-Saving offline goes through one boundary, `OfflineStore`, which each platform implements
-(`#platform/offline-store`). The store owns the files, the record of them, the order of downloads
-and the space they take; pages only ask and show what it reports. In the browser the record is in
-Dexie and the files are in Cache Storage, both per profile. A track is recorded as waiting before
-its files are fetched, so that an interrupted download goes on later.
+Offline media downloads go through a single interface, `OfflineStore`, implemented per platform
+(`#platform/offline-store`). The store manages files, metadata records, download ordering, and
+disk usage; pages only issue requests and display its reported state. In the browser, metadata is
+stored in Dexie and media files in Cache Storage, both partitioned per profile. Tracks are
+recorded as pending before their files are fetched so interrupted downloads resume automatically.
 
-In the native apps the Tauri host owns all of it (`src/offline`): the record is in SQLite
-(`offline.db`), the files are beside it in the app's data directory, one folder per account shared
-by its profiles, and the host downloads whatever page the window shows. It also keeps each
-profile's library, taken from the bootstrap and sync answers it forwards, and reads it whole itself
-when it misses some changes. When the server cannot
-be reached, the host answers the bootstrap from that copy, so pages render as usual, and marks
-every answer of its own with `x-streamist-offline`; the API transport turns a marked answer into
-the `TypeError` that a failed `fetch` gives in the browser, so both share the offline logic above.
-Signing out removes the account's record, library and files.
+In the native apps, the Tauri host manages all offline storage (`src/offline`): metadata is
+stored in SQLite (`offline.db`), and media files are stored alongside it in the app data
+directory under one per-account folder shared across profiles. Downloads continue regardless of
+which page is open. The host also caches each profile's library from the bootstrap and sync
+responses it proxies, performing a full fetch if it misses incremental changes. When the server
+is unreachable, the host serves `/api/bootstrap` from its local cache so pages render normally,
+tagging synthetic responses with `x-streamist-offline`. The API transport converts tagged
+responses into the same `TypeError` that a failed browser `fetch` throws, so both platforms share
+the same offline handling. Signing out deletes the account's offline records, cached library, and
+media files.
 
-Exported files leave through links that carry their own authorization, so a download manager
-can open them: single files as signed R2 URLs, and collections as `/api/media/archives/{token}`.
-That link lasts 15 minutes and only a hash of its token is stored. Opening it reads the library
-again for the profile that made it, and the API Worker streams an uncompressed ZIP straight from
-R2. Every stored file's size and CRC-32 are recorded, so each header precedes its data and the
-archive's length is known before the first byte; Zip64 records appear only where a classic
-field overflows. The library Durable Object only lays out the archive, so a long download never
-holds it.
+Exported files use self-authorized URLs so external download managers can fetch them: single
+files use presigned R2 URLs, and collections use `/api/media/archives/{token}`. Archive links
+expire after 15 minutes and only a hash of the token is stored. Opening an archive link re-reads
+the library under the creating profile's visibility rules, and the API Worker streams an
+uncompressed ZIP directly from R2. Because every stored file's byte size and CRC-32 are already
+recorded, each ZIP entry header precedes its data and the total archive length is known before
+streaming starts; Zip64 headers are added only when standard ZIP fields overflow. The Library
+Durable Object only builds the archive manifest, so long downloads never block it.
 
-Accounts are created only through single-use registration links (`/register#code=…`); there is
-no public sign-up. While the instance has no account, the deployment issues a setup link with
-the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. On the Instance page
-the owner sees the members and issues, lists and revokes invitation links for further accounts,
-optionally fixing their usernames; a new link for a username replaces the earlier one. The code
-travels in the URL fragment, so it never reaches server logs or a Referer header, and the bootstrap
-token itself never reaches a browser.
+Accounts are created exclusively via single-use registration links (`/register#code=…`); there is
+no public sign-up. When an instance has no accounts yet, the operator generates a setup link
+using the `BOOTSTRAP_TOKEN` secret, and the resulting account becomes the instance owner. On the
+Instance page, the owner can view members and create, list, or revoke invitation links for
+additional accounts, optionally locking a link to a specific username (creating a new link for
+the same username replaces the previous one). Registration codes are passed in the URL fragment
+so they never appear in server logs or `Referer` headers, and `BOOTSTRAP_TOKEN` is never exposed
+to a browser.
 
 ## Profiles
 
@@ -164,29 +176,30 @@ profiles share the same cache keys. Profiles are not a security boundary.
 
 ## Playback across devices
 
-Playback works like a remote control, not a shared room: every signed-in client connects to the
-playback hub of its account and active profile without joining anything, and the hub lists the
-connected devices. Each profile plays on its own, so a page never shows or steers what another
-profile plays, which may include tracks it hides. The owner's hub keeps the library's name, as
-every hub did before they were per profile; a managed profile's hub is named after the library
-and the profile, and the library tells each hub when it changes. One
-connection plays. Any other one shows what plays and sends commands, which the hub forwards to
-the player; only the player reports state. A client that starts playing while no device plays,
-or in another tab of the playing device, claims the player role with its state. Moving playback
-to another device hands it the queue and the position. Tabs of one browser share a device ID and
-appear as one device in each hub they connect to; a device chosen from elsewhere plays in its tab
-last in the foreground.
-Volume belongs to each device. When the player disconnects, the hub waits 15 seconds for it to
-return before it pauses playback.
+Playback works like a remote control rather than a shared listening room: every signed-in client
+automatically connects to the Playback Durable Object for its account and active profile, and the
+hub tracks connected devices. Each profile plays independently, so a client never displays or
+controls playback from another profile (which might include tracks hidden from the current
+profile). The owner's hub uses the library's ID (matching the pre-profile naming scheme); managed
+profile hubs are keyed by both the library ID and the profile ID, and the Library Durable Object
+notifies affected hubs on library changes. One connection holds the active player role; all other
+connections display its state and send commands through the hub, and only the active player
+reports playback state. A client that starts playback while no device is playing—or from another
+tab on the currently playing device—claims the player role with its state. Transferring playback
+to another device hands off the queue and playback position. Multiple tabs in the same browser
+share a device ID and appear as a single device in each hub; if another device transfers playback
+to that browser, the most recently focused tab takes playback. Volume is per device. If the
+active player disconnects, the hub waits 15 seconds before pausing playback.
 
-In the native apps the client is the app's host, not a page: one player per process, for the
-account and profile opened last. See [Playback](PLAYBACK.md#in-the-native-apps).
+In the native apps, the playback client runs in the app's host process rather than a web page:
+there is one player per process, bound to the most recently opened account and profile. See
+[Playback](PLAYBACK.md#in-the-native-apps).
 
-A client opens its WebSocket with a single-use ticket from `POST /api/playback/tickets`. The
-handshake cannot carry a bearer token, and a browser would attach its cookie to a handshake from
-any site. The ticket names the account and any managed profile, to find the hub that issued it.
-The CLI and MCP read and control playback over plain HTTP, as the owner unless a command or tool
-call names a profile.
+Clients open WebSockets using a single-use ticket from `POST /api/playback/tickets`. WebSocket
+handshakes cannot send a bearer token header, and browsers automatically attach cookies to
+cross-origin handshakes. The ticket encodes the account and any managed profile so the Worker can
+route to the issuing hub. The CLI and MCP read and control playback over HTTP, acting as the
+owner unless a command or tool call specifies a profile.
 
 ## Invariants
 
@@ -194,9 +207,10 @@ call names a profile.
 2. Every accepted mutation receives one strictly increasing library-local revision.
 3. Mutations and transform results are idempotent by stable operation key.
 4. Job state is derived from terminal item and artifact counts.
-5. Object deletion is recorded durably before it happens and retried until reconciled or
-   dead-lettered. What a delete command removes stays in the trash, objects included, for
-   `TRASH_RETENTION_DAYS` before its objects are queued; until then it can be restored.
+5. Object deletion is recorded durably before execution and retried until reconciled or
+   dead-lettered. Deleted items remain in the trash (along with their R2 objects) for
+   `TRASH_RETENTION_DAYS` before their objects are queued for deletion, and can be restored until
+   then.
 6. Upload completion is verified against R2 metadata, never a client callback.
 7. Durable Object state, not Workflow history, is the system of record.
 8. Cross-entity edits and ingest publication commit in one Durable Object SQLite transaction.
@@ -207,9 +221,9 @@ call names a profile.
 
 ## Structural checks
 
-Every page lives in the `(app)` group, which requires authentication, or the `(public)` group.
-Pages use remote functions instead of `load` files, and the routes the native platform refuses
-are exactly the declared Web-only routes. `vp run check:routes` enforces this, and
-`tools/contracts` also enforces the import boundaries between `packages`, `apps/web`, and
-`apps/api`. No package depends on Svelte, SvelteKit or Lingui: where a user has to be told
-something, a package names it and the web app words it.
+Every page belongs to either the `(app)` route group (which requires authentication) or the
+`(public)` group. Pages use remote functions instead of `load` files, and the routes blocked on
+the native platform must match the declared web-only routes. `vp run check:routes` enforces these
+rules, and `tools/contracts` enforces import boundaries between `packages`, `apps/web`, and
+`apps/api`. No package may depend on Svelte, SvelteKit, or Lingui: when a user-facing message is
+needed, packages return structured codes or identifiers and `apps/web` renders the localized text.

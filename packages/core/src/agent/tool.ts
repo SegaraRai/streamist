@@ -45,7 +45,7 @@ export type HandlersOf<Tools extends Record<string, { input: z.ZodRawShape }>> =
 export const pageLimit = z.int().min(1).max(100).optional();
 
 export const baseRevisionInput = RevisionSchema.describe(
-  "The library revision of the latest read. Any change since is a conflict: read again.",
+  "The library revision of the latest read. Any subsequent change causes a conflict; re-read before retrying.",
 );
 
 /**
@@ -60,9 +60,9 @@ export const asProfile = {
     .max(PROFILE_NAME_MAX_LENGTH)
     .optional()
     .describe(
-      "A profile's name or ID, to answer as that profile sees the library and to use its own playback (each profile plays on its own). Omit for the owner's. The answer names the profile it used.",
+      "Profile name or ID to scope library visibility and playback (each profile has its own playback session). Defaults to the owner profile. The response includes the resolved profile.",
     ),
 };
 
 /** Retention notice included in delete tool responses. */
-export const IN_THE_TRASH = `It stays in the trash for ${String(TRASH_RETENTION_DAYS)} days, where restore_trash brings it back.`;
+export const IN_THE_TRASH = `Deleted items remain in the trash for ${String(TRASH_RETENTION_DAYS)} days and can be restored with restore_trash.`;

@@ -45,7 +45,7 @@ export const playbackTools = {
     scopes: ["playback"],
     effect: "read",
     description:
-      "List the profile's connected devices, which one plays, and its queue, track and position. activeConnectionId is null while no device plays or the active one reconnects. pausedAt is when playback stopped, null while it plays, on the same clock as serverTime (milliseconds since the epoch). revision grows with every change, generation only when another connection takes over or the player's is lost.",
+      "Get the profile's connected devices, active device, queue state, current track, and playback position. activeConnectionId is null when idle or reconnecting. pausedAt is the pause timestamp (null while playing) in epoch milliseconds on the same clock as serverTime. revision increments on every state change; generation increments only on device takeover or player disconnect.",
     input: {
       ...asProfile,
     },
@@ -54,7 +54,7 @@ export const playbackTools = {
     scopes: ["playback"],
     effect: "read",
     description:
-      "List a page of the playing queue in playing order, from the current track on unless offset is given: each entry's index, entryId and trackId, and whether the user queued it. Entry commands of control_playback (skipToEntry, removeEntries, moveEntry) take these entryIds. total says how long the queue is; page with offset.",
+      "Return a page of the playback queue in playback order, starting from the current track unless offset is specified. Each entry includes index, entryId, trackId, and whether it was user-queued. Use entryId with control_playback entry commands (skipToEntry, removeEntries, moveEntry). total gives the queue length; paginate with offset.",
     input: {
       offset: z.int().nonnegative().optional(),
       limit: z.int().min(1).max(MAX_QUEUE_PAGE).optional(),
@@ -65,7 +65,7 @@ export const playbackTools = {
     scopes: ["playback"],
     effect: "additive",
     description:
-      "Control the device that plays: play, pause, seek, skip, play tracks, change the queue, repeat or shuffle. setVolume goes to the device it names. When no device plays, play starts on deviceId, or else on the device that played last.",
+      "Send a playback command to the active device (play, pause, seek, skip, play tracks, modify queue, repeat, or shuffle). setVolume targets its specified device. If no device is active, play starts on deviceId or falls back to the last active device.",
     input: {
       command: PlaybackCommandSchema,
       deviceId: DeviceIdSchema.optional().describe(
@@ -83,7 +83,9 @@ export const playbackTools = {
       play: z
         .boolean()
         .optional()
-        .describe("true plays there, false pauses there; omit to keep playing or paused."),
+        .describe(
+          "true to start playing on the target device, false to pause; omit to preserve the current play/pause state.",
+        ),
       ...asProfile,
     },
   }),

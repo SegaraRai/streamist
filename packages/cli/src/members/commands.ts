@@ -27,8 +27,8 @@ export function registerMembers(program: Command) {
 
   program
     .command("invite")
-    .description("Make a link that registers one new member (instance owner only)")
-    .argument("[username]", "The username it registers; without one the invitee chooses")
+    .description("Create a single-use invitation link for a new member (instance owner only)")
+    .argument("[username]", "Fixed username for the invitee; omit to let them choose")
     .action(async (username, _options, cmd) => {
       const ctx = contextOf(cmd);
       const created = await (await ctx.client()).invite(username ?? null);
@@ -46,7 +46,7 @@ export function registerMembers(program: Command) {
   program
     .command("backups")
     .description(
-      "See how the daily backup went; exits with 1 when it did not back up everything (instance owner only)",
+      "Show daily backup status; exits with code 1 if the latest backup was incomplete or failed (instance owner only)",
     )
     .action(async (_options, cmd) => {
       const ctx = contextOf(cmd);
@@ -84,7 +84,7 @@ export function registerMembers(program: Command) {
 
   const invitations = program
     .command("invitations")
-    .description("See and revoke open invitation links (instance owner only)");
+    .description("List and revoke open invitation links (instance owner only)");
 
   invitations
     .command("list", { isDefault: true })
@@ -107,7 +107,7 @@ export function registerMembers(program: Command) {
 
   invitations
     .command("revoke")
-    .description("Revoke an invitation link at once")
+    .description("Immediately revoke an open invitation link")
     .argument("<invitationId>")
     .option("-y, --yes", "Revoke without asking")
     .action(async (invitationId, options, cmd) => {

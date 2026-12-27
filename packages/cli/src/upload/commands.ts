@@ -16,7 +16,7 @@ export function registerUpload(program: Command) {
     .description("Import a CUE sheet, an audio file or a directory of them")
     .argument("<path>", "CUE sheet, audio file or directory")
     .addOption(
-      new Option("--transcode <where>", "Where to encode")
+      new Option("--transcode <where>", "Transcoding target (local or cloud)")
         .choices(["local", "cloud"] as const)
         .default("cloud" as const),
     )
@@ -26,7 +26,7 @@ export function registerUpload(program: Command) {
     .addOption(
       new Option(
         "--cue-encoding <encoding>",
-        "Text encoding of the CUE sheets, when detection cannot tell",
+        "Text encoding for CUE sheets when auto-detection fails",
       ).choices(CUE_TEXT_ENCODINGS),
     )
     .option("--dry-run", "Print the planned sources without uploading")
@@ -65,7 +65,7 @@ export function registerUpload(program: Command) {
 
 /** Import and conversion jobs, listed under the library commands. */
 export function registerJobs(program: Command) {
-  const job = program.command("job").description("Follow import and conversion jobs");
+  const job = program.command("job").description("Inspect and manage import and transcoding jobs");
   job
     .command("list")
     .alias("ls")
@@ -103,7 +103,7 @@ export function registerJobs(program: Command) {
     });
   job
     .command("retry")
-    .description("Try the files of a failed job again")
+    .description("Retry failed items in a job")
     .argument("<jobId>")
     .option("--item <itemId>", "Retry only this job item")
     .option("--ignore-embedded-cue", "Ignore any embedded CUE sheet and import as one track")
@@ -134,7 +134,7 @@ export function registerJobs(program: Command) {
     });
   job
     .command("cloud")
-    .description("Let the server transcode a job that waits for local transcoding")
+    .description("Switch a pending local-transcoding job to server-side transcoding")
     .argument("<jobId>")
     .action(async (jobId, _options, command) => {
       const ctx = contextOf(command);
@@ -145,7 +145,7 @@ export function registerJobs(program: Command) {
     .command("remove")
     .alias("rm")
     .description(
-      "Remove a finished job, or one that waits for local transcoding; the files it did not import are deleted",
+      "Remove a finished or pending local-transcoding job; unimported staged files are deleted",
     )
     .argument("<jobId>")
     .action(async (jobId, _options, command) => {

@@ -25,7 +25,7 @@ export const attachmentTools = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage a file to keep with an existing album as it is, such as a rip log, notes or a booklet in PDF. Scans that are images go to prepare_image_upload instead, and the files of a new import to prepare_import_upload. PUT it as prepare_import_upload says, then call finish_attachment_upload. Keep the URLs private.",
+      "Stage a non-image file (such as a rip log, notes, or PDF booklet) to attach to an existing album unchanged. Use prepare_image_upload for image scans and prepare_import_upload for new album imports. Upload via PUT using the returned presigned URL(s) as described in prepare_import_upload, then call finish_attachment_upload. Keep the URLs private.",
     input: {
       albumId: AlbumIdSchema,
       filename: z
@@ -33,7 +33,7 @@ export const attachmentTools = {
         .trim()
         .min(1)
         .max(FILENAME_MAX_LENGTH)
-        .describe("The file's name with its extension, which it is shown and downloaded under."),
+        .describe("Filename with extension, used for display and downloads."),
       byteSize: z.int().positive().max(LIMITS.attachmentBytes),
       sha256: sha256Input,
     },
@@ -43,7 +43,7 @@ export const attachmentTools = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "After PUT, verify the file and attach it to its album. It is there at once: nothing is converted, so there is no job or commit.",
+      "Verify the uploaded file after PUT and attach it to its album immediately. No transcoding job or commit step is needed.",
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
@@ -54,7 +54,8 @@ export const attachmentTools = {
   update_attachment: tool({
     scopes: ["library:read", "library:write"],
     effect: "destructive",
-    description: "Rename an attachment of an album. Keep the extension: downloads use the name.",
+    description:
+      "Rename an album attachment. Preserve the file extension, as downloads use this filename.",
     input: {
       attachmentId: AttachmentIdSchema,
       baseRevision: baseRevisionInput,

@@ -10,7 +10,7 @@ export function registerTags(program: Command) {
   tag
     .command("list")
     .alias("ls")
-    .description("List tags with how many albums and tracks carry each directly")
+    .description("List tags with direct album and track counts")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const { entities, revision } = await (await ctx.client()).snapshot();
@@ -62,7 +62,7 @@ export function registerTags(program: Command) {
     });
   tag
     .command("rename")
-    .description("Rename a tag; albums, tracks and profile rules keep it")
+    .description("Rename a tag while preserving album, track, and profile rule associations")
     .argument("<tagId>")
     .argument("<name>")
     .addOption(revisionOption())

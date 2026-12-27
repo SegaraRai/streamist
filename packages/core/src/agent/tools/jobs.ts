@@ -31,14 +31,14 @@ export const jobTools = {
     scopes: ["library:write"],
     effect: "additive",
     description:
-      "Try the files of a failed or partly failed job again, or resolve an embedded CUE sheet of one of its files. A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
+      "Retry failed items in a failed or partially failed job, or resolve a pending embedded CUE sheet on a job item. Local-transcoding jobs remain assigned to their local client; use transcode_job_in_cloud to switch them to server-side transcoding.",
     input: {
       jobId: JobIdSchema,
       itemId: JobItemIdSchema.optional().describe(
-        "The file of the job whose embedded CUE sheet embeddedCue resolves.",
+        "Job item ID whose embedded CUE sheet is being resolved by embeddedCue.",
       ),
       embeddedCue: EmbeddedCueResolutionSchema.optional().describe(
-        "Read the embedded CUE sheet in a text encoding, or ignore it and import the file as one track.",
+        "Specify a text encoding to decode the embedded CUE sheet, or ignore it to import the file as a single track.",
       ),
     },
   }),
@@ -46,7 +46,7 @@ export const jobTools = {
     scopes: ["library:write"],
     effect: "additive",
     description:
-      "Let the server transcode what remains of a job that waits for local transcoding (executor local), for example when the computer that imported it is gone.",
+      'Switch a pending local-transcoding job (`executor: "local"`) to server-side transcoding for its remaining items, e.g., when the original importing machine is unavailable.',
     input: {
       jobId: JobIdSchema,
     },
@@ -55,7 +55,7 @@ export const jobTools = {
     scopes: ["library:write"],
     effect: "destructive",
     description:
-      "Remove a job from the import history that is finished, or that waits for local transcoding (executor local). What it imported stays; the files it did not import are deleted.",
+      'Remove a finished job or a pending local-transcoding job (`executor: "local"`) from import history. Already-imported items are kept; unimported staged files are deleted.',
     input: {
       jobId: JobIdSchema,
     },
