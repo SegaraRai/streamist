@@ -157,6 +157,9 @@ async function instance() {
       },
     ]),
   );
+  // Whatever first reads the profiles makes the owner's, as the notice shortly after an import does.
+  // Made here, it cannot appear between a backup and what the backup is compared with.
+  original.library.profiles(caller);
   const prefix = `backups/production/users/${userId}/library/`;
   const key = `${prefix}one.json.gz`;
   const backup = async () => new Uint8Array(await (await original.library.backup()).arrayBuffer());
