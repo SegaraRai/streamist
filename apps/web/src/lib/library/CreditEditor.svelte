@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { CREDIT_ROLES, defaultLeadingJoin, isPerformingCredit } from "@streamist/core/library";
+  import type { MessageDescriptor } from "@lingui/core";
+  import {
+    CREDIT_ROLES,
+    defaultLeadingJoin,
+    formatArtistCredits,
+    isArtistLineCredit,
+  } from "@streamist/core/library";
   import {
     LEADING_JOIN_MAX_LENGTH,
     ROLE_LABEL_MAX_LENGTH,
@@ -7,10 +13,11 @@
   } from "@streamist/core/text";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { tick } from "svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
-  import type { CreditDraft } from "#lib/library/credits.ts";
+  import { moveCredit, neighbouringCredit, type CreditDraft } from "#lib/library/credits.ts";
   import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
@@ -38,23 +45,55 @@
       })),
   );
 
-  /*
-   * Maps each credit to the preceding credit it joins after: performing credits follow the
-   * previous performer ("A & B feat. C"), while non-performing credits follow the previous
-   * credit with the same role ("Composer: A & B").
-   */
-  const previousCredits = $derived(
-    new Map(
-      credits.flatMap((credit, index) => {
-        const previous = credits
-          .slice(0, index)
-          .findLast((other) =>
-            isPerformingCredit(credit) ? isPerformingCredit(other) : other.role === credit.role,
-          );
-        return previous ? [[credit.key, previous] as const] : [];
-      }),
+  const artistNames = $derived(
+    new Map<string, string>(app.library.artists().map((artist) => [artist.id, artist.title])),
+  );
+
+  const artistLine = $derived(
+    formatArtistCredits(
+      credits
+        .filter(({ artistId }) => artistId)
+        .map(({ artistId, role, creditedAs, leadingJoin }) => ({
+          artistName: artistNames.get(artistId) ?? "",
+          role,
+          creditedAs: creditedAs?.trim() || null,
+          leadingJoin: leadingJoin || null,
+        })),
     ),
   );
+
+  let announcement = $state<MessageDescriptor | null>(null);
+
+  /** Moves a credit and keeps the focus, which the browser drops when the row moves. */
+  async function move(credit: CreditDraft, direction: -1 | 1) {
+    if (!neighbouringCredit(credits, credit, direction)) {
+      return;
+    }
+    const focused = document.activeElement;
+    credits = moveCredit(credits, credit.key, direction);
+    const name = credit.creditedAs?.trim() || artistNames.get(credit.artistId);
+    announcement = name ? msg`Moved ${name}` : null;
+    await tick();
+    const target =
+      focused instanceof HTMLButtonElement && focused.disabled
+        ? focused.parentElement?.querySelector<HTMLButtonElement>("button:enabled")
+        : focused;
+    if (target instanceof HTMLElement) {
+      target.focus();
+    }
+  }
+
+  /** Alt with an arrow moves the credit, except where it opens a list of options. */
+  function moveByKey(event: KeyboardEvent, credit: CreditDraft) {
+    const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    const opensList =
+      event.target instanceof Element && event.target.closest("select, [role=combobox]");
+    if (!direction || !event.altKey || opensList) {
+      return;
+    }
+    event.preventDefault();
+    void move(credit, direction);
+  }
 
   /** Creates a new artist with `name` and assigns it to `credit`. */
   async function createArtist(credit: CreditDraft, name: string) {
@@ -88,19 +127,32 @@
   <legend {...style("px-1.5 text-ink font-bold")}>
     {$t`Credits`}
   </legend>
+  <p {...style("sr-only")} aria-live="polite">{announcement ? $t(announcement) : ""}</p>
+  {#if artistLine}
+    <p {...style("text-sm text-muted wrap-break-word")}>
+      {$t`Shown as`}:
+      <span {...style("text-ink whitespace-pre-wrap")}>{artistLine}</span>
+    </p>
+  {/if}
   {#each credits as credit (credit.key)}
-    {const artistTitle = $derived(
-      app.library.artists().find((artist) => artist.id === credit.artistId)?.title,
-    )}
+    {const artistTitle = $derived(artistNames.get(credit.artistId))}
     {const isRequiredCredit = $derived(
       credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1,
     )}
-    {const previousCredit = $derived(previousCredits.get(credit.key))}
+    <!-- The credit this one joins: "A & B feat. C" in the artist line, "Composer: A & B" in a role. -->
+    {const previousCredit = $derived(neighbouringCredit(credits, credit, -1))}
+    {const nextCredit = $derived(neighbouringCredit(credits, credit, 1))}
     {const showSeparator = $derived(Boolean(previousCredit))}
-    <div {...style("grid p-3 gap-2.5 bg-raised/50 rounded-ui-sm border border-line/70")}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      {...style("grid p-3 gap-2.5 bg-raised/50 rounded-ui-sm border border-line/70")}
+      onkeydown={(event) => {
+        moveByKey(event, credit);
+      }}
+    >
       <div
         {...style(
-          "grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-end gap-3 max-editor-split:grid-cols-[minmax(0,1fr)_2.5rem]",
+          "grid grid-cols-[6rem_minmax(0,1fr)_auto] items-end gap-3 max-editor-split:grid-cols-[minmax(0,1fr)_auto]",
         )}
       >
         {#if showSeparator}
@@ -111,7 +163,7 @@
             <input
               {...style("form-control")}
               maxlength={LEADING_JOIN_MAX_LENGTH}
-              placeholder={previousCredit && isPerformingCredit(credit)
+              placeholder={previousCredit && isArtistLineCredit(credit)
                 ? defaultLeadingJoin(credit, previousCredit)
                 : ", "}
               bind:value={credit.leadingJoin}
@@ -137,20 +189,47 @@
             }}
           />
         </label>
-        <button
-          {...style("mb-px button-icon-danger")}
-          type="button"
-          disabled={isRequiredCredit}
-          title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
-          aria-label={artistTitle
-            ? $t`Remove ${artistTitle} from credits`
-            : $t`Remove contributor from credits`}
-          onclick={() => {
-            removeCredit(credit.key);
-          }}
-        >
-          <span {...style("icon-lucide--trash-2")} aria-hidden="true"></span>
-        </button>
+        <div {...style("flex mb-px")}>
+          {#if previousCredit || nextCredit}
+            {#each [-1, 1] as const as direction}
+              <button
+                {...style("button-icon")}
+                type="button"
+                disabled={!(direction === -1 ? previousCredit : nextCredit)}
+                aria-keyshortcuts={direction === -1 ? "Alt+ArrowUp" : "Alt+ArrowDown"}
+                aria-label={direction === -1
+                  ? artistTitle
+                    ? $t`Move ${artistTitle} up`
+                    : $t`Move contributor up`
+                  : artistTitle
+                    ? $t`Move ${artistTitle} down`
+                    : $t`Move contributor down`}
+                onclick={() => {
+                  void move(credit, direction);
+                }}
+              >
+                <span
+                  {...style(direction === -1 ? "icon-lucide--arrow-up" : "icon-lucide--arrow-down")}
+                  aria-hidden="true"
+                ></span>
+              </button>
+            {/each}
+          {/if}
+          <button
+            {...style("button-icon-danger")}
+            type="button"
+            disabled={isRequiredCredit}
+            title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
+            aria-label={artistTitle
+              ? $t`Remove ${artistTitle} from credits`
+              : $t`Remove contributor from credits`}
+            onclick={() => {
+              removeCredit(credit.key);
+            }}
+          >
+            <span {...style("icon-lucide--trash-2")} aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
       <div
         {...style(
