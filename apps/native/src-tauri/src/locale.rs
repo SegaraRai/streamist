@@ -94,12 +94,7 @@ pub fn words() -> &'static Words {
 }
 
 fn of_device() -> usize {
-    use windows::System::UserProfile::GlobalizationPreferences;
-
-    let preferred: Vec<String> = GlobalizationPreferences::Languages()
-        .map(|tags| tags.into_iter().map(|tag| tag.to_string()).collect())
-        .unwrap_or_default();
-    first_supported(&preferred)
+    first_supported(&crate::device_languages::get())
 }
 
 /// The first language that Streamist speaks, of those the user chose, most preferred first.

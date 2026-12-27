@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use reqwest::StatusCode;
+use reqwest::{StatusCode, header::HeaderMap};
 use url::Url;
 
 use super::{AuthError, manager::AuthManager, network_error};
@@ -123,12 +123,15 @@ impl AuthManager {
             .header("sec-streamist-native", "1")
             // Responses reach the page whole, so they are never compressed in transit here.
             .header("accept-encoding", "identity");
-        for (name, value) in headers {
-            if !FORWARDED_REQUEST_HEADERS.contains(&name.as_str()) {
-                continue;
-            }
-            outbound = outbound.header(name, value);
-        }
+        let mut forwarded: HeaderMap = headers
+            .iter()
+            .filter(|(name, _)| FORWARDED_REQUEST_HEADERS.contains(&name.as_str()))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
+        // The host's own requests are for the user too: it keeps the library, with the language of
+        // the account, for a start without a connection.
+        crate::device_languages::ask_for(&mut forwarded);
+        outbound = outbound.headers(forwarded);
         // The page's URL names the profile; a header from the page never overrides it.
         if let Some(profile_id) = profile {
             outbound = outbound.header("x-streamist-profile", profile_id);

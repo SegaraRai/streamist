@@ -460,10 +460,8 @@ pub fn handle<R: Runtime>(
     };
     #[cfg(target_os = "android")]
     let navigates = accepts_html(&request);
-    #[cfg(target_os = "android")]
-    let request = with_languages(request);
-    #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let mut request = with_device_name(request, crate::device_name::get());
+    crate::device_languages::ask_for(request.headers_mut());
     #[cfg(target_os = "windows")]
     request
         .headers_mut()
@@ -493,20 +491,6 @@ fn with_device_name(
         Some(name) => headers.insert(DEVICE_NAME_HEADER, name),
         None => headers.remove(DEVICE_NAME_HEADER),
     };
-    request
-}
-
-/// Android's WebView leaves out the languages of the device from a request that the app answers.
-#[cfg(target_os = "android")]
-fn with_languages(mut request: http::Request<Vec<u8>>) -> http::Request<Vec<u8>> {
-    if !request.headers().contains_key(header::ACCEPT_LANGUAGE)
-        && let Some(languages) = crate::android_context::languages()
-        && let Ok(languages) = HeaderValue::from_str(&languages)
-    {
-        request
-            .headers_mut()
-            .insert(header::ACCEPT_LANGUAGE, languages);
-    }
     request
 }
 

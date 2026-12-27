@@ -7,6 +7,7 @@ mod backend;
 mod closing;
 #[cfg(target_os = "windows")]
 mod conversion;
+mod device_languages;
 mod device_name;
 mod history;
 #[cfg(target_os = "windows")]
