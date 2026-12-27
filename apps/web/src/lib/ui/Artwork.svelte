@@ -58,6 +58,15 @@
       ? (placeholderBackdrop(artwork.placeholder) ?? paletteBackdrop(artwork.palette))
       : "none",
   );
+  // The placeholder is the whole image squeezed into a square: stretched back to the image's shape,
+  // it is cropped as the image is.
+  const backdropSize = $derived.by(() => {
+    if (!artwork?.placeholder) {
+      return "cover";
+    }
+    const ratio = artwork.width / artwork.height;
+    return `${String(Math.max(1, ratio) * 100)}% ${String(Math.max(1, 1 / ratio) * 100)}%`;
+  });
 
   /** Also notices an image that finished loading before the page took over from the server. */
   function whenLoaded(artworkId: string) {
@@ -123,10 +132,13 @@
   {...style(
     artworkBox,
     artworkBox.asContainer("inline-size"),
-    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) bg-cover bg-center bg-no-repeat select-none artwork-shape",
+    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) bg-size-(bg-size:--artwork-backdrop-size) bg-center bg-no-repeat select-none artwork-shape",
     "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(18rem,40vw)] data-[size=panel]:w-24 data-[size=player]:w-[calc(var(--player-bar-height)-.8125rem)] data-[size=row]:w-11 data-[size=showcase]:w-[min(60rem,44vw,64svh)] data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-split:data-[size=hero]:w-[min(16rem,64vw)] max-split:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
-    { "--artwork-backdrop": backdrop },
+    {
+      "--artwork-backdrop": backdrop,
+      "--artwork-backdrop-size": backdropSize,
+    },
   )}
   data-kind={kind}
   data-size={size}

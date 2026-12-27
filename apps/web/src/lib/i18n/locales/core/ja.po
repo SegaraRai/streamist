@@ -13,7 +13,7 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/lib/ui/Artwork.svelte:133
+#: src/lib/ui/Artwork.svelte:145
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
