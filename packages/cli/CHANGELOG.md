@@ -1,5 +1,25 @@
 # @streamist/cli
 
+## 0.9.0
+
+### Minor Changes
+
+- The CLI and agents can add, rename, move and delete the attachments of an album: `streamist attachment`, and the MCP tools `prepare_attachment_upload`, `finish_attachment_upload`, `update_attachment`, `move_attachment` and `delete_attachment`. `streamist upload` of a directory with a single import now sends the rip logs, notes and PDF booklets beside the music too.
+
+- Albums keep files such as rip logs, notes and booklets in PDF as attachments. The ones that come with an import are attached to its album, and may be up to 200 MB instead of 1 MB; a library repair attaches those of earlier imports. Attachments are part of an album's export of originals, and deleting one keeps it in the trash for 30 days. `streamist download` and `streamist link` take attachment IDs and `--attachments`, and agents find attachments with `get_collection` and `query_library` and download them with `get_media_links`.
+
+- Searching finds words in any order, such as an artist and then a title.
+
+- The LRC files of an import are kept as attachments of its album, beside its logs and booklets, and can be downloaded again; until now they were stored where nothing showed them. A library repair attaches those of earlier imports. An album takes up to 500 attachments instead of 100, and an import may bring more. A CUE sheet is deleted with the last audio file it cuts, even when artwork from the same import stays.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.9.0
+  - @streamist/cli-linux-arm64@0.9.0
+  - @streamist/cli-linux-x64@0.9.0
+  - @streamist/cli-win32-x64@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes

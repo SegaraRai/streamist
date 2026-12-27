@@ -1,5 +1,82 @@
 # @streamist/web
 
+## 0.9.0
+
+### Minor Changes
+
+- The CLI and agents can add, rename, move and delete the attachments of an album: `streamist attachment`, and the MCP tools `prepare_attachment_upload`, `finish_attachment_upload`, `update_attachment`, `move_attachment` and `delete_attachment`. `streamist upload` of a directory with a single import now sends the rip logs, notes and PDF booklets beside the music too.
+
+- Search results can be narrowed to albums, artists, playlists or tracks.
+
+- Albums keep files such as rip logs, notes and booklets in PDF as attachments. The ones that come with an import are attached to its album, and may be up to 200 MB instead of 1 MB; a library repair attaches those of earlier imports. Attachments are part of an album's export of originals, and deleting one keeps it in the trash for 30 days. `streamist download` and `streamist link` take attachment IDs and `--attachments`, and agents find attachments with `get_collection` and `query_library` and download them with `get_media_links`.
+
+- Images and attachments being added show up in the list right away, each with its own progress, and can be cancelled. They upload two at a time without waiting for the conversion of the ones before, go on while you visit other pages, and one that fails says why and can be tried again without holding up the rest.
+
+- Searching finds words in any order, such as an artist and then a title.
+
+- Files can be dropped anywhere on the pages that manage images and attachments. The switch between grid and list is there only when there are images.
+
+- An album's images and attachments are managed on one page, "Images and attachments" in the album's menu, at `/albums/<id>/files` instead of `/albums/<id>/images`. Files added there go to the images or, such as logs, notes and PDF booklets of up to 200 MB each, to the attachments, which can be downloaded, renamed, moved to another album or deleted. The album's page links to its attachments when it has any. A profile that only views the library can open the page to view and download.
+
+- Music can be dropped anywhere on the import page. The box for it is lower, so that more of the imports are in view, and dropping files while a page takes none says why.
+
+- The LRC files of an import are kept as attachments of its album, beside its logs and booklets, and can be downloaded again; until now they were stored where nothing showed them. A library repair attaches those of earlier imports. An album takes up to 500 attachments instead of 100, and an import may bring more. A CUE sheet is deleted with the last audio file it cuts, even when artwork from the same import stays.
+
+### Patch Changes
+
+- Buttons in lists that delete something for good, disconnect an app or sign a browser out turn to the warning color while hovered. The buttons of the image viewer are white again, and stay readable in the light theme.
+
+- The thumb of the playback position and volume sliders is set off by a gap in the track instead of a dark ring, which stood out over the colors taken from the artwork.
+
+- The copy of a library that agents query is deleted a day after its last query, so that it no longer keeps what was erased or a profile that is gone. Pages save the library on the device with less work.
+
+- The open details of an import stay in step with the list of imports. They could still say that a file was being converted for some time after the import was done.
+
+- Going back in the app no longer returns to the screen where you chose an account, nor to the pages of an account you signed out of.
+
+- The page of images and attachments of an album shows one place to add files while it has neither, and both of its sections once it has something.
+
+- More of what lies over the colors taken from the artwork goes with them: the menu button of an album, artist or playlist, the buttons in the header of every page, and the track of the playback position and volume sliders. The button that closes the full player on a large screen now shows that it is hovered.
+
+- What is entered or chosen in a field has the same color everywhere. Below a label, as for the account in Settings and in the dialogs that edit tracks and albums, it was as pale as the label, and so was the button that chooses a folder to import.
+
+- A device that has been paused for 15 minutes is no longer shown as the one that plays on your other devices. From then on, everything you do on another device, including skipping and changing the queue, happens on that device.
+
+- Merging an album closes the dialog that asked for it. It stayed open over the album merged into, offering to merge that one into itself.
+
+- Now Playing in the sidebar stays when the window gets narrower, instead of turning into the queue.
+
+- The search page has a button that clears the search, takes the keyboard as soon as it is opened from the navigation on a computer, and lists a search as recent once one of its results is opened or played. Going back to it from a result shows the search as it was left.
+
+- On a large screen, the button for devices in Now Playing is the first one and says where the music plays when that is another device. The button for more actions in Now Playing shows a background while hovered, like the others.
+
+- Recent searches sit closer to their heading, the icons of the library repair menu line up with the names beside them, the button that changes an app's permissions is as wide as the list above it, and the buttons for an embedded CUE sheet that could not be read are smaller.
+
+- The image viewer no longer stretches the image before into the shape of the next one while that loads. It shows a blurred preview of the next one instead.
+
+- With a mouse, the menu button of a track shows only on the row under the pointer or in use. On touch screens, the cards of albums, artists and playlists leave its room to their titles: a long press opens the menu, and the page of each has it too.
+
+- Tooltips that only repeated what is visible are gone: on the Streamist logo, the shade beside an open panel, artwork that opens larger, and buttons whose menu is open. On the Profiles page, names show one only where they are cut off, and the reason an album or track is shown or hidden no longer has a second one over it.
+
+- Opening the search with `/` selects the last search, so that typing replaces it.
+
+- Buttons over the colors taken from the artwork let them through while hovered instead of turning into a dark spot. In the Windows app, the button that closes the playback panel has the shape and colors of the window's buttons beside it, and its tooltip says that it closes the sidebar.
+
+- Blurred previews of artwork that is not square now line up with the image that replaces them.
+
+- The edges of the navigation and the playback panel are one sharp line again, and the line that shows while resizing them covers it exactly. The tooltip that opened below the window is gone.
+
+- Recent searches are a list below the search field, walked with the arrow keys.
+
+- Removing an upload while other finished uploads are turned into imports no longer stops the rest of them.
+
+- A long file name no longer pushes the image and the buttons of the image viewer out of the window. In the Windows app, its title bar has only the name and a button to go back, and the details and tools are below the image.
+
+- Updated dependencies:
+  - @streamist/client@0.9.0
+  - @streamist/core@0.9.0
+  - @streamist/player@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes

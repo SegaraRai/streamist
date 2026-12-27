@@ -1,5 +1,13 @@
 # @streamist/player
 
+## 0.9.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/client@0.9.0
+  - @streamist/core@0.9.0
+
 ## 0.8.0
 
 ### Patch Changes
