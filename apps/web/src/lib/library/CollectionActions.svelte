@@ -12,7 +12,7 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -38,6 +38,7 @@
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
+  import { followReplacement } from "./follow-replacement.ts";
   import LanguageField from "./LanguageField.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
@@ -257,10 +258,12 @@
       return;
     }
     submitting = true;
-    const destination = collectionPath({
-      kind: collection.kind,
+    // Merging can take the collection, and this menu with it, off the page.
+    const goneId = collection.id;
+    const replacement = {
+      kind: collection.kind as "album" | "artist",
       id: mergeTarget,
-    });
+    };
     try {
       if (collection.kind === "artist") {
         if (!preview) {
@@ -287,7 +290,7 @@
     } finally {
       submitting = false;
     }
-    await goto(client.href(destination));
+    await followReplacement(app, goneId, replacement);
   }
 
   function openDelete() {
@@ -296,6 +299,11 @@
 
   async function confirmDelete() {
     const kind = collection.kind as "album" | "artist";
+    // The server refuses to delete a credited artist, so its page stays.
+    if (kind === "artist" && app.library.isCredited(collection.id)) {
+      await app.library.deleteCollection(kind, collection.id);
+      return;
+    }
     await deleteAndLeave(app, collection.id, kind === "album" ? "/albums" : "/artists", (id) =>
       app.library.deleteCollection(kind, id),
     );

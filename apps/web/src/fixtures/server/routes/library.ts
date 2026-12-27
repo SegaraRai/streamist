@@ -287,7 +287,8 @@ export const libraryRoutes = new Hono<FixtureEnv>()
           credits: track.credits.map(rewriteCredit),
         },
       }));
-    return ok(c, {
+    // Like the API, this route returns the preview without an envelope.
+    return c.json({
       revision: c.get("state").revision,
       removedArtist: {
         id: source.id,

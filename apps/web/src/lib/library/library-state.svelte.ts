@@ -296,6 +296,13 @@ export class LibraryState {
     return subject ? sortByNameSimilarity(subject, targets) : targets;
   }
 
+  /** Whether an album or track credits the artist, which keeps the artist from being deleted. */
+  isCredited(artistId: string): boolean {
+    return [...this.collections, ...this.tracks].some(({ credits }) =>
+      credits?.some((credit) => credit.artistId === artistId),
+    );
+  }
+
   collectionById(kind: "album" | "artist", id: string) {
     return this.collections.find((collection) => collection.kind === kind && collection.id === id);
   }

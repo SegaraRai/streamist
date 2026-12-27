@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import type { Collection } from "@streamist/client";
   import { artistNameKey } from "@streamist/core/library";
   import type { ArtistSplitPreview } from "@streamist/core/management";
@@ -8,7 +7,6 @@
 
   import { applyArtistSplit, getArtistSplitPreview, uuidV7 } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { collectionPath } from "#lib/library/collection-ref.ts";
   import type { CreditDraft } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
@@ -17,6 +15,7 @@
 
   import { splitRequest, suggestSplit, type SuggestedPart } from "./artist-split.ts";
   import CreditEditor from "./CreditEditor.svelte";
+  import { followReplacement } from "./follow-replacement.ts";
 
   const app = useApp();
   const client = app.client;
@@ -121,14 +120,18 @@
         error = msg`Your library changed. Preview the split again.`;
         return;
       }
-      const { deleted } = preview.sourceArtist;
+      // The sync below can take the artist, and this dialog with it, off the page.
+      const { deleted, id: sourceId } = preview.sourceArtist;
       const [first] = request.parts;
       element?.close();
       await app.sync().catch((cause: unknown) => {
         app.error = errorMessage(cause, msg`Could not refresh the library.`);
       });
       if (deleted && first) {
-        await goto(client.href(collectionPath({ kind: "artist", id: first.artistId })));
+        await followReplacement(app, sourceId, {
+          kind: "artist",
+          id: first.artistId,
+        });
       }
     } catch (cause) {
       reviewed = undefined;

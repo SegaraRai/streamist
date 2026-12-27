@@ -263,7 +263,7 @@ describe("fixture Hono server", () => {
       { headers: cookie("alone") },
     );
     expect(mergeRes.status).toBe(200);
-    ArtistMergePreviewSchema.parse(((await mergeRes.json()) as { data: unknown }).data);
+    ArtistMergePreviewSchema.parse(await mergeRes.json());
 
     const splitRes = await fixtureApp.request("/api/manage/library/artist-split-preview", {
       method: "POST",
