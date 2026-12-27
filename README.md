@@ -104,6 +104,9 @@ server, which suits a large library and files longer than four hours.
 
 Settings list every connected agent. You can change what it may do there at any time, or disconnect it.
 
+Under Library policy in Settings you can write down how you want your library organized. Agents read it
+before they edit. Where it says nothing, they can consult [guides](guides/CREDITS.md).
+
 Then ask for what you would rather not do by hand, such as filling in missing artwork:
 
 ```text
@@ -123,7 +126,7 @@ for:
 ## More
 
 - [Moving a library from another player or service](docs/IMPORT.md)
-- [Crediting artists: a recommended convention](docs/CREDITS.md)
+- [Crediting artists: a recommended convention](guides/CREDITS.md)
 - [What Streamist is and is not](docs/CONCEPT.md)
 - [Developing Streamist](docs/DEVELOPMENT.md), its [architecture](docs/ARCHITECTURE.md) and
   [decisions](docs/DECISIONS.md)

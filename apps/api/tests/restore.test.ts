@@ -161,6 +161,7 @@ async function instance() {
   // Whatever first reads the profiles makes the owner's, as the notice shortly after an import does.
   // Made here, it cannot appear between a backup and what the backup is compared with.
   original.library.profiles(caller);
+  data(original.library.savePolicy({ text: "Keep names as printed.", baseVersion: 0 }));
   const prefix = `backups/production/users/${userId}/library/`;
   const key = `${prefix}one.json.gz`;
   const backup = async () => new Uint8Array(await (await original.library.backup()).arrayBuffer());
@@ -252,6 +253,7 @@ it("restores a backup into a new library identically and supports activating and
   });
   const after = contents(t.restored);
   expect(after).toEqual(before);
+  expect(after.rows.library_policy).toMatchObject([{ text: "Keep names as printed." }]);
   // The order of a playlist is kept as BLOBs.
   expect(JSON.stringify(after.rows)).toBe(JSON.stringify(before.rows));
   expect(t.inUse()).toBe(t.userId);

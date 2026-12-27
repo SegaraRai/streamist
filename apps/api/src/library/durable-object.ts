@@ -1,4 +1,5 @@
 import { EntityRedirectTypeSchema, type EntityRedirectType } from "@streamist/core/api";
+import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
 import type { ContextTrack } from "@streamist/core/library";
 import {
@@ -62,6 +63,7 @@ import {
   type HistoryCursor,
   type PlayPosition,
 } from "./plays.ts";
+import { readPolicy, writePolicy } from "./policy.ts";
 import {
   changeProfile,
   createProfile,
@@ -410,6 +412,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
       }
       throw error;
     }
+  }
+
+  policy() {
+    return readPolicy(this);
+  }
+
+  savePolicy(update: LibraryPolicyUpdateRequest) {
+    return writePolicy(this, update);
   }
 
   previewArtistSplit(

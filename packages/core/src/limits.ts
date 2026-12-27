@@ -56,6 +56,8 @@ export const LIMITS = {
   openInvitations: 20,
   /** Profiles of one library. */
   profiles: 20,
+  /** Characters of the library policy, which agents read whole. */
+  policyText: 20_000,
   /** Tags of one library. */
   tags: 1_000,
   /** Other names of one artist. */

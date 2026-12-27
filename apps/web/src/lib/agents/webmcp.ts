@@ -61,7 +61,12 @@ export function webMcpTools({
   return agentToolsFor(heldScopes({ owner: instanceOwner, browser: true })).filter((name) => {
     const tool: AgentTool = AGENT_TOOLS[name];
     // Preview tools prepare write operations, which managed profiles cannot perform.
-    const changes = tool.scopes.includes("library:write") || name.startsWith("preview_");
+    // The policy that guides them is hidden from managed profiles.
+    const changes =
+      tool.scopes.includes("library:write") ||
+      name.startsWith("preview_") ||
+      name === "get_library_policy" ||
+      name === "read_guide";
     return !tool.remoteOnly && (canManageLibrary || !changes);
   });
 }
@@ -111,7 +116,7 @@ export async function registerWebMcpTools(
           annotations: {
             readOnlyHint: tool.effect === "read",
             // Library text originates from file tags and user input and must be treated as untrusted.
-            untrustedContentHint: tool.effect === "read",
+            untrustedContentHint: tool.effect === "read" && !tool.trusted,
             consequentialHint: tool.confirm === true,
           },
           async execute(raw) {

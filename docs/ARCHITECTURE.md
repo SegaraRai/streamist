@@ -63,12 +63,12 @@ the OS credential store, and access tokens remain in native memory.
 Every authenticated route declares its required scope, or accepts any authenticated principal.
 `SCOPE_POLICIES` in `packages/core/src/scopes.ts` defines all scopes and specifies, for each,
 whether it is restricted to the instance owner (`members:read`, `members:write`), whether an
-OAuth token may hold it (all except `passkeys:write`, `grants:write`, `library:purge`, and
-`history:purge`), and any implied scopes. A browser session has all scopes available to its
-account; an OAuth token has only the subset granted by the user. The native apps require every
-token-eligible scope. The CLI and agents may also request them: the consent page lists each
-requested scope (excluding any the account lacks), and the user selects which to grant. For
-agents, read and playback scopes are checked by default; for the CLI, library edit and upload
+OAuth token may hold it (all except `passkeys:write`, `grants:write`, `policy:write`,
+`library:purge`, and `history:purge`), and any implied scopes. A browser session has all scopes
+available to its account; an OAuth token has only the subset granted by the user. The native apps
+require every token-eligible scope. The CLI and agents may also request them: the consent page
+lists each requested scope (excluding any the account lacks), and the user selects which to grant.
+For agents, read and playback scopes are checked by default; for the CLI, library edit and upload
 scopes are also checked by default; playback history, profile, sign-in, and member scopes start
 unchecked. Users can modify a grant's scopes later in browser Settings, which updates its active
 tokens immediately. If a native app's grant is missing a newly required scope, it receives that

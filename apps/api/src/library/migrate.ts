@@ -169,6 +169,17 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     version: 28,
     sql: JOBS_SCHEMA_MIGRATION,
   },
+  {
+    // How the owner wants the library organized, in one row; none until they first save it.
+    version: 29,
+    sql: `
+      CREATE TABLE library_policy (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        text TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+  },
 ];
 
 /** The schema version of this release. */

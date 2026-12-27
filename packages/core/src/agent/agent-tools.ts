@@ -4,6 +4,7 @@ import { attachmentTools } from "./tools/attachments.ts";
 import { browseTools } from "./tools/browse.ts";
 import { bulkTools } from "./tools/bulk.ts";
 import { catalogTools } from "./tools/catalog.ts";
+import { guidanceTools } from "./tools/guidance.ts";
 import { imageTools } from "./tools/images.ts";
 import { importTools } from "./tools/imports.ts";
 import { jobTools } from "./tools/jobs.ts";
@@ -14,6 +15,10 @@ import { profileTools } from "./tools/profiles.ts";
 
 export type { AgentTool } from "./tool.ts";
 
+/** Server-wide instructions for agents that connect with `library:read`. */
+export const AGENT_INSTRUCTIONS =
+  "Streamist is the user's personal music library. Before editing its metadata, call get_library_policy once: it tells how the user wants the library organized and lists guides to read.";
+
 /**
  * Agent tools shared by the MCP endpoint and WebMCP in the web app so both expose identical names,
  * descriptions, and input schemas. Each surface executes them with the same validation and
@@ -21,6 +26,7 @@ export type { AgentTool } from "./tool.ts";
  */
 export const AGENT_TOOLS = {
   ...browseTools,
+  ...guidanceTools,
   ...playlistTools,
   ...playbackTools,
   ...catalogTools,

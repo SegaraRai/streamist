@@ -18,6 +18,7 @@ import {
   MediaArchiveLinkSchema,
   type MediaLink,
 } from "@streamist/core/api";
+import { GuideListSchema, GuideSchema, LibraryPolicySchema } from "@streamist/core/guidance";
 import {
   ProfileSchema,
   ProfileVisibilityRuleSchema,
@@ -279,6 +280,21 @@ export class StreamistClient {
         method: "PATCH",
         body,
       }),
+    ).data;
+  }
+
+  async policy() {
+    return success(LibraryPolicySchema).parse(await this.api.json("/api/manage/library/policy"))
+      .data;
+  }
+
+  async guides() {
+    return success(GuideListSchema).parse(await this.api.json("/api/manage/guides")).data.guides;
+  }
+
+  async guide(id: string) {
+    return success(GuideSchema).parse(
+      await this.api.json("/api/manage/guides/" + encodeURIComponent(id.toLowerCase())),
     ).data;
   }
 

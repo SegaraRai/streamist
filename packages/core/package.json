@@ -10,6 +10,7 @@
     "./api": "./src/api/index.ts",
     "./crc32": "./src/crc32.ts",
     "./cue": "./src/cue/index.ts",
+    "./guidance": "./src/guidance/index.ts",
     "./ingest": "./src/ingest/index.ts",
     "./library": "./src/library/index.ts",
     "./library-part": "./src/library-part/index.ts",

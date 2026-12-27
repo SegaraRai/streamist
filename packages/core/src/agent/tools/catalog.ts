@@ -10,7 +10,7 @@ import {
 } from "../../management/management.ts";
 import { AlbumIdSchema, ArtistIdSchema, TagIdSchema, TrackIdSchema } from "../../primitives.ts";
 import type { AgentClient } from "../client.ts";
-import { IN_THE_TRASH, baseRevisionInput, tool, type HandlersOf } from "../tool.ts";
+import { FOLLOW_POLICY, IN_THE_TRASH, baseRevisionInput, tool, type HandlersOf } from "../tool.ts";
 
 export const catalogTools = {
   create_artist: tool({
@@ -45,8 +45,12 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "additive",
     description:
-      "Create a new album (or separate edition). Must include at least one primary artist credit.",
-    input: AlbumCreateCommandSchema.omit({ type: true, albumId: true }).extend({
+      "Create a new album (or separate edition). Must include at least one primary artist credit. " +
+      FOLLOW_POLICY,
+    input: AlbumCreateCommandSchema.omit({
+      type: true,
+      albumId: true,
+    }).extend({
       baseRevision: baseRevisionInput,
     }).shape,
   }),
@@ -54,7 +58,8 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Update an album's metadata, including ordered credits, release date, discs, and tagIds. Setting tagIds replaces all album tags (which its tracks inherit).",
+      "Update an album's metadata, including ordered credits, release date, discs, and tagIds. Setting tagIds replaces all album tags (which its tracks inherit). " +
+      FOLLOW_POLICY,
     input: {
       albumId: AlbumIdSchema,
       baseRevision: baseRevisionInput,
@@ -86,7 +91,8 @@ export const catalogTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Update one track. Setting tagIds replaces the track's direct tags while album tags remain inherited. lyrics accepts plain text or timed LRC. On conflict, re-read and review changes before retrying.",
+      "Update one track. Setting tagIds replaces the track's direct tags while album tags remain inherited. lyrics accepts plain text or timed LRC. On conflict, re-read and review changes before retrying. " +
+      FOLLOW_POLICY,
     input: {
       trackId: TrackIdSchema,
       baseRevision: baseRevisionInput,

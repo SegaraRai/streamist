@@ -29,6 +29,8 @@ export const SCOPE_POLICIES = definePolicies({
   "library:write": { role: "member", tokens: true, implies: ["library:read"] },
   // Soft-deleted items can be restored with `library:write`; permanent purge is browser-only so tokens cannot cause irreversible loss.
   "library:purge": { role: "member", tokens: false, implies: ["library:write"] },
+  // Agents follow the policy, so an agent misled by library text must not be able to rewrite it.
+  "policy:write": { role: "member", tokens: false, implies: ["library:read"] },
   uploads: { role: "member", tokens: true, implies: [] },
   playback: { role: "member", tokens: true, implies: [] },
   // Play history is privacy-sensitive and granted separately; recording plays only requires `playback`.

@@ -12,6 +12,7 @@ import { attachmentHandlers } from "./tools/attachments.ts";
 import { browseHandlers } from "./tools/browse.ts";
 import { bulkHandlers } from "./tools/bulk.ts";
 import { catalogHandlers } from "./tools/catalog.ts";
+import { guidanceHandlers } from "./tools/guidance.ts";
 import { imageHandlers } from "./tools/images.ts";
 import { importHandlers } from "./tools/imports.ts";
 import { jobHandlers } from "./tools/jobs.ts";
@@ -116,6 +117,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
   const client = agentClient(runtime);
   return {
     ...browseHandlers(client),
+    ...guidanceHandlers(client),
     ...playlistHandlers(client),
     ...playbackHandlers(client),
     ...catalogHandlers(client),

@@ -144,7 +144,7 @@ msgstr "パスキーを追加"
 msgid "Added {0}"
 msgstr "追加 {0}"
 
-#: src/routes/(app)/settings/+page.svelte:131
+#: src/routes/(app)/settings/+page.svelte:133
 msgid "AI agents"
 msgstr "AIエージェント"
 
@@ -277,7 +277,7 @@ msgstr "消去"
 msgid "Clear filters"
 msgstr "絞り込みを解除"
 
-#: src/routes/(app)/settings/+page.svelte:132
+#: src/routes/(app)/settings/+page.svelte:134
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "好きなAIエージェントをつないで、ライブラリの検索や整理を任せられます。つなぐときに、許可する操作を選べます。"
 
@@ -329,9 +329,17 @@ msgstr "リンクを作成できませんでした。"
 msgid "Could not load backup status."
 msgstr "バックアップの状況を読み込めませんでした。"
 
+#: src/lib/settings/PolicySection.svelte:38
+msgid "Could not load the library policy"
+msgstr "整理方針を読み込めませんでした"
+
 #: src/routes/(app)/settings/licenses/+page.svelte:28
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
+
+#: src/lib/settings/PolicySection.svelte:57
+msgid "Could not save the library policy"
+msgstr "整理方針を保存できませんでした"
 
 #: src/lib/settings/ClosingRow.svelte:29
 msgid "Could not save this setting"
@@ -442,6 +450,10 @@ msgstr "失敗"
 msgid "Find music"
 msgstr "音楽を検索"
 
+#: src/lib/settings/PolicySection.svelte:84
+msgid "For example: Keep \"feat.\" as each release prints it. Leave the genre empty."
+msgstr "例: 「feat.」の書き方は盤の表記のままにする。ジャンルは空のままにする。"
+
 #. placeholder {0}: bytes(app.offline.bytes)
 #: src/lib/settings/OfflineSection.svelte:223
 msgid "Frees {0}. Your library stays on this device."
@@ -455,7 +467,7 @@ msgstr "フルアクセス"
 msgid "Gapless playback"
 msgstr "ギャップレス再生"
 
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:124
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
@@ -473,13 +485,17 @@ msgstr "非表示"
 msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
 
+#: src/lib/settings/PolicySection.svelte:68
+msgid "How you want your library organized. Agents you connect read this before they edit."
+msgstr "ライブラリをどう整理したいかを書いておけます。接続したエージェントが、編集の前に読みます。"
+
 #: src/routes/(app)/instance/+page.svelte:121
 #: src/routes/(app)/instance/+page.svelte:125
 msgid "Instance"
 msgstr "インスタンス"
 
-#: src/lib/settings/settings.ts:107
-#: src/lib/settings/settings.ts:129
+#: src/lib/settings/settings.ts:113
+#: src/lib/settings/settings.ts:154
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 
@@ -557,6 +573,15 @@ msgstr "ライブラリのチェックが完了しました"
 #: src/lib/settings/LibrarySection.svelte:160
 msgid "Library check found no issues"
 msgstr "問題は見つかりませんでした"
+
+#: src/lib/settings/PolicySection.svelte:67
+#: src/lib/settings/PolicySection.svelte:79
+msgid "Library policy"
+msgstr "整理方針"
+
+#: src/lib/settings/PolicySection.svelte:52
+msgid "Library policy saved"
+msgstr "整理方針を保存しました"
 
 #: src/lib/settings/OfflineSection.svelte:208
 msgid "Library reloaded"
@@ -889,6 +914,10 @@ msgstr "保存"
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
+#: src/lib/settings/PolicySection.svelte:92
+msgid "Save policy"
+msgstr "方針を保存"
+
 #: src/lib/profiles/ProfileManager.svelte:581
 msgid "Save visibility"
 msgstr "表示設定を保存"
@@ -920,8 +949,8 @@ msgstr "招待する人にこのリンクを送ってください。{0}まで参
 msgid "Server"
 msgstr "サーバー"
 
-#: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(app)/settings/+page.svelte:111
+#: src/routes/(app)/settings/+page.svelte:108
+#: src/routes/(app)/settings/+page.svelte:112
 #: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "設定"
@@ -1028,7 +1057,7 @@ msgid "Tag rules apply to tracks through their own tags and their album's tags. 
 msgstr "タグのルールは、トラック自身のタグとアルバムのタグを通じてトラックに適用されます。トラックとアルバムのルールはタグのルールよりも優先されます。表示と非表示のタグ両方が設定されている場合は非表示になります。"
 
 #: src/lib/profiles/ProfileManager.svelte:286
-#: src/routes/(app)/settings/+page.svelte:122
+#: src/routes/(app)/settings/+page.svelte:123
 msgid "Tags"
 msgstr "タグ"
 
@@ -1052,6 +1081,10 @@ msgstr "リンクが使えなくなり、参加できなくなります。"
 #: src/routes/(app)/instance/+page.svelte:52
 msgid "The operation failed"
 msgstr "操作に失敗しました"
+
+#: src/lib/settings/PolicySection.svelte:56
+msgid "The policy was changed somewhere else. Copy what you wrote, then reload the page."
+msgstr "整理方針が別の場所で変更されました。書いた内容をコピーしてから、ページを再読み込みしてください。"
 
 #: src/lib/settings/DeviceSection.svelte:115
 msgid "Theme"
@@ -1200,12 +1233,16 @@ msgstr "パスキーの追加、名前の変更、削除は、ブラウザで行
 msgid "You can change what connected agents and the CLI can do in your browser."
 msgstr "エージェントやCLIに許可する操作は、ブラウザで変更できます。"
 
+#: src/lib/settings/PolicySection.svelte:97
+msgid "You can edit the policy in your browser."
+msgstr "整理方針はブラウザで編集できます。"
+
 #. placeholder {0}: browserName(selectedSession)
 #: src/lib/settings/SigninsSection.svelte:123
 msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
 msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度サインインする必要があります。"
 
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:113
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
 

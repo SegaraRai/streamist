@@ -10,6 +10,11 @@ import {
   SessionSummarySchema,
 } from "@streamist/core/account";
 import {
+  GuideListSchema,
+  LibraryPolicySchema,
+  LibraryPolicyUpdateRequestSchema,
+} from "@streamist/core/guidance";
+import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -68,8 +73,10 @@ import {
 import { OFFLINE_ACCESS } from "../auth/scopes.ts";
 import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
+import { GUIDES } from "../library/guides.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 import { archiveLink } from "../media/routes.ts";
+import { jsonError } from "../utils.ts";
 import { limitSigning } from "./rate-limit.ts";
 
 const ActiveProfileRequestSchema = z.object({
@@ -242,6 +249,44 @@ management.delete(
     return context.body(null, 204);
   }),
 );
+
+// The policy may name what a managed profile hides, so it is part of the owner's view only.
+
+management.get("/library/policy", requireScope("library:read"), requireOwnerView, async (context) =>
+  context.json({
+    ok: true,
+    data: LibraryPolicySchema.parse(await callerLibrary(context).policy()),
+  }),
+);
+
+management.put(
+  "/library/policy",
+  requireScope("policy:write"),
+  requireOwnerView,
+  defineAppHandler({ json: LibraryPolicyUpdateRequestSchema })(async (context, { json }) =>
+    resultResponse(await callerLibrary(context).savePolicy(json)),
+  ),
+);
+
+management.get("/guides", requireScope("library:read"), (context) =>
+  context.json({
+    ok: true,
+    data: GuideListSchema.parse({
+      guides: GUIDES,
+    }),
+  }),
+);
+
+management.get("/guides/:id", requireScope("library:read"), (context) => {
+  const guide = GUIDES.find(({ id }) => id === context.req.param("id"));
+  if (!guide) {
+    return jsonError("Guide not found", 404);
+  }
+  return context.json({
+    ok: true,
+    data: guide,
+  });
+});
 
 // Previews inspect the full library and prepare mutations, so managed profiles are not allowed.
 

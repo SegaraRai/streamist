@@ -172,6 +172,15 @@ describe("route scopes", () => {
       expect(denied.library).not.toHaveBeenCalled();
     }
 
+    // No token may write the policy that agents follow, whatever its stored scopes say.
+    const policy = request(
+      "library:write policy:write offline_access",
+      "PUT",
+      "/api/manage/library/policy",
+    );
+    expect((await policy.response).status).toBe(403);
+    expect(policy.library).not.toHaveBeenCalled();
+
     // Only the instance owner holds the members scopes, whatever another account's token says;
     // asking again for them would not help, so the refusal names no scope.
     const owner = request("members:read offline_access", "GET", "/api/manage/instance/members");

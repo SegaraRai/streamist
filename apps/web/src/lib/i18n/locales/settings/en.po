@@ -144,7 +144,7 @@ msgstr "Add passkey"
 msgid "Added {0}"
 msgstr "Added {0}"
 
-#: src/routes/(app)/settings/+page.svelte:131
+#: src/routes/(app)/settings/+page.svelte:133
 msgid "AI agents"
 msgstr "AI agents"
 
@@ -277,7 +277,7 @@ msgstr "Clear"
 msgid "Clear filters"
 msgstr "Clear filters"
 
-#: src/routes/(app)/settings/+page.svelte:132
+#: src/routes/(app)/settings/+page.svelte:134
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 
@@ -329,9 +329,17 @@ msgstr "Could not create the link."
 msgid "Could not load backup status."
 msgstr "Could not load backup status."
 
+#: src/lib/settings/PolicySection.svelte:38
+msgid "Could not load the library policy"
+msgstr "Could not load the library policy"
+
 #: src/routes/(app)/settings/licenses/+page.svelte:28
 msgid "Could not load this list."
 msgstr "Could not load this list."
+
+#: src/lib/settings/PolicySection.svelte:57
+msgid "Could not save the library policy"
+msgstr "Could not save the library policy"
 
 #: src/lib/settings/ClosingRow.svelte:29
 msgid "Could not save this setting"
@@ -442,6 +450,10 @@ msgstr "Failed"
 msgid "Find music"
 msgstr "Find music"
 
+#: src/lib/settings/PolicySection.svelte:84
+msgid "For example: Keep \"feat.\" as each release prints it. Leave the genre empty."
+msgstr "For example: Keep \"feat.\" as each release prints it. Leave the genre empty."
+
 #. placeholder {0}: bytes(app.offline.bytes)
 #: src/lib/settings/OfflineSection.svelte:223
 msgid "Frees {0}. Your library stays on this device."
@@ -455,7 +467,7 @@ msgstr "Full access"
 msgid "Gapless playback"
 msgstr "Gapless playback"
 
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:124
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
@@ -473,13 +485,17 @@ msgstr "Hide"
 msgid "High (192 kbps)"
 msgstr "High (192 kbps)"
 
+#: src/lib/settings/PolicySection.svelte:68
+msgid "How you want your library organized. Agents you connect read this before they edit."
+msgstr "How you want your library organized. Agents you connect read this before they edit."
+
 #: src/routes/(app)/instance/+page.svelte:121
 #: src/routes/(app)/instance/+page.svelte:125
 msgid "Instance"
 msgstr "Instance"
 
-#: src/lib/settings/settings.ts:107
-#: src/lib/settings/settings.ts:129
+#: src/lib/settings/settings.ts:113
+#: src/lib/settings/settings.ts:154
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
@@ -557,6 +573,15 @@ msgstr "Library check finished"
 #: src/lib/settings/LibrarySection.svelte:160
 msgid "Library check found no issues"
 msgstr "Library check found no issues"
+
+#: src/lib/settings/PolicySection.svelte:67
+#: src/lib/settings/PolicySection.svelte:79
+msgid "Library policy"
+msgstr "Library policy"
+
+#: src/lib/settings/PolicySection.svelte:52
+msgid "Library policy saved"
+msgstr "Library policy saved"
 
 #: src/lib/settings/OfflineSection.svelte:208
 msgid "Library reloaded"
@@ -889,6 +914,10 @@ msgstr "Save"
 msgid "Save account information"
 msgstr "Save account information"
 
+#: src/lib/settings/PolicySection.svelte:92
+msgid "Save policy"
+msgstr "Save policy"
+
 #: src/lib/profiles/ProfileManager.svelte:581
 msgid "Save visibility"
 msgstr "Save visibility"
@@ -920,8 +949,8 @@ msgstr "Send this link to the person you are inviting. They can join until {0} a
 msgid "Server"
 msgstr "Server"
 
-#: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(app)/settings/+page.svelte:111
+#: src/routes/(app)/settings/+page.svelte:108
+#: src/routes/(app)/settings/+page.svelte:112
 #: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "Settings"
@@ -1028,7 +1057,7 @@ msgid "Tag rules apply to tracks through their own tags and their album's tags. 
 msgstr "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 
 #: src/lib/profiles/ProfileManager.svelte:286
-#: src/routes/(app)/settings/+page.svelte:122
+#: src/routes/(app)/settings/+page.svelte:123
 msgid "Tags"
 msgstr "Tags"
 
@@ -1052,6 +1081,10 @@ msgstr "The link stops working, and no one can join with it."
 #: src/routes/(app)/instance/+page.svelte:52
 msgid "The operation failed"
 msgstr "The operation failed"
+
+#: src/lib/settings/PolicySection.svelte:56
+msgid "The policy was changed somewhere else. Copy what you wrote, then reload the page."
+msgstr "The policy was changed somewhere else. Copy what you wrote, then reload the page."
 
 #: src/lib/settings/DeviceSection.svelte:115
 msgid "Theme"
@@ -1200,12 +1233,16 @@ msgstr "You can add, rename, and delete passkeys in your browser."
 msgid "You can change what connected agents and the CLI can do in your browser."
 msgstr "You can change what connected agents and the CLI can do in your browser."
 
+#: src/lib/settings/PolicySection.svelte:97
+msgid "You can edit the policy in your browser."
+msgstr "You can edit the policy in your browser."
+
 #. placeholder {0}: browserName(selectedSession)
 #: src/lib/settings/SigninsSection.svelte:123
 msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
 msgstr "You will need to sign in again on “<0>{0}</0>” with a passkey."
 
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:113
 msgid "Your account, this device, and offline storage."
 msgstr "Your account, this device, and offline storage."
 

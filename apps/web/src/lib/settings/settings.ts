@@ -9,6 +9,11 @@ import {
   SessionSummarySchema,
 } from "@streamist/core/account";
 import {
+  LibraryPolicySchema,
+  type LibraryPolicy,
+  type LibraryPolicyUpdateRequest,
+} from "@streamist/core/guidance";
+import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -27,6 +32,7 @@ import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 
+export type { LibraryPolicy };
 export type AccountGrant = ReturnType<typeof GrantSummarySchema.parse>;
 export type AccountPasskey = ReturnType<typeof PasskeySummarySchema.parse>;
 export type AccountSession = ReturnType<typeof SessionSummarySchema.parse>;
@@ -107,6 +113,25 @@ function data<T>(response: unknown): T {
     throw new LocalizedError(msg`Invalid management API response`);
   }
   return response.data as T;
+}
+
+export async function getPolicy(client: ClientContext): Promise<LibraryPolicy> {
+  return LibraryPolicySchema.parse(data(await requestJson(client, "/manage/library/policy")));
+}
+
+/** Saves the policy, failing with status 409 if it was saved elsewhere since `baseVersion`. */
+export async function savePolicy(
+  client: ClientContext,
+  update: LibraryPolicyUpdateRequest,
+): Promise<LibraryPolicy> {
+  return LibraryPolicySchema.parse(
+    data(
+      await requestJson(client, "/manage/library/policy", {
+        method: "PUT",
+        body: JSON.stringify(update),
+      }),
+    ),
+  );
 }
 
 export async function updateAccount(

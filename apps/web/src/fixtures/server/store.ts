@@ -1,5 +1,6 @@
 import type { InvitationSummarySchema, MemberSummarySchema } from "@streamist/core/account";
 import type { Session } from "@streamist/core/api";
+import type { LibraryPolicy } from "@streamist/core/guidance";
 import type { PendingUploadSchema, PublicJobDetail } from "@streamist/core/ingest";
 import type { Profile, ProfileVisibilityRule } from "@streamist/core/library";
 import {
@@ -41,6 +42,7 @@ export interface FixtureProfileState {
   invitations: FixtureInvitation[];
   backups: BackupStatus;
   trash: TrashEntry[];
+  policy: LibraryPolicy;
   /** Play history entries ordered most recent first. */
   plays: PlaySummary[];
   revision: number;
@@ -545,6 +547,11 @@ function createState(profile: FixtureProfileId, scenario: PreviewScenario): Fixt
     invitations,
     backups,
     trash: buildTrash(account, scenario.trash),
+    policy: {
+      text: "",
+      version: 0,
+      updatedAt: null,
+    },
     plays: fixturePlays(profile),
     revision: 1,
   };

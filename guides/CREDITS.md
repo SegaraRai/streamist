@@ -1,3 +1,7 @@
+---
+summary: How to credit featured artists, voice actors, group members and affiliations, and how to clean up combined artist names.
+---
+
 # Crediting artists
 
 A recommended way to enter credits, for people and for agents that edit a library. The first

@@ -1,3 +1,4 @@
+import { LibraryPolicyUpdateRequestSchema, POLICY_CONFLICT } from "@streamist/core/guidance";
 import type { Profile, ProfileVisibilityRule } from "@streamist/core/library";
 import { acceptedLanguages, localeSetting, resolveLocale } from "@streamist/core/locale";
 import { createUuidV7 } from "@streamist/core/primitives";
@@ -7,6 +8,20 @@ import { Hono } from "hono";
 import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
 
 export const accountRoutes = new Hono<FixtureEnv>()
+  .get("/library/policy", (c) => ok(c, c.get("state").policy))
+  .put("/library/policy", async (c) => {
+    const state = c.get("state");
+    const update = LibraryPolicyUpdateRequestSchema.parse(await readJsonBody(c));
+    if (update.baseVersion !== state.policy.version) {
+      return fail(c, 409, POLICY_CONFLICT, "The library policy was changed elsewhere");
+    }
+    state.policy = {
+      text: update.text,
+      version: update.baseVersion + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    return ok(c, state.policy);
+  })
   .get("/profiles", (c) => {
     const state = c.get("state");
     return ok(c, {

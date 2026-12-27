@@ -13,6 +13,7 @@
   import LibrarySection from "#lib/settings/LibrarySection.svelte";
   import OfflineSection from "#lib/settings/OfflineSection.svelte";
   import PasskeysSection from "#lib/settings/PasskeysSection.svelte";
+  import PolicySection from "#lib/settings/PolicySection.svelte";
   import {
     getGrants,
     getPasskeys,
@@ -124,6 +125,7 @@
     >
       <TagManager />
     </SettingsSection>
+    <PolicySection />
   {/if}
   <PasskeysSection bind:passkeys {dates} failed={accountDataFailed} />
   <SettingsSection

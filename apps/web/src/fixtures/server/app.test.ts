@@ -79,6 +79,32 @@ describe("fixture Hono server", () => {
     expect(freshParsed.ok && freshParsed.data.user.displayName).toBe("Local preview");
   });
 
+  it("saves the library policy unless it changed elsewhere", async () => {
+    const save = (text: string, baseVersion: number) =>
+      fixtureApp.request("/api/manage/library/policy", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          ...cookie("alone"),
+        },
+        body: JSON.stringify({ text, baseVersion }),
+      });
+    expect((await save("Keep it", 0)).status).toBe(200);
+    expect((await save("Overwrite it", 0)).status).toBe(409);
+    const read = await fixtureApp.request("/api/manage/library/policy", {
+      headers: cookie("alone"),
+    });
+    expect(await read.json()).toMatchObject({
+      data: {
+        text: "Keep it",
+        version: 1,
+      },
+    });
+    await fixtureApp.request("/api/__fixtures/reset", {
+      method: "POST",
+    });
+  });
+
   it("serves instance owner, members, invitations, and backup states", async () => {
     const sessionRes = await fixtureApp.request("/api/session", {
       headers: cookie("instance-typical"),

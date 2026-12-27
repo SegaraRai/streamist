@@ -164,6 +164,17 @@ Connected apps in Settings.
 streamist library query "SELECT t.title, p.play_count, p.last_played_at FROM track_plays p JOIN tracks t ON t.id = p.track_id ORDER BY 2 DESC LIMIT 20"
 ```
 
+### Keep to your conventions
+
+```sh
+streamist policy
+streamist guide
+streamist guide credits
+```
+
+`policy` prints how you want your library organized, which you write in Settings in your browser and
+agents read before they edit. `guide` lists Streamist's own recommendations, or prints one.
+
 ## Control playback
 
 ```sh

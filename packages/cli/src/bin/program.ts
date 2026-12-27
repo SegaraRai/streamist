@@ -2,6 +2,7 @@ import { Command } from "@commander-js/extra-typings";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { registerAuth } from "../auth/commands.ts";
+import { registerGuidance } from "../guidance/commands.ts";
 import { registerCollections } from "../library/collections.ts";
 import { registerLibrary } from "../library/commands.ts";
 import { registerDownload } from "../library/download.ts";
@@ -51,6 +52,7 @@ Run streamist <command> --help for details.`,
   registerProfiles(program);
   registerTrash(program);
   registerMaintenance(program);
+  registerGuidance(program);
   program.commandsGroup("Playback:");
   registerPlayback(program);
 

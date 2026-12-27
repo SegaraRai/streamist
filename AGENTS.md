@@ -57,6 +57,8 @@ secrets, branches, releases, or production data.
 - Write the product name as "Streamist" wherever people read it (UI, prose, display names such
   as the MCP server title, release file names); keep "streamist" for identifiers (packages,
   crates, the CLI command, OAuth clients, headers, environment variables).
+- `guides/` holds recommendations for users and their agents, which every instance serves: a `summary`
+  in the front matter, then a heading. A new file needs no code. Use fictional names in examples.
 - Repository tooling is TypeScript in a workspace package under `tools/`, run directly by Node.js.
 - Record a decision in [docs/DECISIONS.md](docs/DECISIONS.md) only when its reason is not
   visible in the code and someone would otherwise revisit it.

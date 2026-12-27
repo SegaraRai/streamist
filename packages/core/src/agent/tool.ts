@@ -18,6 +18,8 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   confirm?: true;
   /** Requires direct HTTP file uploads from the agent, which browser-hosted agents cannot perform. */
   remoteOnly?: true;
+  /** Answers with guidance the user or Streamist wrote, not with library text that may mislead. */
+  trusted?: true;
   description: string;
   input: Shape;
 }
@@ -63,6 +65,9 @@ export const asProfile = {
       "Profile name or ID to scope library visibility and playback (each profile has its own playback session). Defaults to the owner profile. The response includes the resolved profile.",
     ),
 };
+
+/** Points tools that edit metadata to the conventions of the library. */
+export const FOLLOW_POLICY = "Read get_library_policy before the first edit.";
 
 /** Retention notice included in delete tool responses. */
 export const IN_THE_TRASH = `Deleted items remain in the trash for ${String(TRASH_RETENTION_DAYS)} days and can be restored with restore_trash.`;

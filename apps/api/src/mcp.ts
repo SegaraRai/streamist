@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
+  AGENT_INSTRUCTIONS,
   AGENT_TOOLS,
   agentToolHandlers,
   agentToolsFor,
@@ -63,11 +64,18 @@ export function createServer({
     throw new Error("Expected an HTTPS origin or local HTTP origin");
   }
 
-  const server = new McpServer({
-    name: "streamist",
-    title: "Streamist",
-    version: packageJson.version,
-  });
+  const server = new McpServer(
+    {
+      name: "streamist",
+      title: "Streamist",
+      version: packageJson.version,
+    },
+    scopes.has("library:read")
+      ? {
+          instructions: AGENT_INSTRUCTIONS,
+        }
+      : {},
+  );
 
   const handlers = agentToolHandlers({
     fetch: (path, init) =>

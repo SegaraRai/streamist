@@ -25,7 +25,7 @@ import {
   type AgentClient,
   type AgentToolResult,
 } from "../client.ts";
-import { baseRevisionInput, pageLimit, tool, type HandlersOf } from "../tool.ts";
+import { FOLLOW_POLICY, baseRevisionInput, pageLimit, tool, type HandlersOf } from "../tool.ts";
 
 const encoder = new TextEncoder();
 
@@ -88,7 +88,8 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming.",
+      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming. " +
+      FOLLOW_POLICY,
     input: {
       ...artistPair,
       preserveCreditedAs: preserveCreditedAsInput,
@@ -118,7 +119,8 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      'Dry run only. Preview replacing the credits of one artist whose name holds several ("A feat. B & C", "Character (CV. Actor)") with credits of each, in place. Join strings go in leadingJoin exactly as written, such as " feat." or " & ". Text in parentheses is not split off: keep the whole name as creditedAs of the artist it belongs to (the last one if it covers several), and add whoever sings as a further part with role vocalist and a roleLabel such as "CV". Search for existing artists first; give createName instead of artistId only for new ones. creditedAs in the result lists every wording the artist is credited by; pass those to include. Changes whose artistLine differs come first: a correct split usually changes none. Check conflicts for artists that already exist. Pass the returned parts and creditedAs to split_artist.',
+      'Dry run only. Preview replacing the credits of one artist whose name holds several ("A feat. B & C", "Character (CV. Actor)") with credits of each, in place. Join strings go in leadingJoin exactly as written, such as " feat." or " & ". Read the credits guide with read_guide for how to treat text in parentheses and those who sing without being named. Search for existing artists first; give createName instead of artistId only for new ones. creditedAs in the result lists every wording the artist is credited by; pass those to include. Changes whose artistLine differs come first: a correct split usually changes none. Check conflicts for artists that already exist. Pass the returned parts and creditedAs to split_artist. ' +
+      FOLLOW_POLICY,
     input: {
       sourceArtistId: splitSource,
       creditedAs: artistSplitFields.creditedAs,
@@ -156,7 +158,8 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Preview the album to be deleted, tracks and images to move, images that lose their role, and resulting tags, release date, description, and discs of the target album. Tags from both albums are combined and inherited by all target tracks (including existing ones). Source titles and credits are not copied; lostDiscs and deletedArtists are removed. Page through moves before confirming.",
+      "Dry run only. Preview the album to be deleted, tracks and images to move, images that lose their role, and resulting tags, release date, description, and discs of the target album. Tags from both albums are combined and inherited by all target tracks (including existing ones). Source titles and credits are not copied; lostDiscs and deletedArtists are removed. Page through moves before confirming. " +
+      FOLLOW_POLICY,
     input: {
       ...albumPair,
       offset: z.int().nonnegative().optional(),
@@ -193,7 +196,8 @@ export const bulkTools = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Apply one edit atomically to multiple tracks: add/remove tags, set genre or release date, or replace credits. Select tracks via trackIds or query. A query matches tracks containing the text in their title or an artist name (case- and width-insensitive only, excluding fuzzy spellings or phonetic readings that search_library matches); pass explicit trackIds to include those. There is no undo: run preview_batch_update first to verify query matches.",
+      "Apply one edit atomically to multiple tracks: add/remove tags, set genre or release date, or replace credits. Select tracks via trackIds or query. A query matches tracks containing the text in their title or an artist name (case- and width-insensitive only, excluding fuzzy spellings or phonetic readings that search_library matches); pass explicit trackIds to include those. There is no undo: run preview_batch_update first to verify query matches. " +
+      FOLLOW_POLICY,
     input: {
       ...trackBatch,
       baseRevision: baseRevisionInput,

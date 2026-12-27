@@ -216,6 +216,11 @@ condition changes, not simply because an alternative becomes popular.
   permissions. Users can grant more scopes than a client initially requested, because an agent is
   unaware of scopes added after sign-in and tools requiring ungranted scopes are hidden from its
   tool list.
+- **Only a browser session can write the library policy (`policy:write`).** Agents follow its text
+  in every later session, so an agent misled by text in a file tag could otherwise leave
+  instructions for all others. Agents suggest wording and the user enters it. The recommendations
+  in `guides/` are separate files served with each release, so an account's policy holds only what
+  its owner wants differently and never becomes an outdated copy of them.
 - **Deletions go to a trash instead of behind a `library:delete` scope.** A separate delete scope
   would not distinguish an agent's mistake from an intentional deletion, and merges are just as
   destructive; the critical requirement is preventing loss of original files. Every delete

@@ -3,12 +3,13 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { heldScopes, SCOPES, TOKEN_SCOPES, withImplied, type TokenScope } from "./scopes.ts";
 
 describe("scope policies", () => {
-  it("excludes passkey, grant, trash-purge, and history-purge scopes from OAuth tokens", () => {
+  it("excludes passkey, grant, policy, trash-purge, and history-purge scopes from OAuth tokens", () => {
     expect(TOKEN_SCOPES).not.toContain("grants:write");
     expect(TOKEN_SCOPES).not.toContain("passkeys:write");
     expect(TOKEN_SCOPES).not.toContain("library:purge");
     expect(TOKEN_SCOPES).not.toContain("history:purge");
-    expect(TOKEN_SCOPES).toHaveLength(SCOPES.length - 4);
+    expect(TOKEN_SCOPES).not.toContain("policy:write");
+    expect(TOKEN_SCOPES).toHaveLength(SCOPES.length - 5);
     expectTypeOf<"passkeys:write">().not.toExtend<TokenScope>();
     expectTypeOf<"grants:write">().not.toExtend<TokenScope>();
     expectTypeOf<"library:purge">().not.toExtend<TokenScope>();
