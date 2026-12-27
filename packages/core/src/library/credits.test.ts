@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ArtistCreditSchema, formatArtistCredits, primaryArtistId } from "./credits.ts";
+import {
+  ArtistCreditSchema,
+  formatArtistCredits,
+  isPerformingCredit,
+  primaryArtistId,
+} from "./credits.ts";
 
 const credit = (
   artistName: string,
@@ -28,6 +33,13 @@ describe("artist credit lines", () => {
     expect(formatArtistCredits([credit("Writer", "composer"), credit("A", "primary", " x ")])).toBe(
       "A",
     );
+  });
+
+  it("counts a vocalist as performing without naming it in the line", () => {
+    const vocalist = { artistName: "Actor", role: "vocalist" as const };
+    expect(formatArtistCredits([credit("Character", "primary"), vocalist])).toBe("Character");
+    expect(isPerformingCredit(vocalist)).toBe(true);
+    expect(isPerformingCredit({ role: "performer" })).toBe(false);
   });
 
   it("files an album under its first primary credit", () => {

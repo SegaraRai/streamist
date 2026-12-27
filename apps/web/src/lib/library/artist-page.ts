@@ -21,7 +21,7 @@ export interface ArtistPageSections {
   appearsOn: Collection[];
   /** Other albums that credit this artist themselves, such as their producer. */
   creditedAlbums: Collection[];
-  /** Tracks where this artist is a primary or featured performer. */
+  /** Tracks where this artist performs, in the artist line or as a vocalist. */
   tracks: Track[];
   /** Tracks where this artist is credited only in non-performing roles. */
   creditedTracks: ArtistCreditedTrack[];

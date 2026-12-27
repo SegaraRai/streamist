@@ -109,11 +109,11 @@ export const LIBRARY_SQL_TABLES = [
       text("credited_as", "the name as credited, when it differs from the artist's"),
       text(
         "leading_join",
-        "text shown before this credit when another precedes it, such as ' & ' or ' feat. '; null uses the default for the role",
+        "text shown before this credit when it follows another in the artist line (primary and featured) or in its own role, such as ' & ' or ' feat. '; null uses the default for the role",
       ),
       text(
         "role",
-        "primary, featured, remixer, composer, lyricist, arranger, producer, performer, conductor or other",
+        "primary, featured, vocalist (sings without being in the artist line, such as a voice actor), remixer, composer, lyricist, arranger, producer, performer, conductor or other",
       ),
       text("role_label", "the role in the user's words"),
     ],

@@ -16,6 +16,7 @@ import {
 export const CREDIT_ROLES = [
   "primary",
   "featured",
+  "vocalist",
   "remixer",
   "composer",
   "lyricist",
@@ -27,7 +28,16 @@ export const CREDIT_ROLES = [
 ] as const;
 
 /** Roles shown in an artist line such as "A & B feat. C". */
-const PERFORMING_CREDIT_ROLES = ["primary", "featured"] as const;
+const ARTIST_LINE_ROLES: ReadonlySet<CreditRole> = new Set(["primary", "featured"]);
+
+/**
+ * Roles whose artists perform on the recording. A `vocalist` sings without being named in the
+ * artist line, such as the voice actor of a character credited as primary.
+ */
+const PERFORMING_CREDIT_ROLES: ReadonlySet<CreditRole> = new Set([
+  ...ARTIST_LINE_ROLES,
+  "vocalist",
+]);
 
 const CreditRoleSchema = z.enum(CREDIT_ROLES);
 
@@ -104,8 +114,14 @@ export function primaryArtistId(
   return (credits.find((credit) => credit.role === "primary") ?? credits[0])?.artistId ?? null;
 }
 
+/** Returns true for credits named in the artist line. */
+export function isArtistLineCredit(credit: Pick<ArtistCredit, "role">): boolean {
+  return ARTIST_LINE_ROLES.has(credit.role);
+}
+
+/** Returns true for credits whose track belongs to the artist's own tracks and playback. */
 export function isPerformingCredit(credit: Pick<ArtistCredit, "role">): boolean {
-  return (PERFORMING_CREDIT_ROLES as readonly string[]).includes(credit.role);
+  return PERFORMING_CREDIT_ROLES.has(credit.role);
 }
 
 /** Maps each track ID to the set of all artist IDs credited in any role on the track or its album. */
@@ -122,7 +138,7 @@ export function creditedArtistIds(library: {
   );
 }
 
-/** Default join string before a performer when `leadingJoin` is null (`" feat. "` before the first featured artist, `", "` otherwise). */
+/** Default join string before an artist line credit when `leadingJoin` is null (`" feat. "` before the first featured artist, `", "` otherwise). */
 export function defaultLeadingJoin(
   credit: Pick<ArtistCredit, "role">,
   previous: Pick<ArtistCredit, "role">,
@@ -130,7 +146,7 @@ export function defaultLeadingJoin(
   return credit.role === "featured" && previous.role !== "featured" ? " feat. " : ", ";
 }
 
-/** Single performing credit segment for an artist display line, with its leading join string (`""` for the first). */
+/** Single credit segment for an artist display line, with its leading join string (`""` for the first). */
 interface ArtistLinePart<T> {
   credit: T;
   join: string;
@@ -138,8 +154,8 @@ interface ArtistLinePart<T> {
 }
 
 /**
- * Returns ordered performing credit segments with their leading join strings so UI components
- * can render each artist name as a separate link. The first performer's join is always empty.
+ * Returns ordered artist line credit segments with their leading join strings so UI components
+ * can render each artist name as a separate link. The first segment's join is always empty.
  */
 export function artistLineParts<
   T extends {
@@ -149,8 +165,8 @@ export function artistLineParts<
     role: ArtistCredit["role"];
   },
 >(credits: readonly T[]): ArtistLinePart<T>[] {
-  return credits.filter(isPerformingCredit).map((credit, index, performers) => {
-    const previous = performers[index - 1];
+  return credits.filter(isArtistLineCredit).map((credit, index, line) => {
+    const previous = line[index - 1];
     return {
       credit,
       join: previous ? (credit.leadingJoin ?? defaultLeadingJoin(credit, previous)) : "",
@@ -159,7 +175,7 @@ export function artistLineParts<
   });
 }
 
-/** Formats performing credits into a display string such as `"A & B feat. C"`. */
+/** Formats the artist line credits into a display string such as `"A & B feat. C"`. */
 export function formatArtistCredits(
   credits: readonly {
     artistName: string;

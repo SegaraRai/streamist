@@ -124,6 +124,11 @@ condition changes, not simply because an alternative becomes popular.
   release-specific wording (such as `"Strings arrangement"`) without expanding the enum. Each
   join string belongs to the credit it precedes, so reordering or removing credits keeps joins
   attached to the right credit.
+- **Parentheses in an artist name stay in `creditedAs`.** "Character (CV. Actor)" credits the
+  character as `primary` with the whole text as `creditedAs`, and the actor as `vocalist`, a role
+  that counts as performing but is not named in the artist line. Join strings only precede a
+  credit, so they cannot hold the closing parenthesis, and parentheses also name affiliations,
+  members and aliases, so an import cannot tell from the text who sings.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.

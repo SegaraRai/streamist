@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { isPerformingCredit } from "@streamist/core/library";
+  import { isArtistLineCredit } from "@streamist/core/library";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -27,7 +27,7 @@
     collection ? app.library.albumAttachments(collection.id).length : 0,
   );
   const otherCredits = $derived(
-    (collection?.credits ?? []).filter((credit) => !isPerformingCredit(credit)),
+    (collection?.credits ?? []).filter((credit) => !isArtistLineCredit(credit)),
   );
   const discs = $derived.by(() => {
     const grouped = new Map<number, typeof tracks>();

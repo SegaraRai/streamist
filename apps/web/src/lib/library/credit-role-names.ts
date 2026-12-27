@@ -5,6 +5,7 @@ import type { CreditRole } from "@streamist/core/library";
 export const creditRoleNames: Record<CreditRole, MessageDescriptor> = {
   primary: msg`Primary artist`,
   featured: msg`Featured artist`,
+  vocalist: msg`Vocalist`,
   remixer: msg`Remixer`,
   composer: msg`Composer`,
   lyricist: msg`Lyricist`,
