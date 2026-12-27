@@ -1,11 +1,11 @@
 import { msg } from "@lingui/core/macro";
-import { LIMITS } from "@streamist/core/limits";
 import {
-  BackupStatusSchema,
   InvitationCreatedSchema,
   InvitationSummarySchema,
   MemberSummarySchema,
-} from "@streamist/core/management";
+} from "@streamist/core/account";
+import { LIMITS } from "@streamist/core/limits";
+import { BackupStatusSchema } from "@streamist/core/maintenance";
 import { z } from "zod";
 
 import { requestJson } from "#lib/api.ts";

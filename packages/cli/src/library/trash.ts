@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import type { Command } from "@commander-js/extra-typings";
-import { TRASH_RESTORE_REQUIRES } from "@streamist/core/management";
+import { TRASH_RESTORE_REQUIRES } from "@streamist/core/maintenance";
 import pc from "picocolors";
 import { z } from "zod";
 

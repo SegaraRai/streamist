@@ -3,7 +3,7 @@
   import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "@streamist/core/library";
   import { LIMITS } from "@streamist/core/limits";
   import { DEFAULT_LOCALE } from "@streamist/core/locale";
-  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { decodeLyrics, parseLyrics } from "@streamist/core/media";
   import {
     GENRE_MAX_LENGTH,

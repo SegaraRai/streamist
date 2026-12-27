@@ -1,5 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
-import { GrantNameSchema } from "@streamist/core/management";
+import { GrantNameSchema } from "@streamist/core/account";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { TRASH_RETENTION_DAYS } from "../management/management.ts";
+import { TRASH_RETENTION_DAYS } from "../maintenance/trash.ts";
 import { RevisionSchema } from "../primitives.ts";
 import type { Scope } from "../scopes.ts";
 import { PROFILE_NAME_MAX_LENGTH } from "../text/text.ts";

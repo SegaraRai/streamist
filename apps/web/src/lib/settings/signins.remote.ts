@@ -1,10 +1,10 @@
 import { query } from "$app/server";
 import {
   GrantSummarySchema,
-  LibraryUsageSchema,
   PasskeySummarySchema,
   SessionSummarySchema,
-} from "@streamist/core/management";
+} from "@streamist/core/account";
+import { LibraryUsageSchema } from "@streamist/core/maintenance";
 import { z } from "zod";
 
 import { pageApi } from "#lib/server/page-api.ts";

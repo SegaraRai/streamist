@@ -1,4 +1,15 @@
 import {
+  AccountUpdateRequestSchema,
+  GrantRenameRequestSchema,
+  GrantRevokeResultSchema,
+  GrantScopesRequestSchema,
+  GrantSummarySchema,
+  PasskeyRenameRequestSchema,
+  PasskeySummarySchema,
+  SessionRevokeResultSchema,
+  SessionSummarySchema,
+} from "@streamist/core/account";
+import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -11,28 +22,21 @@ import {
   resolveLocale,
 } from "@streamist/core/locale";
 import {
-  AccountUpdateRequestSchema,
-  AlbumMergeCommandSchema,
-  AlbumMergePreviewSchema,
-  ArtistMergeCommandSchema,
-  GrantRenameRequestSchema,
-  GrantRevokeResultSchema,
-  GrantScopesRequestSchema,
-  GrantSummarySchema,
-  LibraryCommandEnvelopeSchema,
-  LibraryCommandReceiptSchema,
   LibraryUsageSchema,
   ObjectReconciliationReportSchema,
-  PasskeyRenameRequestSchema,
-  PasskeySummarySchema,
   RepairReportSchema,
-  SessionRevokeResultSchema,
-  SessionSummarySchema,
-  TrackBatchPreviewSchema,
-  TrackBatchUpdateCommandSchema,
   TrashListSchema,
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
+} from "@streamist/core/maintenance";
+import {
+  AlbumMergeCommandSchema,
+  AlbumMergePreviewSchema,
+  ArtistMergeCommandSchema,
+  LibraryCommandEnvelopeSchema,
+  LibraryCommandReceiptSchema,
+  TrackBatchPreviewSchema,
+  TrackBatchUpdateCommandSchema,
 } from "@streamist/core/management";
 import { MutationIdSchema } from "@streamist/core/primitives";
 import { USER_AGENT_MAX_LENGTH } from "@streamist/core/text";

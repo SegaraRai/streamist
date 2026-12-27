@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { TagView } from "@streamist/client";
   import { tagNameKey } from "@streamist/core/library";
-  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { TAG_NAME_MAX_LENGTH } from "@streamist/core/text";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";

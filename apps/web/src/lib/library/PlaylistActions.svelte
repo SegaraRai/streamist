@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import type { Collection } from "@streamist/client";
-  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";

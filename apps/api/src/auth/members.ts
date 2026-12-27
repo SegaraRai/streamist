@@ -1,14 +1,14 @@
 // The instance's members, the registration links that add them, and how its daily backups
 // went. The routes require the `members` scopes, which only the instance owner holds.
 
-import { LIMITS, LIMIT_EXCEEDED } from "@streamist/core/limits";
 import {
   INVITATION_EXPIRY_DAYS,
   InvitationCreateRequestSchema,
   InvitationCreatedSchema,
   InvitationSummarySchema,
   MemberSummarySchema,
-} from "@streamist/core/management";
+} from "@streamist/core/account";
+import { LIMITS, LIMIT_EXCEEDED } from "@streamist/core/limits";
 import { Hono } from "hono";
 import { z } from "zod";
 

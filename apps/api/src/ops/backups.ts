@@ -3,7 +3,7 @@ import {
   BackupRunSchema,
   BackupStatusSchema,
   type BackupStatus,
-} from "@streamist/core/management";
+} from "@streamist/core/maintenance";
 import { BACKUP_PREFIX } from "@streamist/deploy/instance";
 import { batch } from "reylo";
 import type { z } from "zod";

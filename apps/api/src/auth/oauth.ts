@@ -1,6 +1,6 @@
+import { CONNECTED_APP_IDLE_DAYS, GrantNameSchema } from "@streamist/core/account";
 import { authorizationFailurePath, type AuthorizationFailure } from "@streamist/core/api";
 import { LIMITS } from "@streamist/core/limits";
-import { CONNECTED_APP_IDLE_DAYS, GrantNameSchema } from "@streamist/core/management";
 import {
   TOKEN_SCOPES,
   heldScopes,

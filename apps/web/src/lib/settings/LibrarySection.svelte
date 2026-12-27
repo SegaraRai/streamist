@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

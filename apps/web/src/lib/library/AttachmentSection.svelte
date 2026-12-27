@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LIMITS } from "@streamist/core/limits";
-  import { TRASH_RETENTION_DAYS } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";

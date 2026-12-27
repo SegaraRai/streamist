@@ -1,6 +1,16 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import {
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
+  InvitationCreatedSchema,
+  InvitationSummarySchema,
+  MemberSummarySchema,
+  PasskeySummarySchema,
+  SessionRevokeResultSchema,
+  SessionSummarySchema,
+} from "@streamist/core/account";
+import {
   CreateMediaLinksResponseSchema,
   GetJobResponseSchema,
   LibrarySnapshotResponseSchema,
@@ -17,25 +27,19 @@ import {
 } from "@streamist/core/library";
 import { LibraryQueryResultSchema } from "@streamist/core/library-sql";
 import {
-  AlbumMergePreviewSchema,
-  ArtistMergePreviewSchema,
   BackupStatusSchema,
-  GrantRevokeResultSchema,
-  GrantSummarySchema,
-  InvitationCreatedSchema,
-  InvitationSummarySchema,
-  LibraryCommandEnvelopeSchema,
-  LibraryCommandReceiptSchema,
   LibraryUsageSchema,
-  MemberSummarySchema,
   ObjectReconciliationReportSchema,
-  PasskeySummarySchema,
   RepairReportSchema,
-  SessionRevokeResultSchema,
-  SessionSummarySchema,
-  TrackBatchPreviewSchema,
   TrashListSchema,
   TrashRestoreResultSchema,
+} from "@streamist/core/maintenance";
+import {
+  AlbumMergePreviewSchema,
+  ArtistMergePreviewSchema,
+  LibraryCommandEnvelopeSchema,
+  LibraryCommandReceiptSchema,
+  TrackBatchPreviewSchema,
   type LibraryCommand,
 } from "@streamist/core/management";
 import {

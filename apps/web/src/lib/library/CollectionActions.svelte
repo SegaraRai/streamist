@@ -3,7 +3,8 @@
   import { page } from "$app/state";
   import type { Collection } from "@streamist/client";
   import { formatReleaseDate, releaseDateFromText } from "@streamist/core/library";
-  import { TRASH_RETENTION_DAYS, type ArtistMergePreview } from "@streamist/core/management";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
+  import type { ArtistMergePreview } from "@streamist/core/management";
   import { imageFileAccept } from "@streamist/core/media";
   import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, t } from "lingui-for-svelte/macro";

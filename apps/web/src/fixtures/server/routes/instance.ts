@@ -1,4 +1,4 @@
-import { INVITATION_EXPIRY_DAYS } from "@streamist/core/management";
+import { INVITATION_EXPIRY_DAYS } from "@streamist/core/account";
 import { createUuidV7 } from "@streamist/core/primitives";
 import { Hono } from "hono";
 

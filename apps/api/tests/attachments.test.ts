@@ -6,7 +6,8 @@ import { CompleteUploadResponseSchema, CreateUploadApiResponseSchema } from "@st
 import { crc32 } from "@streamist/core/crc32";
 import { plannedArtifacts } from "@streamist/core/ingest";
 import type { PublicLibraryEntity } from "@streamist/core/library";
-import { LibraryCommandReceiptSchema, RepairReportSchema } from "@streamist/core/management";
+import { RepairReportSchema } from "@streamist/core/maintenance";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import type { SourceFileKind } from "@streamist/core/media";
 import { searchReadings } from "@streamist/core/search";
 import { expect, it, vi } from "vite-plus/test";

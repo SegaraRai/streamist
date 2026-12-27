@@ -1,18 +1,20 @@
 import { z } from "zod";
 
 import {
-  AccountUpdateRequestSchema,
-  GrantNameSchema,
-  GrantRevokeResultSchema,
-  GrantSummarySchema,
   INVITATION_EXPIRY_DAYS,
   InvitationCreatedSchema,
   InvitationSummarySchema,
   MemberSummarySchema,
+} from "../../account/members.ts";
+import {
+  AccountUpdateRequestSchema,
+  GrantNameSchema,
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
   PasskeySummarySchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
-} from "../../management/management.ts";
+} from "../../account/signins.ts";
 import { USERNAME_MAX_LENGTH, lineInput } from "../../text/text.ts";
 import { answerData, assertOk, err, notFound, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";

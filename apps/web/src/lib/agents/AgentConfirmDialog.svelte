@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { INVITATION_EXPIRY_DAYS } from "@streamist/core/management";
+  import { INVITATION_EXPIRY_DAYS } from "@streamist/core/account";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 

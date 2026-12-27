@@ -1,5 +1,6 @@
 import { Option, type Command } from "@commander-js/extra-typings";
-import { LibraryCommandSchema, TRASH_RETENTION_DAYS } from "@streamist/core/management";
+import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
+import { LibraryCommandSchema } from "@streamist/core/management";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";

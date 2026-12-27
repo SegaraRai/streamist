@@ -1,11 +1,13 @@
+import type {
+  GrantSummarySchema,
+  PasskeySummarySchema,
+  SessionSummarySchema,
+} from "@streamist/core/account";
 import {
   TRASH_RETENTION_DAYS,
-  type GrantSummarySchema,
   type LibraryUsageSchema,
-  type PasskeySummarySchema,
-  type SessionSummarySchema,
   type TrashEntry,
-} from "@streamist/core/management";
+} from "@streamist/core/maintenance";
 import { TOKEN_SCOPES } from "@streamist/core/scopes";
 import type { z } from "zod";
 

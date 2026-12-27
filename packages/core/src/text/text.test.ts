@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { InvitationCreateRequestSchema } from "../account/members.ts";
+import {
+  AccountUpdateRequestSchema,
+  GrantRenameRequestSchema,
+  PasskeyRenameRequestSchema,
+} from "../account/signins.ts";
 import { AGENT_TOOLS } from "../agent/agent-tools.ts";
 import { CreateUploadRequestSchema } from "../ingest/media.ts";
 import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileUpdateRequestSchema,
 } from "../library/profiles.ts";
-import {
-  AccountUpdateRequestSchema,
-  GrantRenameRequestSchema,
-  InvitationCreateRequestSchema,
-  LibraryCommandSchema,
-  PasskeyRenameRequestSchema,
-} from "../management/management.ts";
+import { LibraryCommandSchema } from "../management/management.ts";
 import { PlaybackClientMessageSchema } from "../playback/playback.ts";
 import { clipLine, joinInput, lineInput, multiLine, oneLine, textInput } from "./text.ts";
 

@@ -5,7 +5,7 @@ import {
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
   type TrashEntry,
-} from "@streamist/core/management";
+} from "@streamist/core/maintenance";
 import { z } from "zod";
 
 import { ApiRequestError, requestJson } from "#lib/api.ts";

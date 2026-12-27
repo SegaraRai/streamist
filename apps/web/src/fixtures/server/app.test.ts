@@ -1,3 +1,4 @@
+import { InvitationCreatedSchema } from "@streamist/core/account";
 import {
   BootstrapResponseSchema,
   GetSessionResponseSchema,
@@ -7,15 +8,13 @@ import {
 } from "@streamist/core/api";
 import { ProfilesResponseSchema } from "@streamist/core/library";
 import {
-  ArtistMergePreviewSchema,
   BackupStatusSchema,
-  InvitationCreatedSchema,
-  LibraryCommandReceiptSchema,
   RepairReportSchema,
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
   TrashRestoreResultSchema,
-} from "@streamist/core/management";
+} from "@streamist/core/maintenance";
+import { ArtistMergePreviewSchema, LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { createUuidV7 } from "@streamist/core/primitives";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 

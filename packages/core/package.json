@@ -5,6 +5,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./account": "./src/account/index.ts",
     "./agent": "./src/agent/index.ts",
     "./api": "./src/api/index.ts",
     "./crc32": "./src/crc32.ts",
@@ -15,6 +16,7 @@
     "./library-sql": "./src/library-sql/index.ts",
     "./limits": "./src/limits.ts",
     "./locale": "./src/locale.ts",
+    "./maintenance": "./src/maintenance/index.ts",
     "./management": "./src/management/index.ts",
     "./media": "./src/media/index.ts",
     "./ordering": "./src/ordering.ts",

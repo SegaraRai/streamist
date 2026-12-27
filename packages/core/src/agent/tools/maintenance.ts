@@ -1,14 +1,10 @@
 import { z } from "zod";
 
 import { MediaArchiveLinkSchema } from "../../api/api.ts";
-import {
-  BackupStatusSchema,
-  LibraryUsageSchema,
-  ObjectReconciliationReportSchema,
-  RepairReportSchema,
-  TrashListSchema,
-  TrashRestoreResultSchema,
-} from "../../management/management.ts";
+import { BackupStatusSchema } from "../../maintenance/backups.ts";
+import { RepairReportSchema } from "../../maintenance/repair.ts";
+import { TrashListSchema, TrashRestoreResultSchema } from "../../maintenance/trash.ts";
+import { LibraryUsageSchema, ObjectReconciliationReportSchema } from "../../maintenance/usage.ts";
 import { answerData, assertOk, err, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 

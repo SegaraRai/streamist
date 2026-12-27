@@ -1,5 +1,14 @@
 import { msg } from "@lingui/core/macro";
 import {
+  GrantRenameRequestSchema,
+  GrantRevokeResultSchema,
+  GrantScopesRequestSchema,
+  GrantSummarySchema,
+  PasskeySummarySchema,
+  SessionRevokeResultSchema,
+  SessionSummarySchema,
+} from "@streamist/core/account";
+import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -8,18 +17,11 @@ import {
   ProfilesResponseSchema,
 } from "@streamist/core/library";
 import {
-  GrantRenameRequestSchema,
-  GrantRevokeResultSchema,
-  GrantScopesRequestSchema,
-  GrantSummarySchema,
   LibraryUsageSchema,
   ObjectReconciliationReportSchema,
-  PasskeySummarySchema,
   RepairReportSchema,
   RepairStatusSchema,
-  SessionRevokeResultSchema,
-  SessionSummarySchema,
-} from "@streamist/core/management";
+} from "@streamist/core/maintenance";
 
 import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";

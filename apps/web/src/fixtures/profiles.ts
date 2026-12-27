@@ -2,7 +2,7 @@ import type { ArtworkSource, Collection, LibrarySnapshot, Track } from "@streami
 import { PublicJobDetailSchema, type PublicJobDetail } from "@streamist/core/ingest";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { LIMITS } from "@streamist/core/limits";
-import type { BackupStatus } from "@streamist/core/management";
+import type { BackupStatus } from "@streamist/core/maintenance";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
 

@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema, TRASH_RESTORE_REQUIRES } from "@streamist/core/management";
+import { TRASH_RESTORE_REQUIRES } from "@streamist/core/maintenance";
+import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import { activeEntities } from "../src/library/entities.ts";
