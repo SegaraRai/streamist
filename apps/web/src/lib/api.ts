@@ -345,7 +345,10 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
 
 export async function getJobs(
   client: ClientContext,
-  options: { cursor?: string; limit?: number } = {},
+  options: {
+    cursor?: string;
+    limit?: number;
+  } = {},
 ) {
   const search = new URLSearchParams();
   if (options.cursor) {

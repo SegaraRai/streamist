@@ -4,6 +4,7 @@ import {
   type Entity,
   type PublicArtwork,
   type PublicLibraryEntity,
+  type PublicTrack,
 } from "@streamist/core/library";
 import {
   selectLibraryPart,
@@ -105,8 +106,6 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   }
   return byTrack;
 }
-
-type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
 
 /** What clients learn of the files that tracks and images come from. */
 function publicSourceFiles(lib: LibraryDurableObject, only: Only) {

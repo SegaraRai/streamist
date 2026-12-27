@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { PullChangesResponseSchema } from "@streamist/core/api";
-import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { PublicPlaylist } from "@streamist/core/library";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -49,8 +49,7 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
         throw new Error(result.error.message);
       }
       const playlist = result.data.entities.find(
-        (entity): entity is Extract<PublicLibraryEntity, { entityType: "playlist" }> =>
-          entity.entityType === "playlist",
+        (entity): entity is PublicPlaylist => entity.entityType === "playlist",
       );
       return playlist?.entries ?? [];
     }

@@ -1,4 +1,10 @@
-import { largestArtworkSource, type PublicLibraryEntity } from "./public-library.ts";
+import {
+  largestArtworkSource,
+  type PublicAttachment,
+  type PublicImage,
+  type PublicLibraryEntity,
+  type PublicTrack,
+} from "./public-library.ts";
 
 export type MediaQuality = "original" | "encoded";
 
@@ -29,18 +35,12 @@ type MediaDownloadPlan = {
   missing: string[];
 };
 
-type Track = Extract<PublicLibraryEntity, { entityType: "track" }>;
-
-type Image = Extract<PublicLibraryEntity, { entityType: "image" }>;
-
-type Attachment = Extract<PublicLibraryEntity, { entityType: "attachment" }>;
-
 /** Relative `/media/...` path of a possibly absolute media URL. */
 export function mediaPath(locator: string): string {
   return locator.startsWith("/") ? locator : new URL(locator).pathname;
 }
 
-export function trackMediaPath(track: Track, quality: MediaQuality): string | null {
+export function trackMediaPath(track: PublicTrack, quality: MediaQuality): string | null {
   if (quality === "original") {
     const path = track.sourceFile?.downloadPath;
     return path ? mediaPath(path) : null;
@@ -50,7 +50,7 @@ export function trackMediaPath(track: Track, quality: MediaQuality): string | nu
   return variant ? mediaPath(variant.path) : null;
 }
 
-export function imageMediaPath(image: Image, quality: MediaQuality): string | null {
+export function imageMediaPath(image: PublicImage, quality: MediaQuality): string | null {
   if (quality === "original") {
     return image.downloadPath ? mediaPath(image.downloadPath) : null;
   }
@@ -59,7 +59,7 @@ export function imageMediaPath(image: Image, quality: MediaQuality): string | nu
 }
 
 /** Attachments are kept as they are, so every quality asks for the uploaded file. */
-export function attachmentMediaPath(attachment: Attachment): string | null {
+export function attachmentMediaPath(attachment: PublicAttachment): string | null {
   const path = attachment.sourceFile?.downloadPath;
   return path ? mediaPath(path) : null;
 }
@@ -68,10 +68,10 @@ export function attachmentMediaPath(attachment: Attachment): string | null {
 export function albumAttachments(
   entities: readonly PublicLibraryEntity[],
   albumId: string,
-): Attachment[] {
+): PublicAttachment[] {
   return entities
     .filter(
-      (entity): entity is Attachment =>
+      (entity): entity is PublicAttachment =>
         entity.entityType === "attachment" && entity.albumId === albumId,
     )
     .toSorted((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }));
@@ -83,12 +83,12 @@ export function planMediaDownloads(
   selection: MediaDownloadSelection,
 ): MediaDownloadPlan {
   const byId = new Map<string, PublicLibraryEntity>(entities.map((entity) => [entity.id, entity]));
-  const tracks = entities.filter((entity): entity is Track => entity.entityType === "track");
-  const images = entities.filter((entity): entity is Image => entity.entityType === "image");
+  const tracks = entities.filter((entity): entity is PublicTrack => entity.entityType === "track");
+  const images = entities.filter((entity): entity is PublicImage => entity.entityType === "image");
   const items: MediaDownloadItem[] = [];
   const seen = new Set<string>();
   const missing: string[] = [];
-  const addTrack = (track: Track) => {
+  const addTrack = (track: PublicTrack) => {
     const path = trackMediaPath(track, selection.quality);
     if (!path) {
       return false;
@@ -106,7 +106,7 @@ export function planMediaDownloads(
     }
     return true;
   };
-  const addImage = (image: Image) => {
+  const addImage = (image: PublicImage) => {
     const path = imageMediaPath(image, selection.quality);
     if (!path) {
       return false;
@@ -124,7 +124,7 @@ export function planMediaDownloads(
     }
     return true;
   };
-  const addAttachment = (attachment: Attachment) => {
+  const addAttachment = (attachment: PublicAttachment) => {
     const path = attachmentMediaPath(attachment);
     if (!path) {
       return false;
@@ -142,7 +142,7 @@ export function planMediaDownloads(
     }
     return true;
   };
-  const ordered = (list: Track[]) =>
+  const ordered = (list: PublicTrack[]) =>
     list.toSorted(
       (left, right) =>
         left.discNumber - right.discNumber ||

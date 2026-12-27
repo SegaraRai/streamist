@@ -7,7 +7,9 @@ import {
   primaryArtistId,
   trackMediaPath,
   type MediaQuality,
+  type PublicImage,
   type PublicLibraryEntity,
+  type PublicTrack,
 } from "@streamist/core/library";
 
 /** A stored object a `/media/...` path resolves to. */
@@ -33,9 +35,6 @@ export interface ArchivePlan {
   /** IDs that matched nothing visible, or nothing stored in this quality. */
   missing: string[];
 }
-
-type Track = Extract<PublicLibraryEntity, { entityType: "track" }>;
-type Image = Extract<PublicLibraryEntity, { entityType: "image" }>;
 
 // Windows refuses these names whatever their extension.
 const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu;
@@ -81,7 +80,7 @@ function extensionOf(filename: string): string {
   return /\.[^.\\/]{1,10}$/u.exec(filename)?.[0].toLowerCase() ?? "";
 }
 
-function trackOrder(left: Track, right: Track): number {
+function trackOrder(left: PublicTrack, right: PublicTrack): number {
   return (
     left.discNumber - right.discNumber ||
     left.trackNumber - right.trackNumber ||
@@ -102,8 +101,8 @@ export function planArchive(
   resolve: (path: string) => ArchiveObject | null,
 ): ArchivePlan {
   const byId = new Map<string, PublicLibraryEntity>(entities.map((entity) => [entity.id, entity]));
-  const tracks = entities.filter((entity): entity is Track => entity.entityType === "track");
-  const images = entities.filter((entity): entity is Image => entity.entityType === "image");
+  const tracks = entities.filter((entity): entity is PublicTrack => entity.entityType === "track");
+  const images = entities.filter((entity): entity is PublicImage => entity.entityType === "image");
   const files: ArchiveFile[] = [];
   const missing: string[] = [];
   const usedNames = new Set<string>();
@@ -163,8 +162,8 @@ export function planArchive(
   /** Adds tracks numbered as listed; returns whether any had a file. */
   const addTracks = (
     folder: string,
-    listed: readonly Track[],
-    number: (track: Track) => string,
+    listed: readonly PublicTrack[],
+    number: (track: PublicTrack) => string,
   ) => {
     const sharing = new Map<string, number>();
     for (const track of listed) {
@@ -189,7 +188,7 @@ export function planArchive(
     return found;
   };
 
-  const addAlbum = (folder: string, albumId: string, albumTracks: readonly Track[]) => {
+  const addAlbum = (folder: string, albumId: string, albumTracks: readonly PublicTrack[]) => {
     const ordered = albumTracks.toSorted(trackOrder);
     const discs = new Set(ordered.map(({ discNumber }) => discNumber)).size > 1;
     const digits = Math.max(2, String(Math.max(0, ...ordered.map((t) => t.trackNumber))).length);
@@ -239,7 +238,7 @@ export function planArchive(
       const credited = tracks.filter((track) =>
         track.credits.some((credit) => credit.artistId === entity.id),
       );
-      const albums = new Map<string, Track[]>();
+      const albums = new Map<string, PublicTrack[]>();
       for (const track of credited) {
         albums.set(track.albumId, [...(albums.get(track.albumId) ?? []), track]);
       }

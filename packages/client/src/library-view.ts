@@ -8,9 +8,9 @@ import {
   isPerformingCredit,
   primaryArtistId,
   releaseYear,
+  type ArtistCredit,
   type PublicArtwork,
   type PublicLibraryEntity,
-  type PublicLibraryTrack,
 } from "@streamist/core/library";
 import { compareIds } from "@streamist/core/ordering";
 import { compareNames, textLanguage } from "@streamist/core/text";
@@ -58,7 +58,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
     colors[
       Array.from(id).reduce((sum, character) => sum + character.charCodeAt(0), 0) % colors.length
     ] ?? "#84ccaf";
-  const credits = (value: PublicLibraryTrack["credits"]) =>
+  const credits = (value: readonly ArtistCredit[]) =>
     value.map((credit) => {
       const artist = artistMap.get(credit.artistId);
       return {

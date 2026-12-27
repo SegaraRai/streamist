@@ -5,6 +5,11 @@
  * the codes below, and the rest of what helps a report is shown only in the form it always has.
  */
 
+/** How a sign-in ended that an app received on a loopback address. */
+export const SIGN_IN_RESULTS = ["connected", "declined", "failed"] as const;
+
+export type SignInResult = (typeof SIGN_IN_RESULTS)[number];
+
 /** Why an app's authorization request is not answered, in the words of a report. */
 const PROBLEMS = {
   unknown_client: "The client ID is not known, nor the URL of a metadata document",
@@ -97,11 +102,6 @@ export function readAuthorizationFailure(
     request: read("request"),
   };
 }
-
-/** How a sign-in ended that an app received on a loopback address. */
-export const SIGN_IN_RESULTS = ["connected", "declined", "failed"] as const;
-
-export type SignInResult = (typeof SIGN_IN_RESULTS)[number];
 
 /**
  * The page an app sends the browser to once it has its tokens, or knows that it gets none. The

@@ -20,6 +20,8 @@ const palettes = [
   ["#dae0f4", "#43407a", "#fc7959"],
 ] as const;
 
+type Colors = (typeof palettes)[number];
+
 function hash(value: string): number {
   let seed = 2166136261;
   for (const character of value) {
@@ -34,16 +36,18 @@ function hash(value: string): number {
 function palette(seed: number) {
   return palettes[seed % palettes.length]!;
 }
+
 export function placeholderArtworkAccent(id: string): string {
   return palette(hash(id))[1];
 }
+
 function repeat(count: number, draw: (i: number) => string) {
   return Array.from({ length: count }, (_, i) => draw(i)).join("");
 }
+
 function disc(x: number, y: number, r: number, fill: string) {
   return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
 }
-type Colors = (typeof palettes)[number];
 
 function album(seed: number, [paper, ink, spot]: Colors) {
   const width = 8 + (seed % 6);
@@ -143,7 +147,13 @@ function account(seed: number, [paper, ink]: Colors) {
   );
 }
 
-const renderers = { album, artist, playlist, account };
+const renderers = {
+  album,
+  artist,
+  playlist,
+  account,
+};
+
 export function placeholderArtworkDataUri(kind: PlaceholderArtworkKind, id: string): string {
   const key = hash(id);
   const colors = palette(key);

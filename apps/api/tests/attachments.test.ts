@@ -5,7 +5,7 @@ import { agentToolHandlers } from "@streamist/core/agent";
 import { CompleteUploadResponseSchema, CreateUploadApiResponseSchema } from "@streamist/core/api";
 import { crc32 } from "@streamist/core/crc32";
 import { plannedArtifacts } from "@streamist/core/ingest";
-import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { PublicAttachment } from "@streamist/core/library";
 import { RepairReportSchema } from "@streamist/core/maintenance";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import type { SourceFileKind } from "@streamist/core/media";
@@ -88,8 +88,7 @@ async function openAccount() {
 
 const attachments = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
   publicLibrarySnapshot(library).entities.filter(
-    (entity): entity is Extract<PublicLibraryEntity, { entityType: "attachment" }> =>
-      entity.entityType === "attachment",
+    (entity): entity is PublicAttachment => entity.entityType === "attachment",
   );
 
 /** Serves the API to the account, with a bucket that holds `objects`. */

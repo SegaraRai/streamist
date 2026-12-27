@@ -129,8 +129,6 @@ export const PublicTrackSchema = TrackSchema.omit({
   updatedAt: TimestampSchema,
 });
 
-export type PublicLibraryTrack = z.infer<typeof PublicTrackSchema>;
-
 const PublicPlaylistSchema = PlaylistSchema.omit({
   userId: true,
 }).extend({
@@ -178,6 +176,16 @@ export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
 ]);
 
 export type PublicLibraryEntity = z.infer<typeof PublicLibraryEntitySchema>;
+
+export type PublicAlbum = Extract<PublicLibraryEntity, { entityType: "album" }>;
+
+export type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
+
+export type PublicPlaylist = Extract<PublicLibraryEntity, { entityType: "playlist" }>;
+
+export type PublicImage = Extract<PublicLibraryEntity, { entityType: "image" }>;
+
+export type PublicAttachment = Extract<PublicLibraryEntity, { entityType: "attachment" }>;
 
 /** The widest rendition available, e.g. for encoded exports. */
 export function largestArtworkSource<T extends { width: number }>(

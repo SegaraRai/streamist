@@ -1,4 +1,4 @@
-import type { PublicLibraryEntity } from "@streamist/core/library";
+import type { PublicLibraryEntity, PublicPlaylist } from "@streamist/core/library";
 import {
   LibraryCommandEnvelopeSchema,
   type LibraryCommand,
@@ -6,7 +6,7 @@ import {
 } from "@streamist/core/management";
 import { reorder } from "@streamist/core/ordering";
 
-type Playlist = Extract<PublicLibraryEntity, { entityType: "playlist" }>;
+type PlaylistEntry = PublicPlaylist["entries"][number];
 
 const PENDING_ENTRY = "pending-";
 
@@ -54,15 +54,15 @@ function applyCommand(
       entity.id === id ? { ...entity, ...changed, updatedAt: createdAt } : entity,
     );
   };
-  const entries = (id: string, change: (current: Playlist["entries"]) => Playlist["entries"]) =>
+  const entries = (id: string, change: (current: PlaylistEntry[]) => PlaylistEntry[]) =>
     entities.map((entity) =>
       entity.entityType === "playlist" && entity.id === id
         ? { ...entity, entries: change(entity.entries), updatedAt: createdAt }
         : entity,
     );
-  const added = (trackIds: readonly Playlist["entries"][number]["trackId"][]) =>
+  const added = (trackIds: readonly PlaylistEntry["trackId"][]) =>
     trackIds.map((trackId, index) => ({
-      id: `${PENDING_ENTRY}${commandId}-${String(index)}` as Playlist["entries"][number]["id"],
+      id: `${PENDING_ENTRY}${commandId}-${String(index)}` as PlaylistEntry["id"],
       trackId,
     }));
 
@@ -100,9 +100,11 @@ function applyCommand(
         if ([entryId, beforeId, afterId].some((id) => id !== undefined && !byId.has(id))) {
           return current;
         }
-        return reorder([...byId.keys()], { itemId: entryId, beforeId, afterId }).flatMap(
-          (id) => byId.get(id) ?? [],
-        );
+        return reorder([...byId.keys()], {
+          itemId: entryId,
+          beforeId,
+          afterId,
+        }).flatMap((id) => byId.get(id) ?? []);
       });
     case "track.update":
       return patch(command.trackId, command.patch);

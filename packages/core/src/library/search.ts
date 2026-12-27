@@ -9,7 +9,7 @@ import {
 import { formatArtistCredits, type CreditRole } from "./credits.ts";
 import { tagNameKey } from "./entities.ts";
 import { effectiveTrackTagIds } from "./profiles.ts";
-import type { PublicLibraryEntity } from "./public-library.ts";
+import type { PublicAlbum, PublicLibraryEntity, PublicTrack } from "./public-library.ts";
 
 /** The longest query that the server searches for, for a page it renders or for an agent. */
 export const SEARCH_QUERY_MAX_LENGTH = 512;
@@ -161,7 +161,7 @@ function effectiveTagNames(entities: readonly PublicLibraryEntity[]) {
       albums.set(entity.id, entity);
     }
   }
-  return (item: Extract<PublicLibraryEntity, { entityType: "album" | "track" }>) =>
+  return (item: PublicAlbum | PublicTrack) =>
     new Set(
       (item.entityType === "track"
         ? effectiveTrackTagIds(item, albums.get(item.albumId))
