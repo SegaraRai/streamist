@@ -16,6 +16,11 @@
     --window-buttons-width: 138px;
   }
 
+  /* The window has no buttons while it covers the whole screen, and cannot be dragged. */
+  :root[data-title-bar][data-window-fullscreen="true"] {
+    --window-buttons-width: 0px;
+  }
+
   /*
    * Chromium adds up the areas that drag and takes away those that do not, in the order of the
    * document. It knows nothing of what covers what, so only what stays at the top of the window may
@@ -53,7 +58,7 @@
 
 /* No area at all while the page scrolls or the window is resized: see TitleBar.svelte. */
 @utility title-bar-drag {
-  :root:not([data-page-moving]) & {
+  :root:not([data-page-moving], [data-window-fullscreen="true"]) & {
     app-region: drag;
   }
 }
@@ -95,6 +100,10 @@
   font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
   font-size: 10px;
   line-height: 1;
+
+  :root[data-window-fullscreen="true"] & {
+    display: none;
+  }
 
   & > span {
     display: grid;

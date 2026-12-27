@@ -31,6 +31,7 @@ The Windows app is not signed yet, so Windows may warn before it opens.
   between them. Each account keeps its music and its profile.
 - **Offline:** choose Save offline for a track, an album or a playlist. The app downloads in the
   background, and opens and plays without a connection.
+- **Full screen (Windows):** press F11 or Alt+Enter, and again to go back.
 - **Converting on your computer (Windows):** Settings can make this computer convert imports instead of
   the server, which takes files longer than four hours too. It goes on the next time you open
   the app.

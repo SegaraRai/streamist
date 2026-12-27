@@ -10,6 +10,7 @@
 //!
 //! ```text
 //! data-window-maximized="true" | "false"
+//! data-window-fullscreen="true" | "false"
 //! data-window-active="true" | "false"
 //! data-window-button="" | "{minimize|maximize|close}" | "{…} pressed"
 //! ```
@@ -22,7 +23,9 @@ use std::{
 use tauri::{AppHandle, Manager, WebviewWindow};
 use webview2_com::{
     AcceleratorKeyPressedEventHandler,
-    Microsoft::Web::WebView2::Win32::COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+    Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+    },
 };
 use windows::{
     Win32::{
@@ -31,21 +34,23 @@ use windows::{
         UI::{
             HiDpi::GetDpiForWindow,
             Input::KeyboardAndMouse::{
-                TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent, VK_SPACE,
+                TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_F11,
+                VK_RETURN, VK_SPACE,
             },
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
                 CREATESTRUCTW, CreateWindowExW, DefWindowProcW, EnableMenuItem, FindWindowExW,
-                GWLP_USERDATA, GetClassNameW, GetClientRect, GetCursorPos, GetParent,
+                GWL_STYLE, GWLP_USERDATA, GetClassNameW, GetClientRect, GetCursorPos, GetParent,
                 GetSystemMenu, GetWindowLongPtrW, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HWND_TOP,
-                IsWindowVisible, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED,
-                PostMessageW, RegisterClassExW, SC_CLOSE, SC_KEYMENU, SC_MAXIMIZE, SC_MINIMIZE,
-                SC_MOVE, SC_RESTORE, SC_SIZE, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER,
-                SetTimer, SetWindowLongPtrW, SetWindowPos, WA_INACTIVE, WINDOW_EX_STYLE,
-                WM_ACTIVATE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
-                WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
-                WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, WM_SIZE, WM_SYSCOMMAND, WM_TIMER, WNDCLASSEXW,
-                WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE, WindowFromPoint,
+                IsIconic, IsWindowVisible, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED,
+                MF_GRAYED, PostMessageW, RegisterClassExW, SC_CLOSE, SC_KEYMENU, SC_MAXIMIZE,
+                SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SIZE_MINIMIZED, SW_HIDE, SW_SHOWNA,
+                SWP_NOACTIVATE, SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos,
+                ShowWindow, WA_INACTIVE, WINDOW_EX_STYLE, WM_ACTIVATE, WM_NCCREATE, WM_NCDESTROY,
+                WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
+                WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, WM_SIZE,
+                WM_STYLECHANGED, WM_SYSCOMMAND, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPSIBLINGS,
+                WS_THICKFRAME, WS_VISIBLE, WindowFromPoint,
             },
         },
     },
@@ -120,6 +125,8 @@ fn scaled(pixels: u32, dpi: u32) -> i32 {
 #[derive(Clone, Debug, PartialEq)]
 struct Look {
     maximized: bool,
+    /// Whether the window covers the whole screen, where it has no buttons.
+    fullscreen: bool,
     active: bool,
     /// The button under the pointer, and whether it is held down there.
     pointed: Option<(Button, bool)>,
@@ -135,8 +142,8 @@ impl Look {
         };
         format!(
             "Object.assign(document.documentElement.dataset,{{windowMaximized:\"{}\",\
-             windowActive:\"{}\",windowButton:\"{button}\"}})",
-            self.maximized, self.active,
+             windowFullscreen:\"{}\",windowActive:\"{}\",windowButton:\"{button}\"}})",
+            self.maximized, self.fullscreen, self.active,
         )
     }
 }
@@ -148,6 +155,7 @@ impl Default for TitleBar {
     fn default() -> Self {
         Self(Mutex::new(Look {
             maximized: false,
+            fullscreen: false,
             active: true,
             pointed: None,
         }))
@@ -229,38 +237,81 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
             drop(Box::from_raw(frame));
             return Err(tauri::Error::InvalidWindowHandle);
         }
-        let mut area = Default::default();
-        GetClientRect(parent, &mut area).map_err(setup_error)?;
-        (*frame).place(parent, area.right);
+        (*frame).place(parent);
     }
-    open_menu_by_key(window)
+    take_keys(window)
 }
 
-/// Has Alt+Space open the menu of the window. WebView2 has the keyboard, and keeps this from the
-/// window.
-fn open_menu_by_key(window: &WebviewWindow) -> tauri::Result<()> {
+/// What a key does to the window.
+#[derive(Debug, PartialEq, Eq)]
+enum KeyAction {
+    OpenMenu,
+    ToggleFullscreen,
+}
+
+/// What a key that goes down does, with `system` if Alt is held.
+fn key_action(code: u32, system: bool) -> Option<KeyAction> {
+    let key = VIRTUAL_KEY(u16::try_from(code).ok()?);
+    match (key, system) {
+        (VK_SPACE, true) => Some(KeyAction::OpenMenu),
+        (VK_RETURN, true) | (VK_F11, false) => Some(KeyAction::ToggleFullscreen),
+        _ => None,
+    }
+}
+
+/// Has the window cover the whole screen, or no longer.
+fn toggle_fullscreen(app: &AppHandle) {
+    let app = app.clone();
+    // Not from here: WebView2 waits for the key to be taken.
+    tauri::async_runtime::spawn(async move {
+        if let Some(window) = app.get_webview_window("main")
+            && let Err(error) = window
+                .is_fullscreen()
+                .and_then(|fullscreen| window.set_fullscreen(!fullscreen))
+        {
+            eprintln!("the window could not change to or from the full screen: {error}");
+        }
+    });
+}
+
+/// Has Alt+Space open the menu of the window, and F11 and Alt+Enter have it cover the screen.
+/// WebView2 has the keyboard, and keeps these from the window. A page would not hear them while it
+/// loads.
+fn take_keys(window: &WebviewWindow) -> tauri::Result<()> {
     let parent = window.hwnd()?.0 as isize;
+    let app = window.app_handle().clone();
     window.with_webview(move |webview| {
         let pressed = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, key| {
             let Some(key) = key else {
                 return Ok(());
             };
-            let (mut kind, mut code) = Default::default();
+            let (mut kind, mut code, mut status) = Default::default();
             // SAFETY: WebView2 calls this with a key that is alive for as long. The window is the
             // one the page is in.
             unsafe {
                 key.KeyEventKind(&mut kind)?;
                 key.VirtualKey(&mut code)?;
-                if kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
-                    && code == u32::from(VK_SPACE.0)
-                {
-                    key.SetHandled(true)?;
-                    PostMessageW(
+                key.PhysicalKeyStatus(&mut status)?;
+                let system = kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+                if !system && kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                    return Ok(());
+                }
+                let Some(action) = key_action(code, system) else {
+                    return Ok(());
+                };
+                key.SetHandled(true)?;
+                match action {
+                    KeyAction::OpenMenu => PostMessageW(
                         Some(HWND(parent as *mut _)),
                         WM_SYSCOMMAND,
                         WPARAM(SC_KEYMENU as usize),
                         LPARAM(' ' as isize),
-                    )?;
+                    )?,
+                    // One that is held down repeats.
+                    KeyAction::ToggleFullscreen if !status.WasKeyDown.as_bool() => {
+                        toggle_fullscreen(&app);
+                    }
+                    KeyAction::ToggleFullscreen => {}
                 }
             }
             Ok(())
@@ -271,7 +322,7 @@ fn open_menu_by_key(window: &WebviewWindow) -> tauri::Result<()> {
                 .controller()
                 .add_AcceleratorKeyPressed(&pressed, &mut 0)
         } {
-            eprintln!("Alt+Space does not open the menu of the window: {error}");
+            eprintln!("the window does not take its keys: {error}");
         }
     })
 }
@@ -307,13 +358,25 @@ struct Frame {
 }
 
 impl Frame {
-    /// Puts the buttons at the right edge of the window, which is `width` pixels wide, and has the
-    /// page and the window's menu follow.
-    unsafe fn place(&self, parent: HWND, width: i32) {
+    /// Puts the buttons at the right edge of the window, or away while it covers the whole screen,
+    /// and has the page and the window's menu follow.
+    unsafe fn place(&self, parent: HWND) {
         // SAFETY: the caller has the window, whose children the buttons are.
-        let maximized = unsafe {
+        let (maximized, fullscreen) = unsafe {
+            let mut area = Default::default();
+            if GetClientRect(parent, &mut area).is_err() {
+                return;
+            }
+            // Tauri takes the frame away for the full screen alone.
+            let fullscreen = GetWindowLongPtrW(parent, GWL_STYLE) as u32 & WS_THICKFRAME.0 == 0;
+            let shown = if fullscreen { SW_HIDE } else { SW_SHOWNA };
+            // The edges would still resize the window.
+            if let Ok(edges) = FindWindowExW(Some(parent), None, RESIZE_CLASS, PCWSTR::null()) {
+                let _ = ShowWindow(edges, shown);
+            }
             let dpi = GetDpiForWindow(parent).max(96);
-            for (button, (left, right)) in self.buttons.iter().zip(button_edges(width, dpi)) {
+            for (button, (left, right)) in self.buttons.iter().zip(button_edges(area.right, dpi)) {
+                let _ = ShowWindow(*button, shown);
                 let _ = SetWindowPos(
                     *button,
                     None,
@@ -328,23 +391,30 @@ impl Frame {
             // WebView2 shows this menu as it is. Windows would only update it for a title bar that
             // it draws.
             let menu = GetSystemMenu(parent, false);
-            for (command, offered) in menu_items(maximized) {
+            for (command, offered) in menu_items(maximized, fullscreen) {
                 let state = if offered { MF_ENABLED } else { MF_GRAYED };
                 let _ = EnableMenuItem(menu, command, MF_BYCOMMAND | state);
             }
-            maximized
+            (maximized, fullscreen)
         };
-        change(&self.app, |look| look.maximized = maximized);
+        change(&self.app, |look| {
+            look.maximized = maximized;
+            look.fullscreen = fullscreen;
+            if fullscreen {
+                // The buttons go from under the pointer, which nothing tells then.
+                look.pointed = None;
+            }
+        });
     }
 }
 
 /// What the menu of the window offers.
-fn menu_items(maximized: bool) -> [(u32, bool); 4] {
+fn menu_items(maximized: bool, fullscreen: bool) -> [(u32, bool); 4] {
     [
-        (SC_RESTORE, maximized),
-        (SC_MOVE, !maximized),
-        (SC_SIZE, !maximized),
-        (SC_MAXIMIZE, !maximized),
+        (SC_RESTORE, maximized && !fullscreen),
+        (SC_MOVE, !maximized && !fullscreen),
+        (SC_SIZE, !maximized && !fullscreen),
+        (SC_MAXIMIZE, !maximized && !fullscreen),
     ]
 }
 
@@ -361,7 +431,10 @@ unsafe extern "system" fn frame_procedure(
     unsafe {
         match message {
             WM_SIZE if wparam.0 as u32 != SIZE_MINIMIZED => {
-                (*frame).place(parent, (lparam.0 & 0xffff) as i32);
+                (*frame).place(parent);
+            }
+            WM_STYLECHANGED if !IsIconic(parent).as_bool() => {
+                (*frame).place(parent);
             }
             WM_ACTIVATE => {
                 let active = (wparam.0 & 0xffff) as u32 != WA_INACTIVE;
@@ -546,27 +619,43 @@ mod tests {
 
     #[test]
     fn the_menu_offers_what_the_window_can_do() {
-        let offered = |maximized| {
-            menu_items(maximized)
+        let offered = |maximized, fullscreen| {
+            menu_items(maximized, fullscreen)
                 .into_iter()
                 .filter_map(|(command, offered)| offered.then_some(command))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(offered(false), [SC_MOVE, SC_SIZE, SC_MAXIMIZE]);
-        assert_eq!(offered(true), [SC_RESTORE]);
+        assert_eq!(offered(false, false), [SC_MOVE, SC_SIZE, SC_MAXIMIZE]);
+        assert_eq!(offered(true, false), [SC_RESTORE]);
+        assert!(offered(false, true).is_empty());
+        assert!(offered(true, true).is_empty());
+    }
+
+    #[test]
+    fn keys_change_the_window() {
+        let space = u32::from(VK_SPACE.0);
+        let enter = u32::from(VK_RETURN.0);
+        let f11 = u32::from(VK_F11.0);
+        assert_eq!(key_action(space, true), Some(KeyAction::OpenMenu));
+        assert_eq!(key_action(enter, true), Some(KeyAction::ToggleFullscreen));
+        assert_eq!(key_action(f11, false), Some(KeyAction::ToggleFullscreen));
+        // The page has these.
+        assert_eq!(key_action(space, false), None);
+        assert_eq!(key_action(enter, false), None);
     }
 
     #[test]
     fn the_page_learns_how_the_window_is() {
         let look = Look {
             maximized: true,
+            fullscreen: false,
             active: false,
             pointed: Some((Button::Close, true)),
         };
         assert_eq!(
             look.script(),
             "Object.assign(document.documentElement.dataset,{windowMaximized:\"true\",\
-             windowActive:\"false\",windowButton:\"close pressed\"})"
+             windowFullscreen:\"false\",windowActive:\"false\",windowButton:\"close pressed\"})"
         );
     }
 }

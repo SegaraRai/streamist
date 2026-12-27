@@ -8,7 +8,9 @@ use windows::Media::Playback::MediaPlaybackState;
 use crate::{closing::tray, locale};
 
 use super::{
-    PlaybackManager, session,
+    PlaybackManager, PlaybackMedia,
+    requests::Remote,
+    session,
     taskbar::{TASKBAR_PLAYING, update_taskbar_button},
 };
 
@@ -55,7 +57,7 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
                 }
             }
             let snapshot = player.snapshot()?;
-            show_playing(&app, snapshot.playing);
+            show_playing(&app, snapshot.playing, player.media());
             Ok(snapshot)
         });
         if let Ok(snapshot) = snapshot {
@@ -71,35 +73,79 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
 /// What plays, here and on the device that the controls show in place of this one. Both are told
 /// of from several threads, so neither may stand for the other.
 struct Shown {
-    here: bool,
-    elsewhere: Option<bool>,
+    /// The name of the track that plays here, if one does.
+    here: Option<String>,
+    /// The same of the other device, if the controls show it.
+    elsewhere: Option<Option<String>>,
+    /// The track that the title of the window has.
+    titled: Option<String>,
 }
 
 static SHOWN: Mutex<Shown> = Mutex::new(Shown {
-    here: false,
+    here: None,
     elsewhere: None,
+    titled: None,
 });
 
-/// Takes whether this device's player plays. To be called while the player is locked, so that the
-/// last to tell is right.
-pub(super) fn show_playing(app: &AppHandle, playing: bool) {
-    show(app, |shown| shown.here = playing);
+/// Takes whether this device's player plays, and what it has loaded. To be called while the player
+/// is locked, so that the last to tell is right.
+pub(super) fn show_playing(app: &AppHandle, playing: bool, media: Option<&PlaybackMedia>) {
+    let track = playing.then(|| media.map(track_name).unwrap_or_default());
+    show(app, |shown| shown.here = track);
 }
 
-/// Takes whether another device plays what the controls show, or that they show this one.
-pub(super) fn show_playing_elsewhere(app: &AppHandle, playing: Option<bool>) {
-    show(app, |shown| shown.elsewhere = playing);
+/// Takes what another device plays or stands at, or that the controls show this one.
+pub(super) fn show_playing_elsewhere(app: &AppHandle, remote: Option<&Remote>) {
+    let track = remote.map(|remote| remote.playing.then(|| track_name(&remote.media)));
+    show(app, |shown| shown.elsewhere = track);
 }
 
 /// Has the taskbar and the notification area offer to pause while music plays, and otherwise to
-/// play.
+/// play, and the title of the window say what plays.
 fn show(app: &AppHandle, change: impl FnOnce(&mut Shown)) {
     let mut shown = SHOWN.lock().expect("no holder panics");
     change(&mut shown);
-    let playing = shown.elsewhere.unwrap_or(shown.here);
+    let track = shown
+        .elsewhere
+        .clone()
+        .unwrap_or_else(|| shown.here.clone());
+    let playing = track.is_some();
     if playing != controls::playing() {
         update_taskbar_button(playing);
         tray::show_playing(app, playing);
+    }
+    if track != shown.titled
+        && let Some(window) = app.get_webview_window("main")
+    {
+        let name = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == "main")
+            .map_or("Streamist", |window| &window.title);
+        match window.set_title(&window_title(track.as_deref(), name)) {
+            Ok(()) => shown.titled = track,
+            Err(error) => eprintln!("the window could not take its title: {error}"),
+        }
+    }
+}
+
+fn track_name(media: &PlaybackMedia) -> String {
+    [&media.title, &media.artist]
+        .into_iter()
+        .map(|part| part.trim())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// The title of the window, which Windows shows in the taskbar and between the open windows. The
+/// track is in front, as there is room for the beginning only.
+fn window_title(track: Option<&str>, app: &str) -> String {
+    match track {
+        Some(track) if !track.is_empty() => format!("{track} · {app}"),
+        _ => app.to_owned(),
     }
 }
 
@@ -149,7 +195,7 @@ pub(super) fn publish_state(app: &AppHandle) {
         let manager = app.state::<PlaybackManager>();
         let snapshot = manager.with_player(|player| {
             let snapshot = player.snapshot()?;
-            show_playing(&app, snapshot.playing);
+            show_playing(&app, snapshot.playing, player.media());
             Ok(snapshot)
         });
         if let Ok(snapshot) = snapshot {
@@ -192,7 +238,17 @@ impl Transport {
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaPlaybackState as State, Transport};
+    use super::{MediaPlaybackState as State, Transport, window_title};
+
+    #[test]
+    fn the_window_is_named_after_what_plays() {
+        assert_eq!(
+            window_title(Some("Song · Artist"), "Streamist"),
+            "Song · Artist · Streamist"
+        );
+        assert_eq!(window_title(Some(""), "Streamist"), "Streamist");
+        assert_eq!(window_title(None, "Streamist"), "Streamist");
+    }
 
     #[test]
     fn a_start_counts_as_playing_while_windows_opens_the_source() {

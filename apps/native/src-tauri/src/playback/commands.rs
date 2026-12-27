@@ -166,7 +166,7 @@ async fn load(
         player.load(media, position_seconds)?;
         let snapshot = player.snapshot()?;
         #[cfg(target_os = "windows")]
-        show_playing(app, snapshot.playing);
+        show_playing(app, snapshot.playing, player.media());
         Ok(snapshot)
     })?;
     // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
@@ -231,7 +231,7 @@ async fn play(
     manager.with_player(|player| {
         player.play()?;
         #[cfg(target_os = "windows")]
-        show_playing(app, true);
+        show_playing(app, true, player.media());
         player.snapshot()
     })
 }
@@ -241,7 +241,7 @@ fn pause(app: &AppHandle, manager: &PlaybackManager) -> Result<PlaybackSnapshot,
     manager.with_player(|player| {
         player.pause()?;
         #[cfg(target_os = "windows")]
-        show_playing(app, false);
+        show_playing(app, false, player.media());
         player.snapshot()
     })
 }
@@ -271,7 +271,10 @@ fn update_metadata(
     let _ = app;
     manager.with_player(|player| {
         player.update_metadata(&media)?;
-        player.snapshot()
+        let snapshot = player.snapshot()?;
+        #[cfg(target_os = "windows")]
+        show_playing(app, snapshot.playing, player.media());
+        Ok(snapshot)
     })
 }
 
@@ -292,7 +295,7 @@ fn forward_controls(
             .transpose()?;
         manager.forward_controls(forward, remote.is_some());
         manager.with_player(|player| player.show_remote(remote.as_ref()))?;
-        show_playing_elsewhere(app, remote.as_ref().map(|remote| remote.playing));
+        show_playing_elsewhere(app, remote.as_ref());
         if let Some((scope, remote)) = scope.zip(remote) {
             show_artwork_later(app, scope, &remote.media);
         }
@@ -328,7 +331,7 @@ fn clear(
     manager.with_player(|player| {
         player.clear()?;
         #[cfg(target_os = "windows")]
-        show_playing(app, false);
+        show_playing(app, false, player.media());
         player.snapshot()
     })
 }

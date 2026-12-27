@@ -359,6 +359,11 @@ impl PlatformPlayer {
             .map_err(native_error)
     }
 
+    /// The loaded track, as it was last told.
+    pub(super) fn media(&self) -> Option<&PlaybackMedia> {
+        self.loaded.as_ref().map(|loaded| &loaded.media)
+    }
+
     /// The loaded or the reserved track, by the name its load or reservation gave it.
     fn listed(&mut self, item: &str) -> Option<&mut Listed> {
         [self.loaded.as_mut(), self.next.as_mut()]
