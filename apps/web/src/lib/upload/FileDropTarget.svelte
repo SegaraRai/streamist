@@ -3,12 +3,13 @@
 
   let {
     label,
-    disabled = false,
+    refusal = null,
     onfiles,
   }: {
     /** What dropping does, shown while files are over the page. */
     label: string;
-    disabled?: boolean;
+    /** Why the page takes no files now, shown in place of the label. */
+    refusal?: string | null;
     onfiles: (files: File[]) => void;
   } = $props();
 
@@ -20,8 +21,8 @@
   }
 
   /** An open dialog, such as the image viewer, covers what the files would be added to. */
-  function takesFiles(): boolean {
-    return !disabled && !document.querySelector("dialog:modal");
+  function isCovered(): boolean {
+    return Boolean(document.querySelector("dialog:modal"));
   }
 </script>
 
@@ -33,8 +34,8 @@
       return;
     }
     event.preventDefault();
-    dragging = takesFiles();
-    event.dataTransfer!.dropEffect = dragging ? "copy" : "none";
+    dragging = !isCovered();
+    event.dataTransfer!.dropEffect = dragging && !refusal ? "copy" : "none";
   }}
   ondragleave={(event) => {
     // Only leaving the window has nothing that the pointer goes on to.
@@ -49,21 +50,29 @@
     event.preventDefault();
     dragging = false;
     const files = [...(event.dataTransfer?.files ?? [])];
-    if (files.length > 0 && takesFiles()) {
+    if (files.length > 0 && !refusal && !isCovered()) {
       onfiles(files);
     }
   }}
 />
 
 {#if dragging}
-  <div {...style("fixed inset-0 z-50 grid p-4 bg-canvas/90 pointer-events-none")}>
+  <div {...style("fixed inset-0 z-50 grid p-4 bg-canvas/75 backdrop-blur-xl pointer-events-none")}>
     <div
       {...style(
-        "grid place-content-center gap-3 text-center text-lg text-ink font-semibold rounded-ui-lg border-2 border-accent border-dashed",
+        "grid place-content-center gap-3 text-center text-lg text-ink font-semibold rounded-ui-lg border-2 border-dashed",
+        refusal ? "border-line" : "border-accent",
       )}
     >
-      <span {...style("icon-lucide--cloud-upload mx-auto text-4xl text-accent-text")}></span>
-      {label}
+      <span
+        {...style(
+          "mx-auto text-4xl",
+          refusal
+            ? "icon-lucide--circle-alert text-muted"
+            : "icon-lucide--cloud-upload text-accent-text",
+        )}
+      ></span>
+      {refusal ?? label}
     </div>
   </div>
 {/if}

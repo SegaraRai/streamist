@@ -49,3 +49,9 @@
     translate: 290%;
   }
 }
+
+/* Says that the page takes files that are dropped, and opens the file picker. The dashes are for
+   this alone: what only says that a list is empty has none. */
+@utility drop-band {
+  @apply rounded-ui-lg border-accent/60 bg-surface text-muted flex min-h-24 w-full items-center gap-4 border border-dashed px-5 py-4 text-left;
+}

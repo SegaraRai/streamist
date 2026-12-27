@@ -14,6 +14,7 @@
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import ImageViewer from "#lib/images/ImageViewer.svelte";
   import AttachmentSection from "#lib/library/AttachmentSection.svelte";
+  import EmptyFiles from "#lib/library/EmptyFiles.svelte";
   import { sortImages } from "#lib/library/image-order.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -142,6 +143,19 @@
         ? $t`Header background`
         : null;
   }
+
+  /** Whether there is nothing on the page, which then has no sections either. */
+  const empty = $derived(
+    !items.length &&
+      !(
+        hasAttachments &&
+        (app.library.albumAttachments(owner.id).length ||
+          app.files.of(owner, "attachment").some((upload) => upload.status !== "done"))
+      ),
+  );
+  const emptyLabel = $derived(
+    hasAttachments ? $t`No images or attachments yet` : $t`No images yet`,
+  );
 
   const pageTitle = $derived(hasAttachments ? $t`Images and attachments` : $t`Images`);
   const full = $derived(images.length >= imageLimit(owner.type));
@@ -432,7 +446,11 @@
     {#if manages}
       <FileDropTarget
         label={hasAttachments ? $t`Drop files to add them` : $t`Drop images to add them`}
-        disabled={!canAdd}
+        refusal={canAdd
+          ? null
+          : full
+            ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+            : $t`Images cannot be added right now`}
         onfiles={addFiles}
       />
     {/if}
@@ -456,7 +474,7 @@
       }}
     />
 
-    {#if hasAttachments}
+    {#if hasAttachments && !empty}
       <header {...style("mt-10 min-h-9 section-heading-row")}>
         <h2>
           {$t`Images`}
@@ -596,11 +614,12 @@
           {/if}
         {/each}
       </ul>
-    {:else if manages}
+    {:else if !empty || !manages}
+      <EmptyFiles kind="image" label={empty ? emptyLabel : $t`No images yet`} />
+    {:else}
       <button
         {...style(
-          "grid min-h-56 w-full place-content-center gap-2 text-center text-muted bg-transparent rounded-ui-lg border border-accent/30 border-dashed",
-          "disabled:opacity-55 actionable:afvh:text-ink actionable:afvh:bg-accent/6 actionable:afvh:border-accent",
+          "drop-band disabled:opacity-55 actionable:afvh:bg-accent/6 actionable:afvh:border-accent",
         )}
         type="button"
         disabled={!canAdd}
@@ -608,32 +627,27 @@
           uploadInput?.click();
         }}
       >
-        <span {...style("icon-lucide--images mx-auto text-3xl")}></span>
-        <strong {...style("text-ink")}>
-          {$t`No images yet`}
-        </strong>
-        <span>
-          {hasAttachments
-            ? $t`Drop images or other files here, or choose them`
-            : $t`Drop images here, or choose them`}
+        <span {...style("icon-lucide--cloud-upload flex-none text-3xl text-accent-text")}></span>
+        <span {...style("grid min-w-0 flex-1 gap-0.5")}>
+          <strong {...style("text-base text-ink")}>
+            {emptyLabel}
+          </strong>
+          <small>
+            <!-- Nothing can be dropped on a touch screen. -->
+            <span {...style("touch:hidden")}>
+              {$t`Drop files here, or choose them`}
+            </span>
+            <span {...style("not-touch:hidden")}>
+              {$t`Tap to choose files`}
+            </span>
+          </small>
         </span>
       </button>
-    {:else}
-      <div
-        {...style(
-          "grid min-h-56 place-content-center gap-2 text-center text-muted rounded-ui-lg border border-line border-dashed",
-        )}
-      >
-        <span {...style("icon-lucide--images mx-auto text-3xl")}></span>
-        <p>
-          {$t`No images yet`}
-        </p>
-      </div>
     {/if}
 
     {#if hasAttachments}
       {#key owner.id}
-        <AttachmentSection bind:this={attachments} albumId={owner.id} />
+        <AttachmentSection bind:this={attachments} albumId={owner.id} hidden={empty} />
       {/key}
     {/if}
   </div>

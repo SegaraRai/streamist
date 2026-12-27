@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
-#: src/routes/(app)/upload/+page.svelte:134
+#: src/routes/(app)/upload/+page.svelte:133
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
@@ -44,7 +44,7 @@ msgstr "Adding {0}"
 msgid "Artist"
 msgstr "Artist"
 
-#: src/lib/upload/UploadDropZone.svelte:100
+#: src/lib/upload/UploadDropZone.svelte:62
 msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 
@@ -74,19 +74,23 @@ msgstr "Checking file… {percent}%"
 msgid "Choose encoding"
 msgstr "Choose encoding"
 
-#: src/lib/upload/UploadDropZone.svelte:85
+#: src/lib/upload/UploadDropZone.svelte:75
 msgid "Choose files"
 msgstr "Choose files"
 
-#: src/lib/upload/UploadDropZone.svelte:96
+#: src/lib/upload/UploadDropZone.svelte:86
 msgid "Choose folder"
 msgstr "Choose folder"
+
+#: src/lib/upload/UploadDropZone.svelte:58
+msgid "Choose music to add"
+msgstr "Choose music to add"
 
 #: src/lib/upload/CueEncodingDialog.svelte:85
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "Choose the text encoding of <0>{filename}</0>"
 
-#: src/routes/(app)/upload/+page.svelte:163
+#: src/routes/(app)/upload/+page.svelte:162
 msgid "Close"
 msgstr "Close"
 
@@ -154,9 +158,13 @@ msgstr "Dismiss"
 msgid "Dismiss {0}"
 msgstr "Dismiss {0}"
 
-#: src/lib/upload/UploadDropZone.svelte:73
-msgid "Drop your music here"
-msgstr "Drop your music here"
+#: src/lib/upload/UploadDropZone.svelte:55
+msgid "Drop music to add it"
+msgstr "Drop music to add it"
+
+#: src/lib/upload/UploadDropZone.svelte:21
+msgid "Drop music to import it"
+msgstr "Drop music to import it"
 
 #: src/lib/upload/status-label.ts:36
 msgid "Failed"
@@ -208,8 +216,8 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/routes/(app)/upload/+page.svelte:113
-#: src/routes/(app)/upload/+page.svelte:117
+#: src/routes/(app)/upload/+page.svelte:112
+#: src/routes/(app)/upload/+page.svelte:116
 msgid "Import music"
 msgstr "Import music"
 
@@ -229,12 +237,12 @@ msgstr "Load older jobs"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
-#: src/routes/(app)/upload/+page.svelte:127
+#: src/routes/(app)/upload/+page.svelte:126
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/upload/file-uploads.svelte.ts:330
-#: src/routes/(app)/upload/+page.svelte:60
+#: src/routes/(app)/upload/+page.svelte:59
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
@@ -243,6 +251,10 @@ msgstr "Media processing is temporarily unavailable."
 #: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
+
+#: src/lib/upload/UploadDropZone.svelte:22
+msgid "Music cannot be imported right now"
+msgstr "Music cannot be imported right now"
 
 #: src/lib/upload/upload-queue.svelte.ts:135
 msgid "Not enough browser storage to save this upload so it can resume later"
@@ -323,15 +335,15 @@ msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
 #: src/lib/upload/plan-selection.ts:104
-#: src/routes/(app)/upload/+page.svelte:67
+#: src/routes/(app)/upload/+page.svelte:66
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
 
-#: src/routes/(app)/upload/+page.svelte:118
+#: src/routes/(app)/upload/+page.svelte:117
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "Select files together or choose a folder to import each album directory separately."
 
-#: src/routes/(app)/upload/+page.svelte:157
+#: src/routes/(app)/upload/+page.svelte:156
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "Select the CUE sheet and every audio file it references in the same file picker."
 
@@ -352,7 +364,7 @@ msgstr "Sign in before uploading"
 msgid "Skipped"
 msgstr "Skipped"
 
-#: src/routes/(app)/upload/+page.svelte:151
+#: src/routes/(app)/upload/+page.svelte:150
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
@@ -440,8 +452,8 @@ msgstr "Unable to load jobs"
 #: src/lib/upload/file-uploads.svelte.ts:309
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
-#: src/routes/(app)/upload/+page.svelte:74
-#: src/routes/(app)/upload/+page.svelte:79
+#: src/routes/(app)/upload/+page.svelte:73
+#: src/routes/(app)/upload/+page.svelte:78
 msgid "Upload failed"
 msgstr "Upload failed"
 

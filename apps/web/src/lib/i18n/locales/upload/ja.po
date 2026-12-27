@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
 
-#: src/routes/(app)/upload/+page.svelte:134
+#: src/routes/(app)/upload/+page.svelte:133
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
@@ -44,7 +44,7 @@ msgstr "{0}を追加中"
 msgid "Artist"
 msgstr "アーティスト"
 
-#: src/lib/upload/UploadDropZone.svelte:100
+#: src/lib/upload/UploadDropZone.svelte:62
 msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "音声、アートワーク、歌詞（LRC）、CUE、LOG、ノート"
 
@@ -74,19 +74,23 @@ msgstr "ファイルを確認中… {percent}%"
 msgid "Choose encoding"
 msgstr "文字コードを選択"
 
-#: src/lib/upload/UploadDropZone.svelte:85
+#: src/lib/upload/UploadDropZone.svelte:75
 msgid "Choose files"
 msgstr "ファイルを選択"
 
-#: src/lib/upload/UploadDropZone.svelte:96
+#: src/lib/upload/UploadDropZone.svelte:86
 msgid "Choose folder"
 msgstr "フォルダーを選択"
+
+#: src/lib/upload/UploadDropZone.svelte:58
+msgid "Choose music to add"
+msgstr "追加する音楽を選択"
 
 #: src/lib/upload/CueEncodingDialog.svelte:85
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "<0>{filename}</0> の文字コードを選択"
 
-#: src/routes/(app)/upload/+page.svelte:163
+#: src/routes/(app)/upload/+page.svelte:162
 msgid "Close"
 msgstr "閉じる"
 
@@ -154,9 +158,13 @@ msgstr "閉じる"
 msgid "Dismiss {0}"
 msgstr "{0}を閉じる"
 
-#: src/lib/upload/UploadDropZone.svelte:73
-msgid "Drop your music here"
-msgstr "音楽をここにドロップ"
+#: src/lib/upload/UploadDropZone.svelte:55
+msgid "Drop music to add it"
+msgstr "音楽をドロップして追加"
+
+#: src/lib/upload/UploadDropZone.svelte:21
+msgid "Drop music to import it"
+msgstr "ドロップして取り込む"
 
 #: src/lib/upload/status-label.ts:36
 msgid "Failed"
@@ -208,8 +216,8 @@ msgstr "取り込みを完了できませんでした"
 msgid "Import jobs"
 msgstr "取り込み状況"
 
-#: src/routes/(app)/upload/+page.svelte:113
-#: src/routes/(app)/upload/+page.svelte:117
+#: src/routes/(app)/upload/+page.svelte:112
+#: src/routes/(app)/upload/+page.svelte:116
 msgid "Import music"
 msgstr "音楽を追加"
 
@@ -229,12 +237,12 @@ msgstr "過去の取り込みを読み込む"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "ログ、メモ、ブックレットは200 MB以下にしてください"
 
-#: src/routes/(app)/upload/+page.svelte:127
+#: src/routes/(app)/upload/+page.svelte:126
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/upload/file-uploads.svelte.ts:330
-#: src/routes/(app)/upload/+page.svelte:60
+#: src/routes/(app)/upload/+page.svelte:59
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
@@ -243,6 +251,10 @@ msgstr "メディア処理は一時的に利用できません。"
 #: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
+
+#: src/lib/upload/UploadDropZone.svelte:22
+msgid "Music cannot be imported right now"
+msgstr "今は音楽を取り込めません"
 
 #: src/lib/upload/upload-queue.svelte.ts:135
 msgid "Not enough browser storage to save this upload so it can resume later"
@@ -323,15 +335,15 @@ msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
 #: src/lib/upload/plan-selection.ts:104
-#: src/routes/(app)/upload/+page.svelte:67
+#: src/routes/(app)/upload/+page.svelte:66
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
 
-#: src/routes/(app)/upload/+page.svelte:118
+#: src/routes/(app)/upload/+page.svelte:117
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "ファイルをまとめて選択するか、フォルダーを選んでアルバムごとに取り込めます。"
 
-#: src/routes/(app)/upload/+page.svelte:157
+#: src/routes/(app)/upload/+page.svelte:156
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
 
@@ -352,7 +364,7 @@ msgstr "アップロードする前にサインインしてください"
 msgid "Skipped"
 msgstr "スキップ"
 
-#: src/routes/(app)/upload/+page.svelte:151
+#: src/routes/(app)/upload/+page.svelte:150
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
@@ -440,8 +452,8 @@ msgstr "取り込み履歴を読み込めませんでした"
 #: src/lib/upload/file-uploads.svelte.ts:309
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
-#: src/routes/(app)/upload/+page.svelte:74
-#: src/routes/(app)/upload/+page.svelte:79
+#: src/routes/(app)/upload/+page.svelte:73
+#: src/routes/(app)/upload/+page.svelte:78
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 

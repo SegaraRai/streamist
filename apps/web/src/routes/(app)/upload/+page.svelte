@@ -25,7 +25,6 @@
   const client = app.client;
   const uploads = app.uploads;
 
-  let dragging = $state(false);
   let selectionError = $state<UiMessage | null>(null);
 
   // The first render shows the imports and readiness that the server read with the page.
@@ -117,7 +116,7 @@
     title={$t`Import music`}
     description={$t`Select files together or choose a folder to import each album directory separately.`}
   />
-  <UploadDropZone bind:dragging disabled={!canImport} onfiles={accept} />
+  <UploadDropZone disabled={!canImport} onfiles={accept} />
   {#if !canImport}
     <div
       {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line select-text")}

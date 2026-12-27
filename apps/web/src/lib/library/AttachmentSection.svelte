@@ -8,6 +8,7 @@
 
   import { formatBytes } from "#lib/format.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import EmptyFiles from "#lib/library/EmptyFiles.svelte";
   import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -21,7 +22,14 @@
 
   const app = useApp();
 
-  let { albumId }: { albumId: string } = $props();
+  let {
+    albumId,
+    hidden = false,
+  }: {
+    albumId: string;
+    /** Leaves out the list, but not the dialogs: one may be about the last file, and still close. */
+    hidden?: boolean;
+  } = $props();
 
   const attachments = $derived(app.library.albumAttachments(albumId));
   const items = $derived(
@@ -111,124 +119,124 @@
   }
 </script>
 
-<section
-  bind:this={section}
-  {...style("mt-10 scroll-mt-24 scroll-mb-6")}
-  id="attachments"
-  aria-labelledby={`attachments-${albumId}`}
->
-  <!-- As tall as the heading of the images, which has buttons beside it. -->
-  <header {...style("min-h-9 section-heading-row")}>
-    <h2 id={`attachments-${albumId}`}>
-      {$t`Attachments`}
-    </h2>
-  </header>
-  {#if items.length}
-    <ul {...style("item-list")}>
-      {#each items as entry (entry.key)}
-        {#if entry.upload}
-          <li {...style("item-row")}>
-            <UploadingFile upload={entry.upload} layout="file" />
-          </li>
-        {:else}
-          {const attachment = $derived(entry.item)}
-          <li {@attach actionMenuOnContextMenu} {...style("item-row press-row")}>
-            <span {...style("item-row-icon")}>
-              <span
-                {...style(
-                  {
-                    pdf: "icon-lucide--book-open",
-                    text: "icon-lucide--file-text",
-                    other: "icon-lucide--file",
-                  }[fileType(attachment)],
-                )}
-              ></span>
-            </span>
-            <div {...style("select-text item-row-content")}>
-              <strong {...style("block truncate font-medium")} title={attachment.name}>
-                {attachment.name}
-              </strong>
-              <small {...style("text-muted")}>
-                {details(attachment)}
-              </small>
-            </div>
-            <ActionMenu
-              id={`attachment-actions-${attachment.id}`}
-              label={$t`Actions for ${attachment.name}`}
-            >
-              {#snippet trigger()}
-                <span {...style("icon-lucide--ellipsis text-lg")}></span>
-              {/snippet}
-              <button
-                {...style("action-menu-item")}
-                type="button"
-                disabled={!attachment.sourceFile?.downloadPath}
-                onclick={() => {
-                  void download(attachment);
-                }}
+{#if !hidden}
+  <section
+    bind:this={section}
+    {...style("mt-10 scroll-mt-24 scroll-mb-6")}
+    id="attachments"
+    aria-labelledby={`attachments-${albumId}`}
+  >
+    <!-- As tall as the heading of the images, which has buttons beside it. -->
+    <header {...style("min-h-9 section-heading-row")}>
+      <h2 id={`attachments-${albumId}`}>
+        {$t`Attachments`}
+      </h2>
+    </header>
+    {#if items.length}
+      <ul {...style("item-list")}>
+        {#each items as entry (entry.key)}
+          {#if entry.upload}
+            <li {...style("item-row")}>
+              <UploadingFile upload={entry.upload} layout="file" />
+            </li>
+          {:else}
+            {const attachment = $derived(entry.item)}
+            <li {@attach actionMenuOnContextMenu} {...style("item-row press-row")}>
+              <span {...style("item-row-icon")}>
+                <span
+                  {...style(
+                    {
+                      pdf: "icon-lucide--book-open",
+                      text: "icon-lucide--file-text",
+                      other: "icon-lucide--file",
+                    }[fileType(attachment)],
+                  )}
+                ></span>
+              </span>
+              <div {...style("select-text item-row-content")}>
+                <strong {...style("block truncate font-medium")} title={attachment.name}>
+                  {attachment.name}
+                </strong>
+                <small {...style("text-muted")}>
+                  {details(attachment)}
+                </small>
+              </div>
+              <ActionMenu
+                id={`attachment-actions-${attachment.id}`}
+                label={$t`Actions for ${attachment.name}`}
               >
-                <span {...style("icon-lucide--download")}></span>
-                {$t`Download`}
-              </button>
-              {#if app.canManageLibrary}
-                <div {...style("action-menu-divider")} role="separator"></div>
+                {#snippet trigger()}
+                  <span {...style("icon-lucide--ellipsis text-lg")}></span>
+                {/snippet}
                 <button
                   {...style("action-menu-item")}
                   type="button"
+                  disabled={!attachment.sourceFile?.downloadPath}
                   onclick={() => {
-                    chosen = attachment;
-                    name = attachment.name;
-                    renameDialog?.showModal();
+                    void download(attachment);
                   }}
                 >
-                  <span {...style("icon-lucide--pencil")}></span>
-                  {$t`Rename`}
+                  <span {...style("icon-lucide--download")}></span>
+                  {$t`Download`}
                 </button>
-                <button
-                  {...style("action-menu-item")}
-                  type="button"
-                  disabled={!targets.length}
-                  onclick={() => {
-                    chosen = attachment;
-                    targetId = "";
-                    moveDialog?.showModal();
-                  }}
-                >
-                  <span {...style("icon-lucide--folder-input")}></span>
-                  {$t`Move to another album`}
-                </button>
-                <div {...style("action-menu-divider")} role="separator"></div>
-                <button
-                  {...style("text-danger action-menu-item")}
-                  type="button"
-                  onclick={() => {
-                    chosen = attachment;
-                    deleteDialog?.showModal();
-                  }}
-                >
-                  <span {...style("icon-lucide--trash-2")}></span>
-                  {$t`Delete`}
-                </button>
-              {/if}
-            </ActionMenu>
-          </li>
-        {/if}
-      {/each}
-    </ul>
-  {:else}
-    <p {...style("text-muted")}>
-      {$t`No attachments yet`}
-    </p>
-  {/if}
-  {#if status}
-    <p
-      {...style("mt-3 text-sm", failed ? "text-danger" : "text-muted")}
-      role={failed ? "alert" : "status"}
-    >
-      {typeof status === "string" ? status : $t(status)}
-    </p>
-  {/if}
-</section>
+                {#if app.canManageLibrary}
+                  <div {...style("action-menu-divider")} role="separator"></div>
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      chosen = attachment;
+                      name = attachment.name;
+                      renameDialog?.showModal();
+                    }}
+                  >
+                    <span {...style("icon-lucide--pencil")}></span>
+                    {$t`Rename`}
+                  </button>
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    disabled={!targets.length}
+                    onclick={() => {
+                      chosen = attachment;
+                      targetId = "";
+                      moveDialog?.showModal();
+                    }}
+                  >
+                    <span {...style("icon-lucide--folder-input")}></span>
+                    {$t`Move to another album`}
+                  </button>
+                  <div {...style("action-menu-divider")} role="separator"></div>
+                  <button
+                    {...style("text-danger action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      chosen = attachment;
+                      deleteDialog?.showModal();
+                    }}
+                  >
+                    <span {...style("icon-lucide--trash-2")}></span>
+                    {$t`Delete`}
+                  </button>
+                {/if}
+              </ActionMenu>
+            </li>
+          {/if}
+        {/each}
+      </ul>
+    {:else}
+      <EmptyFiles kind="attachment" label={$t`No attachments yet`} />
+    {/if}
+    {#if status}
+      <p
+        {...style("mt-3 text-sm", failed ? "text-danger" : "text-muted")}
+        role={failed ? "alert" : "status"}
+      >
+        {typeof status === "string" ? status : $t(status)}
+      </p>
+    {/if}
+  </section>
+{/if}
 
 <ModalDialog
   bind:element={renameDialog}
