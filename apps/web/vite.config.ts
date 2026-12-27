@@ -254,6 +254,8 @@ export default defineConfig(({ command, mode }) => {
         },
         "lint:styles": {
           command: "stillwind check --max-warnings 0",
+          // It resolves the `$types` that SvelteKit's sync step generates.
+          dependsOn: ["sync"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
           },
