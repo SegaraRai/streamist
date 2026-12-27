@@ -99,7 +99,11 @@ fn open_window(
         });
     // The pages draw the title bar.
     #[cfg(target_os = "windows")]
-    let window = window.decorations(false);
+    let window = window
+        .decorations(false)
+        // Windows gives a window's drops either to the app or to its page, and the pages take them:
+        // files to add, and the tracks of a playlist to reorder.
+        .disable_drag_drop_handler();
     Ok(adjust(window).build()?)
 }
 

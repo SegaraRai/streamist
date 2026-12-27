@@ -217,6 +217,11 @@
     }
   }
 
+  /** Whether this is the Windows app, whose window takes Alt+Enter too. It is known once the list opens. */
+  const inWindowsApp = $derived(
+    app.shortcuts.listOpen && document.documentElement.dataset.titleBar !== undefined,
+  );
+
   const groups = $derived([
     {
       title: $t`Playback`,
@@ -284,6 +289,14 @@
           keys: [["."]],
           label: $t`Open the menu of what has the focus`,
         },
+        ...(inWindowsApp
+          ? [
+              {
+                keys: [["F11"], ["Alt", "Enter"]],
+                label: $t`Full screen`,
+              },
+            ]
+          : []),
         {
           keys: [["?"]],
           label: $t`Show this list`,

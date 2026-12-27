@@ -76,7 +76,7 @@ msgstr "{0, plural, other {ほか#曲}}"
 msgid "{0, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
 msgstr "{0, plural, one {このトラックを追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
 
-#: src/lib/library/FileManager.svelte:125
+#: src/lib/library/FileManager.svelte:126
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
 msgstr "{activeCount, plural, other {#件を追加中}}"
 
@@ -96,11 +96,11 @@ msgstr "{count, plural, other {#曲}}"
 msgid "{days, plural, one {# day left} other {# days left}}"
 msgstr "{days, plural, other {あと#日}}"
 
-#: src/lib/library/FileManager.svelte:126
+#: src/lib/library/FileManager.svelte:127
 msgid "{failedCount, plural, one {# failed} other {# failed}}"
 msgstr "{failedCount, plural, other {#件失敗}}"
 
-#: src/lib/library/FileManager.svelte:160
+#: src/lib/library/FileManager.svelte:161
 msgid "{leftOut, plural, one {# file was left out, as it would go past the limit.} other {# files were left out, as they would go past the limit.}}"
 msgstr "{leftOut, plural, other {#件は上限を超えるため追加していません。}}"
 
@@ -130,11 +130,11 @@ msgstr "同じ名前のタグがすでにあります"
 msgid "Actions for {0}"
 msgstr "{0}の操作"
 
-#: src/lib/images/ImageViewer.svelte:439
+#: src/lib/images/ImageViewer.svelte:450
 msgid "Actual size"
 msgstr "等倍"
 
-#: src/lib/images/ImageViewer.svelte:440
+#: src/lib/images/ImageViewer.svelte:451
 msgid "Actual size (1)"
 msgstr "等倍 (1)"
 
@@ -155,11 +155,11 @@ msgstr "別名を追加…"
 msgid "Add contributor"
 msgstr "参加者を追加"
 
-#: src/lib/library/FileManager.svelte:425
+#: src/lib/library/FileManager.svelte:426
 msgid "Add files"
 msgstr "ファイルを追加"
 
-#: src/lib/library/FileManager.svelte:425
+#: src/lib/library/FileManager.svelte:426
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -261,8 +261,8 @@ msgstr "アーティスト"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
-#: src/lib/library/FileManager.svelte:56
-#: src/lib/library/FileManager.svelte:139
+#: src/lib/library/FileManager.svelte:57
+#: src/lib/library/FileManager.svelte:140
 msgid "Artwork"
 msgstr "アートワーク"
 
@@ -325,14 +325,14 @@ msgstr "履歴を消去"
 msgid "Clear search"
 msgstr "検索をクリア"
 
-#: src/lib/images/ImageViewer.svelte:509
-#: src/lib/images/ImageViewer.svelte:533
+#: src/lib/images/ImageViewer.svelte:520
+#: src/lib/images/ImageViewer.svelte:544
 #: src/lib/library/TrackActions.svelte:761
 msgid "Close"
 msgstr "閉じる"
 
-#: src/lib/images/ImageViewer.svelte:510
-#: src/lib/images/ImageViewer.svelte:534
+#: src/lib/images/ImageViewer.svelte:521
+#: src/lib/images/ImageViewer.svelte:545
 msgid "Close (Esc)"
 msgstr "閉じる (Esc)"
 
@@ -378,7 +378,7 @@ msgstr "アーティストを作成できませんでした"
 msgid "Could not download the file"
 msgstr "ファイルをダウンロードできませんでした"
 
-#: src/lib/library/FileManager.svelte:175
+#: src/lib/library/FileManager.svelte:176
 #: src/lib/library/TrackActions.svelte:294
 #: src/lib/library/TrackActions.svelte:303
 msgid "Could not export the file"
@@ -456,8 +456,8 @@ msgstr "CUEシート"
 #: src/lib/library/AttachmentSection.svelte:210
 #: src/lib/library/AttachmentSection.svelte:310
 #: src/lib/library/CollectionActions.svelte:493
-#: src/lib/library/FileManager.svelte:359
-#: src/lib/library/FileManager.svelte:617
+#: src/lib/library/FileManager.svelte:360
+#: src/lib/library/FileManager.svelte:648
 #: src/lib/library/PlaylistActions.svelte:160
 #: src/lib/library/PlaylistActions.svelte:212
 msgid "Delete"
@@ -493,7 +493,7 @@ msgstr "完全に削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/FileManager.svelte:615
+#: src/lib/library/FileManager.svelte:646
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
@@ -565,6 +565,22 @@ msgstr "{0}の元ファイルをダウンロード"
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "トラックをドラッグするか、Altキーと上下の矢印キーを押して並べ替えできます。"
 
+#: src/lib/library/FileManager.svelte:434
+msgid "Drop files to add them"
+msgstr "ドロップして追加"
+
+#: src/lib/library/FileManager.svelte:618
+msgid "Drop images here, or choose them"
+msgstr "画像をここにドロップするか、クリックして選択"
+
+#: src/lib/library/FileManager.svelte:617
+msgid "Drop images or other files here, or choose them"
+msgstr "画像やほかのファイルをここにドロップするか、クリックして選択"
+
+#: src/lib/library/FileManager.svelte:434
+msgid "Drop images to add them"
+msgstr "ドロップして画像を追加"
+
 #: src/lib/library/TrackActions.svelte:586
 msgid "Duration"
 msgstr "再生時間"
@@ -620,23 +636,23 @@ msgid "Encoded"
 msgstr "変換済み"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:369
+#: src/lib/images/ImageViewer.svelte:380
 msgid "Encoded · {0}"
 msgstr "変換済み · {0}"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:363
+#: src/lib/images/ImageViewer.svelte:374
 msgid "Encoded · {0} · Loading the original…"
 msgstr "変換済み · {0} · 元画像を読み込み中…"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
 #. placeholder {1}: sizeLabel(natural)
-#: src/lib/images/ImageViewer.svelte:365
+#: src/lib/images/ImageViewer.svelte:376
 msgid "Encoded · {0} · The original ({1}) cannot be shown here"
 msgstr "変換済み · {0} · 元画像（{1}）はここでは表示できません"
 
 #. placeholder {0}: sizeLabel(encoded ?? natural)
-#: src/lib/images/ImageViewer.svelte:367
+#: src/lib/images/ImageViewer.svelte:378
 msgid "Encoded · {0} · The original could not be loaded"
 msgstr "変換済み · {0} · 元画像を読み込めませんでした"
 
@@ -656,7 +672,7 @@ msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除しま
 msgid "Export CUE sheet"
 msgstr "CUEシートを書き出す"
 
-#: src/lib/library/FileManager.svelte:346
+#: src/lib/library/FileManager.svelte:347
 msgid "Export encoded"
 msgstr "変換後のファイルを書き出す"
 
@@ -669,9 +685,9 @@ msgstr "ファイルを書き出す"
 msgid "Export files"
 msgstr "ファイルを書き出す"
 
-#: src/lib/images/ImageViewer.svelte:453
-#: src/lib/images/ImageViewer.svelte:454
-#: src/lib/library/FileManager.svelte:336
+#: src/lib/images/ImageViewer.svelte:464
+#: src/lib/images/ImageViewer.svelte:465
+#: src/lib/library/FileManager.svelte:337
 #: src/lib/library/TrackActions.svelte:682
 msgid "Export original"
 msgstr "元のファイルを書き出す"
@@ -680,11 +696,11 @@ msgstr "元のファイルを書き出す"
 msgid "Featured artist"
 msgstr "フィーチャリング"
 
-#: src/lib/images/ImageViewer.svelte:428
+#: src/lib/images/ImageViewer.svelte:439
 msgid "Fit to screen"
 msgstr "画面に合わせる"
 
-#: src/lib/images/ImageViewer.svelte:429
+#: src/lib/images/ImageViewer.svelte:440
 msgid "Fit to screen (0)"
 msgstr "画面に合わせる (0)"
 
@@ -714,7 +730,7 @@ msgstr "ジャンル"
 msgid "Getting everything ready…"
 msgstr "準備しています…"
 
-#: src/lib/library/FileManager.svelte:374
+#: src/lib/library/FileManager.svelte:375
 msgid "Grid"
 msgstr "グリッド"
 
@@ -722,8 +738,8 @@ msgstr "グリッド"
 msgid "Guess from the text"
 msgstr "文字から推定"
 
-#: src/lib/library/FileManager.svelte:62
-#: src/lib/library/FileManager.svelte:141
+#: src/lib/library/FileManager.svelte:63
+#: src/lib/library/FileManager.svelte:142
 msgid "Header background"
 msgstr "ヘッダー背景"
 
@@ -735,21 +751,21 @@ msgstr "画像"
 msgid "Image · {size}"
 msgstr "画像 · {size}"
 
-#: src/lib/library/FileManager.svelte:273
+#: src/lib/library/FileManager.svelte:274
 msgid "Image actions"
 msgstr "画像の操作"
 
-#: src/lib/images/ImageViewer.svelte:484
+#: src/lib/images/ImageViewer.svelte:495
 msgid "Image viewer"
 msgstr "画像ビューワ"
 
 #. placeholder {0}: image.name
-#: src/lib/images/ImageViewer.svelte:484
+#: src/lib/images/ImageViewer.svelte:495
 msgid "Image: {0}"
 msgstr "画像：{0}"
 
-#: src/lib/library/FileManager.svelte:145
-#: src/lib/library/FileManager.svelte:453
+#: src/lib/library/FileManager.svelte:146
+#: src/lib/library/FileManager.svelte:462
 msgid "Images"
 msgstr "画像"
 
@@ -759,7 +775,7 @@ msgid "Images ({0})"
 msgstr "画像（{0}）"
 
 #: src/lib/library/CollectionActions.svelte:363
-#: src/lib/library/FileManager.svelte:145
+#: src/lib/library/FileManager.svelte:146
 msgid "Images and attachments"
 msgstr "画像と添付ファイル"
 
@@ -792,7 +808,7 @@ msgstr "言語"
 msgid "Largest"
 msgstr "サイズが大きい順"
 
-#: src/lib/library/FileManager.svelte:385
+#: src/lib/library/FileManager.svelte:386
 msgid "List"
 msgstr "リスト"
 
@@ -821,8 +837,8 @@ msgstr "歌詞"
 msgid "Lyrics in the LRC format follow the music."
 msgstr "LRC形式の歌詞は、曲に合わせて表示されます。"
 
-#: src/lib/images/ImageViewer.svelte:468
-#: src/lib/images/ImageViewer.svelte:469
+#: src/lib/images/ImageViewer.svelte:479
+#: src/lib/images/ImageViewer.svelte:480
 #: src/lib/library/CollectionActions.svelte:363
 #: src/lib/library/PlaylistActions.svelte:137
 msgid "Manage images"
@@ -878,7 +894,7 @@ msgid "Music appears here once the library's owner shares it with this profile."
 msgstr "ライブラリのオーナーがこのプロファイルに公開すると、ここに音楽が表示されます。"
 
 #: src/lib/library/AttachmentSection.svelte:249
-#: src/lib/library/FileManager.svelte:247
+#: src/lib/library/FileManager.svelte:248
 msgid "Name"
 msgstr "名前"
 
@@ -894,11 +910,11 @@ msgstr "新しい別名"
 msgid "New playlist"
 msgstr "新しいプレイリスト"
 
-#: src/lib/images/ImageViewer.svelte:598
+#: src/lib/images/ImageViewer.svelte:620
 msgid "Next image"
 msgstr "次の画像"
 
-#: src/lib/images/ImageViewer.svelte:599
+#: src/lib/images/ImageViewer.svelte:621
 msgid "Next image (])"
 msgstr "次の画像 (])"
 
@@ -910,7 +926,8 @@ msgstr "影響を受けるアルバムはありません。"
 msgid "No attachments yet"
 msgstr "添付ファイルはまだありません"
 
-#: src/lib/library/FileManager.svelte:598
+#: src/lib/library/FileManager.svelte:613
+#: src/lib/library/FileManager.svelte:629
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -918,7 +935,7 @@ msgstr "画像はまだありません"
 msgid "No playlists yet."
 msgstr "プレイリストはまだありません。"
 
-#: src/lib/library/FileManager.svelte:52
+#: src/lib/library/FileManager.svelte:53
 msgid "No role"
 msgstr "役割なし"
 
@@ -954,7 +971,7 @@ msgid "Original"
 msgstr "オリジナル"
 
 #. placeholder {0}: sizeLabel(natural)
-#: src/lib/images/ImageViewer.svelte:361
+#: src/lib/images/ImageViewer.svelte:372
 msgid "Original · {0}"
 msgstr "元画像 · {0}"
 
@@ -1041,11 +1058,11 @@ msgstr "プレイリストが見つかりません"
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/images/ImageViewer.svelte:582
+#: src/lib/images/ImageViewer.svelte:604
 msgid "Previous image"
 msgstr "前の画像"
 
-#: src/lib/images/ImageViewer.svelte:583
+#: src/lib/images/ImageViewer.svelte:605
 msgid "Previous image ([)"
 msgstr "前の画像 ([)"
 
@@ -1161,7 +1178,7 @@ msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
 #: src/lib/library/CreditEditor.svelte:170
-#: src/lib/library/FileManager.svelte:544
+#: src/lib/library/FileManager.svelte:553
 msgid "Role"
 msgstr "役割"
 
@@ -1259,7 +1276,7 @@ msgstr "並べ替え用タイトル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/lib/library/FileManager.svelte:322
+#: src/lib/library/FileManager.svelte:323
 msgid "Stop using"
 msgstr "使用をやめる"
 
@@ -1329,17 +1346,17 @@ msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
 #: src/lib/library/AttachmentSection.svelte:70
-#: src/lib/library/FileManager.svelte:173
+#: src/lib/library/FileManager.svelte:174
 #: src/lib/library/TrackActions.svelte:291
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
-#: src/lib/library/FileManager.svelte:616
+#: src/lib/library/FileManager.svelte:647
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/FileManager.svelte:408
+#: src/lib/library/FileManager.svelte:409
 msgid "This item has as many images as it can hold ({0})."
 msgstr "この項目に追加できる画像の上限（{0}枚）に達しています。"
 
@@ -1414,25 +1431,25 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Upload artwork"
 msgstr "アートワークをアップロード"
 
-#: src/lib/library/FileManager.svelte:298
+#: src/lib/library/FileManager.svelte:299
 msgid "Use as artwork"
 msgstr "アートワークにする"
 
-#: src/lib/library/FileManager.svelte:310
+#: src/lib/library/FileManager.svelte:311
 msgid "Use as header background"
 msgstr "ヘッダー背景にする"
 
-#: src/lib/library/FileManager.svelte:285
-#: src/lib/library/FileManager.svelte:369
+#: src/lib/library/FileManager.svelte:286
+#: src/lib/library/FileManager.svelte:370
 msgid "View"
 msgstr "表示"
 
 #. placeholder {0}: image.name
-#: src/lib/library/FileManager.svelte:215
+#: src/lib/library/FileManager.svelte:216
 msgid "View {0}"
 msgstr "{0}を表示"
 
-#: src/lib/library/CollectionHero.svelte:131
+#: src/lib/library/CollectionHero.svelte:132
 msgid "View artwork"
 msgstr "アートワークを表示"
 
@@ -1457,18 +1474,18 @@ msgstr "ライブラリをすぐ検索できます。"
 msgid "Your library is ready for its first track."
 msgstr "最初のトラックを追加できます。"
 
-#: src/lib/images/ImageViewer.svelte:415
+#: src/lib/images/ImageViewer.svelte:426
 msgid "Zoom in"
 msgstr "拡大"
 
-#: src/lib/images/ImageViewer.svelte:416
+#: src/lib/images/ImageViewer.svelte:427
 msgid "Zoom in (+)"
 msgstr "拡大 (+)"
 
-#: src/lib/images/ImageViewer.svelte:399
+#: src/lib/images/ImageViewer.svelte:410
 msgid "Zoom out"
 msgstr "縮小"
 
-#: src/lib/images/ImageViewer.svelte:400
+#: src/lib/images/ImageViewer.svelte:411
 msgid "Zoom out (-)"
 msgstr "縮小 (-)"

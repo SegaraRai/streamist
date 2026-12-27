@@ -22,6 +22,7 @@
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { withUploads } from "#lib/upload/added-items.ts";
+  import FileDropTarget from "#lib/upload/FileDropTarget.svelte";
   import UploadingFile from "#lib/upload/UploadingFile.svelte";
 
   type Role = PublicImage["role"];
@@ -409,7 +410,7 @@
           : undefined}
     >
       {#snippet actions()}
-        {#if !hasAttachments}
+        {#if !hasAttachments && items.length}
           {@render viewSwitch()}
         {/if}
         {#if manages}
@@ -427,6 +428,14 @@
         {/if}
       {/snippet}
     </PageIntro>
+
+    {#if manages}
+      <FileDropTarget
+        label={hasAttachments ? $t`Drop files to add them` : $t`Drop images to add them`}
+        disabled={!canAdd}
+        onfiles={addFiles}
+      />
+    {/if}
 
     <input
       bind:this={uploadInput}
@@ -587,6 +596,28 @@
           {/if}
         {/each}
       </ul>
+    {:else if manages}
+      <button
+        {...style(
+          "grid min-h-56 w-full place-content-center gap-2 text-center text-muted bg-transparent rounded-ui-lg border border-accent/30 border-dashed",
+          "disabled:opacity-55 actionable:afvh:text-ink actionable:afvh:bg-accent/6 actionable:afvh:border-accent",
+        )}
+        type="button"
+        disabled={!canAdd}
+        onclick={() => {
+          uploadInput?.click();
+        }}
+      >
+        <span {...style("icon-lucide--images mx-auto text-3xl")}></span>
+        <strong {...style("text-ink")}>
+          {$t`No images yet`}
+        </strong>
+        <span>
+          {hasAttachments
+            ? $t`Drop images or other files here, or choose them`
+            : $t`Drop images here, or choose them`}
+        </span>
+      </button>
     {:else}
       <div
         {...style(
