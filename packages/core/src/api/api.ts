@@ -6,25 +6,15 @@ import {
   PublicJobSummarySchema,
 } from "../ingest/jobs.ts";
 import {
-  CheckpointUploadPartsRequestSchema,
-  CompleteUploadRequestSchema,
-  CreateUploadRequestSchema,
   CreateUploadResponseSchema,
   PendingUploadSchema,
-  SignUploadPartsRequestSchema,
   UploadCheckpointPartSchema,
 } from "../ingest/media.ts";
 import { LibraryPartSchema } from "../library-part/schema.ts";
-import {
-  AlbumSchema,
-  ArtistSchema,
-  PlaylistSchema,
-  TrackSchema,
-  UserSchema,
-} from "../library/entities.ts";
+import { UserSchema } from "../library/entities.ts";
 import { ProfilesResponseSchema } from "../library/profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "../library/public-library.ts";
-import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "../library/sync.ts";
+import { OfflineMutationEnvelopeSchema } from "../library/sync.ts";
 import { LIMITS } from "../limits.ts";
 import { PlaybackSummarySchema } from "../playback/playback.ts";
 import { PlayerViewSchema } from "../playback/player-view.ts";
@@ -94,11 +84,6 @@ export const BootstrapResponseSchema = apiResult(
 
 export const TrackDetailsResponseSchema = apiResult(TrackDetailsSchema);
 
-export const PullChangesRequestSchema = z.object({
-  afterRevision: RevisionSchema,
-  limit: z.int().min(1).max(1000).default(250),
-});
-
 export const PullChangesResponseSchema = apiResult(
   z.object({
     mode: z.enum(["delta", "snapshot"]),
@@ -120,42 +105,6 @@ export const PullChangesResponseSchema = apiResult(
 export const PushMutationsRequestSchema = z.object({
   mutations: z.array(OfflineMutationEnvelopeSchema).min(1).max(100),
 });
-
-export const PushMutationsResponseSchema = apiResult(
-  z.object({
-    receipts: z.array(MutationReceiptSchema),
-    revision: RevisionSchema,
-  }),
-);
-
-export const ListLibraryRequestSchema = z.object({
-  cursor: z.string().min(1).optional(),
-  limit: z.int().min(1).max(200).default(50),
-});
-
-export const ListArtistsResponseSchema = apiResult(
-  z.object({ items: z.array(ArtistSchema), page: PageInfoSchema }),
-);
-
-export const ListAlbumsResponseSchema = apiResult(
-  z.object({ items: z.array(AlbumSchema), page: PageInfoSchema }),
-);
-
-export const ListTracksResponseSchema = apiResult(
-  z.object({ items: z.array(TrackSchema), page: PageInfoSchema }),
-);
-
-export const ListPlaylistsResponseSchema = apiResult(
-  z.object({ items: z.array(PlaylistSchema), page: PageInfoSchema }),
-);
-
-export const EntityIdParamsSchema = z.discriminatedUnion("entityType", [
-  z.object({ entityType: z.literal("artist"), id: ArtistIdSchema }),
-  z.object({ entityType: z.literal("album"), id: AlbumIdSchema }),
-  z.object({ entityType: z.literal("track"), id: TrackIdSchema }),
-  z.object({ entityType: z.literal("playlist"), id: PlaylistIdSchema }),
-  z.object({ entityType: z.literal("image"), id: ImageIdSchema }),
-]);
 
 export const CreateUploadApiResponseSchema = apiResult(CreateUploadResponseSchema);
 
@@ -291,61 +240,6 @@ export const AbortUploadResponseSchema = apiResult(
     aborted: z.literal(true),
   }),
 );
-
-export const ApiSchemas = {
-  getSession: {
-    response: GetSessionResponseSchema,
-  },
-  snapshot: {
-    response: LibrarySnapshotResponseSchema,
-  },
-  trackDetails: {
-    response: TrackDetailsResponseSchema,
-  },
-  pullChanges: {
-    request: PullChangesRequestSchema,
-    response: PullChangesResponseSchema,
-  },
-  listLibrary: { request: ListLibraryRequestSchema },
-  createUpload: {
-    request: CreateUploadRequestSchema,
-    response: CreateUploadApiResponseSchema,
-  },
-  signUploadParts: {
-    request: SignUploadPartsRequestSchema,
-    response: SignUploadPartsResponseSchema,
-  },
-  listPendingUploads: {
-    response: ListPendingUploadsResponseSchema,
-  },
-  getPendingUpload: {
-    response: GetPendingUploadResponseSchema,
-  },
-  checkpointUploadParts: {
-    request: CheckpointUploadPartsRequestSchema,
-    response: CheckpointUploadPartsResponseSchema,
-  },
-  abortUpload: {
-    response: AbortUploadResponseSchema,
-  },
-  completeUpload: {
-    request: CompleteUploadRequestSchema,
-    response: CompleteUploadResponseSchema,
-  },
-  commitUploadSource: {
-    request: CommitUploadSourceRequestSchema,
-    response: CommitUploadSourceResponseSchema,
-  },
-  systemReadiness: {
-    response: SystemReadinessResponseSchema,
-  },
-  listJobs: {
-    response: ListJobsResponseSchema,
-  },
-  getJob: {
-    response: GetJobResponseSchema,
-  },
-} as const;
 
 /** A `/media/{source|audio|image}/{id}` path, or the same path on an absolute URL. */
 export const MediaLinkPathSchema = z

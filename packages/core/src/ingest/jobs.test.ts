@@ -1,65 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  deriveJobStatus,
-  InvalidTransitionError,
-  PublicJobDetailSchema,
-  PublicJobSummarySchema,
-  retryJobItem,
-  transitionArtifact,
-  transitionJob,
-  transitionJobItem,
-  type JobItem,
-} from "./jobs.ts";
-
-describe("job state machine", () => {
-  it("accepts the complete successful path", () => {
-    expect(transitionJob("queued", "running")).toBe("running");
-    expect(transitionJob("running", "succeeded")).toBe("succeeded");
-    expect(transitionJobItem("pending", "running")).toBe("running");
-    expect(transitionJobItem("running", "succeeded")).toBe("succeeded");
-    expect(transitionArtifact("planned", "processing")).toBe("processing");
-    expect(transitionArtifact("processing", "ready")).toBe("ready");
-  });
-
-  it("is idempotent when the state is unchanged", () => {
-    expect(transitionJob("running", "running")).toBe("running");
-    expect(transitionArtifact("ready", "ready")).toBe("ready");
-  });
-
-  it("rejects regression and terminal-state escape", () => {
-    expect(() => transitionJob("succeeded", "running")).toThrow(InvalidTransitionError);
-    expect(() => transitionJobItem("running", "pending")).toThrow(InvalidTransitionError);
-    expect(() => transitionArtifact("ready", "processing")).toThrow(InvalidTransitionError);
-  });
-
-  it.each([
-    [["pending", "pending"], "queued"],
-    [["pending", "running"], "running"],
-    [["succeeded", "succeeded"], "succeeded"],
-    [["succeeded", "failed"], "partially_succeeded"],
-    [["succeeded", "skipped"], "partially_succeeded"],
-    [["failed", "skipped"], "failed"],
-    [["cancelled", "cancelled"], "cancelled"],
-  ] as const)("derives aggregate state for %j", (items, expected) => {
-    expect(deriveJobStatus(items)).toBe(expected);
-  });
-
-  it("retries a failed item as a new attempt", () => {
-    const item = {
-      status: "failed",
-      attempt: 2,
-      revision: 7,
-      error: { code: "FFMPEG", message: "failed", retryable: true },
-    } as JobItem;
-    expect(retryJobItem(item)).toMatchObject({
-      status: "pending",
-      attempt: 3,
-      revision: 8,
-      error: null,
-    });
-  });
-});
+import { PublicJobDetailSchema, PublicJobSummarySchema } from "./jobs.ts";
 
 describe("public job contracts", () => {
   const summary = {

@@ -58,9 +58,7 @@ export const OfflineMutationEnvelopeSchema = z.object({
   createdAt: TimestampSchema,
   operation: MutationOperationSchema,
 });
-export const OfflineMutationSchema = OfflineMutationEnvelopeSchema;
 export type OfflineMutationEnvelope = z.infer<typeof OfflineMutationEnvelopeSchema>;
-export type OfflineMutation = OfflineMutationEnvelope;
 
 export const MutationReceiptSchema = z.object({
   mutationId: MutationIdSchema,
@@ -71,25 +69,6 @@ export const MutationReceiptSchema = z.object({
 });
 export type MutationReceipt = z.infer<typeof MutationReceiptSchema>;
 
-export type IdempotencyDecision =
-  | { outcome: "execute" }
-  | { outcome: "duplicate"; receipt: MutationReceipt }
-  | { outcome: "conflict"; currentRevision: number };
-
-export function decideMutation(
-  mutation: OfflineMutationEnvelope,
-  currentRevision: number,
-  existingReceipt?: MutationReceipt,
-): IdempotencyDecision {
-  if (existingReceipt !== undefined) {
-    return { outcome: "duplicate", receipt: existingReceipt };
-  }
-  if (mutation.baseRevision !== currentRevision) {
-    return { outcome: "conflict", currentRevision };
-  }
-  return { outcome: "execute" };
-}
-
 export const SyncEventSchema = z.object({
   eventId: z.string().min(1),
   userId: UserIdSchema,
@@ -99,42 +78,3 @@ export const SyncEventSchema = z.object({
   operation: MutationOperationSchema,
 });
 export type SyncEvent = z.infer<typeof SyncEventSchema>;
-
-export type EventBatchValidation =
-  | { outcome: "applied"; revision: number; events: SyncEvent[] }
-  | { outcome: "duplicate"; revision: number; events: [] }
-  | { outcome: "gap"; expectedRevision: number; receivedRevision: number };
-
-export function validateEventBatch(
-  localRevision: number,
-  incoming: readonly SyncEvent[],
-): EventBatchValidation {
-  const unseen = incoming
-    .filter((event) => event.revision > localRevision)
-    .toSorted((a, b) => a.revision - b.revision);
-  if (unseen.length === 0) {
-    return { outcome: "duplicate", revision: localRevision, events: [] };
-  }
-
-  let expected = localRevision + 1;
-  const accepted: SyncEvent[] = [];
-  for (const event of unseen) {
-    if (event.revision < expected) {
-      continue;
-    }
-    if (event.revision !== expected) {
-      return {
-        outcome: "gap",
-        expectedRevision: expected,
-        receivedRevision: event.revision,
-      };
-    }
-    accepted.push(event);
-    expected += 1;
-  }
-  return {
-    outcome: "applied",
-    revision: expected - 1,
-    events: accepted,
-  };
-}
