@@ -3,22 +3,22 @@ import { fixtureCanConvertLocally } from "#fixtures/upload";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 
-/** The licenses of the libraries in this client. */
+/** Loads the third-party license text bundled with the web client. */
 export async function loadLicenses(): Promise<string> {
   return (await import("#lib/about/licenses-web.txt?raw")).default;
 }
 
-/** The client the page runs in. */
+/** Active client platform identifier. */
 export const platform: "web" | "native" = "web";
 
-/** Browsers keep the offline shell and downloaded media in a service worker. */
+/** Browsers store the offline shell and downloaded media via a service worker. */
 export const usesServiceWorker = true;
 
 export function installPlatform(_client: ClientContext): void {
   // Browsers use the default fetch transport, media URLs, and Cache Storage downloads.
 }
 
-/** The path that opens `profile`. The browser's URLs do not name a profile. */
+/** Returns the root path for switching profiles; browser URLs do not encode a profile scope. */
 export async function openProfile(
   _client: ClientContext,
   _profile: string | null,
@@ -26,17 +26,17 @@ export async function openProfile(
   return "/";
 }
 
-/** The origin of the server the page's account belongs to. */
+/** Returns the server origin for the current account (the page's own origin in the browser). */
 export async function instanceOrigin(_client: ClientContext): Promise<string | null> {
   return location.origin;
 }
 
-/** The instance's address as a first render, on the server too, knows it: the page's own. */
+/** Returns the instance origin during SSR and initial render (the page's own origin). */
 export function renderedInstanceOrigin(url: { origin: string }): string | null {
   return url.origin;
 }
 
-/** Null where the app cannot choose a folder: the browser decides where it keeps files. */
+/** Always null in the browser because storage location is managed by the browser. */
 export async function mediaFolder(): Promise<MediaFolder | null> {
   return null;
 }
@@ -75,7 +75,7 @@ export interface ClosingChoice {
   stays: boolean;
 }
 
-/** A browser decides by itself what becomes of a closed page. */
+/** Always null in the browser because window/tab closing behavior is controlled by the browser. */
 export async function closingChoice(): Promise<ClosingChoice | null> {
   return null;
 }
@@ -92,18 +92,18 @@ export interface CloseQuestion {
 }
 
 export async function askBeforeClosing(_question: CloseQuestion | null): Promise<void> {
-  // The browser asks by itself, in its own words, once the page handles `beforeunload`.
+  // Browsers display their own native confirmation dialog when `beforeunload` is handled.
 }
 
 export interface AvailableUpdate {
   version: string;
-  /** Whether the app can install it, rather than only say where to get it. */
+  /** Whether the app can install the update directly rather than linking to a download page. */
   installs: boolean;
-  /** Whether the app opens again by itself after that. */
+  /** Whether the app automatically relaunches after installing the update. */
   reopens: boolean;
 }
 
-/** A page is always the server's version; fixture scenarios may preview the app's updates. */
+/** Web pages always match the server version; fixture scenarios may opt in to preview update UI. */
 export async function canUpdate(): Promise<boolean> {
   return fixtureUpdate() !== undefined;
 }
@@ -117,9 +117,9 @@ export async function installUpdate(_onProgress: (percent: number) => void): Pro
 }
 
 export async function switchAccount(): Promise<void> {
-  // Native only: the browser origin owns the account.
+  // Native only: browser sessions are scoped to the origin.
 }
 
 export async function leaveAccount(): Promise<void> {
-  // Native only: a browser keeps its own history.
+  // Native only: browsers manage their own navigation history.
 }

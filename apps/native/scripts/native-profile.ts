@@ -67,8 +67,8 @@ if (process.env.STREAMIST_NATIVE_WEB_PREBUILT === "true") {
   );
 }
 
-// The Windows release ships the transcoder next to the app, which converts imports with it. Other
-// builds do without: a development build uses the one in target/release, if it was built.
+// The Windows release bundles the transcoder next to the app for local import conversion.
+// Other builds omit it; development builds use target/release if already built.
 if (process.platform === "win32" && profile === "production" && command[0] === "build") {
   const directory = join(appRoot, "src-tauri", "binaries");
   await mkdir(directory, { recursive: true });
@@ -86,8 +86,8 @@ if (process.platform === "win32" && profile === "production" && command[0] === "
   );
 }
 
-// With the key of the updater, the Windows release also gets the signature that an installed app
-// asks for before it updates itself (src-tauri/src/update.rs). Only CI has the key.
+// When the updater signing key is present (CI only), generate updater signature artifacts
+// required for self-updates (src-tauri/src/update.rs).
 if (
   process.platform === "win32" &&
   profile === "production" &&
@@ -97,7 +97,7 @@ if (
   configs.push(JSON.stringify({ bundle: { createUpdaterArtifacts: true } }));
 }
 
-/** Builds the transcoder as the CLI ships it, and returns its path. */
+/** Builds the standalone transcoder binary and returns its path. */
 function buildTranscoder(): string {
   const root = join(appRoot, "..", "..");
   const build = spawnSync(

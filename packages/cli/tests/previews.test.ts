@@ -14,7 +14,7 @@ const year = (value: string) => ({
   precision: "year" as const,
 });
 
-it("says in a few words what an edit changes in a track", () => {
+it("summarizes track field changes concisely", () => {
   const change = (before: object, after: object) =>
     trackChange(
       {
@@ -77,7 +77,7 @@ it("says in a few words what an edit changes in a track", () => {
   ).toBe("other credits");
 });
 
-it("names everything an album merge changes or loses, and nothing it does not", () => {
+it("lists all changes and losses from an album merge and omits unchanged fields", () => {
   const fields = {
     tagIds: ["demo"],
     releaseDate: year("2001"),

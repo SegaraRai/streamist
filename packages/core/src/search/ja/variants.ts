@@ -1,6 +1,6 @@
 import { KANJI_VARIANTS } from "./generated/kanji-variants.ts";
 
-/** Forms that names are written in and the generated data lacks, written as it is. */
+/** Supplemental name kanji variants missing from the generated Mozc table. */
 const MORE_VARIANTS = `
 吉𠮷
 崎﨑嵜
@@ -41,7 +41,7 @@ function commonForms(): Map<string, string> {
   return forms;
 }
 
-/** Other forms of a kanji, such as old ones and those of names, as the common one: 髙 as 高. */
+/** Maps variant kanji forms (traditional/name variants) to their canonical form (e.g., 髙 -> 高). */
 export function foldKanji(text: string): string {
   return text.replaceAll(/\p{Script=Han}/gu, (kanji) => {
     common ??= commonForms();

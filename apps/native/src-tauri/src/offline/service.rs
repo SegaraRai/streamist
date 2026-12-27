@@ -29,7 +29,7 @@ fn safe_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// The name of the file that stores a media path, and nothing for any other path.
+/// Maps a valid media path (`/media/audio/{id}` or `/media/image/{id}`) to its local filename.
 pub fn file_name(path: &str) -> Option<String> {
     let (id, extension) = if let Some(id) = path.strip_prefix("/media/audio/") {
         (id, "media")
@@ -44,19 +44,19 @@ type Tell = Box<dyn Fn(&str, &str, Notice) + Send + Sync>;
 pub struct Inner<S> {
     pub database: Database,
     pub(super) folder: Folder,
-    /// Whether the folder could be reached when that last mattered.
+    /// Last observed availability of the offline storage folder.
     pub(super) reachable: AtomicBool,
-    /// Held by whatever writes files: the downloads, or a move of them all.
+    /// Serializes operations that write offline files (downloads and folder relocations).
     pub(super) writing: tokio::sync::Mutex<()>,
     pub(super) source: S,
     pub(super) tell: Tell,
     pub(super) wake: Notify,
     pub(super) current: Mutex<Option<Download>>,
-    /// Held while files are removed, so that a download does not count on one that is going.
+    /// Serializes file deletions against download existence checks.
     pub(super) files: Mutex<()>,
 }
 
-/// The offline music and libraries of every account on this device.
+/// Manages offline media files and cached libraries across all accounts on this device.
 pub struct Offline<S = Accounts>(Arc<Inner<S>>);
 
 impl<S> Clone for Offline<S> {
@@ -95,8 +95,8 @@ impl<S: Source> Offline<S> {
         Ok(offline)
     }
 
-    /// Whether the files can be reached. Once they can be again, the record is checked and the
-    /// pages learn of it. Until then the record stays as it is.
+    /// Checks whether the storage folder is accessible. When availability transitions to `true`,
+    /// reconciles disk state with SQLite and notifies pages; while unavailable, preserves DB records.
     pub(super) fn reach(&self) -> Result<bool, OfflineError> {
         let available = self.folder.is_available();
         if self.reachable.swap(available, Ordering::SeqCst) != available {
@@ -115,8 +115,8 @@ impl<S: Source> Offline<S> {
         Ok(())
     }
 
-    /// Moves the files to a folder inside `parent`, or back to the data directory without one.
-    /// The old place stays in use until the new one has everything.
+    /// Relocates offline files into a subdirectory of `parent` (or back to the default app data
+    /// directory if `None`), keeping the old location active until all files are copied.
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub async fn move_to(&self, parent: Option<PathBuf>) -> Result<(), OfflineError> {
         {
@@ -143,7 +143,7 @@ impl<S: Source> Offline<S> {
         if target == self.folder.path() {
             return Ok(());
         }
-        // Files that cannot be reached are given up, and fetched again into the new folder.
+        // If the previous folder is unavailable, skip copying and reconcile after switching.
         if self.folder.is_available() {
             let files: Vec<_> = self
                 .database
@@ -167,7 +167,7 @@ impl<S: Source> Offline<S> {
         Ok(())
     }
 
-    /// Makes the record and the files agree, which an app that was killed leaves apart.
+    /// Reconciles the SQLite database with files on disk after an unclean shutdown.
     pub(super) fn reconcile(&self) -> Result<(), OfflineError> {
         let mut known = HashSet::new();
         for (account, path) in self.database.files()? {
@@ -182,7 +182,7 @@ impl<S: Source> Offline<S> {
         for account in std::fs::read_dir(self.folder.path())? {
             for entry in std::fs::read_dir(account?.path()).into_iter().flatten() {
                 let entry = entry?.path();
-                // In a folder the user can see, only what is surely the app's own goes.
+                // In a user-selected folder, only delete files with app-managed extensions.
                 let own = !self.folder.is_chosen() || entry.is_file() && folder::is_media(&entry);
                 if known.contains(&entry) || !own {
                     continue;
@@ -199,12 +199,12 @@ impl<S: Source> Offline<S> {
         self.remove_unneeded()
     }
 
-    /// Where the file of a media path is stored.
+    /// Returns the local filesystem path for an account's media path.
     pub(super) fn path(&self, account: &str, path: &str) -> Option<PathBuf> {
         Some(self.folder.path().join(account).join(file_name(path)?))
     }
 
-    /// The stored file of a media path and its content type.
+    /// Returns the local file path and `Content-Type` if stored and accessible.
     pub fn file(&self, account: &str, path: &str) -> Option<(PathBuf, String)> {
         if !self.reachable.load(Ordering::SeqCst) {
             return None;
@@ -213,7 +213,7 @@ impl<S: Source> Offline<S> {
         Some((self.path(account, path)?, content_type))
     }
 
-    /// The media path of a track's file, if the profile has it saved and it can be reached.
+    /// Returns the track's media path if saved for `profile` and the storage folder is accessible.
     pub fn saved(&self, account: &str, profile: &str, id: &str) -> Option<String> {
         if !self.reachable.load(Ordering::SeqCst) {
             return None;
@@ -221,7 +221,7 @@ impl<S: Source> Offline<S> {
         self.database.saved_path(account, profile, id).ok()?
     }
 
-    /// What a profile has saved, or nothing while the files cannot be reached.
+    /// Returns the profile's saved and queued tracks, or an empty snapshot while storage is unavailable.
     pub fn snapshot(&self, account: &str, profile: &str) -> Result<Snapshot, OfflineError> {
         if !self.reachable.load(Ordering::SeqCst) {
             return Ok(Snapshot::default());
@@ -273,7 +273,7 @@ impl<S: Source> Offline<S> {
         self.remove_unneeded()
     }
 
-    /// Removes everything of an account that signed out.
+    /// Deletes all offline records and files for a signed-out `account`.
     pub fn forget(&self, account: &str) -> Result<(), OfflineError> {
         self.database.forget_account(account)?;
         self.stop(|download| download.account == account);
@@ -291,7 +291,7 @@ impl<S: Source> Offline<S> {
             };
             match std::fs::remove_file(&file) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    // It may be playing. It stays on record, and the next cleanup tries again.
+                    // File may be open for playback; leave its DB record so a later cleanup retries deletion.
                     eprintln!("could not remove {}: {error}", file.display());
                 }
                 _ => self.database.forget_file(&account, &path)?,
@@ -316,14 +316,14 @@ fn check(tracks: &[OfflineTrack]) -> Result<(), OfflineError> {
     }
 }
 
-/// The app whose pages hear of changes, once it has a window.
+/// Tauri app handle used to emit offline change events once a window exists.
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 pub fn tell_pages_of(app: &AppHandle) {
     let _ = APP.set(app.clone());
 }
 
-/// Opens the offline store of the app and begins to download what waits.
+/// Opens the offline store and spawns its background download worker.
 pub fn start(data: &Path, accounts: Accounts) -> Result<Offline, OfflineError> {
     let offline = Offline::open(data, accounts, move |account, profile, notice| {
         let (event, reason) = match notice {
@@ -358,7 +358,7 @@ mod tests {
 
     const FREE: u64 = RESERVED_BYTES + 1_000;
 
-    /// A server with some files, which may be away or keep requests open.
+    /// Mock media server supporting simulated offline and hanging-request states.
     #[derive(Default)]
     struct Server {
         files: HashMap<&'static str, &'static str>,
@@ -492,7 +492,7 @@ mod tests {
         offline
             .save("a", "owner", vec![track("1", "f1")], FREE)
             .unwrap();
-        // Waiting tracks count as well, though their files are not there yet.
+        // Queued tracks reserve space against the free quota even before downloading.
         let refused = offline.save("a", "owner", vec![track("2", "f2")], FREE - 400);
         assert!(matches!(
             refused,
@@ -517,7 +517,7 @@ mod tests {
             let snapshot = device.offline.snapshot("a", "owner").unwrap();
             assert_eq!(snapshot.waiting, ["1"]);
 
-            // What a killed app left behind goes, and waiting tracks are not silently resumed.
+            // Partial `.download` files are deleted on restart and queued tracks are not auto-resumed.
             let directory = device.data.join("offline/a");
             std::fs::create_dir_all(&directory).unwrap();
             std::fs::write(directory.join("f1.media.download"), "o").unwrap();
@@ -535,7 +535,7 @@ mod tests {
             assert!(!restarted.pass().await.unwrap());
             assert_eq!(device.files(), ["cover.image", "f1.media"]);
 
-            // A file that disappeared is forgotten rather than silently fetched again.
+            // Missing files are removed from the DB rather than silently re-downloaded.
             std::fs::remove_file(directory.join("f1.media")).unwrap();
             let restarted = Device::open(&device.data, &device.server, &device.notices);
             let snapshot = restarted.snapshot("a", "owner").unwrap();
@@ -566,7 +566,7 @@ mod tests {
             assert!(file.starts_with(&chosen));
             assert_eq!(std::fs::read_to_string(file).unwrap(), "one");
 
-            // It is still there after a restart, which removes nothing that is not the app's.
+            // Custom folder persists across restarts without deleting user-owned files.
             std::fs::create_dir(chosen.join("a/mine")).unwrap();
             std::fs::write(chosen.join("a/note.txt"), "the user's").unwrap();
             std::fs::write(chosen.join("a/f9.media"), "left over").unwrap();
@@ -592,7 +592,7 @@ mod tests {
             let music = device.data.join("music");
             let taken = music.join("Streamist Offline");
             std::fs::create_dir_all(&taken).unwrap();
-            // Another installation's folder has a marker too, with its own name in it.
+            // A marker owned by another installation must reject folder reuse.
             std::fs::write(taken.join(".streamist"), "elsewhere").unwrap();
             let refused = offline.move_to(Some(music)).await;
             assert!(matches!(refused, Err(OfflineError::InUse)));
@@ -617,7 +617,7 @@ mod tests {
 
             std::fs::rename(&drive, &unplugged).unwrap();
             let offline = Device::open(&device.data, &device.server, &device.notices);
-            // Nothing is offered or downloaded, and nothing is forgotten.
+            // While the drive is disconnected, report empty state without deleting DB records.
             assert!(offline.snapshot("a", "owner").unwrap().saved.is_empty());
             assert!(offline.file("a", "/media/image/cover").is_none());
             assert!(offline.pass().await.unwrap());
@@ -627,7 +627,7 @@ mod tests {
             assert!(!offline.pass().await.unwrap());
             assert_eq!(offline.snapshot("a", "owner").unwrap().saved.len(), 1);
 
-            // Moving on without the drive forgets the unreachable files without redownloading.
+            // Resetting to the default folder while the drive is missing drops unreachable records.
             std::fs::rename(&drive, &unplugged).unwrap();
             let offline = Device::open(&device.data, &device.server, &device.notices);
             offline.move_to(None).await.unwrap();

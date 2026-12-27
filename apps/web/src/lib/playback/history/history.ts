@@ -14,13 +14,13 @@ const success = <T extends z.ZodType>(schema: T) =>
     data: schema,
   });
 
-/** A page of what the profile played, the latest first. */
+/** Fetches a paginated slice of playback history for the active profile, newest first. */
 export async function getPlays(client: ClientContext, cursor: string | null = null) {
   const query = cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`;
   return success(PlayPageSchema).parse(await requestJson(client, `/plays${query}`)).data;
 }
 
-/** Erases a part of the history for good, and answers how many records it held. */
+/** Permanently deletes matching playback history entries and returns the count purged. */
 export async function purgePlays(
   client: ClientContext,
   request: PlayPurgeRequest,

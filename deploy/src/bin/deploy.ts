@@ -145,7 +145,7 @@ async function transcoderImage(hash: string): Promise<string | undefined> {
     name: `${account}/${names.transcoderImage}`,
     authorization: `Basic ${Buffer.from(basic).toString("base64")}`,
   };
-  // Content hashes never move, so an image copied once is never asked of Docker Hub again.
+  // Content-addressed tags are immutable, so an image already in the target registry is reused.
   let digest = override ? null : await taggedDigest(target, tag);
   if (!digest) {
     const source = await dockerHub(sourceName);
@@ -162,8 +162,8 @@ async function transcoderImage(hash: string): Promise<string | undefined> {
 }
 
 /**
- * Tells how to remove the application that an instance deployed before `names.transcoder` existed
- * still has. Nothing uses it, and a deployment never deletes anything.
+ * Prints cleanup instructions for the legacy transcoder application deployed before
+ * `names.transcoder` existed. Deployments never delete resources automatically.
  */
 function reportRetiredTranscoder(): void {
   const retired = items(cf(["containers", "applications", "list"])).find(
@@ -282,7 +282,7 @@ async function deploy(): Promise<void> {
   try {
     reportRetiredTranscoder();
   } catch {
-    // The deployment is done; the next one tells it.
+    // Ignore reporting failures after deployment succeeds; the next deploy will retry.
   }
 }
 

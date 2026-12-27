@@ -1,17 +1,17 @@
 import { canUpdate, checkForUpdate, installUpdate, type AvailableUpdate } from "#platform/client";
 
-/** An app may stay open for days. */
+/** Interval between automatic update checks (apps may stay open for days). */
 const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
-/** Finds and installs new versions of the app. The browser always runs the server's version. */
+/** Checks for and installs new app versions. The browser always runs the server's version. */
 export class AppUpdate {
-  /** Whether this app can look for updates at all. */
+  /** Whether this platform supports checking for app updates. */
   supported = $state(false);
   available = $state.raw<AvailableUpdate | null>(null);
   checking = $state(false);
-  /** Whether the last check found nothing newer. */
+  /** Whether the last check confirmed no newer version is available. */
   upToDate = $state(false);
-  /** The downloaded share in percent while an update is on its way. */
+  /** Download progress percentage while an update is downloading. */
   progress = $state<number | null>(null);
 
   async start(): Promise<void> {
@@ -21,7 +21,7 @@ export class AppUpdate {
     }
     const check = () => {
       this.check().catch((error: unknown) => {
-        // Offline, for example. The next check, or the one the user asks for, tries again.
+        // Ignore transient check failures (e.g. offline); the next scheduled or manual check will retry.
         console.warn("Could not look for updates", error);
       });
     };
@@ -42,7 +42,7 @@ export class AppUpdate {
     }
   }
 
-  /** Replaces the app, which closes and opens again. It returns only when the app stays open. */
+  /** Installs the update and restarts the app. Returns only if the app remains open. */
   async install(): Promise<void> {
     if (this.progress !== null) {
       return;
@@ -59,8 +59,8 @@ export class AppUpdate {
 }
 
 /**
- * Whether a server of `serverVersion` is older than the release `version`. An app should not get
- * ahead of its server, which its owner updates on their own schedule.
+ * Returns whether `serverVersion` is older than release `version`. The app should not upgrade
+ * ahead of its server, which is updated independently by its operator.
  */
 export function isServerOlder(serverVersion: string, version: string): boolean {
   const parse = (value: string) => {
@@ -75,11 +75,11 @@ export function isServerOlder(serverVersion: string, version: string): boolean {
       return difference < 0;
     }
   }
-  // Updates are only offered to released versions, which follow their own prereleases.
+  // Updates only target stable releases, which sort after their corresponding prereleases.
   return server.prerelease && !release.prerelease;
 }
 
-/** The notes and files of a version. */
+/** Returns the GitHub release page URL for `version`. */
 export function releaseUrl(version: string): string {
   return `https://github.com/SegaraRai/streamist/releases/tag/v${version}`;
 }

@@ -28,10 +28,10 @@ import {
   type ContainerResult,
 } from "./transform-contract.ts";
 
-/** Bound the wait even when no Container becomes available. */
-/** How long the transcoder may read a source and store what it makes of it. */
+/** Signed R2 URL TTL (seconds) for transcoder source reads and output writes. */
 const TRANSFORM_URL_SECONDS = 60 * 60;
 
+/** Maximum slot-polling attempts before failing when no Container becomes available. */
 const MAX_TRANSFORM_ATTEMPTS = 1_440;
 
 export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand> {
@@ -173,8 +173,8 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
               return response.json<ContainerResult>();
             },
           );
-        // Waiting for a free Container is not a failure, so it uses up none of the retries: a large
-        // import sends far more files at once than there are Containers.
+        // Waiting for a free Container is not a failure and does not consume retries, since large
+        // imports enqueue more concurrent files than available Containers.
         let outcome = await transform(1);
         for (let attempt = 2; !outcome && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
           await step.sleep(

@@ -15,7 +15,7 @@ describe("artist name resolution", () => {
     expect(generated).toBe(0);
   });
 
-  it("reuses an existing artist whose name has other spaces between its words", () => {
+  it("reuses an existing artist whose name differs only in whitespace characters", () => {
     const names = ["Mai\u3000Nakahara", "Mai Nakahara"];
     const resolved = resolveArtistNames([{ id: "mai", name: "Mai  Nakahara" }], names, () => "new");
     expect(names.map((name) => resolved.get(name)?.id)).toEqual(["mai", "mai"]);

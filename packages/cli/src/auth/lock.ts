@@ -4,9 +4,9 @@ import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /**
- * Runs `task` while this process holds the lock file at `path`, so that processes sharing it take
- * turns. A lock left behind by a process that died is taken over once it is `staleMs` old; tasks
- * must finish well within that.
+ * Runs `task` while holding the lock file at `path` to serialize access across processes.
+ * A stale lock older than `staleMs` (e.g. from a crashed process) is reclaimed; tasks must
+ * complete well within `staleMs`.
  */
 export async function withFileLock<T>(
   path: string,
@@ -31,7 +31,7 @@ export async function withFileLock<T>(
       () => 0,
     );
     if (since > staleMs) {
-      // Renaming first lets only one waiter take the abandoned file away.
+      // Atomically rename first so only one waiting process reclaims the stale lock file.
       const abandoned = path + "." + randomUUID() + ".stale";
       if (
         await rename(path, abandoned).then(

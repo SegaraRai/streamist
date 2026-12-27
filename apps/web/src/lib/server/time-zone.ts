@@ -3,8 +3,8 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { pageCookies } from "#lib/page-cookies.ts";
 
 /**
- * The time zone the browser named, so that dates the server renders read as they will once the
- * page hydrates. A first visit has none yet and renders in UTC.
+ * Reads and validates the browser's IANA time zone cookie for SSR date formatting, defaulting to
+ * `"UTC"` on first visit or invalid values.
  */
 export function browserTimeZone(event: RequestEvent): string {
   const value = event.cookies.get(pageCookies.timeZone);
@@ -12,7 +12,7 @@ export function browserTimeZone(event: RequestEvent): string {
     return "UTC";
   }
   try {
-    // An unknown zone throws; a known one comes back in its canonical name.
+    // Validate and canonicalize the IANA time zone name; unknown values throw.
     return new Intl.DateTimeFormat("en", {
       timeZone: value,
     }).resolvedOptions().timeZone;

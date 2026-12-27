@@ -19,38 +19,38 @@ use super::{
     media_files, service,
 };
 
-/// The app whose pages hear of the session, once it has had a window.
+/// Tauri app handle used to forward playback session events to web pages once a window exists.
 static PAGES: OnceLock<AppHandle> = OnceLock::new();
 
-/// What the session runs in, with or without a window.
+/// Android playback session host usable both with and without a Tauri window.
 #[derive(Clone)]
 struct Host(Arc<Inner>);
 
 struct Inner {
     accounts: Accounts,
     media: MediaStore,
-    /// The scope of the media that the service has loaded.
+    /// Account/profile scope of the media currently loaded in the Android service.
     loaded: Mutex<Option<Scope>>,
 }
 
-/// Starts the session for the app's window, whose page opens it.
+/// Starts the playback session when launched with a Tauri window.
 pub fn start_with_window(app: &AppHandle, backend: &Backend) -> Result<(), String> {
     let _ = PAGES.set(app.clone());
     start(backend)
 }
 
-/// Starts the session for a service that Android started by itself. It goes on with what the app
-/// played last, as no page tells it.
+/// Starts the playback session when Android starts the media service headless, resuming the last
+/// active playback context because no web page is open.
 pub(super) fn start_without_window(backend: &Backend) -> Result<(), String> {
     start(backend)?;
-    // It may run already, with nothing open since the user closed the app.
+    // The session may already be running without an open window after the user closed the app.
     if no_window() {
         session::resume();
     }
     Ok(())
 }
 
-/// Starts the session, unless it runs already.
+/// Initializes the playback session if not already running.
 fn start(backend: &Backend) -> Result<(), String> {
     media_files::provide(backend.media.clone());
     let host = Host(Arc::new(Inner {
@@ -67,8 +67,8 @@ fn no_window() -> bool {
         .is_none_or(|app| app.webview_windows().is_empty())
 }
 
-/// The media as the service plays it. It reads files of the server from the media store, so their
-/// addresses also say which account and profile they are read for.
+/// Attaches `#{account}/{profile}` fragment routing to media URLs so the Kotlin media service can
+/// open them through `MediaStore`.
 fn scoped(media: PlaybackMedia, scope: &Scope) -> PlaybackMedia {
     let address = |source: String| {
         if !scope.auth.valid_media(&source) {
@@ -120,7 +120,7 @@ impl session::App for Host {
                     Some(next) => {
                         let scope = authorize(accounts, &next.account, &next.profile, &next.media)?;
                         let media = scoped(next.media, &scope);
-                        // The service may have resumed the current track by itself.
+                        // Update the loaded scope in case the service resumed the current track directly.
                         set_loaded(Some(scope));
                         Some(media)
                     }

@@ -42,7 +42,7 @@ export function offlineAudioVariant(
     : undefined;
 }
 
-/** Finds tracks of a library with the files that saving them offline stores. */
+/** Returns a lookup function mapping track IDs to their offline audio and artwork files. */
 export function offlineTracks(
   {
     tracks,

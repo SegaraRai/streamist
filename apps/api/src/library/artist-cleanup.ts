@@ -8,17 +8,17 @@ import listUnusedArtists from "./queries/artist-cleanup/list-unused-artists.sql"
 
 type ArtistDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
 
-/** How long a repair leaves an unused artist alone: someone may have made it to credit it next. */
+/** Grace period before repair deletes an unused artist, in case it was just created to be credited. */
 const UNUSED_ARTIST_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const idsOf = (rows: readonly { id: unknown }[]) =>
   rows.flatMap(({ id }) => (typeof id === "string" ? [id] : []));
 
 /**
- * Those of `candidates` that nothing credits, leaving out what the albums and tracks in
- * `ignoredOwners` credit, and that hold nothing of their own: no description, sort name, alias or
- * image. An import makes artists from names; one that only a deleted album or track named would
- * otherwise stay behind, empty. One someone has described is kept.
+ * Returns candidate artist IDs that have no remaining credits (excluding albums/tracks in
+ * `ignoredOwners`) and no user-authored metadata (description, sort name, alias, or image).
+ * Prevents empty auto-created import artists from lingering after their album/tracks are deleted,
+ * while preserving artists with explicit metadata.
  */
 function uncreditedArtistIds(
   lib: LibraryDurableObject,
@@ -37,8 +37,8 @@ function uncreditedArtistIds(
 }
 
 /**
- * Leaves out the artists that something in the trash credits: it could not be restored without
- * them. A repair finds them once the trash has let go of it.
+ * Excludes artists still referenced by entities in the trash so those trash entries remain
+ * restorable. Subsequent repairs clean them up once the trash entries are purged.
  */
 function withoutTrashed(lib: LibraryDurableObject, artistIds: readonly string[]): string[] {
   if (artistIds.length === 0) {
@@ -54,12 +54,12 @@ function withoutTrashed(lib: LibraryDurableObject, artistIds: readonly string[])
   return artistIds.filter((id) => !trashed.has(id));
 }
 
-/** Those of `candidates` that nothing uses, neither in the library nor in the trash. */
+/** Returns candidate artist IDs unused in both the live library and the trash. */
 export function unusedArtistIds(lib: LibraryDurableObject, candidates: Iterable<string>): string[] {
   return withoutTrashed(lib, uncreditedArtistIds(lib, candidates));
 }
 
-/** The artists of a whole library that nothing uses, but for those made only recently. */
+/** Returns all unused artist IDs in the library older than `UNUSED_ARTIST_GRACE_MS`. */
 export function longUnusedArtistIds(
   lib: LibraryDurableObject,
   entities: readonly Entity[],
@@ -76,9 +76,9 @@ export function longUnusedArtistIds(
 }
 
 /**
- * Deletes for the artists that only what `writes` changes credited: the albums and tracks they
- * delete, and the credits they take away. With `trashed`, the deletes go to the trash together
- * with what credited the artists, and are restored with it.
+ * Builds delete writes for artists left uncredited by `writes` (via deleted albums/tracks or
+ * removed credits). When `trashed` is true, these deletes are bundled into the same trash entry
+ * so they are restored together.
  */
 export function artistsLeftUnused(
   lib: LibraryDurableObject,

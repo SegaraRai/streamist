@@ -3,7 +3,7 @@ export type SqlType = "TEXT" | "INTEGER" | "REAL";
 export interface SqlColumn {
   name: string;
   type: SqlType;
-  /** What the column holds, for the people and agents who write queries. */
+  /** Column description shown to users and agents writing SQL queries. */
   doc?: string;
 }
 
@@ -11,9 +11,9 @@ export interface SqlTable {
   name: string;
   columns: readonly SqlColumn[];
   primaryKey: readonly string[];
-  /** Columns that the views look rows up by. */
+  /** Column sets indexed for view joins and lookups. */
   indexes?: readonly (readonly string[])[];
-  /** Hidden from the schema agents read: a view shows it. */
+  /** Internal backing table omitted from the public schema (exposed via a view instead). */
   internal?: true;
 }
 

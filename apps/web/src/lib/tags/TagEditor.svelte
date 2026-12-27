@@ -14,21 +14,21 @@
     id,
     inherited = [],
   }: {
-    /** Tag names, in order. Names without a tag become new tags when the dialog saves. */
+    /** Assigned tag names in order; unrecognized names are created on save. */
     names: string[];
     id: string;
-    /** Names shown as already applying, such as an album's tags on one of its tracks. */
+    /** Read-only tag names inherited from a parent entity (e.g. album tags on a track). */
     inherited?: readonly string[];
   } = $props();
 
   const keys = $derived(new Set(names.map(tagNameKey)));
   const options = $derived(app.library.tags.map((tag) => ({ id: tag.id, label: tag.name })));
-  /** Tags the item has already, which are not offered again. */
+  /** IDs of existing tags already assigned to this item, excluded from combobox suggestions. */
   const taken = $derived(
     new Set(app.library.tags.filter((tag) => keys.has(tagNameKey(tag.name))).map((tag) => tag.id)),
   );
 
-  /** Adds a tag by name; a name without a tag becomes a new tag when the dialog saves. */
+  /** Appends a tag name to the list; unrecognized names are created when the dialog saves. */
   function add(name: string) {
     const trimmed = name.trim();
     if (!trimmed || names.length >= MAX_TAGS_PER_ITEM || keys.has(tagNameKey(trimmed))) {

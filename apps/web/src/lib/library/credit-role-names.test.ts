@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { formatCreditRoles } from "./credit-role-names.ts";
 
-it("names each role once, with its own label where it has one", () => {
+it("deduplicates credit roles and uses custom role labels when provided", () => {
   expect(
     formatCreditRoles(
       [

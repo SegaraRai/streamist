@@ -26,7 +26,7 @@ use super::{
     functions::{App, functions},
 };
 
-/// The event by which pages hear of the session.
+/// Tauri event name used to push session updates to web pages.
 const PAGE_EVENT: &str = "playback://session";
 
 impl App for AppHandle {
@@ -35,7 +35,7 @@ impl App for AppHandle {
         super::super::commands::run(self, &command, args).await
     }
 
-    /// The host of the media service runs the commands, which needs no window.
+    /// Unused on Android, where the headless media service host invokes commands directly.
     #[cfg(target_os = "android")]
     async fn invoke(&self, command: String, _: Value) -> Result<Value, PlaybackError> {
         Err(PlaybackError::Native(command))
@@ -46,13 +46,13 @@ impl App for AppHandle {
     }
 }
 
-/// The memory of the script. What orders the tracks of a very large library takes some of it.
+/// QuickJS heap limit for the playback session (large libraries require extra memory for sorting).
 const HEAP_BYTES: usize = 128 * 1024 * 1024;
 
-/// How long to wait before a script that failed is started again.
+/// Delay before restarting the playback session worker after an unexpected crash.
 const RESTART_AFTER: Duration = Duration::from_secs(1);
 
-/// Runs the session for as long as the app runs. It answers false if it runs already.
+/// Spawns the singleton playback session worker; returns `Ok(false)` if already started.
 pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     let artifact = artifact()?;
     let (sender, mut events) = mpsc::unbounded_channel();
@@ -66,7 +66,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
         closing,
         ..
     } = backend.clone();
-    // Those that an earlier process left open: nobody plays them any more.
+    // Close any open plays left over from a previous process crash.
     if let Err(error) = offline.database.end_open_plays() {
         eprintln!("could not end the plays that were cut off: {error}");
     }
@@ -78,7 +78,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
                 Err(error) => eprintln!("the playback session failed: {error}"),
             }
             tokio::time::sleep(RESTART_AFTER).await;
-            // The page introduces itself again to the session that starts now.
+            // Prompt open pages to re-send their `OpenMessage` to the restarted session.
             app.publish(r#"{"type":"restarted"}"#.to_owned());
             if app.resumes() {
                 super::resume();
@@ -88,7 +88,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     Ok(true)
 }
 
-/// The embedded build of the script (`vp run --filter @streamist/web build:native`).
+/// Loads the embedded playback session bundle (`vp run --filter @streamist/web build:native`).
 fn artifact() -> Result<Artifact, String> {
     Artifact::embedded(
         include_bytes!(concat!(
@@ -104,7 +104,7 @@ fn artifact() -> Result<Artifact, String> {
     .map_err(|error| format!("the embedded playback session is invalid: {error}"))
 }
 
-/// What the script can reach.
+/// Builds the `HostServices` (API router, WebSockets, bridge functions, console) exposed to the script.
 fn services(
     app: &impl App,
     api: &Router,
@@ -131,7 +131,7 @@ fn services(
         .console(|message| eprintln!("[playback {:?}] {}", message.level(), message.text())))
 }
 
-/// Starts the script and passes it the events, until the app closes them.
+/// Spawns the JS worker and forwards incoming session events until the channel closes.
 async fn run(
     artifact: &Artifact,
     services: Result<HostServices, Error>,
@@ -149,7 +149,7 @@ async fn run(
         .await
         .map_err(failed)?;
 
-    // One call that never returns: its timers and its connection to the hub last as long.
+    // Long-lived entry call that keeps timers and the hub WebSocket alive for the session's lifetime.
     let mut call = Call::new("run").json(Value::Null);
     let mut channel = call.channel_at("/0", script.limits()).map_err(failed)?;
     let mut running = std::pin::pin!(script.call_with(call));
@@ -177,9 +177,9 @@ async fn run(
     }
 }
 
-/// Lets the script connect to the servers of the accounts, and to nothing else. Which they are
-/// changes as accounts come and go, and a policy is fixed, so every address passes it as the
-/// app's own, and is looked at before the connection is made.
+/// Restricts outbound WebSocket connections to origins belonging to signed-in accounts. Because
+/// fetchlet's `FetchPolicy` is static while accounts change dynamically, target URLs are rewritten
+/// through `HOST_API_ORIGIN` and validated against `Accounts::serves` before connecting.
 fn hub_sockets(
     client: impl WebSocketTransport,
     accounts: Accounts,
@@ -209,10 +209,10 @@ fn hub_sockets(
     }))
 }
 
-/// Connects as the app does for the API, so that the same proxy and certificates apply.
+/// Creates an HTTP/1.1 WebSocket transport sharing the app's proxy and TLS configuration.
 fn client() -> Result<impl WebSocketTransport, Error> {
     let client = server_client()
-        // HTTP/2 has no such upgrade.
+        // WebSocket `Upgrade` requires HTTP/1.1.
         .and_then(|client| client.http1_only().build())
         .map_err(|error| Error::Configuration(error.to_string()))?;
     Ok(websocket_fn(move |request| {
@@ -224,7 +224,7 @@ async fn connect(
     client: reqwest::Client,
     request: WebSocketRequest,
 ) -> Result<WebSocketAccept, Error> {
-    // The address has the ticket in it.
+    // Strip the URL from error messages because it contains the auth ticket query parameter.
     let failed = |error: reqwest::Error| Error::Transport(error.without_url().to_string());
     let upgrade = WebSocketUpgrade::new(request)?;
     let response = client
@@ -252,7 +252,7 @@ mod tests {
     const DEVICE: &str = "0198ad68-0e00-7000-8000-00000000000d";
     const TRACK: &str = "0198ad68-0e00-7000-8000-00000000000a";
 
-    /// Pages and a native player that take note of what they hear.
+    /// Test harness capturing published page messages and mocking native player commands.
     #[derive(Clone)]
     struct Around {
         said: mpsc::UnboundedSender<Value>,
@@ -283,7 +283,7 @@ mod tests {
         }
     }
 
-    /// The hub of the account: it makes the first device that sends a command the player.
+    /// Mock playback hub that activates the first device sending a command.
     async fn hub(request: WebSocketRequest) -> Result<WebSocketAccept, Error> {
         assert_eq!(request.url.as_str(), "wss://streamist.example/hub?ticket=1");
         let mut end = request.end;
@@ -314,8 +314,9 @@ mod tests {
         Ok(WebSocketAccept::default())
     }
 
-    /// The embedded script with the real functions, database and policies: a page asks for a
-    /// track, the hub makes this device the player, and the native player plays it.
+    /// End-to-end test of the embedded playback bundle with real bridge functions, SQLite database,
+    /// and WebSocket policies: sends a play command, activates this device via the mock hub, and
+    /// verifies the native player starts playback.
     #[test]
     #[cfg_attr(
         streamist_web_stub,

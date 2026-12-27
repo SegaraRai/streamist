@@ -13,17 +13,17 @@ use crate::{
 
 // `tools/contracts/src/shared-values.test.ts` keeps these the same as what the API asks for.
 
-/// Embedded pictures one request may ask for.
+/// Maximum embedded pictures per request.
 pub(crate) const MAX_PICTURES: u8 = 48;
 
-/// Outputs of one request, and ranges it may measure.
+/// Maximum outputs and analysis ranges per request.
 const MAX_OUTPUTS: usize = 512;
 const MAX_INSPECT_RANGES: usize = 256;
 
-/// Frames of a CD in a second, which ranges count in.
+/// CD frames per second (time base for CUE frame ranges).
 const TIME_BASE: u16 = 75;
 
-/// Silence added to one track, before and after it together.
+/// Maximum combined leading and trailing silence per track, in seconds.
 const MAX_SILENCE_SECONDS: u64 = 60;
 
 // Resource and codec limits are independent of the presets chosen by the API.

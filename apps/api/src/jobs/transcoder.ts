@@ -6,14 +6,14 @@ import { structuredLog } from "../ops/observability.ts";
 
 const PORT = 8080;
 
-/** How long an idle Container is kept, so that the next file of an import finds it warm. */
+/** Idle timeout before stopping a Container, keeping it warm across consecutive import files. */
 const IDLE_MILLIS = 2 * 60_000;
 const START_MILLIS = 60_000;
 const PROBE_MILLIS = 500;
 
 /**
- * The smallest shape Cloudflare schedules for the 6 GB scratch disk: at least 3 GiB of memory per
- * vCPU and at most 2 GB of disk per GiB of memory.
+ * Minimum Cloudflare Container shape that provides a 6 GB scratch disk: at least 3 GiB memory per
+ * vCPU and at most 2 GB disk per GiB memory.
  */
 const INSTANCE = {
   vcpu: 1,
@@ -38,7 +38,7 @@ export class TranscoderContainer extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // The timeout is not kept when a deployment restarts this object under a running Container.
+    // Inactivity timeouts do not persist when a deployment restarts this DO while a Container is running.
     if (ctx.container?.running) {
       void ctx.blockConcurrencyWhile(() => this.#container.setInactivityTimeout(IDLE_MILLIS));
     }
@@ -91,8 +91,8 @@ export class TranscoderContainer extends DurableObject<Env> {
     }
     if (container.running) {
       const current = (await container.inspect())?.image;
-      // Deployments leave running Containers alone. One of an earlier image is replaced unless
-      // it is transcoding for a request other than this one.
+      // Deployments do not stop running Containers. Replace a Container running an older image
+      // unless another request is actively transcoding on it.
       if (!current || current === image || (this.#transcoding && !ownsContainer)) {
         return;
       }
@@ -135,7 +135,7 @@ export class TranscoderContainer extends DurableObject<Env> {
         throw new Error("The transcoder Container stopped while starting");
       }
       if (Date.now() >= deadline) {
-        // Left running, it would be taken for a started one by the next request.
+        // Destroy the unhealthy Container so subsequent requests do not treat it as ready.
         await container.destroy();
         throw new Error("The transcoder Container did not become healthy in time");
       }
@@ -169,17 +169,17 @@ export async function postTranscoderJob(
 }
 
 /**
- * How long to wait before asking for a free Container again, after asking `asked` times. Most files
- * take some ten seconds, so a Container must not stay free much longer than that; only the files of
- * a large import ask for over five minutes, and enough of them do to fill one at a longer interval.
+ * Computes retry delay (seconds) before polling for a free Container after `asked` attempts.
+ * Short delays (~5–10 s) keep Containers utilized during typical imports; after 30 attempts
+ * (~5 minutes), back off to 30–60 s since large imports have enough queued items to keep slots full.
  */
 export function transcoderWaitSeconds(asked: number): number {
   return Math.floor((asked <= 30 ? 5 : 30) * (1 + Math.random()));
 }
 
 /**
- * The class of the Container application that Cloudflare scheduled itself, replaced by
- * {@link TranscoderContainer}. It stores nothing and serves nothing, but removing it from an
- * instance would delete its namespace, which that instance's old application still refers to.
+ * Legacy Durable Object class superseded by {@link TranscoderContainer}. Retains no state or
+ * behavior, but must remain exported so existing deployments do not delete its namespace while
+ * old Container applications still reference it.
  */
 export class Transcoder extends DurableObject<Env> {}

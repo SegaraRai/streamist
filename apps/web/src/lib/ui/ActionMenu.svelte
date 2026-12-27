@@ -35,38 +35,37 @@
     label: string;
     defaultMenu?: boolean;
     bordered?: boolean;
-    /** Never gives the button a background, for rows that highlight as a whole. */
+    /** Omits the trigger button's hover background for rows that highlight as a whole. */
     plain?: boolean;
     /**
-     * For the button at the end of a row: on a touch screen it takes taps over the row's whole
-     * height and the space around it, where missing it would play the track. With a pointer that
-     * hovers, `track-row-menu` on the row shows it only while the row is in use.
+     * Expands the trigger button's touch target to cover the full row height and adjacent margin
+     * on touch screens so missed taps do not play the track. On hover devices, `track-row-menu`
+     * reveals the button only when the row is hovered or focused.
      */
     fillsRow?: boolean;
-    /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
+    /** Preferred vertical placement relative to the trigger (`"above"` for bottom-edge controls). */
     placement?: "below" | "above";
     triggerStyle?: StyleProps | undefined;
-    /** Without one, the menu has no button and opens only at the pointer. */
+    /** Custom trigger button snippet; when omitted, the menu opens only as a context menu at the pointer. */
     trigger?: Snippet | undefined;
-    /** What the menu acts on, which a sheet names: it does not open beside it as a menu does. */
+    /** Item summary header displayed at the top of bottom-sheet menus (not shown in anchored popovers). */
     subject?: MenuSubject;
     children: Snippet;
   } = $props();
 
-  // Decided when the menu opens, and kept while it leaves.
+  // Evaluated when opening and preserved until close animation finishes.
   let sheet = $state(false);
-  // Set from the first time it opens: a list has a menu on every row, and closed ones, with their
-  // submenus, made scrolling slow.
+  // Lazily mount menu contents on first open; eager submenus on every list row slowed scrolling.
   let drawn = $state(false);
   let popover = $state<HTMLElement>();
-  // Set while the menu is open at the pointer rather than at its button.
+  // Viewport coordinates when opened at a pointer position instead of anchored to the trigger button.
   let point = $state<MenuPoint | null>(null);
-  // Set while a right click opened the menu, which is then not the button's.
+  // True when opened via right-click/context menu rather than the trigger button.
   let atPointer = $state(false);
   let open = $state(false);
 
-  // Scrolling what the menu belongs to closes it, as the browser's own menus do. The menu and its
-  // submenus may scroll themselves.
+  // Close the menu if an ancestor container scrolls, matching native context menus, while allowing
+  // the menu and its submenus to scroll internally.
   $effect(() => {
     if (!open) {
       return;
@@ -96,15 +95,15 @@
     popover.showPopover(source ? { source } : undefined);
     if (pointerId !== undefined) {
       try {
-        // Released outside, the finger that opened the menu would dismiss it.
+        // Capture the active touch pointer so releasing it outside does not immediately dismiss the menu.
         popover.setPointerCapture(pointerId);
       } catch {
-        // It is up already.
+        // Ignore if the pointer has already been released.
       }
     }
     const margin = 8;
     const { width, height } = popover.getBoundingClientRect();
-    // Flips to the other side of the pointer rather than sliding, so that a corner stays on it.
+    // Flip to the opposite side of the pointer when near viewport edges so a menu corner stays anchored.
     const place = (start: number, size: number, available: number) => {
       if (start + size + margin <= available) {
         return start;
@@ -165,7 +164,7 @@
     {@attach menuPopover}
     {@attach menuSheet}
     {@attach (node) => {
-      // Its button works before the page is hydrated.
+      // Handle cases where the popover was opened via its HTML popovertarget button before hydration.
       if (node.matches(":popover-open")) {
         sheet = showsMenuSheets();
         drawn = true;
@@ -195,7 +194,7 @@
     popover="auto"
     onbeforetoggle={(event) => {
       if (event.target === event.currentTarget && event.newState === "open") {
-        // Before it shows: laid out as it was, a sheet would have nowhere to slide in from.
+        // Flush synchronously before showing so bottom-sheet layout exists for its slide-in animation.
         flushSync(() => {
           sheet = showsMenuSheets();
           drawn = true;

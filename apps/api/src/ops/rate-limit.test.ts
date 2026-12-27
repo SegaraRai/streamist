@@ -35,7 +35,7 @@ const principal = (clientId: string | null): Principal =>
   }) as unknown as Principal;
 
 describe("rate limits", () => {
-  it("refuses an address past its limit with Retry-After and a code", async () => {
+  it("rejects an address exceeding its limit with Retry-After and error code", async () => {
     const auth = limiter(1);
     const app = new Hono<{ Bindings: Env }>();
     app.post("/login", limitByAddress("RATE_LIMIT_AUTH", "auth"), (context) => context.text("ok"));
@@ -51,7 +51,7 @@ describe("rate limits", () => {
     expect(auth.seen).toEqual(["auth:192.0.2.1", "auth:192.0.2.1"]);
   });
 
-  it("counts MCP and CLI tokens apart from browsers, and media apart from both", async () => {
+  it("tracks MCP/CLI tokens, browser sessions, and media requests under separate buckets", async () => {
     const api = limiter(10);
     const agent = limiter(10);
     const media = limiter(10);
@@ -76,7 +76,7 @@ describe("rate limits", () => {
     expect(media.seen).toEqual(["session:hash"]);
   });
 
-  it("does not count again the requests an MCP tool makes", async () => {
+  it("does not double-count internal API requests dispatched by MCP tools", async () => {
     const agent = limiter(0);
     const app = new Hono<AppEnv>();
     app.get("*", async (context) => {
@@ -93,7 +93,7 @@ describe("rate limits", () => {
     expect(agent.seen).toEqual([]);
   });
 
-  it("counts IPv6 by its subscriber prefix and IPv4 by its address", () => {
+  it("keys IPv6 rate limits by /48 subscriber prefix and IPv4 by full address", () => {
     const address = (ip: string) =>
       clientAddress(new Request("http://api.test/", { headers: { "cf-connecting-ip": ip } }));
 

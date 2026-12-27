@@ -5,7 +5,7 @@
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { loadLicenses } from "#platform/client";
 
-  // Null when this page was opened without a connection and its text is not on this device.
+  // Null when opened offline without a locally cached copy of the license text.
   const licenses = $derived(await loadLicenses().catch(() => null));
 </script>
 

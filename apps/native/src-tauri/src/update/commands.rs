@@ -9,9 +9,9 @@ use super::{is_supported, platform};
 #[serde(rename_all = "camelCase")]
 pub struct AvailableUpdate {
     version: String,
-    /// Whether the app can install it, rather than only say that it exists.
+    /// Whether this build can install updates in-place (vs. notify-only, e.g. portable builds).
     installs: bool,
-    /// Whether the app opens again by itself after that.
+    /// Whether the installer automatically relaunches the app after updating.
     reopens: bool,
 }
 
@@ -32,9 +32,9 @@ pub async fn update_check(app: AppHandle) -> Result<Option<AvailableUpdate>, Str
     }))
 }
 
-/// Downloads the newest version and replaces the app with it, which ends the app. It returns only
-/// when the app stays open: nothing is newer, the user does not let the app install anything, or
-/// they keep what closing would break off. `progress` gets the downloaded share in percent.
+/// Downloads the latest release and launches its installer (which exits the app). Returns `Ok(())`
+/// without exiting if no update is available, installation is disallowed, or the user cancels the
+/// close guard. Sends download progress percentage (`0..=100`) to `progress`.
 #[tauri::command]
 pub async fn update_install(
     app: AppHandle,
@@ -56,7 +56,7 @@ pub async fn update_install(
         }
     })
     .await?;
-    // Asked now and not before the download, as an upload may have started or ended since.
+    // Check close guard right before installing, as uploads may have started or finished during download.
     if !guard::may_close(&window.as_ref().window()).await {
         return Ok(());
     }

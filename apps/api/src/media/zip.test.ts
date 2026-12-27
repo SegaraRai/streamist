@@ -170,7 +170,7 @@ it("writes the Zip64 records a reader needs where classic fields overflow", asyn
   expect(new DataView(bytes.buffer).getUint16(4, true)).toBe(45);
 });
 
-it("fails the stream rather than ending a cut-off archive", async () => {
+it("aborts the stream on entry failure instead of closing a truncated archive", async () => {
   const broken: ZipEntry = {
     ...entry("a.flac", "alpha"),
     open: async () =>

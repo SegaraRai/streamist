@@ -3,8 +3,8 @@ import type { Attachment } from "svelte/attachments";
 type TouchMoveHandler = (event: TouchEvent & { currentTarget: HTMLElement }) => void;
 
 /**
- * Listens to `touchmove` so that the handler may cancel it. Svelte registers `ontouchmove` as
- * passive, where `preventDefault` does nothing but warn.
+ * Attaches a non-passive `touchmove` listener so the handler can call `preventDefault()`.
+ * Svelte's `ontouchmove` attribute registers a passive listener where `preventDefault()` is ignored.
  */
 export function touchMove(handler: TouchMoveHandler): Attachment<HTMLElement> {
   return (node) => {

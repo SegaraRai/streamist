@@ -1,8 +1,8 @@
 import type { OfflineTrack } from "./offline-store.ts";
 
-/** A track the browser keeps or is about to keep offline. */
+/** IndexedDB record for a track saved or queued for offline playback. */
 export interface OfflineRecord extends OfflineTrack {
-  /** When the track was chosen, while its playback file is still to be stored. */
+  /** Timestamp when the track was queued, or null once its audio file is stored. */
   waitingSince: number | null;
 }
 
@@ -11,7 +11,7 @@ function trackKey(track: Pick<OfflineTrack, "id" | "url" | "images">): string {
   return `${track.id}\0${track.url}\0${track.images.join("\0")}`;
 }
 
-/** Records for newly chosen tracks; those saved or waiting with the same files stay as they are. */
+/** Builds new queued records for selected tracks, skipping tracks already saved or queued with identical files. */
 export function chosenRecords(
   records: readonly OfflineRecord[],
   tracks: readonly OfflineTrack[],
@@ -35,7 +35,7 @@ export function removedTracks(
   return records.filter(({ id }) => !hasTrack(id)).map(({ id }) => id);
 }
 
-/** The paths of stored files that no record needs. */
+/** Returns stored file paths not referenced by any offline record. */
 export function unneededFiles(
   stored: readonly string[],
   records: readonly OfflineRecord[],

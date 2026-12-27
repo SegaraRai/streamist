@@ -4,7 +4,7 @@ import { sortByNameSimilarity } from "./name-similarity.ts";
 
 const titles = (items: readonly { title: string }[]) => items.map(({ title }) => title);
 
-it("puts the same name first, then prefixes either way, then containment, then the rest", () => {
+it("ranks exact matches first, then prefixes, then substrings, then edit-distance matches", () => {
   const candidates = [
     { title: "Zebra" },
     { title: "The Band of Gold" },
@@ -51,7 +51,7 @@ it("ignores kana, spacing and punctuation, and matches aliases on both sides", (
   ).toEqual(["Somebody", "サクラ・バンド", "Other"]);
 });
 
-it("keeps alphabetical order among names equally far, and copes with names of symbols only", () => {
+it("breaks ties alphabetically and handles symbol-only names", () => {
   const candidates = [{ title: "b" }, { title: "a" }, { title: "!!!" }];
   expect(titles(sortByNameSimilarity({ title: "!!!" }, candidates))).toEqual(["!!!", "a", "b"]);
 });

@@ -64,8 +64,8 @@ export async function applyCommand(
 }
 
 /**
- * Adds `delete` to a command group: it names what goes, asks unless --yes, and applies the command
- * against the revision it read.
+ * Registers a `delete` subcommand that displays the target name, prompts for confirmation unless
+ * `--yes` is passed, and applies the delete command against the base revision.
  */
 export function deleteCommand(
   group: Command,
@@ -75,7 +75,7 @@ export function deleteCommand(
     command,
   }: {
     what: string;
-    /** The name of what goes, or an error when there is none. */
+    /** Resolves the display name of the entity to delete, or throws if it does not exist. */
     describe: (ctx: Context, id: string) => Promise<string>;
     command: (id: string) => unknown;
   },

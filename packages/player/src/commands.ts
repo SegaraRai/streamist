@@ -12,10 +12,10 @@ import type { TrackId } from "@streamist/core/primitives";
 import type { PlayerAudio, TrackChange } from "./audio.ts";
 import type { PlayerQueue } from "./queue.ts";
 
-/** Previous restarts the track rather than going back once it has played this long. */
+/** Threshold (seconds) after which "previous" restarts the current track instead of going back. */
 const RESTART_AFTER_SECONDS = 3;
 
-/** A track as part of a list to play. */
+/** Minimal track shape needed to build a play command from a list. */
 export type ListedTrack = Pick<Track, "id">;
 
 export interface CommandContext {
@@ -70,8 +70,8 @@ export function buildPlayCommand(
 }
 
 /**
- * Handles the natural end of the current track: replays under repeat one, otherwise advances.
- * `continued` when the audio already went on into what comes next.
+ * Handles natural track completion: replays under repeat-one, otherwise advances.
+ * Pass `continued = true` when the backend already gaplessly advanced into the next track.
  */
 export async function onTrackEnded(ctx: CommandContext, continued = false): Promise<void> {
   if (ctx.queue.repeat === "one" && ctx.queue.current) {

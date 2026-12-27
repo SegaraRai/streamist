@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { handlers } from "../test-fixtures.ts";
 
-it("makes an invitation link and answers with its URL", async () => {
+it("creates an invitation link and returns its URL", async () => {
   const created = {
     invitation: {
       id: "i1",
@@ -23,7 +23,7 @@ it("makes an invitation link and answers with its URL", async () => {
   ]);
 });
 
-it("tells the agent why an invitation link was refused", async () => {
+it("returns the rejection code when invitation creation fails", async () => {
   const { tools } = handlers(() =>
     Response.json({ error: { message: "", code: "username_unavailable" } }, { status: 409 }),
   );
@@ -33,7 +33,7 @@ it("tells the agent why an invitation link was refused", async () => {
   });
 });
 
-it("revokes an invitation link, or says it is gone", async () => {
+it("revokes an invitation link and returns not_found when missing", async () => {
   const open = handlers(() => Response.json({ ok: true, data: { revoked: true } }));
   expect(await open.tools.revoke_invitation({ invitationId: "i/1" })).toMatchObject({
     value: { outcome: "revoked" },

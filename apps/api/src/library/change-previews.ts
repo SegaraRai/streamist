@@ -16,7 +16,7 @@ import { fail, ok, type LibraryResult } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** Reads a preview off the writes that `command` would make, and makes none of them. */
+/** Computes a dry-run preview from the writes `command` would produce without persisting any changes. */
 function previewed<T extends object>(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -25,7 +25,7 @@ function previewed<T extends object>(
 ): LibraryResult<T & { revision: number }> {
   try {
     const { entities, writes } = commandWrites(lib, command, caller.userId);
-    // The plan does not read the artists that it leaves unused.
+    // Load artists slated for cleanup deletion, which the base command plan did not read.
     const deletedArtists = writes.flatMap((write) =>
       write.type === "delete" && write.entityType === "artist"
         ? [{ entityType: write.entityType, entityId: write.entityId }]

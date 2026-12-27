@@ -3,13 +3,13 @@ import type { PlaybackContext } from "@streamist/core/playback";
 
 import type { Normalization } from "./settings.ts";
 
-/** The loudness tracks are played at. Players only turn down, so quieter ones stay as they are. */
+/** Target playback loudness in LUFS. Normalization only attenuates; quieter tracks stay at unity gain. */
 export const TARGET_LUFS = -14;
 
-/** Contexts whose natural order keeps the tracks of an album together, as the album has them. */
+/** Context kinds whose natural order preserves album track order. */
 const ALBUM_ORDERED: ReadonlySet<PlaybackContext["kind"]> = new Set(["album", "artist", "library"]);
 
-/** Whether an entry of the queue plays between its neighbours on the album. */
+/** Returns true when the queue entry is playing sequentially in its album's track order. */
 export function playsInAlbumOrder(
   context: PlaybackContext | null,
   options: { shuffled: boolean; userQueued: boolean },
@@ -20,8 +20,8 @@ export function playsInAlbumOrder(
 }
 
 /**
- * The factor, at most 1, that brings a track down to {@link TARGET_LUFS}. By album, the tracks
- * keep the differences in loudness they were mastered with.
+ * Returns a linear gain multiplier (<= 1) to attenuate a track to {@link TARGET_LUFS}.
+ * Album mode preserves relative loudness differences across tracks on the same album.
  */
 export function playbackGain(
   loudness: Track["loudness"],

@@ -1,29 +1,23 @@
 import { foldText } from "../search/fold.ts";
 import { compareNames } from "./name-order.ts";
 
-/** Longer names are cut to this many characters before they are compared. */
+/** Maximum normalized character length used when computing edit distance. */
 const COMPARED_LENGTH = 64;
 
-/** A name and the other names it goes by, such as an artist's aliases. */
+/** Candidate item with a primary title and optional aliases for similarity ranking. */
 interface NamedCandidate {
   readonly title: string;
   readonly aliases?: readonly string[] | undefined;
 }
 
-/**
- * The name with the differences that do not tell two names apart removed: what
- * {@link foldText} ignores, spaces and punctuation.
- */
+/** Normalizes a name for similarity comparison using {@link foldText} and stripping punctuation/spaces. */
 function similarityKey(name: string): string {
   const folded = foldText(name);
   const letters = folded.replaceAll(/[^\p{L}\p{N}]/gu, "");
   return (letters || folded.trim()).slice(0, COMPARED_LENGTH);
 }
 
-/**
- * The fewest single-character edits that turn one string into the other, counted in UTF-16 code
- * units: names rarely leave the Basic Multilingual Plane, and the order needs no more.
- */
+/** Levenshtein edit distance in UTF-16 code units (sufficient for ranking BMP names). */
 function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i++) {
@@ -41,8 +35,8 @@ function editDistance(a: string, b: string): number {
 }
 
 /**
- * How far apart two names are; lower is closer. Same names come first, then names one starts the
- * other with, then names one contains, then the rest by how much of them differs.
+ * Computes a similarity distance between two normalized names (lower is closer):
+ * 0 = exact match, [1, 2) = prefix match, [2, 3) = substring match, [3, 4] = normalized edit distance.
  */
 function nameDistance(left: string, right: string): number {
   if (!left || !right) {
@@ -65,8 +59,8 @@ function keys(candidate: NamedCandidate): string[] {
 }
 
 /**
- * The candidates ordered by how close their names, aliases included, are to the subject's: the
- * likely duplicates of an album or artist first. Equally close names keep alphabetical order.
+ * Sorts `candidates` by similarity to `subject` (checking titles and aliases) to surface likely
+ * duplicate albums or artists first. Ties break alphabetically via `compareNames`.
  */
 export function sortByNameSimilarity<T extends NamedCandidate>(
   subject: NamedCandidate,

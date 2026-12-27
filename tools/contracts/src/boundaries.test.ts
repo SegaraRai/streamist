@@ -44,7 +44,7 @@ function violations(directory: string, forbidden: RegExp): string[] {
   );
 }
 
-/** What each file of a directory imports or exports again from it, types included. */
+/** Builds an internal import/re-export dependency graph (including type imports) for a directory. */
 function importGraph(directory: string): Map<string, Set<string>> {
   const base = join(root, directory);
   const name = (path: string) => relative(base, path).replaceAll("\\", "/");
@@ -63,7 +63,7 @@ function importGraph(directory: string): Map<string, Set<string>> {
   );
 }
 
-/** The first way found from a node back to itself, or null. */
+/** Returns the first cycle found starting from a node, or null if the graph is acyclic. */
 function cycle(graph: ReadonlyMap<string, ReadonlySet<string>>): string[] | null {
   const done = new Set<string>();
   const visit = (node: string, path: readonly string[]): string[] | null => {
@@ -92,7 +92,7 @@ function cycle(graph: ReadonlyMap<string, ReadonlySet<string>>): string[] | null
 }
 
 describe("architecture boundaries", () => {
-  it("lets the files and the domains of the shared core depend on each other one way only", () => {
+  it("enforces acyclic dependencies across shared core files and domains", () => {
     const files = importGraph("packages/core/src");
     expect(files.size).toBeGreaterThan(0);
     expect(cycle(files)).toBeNull();
@@ -121,7 +121,7 @@ describe("architecture boundaries", () => {
     ).toEqual([]);
   });
 
-  it("keeps the packages independent from pages, their framework and their words", () => {
+  it("keeps shared packages independent from web pages, SvelteKit, and UI copy", () => {
     expect(
       violations(
         "packages",
@@ -160,8 +160,7 @@ describe("architecture boundaries", () => {
   });
 
   it("does not allow package scripts to create a second task graph", () => {
-    // Git lists the repository's own manifests, not those of build outputs or worktrees, whose
-    // directories a walk would also read and so make every build change this test's inputs.
+    // Use git to list tracked manifests so build outputs and worktrees are excluded from test inputs.
     const packages = execFileSync(
       "git",
       [

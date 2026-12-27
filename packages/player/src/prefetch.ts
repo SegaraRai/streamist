@@ -1,4 +1,4 @@
-/** What phones tell of their connection; other devices and Safari do not. */
+/** Subset of the Network Information API exposed by mobile browsers (absent on desktop/Safari). */
 interface Connected {
   readonly connection?: {
     readonly type?: string;
@@ -6,8 +6,8 @@ interface Connected {
 }
 
 /**
- * How many tracks to fetch ahead: a few, so that music goes on through a longer loss of the
- * connection, but only the next one where data may be paid for, as a skipped track is wasted.
+ * Returns how many upcoming tracks to prefetch: 3 on unmetered connections (wifi/ethernet or
+ * unknown API) to survive brief dropouts, and 1 on metered/unknown connections to avoid wasted data.
  */
 export function prefetchCount(navigator: object): number {
   const type = (navigator as Connected).connection?.type;

@@ -18,7 +18,7 @@ import { PartSelection, type LibrarySelection } from "./selection.ts";
 
 const COLLECTION_PREFIX = "collection:";
 
-/** The newest albums, and the tracks to resume or else to start with. */
+/** Selects recent albums, initial tracks, and recently played tracks for the `home` view. */
 function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
   const { albums, tracks } = part.library;
   part.addAlbums(first(albums, 16, compareAlbums));
@@ -29,7 +29,7 @@ function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): v
   part.addTracks(recent.flatMap((id) => byId.get(id) ?? []).slice(0, 5));
 }
 
-/** All tags, with how much carries each. */
+/** Selects all tags and computes direct album and track usage counts. */
 function selectTags(part: PartSelection): void {
   const { library } = part;
   const usage: NonNullable<LibraryPart["tagUsage"]> = {};
@@ -65,10 +65,9 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
   const albums: LibraryIndex["albums"][number][] = [];
   const artists: LibraryIndex["artists"][number][] = [];
   const playlists: LibraryIndex["playlists"][number][] = [];
-  // The closest matches come first, and within them the collections are one list of all three
-  // kinds, in this order.
+  // Fill results from best rank to worst; albums, artists, and playlists share one budget in that order.
   for (const rank of MATCH_RANKS) {
-    /** Lists those that match this closely, until the page is full. */
+    /** Appends up to `room` items matching the current `rank`, sorted by `compare`. */
     const list = <T>(
       listed: T[],
       room: number,
@@ -90,7 +89,7 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
   part.addPlaylists(playlists);
 }
 
-/** What each page selects; a new view must be listed here. */
+/** Registry of selector functions for each `PageView`. */
 const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOptions) => void> = {
   home: selectHome,
   albums: (part) => {
@@ -107,7 +106,7 @@ const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOpti
   },
   settings: selectTags,
   search: selectSearch,
-  // The player comes beside the library, with its own tracks.
+  // Player tracks are delivered separately via `player` in bootstrap.
   "now-playing": () => {},
   none: () => {},
 };
@@ -129,7 +128,7 @@ function selectPlaylist(part: PartSelection, playlist: LibraryIndex["playlists"]
   part.trackCounts[playlist.id] = tracks.length;
 }
 
-/** The albums and tracks that credit an artist in any role, with the tracks of those albums. */
+/** Selects albums and tracks crediting an artist in any role, plus tracks on those albums. */
 function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][number]): void {
   const albums = part.library.albums.filter(({ credits }) =>
     credits.some(({ artistId }) => artistId === id),
@@ -155,7 +154,7 @@ function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][numbe
   });
   part.addTracks(shown);
   part.countAlbumTracks(new Set([...albumIds, ...shown.map(({ albumId }) => albumId)]));
-  // Playing the artist leaves out what they are only credited on, such as a composer.
+  // Playable track count excludes non-performing roles such as composer.
   part.trackCounts[id] = tracks.filter(
     ({ albumId, credits }) =>
       ownAlbumIds.has(albumId) ||
@@ -186,7 +185,7 @@ function selectCollection(part: PartSelection, id: string): void {
 
 const isPageView = (view: LibraryView): view is PageView => Object.hasOwn(pageViews, view);
 
-/** Selects what `view` shows, with everything those entities name. */
+/** Computes the partial library metadata and entity selection for `view`. */
 export function selectLibraryPart(
   library: LibraryIndex,
   view: LibraryView,
@@ -204,7 +203,7 @@ export function selectLibraryPart(
   return part.finish(view);
 }
 
-/** What one view shows of a library that a profile has already been applied to. */
+/** Filters a profile-scoped entity list down to the subset required by `view`. */
 export function partOfLibrary(
   entities: readonly PublicLibraryEntity[],
   view: LibraryView,

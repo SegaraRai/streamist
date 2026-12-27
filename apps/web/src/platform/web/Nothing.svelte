@@ -1,1 +1,1 @@
-<!-- What only the window of a native app shows. -->
+<!-- Empty placeholder for components rendered only in native app windows. -->

@@ -7,7 +7,7 @@ const page = (id: string | null, params: Record<string, string> = {}) => ({
   params,
 });
 
-it("names what each page shows of the library", () => {
+it("maps app routes to their corresponding library views", () => {
   const id = "0198f4ec-7bb9-7000-8000-000000000001";
   expect(viewOfPage(page("/(app)"))).toBe("home");
   expect(viewOfPage(page("/(app)/playlists/[id]", { id }))).toBe(`collection:${id}`);
@@ -15,7 +15,7 @@ it("names what each page shows of the library", () => {
   expect(viewOfPage(page("/(app)/upload"))).toBe("none");
 });
 
-it("reads nothing for an ID that cannot be one, nor without a page of the app", () => {
+it("returns none for invalid IDs or non-app routes", () => {
   for (const id of ["", '"', "a b", "a/b", "x".repeat(65)]) {
     expect(viewOfPage(page("/(app)/albums/[id]", { id })), id).toBe("none");
   }
@@ -23,7 +23,7 @@ it("reads nothing for an ID that cannot be one, nor without a page of the app", 
   expect(viewOfPage(page("/(public)/login"))).toBe("none");
 });
 
-it("asks for what the search page looks for, and only there", () => {
+it("includes search query parameters only on the search page", () => {
   const searchPage = page("/(app)/search");
   const search = new URLSearchParams({ q: "tag:Live & 夜" });
   expect(new URLSearchParams(bootstrapQuery(searchPage, search).toString()).get("q")).toBe(

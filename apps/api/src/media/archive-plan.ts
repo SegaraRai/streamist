@@ -32,26 +32,26 @@ export interface ArchivePlan {
   /** The archive's file name, `.zip` included. */
   filename: string;
   files: ArchiveFile[];
-  /** IDs that matched nothing visible, or nothing stored in this quality. */
+  /** IDs that matched no visible entity or had no file in the requested quality. */
   missing: string[];
 }
 
-// Windows refuses these names whatever their extension.
+// Windows reserves these device names regardless of file extension.
 const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu;
 const MAX_NAME_LENGTH = 120;
 
 const segmenter = new Intl.Segmenter();
 
-/** The characters a reader sees, so that truncating never splits one. */
+/** Splits text into user-perceived grapheme clusters so truncation never splits a character. */
 function graphemes(value: string): string[] {
   return Array.from(segmenter.segment(value), ({ segment }) => segment);
 }
 
-/** One path segment every common file system accepts. */
+/** Sanitizes a single path segment for cross-platform filesystem compatibility. */
 export function safeName(value: string): string {
   let name = Array.from(value.normalize("NFC"), (character) => {
     const code = character.codePointAt(0) ?? 0;
-    // Control characters, and what Windows reserves in names.
+    // Strip control characters and Windows-reserved path characters.
     return code < 0x20 || code === 0x7f || '<>:"/\\|?*'.includes(character) ? "_" : character;
   })
     .join("")
@@ -89,10 +89,10 @@ function trackOrder(left: PublicTrack, right: PublicTrack): number {
 }
 
 /**
- * Lays out an archive of tracks and collections: an album as a folder of numbered tracks with its
- * artwork and, among originals, its attachments, an artist as a folder of its albums, a playlist in its own order. A file several
- * tracks share, such as an image of a whole disc split by a CUE sheet, appears once under its
- * own name.
+ * Plans a ZIP archive layout for tracks and collections: albums as folders of numbered tracks with
+ * artwork (and attachments for originals), artists as folders of albums, and playlists in playlist
+ * order. A file shared by multiple tracks (such as a CUE-split disc image) appears once under its
+ * original filename.
  */
 export function planArchive(
   entities: readonly PublicLibraryEntity[],
@@ -150,7 +150,7 @@ export function planArchive(
       (image) =>
         image.role === "artwork" && image.owner.type === owner.type && image.owner.id === owner.id,
     );
-    // Artwork embedded in an audio file has no file of its own: its largest variant stands in.
+    // Embedded artwork has no standalone original file; fall back to its largest variant.
     const largest = artwork ? largestArtworkSource(artwork.preview.sources) : undefined;
     const path =
       artwork && (imageMediaPath(artwork, quality) ?? (largest && mediaPath(largest.src)));

@@ -30,9 +30,9 @@ import { currentRevision } from "./store.ts";
 import { trashUsage } from "./trash.ts";
 
 /**
- * Everything the library's database holds, as gzipped JSON. A Durable Object has 128 MB, less than
- * a large library takes as JSON, so each row is written out and compressed as it is read. All of
- * it happens in one turn, in which no change can come between two tables.
+ * Exports the entire library SQLite database as gzipped JSON. Streams and compresses rows
+ * incrementally within a single turn (so no concurrent writes interleave across tables) to stay
+ * within the 128 MB Durable Object memory limit.
  */
 export async function backup(lib: LibraryDurableObject): Promise<Response> {
   const pitrBookmark = await lib.ctx.storage.getCurrentBookmark();
@@ -70,9 +70,8 @@ export function usage(lib: LibraryDurableObject) {
   for (const row of countLiveEntitiesByType.runSync(lib.sql)) {
     entityCounts[row.entity_type] = row.count;
   }
-  // A blob counts once, however many files share it. The inner queries list the blobs in use in one
-  // pass: asking for each blob whether something uses it would take SQLite a scan of the library
-  // per blob.
+  // Count each R2 blob once regardless of how many files reference it. The inner queries collect
+  // referenced blobs in a single pass instead of scanning per blob.
   const sourceBytes = sumLiveSourceBytes.runSync(lib.sql)?.bytes ?? 0;
   const variantBytes = sumLiveVariantBytes.runSync(lib.sql)?.bytes ?? 0;
   const jobs = Object.fromEntries(

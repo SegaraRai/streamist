@@ -31,10 +31,9 @@ afterEach(() => {
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
 
 /**
- * A backup of a library at schema 27 with jobs in every state: finished ones, and one that waits,
- * one that a Workflow runs, one that failed, one that waits for the encoding of its CUE sheet, and
- * one that a computer has begun. The file beside it holds what the server of that schema told of
- * them.
+ * Restores a schema-27 library backup containing jobs in every state (succeeded, queued, running
+ * in Workflow, failed, pending embedded-CUE encoding, and running locally). `library-27.jobs.json`
+ * stores the expected job API output from schema 27.
  */
 async function restore() {
   const { db, library } = await openLibrary();
@@ -79,7 +78,7 @@ async function restore() {
   };
 }
 
-/** What a transcoder answers once it has made all that `command` plans. */
+/** Builds a synthetic completed TransformResult for all audio artifacts in `command`. */
 const resultOf = (command: TransformCommand) =>
   TransformResultSchema.parse({
     schemaVersion: 1,
@@ -105,7 +104,7 @@ const resultOf = (command: TransformCommand) =>
     },
   });
 
-it("tells the same of the jobs of an earlier schema", async () => {
+it("returns identical job details after migrating from an earlier schema", async () => {
   const { db, details } = await restore();
   expect(JSON.parse(JSON.stringify(details))).toEqual(
     JSON.parse(fixture("library-27.jobs.json").toString()),
@@ -114,7 +113,7 @@ it("tells the same of the jobs of an earlier schema", async () => {
   db.close();
 });
 
-it("goes on with the jobs of an earlier schema", async () => {
+it("continues processing, retrying, and moving jobs migrated from an earlier schema", async () => {
   const { db, library, jobOf, status } = await restore();
   const sent: { itemId: string; dispatchToken?: string | undefined }[] = [];
   Object.assign(library.env, {
@@ -125,7 +124,7 @@ it("goes on with the jobs of an earlier schema", async () => {
     },
   });
 
-  // A Workflow, and a computer, that began before still hold what they claimed.
+  // In-flight Workflow and local-transcoder leases remain valid after migration.
   for (const [filename, owner] of [
     ["running.flac", "workflow:one"],
     ["computer.flac", "computer"],
@@ -153,7 +152,7 @@ it("goes on with the jobs of an earlier schema", async () => {
   expect(status(jobOf("running.flac").id)).toBe("succeeded");
   expect(status(jobOf("computer.flac").id)).toBe("running");
 
-  // The other file of the computer's job goes to the server, and what failed is tried again.
+  // Move remaining local item to cloud and retry failed/CUE items.
   const local = jobOf("next.flac");
   expect(data(library.moveJobToCloud(local.id)).commands).toMatchObject([
     { itemId: local.command.itemId, executor: "cloud" },
@@ -201,7 +200,7 @@ it("goes on with the jobs of an earlier schema", async () => {
   db.close();
 });
 
-it("starts a job once for the files of one import", async () => {
+it("deduplicates source commits for jobs migrated from an earlier schema", async () => {
   const { db, library, caller, details, jobOf } = await restore();
   const { id, command } = jobOf("waiting.flac");
   const source = {

@@ -24,7 +24,7 @@ describe("JobRefreshLoop", () => {
     vi.useRealTimers();
   });
 
-  it("refreshes jobs that run for long less often", async () => {
+  it("backs off polling for long-running active jobs", async () => {
     vi.useFakeTimers();
     const refresh = vi.fn().mockResolvedValue({ active: true });
     const loop = new JobRefreshLoop(refresh);
@@ -41,7 +41,7 @@ describe("JobRefreshLoop", () => {
     vi.useRealTimers();
   });
 
-  it("waits for the server's word about running jobs while it gives it", async () => {
+  it("uses the slower fallback interval while push notifications are active", async () => {
     vi.useFakeTimers();
     const refresh = vi.fn().mockResolvedValue({ active: true });
     let notified = true;
@@ -51,10 +51,10 @@ describe("JobRefreshLoop", () => {
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     await vi.advanceTimersByTimeAsync(59_999);
     expect(refresh).toHaveBeenCalledTimes(1);
-    // A notice reads them at once.
+    // Push notification triggers an immediate refresh via wake().
     loop.wake();
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
-    // Without the server's word, it asks again soon.
+    // Resumes active polling once push notifications disconnect.
     notified = false;
     await vi.advanceTimersByTimeAsync(60_000);
     refresh.mockClear();

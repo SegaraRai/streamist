@@ -17,7 +17,7 @@ const precacheConcurrency = 2;
 let precachePromise: Promise<void> | null = null;
 const mediaUrlsByClient = new Map<string, Set<string>>();
 
-/** Stores the missing ones of `paths`, and tells whether all of them are stored now. */
+/** Caches any uncached entries in `paths`; returns whether all paths are now cached. */
 async function storeAssets(cache: Cache, paths: readonly string[]): Promise<boolean> {
   let cursor = 0;
   let complete = true;
@@ -28,7 +28,7 @@ async function storeAssets(cache: Cache, paths: readonly string[]): Promise<bool
         continue;
       }
       try {
-        // Hashed names keep their content, so what an older release stored need not be fetched.
+        // Reuse content-hashed immutable assets from older release caches to avoid redundant fetches.
         const stored = path.startsWith("/_app/immutable/") ? await caches.match(path) : undefined;
         const response = stored ?? (await fetch(path));
         if (response.ok) {
@@ -47,20 +47,20 @@ async function storeAssets(cache: Cache, paths: readonly string[]): Promise<bool
 }
 
 /**
- * Stores everything the offline page needs to open any page. The offline page itself goes in
- * after that, so a cache that holds it is complete. The fonts, most of the size, follow, and only
- * then do the shells of older releases go.
+ * Precaches all assets required by the offline fallback page. Caches `/offline` only after its
+ * dependencies succeed so its presence indicates a complete shell, then caches webfonts and
+ * prunes older shell caches.
  */
 async function precacheShell(): Promise<void> {
   const cache = await caches.open(cacheName);
   const isFont = (path: string) => path.endsWith(".woff2");
   if (!(await cache.match(OFFLINE_PATH, { ignoreVary: true }))) {
     const page = await fetch(OFFLINE_PATH).catch(() => null);
-    // A newer release may already be live, whose page needs assets this shell does not have.
+    // Abort if a newer release is already deployed and serves HTML referencing assets not in this build.
     if (!page?.ok || page.headers.get(VERSION_HEADER) !== version) {
       return;
     }
-    // Stillwind's stylesheet is not among the assets SvelteKit lists; every page links to it.
+    // Stillwind's stylesheet is omitted from SvelteKit's asset manifest; extract it from the HTML.
     const html = await page.clone().text();
     const styles = [...html.matchAll(/href="([^"]+\.css)"/gu)].map(
       ([, href]) => new URL(href!, new URL(OFFLINE_PATH, worker.location.origin)).pathname,
@@ -79,7 +79,7 @@ async function precacheShell(): Promise<void> {
   }
 }
 
-/** The offline page of this release or, until its shell is complete, of the one before. */
+/** Returns the cached offline page for the current release, falling back to the previous release. */
 async function offlinePage(): Promise<Response | undefined> {
   const current = await (
     await caches.open(cacheName)
@@ -103,7 +103,7 @@ async function offlineNavigation(url: URL): Promise<Response> {
 
 const accessKey = (clientId: string) => `/media-access/${encodeURIComponent(clientId)}`;
 
-/** Keeps the allow-list of a page beyond this worker, which the browser stops when idle. */
+/** Persists a client's media allow-list in Cache Storage so it survives service worker idle termination. */
 async function storeMediaAccess(clientId: string, urls: readonly string[]): Promise<void> {
   const cache = await caches.open(accessCacheName);
   await cache.put(accessKey(clientId), Response.json(urls));
@@ -128,7 +128,7 @@ async function mediaAccess(clientId: string): Promise<Set<string> | undefined> {
     return undefined;
   }
   const urls = new Set((await stored.json()) as string[]);
-  // A list the page sent meanwhile is newer than the stored one.
+  // Prefer a newer allow-list posted by the page while reading from Cache Storage.
   const newer = mediaUrlsByClient.get(clientId);
   if (newer) {
     return newer;
@@ -137,7 +137,7 @@ async function mediaAccess(clientId: string): Promise<Set<string> | undefined> {
   return urls;
 }
 
-/** How long a page that has just opened may take to send its allow-list. */
+/** Max milliseconds to wait for a newly opened page to post its media allow-list. */
 const accessTimeout = 5_000;
 const accessWaiters = new Map<string, Set<() => void>>();
 
@@ -167,7 +167,7 @@ async function mediaResponse(event: FetchEvent, url: URL): Promise<Response> {
     // instead of trusting a cache populated by another profile.
     return await fetch(event.request);
   } catch (error) {
-    // Offline, a page shows its first artwork before it has sent its list.
+    // While offline, initial artwork requests may fire before the page posts its media allow-list.
     const late = allowedUrls
       ? undefined
       : await savedResponse(await awaitMediaAccess(event.clientId));
@@ -201,7 +201,7 @@ worker.addEventListener("message", (event) => {
   if (message?.type === "PURGE_USER") {
     mediaUrlsByClient.clear();
     event.waitUntil(
-      // Includes the allow-lists, which share the prefix.
+      // Also deletes `streamist-media-access` because it shares the `streamist-media-` prefix.
       caches
         .keys()
         .then((keys) =>

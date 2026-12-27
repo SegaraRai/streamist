@@ -21,7 +21,7 @@ import { expect, it } from "vite-plus/test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The value of a constant in a Rust or TypeScript file: a text, a number or a product of some. */
+/** Extracts a constant value (string, number, or simple multiplicative expression) from a Rust or TypeScript file. */
 function constant(path: string, name: string): number | string {
   const source = readFileSync(resolve(root, path), "utf8");
   const values = [...source.matchAll(new RegExp(`\\bconst ${name}\\b[^=;]*=\\s*([^;]+);`, "gu"))];

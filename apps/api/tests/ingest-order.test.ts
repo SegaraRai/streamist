@@ -236,7 +236,7 @@ const year = (value: string) => ({
   precision: "year" as const,
 });
 
-it("names the album by its tags even when the artwork finishes first", async () => {
+it("derives album metadata from track tags even when standalone artwork finishes first", async () => {
   const tags = { title: "One", artist: "Band", albumArtist: "Band", album: "Album" };
   const expected = { title: "Album", artists: ["Band"], known: ["Band"] };
   for (const order of [
@@ -251,7 +251,7 @@ it("names the album by its tags even when the artwork finishes first", async () 
   }
 });
 
-it("settles the same album whichever track finishes first", async () => {
+it("resolves to the same album regardless of track completion order", async () => {
   const tags: Record<string, Tags> = {
     "a.flac": { artist: "One", album: "Songs", trackNumber: 1, releaseDate: year("2001") },
     "b.flac": { artist: "Two", album: "Songs", trackNumber: 2, releaseDate: year("2002") },
@@ -280,7 +280,7 @@ it("settles the same album whichever track finishes first", async () => {
   }
 });
 
-it("removes the artist an album was filed under only until its other files finished", async () => {
+it("removes temporary album artists once later tracks determine the final album artist", async () => {
   const { finish, summary } = await importFiles("a.flac", "b.flac", "c.flac");
   finish("a.flac", { artist: "One", trackNumber: 1 });
   finish("b.flac", { artist: "Two", trackNumber: 2 });
@@ -289,7 +289,7 @@ it("removes the artist an album was filed under only until its other files finis
   expect(summary()).toMatchObject({ artists: ["Label"], known: ["Label", "One", "Three", "Two"] });
 });
 
-it("leaves an album title edited during the import as it is", async () => {
+it("preserves an album title manually edited during import", async () => {
   const { finish, find, put, summary } = await importFiles("a.flac", "b.flac");
   finish("a.flac", { artist: "One", album: "Songs", trackNumber: 1 });
   put({ ...find("album")[0]!, title: "Mine" });
@@ -320,7 +320,7 @@ it("finds nothing missing after an import without embedded artwork", async () =>
   expect(send).not.toHaveBeenCalled();
 });
 
-it("looks at every object in the bucket and makes again what went missing", async () => {
+it("scans all user objects in R2 and requeues jobs with missing variant objects", async () => {
   const { db, library, userId, finish, find, entities } = await importFiles("01.flac", "02.flac");
   finish("01.flac", { title: "One", album: "Album", trackNumber: 1 });
   finish("02.flac", { title: "Two", album: "Album", trackNumber: 2 });
@@ -351,7 +351,7 @@ it("looks at every object in the bucket and makes again what went missing", asyn
     jobScanTruncated: false,
   });
   expect(send).toHaveBeenCalledTimes(1);
-  // The server may restart the file it makes again as often as a new one.
+  // Reset cloud retry counter so requeued items get a full retry budget.
   expect(db.prepare("SELECT cloud_retries FROM job_items WHERE status = 'pending'").all()).toEqual([
     { cloud_retries: 0 },
   ]);
@@ -362,7 +362,7 @@ it("looks at every object in the bucket and makes again what went missing", asyn
   expect(records.syncEvents).toBeGreaterThan(0);
 });
 
-it("leaves a file alone that another repair sent again meanwhile", async () => {
+it("skips requeuing an item already requeued by a concurrent repair", async () => {
   const { db, library, userId, finish, find, entities } = await importFiles("01.flac");
   try {
     finish("01.flac", {
@@ -412,7 +412,7 @@ it("leaves a file alone that another repair sent again meanwhile", async () => {
   }
 });
 
-it("does not take a file that finishes during a check for one that is missing its tracks", async () => {
+it("does not flag a file that finishes during the R2 listing as missing tracks", async () => {
   const { db, library, userId, finish, entities } = await importFiles("01.flac", "02.flac");
   finish("01.flac", {
     title: "One",
@@ -451,7 +451,7 @@ it("does not take a file that finishes during a check for one that is missing it
   expect(send).not.toHaveBeenCalled();
 });
 
-it("finds a finished file that is missing what it made, from what it recorded", async () => {
+it("detects a completed item missing expected entities using ingest_expectations", async () => {
   const { db, library, userId, finish, entities } = await importFiles("01.flac");
   finish("01.flac", { title: "One" });
   // The file says it made a track that is not there.
@@ -468,7 +468,7 @@ it("finds a finished file that is missing what it made, from what it recorded", 
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-it("records what files finished before the record began made, when it checks them", async () => {
+it("backfills ingest_expectations for legacy completed items during integrity check", async () => {
   const { db, library, userId, finish, entities } = await importFiles("01.flac", "cover.jpg");
   finish("01.flac", { title: "One", album: "Album" }, "front");
   finish("cover.jpg");
@@ -492,7 +492,7 @@ it("records what files finished before the record began made, when it checks the
   );
 });
 
-it("keeps one image of a picture that several files embed and the folder holds", async () => {
+it("deduplicates identical artwork embedded across multiple files and folder cover", async () => {
   for (const order of [
     ["01.flac", "02.flac", "cover.jpg"],
     ["cover.jpg", "02.flac", "01.flac"],
@@ -507,7 +507,7 @@ it("keeps one image of a picture that several files embed and the folder holds",
   }
 });
 
-it("deletes a repeated picture again when its file is processed again", async () => {
+it("deletes duplicate embedded picture objects again when a file is re-ingested", async () => {
   const { db, library, finish } = await importFiles("01.flac", "02.flac");
   const deleted: string[] = [];
   Object.assign(library, {
@@ -531,7 +531,7 @@ it("deletes a repeated picture again when its file is processed again", async ()
   }
 });
 
-it("queues each file and image that lacks its technical details once", async () => {
+it("queues metadata backfill once per audio file and image missing technical info", async () => {
   const { db, library, userId, finish } = await importFiles("01.flac", "02.flac");
   Object.assign(library, {
     env: { ...library.env, TRANSFORM_QUEUE: { sendBatch: vi.fn() } },
@@ -553,7 +553,7 @@ it("queues each file and image that lacks its technical details once", async () 
   }
 });
 
-it("makes the folder image the artwork whether it finishes before or after embedded art", async () => {
+it("assigns artwork role to folder image regardless of completion order relative to embedded art", async () => {
   for (const order of [
     ["01.flac", "cover.jpg"],
     ["cover.jpg", "01.flac"],
@@ -572,7 +572,7 @@ it("makes the folder image the artwork whether it finishes before or after embed
   }
 });
 
-it("imports every picture a file embeds as an image with its own original", async () => {
+it("imports all embedded pictures as standalone images with their own source files", async () => {
   const { finish, find } = await importFiles("01.flac", "02.flac");
   finish("01.flac", { album: "Album", trackNumber: 1 }, "front", "back");
   finish("02.flac", { album: "Album", trackNumber: 2 }, "front", "booklet");
@@ -596,7 +596,7 @@ it("imports every picture a file embeds as an image with its own original", asyn
   }
 });
 
-it("records the outputs of the pictures a file holds, and nothing for the room it leaves", async () => {
+it("records artifacts only for embedded pictures actually present, not empty slots", async () => {
   const { db, library, command, find } = await importFiles("01.flac");
   const planned = command("01.flac");
   const stored = (sql: string) => db.prepare(sql).get() as Record<string, number>;
@@ -665,7 +665,7 @@ it("records the outputs of the pictures a file holds, and nothing for the room i
   expect(embeddedPicturePlan(planned, 1)?.imageId).not.toBe(front.imageId);
 });
 
-it("deletes the artists only a deleted album credited, unless someone described them", async () => {
+it("deletes uncredited artists with a deleted album unless they have user-authored metadata", async () => {
   const one = await importFiles("01.flac", "02.flac");
   one.finish("01.flac", { album: "Album", artist: "Solo", albumArtist: "Band", trackNumber: 1 });
   one.finish("02.flac", { album: "Album", artist: "Guest", albumArtist: "Band", trackNumber: 2 });
@@ -882,7 +882,7 @@ it("recovers dead Workflows, fences late results and stops after three automatic
 it("adopts the four stopped pre-scheduler Workflows on upgrade without resending completed items", async () => {
   const { db, library, command, sent, check } = await scheduledImport();
   try {
-    // The library as it was before the scheduler, which knew of a job by its JSON.
+    // Recreate the pre-scheduler schema where jobs were stored as JSON.
     const { jobId } = command;
     const now = new Date().toISOString();
     const tables = db.prepare(

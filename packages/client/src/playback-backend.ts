@@ -1,24 +1,24 @@
 export type PlaybackEventName =
   | "timeupdate"
   | "ended"
-  /** Playback went on into the track given to `setNext`, which is the loaded one now. */
+  /** Playback advanced gaplessly into the track registered with `setNext`. */
   | "advanced"
   | "play"
   | "pause"
-  /** The media could not be played; playback stopped. */
+  /** Playback failed and stopped. */
   | "error"
-  /** The system's controls moved the position of the loaded media. */
+  /** System media controls changed the playback position of the loaded media. */
   | "seeked"
-  /** The system's controls ask for these; see `PlaybackBackend.forwardControls`. */
+  /** System media control requests emitted when forwarding is enabled; see `forwardControls`. */
   | "nexttrack"
   | "previoustrack"
   | "playrequest"
   | "pauserequest"
-  /** To play on another device, or here again; see `PlaybackBackend.requestedDevice`. */
+  /** Request to transfer playback to another device or back to this device; see `requestedDevice`. */
   | "transferrequest"
-  /** To stop playing on another device: playback comes here, paused. */
+  /** Request to stop remote playback and return control locally in a paused state. */
   | "stoprequest"
-  /** These come with a number; see `PlaybackBackend.requested`. */
+  /** Numeric control requests (seek position or volume); see `requested`. */
   | "seekrequest"
   | "volumerequest";
 
@@ -31,28 +31,28 @@ export interface PlaybackMedia {
   mediaType?: string | undefined;
   byteSize?: number | undefined;
   durationSeconds: number;
-  /** What the volume is multiplied by while this plays, at most 1; evens out loudness. */
+  /** Linear gain multiplier (<= 1) applied for loudness normalization. */
   gain?: number;
   locale?: string | undefined;
 }
 
-/** What another device plays, for the system's controls of this one to show. */
+/** State of playback on another device, exposed to local system media controls. */
 export interface RemotePlayback {
-  /** Names this turn of the track in the queue. */
+  /** Queue entry identifier for this playback instance. */
   readonly item: string;
   readonly media: PlaybackMedia;
-  /** Where it stood at `anchorAt` on this device's clock; from there it goes on while it plays. */
+  /** Playback position (ms) at `anchorAt` on the local clock; advances while `playing` is true. */
   readonly positionMs: number;
   readonly anchorAt: number;
   readonly playing: boolean;
-  /** That device, its name, and what it is. */
+  /** Remote device ID, display name, and device kind. */
   readonly deviceId: string;
   readonly device: string;
   readonly kind: string;
   readonly volume: number | null;
 }
 
-/** Another device that the system may offer to play on. */
+/** Remote playback device exposed as a selectable output in system controls. */
 export interface PlaybackOutput {
   readonly id: string;
   readonly name: string;
@@ -62,14 +62,14 @@ export interface PlaybackOutput {
 
 export interface PlaybackSnapshot {
   source: string | null;
-  /** Names the loaded media, as each `load` or `setNext` did; the same source may repeat. */
+  /** Unique item ID assigned by `load` or `setNext` (distinguishes repeated sources). */
   item: string | null;
   positionSeconds: number;
   durationSeconds: number;
   volume: number;
-  /** Whether it plays, or will once enough has arrived. */
+  /** Whether playback is active or buffering to play. */
   playing: boolean;
-  /** Counts the snapshots: a lower one is older, however late it arrives. */
+  /** Monotonic snapshot counter used to discard out-of-order updates. */
   sequence: number;
 }
 
@@ -80,32 +80,31 @@ export interface PlaybackBackend {
   readonly paused: boolean;
   load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
   /**
-   * Has media follow the loaded one without a gap, or nothing. Ask again after every `load` and
-   * "advanced", which use up what was reserved. Where it cannot follow, "ended" comes instead.
+   * Queues media to follow the current track gaplessly (or clears it with null). Must be called
+   * again after each `load` or `"advanced"` event; falls back to `"ended"` if gapless fails.
    */
   setNext(media: PlaybackMedia | null): Promise<void>;
   /**
-   * Fetches what may play soon, in order, while what plays does not need the connection. It
-   * replaces what was asked for before; a backend that keeps no files does nothing.
+   * Prefetches upcoming media in order when bandwidth is idle, replacing any previous list.
+   * No-op on backends without local caching.
    */
   prefetch(media: readonly PlaybackMedia[]): Promise<void>;
-  /** Takes new metadata or gain for the loaded media, without loading it again. */
+  /** Updates metadata or loudness gain for the currently loaded media without reloading it. */
   updateMetadata(media: PlaybackMedia): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
   seek(positionSeconds: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
   /**
-   * Whether the system's play and pause buttons only ask the page, with "playrequest" and
-   * "pauserequest", because another device plays. Otherwise they act on the loaded media at once.
-   * A backend whose controls can show what plays there shows `remote`.
+   * Controls whether system play/pause buttons emit `"playrequest"`/`"pauserequest"` for remote
+   * forwarding instead of acting locally. Backends that support remote metadata display `remote`.
    */
   forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void>;
-  /** The position in seconds, or the volume, that the last request asked for. */
+  /** Seek position (seconds) or volume from the most recent numeric control request. */
   readonly requested: number;
-  /** Tells which devices there are beside this one, where the system lists outputs of music. */
+  /** Publishes available remote playback devices to system output pickers. */
   offerOutputs(outputs: readonly PlaybackOutput[]): Promise<void>;
-  /** The device that the last request asked to play on; null is this one. */
+  /** Target device ID from the most recent transfer request, or null for this device. */
   readonly requestedDevice: string | null;
   clear(): Promise<void>;
   addEventListener(name: PlaybackEventName, listener: () => void): void;

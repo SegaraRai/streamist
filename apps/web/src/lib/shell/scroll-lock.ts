@@ -24,8 +24,8 @@ function acquire() {
   document.documentElement.style.overflow = "hidden";
   document.body.style.position = "fixed";
   document.body.style.top = `-${String(lockedScrollY)}px`;
-  // No scrollbar of the body's own: the root keeps its gutter (`scrollbar-gutter: stable`), and a
-  // second one would narrow the page while it is locked.
+  // Keep body at 100% width; root preserves the scrollbar gutter (`scrollbar-gutter: stable`), so
+  // an extra body scrollbar would narrow the layout while locked.
   document.body.style.width = "100%";
 }
 

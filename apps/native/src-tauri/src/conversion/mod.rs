@@ -1,8 +1,8 @@
-//! Converts imports on this computer instead of on the server, with the transcoder that ships
-//! next to the app. The server plans each item and checks its result, and the transcoder uploads
-//! what it makes; this runs it and reports. The pages hand over the originals as they upload
-//! them, so that nothing is downloaded again. Those and what is to be done are kept on disk until
-//! an import is finished, and it goes on when the app starts again.
+//! Local import transcoding using the bundled transcoder binary instead of the server. The
+//! server plans each item and validates results while the transcoder uploads outputs; this module
+//! executes jobs and reports status. Pages stage original files locally during upload to avoid
+//! re-downloading them. Originals and pending job state are persisted on disk so incomplete imports
+//! resume across app restarts.
 
 pub mod commands;
 mod leash;
@@ -17,20 +17,20 @@ use std::{future::Future, path::Path};
 
 use serde_json::Value;
 
-/// Why work did not finish.
+/// Error classification for a conversion step.
 #[derive(Debug)]
 pub enum Problem {
-    /// The server cannot be asked now.
+    /// Transient server or network error; retry later.
     Interrupted(String),
-    /// The account is not signed in here.
+    /// The account is not signed in on this device.
     SignedOut,
-    /// Trying again would not help.
+    /// Permanent failure; retrying will not succeed.
     Failed(String),
 }
 
-/// What the conversions need from the server and the system.
+/// Server and process execution interface required by the conversion service.
 pub trait Backend: Send + Sync + 'static {
-    /// Asks the API as `account`, with a POST where there is a body.
+    /// Sends an authenticated API request as `account` (POST when `body` is `Some`, GET otherwise).
     fn api(
         &self,
         account: &str,

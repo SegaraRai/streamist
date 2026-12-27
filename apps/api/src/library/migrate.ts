@@ -9,14 +9,13 @@ const BASE_VERSION = 16;
 /** Changes to the library database after the first release, applied in order. */
 export const MIGRATIONS: readonly { version: number; sql: string }[] = [
   {
-    // A job removed from the import history keeps its row: a later commit of the same source
-    // must still find it, or the source would be imported again or its files discarded.
+    // Retain hidden job rows so a later commit of the same source still finds the job instead of
+    // re-importing or discarding its files.
     version: 17,
     sql: "ALTER TABLE jobs ADD COLUMN hidden_at INTEGER",
   },
   {
-    // What a delete command removed stays restorable until `purge_at`, and its objects stay in
-    // the bucket until then.
+    // Soft-deleted entities remain restorable until `purge_at`, retaining their R2 objects until purged.
     version: 18,
     sql: `
       CREATE TABLE trash (
@@ -45,8 +44,8 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     sql: "CREATE INDEX artifacts_item ON artifacts(item_id)",
   },
   {
-    // What each finished file should have made, as [entityType, entityId] pairs, so that a check
-    // finds what is missing by looking it up instead of reading every file's command again.
+    // Stores expected `[entityType, entityId]` pairs per completed item so integrity checks avoid
+    // re-parsing every item's transform command.
     version: 20,
     sql: `
       CREATE TABLE ingest_expectations (
@@ -106,10 +105,10 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX entity_redirects_created ON entity_redirects(created_at)`,
   },
   {
-    // What each profile played. A record outlives its track, so it names it without a foreign key
-    // and keeps the names. `seq` is the order of arrival, which copies follow: records of a device
-    // that was offline come late with earlier times. A purge is remembered, so that records which
-    // a device had yet to send do not bring back what was erased.
+    // Per-profile play history. Records outlive deleted tracks (no foreign key; stores title/artist
+    // snapshots). `seq` orders arrival for incremental sandbox sync (offline plays arrive late with
+    // older timestamps). `play_purges` records erased windows so delayed device uploads do not
+    // resurrect purged history.
     version: 25,
     sql: `
       CREATE TABLE plays (
@@ -150,9 +149,8 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX play_purges_by_profile ON play_purges(profile_id)`,
   },
   {
-    // Attachments, the files kept with an album as they are, are looked up by album and by file.
-    // The two indexes go because others cover them: `job_items_progress` starts with the column of
-    // the first, and the UNIQUE constraint of its table has the columns of the second.
+    // Index attachments by album and source file; drop redundant indexes already covered by
+    // `job_items_progress` and the `ordered_relations` UNIQUE constraint.
     version: 26,
     sql: `
       CREATE INDEX entities_attachment_album ON entities(json_extract(payload, '$.albumId'))
@@ -181,7 +179,7 @@ export function migrate(
   /** An earlier version to stop at, for tests of what comes after it. */
   target = LATEST_VERSION,
 ): void {
-  // Whole or not at all: a library that a migration does not fit stays as the last release left it.
+  // Run all pending migrations atomically so a failed migration leaves the previous schema intact.
   if (lib.ctx) {
     lib.ctx.storage.transactionSync(() => {
       applyMigrations(lib, target);

@@ -7,7 +7,7 @@ import { openAccountsDb } from "./d1-fixtures.ts";
 const uploadQuery = (name: string) =>
   readFileSync(new URL("../src/accounts-db/uploads/" + name + ".sql", import.meta.url), "utf8");
 
-it("keeps a digest first declared on completion for the transcoder to check", () => {
+it("persists a SHA-256 first declared on upload completion without overwriting a staged digest", () => {
   const db = openAccountsDb();
   db.exec(`
     INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
@@ -53,7 +53,7 @@ it("keeps a digest first declared on completion for the transcoder to check", ()
   db.close();
 });
 
-it("forgets a source once nothing of it is left, or a while after its commit", () => {
+it("prunes empty upload sources and committed sources past the retention window", () => {
   const db = openAccountsDb();
   db.exec(`
     INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at)

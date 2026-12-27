@@ -1,6 +1,6 @@
-//! The words that the host shows by itself, such as the buttons of the taskbar, and their language:
-//! that of the account whose page was open last, or that of Windows. They are translated beside
-//! those of the pages, in `apps/web/src/lib/i18n/native-words.ts`.
+//! Localized strings displayed directly by the native host (e.g., taskbar buttons and tray menu).
+//! Uses the language of the most recently opened account, falling back to the OS language.
+//! Source strings are maintained alongside the web app in `apps/web/src/lib/i18n/native-words.ts`.
 
 use std::sync::{
     LazyLock,
@@ -11,10 +11,10 @@ use serde::Deserialize;
 
 include!(concat!(env!("OUT_DIR"), "/languages.rs"));
 
-/// The language of a device whose preferences Streamist does not speak.
+/// Fallback locale when none of the device's preferred languages are supported.
 const DEFAULT: &str = "en";
 
-/// A whole text, as Lingui compiles one that has no values to fill in.
+/// Compiled Lingui message with no interpolation placeholders.
 #[derive(Deserialize)]
 struct Text([String; 1]);
 
@@ -53,7 +53,7 @@ words! {
     play,
     pause,
     quit,
-    /// Said once, when the window first goes to the notification area.
+    /// Title and body shown once when the window first minimizes to the system tray.
     hidden_title,
     hidden_text,
 }
@@ -74,16 +74,16 @@ static WORDS: LazyLock<Vec<Words>> = LazyLock::new(|| {
         .collect()
 });
 
-/// Which of `LANGUAGES` it is, or that nothing said so yet.
+/// Index into `LANGUAGES` for the active locale, or `usize::MAX` if not yet initialized.
 static CURRENT: AtomicUsize = AtomicUsize::new(usize::MAX);
 
-/// Takes the language of an account, and answers whether it is another one than before.
+/// Updates the active host locale from an account language tag; returns `true` if the locale changed.
 pub fn set(tag: &str) -> bool {
     let language = supported(tag).unwrap_or_else(of_device);
     CURRENT.swap(language, Ordering::Relaxed) != language
 }
 
-/// The words in the language now, which is that of the device before anybody signed in.
+/// Returns the localized string catalog for the active locale (defaulting to the device locale).
 pub fn words() -> &'static Words {
     let mut language = CURRENT.load(Ordering::Relaxed);
     if language == usize::MAX {
@@ -97,7 +97,7 @@ fn of_device() -> usize {
     first_supported(&crate::device_languages::get())
 }
 
-/// The first language that Streamist speaks, of those the user chose, most preferred first.
+/// Returns the index of the first supported language in `preferred`, falling back to `DEFAULT`.
 fn first_supported(preferred: &[String]) -> usize {
     preferred
         .iter()
@@ -106,7 +106,7 @@ fn first_supported(preferred: &[String]) -> usize {
         .expect("the default language is there")
 }
 
-/// The language that a tag such as `ja-JP` names, if Streamist speaks it.
+/// Resolves a BCP 47 tag (e.g., `ja-JP`) to its index in `LANGUAGES` if supported.
 fn supported(tag: &str) -> Option<usize> {
     let name = tag.trim().split(['-', '_']).next()?;
     LANGUAGES
@@ -145,7 +145,7 @@ mod tests {
         assert!(LANGUAGES.len() >= 2);
         assert_eq!(WORDS.len(), LANGUAGES.len());
         for words in WORDS.iter() {
-            // What the balloon of an icon has room for, which ends with a zero.
+            // Windows `NOTIFYICONDATAW` balloon title/text buffer limits (excluding NUL terminator).
             assert!(words.hidden_title().encode_utf16().count() < 64);
             assert!(words.hidden_text().encode_utf16().count() < 256);
         }

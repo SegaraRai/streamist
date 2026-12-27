@@ -41,7 +41,7 @@ export function registerProfiles(program: Command) {
     .description("List profiles; * marks the one commands act as")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      // As the owner, so that a saved profile that is gone can still be replaced.
+      // Query as the owner so a deleted saved profile does not block listing or switching profiles.
       const profiles = await (await ctx.ownerClient()).profiles();
       const selection = await ctx.profileSelection();
       const selected = selection ? selectProfile(profiles, selection.selector) : null;

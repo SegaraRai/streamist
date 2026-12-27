@@ -43,21 +43,21 @@ export function translate(
 
 export const localeStorageKey = "streamist:locale";
 
-/** Shows a language without keeping it, as before an account says which. */
+/** Activates a locale in the UI without persisting it to localStorage. */
 export function showLocale(locale: string): void {
   const normalized = localeFrom(locale);
   activateLocale(normalized);
   document.documentElement.lang = normalized;
 }
 
-/** Shows an account's language, and keeps it for pages that come before the account is known. */
+/** Activates an account's locale and persists it in localStorage for pre-auth pages. */
 export function applyLocale(locale: string): void {
   const normalized = localeFrom(locale);
   showLocale(normalized);
   localStorage.setItem(localeStorageKey, normalized);
 }
 
-/** The language an account last had on this device, or before any, the one the device asks for. */
+/** Returns the last persisted account locale on this device, or falls back to the device locale. */
 export function storedLocale(
   storage: Pick<Storage, "getItem"> = localStorage,
   languages?: readonly string[],
@@ -66,7 +66,7 @@ export function storedLocale(
   return stored ? localeFrom(stored) : deviceLocale(languages);
 }
 
-/** The language the page is shown in. */
+/** Returns the locale currently active on the document. */
 export function currentLocale(): Locale {
   return localeFrom(typeof document === "undefined" ? null : document.documentElement.lang);
 }

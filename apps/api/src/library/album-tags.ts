@@ -3,7 +3,7 @@ import { compareIds } from "@streamist/core/ordering";
 
 import { artistNameKey } from "./artist-names.ts";
 
-/** The artist of an album whose tracks name no album artist and share none of their own. */
+/** Fallback artist name when tracks specify no album artist and share no common track artist. */
 export const VARIOUS_ARTISTS = "Various Artists";
 
 export type TaggedTrack = Pick<Track, "id" | "discNumber" | "trackNumber" | "sourceTags">;
@@ -14,7 +14,7 @@ export interface AlbumDetails {
   releaseDate: ReleaseDate | null;
 }
 
-/** The value most tracks give, and of those given equally often the one found first. */
+/** Returns the most frequent value by `key`, breaking ties by first occurrence. */
 function mostCommon<T>(values: readonly T[], key: (value: T) => string): T | undefined {
   const counts = new Map<string, number>();
   for (const value of values) {
@@ -33,9 +33,8 @@ function names(
 }
 
 /**
- * What the tags of an import's tracks say about their album, or what was planned for it where they
- * say nothing. Files finish transcoding in any order, so this depends only on which tracks there
- * are.
+ * Derives album metadata from imported track tags, falling back to `planned` where tags omit
+ * fields. Sorts tracks deterministically so the result is independent of transcode completion order.
  */
 export function albumFromTags(
   tracks: readonly TaggedTrack[],

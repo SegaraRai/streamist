@@ -1,8 +1,8 @@
 import type { ReleaseDate } from "./entities.ts";
 
 /**
- * A release date as a tag or CUE sheet writes it, such as `2001`, `2001-02` or `2001/02/03`. The
- * precision is what the text gives; missing parts of the value are the first month or day.
+ * Parses a release date string from tags or CUE sheets (e.g., `2001`, `2001-02`, `2001/02/03`).
+ * Preserves the input's precision and fills omitted month/day components with `01`.
  */
 export function releaseDateFromText(text: string | null | undefined): ReleaseDate | null {
   const match = text?.trim().match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?/u);
@@ -18,17 +18,17 @@ export function releaseDateFromText(text: string | null | undefined): ReleaseDat
   return { value, precision: day ? "day" : month ? "month" : "year" };
 }
 
-/** The date as precisely as it is known: `2001`, `2001-02` or `2001-02-03`. */
+/** Formats a release date truncated to its known precision (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`). */
 export function formatReleaseDate(date: ReleaseDate): string {
   return date.value.slice(0, date.precision === "year" ? 4 : date.precision === "month" ? 7 : 10);
 }
 
-/** The year of a date, as albums show it beside their artist. */
+/** Returns the 4-digit year string of a release date, or null if absent. */
 export function releaseYear(date: ReleaseDate | null | undefined): string | null {
   return date ? date.value.slice(0, 4) : null;
 }
 
-/** Whether two dates say the same, at the same precision. */
+/** Returns true if two release dates have the same precision and formatted value. */
 export function sameReleaseDate(left: ReleaseDate | null, right: ReleaseDate | null): boolean {
   return (
     left === right ||

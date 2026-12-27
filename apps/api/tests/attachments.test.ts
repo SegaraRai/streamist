@@ -201,7 +201,7 @@ async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
   };
 }
 
-it("keeps a file with an album, where it is listed, renamed, exported and downloaded", async () => {
+it("attaches a file to an album and supports listing, renaming, exporting, and downloading", async () => {
   const account = await openAccount();
   const { library, caller, albumId, execute } = account;
   const { accounts, env, objects, stage } = await serve(account);
@@ -225,7 +225,7 @@ it("keeps a file with an album, where it is listed, renamed, exported and downlo
       .get(staged.key),
   ).toEqual({ sha256: await sha256Hex(bytes), crc32: crc32(bytes) });
 
-  // Neither clean-up of uploads takes it, though nothing was committed.
+  // Stale and uncommitted upload cleanup both preserve direct album attachments.
   accounts.exec("UPDATE uploads SET completed_at = 1, last_activity_at = 1");
   await cleanupStaleUploads(env);
   expect(objects.has(staged.key)).toBe(true);
@@ -311,13 +311,13 @@ it("lets an agent add, find, rename, move and delete an attachment", async () =>
   expect(await listed(otherAlbumId)).toEqual([]);
 });
 
-it("completes an upload whose attachment the library has, instead of deleting its file", async () => {
+it("completes an upload whose attachment already exists in the library instead of deleting its file", async () => {
   const account = await openAccount();
   const { accounts, env, objects, stage } = await serve(account);
   const staged = await stage("rip.log", new Uint8Array([1]));
   await staged.complete!();
   const abandoned = await stage("other.log", new Uint8Array([2]));
-  // As if the answer of the library had been lost.
+  // Simulate a lost completion response after the library already stored the attachment.
   accounts.exec(
     "UPDATE uploads SET completed_at = NULL, last_activity_at = 1; UPDATE upload_sources SET committed_at = NULL",
   );
@@ -334,7 +334,7 @@ it("completes an upload whose attachment the library has, instead of deleting it
   expect(accounts.prepare("SELECT COUNT(*) AS n FROM upload_sources").get()).toEqual({ n: 1 });
 });
 
-it("refuses music and images as attachments, and albums that are not there", async () => {
+it("rejects audio and image files as attachments and missing target albums", async () => {
   const account = await openAccount();
   const { stage } = await serve(account);
   const bytes = new Uint8Array([1]);
@@ -368,7 +368,7 @@ it("moves, trashes and restores an attachment with its file", async () => {
     { kind: "attachment", name: "rip.log", byteSize: 1 },
   ]);
   const album = execute({ type: "album.delete", albumId });
-  // It needs its album, and comes back with its file.
+  // Restoring the attachment requires its parent album and restores its source file.
   expect(library.restoreTrash(caller, deleted)).toMatchObject({ ok: false, requires: [album] });
   data(library.restoreTrash(caller, album));
   data(library.restoreTrash(caller, deleted));
@@ -477,7 +477,7 @@ const names = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
     .map(({ name }) => name)
     .toSorted();
 
-it("attaches the files of an import to its album, its lyrics too", async () => {
+it("attaches supplemental import files (including lyrics) to the imported album", async () => {
   const { library, caller, userId, finish } = await importWithFiles();
   expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
   const album = publicLibrarySnapshot(library).entities.find(
@@ -493,7 +493,7 @@ it("attaches the files of an import to its album, its lyrics too", async () => {
   );
   expect(exported("encoded")).toHaveLength(1);
 
-  // A file that finishes again brings back neither what was deleted nor a second of the rest.
+  // Re-materializing an import file neither recreates deleted attachments nor duplicates existing ones.
   const { id } = attachments(library).find(({ name }) => name === "rip.log")!;
   data(
     library.execute(caller, {
@@ -508,12 +508,12 @@ it("attaches the files of an import to its album, its lyrics too", async () => {
   expect(names(library)).toEqual(["Booklet.pdf", "take.lrc"]);
 });
 
-/** Leaves the library as one from before albums had attachments. */
+/** Removes attachment rows to simulate a library migrated from before album attachments existed. */
 function forgetAttachments(db: DatabaseSync) {
   db.exec(`DELETE FROM attachments; DELETE FROM records WHERE type = 'attachment'`);
 }
 
-it("attaches the files of earlier imports when it repairs", async () => {
+it("backfills attachments for earlier imports during repair", async () => {
   const { db, library, userId } = await importWithFiles();
   forgetAttachments(db);
   const repair = async (apply: boolean) =>
@@ -526,7 +526,7 @@ it("attaches the files of earlier imports when it repairs", async () => {
   expect(await repair(true)).toBe(0);
 });
 
-it("keeps what came with an import until its album is deleted, not with its tracks", async () => {
+it("retains imported supplemental files until their album is deleted, not when tracks are deleted", async () => {
   const { db, library, caller, userId } = await importWithFiles();
   const execute = (command: object) =>
     expect(
@@ -559,7 +559,7 @@ it("keeps what came with an import until its album is deleted, not with its trac
   expect(files()).toEqual([]);
 });
 
-it("takes every file of an import, though the album has as many as people may add", async () => {
+it("attaches all supplemental files from an import even when the album is at the manual attachment limit", async () => {
   const { db, library, userId, finish } = await importWithFiles();
   forgetAttachments(db);
   library.publicSnapshotCache = null;

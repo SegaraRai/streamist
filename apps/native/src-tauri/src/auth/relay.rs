@@ -15,7 +15,7 @@ const FORWARDED_REQUEST_HEADERS: &[&str] = &[
     "if-none-match",
 ];
 
-/// The response body is returned decoded and whole.
+/// Response headers stripped because the body is returned fully decoded and unchunked.
 const DROPPED_RESPONSE_HEADERS: &[&str] = &[
     "connection",
     "content-encoding",
@@ -25,11 +25,11 @@ const DROPPED_RESPONSE_HEADERS: &[&str] = &[
     "transfer-encoding",
 ];
 
-/// A rate-limited media request is tried again at most this many times.
+/// Maximum number of retries for a rate-limited (HTTP 429) media request.
 const MAX_RATE_LIMIT_RETRIES: u32 = 2;
 
-/// How long a 429 response asks to wait, when it is a minute or less; a longer wait is the
-/// daily ceiling, which a retry cannot outlast.
+/// Parses the `Retry-After` delay from a 429 response when it is 60 seconds or less; longer delays
+/// indicate a daily quota limit that retrying cannot outlast.
 fn rate_limit_wait(response: &reqwest::Response) -> Option<Duration> {
     if response.status() != StatusCode::TOO_MANY_REQUESTS {
         return None;
@@ -84,7 +84,7 @@ impl AuthManager {
             }
             let response = request.send().await.map_err(network_error)?;
             if response.status() == StatusCode::UNAUTHORIZED && !renewed {
-                // The server may have ended the token before its time.
+                // The server may have revoked the access token before its expiration time.
                 renewed = true;
                 self.discard_access_token(&token).await;
                 continue;
@@ -121,15 +121,15 @@ impl AuthManager {
             .request(method.clone(), url)
             .bearer_auth(token)
             .header("sec-streamist-native", "1")
-            // Responses reach the page whole, so they are never compressed in transit here.
+            // Responses are buffered and returned whole to the page, so disable transit compression.
             .header("accept-encoding", "identity");
         let mut forwarded: HeaderMap = headers
             .iter()
             .filter(|(name, _)| FORWARDED_REQUEST_HEADERS.contains(&name.as_str()))
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect();
-        // The host's own requests are for the user too: it keeps the library, with the language of
-        // the account, for a start without a connection.
+        // Include device languages on host-initiated requests so cached offline libraries match
+        // the user's locale.
         crate::device_languages::ask_for(&mut forwarded);
         outbound = outbound.headers(forwarded);
         // The page's URL names the profile; a header from the page never overrides it.

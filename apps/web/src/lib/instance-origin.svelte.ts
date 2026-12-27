@@ -6,8 +6,8 @@ import { instanceOrigin, renderedInstanceOrigin } from "#platform/client";
 import { useApp } from "./state.svelte.ts";
 
 /**
- * The origin of the server the page's account belongs to, for a component to show or link to. Null
- * until it is known, which in an app is only after the first render.
+ * Returns the reactive server origin for the current account. Starts as null in native apps
+ * until resolved on mount.
  */
 export function useInstanceOrigin(): { readonly current: string | null } {
   const { client } = useApp();

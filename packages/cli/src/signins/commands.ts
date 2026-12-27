@@ -27,7 +27,7 @@ export function registerSignins(program: Command) {
             { header: "NAME", value: (a) => a.name ?? a.client.name },
             {
               header: "CLIENT",
-              // A client that named itself by a URL is known for sure only by that URL's host.
+              // For URL-identified OAuth clients, display the verified host alongside the self-reported name.
               value: (a) => (a.client.host ? `${a.client.name} (${a.client.host})` : a.client.name),
             },
             { header: "LAST ACTIVE", value: (a) => date(a.lastUsedAt) },

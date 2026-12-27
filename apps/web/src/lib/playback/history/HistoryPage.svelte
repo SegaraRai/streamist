@@ -51,24 +51,24 @@
 
   const app = useApp();
   const client = app.client;
-  // A token cannot erase the history, and the app signs in with one: the website erases.
+  // OAuth tokens cannot purge playback history, so native apps link to the web UI for deletion.
   const nativeClient = platform === "native";
 
   // Context must be set before the component awaits anything.
   const feedback = setPageFeedback(new PageFeedback());
 
-  // The first render lists what the server read with the page.
+  // Initial SSR render uses the first page fetched by the remote query.
   const overview = $derived(await getHistoryOverview());
 
   let plays = $state.raw<PlaySummary[] | null>(untrack(() => overview?.plays ?? null));
   let nextCursor = $state<string | null>(untrack(() => overview?.nextCursor ?? null));
   let failed = $state(false);
-  /** The app signed in before it could ask to read the history. */
+  /** True when the native app's token lacks the `history:read` scope (signed in before it existed). */
   let forbidden = $state(false);
   let loadingMore = $state(false);
 
   let purgeDialog = $state<HTMLDialogElement>();
-  /** The play to erase, or null for a period. */
+  /** Single play entry targeted for deletion, or null to erase a time range. */
   let purging = $state<PlaySummary | null>(null);
   let period = $state<Period>("hour");
 
@@ -98,7 +98,7 @@
   }
 
   onMount(() => {
-    // What this device has yet to send belongs in the list as well.
+    // Flush pending local plays to the server before refreshing the history list.
     void app.player.sendHistory().then(load);
   });
 

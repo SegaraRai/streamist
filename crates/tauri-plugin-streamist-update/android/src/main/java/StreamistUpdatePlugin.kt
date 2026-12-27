@@ -32,7 +32,7 @@ class InstallArgs {
 class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     private var resumed = true
 
-    /** Android's question, which only an app on the screen can show. */
+    /** Pending system install confirmation intent, deferred until the activity is in the foreground. */
     private var question: Intent? = null
 
     override fun onPause(activity: AppCompatActivity) {
@@ -48,8 +48,8 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Opens the setting that lets this app install packages, unless it is on. Android would ask
-     * for it by itself once a package is there, but then drops that package when it is turned on.
+     * Opens the "Install unknown apps" permission screen if not already granted. Requesting it
+     * upfront avoids Android dropping a committed APK session when the permission is enabled mid-install.
      */
     @Command
     fun allow(invoke: Invoke) {
@@ -76,9 +76,9 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     private fun isAllowed(): Boolean = activity.packageManager.canRequestPackageInstalls()
 
     /**
-     * Installs the package at `path` over this app. Android checks that it is this app, signed
-     * with the same key and not older, and ends the app to replace it. The command returns only
-     * when the app stays.
+     * Installs the APK at `path` as an in-place upgrade of this app. Android verifies matching
+     * package name, signing key, and non-downgrade version, then terminates this process to apply
+     * the update. This command only returns if installation is cancelled or rejected.
      */
     @Command
     fun install(invoke: Invoke) {
@@ -94,17 +94,17 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun commit(apk: File, invoke: Invoke) {
         val installer = activity.packageManager.packageInstaller
-        // Left by an update that was never answered.
+        // Abandon any stale sessions left over from previous cancelled or ignored updates.
         for (session in installer.mySessions) {
             installer.abandonSession(session.sessionId)
         }
         val params = PackageInstaller.SessionParams(
             PackageInstaller.SessionParams.MODE_FULL_INSTALL,
         ).apply {
-            // Any other app is refused, even one the user would agree to install.
+            // Reject APKs with a different package name, even if the user would confirm them.
             setAppPackageName(activity.packageName)
             setSize(apk.length())
-            // The user asked for the update in the app. Android may still ask again.
+            // User already initiated the update in-app (Android may still prompt for confirmation).
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
@@ -118,7 +118,7 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** Answers `invoke` with what becomes of the session `id`. */
+    /** Registers a broadcast receiver to resolve or reject `invoke` when PackageInstaller session `id` finishes. */
     private fun listen(id: Int, invoke: Invoke): PendingIntent {
         val action = "${activity.packageName}.UPDATE_STATUS.$id"
         val receiver = object : BroadcastReceiver() {
@@ -133,7 +133,7 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 activity.unregisterReceiver(this)
                 when (status) {
-                    // The user kept the version they have.
+                    // User cancelled the install prompt; keep the current version without error.
                     PackageInstaller.STATUS_SUCCESS,
                     PackageInstaller.STATUS_FAILURE_ABORTED -> invoke.resolve()
                     else -> invoke.reject(

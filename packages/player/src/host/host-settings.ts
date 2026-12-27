@@ -5,13 +5,13 @@ import {
 } from "../settings.ts";
 import type { HostSettings } from "./protocol.ts";
 
-/** The device's settings as the page last told them; the volume may change here too. */
+/** Host copy of device playback settings; volume can also be updated remotely by the host. */
 export class HostSettingsState implements PlayerSettings {
   values: PlaybackSettings;
   deviceName: string;
 
   readonly #onVolume: (volume: number) => void;
-  /** The volume as the page has it. */
+  /** Last volume known to the open page. */
   #pageVolume: number | null;
   readonly #listeners = new Set<(previous: PlaybackSettings) => void>();
 
@@ -37,7 +37,7 @@ export class HostSettingsState implements PlayerSettings {
     }
   }
 
-  /** The page moved its slider there. */
+  /** Records a volume change initiated by the page's slider so it is not echoed back. */
   volumeChosen(volume: number): void {
     this.#pageVolume = volume;
   }
@@ -49,7 +49,7 @@ export class HostSettingsState implements PlayerSettings {
     };
   }
 
-  /** The settings as they are now, for a page to come or for playing without one. */
+  /** Returns the current settings snapshot for persistence or new pages. */
   get current(): HostSettings {
     const { playbackQuality, normalization, gapless, volume } = this.values;
     return {
@@ -61,7 +61,7 @@ export class HostSettingsState implements PlayerSettings {
     };
   }
 
-  /** A new page has these. The volume may have changed since, while there was none. */
+  /** Applies settings from a newly opened page and pushes any host-side volume change back to it. */
   opened(settings: HostSettings): void {
     this.update(settings);
     this.#pageVolume = settings.volume;
@@ -71,7 +71,7 @@ export class HostSettingsState implements PlayerSettings {
     }
   }
 
-  /** Takes what the page says. The volume comes with every step of its slider instead. */
+  /** Applies non-volume settings from the page; volume is updated via `volume` messages instead. */
   update(settings: HostSettings): void {
     const previous = this.values;
     this.values = {

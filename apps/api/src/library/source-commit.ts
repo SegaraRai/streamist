@@ -31,16 +31,16 @@ import { entityExists } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
 import { recordCueBindings } from "./uploads.ts";
 
-/** A finished upload of the source, as the Worker found it. */
+/** Completed upload record belonging to a source being committed. */
 export interface CommittedFile {
   sourceFileId: string;
   objectKey: string;
   filename: string;
   kind: SourceFileKind;
-  /** What the upload declared, if anything. */
+  /** Client-declared SHA-256 digest, if provided. */
   sha256: string | null;
   cueBinding: CueAudioBinding | null;
-  /** The words of an audio file, from a lyrics file with its name. */
+  /** Lyrics text loaded from a companion lyrics file with matching stem. */
   lyrics?: string | undefined;
   imageOwner: {
     type: "album" | "artist" | "playlist";
@@ -51,9 +51,9 @@ export interface CommittedFile {
 }
 
 /**
- * Binds audio uploaded without a CUE binding to the FILE line of the source's CUE sheets that
- * names it, matching names as the web app does, so a client may upload a disc's files in any
- * order and leave the binding to the server. Audio no FILE line names stays unbound.
+ * Auto-binds unbound audio files to matching CUE sheet `FILE` directives using the same matching
+ * logic as the web client, allowing clients to upload files in any order. Unmatched audio files
+ * remain unbound.
  */
 export function bindCueReferences(
   audioFiles: readonly CommittedFile[],
@@ -89,22 +89,22 @@ export function bindCueReferences(
   return bound;
 }
 
-/** Everything a source commit needs: its files, the CUE sheets they read, and where they go. */
+/** Commit payload describing a source's uploaded files, parsed CUE sheets, and target destination. */
 export interface SourceCommit {
   sourceId: string;
   executor: "cloud" | "local";
   targetAlbumId?: string | undefined;
   discNumber?: number | undefined;
   files: CommittedFile[];
-  /** Each uploaded CUE sheet, parsed and validated by the Worker. */
+  /** Parsed and validated CUE sheets uploaded with this source. */
   cueSheets: Array<{ sourceFileId: string; sheet: CueSheet }>;
 }
 
 export interface CommittedSource {
-  /** False when the source had been committed before with the same files and destination. */
+  /** False when the source was already committed with identical files and destination. */
   created: boolean;
   job: PublicJobSummary;
-  /** The commands Containers must transcode; empty when nothing new was planned. */
+  /** Cloud transform commands to enqueue; empty when local or idempotent duplicate. */
   queue: TransformCommand[];
 }
 
@@ -113,8 +113,8 @@ function cueReleaseDate(cue: CueSheet | null) {
 }
 
 /**
- * Plans the transform job of an uploaded source and creates it, once per source. Committing again
- * with the same files, destination and transcoder answers with the job made the first time.
+ * Plans and creates the transform job for an uploaded source idempotently. Repeating a commit
+ * with the same files, destination, and executor returns the existing job.
  */
 export function commitSource(
   lib: LibraryDurableObject,

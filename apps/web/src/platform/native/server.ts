@@ -6,14 +6,13 @@ import { resolveNativeMediaUrl } from "./media-url.ts";
 import { scopeFromPath } from "./scope.ts";
 
 /**
- * The origin that names the Tauri host's API forwarder for server-side JavaScript. It resolves
- * nowhere on the network: fetchlet routes it to the host in-process, and the host attaches the
- * access token that never enters JavaScript.
+ * Internal origin for the Tauri host's in-process API forwarder during SSR. Not resolved over the
+ * network: fetchlet routes requests to the host, which attaches the access token outside JavaScript.
  */
 const HOST_API_ORIGIN = "https://streamist.internal";
 
-// Svelte keeps the image URLs of the rendered page when it takes over, so they must be the host's
-// from the start. One process renders the pages of every account: each request has its own scope.
+// Svelte preserves SSR image URLs during hydration, so resolve them to the native media protocol
+// on the server. A single process serves all accounts, so read the scope prefix per request.
 installMediaUrlResolver((source, purpose) => {
   const { locals, url } = getRequestEvent();
   const prefix = scopeFromPath((locals.pageUrl ?? url).pathname)?.prefix ?? "";
@@ -28,13 +27,13 @@ export async function proxyApiRequest(
   return fetch(new Request(new URL(`${url.pathname}${url.search}`, HOST_API_ORIGIN), request));
 }
 
-/** What the system of this device calls it, as the host says in every request of a page. */
+/** Returns the OS device name forwarded by the native host in the request headers. */
 export function systemDeviceName(request: Request): string | null {
   const name = request.headers.get("x-streamist-device-name");
   return name ? decodeURIComponent(name) : null;
 }
 
-/** Whether the page draws the title bar of its window, as the host says in every request of a page. */
+/** Returns whether the page renders a custom window title bar, per the native host request header. */
 export function drawsTitleBar(request: Request): boolean {
   return request.headers.has("x-streamist-title-bar");
 }

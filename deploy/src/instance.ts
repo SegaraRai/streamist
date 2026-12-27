@@ -64,8 +64,8 @@ export function instance(): Instance {
 }
 
 /**
- * IDs of the instance's rate limiting namespaces. An ID must be unique in the Cloudflare account
- * and is a number, so it is derived from the prefix: instances with different prefixes count apart.
+ * Rate-limiting namespace IDs for the instance. Because Cloudflare requires account-unique numeric
+ * IDs, they are derived from the prefix so instances with different prefixes have separate counters.
  */
 export function rateLimitNamespaces(prefix: string) {
   let hash = 0x811c9dc5;
@@ -96,7 +96,7 @@ export function resourceNames(prefix: string) {
     transcoder: `${prefix}-transcoder-v2`,
     /** The repository of the transcoder image in the account's Cloudflare registry. */
     transcoderImage: `${prefix}-transcoder`,
-    /** The application Cloudflare scheduled itself, which `transcoder` replaced. */
+    /** Legacy Cloudflare-scheduled transcoder application replaced by `transcoder`. */
     retiredTranscoder: `${prefix}-transcoder`,
     api: `${prefix}-api`,
     web: `${prefix}-web`,

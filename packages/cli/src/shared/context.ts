@@ -11,7 +11,7 @@ export type GlobalOptions = {
   profile?: string;
 };
 
-/** The profile a command was asked to act as, and where it was asked. */
+/** Requested profile selector and the source that specified it. */
 export type ProfileSelection = {
   selector: string;
   source: "option" | "environment" | "saved";
@@ -42,7 +42,7 @@ export class Context {
     return this.#connection;
   }
 
-  /** The profile asked for: `--profile`, else STREAMIST_PROFILE, else the account's saved one. */
+  /** Resolves the profile selector from `--profile`, `STREAMIST_PROFILE`, or the saved account. */
   async profileSelection(): Promise<ProfileSelection | null> {
     if (this.#asked) {
       return this.#asked;
@@ -51,17 +51,17 @@ export class Context {
     return account?.profile ? { selector: account.profile, source: "saved" } : null;
   }
 
-  /** The saved account in use, or null when STREAMIST_ORIGIN signs in without one. */
+  /** Returns the active saved account, or null when authenticating via `STREAMIST_ORIGIN`. */
   async savedAccount(): Promise<Account | null> {
     return (await this.#connect()).account;
   }
 
-  /** A client that acts as the owner, whatever profile was asked for. */
+  /** Returns a client scoped to the owner profile regardless of any requested profile. */
   async ownerClient(): Promise<StreamistClient> {
     return new StreamistClient((await this.#connect()).api);
   }
 
-  /** The profile that commands act as, or null for the owner's when none was asked for. */
+  /** Resolves the active profile, or null when using the default owner profile. */
   async profile(): Promise<Profile | null> {
     const selection = await this.profileSelection();
     if (!selection) {
@@ -81,7 +81,7 @@ export class Context {
     return selected.profile;
   }
 
-  /** The client of the profile asked for, or of the owner. */
+  /** Returns a client scoped to the selected profile, or the owner profile by default. */
   client(): Promise<StreamistClient> {
     this.#client ??= (async () => {
       const { api } = await this.#connect();

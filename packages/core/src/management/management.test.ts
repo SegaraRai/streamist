@@ -1092,7 +1092,7 @@ describe("tags", () => {
   });
 });
 
-describe("library ceilings", () => {
+describe("library limits", () => {
   const tags = (count: number) =>
     Array.from({ length: count }, (_, index) =>
       entity({
@@ -1103,7 +1103,7 @@ describe("library ceilings", () => {
       }),
     );
 
-  it("refuses a tag past the ceiling and keeps the tags of a library already past it", () => {
+  it("rejects creating a tag above the limit while allowing updates when already over the limit", () => {
     expect(() =>
       planLibraryCommand(
         tags(LIMITS.tags),
@@ -1127,7 +1127,7 @@ describe("library ceilings", () => {
     ).not.toThrow();
   });
 
-  it("refuses numbers and names past their ceilings, but not another change of what has them", () => {
+  it("rejects values exceeding limits while allowing unrelated edits to entities already over the limit", () => {
     const change = (entities: Entity[], command: unknown) => () =>
       planLibraryCommand(entities, LibraryCommandSchema.parse(command), userId, timestamp);
     const refusal = new LibraryCommandPlanError(LIMIT_EXCEEDED);
@@ -1176,7 +1176,7 @@ describe("library ceilings", () => {
     expect(editArtist(0, LIMITS.artistAliases)).not.toThrow();
     expect(editArtist(0, LIMITS.artistAliases + 1)).toThrow(refusal);
     expect(editArtist(LIMITS.artistAliases + 2, LIMITS.artistAliases + 1)).not.toThrow();
-    // A merge joins the names, and drops none of them unasked.
+    // Artist merge combines aliases without silently dropping any, so exceeding the limit is rejected.
     const merge = change(
       [
         entity({ ...artistA, aliases: names(LIMITS.artistAliases - 1) }),
@@ -1191,7 +1191,7 @@ describe("library ceilings", () => {
     expect(merge).toThrow(refusal);
   });
 
-  it("refuses moving an image to an owner that has as many as it may", () => {
+  it("rejects moving an image to an owner already at its image limit", () => {
     const full = Array.from({ length: LIMITS.otherImages }, (_, index) =>
       libraryImage(id(String(200_000 + index)), { type: "playlist", id: playlist.id }, null),
     );
@@ -1210,7 +1210,7 @@ describe("library ceilings", () => {
     ).toThrow(new LibraryCommandPlanError(LIMIT_EXCEEDED));
   });
 
-  it("refuses moving an attachment to an album that has as many as it may", () => {
+  it("rejects moving an attachment to an album already at its attachment limit", () => {
     const attachment = (suffix: string, albumId: string) =>
       entity({
         entityType: "attachment",
@@ -1246,7 +1246,7 @@ describe("library ceilings", () => {
     );
   });
 
-  it("refuses adding tracks past a playlist's ceiling", () => {
+  it("rejects adding tracks beyond the playlist entry limit", () => {
     const long = entity({
       ...playlist,
       entries: Array.from({ length: LIMITS.playlistTracks }, (_, index) => ({

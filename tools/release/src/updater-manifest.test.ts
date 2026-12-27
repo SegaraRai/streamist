@@ -11,7 +11,7 @@ const input = {
   apk: "Streamist-v1.2.3-android-arm64.apk",
 };
 
-test("names the files of the release and the signature of the installer", () => {
+test("includes release artifact URLs and the installer signature", () => {
   expect(JSON.parse(renderUpdaterManifest(input))).toEqual({
     version: "1.2.3",
     pub_date: "2026-12-24T00:00:00.000Z",
@@ -27,7 +27,7 @@ test("names the files of the release and the signature of the installer", () => 
   });
 });
 
-test("refuses an installer without a signature, which no app would accept", () => {
+test("rejects a Windows installer without a signature", () => {
   expect(() =>
     renderUpdaterManifest({
       ...input,

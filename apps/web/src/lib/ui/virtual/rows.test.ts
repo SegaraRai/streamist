@@ -8,7 +8,7 @@ import {
   overscanRows,
 } from "./rows.ts";
 
-describe("rows of one height", () => {
+describe("fixedRowWindow", () => {
   it("keeps a 10k track library bounded to the viewport and overscan", () => {
     const window = fixedRowWindow(10_000, 5_000 * 64, 640, 64, 4);
     expect(window.end - window.start).toBeLessThanOrEqual(18);
@@ -42,7 +42,7 @@ describe("list scroll offsets", () => {
   });
 });
 
-describe("rows drawn of a measured grid", () => {
+describe("contiguousRows", () => {
   const range = {
     startIndex: 20,
     endIndex: 22,
@@ -50,11 +50,11 @@ describe("rows drawn of a measured grid", () => {
     count: 200,
   };
 
-  it("draws the rows around the viewport", () => {
+  it("includes visible rows and overscan on both sides", () => {
     expect(contiguousRows(range)).toEqual([18, 19, 20, 21, 22, 23, 24]);
   });
 
-  it("stays within the grid", () => {
+  it("clamps indices to grid bounds", () => {
     expect(
       contiguousRows({
         ...range,
@@ -65,11 +65,11 @@ describe("rows drawn of a measured grid", () => {
     ).toEqual([0, 1, 2]);
   });
 
-  it("draws around a transition target before the scroll position is restored", () => {
+  it("centers the window around a transition target before scroll restoration", () => {
     expect(contiguousRows(range, 100)).toEqual([98, 99, 100, 101, 102, 103, 104]);
   });
 
-  it("stays where it is when it already draws the target, or there is none", () => {
+  it("keeps the viewport window when the target is already included or out of bounds", () => {
     expect(contiguousRows(range, 24)).toEqual(contiguousRows(range));
     expect(contiguousRows(range, 200)).toEqual(contiguousRows(range));
   });
@@ -90,7 +90,7 @@ describe("grid metrics", () => {
     });
   });
 
-  it("counts a grid without a gap", () => {
+  it("parses a grid with rowGap normal as 0", () => {
     expect(
       gridMetrics({
         gridTemplateColumns: "390px",
@@ -104,7 +104,7 @@ describe("grid metrics", () => {
     });
   });
 
-  it("has nothing to say about a grid that is empty or not laid out", () => {
+  it("returns null for an empty or unlaid-out grid", () => {
     expect(
       gridMetrics({
         gridTemplateColumns: "183px 183px",

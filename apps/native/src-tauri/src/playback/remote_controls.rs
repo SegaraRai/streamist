@@ -1,5 +1,5 @@
-//! The system media controls while they show what another device plays, which the player of this one
-//! knows nothing of.
+//! Manages Windows System Media Transport Controls (SMTC) while displaying and controlling
+//! playback happening on another device.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,7 +26,7 @@ use super::{
 
 pub(super) struct RemoteControls {
     controls: SystemMediaTransportControls,
-    /// The name of the track shown, for its artwork.
+    /// Item ID of the currently displayed remote track, used to match incoming artwork.
     pub(super) item: String,
     pressed: i64,
     moved: i64,
@@ -103,7 +103,7 @@ impl RemoteControls {
         })?;
         let display = controls.DisplayUpdater()?;
         if media.item != self.item {
-            // The artwork of the track before.
+            // Clear artwork from the previous track when switching items.
             display.ClearAll()?;
         }
         display.SetType(MediaPlaybackType::Music)?;
@@ -137,7 +137,7 @@ impl RemoteControls {
             .map_err(native_error)
     }
 
-    /// Leaves the controls to the player.
+    /// Detaches remote event handlers and clears SMTC display state so the local player can take over.
     pub(super) fn hide(self) -> Result<(), PlaybackError> {
         let Self {
             controls,
@@ -158,7 +158,7 @@ impl RemoteControls {
     }
 }
 
-/// The artist, followed by the device that plays; the controls have no place of its own for it.
+/// Formats the artist line with the remote device name appended (SMTC has no dedicated device field).
 fn where_it_plays(artist: &str, device: &str) -> String {
     if artist.is_empty() {
         device.to_owned()
@@ -173,7 +173,7 @@ fn now() -> f64 {
         .map_or(0.0, |since| since.as_millis() as f64)
 }
 
-/// Where the track stands at `now`, in milliseconds.
+/// Projects the remote playback position at timestamp `now` (in milliseconds).
 fn position(remote: &Remote, now: f64) -> f64 {
     if remote.playing {
         remote.position_ms + (now - remote.anchor_at).max(0.0)
@@ -182,7 +182,7 @@ fn position(remote: &Remote, now: f64) -> f64 {
     }
 }
 
-/// An image as the controls take it.
+/// Wraps encoded image bytes in a WinRT `RandomAccessStreamReference` for SMTC thumbnails.
 pub(super) fn thumbnail(
     image: Option<&[u8]>,
 ) -> Result<Option<RandomAccessStreamReference>, PlaybackError> {

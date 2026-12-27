@@ -47,35 +47,32 @@ export const SessionRevokeResultSchema = z.object({
   revokedCurrent: z.boolean(),
 });
 
-/** What an account holder calls an app, the CLI or an MCP client they connected. */
+/** User-assigned display name for a connected app, CLI, or MCP client. */
 export const GrantNameSchema = lineInput(GRANT_NAME_MAX_LENGTH);
 
-/** A grant an app, the CLI or an MCP client holds: one accepted authorization and its tokens. */
+/** Summary of an active OAuth grant (one accepted authorization and its tokens) for an app, CLI, or MCP client. */
 export const GrantSummarySchema = z.object({
   id: z.string().min(1),
   client: z.object({
     id: z.string().min(1),
     name: NonEmptyTextSchema,
     platform: z.enum(["CLI", "MCP", "Windows", "Android"]),
-    /**
-     * The host of the URL an MCP client named itself by, through its Client ID Metadata
-     * Document; null for Streamist's own clients.
-     */
+    /** Hostname from an MCP client's Client ID Metadata Document URL, or null for built-in Streamist clients. */
     host: z.string().min(1).nullable(),
   }),
-  /** The account holder's name for it; null shows the client's name. */
+  /** User-assigned label for the grant, or null to display the client's default name. */
   name: z.string().min(1).nullable(),
   scopes: z.array(z.string().min(1)),
   /**
-   * The scopes the caller may give it or take from it. Absent where nothing can be changed: for a
-   * caller other than a browser, and for an app that requires every scope.
+   * Optional scopes the caller can add or remove on this grant. Omitted for non-browser callers
+   * and for clients that require all of their scopes.
    */
   optionalScopes: z.array(z.string().min(1)).optional(),
   createdAt: TimestampSchema,
-  /** When it last renewed its tokens, which it does every few minutes while in use. */
+  /** Timestamp of the last token renewal, which occurs every few minutes while active. */
   lastUsedAt: TimestampSchema,
   expiresAt: TimestampSchema,
-  /** Whether the request itself comes with this grant. */
+  /** True if the current request is authenticated with this grant. */
   current: z.boolean(),
 });
 
@@ -83,7 +80,7 @@ export const GrantRenameRequestSchema = z.object({
   name: GrantNameSchema.nullable(),
 });
 
-/** The optional scopes a grant is to hold; the ones its client requires stay whatever this says. */
+/** Optional scopes to assign to the grant; scopes required by the client are always retained. */
 export const GrantScopesRequestSchema = z.object({
   scopes: z.array(z.string().min(1)).max(64),
 });

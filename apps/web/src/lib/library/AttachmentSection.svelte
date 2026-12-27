@@ -27,7 +27,7 @@
     hidden = false,
   }: {
     albumId: string;
-    /** Leaves out the list, but not the dialogs: one may be about the last file, and still close. */
+    /** Hides the attachment list while keeping dialogs mounted so an active delete/move dialog can still close cleanly. */
     hidden?: boolean;
   } = $props();
 
@@ -50,7 +50,7 @@
   let renameDialog = $state<HTMLDialogElement>();
   let moveDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
-  // What the open dialog is about. It outlives the dialog, whose text would change as it closes.
+  // Target attachment for the active dialog; retained after closing so dialog text does not flicker.
   let chosen = $state.raw<PublicAttachment>();
   let name = $state("");
   let targetId = $state("");
@@ -64,7 +64,7 @@
     failed = failure;
   }
 
-  /** Shows the list, which the images above may push off the screen, after files are added to it. */
+  /** Scrolls the attachment section into view after adding files, in case the image list pushes it below the fold. */
   export async function reveal() {
     await tick();
     section?.scrollIntoView({
@@ -126,7 +126,7 @@
     id="attachments"
     aria-labelledby={`attachments-${albumId}`}
   >
-    <!-- As tall as the heading of the images, which has buttons beside it. -->
+    <!-- Match the height of the Images section heading, which includes action buttons. -->
     <header {...style("min-h-9 section-heading-row")}>
       <h2 id={`attachments-${albumId}`}>
         {$t`Attachments`}

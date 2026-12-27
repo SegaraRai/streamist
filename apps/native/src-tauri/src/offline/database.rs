@@ -1,5 +1,5 @@
-//! What the host keeps for use without a connection: each profile's library as the server last
-//! described it, the tracks chosen to be saved, and the media files stored for them.
+//! SQLite persistence for offline operation: cached per-profile libraries, saved/queued tracks,
+//! downloaded media metadata, and playback state.
 
 use std::{
     collections::HashSet,
@@ -11,8 +11,8 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use super::{OfflineTrack, SavedTrack, Snapshot};
 
-/// A track row without `queued` is saved: its playback file is stored. `file` names the stored
-/// files, which every profile of the account shares.
+/// Initial schema: a `track` row with `queued IS NULL` is saved locally; `file` tracks stored
+/// media files shared across all profiles of an account.
 const SCHEMA: &str = "
 CREATE TABLE library (
   account TEXT NOT NULL,
@@ -57,8 +57,8 @@ CREATE TABLE file (
 ) WITHOUT ROWID;
 ";
 
-/// What the player keeps: the queue that a profile had last, for when its hub cannot be reached,
-/// and the plays that the server does not have yet. One that is `open` still lasts.
+/// Playback persistence schema: each profile's last queue (for offline fallback) and unsent play
+/// history entries (`open = 1` indicates an in-progress play).
 const PLAYER_SCHEMA: &str = "
 CREATE TABLE player (
   account TEXT NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE play (
 ) WITHOUT ROWID;
 ";
 
-/// What the last page opened the player with, for when the app plays without one.
+/// Stores the most recent player `OpenMessage` so headless playback can resume without a page.
 const OPENING_SCHEMA: &str = "
 CREATE TABLE opening (
   only INTEGER PRIMARY KEY CHECK (only = 0),
@@ -86,10 +86,10 @@ CREATE TABLE opening (
 );
 ";
 
-/// The schema's steps: a database of version `n` lacks those from `n` on.
+/// Ordered schema migrations: a database at `user_version = n` applies `MIGRATIONS[n..]`.
 const MIGRATIONS: [&str; 3] = [SCHEMA, PLAYER_SCHEMA, OPENING_SCHEMA];
 
-/// A track whose files are to be fetched.
+/// Track queued for offline download.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Waiting {
     pub account: String,
@@ -245,7 +245,7 @@ impl Database {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// The tracks of a profile; `url` is left for the caller, who knows where files are.
+    /// Returns saved and queued tracks for a profile; `url` resolves each saved media path to a URL.
     pub fn snapshot(
         &self,
         account: &str,
@@ -278,7 +278,7 @@ impl Database {
         Ok(snapshot)
     }
 
-    /// The media path of a track's file, if it is saved.
+    /// Returns the media path of a saved track, or `None` if not saved.
     pub fn saved_path(&self, account: &str, profile: &str, id: &str) -> Result<Option<String>> {
         self.lock()
             .prepare_cached(
@@ -289,7 +289,7 @@ impl Database {
             .optional()
     }
 
-    /// The bytes still to be fetched for all waiting tracks of the device.
+    /// Total byte size remaining across all queued downloads on this device.
     pub fn waiting_bytes(&self) -> Result<u64> {
         self.lock()
             .query_row(
@@ -300,7 +300,7 @@ impl Database {
             .map(i64::cast_unsigned)
     }
 
-    /// The tracks among `tracks` that are neither saved nor waiting with the exact same files.
+    /// Filters `tracks` to those not already saved or queued with identical audio and image paths.
     pub fn new_tracks(
         &self,
         account: &str,
@@ -350,7 +350,7 @@ impl Database {
         transaction.commit()
     }
 
-    /// The next track to fetch, of an account that is not in `skipped`.
+    /// Returns the next queued track whose account is not in `skipped`.
     pub fn next_waiting(&self, skipped: &HashSet<String>) -> Result<Option<Waiting>> {
         let connection = self.lock();
         let mut statement = connection.prepare_cached(
@@ -376,7 +376,7 @@ impl Database {
         Ok(None)
     }
 
-    /// Marks a track saved. It is false when the track was removed or replaced meanwhile.
+    /// Marks a queued track as saved; returns `false` if the track was removed or replaced in the meantime.
     pub fn saved(&self, track: &Waiting) -> Result<bool> {
         self.lock()
             .execute(
@@ -389,7 +389,7 @@ impl Database {
             .map(|changed| changed > 0)
     }
 
-    /// Gives up every waiting track and returns the profiles that had some.
+    /// Cancels all queued downloads and returns the affected `(account, profile)` pairs.
     pub fn drop_waiting(&self) -> Result<Vec<(String, String)>> {
         let connection = self.lock();
         let profiles = connection
@@ -415,7 +415,7 @@ impl Database {
         Ok(())
     }
 
-    /// The content type of a stored file.
+    /// Returns the stored `Content-Type` for a downloaded media file.
     pub fn file(&self, account: &str, path: &str) -> Result<Option<String>> {
         self.lock()
             .query_row(
@@ -426,7 +426,7 @@ impl Database {
             .optional()
     }
 
-    /// Every profile with tracks to save.
+    /// Returns every `(account, profile)` pair that has saved or queued tracks.
     pub fn profiles(&self) -> Result<Vec<(String, String)>> {
         self.lock()
             .prepare_cached("SELECT DISTINCT account, profile FROM track")?
@@ -441,7 +441,7 @@ impl Database {
             .collect()
     }
 
-    /// Stored files that no track of any profile needs.
+    /// Returns stored files no longer referenced by any track or image row across all profiles.
     pub fn unneeded_files(&self) -> Result<Vec<(String, String)>> {
         self.lock()
             .prepare(
@@ -473,7 +473,7 @@ impl Database {
         Ok(())
     }
 
-    /// Forgets everything of an account but its files, which then are unneeded.
+    /// Deletes all database records for `account` except `file` rows, leaving them for orphan cleanup.
     pub fn forget_account(&self, account: &str) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
@@ -558,7 +558,7 @@ mod tests {
         let ids: Vec<_> = known.iter().map(|track| track.id.as_str()).collect();
         assert_eq!(ids, ["2", "3"]);
 
-        // An account whose server is away does not hold up another one.
+        // Skipping an unavailable account allows other accounts' downloads to proceed.
         let skipped = HashSet::from(["a".to_owned()]);
         assert_eq!(database.next_waiting(&skipped).unwrap(), None);
 

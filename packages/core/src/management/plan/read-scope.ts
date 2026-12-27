@@ -1,7 +1,7 @@
 import type { Entity } from "../../library/entities.ts";
 import type { LibraryCommand } from "../management.ts";
 
-/** How entities are found from others that they refer to, or in the last case stand beside. */
+/** Entity traversal relations used to load dependent records before planning a command. */
 export type LibraryRelation =
   /** Tracks of albums. */
   | "albumTracks"
@@ -19,23 +19,23 @@ export type LibraryRelation =
   | "ownerImages"
   /** Resized pictures of images. */
   | "imageVariants"
-  /** Images that share the owner of images, those themselves too. */
+  /** All images sharing the same owner as the target images (inclusive). */
   | "sameOwnerImages";
 
 interface RelatedEntities {
   relation: LibraryRelation;
-  /** The IDs that it starts from. */
+  /** Starting entity IDs for relation traversal. */
   of: string[];
-  /** Relations to follow from what it finds, which are read as well. */
+  /** Chained relations to traverse from the entities matched by `relation`. */
   followedBy?: LibraryRelation[];
 }
 
 /**
- * What a command has to read: all that its plan looks at, so that it is the plan of the whole
- * library. What counts towards a ceiling that the command can pass is part of it.
+ * Complete read set required to plan a command identically to planning against the full library,
+ * including any entities needed to verify `LIMITS`.
  */
 interface LibraryCommandReadScope {
-  /** Types to read whole, which only suits those with few entities. */
+  /** Entity types to scan in full (used only for low-cardinality types such as `tag`). */
   scanTypes: Entity["entityType"][];
   keys: {
     entityType: Entity["entityType"];
@@ -374,7 +374,7 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityType: "tag",
         entityId: command.tagId,
       });
-      // A name is taken however it is written, which only a look at each of them tells.
+      // Full tag scan is required to check NFKC/case-insensitive name uniqueness.
       scanTypes.push("tag");
       break;
     case "tag.delete":

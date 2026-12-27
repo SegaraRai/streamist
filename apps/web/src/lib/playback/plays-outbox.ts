@@ -4,14 +4,14 @@ import { postPlays } from "@streamist/player";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 
-/** A play still under way that was not saved for this long is over, where tabs cannot lock it. */
+/** Timeout after which an open play without Web Locks support is treated as abandoned. */
 const ABANDONED_MILLIS = 60_000;
 
 const playLock = (id: string) => `streamist-play:${id}`;
 
 /**
- * Marks a play as this page's until the returned function is called or the page goes away, so
- * that no other tab takes it for one that was cut off.
+ * Acquires a Web Lock for an in-progress play until released or the tab unloads, preventing
+ * other tabs from treating it as abandoned.
  */
 export function holdPlay(id: string): () => void {
   let release = () => {};
@@ -22,7 +22,7 @@ export function holdPlay(id: string): () => void {
   return release;
 }
 
-/** Saves a play on this device: `open` while it lasts, and to be sent once it ended. */
+/** Persists a play record to IndexedDB (`open = true` while in progress, `false` when ready to sync). */
 export async function savePlay(
   client: ClientContext,
   userId: string,
@@ -37,7 +37,7 @@ export async function savePlay(
   });
 }
 
-/** Ends the plays that were cut off with their page, by a reload or a crash, where they stood. */
+/** Marks orphaned open play records from crashed or reloaded tabs as closed so they can sync. */
 async function closeAbandoned(client: ClientContext, userId: string): Promise<void> {
   const { plays } = databaseFor(client, userId);
   const close = (id: string) =>
@@ -47,7 +47,7 @@ async function closeAbandoned(client: ClientContext, userId: string): Promise<vo
   for (const { id, savedAt } of await plays.where("open").equals(1).toArray()) {
     if (navigator.locks) {
       await navigator.locks.request(playLock(id), { ifAvailable: true }, async (lock) => {
-        // It may have ended, and been sent, since it was listed: then there is nothing to update.
+        // Record may have already closed and been deleted since the query; update is a no-op if missing.
         if (lock) {
           await close(id);
         }
@@ -59,8 +59,8 @@ async function closeAbandoned(client: ClientContext, userId: string): Promise<vo
 }
 
 /**
- * Sends the plays that wait on this device, one tab at a time. What cannot be sent now waits for
- * the next call; the server keeps a play that reaches it twice only once.
+ * Flushes closed local play records to the server, serialized across tabs via Web Locks.
+ * Unsent records remain queued for retry; the server deduplicates plays by ID.
  */
 export async function sendPlays(client: ClientContext, userId: string): Promise<void> {
   const work = async () => {

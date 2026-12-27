@@ -67,7 +67,7 @@ it("imports music in three steps: stage, finish, commit", async () => {
     `/uploads/${sourceId}/${sourceFileId}/complete`,
     `/uploads/${sourceId}/commit`,
   ]);
-  // The server takes the kind from the extension, and its type only from known formats.
+  // The server infers upload kind from the file extension and restricts media types to known formats.
   expect(requests[0]?.body).toEqual({ filename: "a.flac", byteSize: 4, kind: "audio" });
   expect(requests[2]?.body).toEqual({
     sourceFileIds: [sourceFileId],

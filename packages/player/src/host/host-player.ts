@@ -3,24 +3,24 @@ import { type PlaybackSession, type PlaybackState, EMPTY_SESSION } from "@stream
 import { PlayerCore } from "../player-core.ts";
 import { HOST_CONNECTION_ID, type ViewMessage } from "./protocol.ts";
 
-/** How long the native player's position stands before it is read again. */
+/** Max age (ms) of a polled native player position before re-anchoring. */
 const READ_MILLIS = 500;
 
-/** How long a closed app may take to send the history. */
+/** Max time (ms) to wait for play history upload when the app is closing. */
 const CLOSING_MILLIS = 3_000;
 
-/** How far a page's idea of the position may be off before it is told again. */
+/** Max position drift (ms) tolerated before pushing an updated view to pages. */
 const DRIFT_MILLIS = 500;
 
-/** The account's playback as the app's host plays or mirrors it. */
+/** Host-side `PlayerCore` that owns native playback and publishes view snapshots to pages. */
 export class HostPlayer extends PlayerCore {
-  /** The position as it was last read, and when: it is read twice a second. */
+  /** Last observed position and timestamp (polled at 2 Hz). */
   #position = {
     seconds: 0,
     playing: false,
     at: 0,
   };
-  /** What the pages were last told. */
+  /** Snapshot most recently published to webview pages, used for deduplication. */
   #told: {
     state: string;
     queue: PlaybackState["queue"] | null;
@@ -32,7 +32,7 @@ export class HostPlayer extends PlayerCore {
     media: string;
   } | null = null;
 
-  /** Has the backend follow what changed, and keeps what the system's controls show current. */
+  /** Syncs backend followers and updates system control metadata when the current track changes. */
   override follow(): void {
     super.follow();
     const { current } = this;
@@ -55,7 +55,7 @@ export class HostPlayer extends PlayerCore {
     }
   }
 
-  /** Sets the volume of this device, whichever plays. */
+  /** Sets this device's volume regardless of which device is currently active. */
   setOwnVolume(volume: number): void {
     const { deviceId } = this.hub;
     if (deviceId) {
@@ -64,9 +64,9 @@ export class HostPlayer extends PlayerCore {
   }
 
   /**
-   * Stops playing here for good: the hub hears that it is paused before it loses this device.
-   * `closing` leaves the track to a headset, and gives the history a moment to be sent, as the
-   * system may halt a closed app at once.
+   * Shuts down playback for this scope, pausing first so the hub sees a paused state before
+   * disconnect. When `closing` is true, keeps the track loaded for headset resume and bounds
+   * history upload time before app exit.
    */
   async leave(closing = false): Promise<void> {
     const { audio, session } = this.parts;
@@ -74,7 +74,7 @@ export class HostPlayer extends PlayerCore {
     if (backend && session.ownsAudio && !backend.paused) {
       await backend.pause().catch(() => {});
     }
-    // What cannot be sent now is kept, and goes the next time this account is open.
+    // Unsent history remains persisted and will be uploaded the next time this account opens.
     const sent = this.finishHistory();
     if (closing) {
       await Promise.race([
@@ -91,7 +91,7 @@ export class HostPlayer extends PlayerCore {
     }
   }
 
-  /** What to tell the pages, or null if they know; `again` tells them in any case. */
+  /** Builds the next `ViewMessage` for pages, or null if unchanged (unless `again` is true). */
   view(again: boolean): ViewMessage | null {
     const { session } = this.parts;
     const { hub } = this;
@@ -100,7 +100,7 @@ export class HostPlayer extends PlayerCore {
     }
     const now = Date.now();
     if (session.waitingForSession) {
-      // Nobody knows yet what plays; the page goes on showing what it came with.
+      // Session state is not known yet; omit `session` so the page keeps its existing display.
       return this.#tell(
         {
           type: "view",
@@ -157,7 +157,7 @@ export class HostPlayer extends PlayerCore {
       : view;
   }
 
-  /** The session with this device as its player, whether or not the hub knows. */
+  /** Builds a local `PlaybackSession` with this host as active player, online or offline. */
   #ownSession(now: number): PlaybackSession {
     const { audio, queue } = this.parts;
     const { playing, position } = this;
@@ -177,7 +177,7 @@ export class HostPlayer extends PlayerCore {
         ? {
             queue: queue.wire,
             positionMs: Math.max(0, Math.round(audio.position * 1000)),
-            // Music that stalls does not go on with the clock.
+            // Clamp anchor age so stalled playback does not advance past the last reported position.
             anchorAt: Math.max(this.#position.at, now - READ_MILLIS),
             playing,
             repeat: this.repeat,
@@ -188,7 +188,7 @@ export class HostPlayer extends PlayerCore {
   }
 }
 
-/** The hub's session with its times on the clock of this device, which is behind by `offset`. */
+/** Converts a hub session's timestamps to the local clock by subtracting `offset`. */
 function onThisClock(session: PlaybackSession, offset: number): PlaybackSession {
   return {
     ...session,

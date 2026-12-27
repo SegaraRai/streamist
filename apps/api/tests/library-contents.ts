@@ -14,10 +14,10 @@ import {
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data } from "./library-fixtures.ts";
 
-/** Albums whose page and archive are read: each reads the whole library, too slow for all. */
+/** Number of albums sampled for page/archive checks (reading all albums would be too slow). */
 const SAMPLED_ALBUMS = 20;
 
-/** The value as JSON holds it, with the keys of every object in order. */
+/** Deeply sorts object keys and strips undefined properties for deterministic comparison. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(canonical);
@@ -45,9 +45,8 @@ const byId = <T extends { id: string }>(entities: readonly T[]) =>
   entities.toSorted((left, right) => (left.id < right.id ? -1 : 1));
 
 /**
- * All that a library tells of what it holds, one key and value at a time and always in the same
- * order. It asks as the rest of the server does and reads no table, so that it says the same of a
- * library before and after its tables change.
+ * Yields all API-visible library outputs as deterministic `[key, canonicalValue]` pairs without
+ * reading SQL tables directly, enabling schema-migration equivalence tests.
  */
 export async function* libraryContents(
   library: LibraryDurableObject,

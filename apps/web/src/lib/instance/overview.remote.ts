@@ -12,9 +12,8 @@ const answer = <T extends z.ZodRawShape>(shape: T) =>
   });
 
 /**
- * The instance's members, open invitations and backups, read with the page's own credentials so that the
- * first render already lists them. Null for anyone but the instance owner, and where they cannot
- * be read; the page then reads them itself.
+ * Fetches instance members, open invitations, and backup status during SSR using the page's
+ * credentials. Returns null for non-owners or on failure, in which case the client fetches them.
  */
 export const getInstanceOverview = query(async () => {
   const read = pageApi();
@@ -40,7 +39,7 @@ export const getInstanceOverview = query(async () => {
       backups:
         z.object({ ok: z.literal(true), data: BackupStatusSchema }).safeParse(backups).data?.data ??
         null,
-      /** The time the backups are judged at, the same on the server and in the browser. */
+      /** Timestamp used to evaluate backup freshness consistently between SSR and hydration. */
       readAt: Date.now(),
     };
   } catch {

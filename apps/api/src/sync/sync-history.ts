@@ -1,4 +1,4 @@
-/** The most revisions one sync answers as a delta. A client further behind gets a snapshot. */
+/** Maximum revision delta returned in one incremental sync; clients further behind receive a full snapshot. */
 export const SYNC_DELTA_LIMIT = 1_000;
 
 export function hasCompleteSyncHistory(

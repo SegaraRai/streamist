@@ -83,7 +83,7 @@
               <span {...style("icon-lucide--log-out")}></span>
             </button>
           {:else}
-            <!-- This browser signs out below; its row keeps the others' columns. -->
+            <!-- Spacer aligning the current browser row with rows that have a sign-out button. -->
             <span {...style("button-icon-shape")} aria-hidden="true"></span>
           {/if}
         </div>

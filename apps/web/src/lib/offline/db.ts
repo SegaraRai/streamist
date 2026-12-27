@@ -16,9 +16,9 @@ export interface SyncState {
   userId: string;
   revision: number;
   updatedAt: string;
-  /** The release that saved the library whole, as entities may gain fields in a later one. */
+  /** App release version that cached the full library snapshot (used to detect schema additions). */
   release?: string;
-  /** The profile's policy when it was saved, whose changes bring no new revision. */
+  /** Profile policy revision when cached (policy changes do not increment the library revision). */
   policyRevision?: number | null;
 }
 
@@ -29,7 +29,7 @@ export interface StoredEntity {
 
 export interface PlayerState {
   key: "player";
-  /** A `PlaybackQueueWire`; checked when read. */
+  /** Serialized `PlaybackQueueWire`, validated on read. */
   queue: unknown;
   repeat: "off" | "all" | "one";
   shuffled: boolean;
@@ -52,19 +52,19 @@ export interface UploadIntent {
   bundleCommitted: boolean;
   kind: SourceFileKind;
   cueBinding: CueAudioBinding | null;
-  /** The place in the CUE sheet of the same import, until that is uploaded and can be named. */
+  /** Track position within a CUE sheet in the same import, until the CUE sheet is uploaded and assigned an ID. */
   cueReference: Omit<CueAudioBinding, "cueSheetSourceFileId"> | null;
   textEncoding: CueTextEncoding | null;
   checkpoint: import("#lib/upload/upload.ts").UploadCheckpoint | null;
   createdAt: string;
-  /** The place among the files that were added at the same time. */
+  /** Tie-breaking order among files enqueued in the same batch. */
   order: number;
 }
 
-/** A play of this device that the server does not have yet. */
+/** Local playback history entry not yet synced to the server. */
 export interface StoredPlay {
   id: string;
-  /** 1 while it lasts, 0 once it ended and is to be sent; IndexedDB indexes no booleans. */
+  /** 1 while playback is in progress, 0 once ended and ready to sync (IndexedDB cannot index booleans). */
   open: 0 | 1;
   savedAt: number;
   play: Play;
@@ -93,7 +93,7 @@ export class UserDatabase extends Dexie {
   }
 }
 
-/** Open databases by storage id. Each scope opens its own; none is the current one. */
+/** Open Dexie instances keyed by scoped storage ID. */
 const open = new Map<string, UserDatabase>();
 
 export function databaseFor(client: ClientContext, userId: string): UserDatabase {

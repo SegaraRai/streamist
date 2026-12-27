@@ -20,7 +20,7 @@ export interface VisualPaletteOptions {
   seed: string;
 }
 
-/** A blurred impression of an image from its palette, as a `background-image`. */
+/** Builds a layered CSS `background-image` gradient approximating an image from its palette. */
 export function paletteBackdrop({
   dominant,
   swatches = [],
@@ -102,9 +102,9 @@ export function paletteBackdrop({
 }
 
 /**
- * The colors of an artwork's glow, as the custom properties that the `ambient-*` utilities paint
- * with: the dominant color is the ground and the accent the highlight. `toward` mixes in another
- * artwork's colors, from 0 to 1, for a glow that follows a swipe between two tracks.
+ * Serializes ambient palette CSS custom properties (`--visual-*`) consumed by `ambient-*`
+ * utilities. When `toward` is provided, linearly interpolates colors and swatch positions by
+ * `toward.amount` (0 to 1) during track swipe transitions.
  */
 export function ambientPaletteStyle(
   options: VisualPaletteOptions,

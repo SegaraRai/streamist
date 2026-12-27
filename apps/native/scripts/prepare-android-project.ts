@@ -123,8 +123,9 @@ if (!mainActivity.includes("webView.isVerticalScrollBarEnabled = false")) {
   throw new Error("Could not turn off the Android WebView scrollbars");
 }
 
-// Tauri goes back in the page only for the first activity of the process. After the app was closed
-// while music plays, the process opens another one. A menu that lies over the page closes first.
+// Tauri only handles back navigation for the first activity in the process. When the app is
+// reopened after closing while music plays, a new activity is created. Close any open menu overlay
+// before navigating back.
 const goBack = `
   /** Without a menu to close or a page to go back to, the system leaves the app. */
   private val goBack = object : OnBackPressedCallback(true) {
@@ -168,7 +169,7 @@ ${goBack}`,
     onBackPressedDispatcher.addCallback(this, goBack)`,
     );
 } else if (!mainActivity.includes("streamistCloseMenu")) {
-  // Prepared before menus closed with the button.
+  // Upgrade older generated code that predates menu-closing back-button handling.
   mainActivity = mainActivity.replace(
     /\n {2}\/\*\* Off where the page cannot go back[\s\S]*?webView\.canGoBack\(\)\n {2}\}\n/,
     () => goBack,

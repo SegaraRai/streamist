@@ -10,15 +10,15 @@ use super::unsupported::PlatformPlayer;
 #[cfg(target_os = "windows")]
 use super::windows_player::PlatformPlayer;
 
-/// The player, and the scope of the media it has loaded. Playback keeps the account it was
-/// loaded for: a page of another account controls it, but never re-authenticates it.
+/// Owns the native player and the auth scope of its loaded media. Playback retains the account
+/// scope it was loaded with: pages from other accounts can control playback without re-authenticating it.
 pub struct PlaybackManager {
     player: Mutex<PlatformPlayer>,
     loaded: Mutex<Option<Scope>>,
-    /// Whether the system's controls ask the page, because another device plays.
+    /// Whether system media controls forward actions to the session for remote playback.
     #[cfg(target_os = "windows")]
     forwards_controls: AtomicBool,
-    /// Whether the controls show what plays there.
+    /// Whether system media controls currently display remote device metadata.
     #[cfg(target_os = "windows")]
     shows_remote: AtomicBool,
 }

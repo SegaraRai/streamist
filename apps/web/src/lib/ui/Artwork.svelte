@@ -39,12 +39,10 @@
     kind?: Exclude<PlaceholderArtworkKind, "account">;
   } = $props();
 
-  // The colors stand in only until the image is there: left behind it, they would show around its
-  // edges as a border.
+  // Clear the placeholder backdrop once the image loads so it does not bleed around image edges.
   let loadedId = $state<string | null>(null);
-  // Offline, artwork that is not saved cannot load. Its colors stay in place of a broken image,
-  // rather than the generated placeholder: they are the artwork's own, and nothing jumps when it
-  // loads again.
+  // While offline, keep the artwork's color placeholder instead of a broken image icon or generic
+  // SVG so the layout stays stable until connectivity returns.
   let failedId = $state<string | null>(null);
 
   $effect(() => {
@@ -58,8 +56,8 @@
       ? (placeholderBackdrop(artwork.placeholder) ?? paletteBackdrop(artwork.palette))
       : "none",
   );
-  // The placeholder is the whole image squeezed into a square: stretched back to the image's shape,
-  // it is cropped as the image is.
+  // The DCT placeholder encodes the full image in a square; scale it back to the source aspect
+  // ratio so its crop matches `object-cover`.
   const backdropSize = $derived.by(() => {
     if (!artwork?.placeholder) {
       return "cover";
@@ -68,7 +66,7 @@
     return `${String(Math.max(1, ratio) * 100)}% ${String(Math.max(1, 1 / ratio) * 100)}%`;
   });
 
-  /** Also notices an image that finished loading before the page took over from the server. */
+  /** Marks the artwork loaded, including images that finished loading during SSR before hydration. */
   function whenLoaded(artworkId: string) {
     return (node: HTMLImageElement) => {
       const check = () => {
@@ -116,15 +114,14 @@
     sidebar: `${style.media("max-shell")} calc(100vw - 2.5rem), 34rem`,
     stage: `${style.media("max-split")} min(78vw, 24rem, 42svh), min(26rem, 60vw, 42svh)`,
     showcase: "min(60rem, 44vw, 64svh)",
-    // Beyond phones, the widths are about where the collection grid gains a column; no layout
-    // changes there.
+    // Breakpoints approximate where the collection grid adds a column above mobile widths.
     card: `${style.media("max-split")} calc(50vw - 1.5rem), (max-width: 800px) 28vw, (max-width: 980px) 22vw, (max-width: 1160px) 18vw, (max-width: 1360px) 15vw, 12rem`,
   } as const satisfies Readonly<Record<ArtworkSize, string>>;
 
-  // The player keeps the covers of the next and previous tracks ready beside the visible one.
+  // Load player and hero artwork eagerly so adjacent swipe covers are ready before swiping.
   const eagerSizes = new Set<ArtworkSize>(["feature", "hero", "player", "stage", "showcase"]);
 
-  // Containment keeps the artwork from growing with its placeholder text.
+  // Inline-size containment prevents placeholder content from expanding the artwork container.
   const artworkBox = style.ref("artwork");
 </script>
 

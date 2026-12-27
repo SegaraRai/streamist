@@ -19,7 +19,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-it("drops history too old for a delta when the library starts", async () => {
+it("prunes sync history older than the delta limit on library startup", async () => {
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();

@@ -20,14 +20,14 @@ import type { PlayerMetadata } from "./metadata.svelte.ts";
 import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
 import { reactiveCell } from "./reactive-cell.svelte.ts";
 
-/** What a page has: its scope's API, its library and what it shows of a track. */
+/** Host dependencies required to construct a browser-side `PlayerEnvironment`. */
 export interface PageEnvironmentHost {
   error: UiMessage | null;
   readonly client: ClientContext;
   readonly library: LibraryState;
 }
 
-/** The player in a page: it keeps what it needs in the browser. */
+/** Creates a `PlayerEnvironment` backed by browser APIs, IndexedDB, and Web Audio. */
 export function pageEnvironment(
   host: PageEnvironmentHost,
   metadata: PlayerMetadata,
@@ -45,7 +45,7 @@ export function pageEnvironment(
     isOnline: () => navigator.onLine,
 
     openBackend: () => createPlaybackBackend(),
-    // Preview libraries have no audio.
+    // Preview/fixture libraries do not serve playable audio.
     silent: fixturesEnabled,
     resolveSource: (source) => new URL(source, location.href).href,
     offlineUrl: (trackId) => metadata.offlineUrl(trackId),
@@ -57,7 +57,7 @@ export function pageEnvironment(
 
     openLink: (userId, handlers, resolve) => {
       const { client, library } = host;
-      // The server renders the next page as this device.
+      // Persist device ID in a cookie so SSR renders subsequent requests for this device.
       writePageCookie(pageCookies.device, deviceId(userId), client.href("/"));
       const fixtureLink = createFixturePlaybackLink(
         handlers,

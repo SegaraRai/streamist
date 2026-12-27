@@ -1,2 +1,2 @@
-// Imported on demand: the data of the readings is large, and most pages do not search.
+// Loaded lazily because the reading lookup table is large and only needed by search views.
 export { searchReadings } from "@streamist/core/search";

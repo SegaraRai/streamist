@@ -58,13 +58,13 @@ export function imageMediaPath(image: PublicImage, quality: MediaQuality): strin
   return largest ? mediaPath(largest.src) : null;
 }
 
-/** Attachments are kept as they are, so every quality asks for the uploaded file. */
+/** Returns the original download path for an attachment (attachments have no transcoded variants). */
 export function attachmentMediaPath(attachment: PublicAttachment): string | null {
   const path = attachment.sourceFile?.downloadPath;
   return path ? mediaPath(path) : null;
 }
 
-/** The attachments of an album by name, as people list them. */
+/** Returns all attachments for `albumId`, sorted naturally by filename. */
 export function albumAttachments(
   entities: readonly PublicLibraryEntity[],
   albumId: string,

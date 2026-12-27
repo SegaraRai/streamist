@@ -58,7 +58,7 @@ import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
 
-/** The types that clients see. */
+/** Entity types exposed to clients. */
 const PUBLIC_TYPES = [
   "album",
   "artist",
@@ -72,16 +72,16 @@ const PUBLIC_TYPES = [
 type PublicImage = Extract<Entity, { entityType: "image" }>;
 
 /**
- * The library as clients read it, kept until the next revision. A Durable Object has 128 MB, and
- * the files and variants of a large library are most of its entities, so the stored entities are
- * never all in memory: `libraryEntity` and SQL read those a request needs.
+ * Returns the cached public library snapshot for the current revision. To stay within the 128 MB
+ * Durable Object memory limit, internal entities (source files and variants) are queried on demand
+ * via SQL rather than held in memory.
  */
 export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
   const revision = currentRevision(lib);
   if (lib.publicSnapshotCache?.revision === revision) {
     return lib.publicSnapshotCache;
   }
-  // Let go of the old library before the new one is built.
+  // Release the previous snapshot before allocating the new one.
   lib.publicSnapshotCache = null;
   lib.publicSnapshotCache = {
     revision,
@@ -92,7 +92,7 @@ export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshot
 
 const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 
-/** What clients learn of each track's encoded files. */
+/** Loads public audio variant metadata grouped by track ID. */
 function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
   for (const row of only === null
@@ -116,7 +116,7 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   return byTrack;
 }
 
-/** What clients learn of the files that tracks and images come from. */
+/** Loads public source file metadata (including attached CUE sheets) keyed by sourceFile ID. */
 function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
   const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
   for (const row of only === null
@@ -191,9 +191,9 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
 
 type Only = string | null;
 
-/** What decides which entities a view shows, read without building any of them. */
+/** Loads lightweight index rows for view selection without materializing full public entities. */
 export function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
-  // In the order they were made, which breaks ties between tracks that otherwise sort alike.
+  // Ordered by creation ID (UUIDv7) to break ties deterministically between identically sorted tracks.
   const read = (type: EntityType) =>
     storedValues(
       lib,
@@ -209,15 +209,15 @@ export function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
 }
 
 /**
- * Entities as they are stored, without the long texts of tracks. Only what builds public entities
- * reads them so: the schema of those checks them.
+ * Loads raw entity rows without track text fields (`comment`, `lyrics`, `sourceTags`).
+ * Validated downstream by the public entity schemas.
  */
 const storedValues = (lib: LibraryDurableObject, refs: readonly EntityRef[]) =>
   entityValues(lib, refs, { withTexts: false }) as unknown as Entity[];
 
 /**
- * What one view of the owner's library shows. It is read from the database, not taken from the
- * whole library, which takes far longer to build when the object has just started.
+ * Loads a partial library slice for a single SSR view directly from SQL, avoiding the cold-start
+ * cost of building the full library snapshot.
  */
 export function publicLibraryPart(
   lib: LibraryDurableObject,
@@ -232,7 +232,7 @@ export function publicLibraryPart(
   };
 }
 
-/** The library as clients read it, or only the entities of `selection`. */
+/** Builds public library entities for the full library, or for `selection` when provided. */
 export function publicLibraryEntities(
   lib: LibraryDurableObject,
   selection?: LibrarySelection,
@@ -452,8 +452,8 @@ export async function servePublicMedia(
 }
 
 /**
- * What the query tables tell of the texts that the snapshot leaves out. The caller asks only for
- * tracks that its view of the library showed it.
+ * Reads track text metadata (lyrics kind, comment presence, source tags) omitted from snapshots,
+ * used by the query sandbox for tracks already returned by sync.
  */
 export function readTrackTexts(
   lib: LibraryDurableObject,
@@ -475,7 +475,7 @@ export function readTrackTexts(
   );
 }
 
-/** Reads the text of a track that the snapshot leaves out. */
+/** Reads full track detail fields (`comment`, `lyrics`) omitted from the library snapshot. */
 export function readTrackDetails(lib: LibraryDurableObject, trackId: string) {
   const track = libraryEntity(lib, "track", trackId);
   if (track?.entityType !== "track") {

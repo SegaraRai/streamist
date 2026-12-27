@@ -221,7 +221,7 @@ function contents({ db }: Opened) {
 const pull = (library: LibraryDurableObject, caller: LibraryCaller, after = 0) =>
   library.sync(caller, { after }).data;
 
-it("restores a backup into a new library exactly, and switches to it and back", async () => {
+it("restores a backup into a new library identically and supports activating and rolling back", async () => {
   const t = await instance();
   const before = contents(t.original);
   const path = `${t.userId}/libraries/${t.restoredName}`;
@@ -301,7 +301,7 @@ it("restores a backup into a new library exactly, and switches to it and back", 
   expect((await t.request("GET", path)).status).toBe(404);
 });
 
-it("deletes no media from a library that is not in use", async () => {
+it("does not delete R2 media objects from an inactive or held library", async () => {
   const t = await instance();
   const queue = `INSERT INTO deletion_outbox(object_key, reason, next_attempt_at) VALUES ('old.flac', 'test', 0)`;
   t.original.db.exec(queue);
@@ -324,7 +324,7 @@ it("deletes no media from a library that is not in use", async () => {
   });
 });
 
-it("brings a backup of an earlier schema up to date", async () => {
+it("migrates a restored backup from an earlier schema to the latest schema", async () => {
   const t = await instance();
   t.backups.set(
     t.key,
@@ -355,7 +355,7 @@ function format({
   return `${JSON.stringify(head).slice(0, -1)},"tables":[${written.join(",")}]}\n`;
 }
 
-it("refuses a damaged backup, leaving nothing behind and the account as it was", async () => {
+it("rejects corrupted backups, cleans up staged state, and leaves the active library unchanged", async () => {
   const t = await instance();
   const path = `${t.userId}/libraries/${t.restoredName}`;
   const text = gunzipSync(t.backups.get(t.key)!).toString("utf8");
@@ -414,7 +414,7 @@ it("refuses a damaged backup, leaving nothing behind and the account as it was",
   expect((await t.request("PUT", path, { backup: t.key })).status).toBe(409);
 });
 
-it("asks before it goes on without the library in use", async () => {
+it("requires ignoreCurrent when the active library is unreachable during restore", async () => {
   const t = await instance();
   const path = `${t.userId}/libraries/${t.restoredName}`;
   Object.assign(t.original.library, {

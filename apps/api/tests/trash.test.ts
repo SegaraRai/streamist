@@ -100,7 +100,7 @@ async function openTrashLibrary(trackCount = 3) {
   };
 }
 
-it("puts a deleted track back where it was in its playlists", async () => {
+it("restores a deleted track to its original positions in surviving playlists", async () => {
   const { db, library, caller, apply, restore, find, playlistTracks, ids } =
     await openTrashLibrary();
   try {
@@ -138,7 +138,7 @@ it("puts a deleted track back where it was in its playlists", async () => {
   }
 });
 
-it("restores a track only after the album deleted after it", async () => {
+it("requires restoring a deleted parent album before restoring its previously deleted track", async () => {
   const { db, apply, restore, find, playlistTracks, ids } = await openTrashLibrary();
   try {
     const trackDeletion = apply({ type: "track.delete", trackId: ids.tracks[0] });
@@ -163,7 +163,7 @@ it("restores a track only after the album deleted after it", async () => {
   }
 });
 
-it("puts a deleted tag back on what carried it", async () => {
+it("restores a deleted tag and re-attaches it to previously tagged entities", async () => {
   const { db, apply, restore, find, ids } = await openTrashLibrary();
   try {
     const trashId = apply({
@@ -179,7 +179,7 @@ it("puts a deleted tag back on what carried it", async () => {
   }
 });
 
-it("restores a playlist without the tracks deleted since", async () => {
+it("restores a playlist excluding tracks deleted after the playlist was trashed", async () => {
   const { db, apply, restore, playlistTracks, ids } = await openTrashLibrary();
   try {
     const trashId = apply({
@@ -221,7 +221,7 @@ it("cannot restore a deletion once it is purged", async () => {
   }
 });
 
-it("keeps the trash from a managed profile", async () => {
+it("blocks managed profiles from listing, creating, or purging trash entries", async () => {
   const { db, library, caller, apply, ids } = await openTrashLibrary();
   try {
     apply({ type: "track.delete", trackId: ids.tracks[0] });
@@ -248,7 +248,7 @@ it("keeps the trash from a managed profile", async () => {
   }
 });
 
-it("deletes and restores an album with more tracks than a query takes parameters", async () => {
+it("deletes and restores an album with more tracks than the SQLite parameter limit", async () => {
   const { db, apply, restore, find, playlistTracks, ids } = await openTrashLibrary(120);
   try {
     const trashId = apply({
@@ -283,7 +283,7 @@ async function deleteDiscs() {
       },
     });
   }
-  // The library moved on without `apply`, whose commands name the revision they follow.
+  // The library revision advanced outside `apply`, so pass the current revision for subsequent commands.
   const remove = (trackId: string) =>
     apply(
       {
@@ -310,7 +310,7 @@ async function deleteDiscs() {
   };
 }
 
-it("restores a track before the one whose deletion took the CUE sheet they share", async () => {
+it("restores a shared CUE sheet when restoring an earlier track deletion first", async () => {
   const { db, restore, find, cueSheetFileId, first, second, deletions, sheetOf } =
     await deleteDiscs();
   try {
@@ -325,7 +325,7 @@ it("restores a track before the one whose deletion took the CUE sheet they share
   }
 });
 
-it("restores a track without its CUE sheet once that is purged", async () => {
+it("restores a track with null cueSheetFileId after its shared CUE sheet was purged", async () => {
   const { db, library, restore, first, deletions, sheetOf } = await deleteDiscs();
   try {
     expect(

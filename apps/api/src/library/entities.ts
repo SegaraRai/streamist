@@ -31,7 +31,7 @@ import { applyMutationInTransaction } from "./sync.ts";
 export type EntityType = Entity["entityType"];
 export type TypedEntity<T extends EntityType> = Extract<Entity, { entityType: T }>;
 
-/** The record of a live entity: what is known of it before its own table is read. */
+/** Index metadata for a live entity before loading its type-specific table row. */
 export interface EntityRef {
   id: string;
   type: string;
@@ -39,7 +39,7 @@ export interface EntityRef {
   updated_at: number;
 }
 
-/** Entities read by one query: a value it takes may hold 2 MB, which IDs would fill at about 50,000. */
+/** Maximum entity IDs fetched per SQL query (stays well under the 2 MB parameter binding limit). */
 const READ_STEP = 5_000;
 
 const json = (value: string | null): unknown => (value === null ? null : JSON.parse(value));
@@ -47,7 +47,7 @@ const json = (value: string | null): unknown => (value === null ? null : JSON.pa
 const releaseDate = (row: { release_date: string | null; release_precision: string | null }) =>
   row.release_date === null ? null : { value: row.release_date, precision: row.release_precision };
 
-/** What the table of each type tells of some entities, beyond what every record has. */
+/** Per-type table loaders returning type-specific fields for a batch of entity IDs. */
 const readers: Partial<
   Record<
     string,
@@ -209,8 +209,8 @@ const readers: Partial<
 };
 
 /**
- * What the tables hold of these entities, in their order, before a schema has checked it. Without
- * `withTexts`, tracks come without their comment, lyrics and source tags.
+ * Loads raw unvalidated entity records in `refs` order. When `withTexts` is false, tracks omit
+ * `comment`, `lyrics`, and `sourceTags`.
  */
 export function entityValues(
   lib: LibraryDurableObject,
@@ -254,13 +254,13 @@ export function activeEntities(lib: LibraryDurableObject): Entity[] {
   return readEntities(lib, listRefs.runSync(lib.sql));
 }
 
-/** The records of live entities of these types, in the order they last changed. */
+/** Returns live entity index records for `types`, ordered by last modification. */
 export function refsOfTypes(lib: LibraryDurableObject, types: readonly EntityType[]): EntityRef[] {
   return listRefsByTypes.runSync(lib.sql, { typesJson: JSON.stringify(types) });
 }
 
 export function refsOfIds(lib: LibraryDurableObject, ids: Iterable<string>): EntityRef[] {
-  // One binding however many IDs there are: a Durable Object's query takes at most 100.
+  // Pass IDs as a single JSON binding to stay within the Durable Object 100-parameter limit.
   return listRefsByIds.runSync(lib.sql, { idsJson: JSON.stringify([...ids]) });
 }
 
@@ -296,7 +296,7 @@ export function entitiesByTypes(lib: LibraryDurableObject, types: readonly Entit
   return types.length === 0 ? [] : readEntities(lib, refsOfTypes(lib, types));
 }
 
-/** The images of the library, or those of some owners. */
+/** Returns live image entities for the whole library, or filtered to `ownerIds`. */
 export function storedImages(
   lib: LibraryDurableObject,
   ownerIds?: readonly string[],

@@ -183,7 +183,7 @@ it("deletes a track's original with the track and the log with the album, once t
   }
 });
 
-it("lays out the originals of a deleted album from the trash, without its embedded picture", async () => {
+it("plans a trash originals archive for a deleted album excluding extracted embedded pictures", async () => {
   const { db, library, caller, userId, audio, log } = await importAlbum({
     ingest: true,
   });
@@ -226,7 +226,7 @@ it("lays out the originals of a deleted album from the trash, without its embedd
   }
 });
 
-it("offers the picture embedded in an audio file as the original of its image", async () => {
+it("exposes an audio file's embedded picture as the image's downloadable original", async () => {
   const { db, library } = await importAlbum({
     ingest: true,
   });
@@ -270,7 +270,7 @@ it("removes a failed import with its files", async () => {
   }
 });
 
-it("removes a finished job from the history and keeps what it imported", async () => {
+it("removes a finished job from import history while preserving imported files", async () => {
   const { db, library, caller, userId, sourceId, job, audio, log } = await importAlbum({
     ingest: false,
   });
@@ -319,7 +319,7 @@ it("removes a finished job from the history and keeps what it imported", async (
   }
 });
 
-it("refuses to remove a job that has not finished", async () => {
+it("rejects removing an in-progress cloud job", async () => {
   const { db, library, job } = await importAlbum({
     ingest: false,
   });
@@ -331,7 +331,7 @@ it("refuses to remove a job that has not finished", async () => {
   }
 });
 
-it("hands a job that waits for a computer to the server, which then owns it", async () => {
+it("reassigns a local-transcode job to cloud execution and fences stale local leases", async () => {
   const { db, library, caller, job } = await importAlbum({
     ingest: false,
     executor: "local",
@@ -360,7 +360,7 @@ it("hands a job that waits for a computer to the server, which then owns it", as
       executor: "cloud",
       status: "queued",
     });
-    // The computer comes back late: it neither finishes nor fails what the server now does.
+    // Stale local transcoder cannot fail or complete an item already moved to cloud.
     expect(
       library.failJobItem(job.id, {
         itemId,
@@ -393,7 +393,7 @@ it("hands a job that waits for a computer to the server, which then owns it", as
   }
 });
 
-it("removes a job that waits for a computer, with its files", async () => {
+it("removes a local-transcode job along with its source files", async () => {
   const { db, library, job, audio, log } = await importAlbum({
     ingest: false,
     executor: "local",
@@ -414,7 +414,7 @@ it("removes a job that waits for a computer, with its files", async () => {
   }
 });
 
-it("deletes what a computer uploads for a removed job once its upload URLs expire", async () => {
+it("schedules deletion of late local-transcoder uploads after their signed URLs expire", async () => {
   const { db, library, job } = await importAlbum({ ingest: false, executor: "local" });
   try {
     const planned = data(library.jobItems(job.id)).items.flatMap(({ command }) =>
@@ -436,7 +436,7 @@ it("deletes what a computer uploads for a removed job once its upload URLs expir
   }
 });
 
-it("still deletes late uploads of a job that is removed while an output of it is being deleted", async () => {
+it("preserves deferred late-upload deletion when a job is removed during active object cleanup", async () => {
   const { db, library, job } = await importAlbum({ ingest: false, executor: "local" });
   try {
     const [objectKey] = data(library.jobItems(job.id)).items.flatMap(({ command }) =>
@@ -460,7 +460,7 @@ it("still deletes late uploads of a job that is removed while an output of it is
   }
 });
 
-it("deletes what a retry wrote again under a key that was deleted before", async () => {
+it("re-enqueues deletion for objects rewritten under a previously deleted key", async () => {
   const { db, library, job } = await importAlbum({ ingest: false });
   try {
     db.prepare("UPDATE job_items SET status = 'failed' WHERE job_id = ?").run(job.id);
@@ -484,7 +484,7 @@ it("deletes what a retry wrote again under a key that was deleted before", async
   }
 });
 
-it("discards an upload that was never committed, and keeps a committed one", async () => {
+it("discards uncommitted upload sources while preserving committed ones", async () => {
   const committed = await importAlbum({
     ingest: false,
   });
@@ -534,7 +534,7 @@ it("discards an upload that was never committed, and keeps a committed one", asy
   }
 });
 
-it("deletes a CUE sheet with the last file it cuts, though a scan it came with stays", async () => {
+it("deletes a CUE sheet with its last referencing audio file while keeping unrelated scans", async () => {
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();

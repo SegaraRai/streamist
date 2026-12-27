@@ -45,31 +45,30 @@
   }: {
     tracks: Track[];
     /**
-     * What plays when one of the tracks is played, when it is more than this list: the whole
-     * album for the list of one of its discs.
+     * Full playback queue to use when playing a track from this list, if larger than `tracks`
+     * (e.g. the entire album when rendering a single disc).
      */
     queue?: Track[];
-    /** What the tracks are, so the player can say where it plays from. */
+    /** Playback context metadata identifying the source collection for the player. */
     source?: PlaybackContext | null;
-    /** Off where every track is from the album the page is about. */
+    /** Set to false on album detail pages where every track belongs to the same album. */
     showAlbum?: boolean;
     playlistId?: string;
-    /** The playlist entry of each track, in the same order; a track may appear more than once. */
+    /** Playlist entry IDs parallel to `tracks` (a track may appear multiple times in a playlist). */
     entryIds?: string[];
     /** Short note shown beside a track's artist line, such as the artist's credit role. */
     trackNotes?: ReadonlyMap<string, string>;
   } = $props();
 
-  // An album numbers its tracks, and a playlist the places its owner gave them; elsewhere the
-  // order is the app's own, and the artwork plays the track instead.
+  // Show track/entry numbers on album and playlist pages; elsewhere use artwork as the play button.
   const numbered = $derived(!showAlbum || Boolean(playlistId));
   const numberOf = (track: Track, index: number) =>
     playlistId ? index + 1 : track.trackNumber || index + 1;
-  // Wide enough for the longest number, so that none wraps.
+  // Size the number column to fit the widest track number without wrapping.
   const numberColumn = $derived(
     `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track.trackNumber ?? 0))).length)}ch + 0.75rem)`,
   );
-  /** The playlist whose tracks can be put in another order here. */
+  /** Playlist ID when drag-and-drop and keyboard reordering are enabled. */
   const reorderedId = $derived(app.canManageLibrary && entryIds ? playlistId : undefined);
   let list = $state<HTMLDivElement>();
   const rows = new FixedRows({
@@ -98,7 +97,7 @@
     };
   }
 
-  /** Focuses the first or last row for a neighbouring list. */
+  /** Focuses the first or last row when entering from an adjacent list. */
   function enter({ key, place }: ListEntry) {
     const index = ["ArrowUp", "PageUp", "End"].includes(key) ? tracks.length - 1 : 0;
     if (list && tracks.length) {
@@ -117,7 +116,7 @@
       count: tracks.length,
       page: Math.max(1, Math.floor(rows.viewportHeight / rows.rowHeight) - 4),
     });
-    // Home and End go to the ends of the group first, and within this list only without one.
+    // Home and End navigate to the ends of the enclosing list group first, falling back to this list.
     if (groupKey && passToNeighbour(event, list, row)) {
       event.preventDefault();
     } else if (index !== undefined) {
@@ -171,7 +170,7 @@
     }
   }
 
-  /** Alt with an arrow anywhere in a row moves its entry one place; the focus stays where it is. */
+  /** Reorders a playlist entry by one position on Alt+ArrowUp/ArrowDown while preserving focus. */
   function moveByKey(event: KeyboardEvent, rowId: string) {
     const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (!reorderedId || !entryIds || !direction || !event.altKey) {
@@ -305,7 +304,7 @@
               });
             }}
           >
-            <!-- The track that plays shows so in place of its number. -->
+            <!-- Show animated playing bars in place of the track number while playing. -->
             {#if playing}
               <PlayingBars
                 {...style("text-lg text-accent-text transition-opacity [grid-area:1/1]", {
@@ -354,7 +353,7 @@
               artwork={track.artwork}
               size="row"
             />
-            <!-- Over the artwork: play on hover, and what plays now. -->
+            <!-- Artwork overlay: shows play/pause icon on hover/focus and playing bars while active. -->
             <span
               {...style(
                 "absolute inset-0 grid place-items-center text-white bg-black/50 rounded-artwork transition-opacity",
@@ -383,7 +382,7 @@
         <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
           <button
             {...style(
-              // As wide as the title, so that the space beside it is not a play button.
+              // Constrain button width to the title text so empty space to the right does not trigger playback.
               "line-clamp-2 max-w-full p-0 justify-self-start text-left text-ink leading-tight font-bold bg-transparent",
               { [trackRow("data-[current=true]")]: "text-accent-text" },
             )}
@@ -415,12 +414,12 @@
                 {trackNotes.get(track.id)}
               </span>
             {/if}
-            <!-- An album's page shows its tags once, for all of its tracks. -->
+            <!-- On album pages, album-level tags are already displayed once in the header. -->
             <TagChips tags={showAlbum ? effectiveTags(track) : (track.tags ?? [])} compact />
           </div>
         </div>
         {#if !showAlbum}
-          <!-- The page already names the album. -->
+          <!-- Omit album column on album detail pages. -->
         {:else if track.albumId}
           <a
             {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}

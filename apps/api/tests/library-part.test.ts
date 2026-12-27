@@ -116,7 +116,7 @@ async function libraryOf(count: number) {
 const ids = (entities: readonly PublicLibraryEntity[], type: PublicLibraryEntity["entityType"]) =>
   entities.filter(({ entityType }) => entityType === type).map(({ id }) => id as string);
 
-it("answers a page of a large library with what it shows, as the whole library has it", async () => {
+it("returns view-specific partial snapshots for a large library matching the full snapshot", async () => {
   const { db, albums, artists, tag, tracks, playlistId, read } = await libraryOf(100);
   try {
     const whole = await read();
@@ -202,7 +202,7 @@ it("answers a page of a large library with what it shows, as the whole library h
   }
 });
 
-it("leaves out of a part what the profile hides", async () => {
+it("excludes profile-hidden entities from partial snapshots and player state", async () => {
   const { db, lib, caller, albums, tracks, read } = await libraryOf(100);
   try {
     const hidden = albums.at(-1)!.id;
@@ -247,7 +247,7 @@ it("leaves out of a part what the profile hides", async () => {
   }
 });
 
-it("answers a small library whole, whatever the page shows", async () => {
+it("returns the full snapshot for a small library regardless of the requested view", async () => {
   const { db, read } = await libraryOf(3);
   try {
     const answer = await read("albums");
@@ -363,7 +363,7 @@ function overviewOf(
   };
 }
 
-it("tells a page of a large library what plays, with the tracks around it", async () => {
+it("includes active playback state and surrounding queue tracks in partial bootstrap snapshots", async () => {
   const { db, lib, caller, tracks } = await libraryOf(100);
   try {
     const read = async (view: LibraryView, overview: PlaybackOverview | null) =>
@@ -395,7 +395,7 @@ it("tells a page of a large library what plays, with the tracks around it", asyn
     });
     expect(player?.upcoming[0]).toMatchObject({ index: 21, trackId: order[21] });
     expect(player?.text).toBeUndefined();
-    // The page's own part stays what the page shows; the player brings its tracks along.
+    // The page library slice contains only page entities; the player includes its own queue tracks.
     expect(ids(library.entities, "track")).toEqual([]);
     const shown = new Set(ids(player?.entities ?? [], "track"));
     expect(shown).toEqual(

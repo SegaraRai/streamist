@@ -2,26 +2,26 @@ import { detectTextEncoding } from "../text/text-encoding.ts";
 import { multiLine } from "../text/text.ts";
 
 /*
- * Lyrics are stored as they were written, plain or as LRC, and read here where they are shown, so
- * that an edit starts from the original. LRC has no standard; what is read is what players agree on:
+ * Lyrics are stored unmodified (plain text or LRC) and parsed at display time so edits preserve
+ * the original source. Supported LRC conventions:
  *
- * - `[mm:ss.xx]` before a line says when it starts, several of them repeat it;
- * - `[offset:ms]` moves every line, a positive one to earlier;
- * - `[ar:…]` and the like describe the file, and are not sung;
- * - times within a line (enhanced LRC) are left out.
+ * - `[mm:ss.xx]` leading timestamps (multiple timestamps duplicate the line);
+ * - `[offset:ms]` shifts all timestamps (positive shifts earlier);
+ * - `[ar:…]` and other metadata tags are stripped;
+ * - inline word timestamps (enhanced LRC) are stripped.
  */
 
-/** What starts at one time: a line, along with its translation where it has one. */
+/** Single timed lyrics entry (may contain multiple newline-joined lines sharing a timestamp). */
 export interface LyricsLine {
   startMs: number;
-  /** Empty where the singing pauses. */
+  /** Empty string for instrumental/pause timestamps. */
   text: string;
 }
 
 export interface Lyrics {
-  /** The words alone, as they read without timing. */
+  /** Plain lyrics text with timestamps and metadata tags removed. */
   text: string;
-  /** The words by when they start, or null when they are not timed. */
+  /** Chronologically sorted timed lines, or null if the lyrics are untimed. */
   lines: readonly LyricsLine[] | null;
 }
 
@@ -44,7 +44,7 @@ function withoutWordTimes(text: string): string {
 
 export function parseLyrics(source: string): Lyrics {
   const timed: LyricsLine[] = [];
-  /** The entries of the line read last, which lines without a time of their own go on. */
+  /** Most recently parsed timestamp entries, to which untimed continuation lines are appended. */
   let last: LyricsLine[] = [];
   let intro = "";
   let offset = 0;
@@ -102,7 +102,7 @@ export function parseLyrics(source: string): Lyrics {
       .map(({ text }) => text)
       .join("\n")
       .trim(),
-    // Some programs write the same time before every line of lyrics that are not timed.
+    // Some tools prefix every line of untimed lyrics with the same timestamp.
     lines: lines.length > 1 ? lines : null,
   };
 }
@@ -112,14 +112,14 @@ function joinLines(before: string, after: string): string {
 }
 
 /**
- * The text of a lyrics file as a track keeps it. Its encoding is the likeliest one: lyrics that are
- * read wrong are easily replaced, so nobody is asked.
+ * Decodes raw lyrics file bytes using automatic encoding detection and normalizes line breaks.
+ * Picks the highest-scoring encoding without prompting, since lyrics are easy to re-upload.
  */
 export function decodeLyrics(bytes: ArrayBuffer | ArrayBufferView): string {
   return multiLine(detectTextEncoding(bytes, (text) => parseLyrics(text).lines !== null).text);
 }
 
-/** The index of the line that is sung at a time, or -1 before the first. */
+/** Returns the index of the active line at `positionMs`, or -1 before the first timestamp. */
 export function lyricsLineAt(lines: readonly LyricsLine[], positionMs: number): number {
   return lines.findLastIndex(({ startMs }) => startMs <= positionMs);
 }

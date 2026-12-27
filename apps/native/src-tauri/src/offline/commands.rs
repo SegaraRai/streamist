@@ -7,7 +7,7 @@ use crate::auth::accounts::{Accounts, parse_profile};
 
 use super::{Offline, OfflineError, OfflineTrack, Snapshot, folder::Progress};
 
-/// Runs `action` on the store for an account the device is signed in to.
+/// Executes `action` on the offline store on a blocking thread after validating `account` and `profile`.
 async fn run<T: Send + 'static>(
     offline: &Offline,
     accounts: &Accounts,
@@ -23,17 +23,17 @@ async fn run<T: Send + 'static>(
         .map_err(OfflineError::failed)?
 }
 
-/// Where the music saved on this device is, as the settings show it.
+/// Offline storage folder state returned to the settings UI.
 #[derive(Debug, Serialize)]
 pub struct FolderState {
     path: PathBuf,
-    /// Whether the user chose it.
+    /// Whether the user configured a custom folder location.
     chosen: bool,
     available: bool,
     moving: Option<Progress>,
 }
 
-/// Nothing where the system does not let an app keep its files in any folder.
+/// Returns the offline folder state, or `None` on platforms that do not support custom folders.
 #[tauri::command]
 pub async fn offline_folder(offline: State<'_, Offline>) -> Result<Option<FolderState>, ()> {
     let folder = &offline.folder;
@@ -45,7 +45,8 @@ pub async fn offline_folder(offline: State<'_, Offline>) -> Result<Option<Folder
     }))
 }
 
-/// Asks for a folder and moves the saved music into it. It tells whether one was picked.
+/// Opens a folder picker dialog and moves saved offline media into the chosen directory.
+/// Returns `true` if the user selected a folder.
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub async fn offline_folder_choose(
@@ -72,7 +73,7 @@ pub async fn offline_folder_choose(
     Ok(true)
 }
 
-/// Moves the saved music back to where it is without a choice.
+/// Moves saved offline media back to the default app data directory.
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub async fn offline_folder_reset(offline: State<'_, Offline>) -> Result<(), OfflineError> {
@@ -90,8 +91,7 @@ pub async fn offline_snapshot(
     let auth = accounts.session(&account)?;
     #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let mut snapshot = run(&offline, &accounts, account, profile, Offline::snapshot).await?;
-    // The media store finds the saved file itself, so that a track has one address whether or not
-    // it is saved.
+    // Use the canonical server URL; `MediaStore` resolves local offline files transparently.
     #[cfg(target_os = "windows")]
     for track in &mut snapshot.saved {
         track.url = auth.media_source_for_path(&track.media_path).into();

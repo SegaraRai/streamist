@@ -12,7 +12,7 @@ import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/librar
 import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
 
-/** The pages of an album or an artist, which another one may have been merged into. */
+/** Routes for album and artist pages that support merge-redirect resolution. */
 const REDIRECTABLE_PAGES: Partial<
   Record<
     RouteId,
@@ -49,7 +49,7 @@ export type Bootstrap = {
 };
 
 async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
-  // Remote queries may not read `event.url` or `event.route`; the server hook records the page.
+  // Remote queries cannot read `event.url` or `event.route`; use the URL captured by the server hook.
   const pageUrl = event.locals.pageUrl ?? event.url;
   const scope = scopeFromPath(pageUrl.pathname);
   if (!scope) {
@@ -63,7 +63,7 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   };
   let response = await api(`/bootstrap?${event.locals.bootstrapQuery ?? "view=none"}`);
   if (response.status === 400) {
-    // A server older than this app does not know the view; the page then loads the library itself.
+    // Fall back to `view=none` for older servers that reject unknown view names; the client will load the library.
     response = await api("/bootstrap?view=none");
   }
   if (response.status === 401) {
@@ -91,9 +91,9 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
 }
 
 /**
- * The page a request belongs to. A remote query request names only its endpoint, so its page is
- * the same-origin referrer, which names the native account and profile in its path. The Web serves
- * one account per origin, so there the referrer never changes the answer.
+ * Resolves the page URL associated with a request. For SvelteKit remote queries (whose `event.url`
+ * points only to the RPC endpoint), uses the same-origin `Referer` header so native account and
+ * profile path prefixes are preserved. Web origins serve a single account, so this is a no-op there.
  */
 export function pageUrlOf(event: RequestEvent): URL {
   if (!event.isRemoteRequest) {
@@ -112,8 +112,8 @@ export function pageUrlOf(event: RequestEvent): URL {
 }
 
 /**
- * The signed-in session and its library snapshot, read once per request. The page guard in the
- * server hook and the remote functions that render the page share the same API round trip.
+ * Fetches and caches the signed-in session and library bootstrap snapshot per request so the
+ * server hook auth guard and page remote queries share one API round trip.
  */
 export function bootstrapFor(event: RequestEvent): Promise<Bootstrap | null> {
   return (event.locals.bootstrap ??= fetchBootstrap(event));

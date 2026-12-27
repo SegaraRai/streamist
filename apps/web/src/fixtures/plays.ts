@@ -3,7 +3,7 @@ import type { PlaySummary } from "@streamist/core/playback";
 import { fixtureEntitiesFor, fixtureUuid } from "./entities.ts";
 import type { FixtureProfileId } from "./profiles.ts";
 
-/** A few days of listening to the profile's library, a track skipped now and then. */
+/** Generates several days of synthetic play history for a fixture profile, including occasional skips. */
 export function fixturePlays(profile: FixtureProfileId): PlaySummary[] {
   const tracks = fixtureEntitiesFor(profile).flatMap((entity) =>
     entity.entityType === "track" ? [entity] : [],

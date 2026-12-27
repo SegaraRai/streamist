@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { ProfileIdSchema } from "@streamist/core/library";
 import { z } from "zod";
 
-/** A bare host such as `streamist.example.com` means its HTTPS origin. */
+/** Resolves a bare host such as `streamist.example.com` to its HTTPS origin. */
 export function serverOrigin(value: string) {
   const url = URL.parse(value.includes("://") ? value : "https://" + value.trim());
   if (
@@ -37,7 +37,7 @@ const schema = z.object({
       origin: z.string(),
       userId: z.uuid(),
       displayName: z.string(),
-      /** The profile commands use unless told otherwise; none for the owner's. */
+      /** Default profile used by commands unless overridden; omitted for the owner profile. */
       profile: ProfileIdSchema.optional(),
     }),
   ),
@@ -67,7 +67,7 @@ export async function readAccounts(dir = directory): Promise<Accounts> {
   }
 }
 
-/** Replaces a file of the config directory at once, readable by this user only. */
+/** Atomically replaces a file in the config directory with user-only permissions (0600). */
 export async function writePrivateFile(path: string, contents: string) {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const temp = join(dirname(path), randomUUID() + ".tmp");

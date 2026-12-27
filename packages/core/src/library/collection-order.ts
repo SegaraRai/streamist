@@ -2,8 +2,8 @@ import { compareIds } from "../ordering.ts";
 import { compareNames } from "../text/name-order.ts";
 
 /*
- * The orders of the lists of albums, artists and playlists. The server cuts a list off by them and
- * the app shows it in them, so they depend only on the items. Tracks are listed in the order of
+ * Canonical sort orders for album, artist, and playlist lists. Both server pagination and client
+ * rendering use these comparators, so they depend only on item fields. Tracks use
  * `compareLibraryTracks`.
  */
 
@@ -21,7 +21,7 @@ interface NamedArtist {
   sortName?: string | null | undefined;
 }
 
-/** By sort name, or by name without one. */
+/** Sorts by `sortName`, falling back to `name`. */
 export function compareArtists(left: NamedArtist, right: NamedArtist): number {
   return (
     compareNames(left.sortName ?? left.name, right.sortName ?? right.name) ||

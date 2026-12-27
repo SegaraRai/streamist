@@ -18,7 +18,7 @@ import type {
 
 import { mediaPath } from "./media-url.ts";
 
-/** The profile an event of the host is about, and for `offline://failed` what went wrong. */
+/** Payload for native offline events, including the failure reason for `offline://failed`. */
 interface HostEvent {
   account: string;
   profile: string;
@@ -33,7 +33,7 @@ type HostError =
 const isHostError = (error: unknown): error is HostError =>
   typeof error === "object" && error !== null && "kind" in error;
 
-/** The track with paths, which name the same files whatever the page loads them through. */
+/** Converts an offline track to canonical `/media/...` paths independent of URL scheme. */
 const hostTrack = ({ id, url, bytes, images }: OfflineTrack) => ({
   id,
   path: mediaPath(url),
@@ -42,8 +42,8 @@ const hostTrack = ({ id, url, bytes, images }: OfflineTrack) => ({
 });
 
 /**
- * The host owns the files, the record of them and the downloads, which go on whatever page the
- * window shows. This only passes on what the user chose and what the host reports.
+ * Native offline store bridge. The Tauri host owns offline files, metadata, and background
+ * downloads across page navigations; this class forwards commands and relays host snapshots.
  */
 class NativeOfflineStore implements OfflineStore {
   readonly #scope: { account: string | null; profile: string };
@@ -134,7 +134,7 @@ class NativeOfflineStore implements OfflineStore {
     this.#listener?.changed(this.#snapshot);
   }
 
-  /** Reads the snapshot again, once for all changes that happen while it is being read. */
+  /** Coalesces concurrent change notifications into a single follow-up snapshot read. */
   async #refresh(): Promise<void> {
     this.#readAgain = true;
     if (this.#reading) {
@@ -156,5 +156,5 @@ class NativeOfflineStore implements OfflineStore {
 
 export const createOfflineStore: CreateOfflineStore = (client) => new NativeOfflineStore(client);
 
-/** The host removes the files itself when it signs the account out. */
+/** No-op on native: the Tauri host deletes offline files directly on account sign-out. */
 export async function purgeOfflineFiles(_client: ClientContext, _userId: string): Promise<void> {}

@@ -2,7 +2,7 @@ import { PLAY_COUNTED_MILLIS, type Play } from "../playback/plays.ts";
 import { bool, integer, text, type SqlTable, type SqlView } from "./columns.ts";
 import type { LibrarySqlRow } from "./tables.ts";
 
-/** What was played, for callers that may read the history; other copies lack these tables. */
+/** Play history table, included only for callers with `history:read`. */
 export const PLAYS_SQL_TABLE = {
   name: "plays",
   primaryKey: ["id"],
@@ -34,10 +34,10 @@ export const PLAYS_SQL_TABLE = {
   ],
 } as const satisfies SqlTable;
 
-/** The columns of the `plays` table, in the order its rows are written. */
+/** Column names of the `plays` table in row insertion order. */
 export const PLAY_SQL_COLUMNS: readonly string[] = PLAYS_SQL_TABLE.columns.map(({ name }) => name);
 
-/** Totals by track. The rule for what counts lives here only: the records do not know it. */
+/** Per-track play/skip aggregate view. Defines the counted-play threshold centrally rather than on raw records. */
 export const TRACK_PLAYS_SQL_VIEW: SqlView = {
   name: "track_plays",
   select: `SELECT track_id, SUM(counted) AS play_count, SUM(skipped) AS skip_count,
@@ -63,13 +63,13 @@ export const TRACK_PLAYS_SQL_VIEW: SqlView = {
   ],
 };
 
-/** The names of the tables and views that only a copy with the history has. */
+/** Table and view names added when play history is enabled. */
 export const HISTORY_SQL_NAMES: readonly string[] = [
   PLAYS_SQL_TABLE.name,
   TRACK_PLAYS_SQL_VIEW.name,
 ];
 
-/** A play's row in the `plays` table. */
+/** Converts a `Play` record into a row for the `plays` table. */
 export function playSqlRow(play: Play): LibrarySqlRow {
   return {
     id: play.id,

@@ -95,7 +95,7 @@ export async function getSession(client: ClientContext): Promise<Session | null>
   }
 }
 
-/** Keeps the session so that the app can open without a connection. */
+/** Persists the session in localStorage so the app can open offline. */
 export function rememberSession(client: ClientContext, session: Session): void {
   localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
 }
@@ -107,7 +107,7 @@ function savedSession(client: ClientContext): Session | null {
     : null;
 }
 
-/** What the server would render the app from, as this device last saw it. */
+/** Builds initial layout route data from the last cached session and library snapshot. */
 export async function cachedAppData(client: ClientContext): Promise<LayoutRouteData | null> {
   const session = savedSession(client);
   if (!session) {
@@ -136,8 +136,8 @@ export async function getSystemReadiness(client: ClientContext) {
 }
 
 /**
- * Whether the library saved on this device still only needs the changes since: this release saved
- * it, and the profile has shown the same part of the library ever since.
+ * Returns whether the locally cached library can be updated incrementally: it must have been
+ * written by the current release and under the active profile's current policy revision.
  */
 export async function savedLibraryIsCurrent(
   client: ClientContext,
@@ -153,7 +153,7 @@ async function fetchLibrary(client: ClientContext) {
   return unwrap(BootstrapResponseSchema.parse(body)).library;
 }
 
-/** Reads the whole library, and keeps it on this device. */
+/** Fetches the full library snapshot and caches it in IndexedDB, falling back to cache offline. */
 export async function loadSnapshot(
   client: ClientContext,
   userId: string,
@@ -188,8 +188,8 @@ export async function loadSnapshot(
 }
 
 /**
- * Reads the whole library from the server without falling back to the local cache, replacing the
- * cached copy only once the new snapshot succeeds.
+ * Fetches the full library snapshot from the server without falling back to the local cache,
+ * replacing the cached copy only after the request succeeds.
  */
 export async function refreshSnapshot(
   client: ClientContext,
@@ -234,9 +234,9 @@ export async function cacheLibrarySnapshot(
   });
 }
 
-/** Brings the library saved on this device up to the server's. Tells whether anything changed. */
+/** Syncs the locally cached library with the server. Returns whether any data changed. */
 export async function pullChanges(client: ClientContext, userId: string): Promise<boolean> {
-  // Another tab, or the page as it loads, may save a library while the server answers.
+  // Another tab or initial page load may update the local library while a sync request is in flight.
   let outrun = false;
   for (;;) {
     const pulled = await pullOnce(client, userId);
@@ -247,7 +247,7 @@ export async function pullChanges(client: ClientContext, userId: string): Promis
   }
 }
 
-/** Pulls once. An answer is "outrun" when the saved library is no longer the one it follows. */
+/** Performs one sync pull; returns `"outrun"` if the local revision changed while in flight. */
 async function pullOnce(
   client: ClientContext,
   userId: string,
@@ -289,7 +289,7 @@ async function pullOnce(
   });
 }
 
-/** The library revision saved on this device. */
+/** Returns the library revision currently cached on this device. */
 export async function savedLibraryRevision(client: ClientContext, userId: string): Promise<number> {
   return (await databaseFor(client, userId).state.get("sync"))?.revision ?? 0;
 }
@@ -366,21 +366,21 @@ export async function retryJob(
   });
 }
 
-/** Lets the server convert an import that waits for the computer which made it. */
+/** Reassigns a locally-queued import job to be converted on the server instead. */
 export async function convertJobInCloud(client: ClientContext, jobId: string): Promise<void> {
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/cloud`, {
     method: "POST",
   });
 }
 
-/** Removes a job from the import history, deleting the files it did not import. */
+/** Removes a job from import history and deletes any files it did not import. */
 export async function removeJob(client: ClientContext, jobId: string): Promise<void> {
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`, {
     method: "DELETE",
   });
 }
 
-/** The long text of a track that the library snapshot leaves out. */
+/** Track comment and lyrics omitted from the main library snapshot. */
 export interface TrackText {
   comment: string | null;
   lyrics: string | null;
@@ -487,8 +487,8 @@ export async function lookupEntityRedirect(
 let lastQueuedAt = 0;
 
 /**
- * Queues a change without sending it. The library shows queued changes at once (see
- * `applyPendingCommands`); `flushLibraryCommands` sends them in order.
+ * Enqueues a library mutation without sending it immediately. The UI reflects queued commands
+ * optimistically (see `applyPendingCommands`), and `flushLibraryCommands` sends them in order.
  */
 export async function enqueueLibraryCommand(
   client: ClientContext,
@@ -501,7 +501,7 @@ export async function enqueueLibraryCommand(
     commandId: uuidV7(),
     userId,
     baseRevision: revision,
-    // The queue is sent in this order, so no two changes may share a moment.
+    // Commands flush in createdAt order, so ensure strictly monotonic timestamps.
     createdAt: new Date((lastQueuedAt = Math.max(Date.now(), lastQueuedAt + 1))).toISOString(),
     command: LibraryCommandSchema.parse(command),
   });
@@ -509,9 +509,9 @@ export async function enqueueLibraryCommand(
 }
 
 /**
- * Sends the queued changes in order, then takes over what changed on the server. A change the
- * server refuses leaves the queue without holding up the rest; the first refusal is thrown once
- * the others are sent.
+ * Sends queued commands in order and pulls server updates. Commands rejected by the server are
+ * dropped from the queue without blocking subsequent commands; the first rejection is thrown
+ * after the remaining commands finish.
  */
 export async function flushLibraryCommands(client: ClientContext, userId: string): Promise<number> {
   if (!browser || !navigator.onLine) {
@@ -531,7 +531,7 @@ export async function flushLibraryCommands(client: ClientContext, userId: string
     }
     await pullChanges(client, userId);
   } catch (error) {
-    // The refused change is already gone, so this is the only chance to tell.
+    // The rejected command has already been removed from the queue, so surface its error now.
     throw refused ?? error;
   }
   if (refused) {
@@ -540,7 +540,7 @@ export async function flushLibraryCommands(client: ClientContext, userId: string
   return completed;
 }
 
-/** Sends one queued change and returns why the server refused it, if it did. */
+/** Sends a single queued command and returns a LocalizedError if the server rejects it. */
 async function sendLibraryCommand(
   client: ClientContext,
   userId: string,
@@ -557,8 +557,7 @@ async function sendLibraryCommand(
       });
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 400) {
-        // The server cannot read it, usually because another version of Streamist queued it.
-        // Sending it again cannot help.
+        // The server rejected the payload schema (e.g. queued by an older app version); retrying will not help.
         await db.commands.delete(candidate.commandId);
         return new LocalizedError(
           msg`A change made offline could not be saved because Streamist was updated. Make the change again.`,
@@ -586,7 +585,7 @@ async function sendLibraryCommand(
   }
 }
 
-/** A short-lived link to a ZIP archive of tracks and collections, streamed by the server. */
+/** Requests a short-lived URL for a server-streamed ZIP archive of tracks and collections. */
 export async function createMediaArchive(
   client: ClientContext,
   request: CreateMediaArchiveRequest,

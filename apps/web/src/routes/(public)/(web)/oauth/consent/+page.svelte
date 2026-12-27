@@ -19,7 +19,7 @@
   const details = $derived(request?.details ?? null);
 
   const redirectTo = $derived(connectApp.result?.redirectTo ?? refuseApp.result?.redirectTo);
-  // An app's own scheme opens the app and leaves this page behind.
+  // Custom URI schemes launch the native app while leaving this browser tab open.
   const staysOpen = $derived(redirectTo !== undefined && !/^https?:/u.test(redirectTo ?? ""));
   const failure = $derived(
     [connectApp.result, refuseApp.result].find((result) => result?.redirectTo === null),
@@ -43,7 +43,7 @@
     return failure?.redirectTo === null ? authorizationError(failure.status) : null;
   });
 
-  // Sent without scripts, a refused answer renders the page again: it keeps what was chosen.
+  // Without JavaScript, a failed submission re-renders the page; preserve the submitted selections.
   const kept = untrack(() =>
     connectApp.result?.redirectTo === null ? connectApp.result : undefined,
   );
@@ -78,14 +78,14 @@
     }
   }
 
-  /** Sends an answer, then the person back to the app. */
+  /** Submits the consent decision and redirects to the app's callback URL. */
   async function answer(form: {
     submit: () => { updates: () => Promise<boolean> };
     readonly result: AuthorizationAnswer | undefined;
   }) {
     unreachable = false;
     try {
-      // Without updates: the answered request can no longer be read.
+      // Skip query refreshes because the consumed authorization request can no longer be read.
       await form.submit().updates();
       if (form.result?.redirectTo) {
         window.location.assign(form.result.redirectTo);
@@ -99,7 +99,7 @@
 <svelte:head>
   <title>{$t`Connect an app`} · Streamist</title>
   {#if redirectTo}
-    <!-- With scripts the page opens the address itself; doing both would use its code twice. -->
+    <!-- When JavaScript is enabled, the script redirects directly; doing both would redeem the code twice. -->
     <noscript><meta http-equiv="refresh" content={`0;url=${redirectTo}`} /></noscript>
   {/if}
 </svelte:head>
@@ -227,7 +227,7 @@
         </button>
       </div>
     </form>
-    <!-- A form of its own, so that Enter in the form above connects instead of cancelling. -->
+    <!-- Separate form so pressing Enter in the consent form submits approval instead of cancellation. -->
     <form id="refuse-app" {...refuseApp.enhance(answer)}>
       <input {...refuseApp.fields.request.as("hidden", requestToken ?? "")} />
     </form>

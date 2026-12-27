@@ -10,7 +10,7 @@ describe("libraryQueryError", () => {
     expect(libraryQueryError("SELECT 'it''s; fine'")).toBeNull();
   });
 
-  it("refuses other statements and more than one", () => {
+  it("rejects non-read statements and multiple statements", () => {
     expect(libraryQueryError("DELETE FROM tracks")).toMatch(/SELECT or WITH/u);
     expect(libraryQueryError("PRAGMA table_list")).toMatch(/SELECT or WITH/u);
     expect(libraryQueryError("SELECT 1; DROP TABLE tracks")).toMatch(/one statement/u);
@@ -19,7 +19,7 @@ describe("libraryQueryError", () => {
     expect(libraryQueryError("SELECT 'open")).toMatch(/not closed/u);
   });
 
-  it("refuses a WITH statement that writes, however it is written", () => {
+  it("rejects WITH statements containing write keywords regardless of casing or comments", () => {
     expect(libraryQueryError("WITH x AS (SELECT 1) DELETE FROM tracks")).toMatch(/only read/u);
     expect(libraryQueryError("/* a */ wItH x AS (SELECT 1) UPDATE tags SET name = 'x'")).toMatch(
       /only read/u,
@@ -33,7 +33,7 @@ describe("libraryQueryError", () => {
     expect(libraryQueryError("WITH x AS (SELECT 1) SELECT * FROM x; ")).toBeNull();
   });
 
-  it("lets words that only look like writes read", () => {
+  it("allows write-like keywords inside function calls, identifiers, string literals, and comments", () => {
     expect(libraryQueryError("SELECT replace(title, 'a', 'b') FROM tracks")).toBeNull();
     expect(libraryQueryError("SELECT updated_at, 'DELETE FROM x' AS d FROM tracks")).toBeNull();
     expect(libraryQueryError('SELECT "update" FROM (SELECT 1 AS "update") -- DROP')).toBeNull();

@@ -1,13 +1,13 @@
-/** What a scope allows, and who may hold it. */
+/** Access policy for a single authorization scope. */
 interface ScopePolicy<Name extends string> {
-  /** Which accounts hold it: every member, or only the instance owner. */
+  /** Account role required to hold this scope (`member` or `owner`). */
   readonly role: "member" | "owner";
   /**
-   * Whether an OAuth token may carry it. A scope no token carries is held by browser sessions
-   * alone, so no app, CLI or agent can be granted it.
+   * Whether OAuth tokens may be granted this scope. When false, the scope is restricted to
+   * browser sessions and cannot be delegated to apps, CLIs, or agents.
    */
   readonly tokens: boolean;
-  /** Scopes that come along with it: no route lets a principal change what it cannot read. */
+  /** Prerequisite scopes automatically implied by this scope. */
   readonly implies: readonly Name[];
 }
 
@@ -18,33 +18,29 @@ function definePolicies<const T extends { [K in keyof T]: ScopePolicy<keyof T & 
 }
 
 /**
- * What a principal may do. A browser session holds every scope its account holds; an OAuth token
- * holds the scopes its client asked for and the account holder granted, within what the account
- * holds and tokens may carry. Any principal may read who it signs in as.
+ * Authorization scope definitions. Browser sessions receive all scopes allowed for their account
+ * role; OAuth tokens receive the intersection of requested, granted, role-allowed, and token-allowed
+ * scopes. Every authenticated principal can read its own identity.
  *
- * The consent screen lists them in this order: by what they reach, the library first and the
- * instance last, and within each from reading to changing.
+ * Ordered for the OAuth consent screen: library scopes first, instance scopes last, read before write.
  */
 export const SCOPE_POLICIES = definePolicies({
   "library:read": { role: "member", tokens: true, implies: [] },
   "library:write": { role: "member", tokens: true, implies: ["library:read"] },
-  // Deletions go to the trash, where `library:write` can restore them. Purging it is final, so a
-  // leaked token or a mistaken agent can only delete what can still be brought back.
+  // Soft-deleted items can be restored with `library:write`; permanent purge is browser-only so tokens cannot cause irreversible loss.
   "library:purge": { role: "member", tokens: false, implies: ["library:write"] },
   uploads: { role: "member", tokens: true, implies: [] },
   playback: { role: "member", tokens: true, implies: [] },
-  // What was played says more about a person than their library does, so reading it is granted
-  // apart. Sending what a device played needs only `playback`.
+  // Play history is privacy-sensitive and granted separately; recording plays only requires `playback`.
   "history:read": { role: "member", tokens: true, implies: [] },
-  // Nothing brings an erased history back, so, as with the trash, no token erases it.
+  // Erasing play history is irreversible, so it is restricted to browser sessions.
   "history:purge": { role: "member", tokens: false, implies: ["history:read"] },
   "account:write": { role: "member", tokens: true, implies: [] },
   "signins:read": { role: "member", tokens: true, implies: [] },
   "signins:write": { role: "member", tokens: true, implies: ["signins:read"] },
-  // A passkey is how the account signs in: a leaked token that could add one would keep the
-  // account after the token is revoked.
+  // Managing passkeys is browser-only so a leaked token cannot establish persistent account access.
   "passkeys:write": { role: "member", tokens: false, implies: ["signins:read"] },
-  // What a connected app may do. A token that could change it would grant itself the rest.
+  // Modifying grant scopes is browser-only to prevent a token from escalating its own privileges.
   "grants:write": { role: "member", tokens: false, implies: ["signins:read"] },
   // The instance's members and the registration links that add them.
   "members:read": { role: "owner", tokens: true, implies: [] },
@@ -72,10 +68,7 @@ export function isTokenScope(value: string): value is TokenScope {
   return isScope(value) && SCOPE_POLICIES[value].tokens;
 }
 
-/**
- * The most a principal of an account may hold: a browser session holds all of it, and a token
- * holds what it was granted within it.
- */
+/** Returns the maximum set of scopes allowed for the given account role and principal type. */
 export function heldScopes(principal: { owner: boolean; browser: boolean }): ReadonlySet<Scope> {
   return new Set(
     SCOPES.filter((scope) => {
@@ -85,7 +78,7 @@ export function heldScopes(principal: { owner: boolean; browser: boolean }): Rea
   );
 }
 
-/** The scopes with every scope they imply, in the canonical order. */
+/** Returns the transitive closure of `scopes` including implied scopes, in canonical order. */
 export function withImplied<S extends Scope>(scopes: Iterable<S>): S[] {
   const held = new Set<Scope>();
   const add = (scope: Scope) => {

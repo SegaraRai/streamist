@@ -1,4 +1,4 @@
-//! Hands the release's package to Android, which replaces only an app of the same signing key.
+//! Android APK update downloader and installer handoff (Android verifies matching signing keys).
 
 use std::{path::PathBuf, time::Duration};
 
@@ -9,7 +9,7 @@ use tokio::io::AsyncWriteExt;
 pub use super::manifest::Update;
 use super::manifest::newer;
 
-/// Android does not let an app that was replaced come back to the screen.
+/// Android does not automatically relaunch an app after replacing its APK.
 pub const REOPENS: bool = false;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -22,7 +22,7 @@ pub fn installs() -> bool {
     true
 }
 
-/// Whether the app may install an update, which the user allows once in Android's settings.
+/// Checks whether the app has permission to install packages (granted once in Android settings).
 pub async fn prepare(app: &AppHandle) -> Result<bool, String> {
     app.streamist_update().allow().await
 }
@@ -32,7 +32,7 @@ fn client() -> Result<reqwest::Client, String> {
         .and_then(|client| {
             client
                 .connect_timeout(TIMEOUT)
-                // Between two pieces, as a download may take long on a slow connection.
+                // Per-chunk read timeout rather than total timeout, to tolerate slow downloads.
                 .read_timeout(TIMEOUT)
                 .build()
         })
@@ -60,7 +60,7 @@ pub async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     newer(&manifest, &app.package_info().version)
 }
 
-/// Downloads into the cache, which Android may clear when space runs short.
+/// Downloads the APK into the app cache directory (which Android may clear under storage pressure).
 pub async fn download(
     app: &AppHandle,
     update: &Update,

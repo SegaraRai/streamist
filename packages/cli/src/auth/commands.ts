@@ -57,7 +57,7 @@ export function registerAuth(program: Command) {
       if (previous && previous.origin !== server.origin) {
         throw new Error("Remove this account or choose a different name for this server.");
       }
-      // Before the sign-in, so that nobody approves one that cannot be kept.
+      // Resolve token storage before signing in so the user does not approve a session that cannot be stored.
       const place = await chooseTokenPlace();
       if (place === "file") {
         console.error(

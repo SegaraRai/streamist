@@ -120,8 +120,8 @@ export function authenticationOptionsForMode(
   };
 }
 
-/** Tells the registration page what a link allows, without consuming it. */
-// Sign-in and registration need no account yet, so they are counted by address.
+/** Returns the capabilities of a registration link without consuming it. */
+// Sign-in and registration are unauthenticated, so rate limits are keyed by IP address.
 const limitAuth = limitByAddress("RATE_LIMIT_AUTH", "auth");
 
 auth.post(
@@ -226,9 +226,9 @@ auth.post(
     const now = Date.now();
     const credential = verification.registrationInfo.credential;
     try {
-      // Every account comes from a live single-use link: the setup link creates the owner while the
-      // instance has no accounts, and an invitation creates a member, under its username if it
-      // names one. The passkey insert fails its foreign key if the conditional account insert
+      // Every account is created from a live single-use link: the setup link creates the owner when
+      // the instance has no accounts, and an invitation creates a member (using its bound username
+      // if specified). The passkey insert fails its foreign key if the conditional account insert
       // loses a race or the link was replaced.
       await batch(context.env.ACCOUNTS, [
         registerAccount.bindParams({
@@ -456,7 +456,7 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     deviceChallenge,
     deviceChallengeExpiresAt: now + CHALLENGE_MILLIS,
   });
-  // An account keeps a bounded number of sessions: the oldest is signed out.
+  // Enforce a bounded session limit per account by revoking the oldest session.
   await trimUserSessions.run(context.env.ACCOUNTS, {
     userId,
     limit: LIMITS.signedInDevices,
@@ -465,7 +465,7 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     "Set-Cookie",
     sessionCookie(token, context.env.STAGE !== "local", SESSION_SECONDS),
   );
-  // A browser with Device Bound Session Credentials then trades this cookie for a short-lived one.
+  // A browser with Device Bound Session Credentials then exchanges this cookie for a short-lived bound cookie.
   context.header(
     "Secure-Session-Registration",
     registrationHeader(deviceChallenge, await availableAlgorithms(DBSC_ALGORITHMS)),

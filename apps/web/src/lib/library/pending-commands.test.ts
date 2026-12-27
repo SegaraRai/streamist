@@ -77,7 +77,7 @@ const entriesOf = (playlist: Record<string, unknown> | undefined) =>
 const trackIds = (playlist: Record<string, unknown> | undefined) =>
   entriesOf(playlist).map(({ trackId }) => trackId);
 
-it("shows a playlist made and filled offline", () => {
+it("projects a playlist created, populated, and renamed offline", () => {
   const playlist = apply(
     { type: "playlist.create", playlistId: "p2", title: "New", trackIds: [] },
     { type: "playlist.tracks.add", playlistId: "p2", trackIds: ["t2", "t1"] },
@@ -88,7 +88,7 @@ it("shows a playlist made and filled offline", () => {
   expect(entriesOf(playlist).every(({ id }) => isPendingEntry(id))).toBe(true);
 });
 
-it("reorders and removes playlist entries, leaving out those that are gone", () => {
+it("reorders and removes playlist entries while ignoring missing anchors", () => {
   const reordered = {
     type: "playlist.entries.reorder",
     playlistId: "p1",
@@ -101,7 +101,7 @@ it("reorders and removes playlist entries, leaving out those that are gone", () 
   expect(trackIds(apply(removed).get("p1"))).toEqual(["t2"]);
 });
 
-it("changes only the fields a patch sets", () => {
+it("updates only fields defined in the patch", () => {
   const album = apply({
     type: "album.update",
     albumId: "al1",
@@ -119,19 +119,19 @@ it("renames, moves and removes an attachment", () => {
   expect(apply({ type: "attachment.delete", attachmentId: "at1" }).has("at1")).toBe(false);
 });
 
-it("removes what goes with a deleted album or tag", () => {
+it("cascades deletions for albums and tags to dependent entities", () => {
   const withoutAlbum = apply({ type: "album.delete", albumId: "al1" });
   expect([...withoutAlbum.keys()]).toEqual(["t2", "g1", "p1"]);
   expect(trackIds(withoutAlbum.get("p1"))).toEqual(["t2"]);
   expect(apply({ type: "tag.delete", tagId: "g1" }).get("t1")).toMatchObject({ tagIds: [] });
 });
 
-it("leaves the library alone for changes only the server can work out", () => {
+it("leaves the library unchanged for server-resolved commands like merges", () => {
   const merged = apply({ type: "album.merge", sourceAlbumId: "al1", targetAlbumId: "al2" });
   expect([...merged.values()]).toEqual(library);
 });
 
-it("shows an artist and an album made in an editor before the server has them", () => {
+it("projects artists and albums created offline before syncing", () => {
   const made = apply(
     { type: "artist.create", artistId: "r1", name: "New Artist", aliases: [] },
     {
@@ -151,7 +151,7 @@ it("shows an artist and an album made in an editor before the server has them", 
   });
 });
 
-it("leaves out queued changes whose form this version does not know", () => {
+it("filters out queued commands that do not match the current schema", () => {
   const id = (n: number) => `019fb612-839d-7704-b54e-e95567e5380${String(n)}`;
   const queued = (command: object) => ({
     commandId: id(1),

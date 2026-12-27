@@ -59,11 +59,11 @@ export interface Track {
   id: string;
   title: string;
   sortTitle?: string | null | undefined;
-  /** The language the user set on the track itself, if any; `lang` resolves the one shown. */
+  /** User-configured language on the track itself, if any; `lang` holds the resolved display language. */
   language?: string | null | undefined;
-  /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
+  /** Resolved BCP 47 language tag for the title when it differs from the page language; see `textLanguage`. */
   lang?: string | undefined;
-  /** The album title's language, likewise. */
+  /** Resolved BCP 47 language tag for the album title when it differs from the page language. */
   albumLang?: string | undefined;
   artist: string;
   primaryArtistId?: string | undefined;
@@ -76,7 +76,7 @@ export interface Track {
   durationMs?: number | undefined;
   discNumber?: number | undefined;
   trackNumber?: number | undefined;
-  /** Only when it differs from the album's. */
+  /** Track release date, set only when it differs from the album release date. */
   releaseDate?: ReleaseDate | null | undefined;
   albumReleaseDate?: ReleaseDate | null | undefined;
   genre?: string | null | undefined;
@@ -103,21 +103,21 @@ export interface Track {
 }
 
 export interface Collection {
-  /** How many tracks it has, where `trackIds` does not list them all. */
+  /** Total track count when `trackIds` is only a partial slice. */
   trackCount?: number | undefined;
-  /** How many tracks credit an artist in any role, on themselves or on their album. */
+  /** Number of tracks crediting this artist in any role (directly or via the track's album). */
   creditedTrackCount?: number | undefined;
   aliases?: string[] | undefined;
   id: string;
   kind: EntityKind;
   title: string;
-  /** The language the user set on an album or artist, if any; `lang` resolves the one shown. */
+  /** User-configured language on the album or artist, if any; `lang` holds the resolved display language. */
   language?: string | null | undefined;
-  /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
+  /** Resolved BCP 47 language tag for the title when it differs from the page language; see `textLanguage`. */
   lang?: string | undefined;
-  /** The artist credit of an album, as one name. */
+  /** Formatted album artist credit string. */
   artist?: string | undefined;
-  /** The release year of an album, where known. */
+  /** Release year of an album, if known. */
   year?: string | null | undefined;
   accent: string;
   /** Tracks in order; a playlist may list a track more than once. */
@@ -141,11 +141,11 @@ export interface Collection {
 export interface Job {
   id: string;
   filename: string;
-  /** Files of the job besides `filename`. */
+  /** Number of additional files in the job besides `filename`. */
   otherFiles?: number | undefined;
-  /** The job's status as the server reports it. */
+  /** Server-reported job status. */
   status: JobStatus;
-  /** Whether the computer that imported it converts it, rather than the server. */
+  /** Whether transcoding runs locally on the importing client instead of the server. */
   convertsLocally?: boolean | undefined;
   progress: number;
   createdAt: string;

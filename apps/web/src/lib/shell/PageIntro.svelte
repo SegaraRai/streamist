@@ -18,11 +18,11 @@
   }: Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
     StyleProps & {
       title: string;
-      /** What kind of page this is, shown above the title once it scrolls away. */
+      /** Screen-reader category label rendered above the title. */
       eyebrow?: string;
       description?: string | undefined;
       artwork?: PageHeaderArtwork | undefined;
-      /** In the order of a wide screen, with the main action last. */
+      /** Action buttons in desktop order (primary action last). */
       actions?: Snippet;
     } = $props();
 </script>
@@ -47,8 +47,7 @@
     {/if}
   </div>
   {#if actions}
-    <!-- The main action comes last and stays at the edge the row is aligned to: the right one beside
-         the title, the left one below it on a phone. -->
+    <!-- Reverse row order on mobile so the primary action stays at the leading edge below the title. -->
     <div
       {...style(
         "flex flex-none flex-wrap items-center gap-2.5 max-split:flex-row-reverse max-split:justify-end max-split:justify-self-start",

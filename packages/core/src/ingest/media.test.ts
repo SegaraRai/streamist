@@ -35,7 +35,7 @@ describe("transform limits", () => {
 });
 
 describe("ingest contributors", () => {
-  it("credits a songwriter as a composer that says so", () => {
+  it("maps songwriter to composer with a Songwriter roleLabel", () => {
     expect(ingestContributors({ songwriter: " Writer " })).toEqual([
       { name: "Writer", role: "composer", roleLabel: "Songwriter" },
     ]);
@@ -53,7 +53,7 @@ describe("ingest contributors", () => {
     ]);
   });
 
-  it("credits every name a source repeats", () => {
+  it("credits all non-empty names in multi-value contributor fields", () => {
     expect(ingestContributors({ composer: ["A", " "], lyricist: ["B", "C"] })).toEqual([
       { name: "A", role: "composer" },
       { name: "B", role: "lyricist" },
@@ -61,7 +61,7 @@ describe("ingest contributors", () => {
     ]);
   });
 
-  it("names nobody when the source names nobody", () => {
+  it("returns an empty list when all contributor fields are empty", () => {
     expect(ingestContributors({ songwriter: null, composer: " " })).toEqual([]);
   });
 });

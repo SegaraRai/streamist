@@ -25,8 +25,8 @@ pub async fn native_auth_status(
         || session.state.lock().await.access_token.is_some())
 }
 
-/// Starts signing in to `server`. On Windows the flow completes here and the result is the path
-/// that opens the account; on Android it completes through the application callback.
+/// Starts an OAuth sign-in flow for `server`. On Windows, this completes synchronously and returns
+/// the account URL path; on Android, completion arrives via the deep-link callback.
 #[tauri::command]
 pub async fn native_auth_login(
     app: AppHandle,
@@ -84,7 +84,7 @@ pub async fn native_auth_logout(
     sign_out(&accounts, &offline, &media, &account).await
 }
 
-/// Signs `account` out and removes what the device keeps of it.
+/// Signs `account` out and deletes all locally stored credentials, offline data, and cached media.
 pub async fn sign_out(
     accounts: &Accounts,
     offline: &Offline,
@@ -100,8 +100,8 @@ pub async fn sign_out(
         .map_err(|error| AuthError::Credential(error.to_string()))
 }
 
-/// Completes an Android sign-in whose callback arrived while the page was away, and returns the
-/// path that opens the new account.
+/// Completes an Android sign-in whose deep-link callback arrived while the page was inactive,
+/// returning the account URL path.
 #[cfg(target_os = "android")]
 #[tauri::command]
 pub async fn native_auth_complete_redirect(

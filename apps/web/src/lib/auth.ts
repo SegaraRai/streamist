@@ -25,7 +25,7 @@ export async function loginWithPasskey(client: ClientContext): Promise<void> {
   });
 }
 
-/** What a registration link allows: a fixed username, and whether it creates the owner. */
+/** Metadata for a registration invitation link: optional fixed username and owner flag. */
 export interface RegistrationLink {
   username: string | null;
   owner: boolean;

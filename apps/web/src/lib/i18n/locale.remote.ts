@@ -4,8 +4,8 @@ import { z } from "zod";
 import { accountLocale, requestLocale } from "#lib/server/locale.ts";
 
 /**
- * The language of a page without the app's data, so that it already renders in it on the server:
- * the account's if the page is `forAccount`, and otherwise the one the browser or app asks for.
+ * Resolves the SSR locale for pages without full app bootstrap data: uses the signed-in account's
+ * locale when `forAccount` is true, otherwise falls back to the request's `Accept-Language` header.
  */
 export const getPageLocale = query(z.boolean(), async (forAccount) => {
   const event = getRequestEvent();

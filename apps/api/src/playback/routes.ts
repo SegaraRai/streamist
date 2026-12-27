@@ -16,15 +16,15 @@ import { jsonError } from "../utils.ts";
 import { playbackHubName } from "./hub-name.ts";
 
 /**
- * The managed profile whose playback hub the caller plays in, or null for the owner's. Without a
- * profile it is the owner's; a named one may be the owner's too, which only the library knows.
+ * Resolves the managed profile ID for the caller's playback hub, or null for the owner's hub.
+ * An explicit profile ID may still refer to the owner profile, which only the library DO knows.
  */
 async function playbackProfile(context: Context<AppEnv>): Promise<string | null> {
   const caller = libraryCaller(context);
   return caller.profileId === null ? null : await callerLibrary(context).playbackProfile(caller);
 }
 
-/** The playback hub of the caller's profile: each profile plays on its own. */
+/** Returns the playback hub Durable Object stub for the caller's profile. */
 async function playbackHub(context: Context<AppEnv>, profileId?: string | null) {
   return context.env.PLAYBACK.getByName(
     playbackHubName(
@@ -35,8 +35,8 @@ async function playbackHub(context: Context<AppEnv>, profileId?: string | null) 
 }
 
 /**
- * Where a ticket leads: the account it names and, for a managed profile, the profile. The ticket
- * itself is the last part; only the hub that issued it accepts it.
+ * Parses a composite playback ticket (`<userId>.<ticket>` or `<userId>.<profileId>.<ticket>`).
+ * The prefix routes to the hub; only the issuing hub validates and consumes the ticket itself.
  */
 function parseTicket(value: string) {
   const parts = value.split(".");
@@ -53,16 +53,13 @@ const commandErrorMessage = {
   not_playable: "The device cannot play audio.",
 } as const;
 
-/**
- * Playback across the devices of a profile of the account: who plays, what, and remote control.
- */
+/** Playback status, queue inspection, and remote-control routes for a profile's devices. */
 export const playback = new Hono<AppEnv>();
 
 /**
- * Opens a client's connection to its profile's playback hub. The ticket stands in for the
- * credentials a WebSocket handshake cannot carry: a native page has no cookie and cannot set a
- * header, and a browser would send its cookie with a handshake from any site. The hub checks and
- * consumes it; the user and profile parts only find the hub.
+ * Upgrades a WebSocket connection to the profile's playback hub using a single-use ticket.
+ * Tickets replace standard credentials because native WebViews cannot attach auth headers or
+ * cookies to WebSocket handshakes, and browsers send cookies cross-origin on WebSocket upgrades.
  */
 playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (context) => {
   if (context.req.header("upgrade")?.toLowerCase() !== "websocket") {
@@ -70,7 +67,7 @@ playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (
   }
   const parsed = parseTicket(context.req.query("ticket") ?? "");
   const name = parsed ? await libraryName(context.env.ACCOUNTS, parsed.userId) : null;
-  // Only a profile that exists has a hub: a made-up one must not create one.
+  // Verify the managed profile exists so invalid tickets cannot instantiate new hub DOs.
   if (
     !parsed ||
     !name ||
@@ -94,8 +91,8 @@ playback.get("/", authenticate, requireScope("playback"), async (context) =>
 );
 
 /**
- * A page of the queue that plays, in playing order: by default from the current entry on. The
- * server builds it as the devices do, from the caller's library for a context made from it.
+ * Returns a paginated slice of the active playback queue in playback order (starting at the
+ * current entry by default), reconstructing library-backed contexts from the caller's library.
  */
 playback.get(
   "/queue",
@@ -116,7 +113,7 @@ playback.get(
         },
       });
     }
-    // Only a context made from the library needs it; a listed one carries its tracks.
+    // Library-backed contexts omit inline track IDs and must be resolved from the library.
     const tracks = wire.trackIds
       ? []
       : await callerLibrary(context).contextTracks(libraryCaller(context));

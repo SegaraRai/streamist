@@ -13,7 +13,7 @@ const REVISION = "819c1d255984ab9c85fc577f497f38ec71d4ca19";
 const SOURCE = `https://raw.githubusercontent.com/google/mozc/${REVISION}/src/data/single_kanji`;
 const OUTPUT = resolve(import.meta.dirname, "../../../../packages/core/src/search/ja/generated");
 
-/** A file of Mozc by lines, normalized: search looks at text whose compatibility characters are. */
+/** Downloads a Mozc data file, verifies its SHA-256, and returns NFKC-normalized lines (matching search). */
 async function linesOf(name: string, expected: string): Promise<string[]> {
   const response = await fetch(`${SOURCE}/${name}`);
   if (!response.ok) {
@@ -59,8 +59,7 @@ ${readings.join("\n")}
 );
 
 /**
- * Pairs that would take one kanji for another word's: 倦 is not a form of 券, which its own pair
- * gives.
+ * Variant pairs excluded because they conflate unrelated kanji (e.g., 倦 is not a variant of 券).
  */
 const WRONG = new Set(["劵倦"]);
 const common = new Map<string, string>();
@@ -73,8 +72,8 @@ for (const line of await linesOf(
   "5b771b7fae0474e13413eaf1a8de9b1bbbff21c12e4bfc3f0fadb4c7c644735e",
 )) {
   const [variant, original] = line.split("\t");
-  // Each has one common form, the first given: joining all of them would make 界 and 堺 the same.
-  // Some pairs are given both ways.
+  // Map each variant only to its first-listed canonical form rather than transitively merging
+  // unrelated chains (which would conflate 界 and 堺). Some pairs appear in both directions.
   if (
     variant &&
     original &&

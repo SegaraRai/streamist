@@ -28,11 +28,11 @@ export class PlayerPresentation {
 
   readonly model: ReturnType<typeof createPlaybackPresentationModel<Track>>;
 
-  /** Opens the full player over the page; set while the player bar shows. */
+  /** Callback to open the full-screen player sheet; registered while the player bar is mounted. */
   openFullPlayer: ((view?: FullPlayerView) => void) | null = null;
-  /** Puts the full player away; set while it shows. */
+  /** Callback to dismiss the full-screen player; registered while the full player is mounted. */
   dismissFullPlayer: (() => void) | null = null;
-  /** Turns the lyrics of the full player on and off, while it is open. */
+  /** Callback to toggle the lyrics view inside the open full-screen player. */
   toggleFullPlayerLyrics: (() => void) | null = null;
 
   constructor(
@@ -62,7 +62,7 @@ export class PlayerPresentation {
     this.mode = open ? "desktop-panel" : "compact";
   }
 
-  /** Shows a view of the playback panel, or closes it if that view is already open. */
+  /** Opens the specified sidebar panel view, or closes the sidebar if that view is already active. */
   togglePanel(view: "now-playing" | "queue") {
     if (this.queueOpen && this.panelView === view) {
       this.queueOpen = false;

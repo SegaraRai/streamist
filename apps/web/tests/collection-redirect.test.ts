@@ -14,7 +14,7 @@ vi.mock("#platform/server", () => ({
   },
 }));
 
-/** Where a page leads whose library has `present`, and what it asked the API. */
+/** Resolves a collection redirect for a library containing `present` IDs and returns the API calls made. */
 async function redirectOf(routeId: string, path: string, id?: string, present: string[] = []) {
   asked.length = 0;
   const url = new URL(path, "https://music.example.com");
@@ -34,7 +34,7 @@ async function redirectOf(routeId: string, path: string, id?: string, present: s
   return { target, asked: [...asked] };
 }
 
-it("leads from a merged album or artist to the one it is part of now", async () => {
+it("redirects merged album and artist URLs to their target ID", async () => {
   expect(await redirectOf("/(app)/albums/[id]/files", `/albums/${OLD}/files?x=1`, OLD)).toEqual({
     target: `/albums/${MERGED}/files?x=1`,
     asked: [`/api/library/redirects/album/${OLD}`],
@@ -44,7 +44,7 @@ it("leads from a merged album or artist to the one it is part of now", async () 
   );
 });
 
-it("asks nothing for what the library has, nor for other pages", async () => {
+it("skips redirect lookup when the entity exists locally or on non-collection routes", async () => {
   const nothing = { target: null, asked: [] };
   expect(await redirectOf("/(app)/albums/[id]", `/albums/${OLD}`, OLD, [OLD])).toEqual(nothing);
   expect(await redirectOf("/(app)/playlists/[id]", `/playlists/${OLD}`, OLD)).toEqual(nothing);

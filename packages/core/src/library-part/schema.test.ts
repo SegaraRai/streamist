@@ -4,7 +4,7 @@ import { LibraryViewSchema, type LibraryView } from "./schema.ts";
 
 const accepts = (view: unknown) => LibraryViewSchema.safeParse(view).success;
 
-it("accepts the views of pages and of one collection, and nothing else", () => {
+it("accepts page views and collection:<id> views and rejects invalid strings", () => {
   for (const view of [
     "home",
     "now-playing",

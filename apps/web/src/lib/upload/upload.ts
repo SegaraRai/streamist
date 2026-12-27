@@ -65,12 +65,12 @@ export interface UploadFileOptions {
   sourceId?: string | undefined;
   kind?: SourceFileKind;
   cueBinding?: CueAudioBinding | undefined;
-  /** The encoding a CUE sheet upload is read in, as the person importing it confirmed. */
+  /** Confirmed text encoding for a CUE sheet upload. */
   textEncoding?: CueTextEncoding | undefined;
   imageOwner?: { type: "album" | "artist" | "playlist"; id: string };
   imageName?: string;
   imageRole?: "artwork" | "heroBackground" | null;
-  /** The album that keeps the file as an attachment, which takes no commit. */
+  /** Target album ID for direct attachment uploads (which do not require a bundle commit). */
   attachmentAlbumId?: string;
   resume?: UploadCheckpoint | undefined;
   onCheckpoint?: (checkpoint: UploadCheckpoint) => void | Promise<void>;
@@ -81,7 +81,7 @@ export interface UploadFileResult {
   sourceFileId: SourceFileId;
   outcome: "stored" | "queued" | "attached";
   job: PublicJobSummary | null;
-  /** What the file became, where it was uploaded as an attachment. */
+  /** Created attachment ID when uploaded directly as an album attachment. */
   attachmentId: string | null;
 }
 

@@ -1,9 +1,8 @@
 /**
- * The library as SQL tables, for read-only queries by agents and for exports. The tables hold
- * only what the public snapshot holds, and {@link TrackTexts} of its tracks, so they show exactly
- * what the caller's profile sees.
- * Values that depend on another record, such as a track's release date inherited from its album
- * or the tags it inherits, come from the views, so a change to one record rewrites only its rows.
+ * Read-only SQL projection of the library for agent queries and exports. Tables mirror the
+ * caller's profile-scoped public snapshot plus {@link TrackTexts}.
+ * Inherited fields (such as a track's album release date or album tags) are computed in views
+ * so updating one entity only rewrites that entity's own rows.
  */
 
 export { HISTORY_SQL_NAMES, PLAY_SQL_COLUMNS, playSqlRow } from "./history.ts";

@@ -49,9 +49,9 @@
     contextMenu = false,
   }: {
     collection: Collection;
-    /** Tells apart menus of the same collection on one page. */
+    /** Optional prefix to disambiguate menu IDs when the same collection appears multiple times on one page. */
     context?: string;
-    /** Opens only at the pointer, from a right click on the collection, without a button. */
+    /** When true, omits the trigger button and opens only as a context menu at the pointer. */
     contextMenu?: boolean;
   } = $props();
 
@@ -83,7 +83,7 @@
   const allMergeTargets = $derived(
     app.library.collectionTargets(collection.kind as "album" | "artist", collection.id),
   );
-  // The closest names are in the menu; the rest, in the same order, are a search away.
+  // Show the top 5 closest matches directly in the submenu; the rest are searchable via dialog.
   const nearMergeTargets = $derived(allMergeTargets.slice(0, 5));
   const otherMergeTargets = $derived(allMergeTargets.slice(5));
   const selectedMergeTarget = $derived(

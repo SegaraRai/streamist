@@ -23,7 +23,7 @@ describe("metadata client IDs", () => {
     expect(isMetadataClientId("https://agent.example:8443/client", origin)).toBe(true);
   });
 
-  it("refuses what the draft forbids or what would be fetched from a private address", () => {
+  it("rejects URLs forbidden by the draft or resolving to private addresses", () => {
     for (const value of [
       "http://agent.example/client",
       "https://agent.example/",
@@ -50,7 +50,7 @@ describe("metadata client IDs", () => {
 });
 
 describe("metadata documents", () => {
-  it("keeps the claimed name and the usable redirect URIs", () => {
+  it("retains the claimed client name and valid redirect URIs", () => {
     expect(
       parseClientMetadata(clientId, {
         ...document,
@@ -74,8 +74,8 @@ describe("metadata documents", () => {
     });
   });
 
-  it("takes a client that supports no authentication but prefers another method", () => {
-    // As ChatGPT's document has it.
+  it("accepts a client supporting none auth even if it prefers another method", () => {
+    // Matches ChatGPT's client metadata document format.
     expect(
       parseClientMetadata(clientId, {
         ...document,
@@ -92,7 +92,7 @@ describe("metadata documents", () => {
     });
   });
 
-  it("refuses documents for another URL, with secrets, or that this server cannot serve", () => {
+  it("rejects documents with a mismatched URL, client secrets, or unsupported capabilities", () => {
     for (const fields of [
       { client_id: "https://other.example/client.json" },
       { client_secret: "shh" },
@@ -113,7 +113,7 @@ describe("metadata documents", () => {
     expect(parseClientMetadata(clientId, [document])).toMatchObject({ ok: false });
   });
 
-  it("matches redirect URIs exactly, except for the port of a loopback one", () => {
+  it("matches redirect URIs exactly except for ephemeral loopback ports", () => {
     const { metadata } = parseClientMetadata(clientId, document) as {
       metadata: Parameters<typeof redirectAllowed>[0];
     };
@@ -130,7 +130,7 @@ describe("metadata documents", () => {
     ).toBe(true);
   });
 
-  it("keeps documents as long as their Cache-Control says, within bounds", () => {
+  it("caches documents according to Cache-Control within configured bounds", () => {
     expect(cacheSeconds(null)).toBe(3_600);
     expect(cacheSeconds("public, max-age=600")).toBe(600);
     expect(cacheSeconds("max-age=5")).toBe(300);
@@ -147,7 +147,7 @@ describe("fetching documents", () => {
       return response();
     };
 
-  it("asks for JSON without following redirects", async () => {
+  it("requests JSON without following redirects", async () => {
     const calls: RequestInit[] = [];
     const result = await fetchClientMetadata(
       clientId,
@@ -163,7 +163,7 @@ describe("fetching documents", () => {
     expect(calls[0]).toMatchObject({ redirect: "manual", headers: { accept: "application/json" } });
   });
 
-  it("tells transient failures from documents that cannot be used", async () => {
+  it("distinguishes transient fetch failures from invalid metadata documents", async () => {
     const outcome = async (response: () => Response) =>
       fetchClientMetadata(clientId, respond(response));
     expect(await outcome(() => new Response(null, { status: 302 }))).toMatchObject({

@@ -62,7 +62,7 @@ describe("native OAuth client policy", () => {
     );
   });
 
-  it("shows a code to copy on this instance's own page, for the CLI only", () => {
+  it("allows the instance code-copy page redirect only for the CLI", () => {
     const cli = client("streamist-cli");
     expect(validRedirectUri(cli, "https://streamist.example/oauth/code", origin)).toBe(true);
     expect(validRedirectUri(cli, "http://127.0.0.1:49152/oauth/callback", origin)).toBe(true);
@@ -83,16 +83,16 @@ describe("native OAuth client policy", () => {
     }
   });
 
-  it("adds what each client requires and refuses unknown scopes", () => {
+  it("adds each client's required scopes and rejects unknown scopes", () => {
     expect(requestedScope(windows, undefined)).toBe(
       "account:write history:read library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(client("streamist-cli"), undefined)).toBe(
       "library:read library:write playback uploads offline_access",
     );
-    // account:read is gone: every token reads who it signs in as.
+    // account:read was removed: every token can read its own signed-in identity.
     expect(requestedScope(client("streamist-cli"), "library:read account:read")).toBeNull();
-    // The apps require every scope, whatever a request names.
+    // Native apps require all scopes regardless of what the request specifies.
     expect(requestedScope(windows, "offline_access library:read")).toBe(
       "account:write history:read library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
@@ -103,7 +103,7 @@ describe("native OAuth client policy", () => {
   });
 });
 
-describe("refusing an authorization request", () => {
+describe("rejecting authorization requests", () => {
   const ask = (query: Record<string, string>, env: Partial<Env> = {}) =>
     oauth.request(
       `/authorize?${new URLSearchParams(query).toString()}`,
@@ -114,7 +114,7 @@ describe("refusing an authorization request", () => {
       },
     );
 
-  it("sends a browser to a page that says why", async () => {
+  it("redirects the browser to an error page explaining the problem", async () => {
     const unknown = await ask({
       client_id: "<b>who</b>",
       redirect_uri: "https://agent.example/cb",
@@ -132,7 +132,7 @@ describe("refusing an authorization request", () => {
     );
   });
 
-  it("does so when there were too many requests", async () => {
+  it("redirects to the error page when rate limited", async () => {
     const RATE_LIMIT_PUBLIC = { limit: async () => ({ success: false }) } as never;
     const limited = await ask({ client_id: "streamist-cli" }, { RATE_LIMIT_PUBLIC });
     expect(limited.headers.get("location")).toContain("/oauth/error?problem=rate_limited");
@@ -191,7 +191,7 @@ describe("MCP resource indicator", () => {
 describe("MCP permissions", () => {
   const mcp = client("streamist-mcp-http");
 
-  it("asks agents for read access and playback unless they request more", () => {
+  it("defaults MCP agents to read access and playback unless more scopes are requested", () => {
     expect(requestedScope(mcp, undefined)).toBe("library:read playback offline_access");
     expect(requestedScope(mcp, "library:read library:write uploads")).toBe(
       "library:read library:write uploads offline_access",
@@ -200,14 +200,14 @@ describe("MCP permissions", () => {
     expect(requestedScope(mcp, "signins:write")).toBe("library:read signins:write offline_access");
   });
 
-  it("adds the scopes a client cannot work without to every request", () => {
+  it("includes each client's required scopes in every request", () => {
     expect(requestedScope(mcp, "playback")).toBe("library:read playback offline_access");
     expect(requestedScope(client("streamist-cli"), "uploads")).toBe(
       "library:read uploads offline_access",
     );
   });
 
-  it("grants agents what the account holder chose, never more than requested", () => {
+  it("grants only user-selected scopes and never exceeds requested scopes", () => {
     const full = "library:read library:write playback uploads offline_access";
     expect(consentScope(mcp, full, undefined)).toBe("library:read playback offline_access");
     expect(consentScope(mcp, full, ["library:write", "uploads"])).toBe(
@@ -220,7 +220,7 @@ describe("MCP permissions", () => {
     expect(consentScope(mcp, "playback offline_access", [])).toBeNull();
   });
 
-  it("shows required scopes first and starts the rest from the default scopes", () => {
+  it("lists required scopes first and pre-selects default optional scopes", () => {
     const full =
       "account:write history:read library:read library:write members:read playback signins:read signins:write uploads offline_access";
     expect(consentChoices(mcp, full)).toEqual({
@@ -237,13 +237,13 @@ describe("MCP permissions", () => {
       ],
       suggested: ["playback"],
     });
-    // Managing sign-ins brings seeing them along; editing the account details reads nothing more.
+    // signins:write implies signins:read; account:write implies no additional scopes.
     expect(consentScope(mcp, full, ["signins:write", "account:write"])).toBe(
       "account:write library:read signins:read signins:write offline_access",
     );
   });
 
-  it("gives apps the whole request, which they all require", () => {
+  it("grants native apps all requested scopes since all are required", () => {
     const windows = client("streamist-windows");
     const full = requestedScope(windows, undefined)!;
     expect(consentChoices(windows, full)).toMatchObject({ optional: [], suggested: [] });
@@ -254,7 +254,7 @@ describe("MCP permissions", () => {
 describe("member scopes", () => {
   const mcp = client("streamist-mcp-http");
 
-  it("lets the owner grant them to agents and the CLI, unchecked at first", () => {
+  it("allows the owner to grant member scopes to agents and the CLI, unchecked by default", () => {
     for (const id of ["streamist-mcp-http", "streamist-cli"] as const) {
       const requested = requestedScope(client(id), "members:read members:write")!;
       expect(requested).toBe("library:read members:read members:write offline_access");
@@ -267,12 +267,12 @@ describe("member scopes", () => {
     expect(requestedScope(mcp, "members:admin")).toBeNull();
   });
 
-  it("never puts passkeys in a token", () => {
+  it("excludes passkeys scopes from OAuth tokens", () => {
     expect(requestedScope(mcp, "library:read passkeys:write")).toBe("library:read offline_access");
     expect(requestedScope(client("streamist-windows"), undefined)).not.toContain("passkeys");
   });
 
-  it("shows the members scopes to the instance owner only", () => {
+  it("exposes member scopes to the instance owner only", () => {
     const scope = "library:read members:read members:write offline_access";
     expect(scopeForAccount(scope, true)).toBe(scope);
     expect(scopeForAccount(scope, false)).toBe("library:read offline_access");

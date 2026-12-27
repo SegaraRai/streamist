@@ -3,7 +3,7 @@ export const LOCALES = ["en", "ja"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
-/** The language of a device whose preferences Streamist does not speak. */
+/** Fallback locale when no preferred device language is supported. */
 export const DEFAULT_LOCALE = "en" satisfies Locale;
 
 /** The account setting that follows each device's language. */
@@ -14,21 +14,21 @@ export const LOCALE_NAME_MAP = {
   ja: "日本語",
 } as const satisfies Readonly<Record<Locale, string>>;
 
-/** What an account stores: a language, or to follow each device's. */
+/** Persisted account locale setting: an explicit locale or `"auto"`. */
 type LocaleSetting = Locale | typeof AUTO_LOCALE;
 
-/** The supported language a language tag such as `ja-JP` or `en_US` names, if any. */
+/** Extracts a supported `Locale` from a language tag such as `ja-JP` or `en_US`, or returns null. */
 export function supportedLocale(tag: string | null | undefined): Locale | null {
   const language = tag?.trim().toLowerCase().split(/[-_]/u)[0];
   return LOCALES.find((locale) => locale === language) ?? null;
 }
 
-/** The setting a value names: `auto`, or a supported language in any form; null otherwise. */
+/** Parses `"auto"` or a supported locale tag; returns null if unrecognized. */
 export function localeSetting(value: string | null | undefined): LocaleSetting | null {
   return value?.trim().toLowerCase() === AUTO_LOCALE ? AUTO_LOCALE : supportedLocale(value);
 }
 
-/** The languages of an `Accept-Language` header, the most preferred first. */
+/** Parses an `Accept-Language` header into language tags ordered by descending q-weight. */
 export function acceptedLanguages(header: string | null | undefined): string[] {
   return (header ?? "")
     .split(",")
@@ -44,8 +44,8 @@ export function acceptedLanguages(header: string | null | undefined): string[] {
 }
 
 /**
- * The language to show: the account's, unless it follows the device, and then the first
- * supported one of the device's languages, most preferred first.
+ * Resolves the UI locale from the account setting and device language preferences,
+ * falling back to `DEFAULT_LOCALE`.
  */
 export function resolveLocale(
   setting: string | null | undefined,

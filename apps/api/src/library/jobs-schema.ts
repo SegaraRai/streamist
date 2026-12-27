@@ -1,7 +1,7 @@
-/** Milliseconds of a time that a JSON value holds as text. */
+/** SQL expression converting an ISO-8601 timestamp string to epoch milliseconds. */
 const millis = (value: string) => `CAST(ROUND(unixepoch(${value}, 'subsec') * 1000) AS INTEGER)`;
 
-/** The tables rebuilt, each before those it refers to, as dropping one deletes what refers to it. */
+/** Tables rebuilt in child-before-parent order so foreign-key drops do not cascade unexpectedly. */
 const REBUILT = [
   "cloud_dispatch",
   "ingest_expectations",
@@ -18,9 +18,9 @@ const REBUILT = [
 ];
 
 /**
- * Keeps each value of a job once, in a column, where a copy of most was in JSON beside it. A stored
- * command leaves out who runs it, which is one choice for the whole job. The other tables are
- * rebuilt for their keys, as SQLite lets a text key be NULL unless told otherwise.
+ * Normalizes job fields into typed columns (removing duplicate JSON payload fields and moving
+ * `executor` to the parent `jobs` row), and rebuilds related tables to enforce `NOT NULL` primary
+ * keys (SQLite otherwise allows NULL in non-INTEGER primary keys).
  */
 export const JOBS_SCHEMA_MIGRATION = `
   ${REBUILT.map((table) => `ALTER TABLE ${table} RENAME TO old_${table};`).join("\n  ")}

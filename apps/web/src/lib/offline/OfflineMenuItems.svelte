@@ -11,7 +11,7 @@
   let {
     tracks,
   }: {
-    /** One track, or those of a collection. */
+    /** Single track or all tracks in a collection. */
     tracks: Track[];
   } = $props();
 

@@ -180,7 +180,7 @@ it("matches ingest artists by name when each result is imported", async () => {
   }
 });
 
-it("commits a source once, and refuses another destination or transcoder", async () => {
+it("commits a source idempotently and rejects mismatched destination or executor", async () => {
   const { library } = await openLibrary();
   const userId = randomUUIDv7();
   const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
@@ -232,7 +232,7 @@ it("commits a source once, and refuses another destination or transcoder", async
   ).toMatchObject({ ok: false, status: 404 });
 });
 
-it("binds audio uploaded without a CUE binding to the FILE line that names it", async () => {
+it("binds unbound audio files to matching CUE FILE directives regardless of upload order", async () => {
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();
@@ -310,7 +310,7 @@ it("binds audio uploaded without a CUE binding to the FILE line that names it", 
   }
 });
 
-it("commits a source whose file name and CUE sheet have longer names than a library keeps", async () => {
+it("truncates oversized filenames and CUE sheet names to library field limits on commit", async () => {
   const { library } = await openLibrary();
   const userId = randomUUIDv7();
   const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };

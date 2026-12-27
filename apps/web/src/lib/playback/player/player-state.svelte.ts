@@ -16,7 +16,7 @@ import { pageEnvironment, type PageEnvironmentHost } from "./page-environment.ts
 import { PlayerPresentation } from "./presentation.svelte.ts";
 import { QueueList } from "./queue-list.svelte.ts";
 
-/** What the player needs from the app it belongs to. */
+/** Host interface required by `PlayerState` from `AppState`. */
 export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
   readonly user: User | null;
   readonly library: PageEnvironmentHost["library"];
@@ -25,18 +25,18 @@ export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
 }
 
 /**
- * The account's playback as this page plays, shows and controls it. In the native apps the app's
- * host plays, and this page is what shows and controls it.
+ * Reactive playback controller for the active account/profile. On web it runs audio locally; in
+ * native apps it mirrors and controls playback hosted in the native backend.
  */
 export class PlayerState extends PlayerCore {
-  /** Whether the page came with the news that nothing plays. */
+  /** True when SSR explicitly reported an idle playback state (nothing playing). */
   #seededIdle = $state(false);
 
   readonly ui: PlayerPresentation;
 
   readonly #list: QueueList;
   readonly #metadata: PlayerMetadata;
-  /** The player of the app's host, if this page does not play by itself. */
+  /** Bridge to the native host player when audio runs outside the webview. */
   readonly #hosted: HostedPlayer | null;
   #stopFollowing: (() => void) | null = null;
 
@@ -97,8 +97,8 @@ export class PlayerState extends PlayerCore {
   }
 
   /**
-   * Shows what the page came with, on the server and in the browser alike, until this page has
-   * joined the hub or, without one, restored its own queue. `undefined` is not known.
+   * Seeds initial player state from SSR route data so server and client match until the client
+   * connects to the playback hub or restores its local queue. `undefined` means unknown.
    */
   seed(player: PlayerView | null | undefined, ownDeviceId: string | null): void {
     if (this.restoreStatus !== "idle") {
@@ -125,7 +125,7 @@ export class PlayerState extends PlayerCore {
     }
   }
 
-  /** The entries of the queue that the page can show, those that played included. */
+  /** Resolved queue items available to the UI, including already-played entries. */
   get queue(): readonly PlaybackQueueItem<Track>[] {
     return this.#list.items;
   }
@@ -135,7 +135,7 @@ export class PlayerState extends PlayerCore {
     return this.#list.currentIndex;
   }
 
-  /** The entries that follow the current one, including the next pass while repeating. */
+  /** Upcoming queue entries after the current track, including the wrapped pass when repeating. */
   get upcoming(): readonly PlaybackQueueItem<Track>[] {
     return this.#list.upcoming;
   }
@@ -144,7 +144,7 @@ export class PlayerState extends PlayerCore {
     return this.#list.upcomingCount;
   }
 
-  /** Whether nothing plays, as opposed to that not being known yet. */
+  /** True when playback is confirmed idle (no current track), as opposed to still loading. */
   get idle(): boolean {
     return !this.current && (this.#seededIdle || this.restoreStatus === "ready");
   }
@@ -153,7 +153,7 @@ export class PlayerState extends PlayerCore {
     return this.ui.model;
   }
 
-  /** Sets up this page's audio backend. Playback starts paused, with nothing loaded. */
+  /** Initializes the audio backend and reactive effects. Playback starts paused with an empty queue. */
   override async start(): Promise<void> {
     await super.start();
     this.#metadata.watch({
@@ -181,7 +181,7 @@ export class PlayerState extends PlayerCore {
     });
   }
 
-  /** Stops playing and forgets the queue when the user signs out. */
+  /** Stops playback and resets queue state on sign-out. */
   override clear(): void {
     this.#metadata.stop();
     this.#stopFollowing?.();

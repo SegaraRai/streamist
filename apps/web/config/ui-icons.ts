@@ -9,9 +9,9 @@ type IconifyJSON = Exclude<
 >;
 
 /**
- * The interface's own icon set, `ui`: each icon is named for what it does, as in
- * `icon-ui--repeat-one`, and points at an icon of an installed Iconify set. Changing an icon
- * means changing its line here; the components keep the name.
+ * Semantic UI icon set (`ui`): each icon is named by role (e.g. `icon-ui--repeat-one`) and
+ * maps to an icon from an installed Iconify collection. Swapping an icon requires only updating
+ * its mapping here while components keep the semantic name.
  */
 const UI_ICONS = {
   // Playback controls.
@@ -31,7 +31,7 @@ export type UiIcon = keyof typeof UI_ICONS;
 
 const require = createRequire(import.meta.url);
 
-/** Builds the `ui` set from the sets its icons come from; the plugin watches those files. */
+/** Builds the `ui` icon set from its source Iconify collections and watches those JSON files. */
 export function uiIcons(context: CollectionLoadContext): IconifyJSON {
   const sets = new Map<string, IconifyJSON>();
   const icons: IconifyJSON["icons"] = {};
@@ -56,7 +56,7 @@ export function uiIcons(context: CollectionLoadContext): IconifyJSON {
       ...(height !== undefined && { height }),
     };
   }
-  // The CSS credits each set the icons come from, by name and license.
+  // Emit CSS attribution metadata (name, author, license) for each source icon collection.
   const infos = [...sets.values()].flatMap(({ info }) => (info ? [info] : []));
   const [first] = infos;
   const info = first && {

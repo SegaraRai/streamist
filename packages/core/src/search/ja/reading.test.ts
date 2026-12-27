@@ -8,7 +8,7 @@ const rank = (query: string, ...texts: string[]) =>
   textMatcher(query, [japaneseReading])(textPreparer()(texts));
 
 describe("searching Japanese", () => {
-  it("takes hiragana and katakana for the same", () => {
+  it("treats hiragana and katakana as equivalent", () => {
     expect(rank("めろでぃー", "メロディーのうた")).toBe(1);
     expect(rank("ウサギ", "うさぎのダンス")).toBe(1);
     expect(rank("ヴェール", "夜の＊ゔぇーる")).toBe(1);
@@ -28,14 +28,14 @@ describe("searching Japanese", () => {
     ["がっこう", "学校"],
     ["はなび", "花火"],
     ["あしたのてんき", "明日の天気"],
-    // While it is typed, a query ends within a reading.
+    // Partial prefix at the end of a reading (while typing).
     ["たかはしよ", "高橋陽菜"],
     ["𠮷のや", "𠮷野家"],
   ])("finds %s in %s by its reading", (query, text) => {
     expect(rank(query, text)).toBe(4);
   });
 
-  it("takes the forms of a kanji for the same", () => {
+  it("treats kanji variants as equivalent", () => {
     expect(rank("高橋", "髙橋")).toBe(1);
     expect(rank("髙橋", "高橋")).toBe(1);
     expect(rank("吉野家", "𠮷野家")).toBe(1);
@@ -43,12 +43,12 @@ describe("searching Japanese", () => {
     expect(rank("山崎", "山﨑")).toBe(1);
     expect(rank("たかはし", "髙橋")).toBe(4);
     expect(rank("よしのや", "𠮷野家")).toBe(4);
-    // Other words, though both have a form in common with a third kanji.
+    // Distinct kanji that happen to share a variant with a third kanji do not match.
     expect(rank("堺", "世界")).toBe(0);
     expect(rank("財", "海賊")).toBe(0);
   });
 
-  it("looks for readings only where they can tell something", () => {
+  it("ignores reading lookup for single-kana, non-kana, or non-matching queries", () => {
     expect(rank("ゆ", "雪")).toBe(0);
     expect(rank("雪", "幸")).toBe(0);
     expect(rank("yuki", "雪")).toBe(0);
@@ -56,7 +56,7 @@ describe("searching Japanese", () => {
   });
 });
 
-it("lists only words that the readings of their kanji do not find", () => {
+it("ensures WORD_READINGS contains no entries already matched by single-kanji readings", () => {
   const kanjiOnly = { kanji: kanjiReadings().kanji, words: new Map() };
   const found = WORD_READINGS.trim()
     .split("\n")
@@ -65,7 +65,7 @@ it("lists only words that the readings of their kanji do not find", () => {
       const [word, ...readings] = line.split(" ");
       return (
         readings
-          // What follows shows that the word was read to its end.
+          // Trailing character ensures the full reading matches, not just a prefix.
           .filter((reading) => readingMatcher(`${reading}ん`, kanjiOnly)(`${word!}ん`))
           .map((reading) => `${word!} ${reading}`)
       );

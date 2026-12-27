@@ -68,7 +68,7 @@ export class PlayerDevice {
     return this.#localVolume;
   }
 
-  /** Takes the volume the device last played at, and shows it unless another device's shows. */
+  /** Restores the stored local volume and applies it to the slider if `show` is true. */
   useStoredVolume(show: boolean) {
     this.#localVolume = this.#settings().values.volume ?? this.#localVolume;
     if (show) {
@@ -76,7 +76,7 @@ export class PlayerDevice {
     }
   }
 
-  /** Calls `changed` when another tab of this browser, which is the same device, chose a quality. */
+  /** Invokes `changed` when another tab on the same browser updates `playbackQuality`. */
   watchQuality(changed: () => void): () => void {
     return this.#settings().watch((previous) => {
       if (previous.playbackQuality !== this.quality) {
@@ -85,7 +85,7 @@ export class PlayerDevice {
     });
   }
 
-  /** Takes a volume kept with the saved queue, from before the device settings had it. */
+  /** Migrates a legacy volume saved alongside the queue when device settings have no volume yet. */
   adoptSavedVolume(volume: number, show: boolean) {
     if (this.#settings().values.volume === null) {
       this.#settings().set("volume", volume);

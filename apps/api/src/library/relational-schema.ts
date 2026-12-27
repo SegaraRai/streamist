@@ -281,21 +281,21 @@ const TRIGGERS = `
   END;
 `;
 
-/** That an image breaks the rules of its owner; `image` names its row. */
+/** SQL predicate matching an image row that violates single-owner or heroBackground rules. */
 const misownedImage = (image: string) =>
   `(${image}.album_id IS NOT NULL) + (${image}.artist_id IS NOT NULL) + (${image}.playlist_id IS NOT NULL) <> 1
       OR (${image}.role = 'heroBackground' AND ${image}.artist_id IS NULL)`;
 
-/** That a row has no live record of its type; `row` names it. */
+/** SQL predicate matching a type-table row that has no corresponding live entry in `records`. */
 const unrecorded = (type: string, row: string) =>
   `NOT EXISTS (
       SELECT 1 FROM records WHERE id = ${row}.id AND type = '${type}' AND deleted = 0
     )`;
 
 /**
- * Whatever reads entities needs a row for each live record and a schema that accepts it, so one bad
- * row would keep the whole library from being read. These refuse it when it is written. They are not
- * CHECKs, which could not be changed when an image gets another kind of owner.
+ * Integrity guard triggers enforcing that every live record has a valid type-table row and valid
+ * image ownership. Implemented as triggers rather than CHECK constraints so future migrations can
+ * update ownership rules without rebuilding tables.
  */
 const GUARDS = `
   CREATE TRIGGER images_owner_inserted BEFORE INSERT ON images WHEN ${misownedImage("NEW")}
@@ -315,8 +315,8 @@ ${tables
 `;
 
 /**
- * Queries of the IDs that break what the triggers keep, for rows that were there before them. Each
- * is its own query, as a Durable Object joins only a few into one.
+ * Validation queries detecting rows that violate trigger invariants (e.g., after restoring a
+ * backup). Kept as separate queries to stay within Durable Object SQL join limits.
  */
 export const INCONSISTENCIES: readonly string[] = [
   `SELECT id FROM images WHERE ${misownedImage("images")}`,
@@ -328,7 +328,7 @@ export const INCONSISTENCIES: readonly string[] = [
   ]),
 ];
 
-/** The tables that move, children before the parents that dropping them would empty. */
+/** Legacy tables migrated to the relational schema, ordered children-before-parents. */
 const OLD_TABLES = [
   "audio_variants",
   "image_variants",
@@ -345,22 +345,22 @@ const OLD_TABLES = [
 const field = (name: string) => `json_extract(e.payload, '$.${name}')`;
 const fields = (...names: string[]) => names.map(field).join(", ");
 
-/** The entities of a type that move. */
+/** FROM/JOIN clause selecting live legacy JSON entities of `type`. */
 const moved = (type: string) =>
   `FROM old_entities AS e JOIN records AS r ON r.id = e.entity_id AND r.deleted = 0
     WHERE e.entity_type = '${type}'`;
 
-/** The items of a list in the payload of an entity that moves. */
+/** FROM/JOIN clause expanding a JSON array field `list` on live legacy entities of `type`. */
 const items = (type: string, list: string) =>
   `FROM old_entities AS e JOIN records AS r ON r.id = e.entity_id AND r.deleted = 0,
       json_each(e.payload, '$.${list}') AS item
     WHERE e.entity_type = '${type}'`;
 
-/** Brings back a deleted entity that a live one cannot do without. */
+/** Restores a deleted entity record that is still required by a live dependent entity. */
 const keep = (ids: string) => `
   UPDATE records SET deleted = 0 WHERE deleted = 1 AND id IN (${ids});`;
 
-/** Leaves out what names something that is gone, as a repair does. */
+/** Marks dangling entities referencing deleted parents as deleted, matching repair behavior. */
 const leaveOut = (type: string, ids: string) => `
   UPDATE records SET deleted = 1 WHERE type = '${type}' AND deleted = 0 AND id IN (${ids});`;
 
@@ -374,8 +374,8 @@ const moveLists = (owner: "album" | "track") => `
     ${items(owner, "tagIds")} AND item.value IN (SELECT id FROM tags);`;
 
 /**
- * Moves a library from entities kept as JSON to a table for each type. A library that does not fit,
- * such as one that names a file it never had, fails a key and stays as it was.
+ * Migrates a library from JSON entity blobs (`entities`) to normalized per-type tables.
+ * Fails atomically on foreign-key violations (e.g., dangling source file references).
  */
 export const RELATIONAL_SCHEMA_MIGRATION = `
   ALTER TABLE library_state ADD COLUMN owner_id TEXT;

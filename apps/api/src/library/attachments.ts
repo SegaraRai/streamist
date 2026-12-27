@@ -9,7 +9,7 @@ import countByAlbum from "./queries/attachments/count-by-album.sql";
 import listUnattachedBySource from "./queries/attachments/list-unattached-by-source.sql";
 import { entityExists } from "./snapshot.ts";
 
-/** An attachment as it is before the library has parsed and stored it. */
+/** Builds an unvalidated attachment entity payload before schema parsing and persistence. */
 export function newAttachment(attachment: {
   id?: string;
   albumId: string;
@@ -29,7 +29,7 @@ export function newAttachment(attachment: {
   };
 }
 
-/** How many more attachments an album takes, or null when there is no such album. */
+/** Returns the remaining attachment capacity for an album, or null if the album does not exist. */
 export function attachmentRoom(lib: LibraryDurableObject, albumId: string): number | null {
   if (!entityExists(lib, "album", albumId)) {
     return null;
@@ -39,10 +39,9 @@ export function attachmentRoom(lib: LibraryDurableObject, albumId: string): numb
 }
 
 /**
- * The logs, notes, lyrics and booklets that came with an import and that nothing holds yet, as
- * attachments of the album it makes, however many it has: a file without an owner could be neither
- * seen nor deleted. Deleting an attachment deletes its file, so none comes back with a file of the
- * import that finishes later.
+ * Creates attachment payloads for all unattached supplemental files (logs, notes, lyrics, booklets)
+ * in `sourceId`, ignoring the manual attachment cap so imported files are never left orphaned.
+ * Deleting an attachment deletes its source file, preventing later-finishing files from recreating it.
  */
 export function importedAttachments(
   lib: LibraryDurableObject,
@@ -58,9 +57,9 @@ export function importedAttachments(
 }
 
 /**
- * Attachments for the files that imports brought before albums kept them: each goes to the album
- * that holds most of the tracks its import made, or most of its pictures once no track is left.
- * Files of an import that has made neither are left out.
+ * Backfills attachments for supplemental files imported before album attachments existed: assigns
+ * each file to the album containing the most tracks (or, if none, images) from its import source,
+ * skipping sources that produced neither.
  */
 export function missingAttachments(entities: readonly Entity[], now: string): object[] {
   const sourceOf = new Map<string, string>();
@@ -78,7 +77,7 @@ export function missingAttachments(entities: readonly Entity[], now: string): ob
   if (!files.length) {
     return [];
   }
-  /** The album that holds most of what each import made of a kind. */
+  /** Maps each source ID to the album holding the majority of entities produced by that source. */
   const albumsBySource = (made: readonly { sourceFileId: string; albumId: string }[]) => {
     const counts = new Map<string, Map<string, number>>();
     for (const { sourceFileId, albumId } of made) {

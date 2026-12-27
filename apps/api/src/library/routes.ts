@@ -61,7 +61,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
   };
 }
 
-/** The signed-in account, alone or together with the first library snapshot. */
+/** Session and bootstrap routes returning account identity and initial library snapshots. */
 export const session = new Hono<AppEnv>();
 
 session.get("/session", authenticate, requireIdentity, async (context) => {
@@ -76,13 +76,13 @@ export type BootstrapSession = ReturnType<typeof sessionData>;
 
 export type BootstrapMetadata = {
   session: BootstrapSession;
-  /** What the playback hub of the profile says, or null when it was not asked or did not answer. */
+  /** Playback hub state for the profile, or null when not requested or unreachable. */
   overview: PlaybackOverview | null;
 };
 
 const BootstrapQuerySchema = z.object({
   view: LibraryViewSchema.optional(),
-  /** What the `search` view looks for. */
+  /** Search query string used when `view` is `"search"`. */
   q: z.string().max(SEARCH_QUERY_MAX_LENGTH).optional(),
 });
 
@@ -93,7 +93,7 @@ session.get(
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
     const caller = libraryCaller(context);
-    // Only a page that renders shows the player; the library asks the hub of the profile it serves.
+    // Include playback hub state only for SSR view renders when the caller holds `playback` scope.
     const snapshotResponse = await callerLibrary(context).bootstrap(
       caller,
       query.view,
@@ -136,7 +136,7 @@ library.get(
   ),
 );
 
-// What an edit is checked against, without reading the library itself.
+// Lightweight revision check for optimistic concurrency without fetching the library snapshot.
 library.get("/revision", requireScope("library:read"), async (context) =>
   context.json({
     ok: true,
@@ -147,8 +147,7 @@ library.get("/revision", requireScope("library:read"), async (context) =>
 );
 
 /**
- * Runs one read-only SQL query over the caller's view of the library, in a copy kept for that
- * profile apart from the library itself.
+ * Executes a read-only SQL query against the caller's profile view in an isolated query sandbox DO.
  */
 library.post(
   "/query",
@@ -196,8 +195,8 @@ library.post(
         }),
       );
     } catch (error) {
-      // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
-      // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
+      // Query syntax/runtime errors are returned as values; thrown errors indicate platform
+      // termination (typically CPU/memory limit reset), whose messages vary.
       logFailure("library.query_failed", error);
       return jsonError(
         "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
@@ -298,7 +297,7 @@ library.post(
   }),
 );
 
-// Lets the server transcode what a computer was to, for example one that is no longer used.
+// Reassigns remaining items of a local-transcode job to cloud Containers.
 library.post(
   "/jobs/:jobId/cloud",
   requireScope("library:write"),
@@ -335,8 +334,8 @@ async function queueCommands(
   });
 }
 
-// Removes a job from the import history that is finished or waits for a computer, deleting the
-// files it did not import and keeping what it imported.
+// Removes a finished or local-transcode job from import history, discarding unfinished files
+// while preserving already-imported entities.
 library.delete(
   "/jobs/:jobId",
   requireScope("library:write"),
@@ -347,8 +346,7 @@ library.delete(
       return failureResponse(result);
     }
     const { deletedSourceFileIds, removed } = result.data;
-    // The files are gone, so the uploads can no longer be committed again. D1 refuses an empty
-    // batch, which a job that imported everything leaves.
+    // Remove discarded upload records from D1 so they cannot be re-committed (skip empty batch).
     if (deletedSourceFileIds.length > 0) {
       await batch(
         context.env.ACCOUNTS,

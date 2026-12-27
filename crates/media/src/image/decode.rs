@@ -410,9 +410,9 @@ fn decode_jxl<R: BufRead + Seek>(
     ))
 }
 
-/// Convert to 8-bit sRGB through the color the decoder found, as libvips' thumbnail did with a
-/// relative colorimetric intent. Profiles that do not describe the decoded pixels (CMYK
-/// profiles after the decoder already converted to RGB, broken profiles) are ignored.
+/// Converts to 8-bit sRGB using the decoder's color metadata with relative colorimetric intent
+/// (matching libvips' thumbnail behavior). Profiles that do not match the decoded pixel layout
+/// (e.g., CMYK profiles after RGB conversion, or invalid profiles) are ignored.
 fn to_srgb(image: DynamicImage, color: &Color) -> Raster {
     let alpha = image.color().has_alpha();
     let (width, height) = (image.width(), image.height());
@@ -671,7 +671,7 @@ mod tests {
         .unwrap()
     }
 
-    /// What Little CMS makes of a Display P3 color in sRGB.
+    /// Converts a Display P3 color to sRGB using Little CMS.
     fn p3_in_srgb(color: [u8; 3]) -> [u8; 3] {
         let transform = Transform::<[u8; 3], [u8; 3]>::new(
             &display_p3(),
@@ -965,7 +965,7 @@ mod tests {
                 &format!("{color:?} black"),
             );
         }
-        // Without a profile, the arithmetic is all there is.
+        // Without an ICC profile, fall back to arithmetic CMYK-to-RGB conversion.
         let mut bytes = Vec::new();
         jpeg_encoder::Encoder::new(&mut bytes, 100)
             .encode(&inks, 16, 16, jpeg_encoder::ColorType::Cmyk)

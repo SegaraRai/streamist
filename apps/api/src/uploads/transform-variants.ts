@@ -70,7 +70,7 @@ export function planImageVariants(
   imageId: string,
   source: "input" | "embedded_artwork",
   options: {
-    /** A refresh names each object after its variant, apart from the ones it replaces. */
+    /** When true, suffix each object key with its variant ID to avoid overwriting active variants during refresh. */
     refresh?: boolean;
   } = {},
 ) {

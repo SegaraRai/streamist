@@ -45,7 +45,7 @@ const library: LibraryIndex = {
   artists: artists.map((id) => ({ id, name: id })),
   playlists: [],
   tracks: [
-    // Credited twice on the track and once more through the album, yet one track.
+    // Credited twice on the track and once on the album, but counted once.
     track("t1", "produced", [
       credit("singer", "primary"),
       credit("producer", "composer"),
@@ -57,14 +57,14 @@ const library: LibraryIndex = {
   tags: [],
 };
 
-it("counts the tracks that credit an artist in any role, on themselves or their album, once", () => {
+it("counts each track crediting an artist in any role (directly or via album) once", () => {
   const { part } = selectLibraryPart(library, "artists");
   expect(part.creditedTrackCounts).toEqual({ singer: 3, composer: 2, producer: 2, nobody: 0 });
-  // Playing an artist still leaves out what they are only credited on.
+  // Playable track counts exclude non-performing credits.
   expect(part.trackCounts).toEqual({ singer: 3, composer: 0, producer: 0, nobody: 0 });
 });
 
-it("gives an artist's page the albums that credit them in any role, with the same count", () => {
+it("includes all albums crediting an artist in any role on the artist view with matching counts", () => {
   for (const id of artists) {
     const { part } = selectLibraryPart(library, `collection:${id}`);
     const listed = selectLibraryPart(library, "artists").part;

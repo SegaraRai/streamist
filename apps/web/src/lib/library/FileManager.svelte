@@ -45,7 +45,7 @@
     backHref: string;
   } = $props();
 
-  // Only an album keeps other files than images.
+  // Only albums support non-image attachments.
   const hasAttachments = $derived(owner.type === "album");
   const manages = $derived(app.canManageLibrary);
 
@@ -71,8 +71,8 @@
     role: StringRole;
   }[];
 
-  // A managed profile only views the library. The page of an album still shows it the attachments;
-  // that of another item, opened by hand, leads back to the item.
+  // Managed profiles have read-only access: allow viewing album attachments, but redirect away from
+  // image-management pages for other collection types.
   $effect(() => {
     if (!manages && !hasAttachments) {
       void goto(backHref, {
@@ -81,8 +81,8 @@
     }
   });
 
-  // The name each image had when this page first showed it: renaming one does not move it until
-  // the page is opened again, so that it does not jump away while someone edits it.
+  // Snapshot each image's initial name on page load so renaming an image does not reorder it in place
+  // while the user is editing.
   const sortNames = new Map<string, string>();
 
   const sorted = $derived.by(() => {
@@ -97,7 +97,7 @@
   const items = $derived(
     withUploads(sorted, app.files.of(owner, "image"), (upload) => app.files.result(upload)),
   );
-  /** The images as they are listed, which is how the viewer goes through them. */
+  /** Ordered list of stored images matching the display order used by ImageViewer. */
   const images = $derived(items.flatMap(({ item }) => item ?? []));
 
   onMount(() => {
@@ -106,7 +106,7 @@
     });
   });
 
-  // What was added stays in front until the page is left.
+  // Keep newly added uploads pinned at the top until navigating away from this page.
   $effect(() => {
     const current = owner;
     untrack(() => {
@@ -144,7 +144,7 @@
         : null;
   }
 
-  /** Whether there is nothing on the page, which then has no sections either. */
+  /** True when the collection has no images, attachments, or active uploads, hiding section headers. */
   const empty = $derived(
     !items.length &&
       !(
@@ -164,11 +164,11 @@
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDeleteId = $state<string | null>(null);
   let status = $state<UiMessage | null>(null);
-  // Attachments need neither the transcoder nor room for images.
+  // Album attachments do not require media transcoding or count against the image limit.
   const canAdd = $derived(hasAttachments || (app.mediaTransformAvailable && !full));
   let viewerIndex = $state(-1);
 
-  /** Adds images to the images, and what else an album keeps to its attachments. */
+  /** Enqueues image files for the image gallery and non-image files as album attachments. */
   function addFiles(files: readonly File[]) {
     const { added, leftOut } = app.files.add(owner, files);
     status = leftOut
@@ -466,7 +466,7 @@
       aria-hidden="true"
       onchange={(event) => {
         const files = [...(event.currentTarget.files ?? [])];
-        // The same file can be chosen again, such as after an error.
+        // Clear input value so the user can re-select the same file (e.g. after a failure).
         event.currentTarget.value = "";
         if (files.length > 0) {
           addFiles(files);
@@ -494,8 +494,7 @@
       <ul
         {...style(
           "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-split:grid-cols-2 max-split:gap-3",
-          // Below a heading, pictures start at their edge, while the rows of a list have space above
-          // their text: this makes both look equally far away.
+          // Add extra top margin in grid view so image edges align visually with list-view row padding.
           hasAttachments && "mt-8",
         )}
       >
@@ -633,7 +632,7 @@
             {emptyLabel}
           </strong>
           <small>
-            <!-- Nothing can be dropped on a touch screen. -->
+            <!-- Hide drag-and-drop instructions on touch devices. -->
             <span {...style("touch:hidden")}>
               {$t`Drop files here, or choose them`}
             </span>

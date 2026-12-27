@@ -292,7 +292,7 @@ function refreshEnv() {
 
 const OLD_WIDTHS = [80, 160, 480, 1_280, 4_200];
 
-it("renders an image of the old sizes again and replaces its variants", async () => {
+it("re-renders an image with legacy variant widths and replaces its variants", async () => {
   const { env, queued } = refreshEnv();
   const { db, library, artifacts, userId } = await ingestArtistImage(5_000, 2_500, {
     widths: OLD_WIDTHS,
@@ -338,7 +338,7 @@ it("renders an image of the old sizes again and replaces its variants", async ()
   }
 });
 
-it("lists only the images a refresh renders, not the other files of their imports", async () => {
+it("lists only refreshed images in the repair job, excluding other files from their imports", async () => {
   const { env } = refreshEnv();
   const { db, library, userId } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
   try {
@@ -364,7 +364,7 @@ it("lists only the images a refresh renders, not the other files of their import
   }
 });
 
-it("sends a refresh again that never reached the queue", async () => {
+it("re-dispatches an image refresh job whose initial queue send failed", async () => {
   const { env, queued } = refreshEnv();
   const { db, library, userId } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
   try {
@@ -380,7 +380,7 @@ it("sends a refresh again that never reached the queue", async () => {
   }
 });
 
-it("lists a repair of more files than a query takes parameters", async () => {
+it("lists a repair job with more files than the SQLite parameter limit", async () => {
   const { env, queued } = refreshEnv();
   const { db, library, caller, userId } = await ingestArtistImage(600, 300, {
     widths: OLD_WIDTHS,
@@ -416,7 +416,7 @@ it("lists a repair of more files than a query takes parameters", async () => {
   }
 });
 
-it("leaves an image that already has the current sizes alone", async () => {
+it("skips images that already match the current variant width preset", async () => {
   const { env, queued } = refreshEnv();
   const { db, library, userId } = await ingestArtistImage(600, 300, { env });
   try {
@@ -430,7 +430,7 @@ it("leaves an image that already has the current sizes alone", async () => {
   }
 });
 
-it("deletes what was rendered for an image deleted before its refresh ended", async () => {
+it("queues rendered objects for deletion when an image is deleted before refresh completes", async () => {
   const { env, queued } = refreshEnv();
   const { db, library, caller, userId } = await ingestArtistImage(600, 300, {
     widths: OLD_WIDTHS,

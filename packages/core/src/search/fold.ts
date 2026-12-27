@@ -2,9 +2,9 @@ import { foldKana } from "./ja/kana.ts";
 import { foldKanji } from "./ja/variants.ts";
 
 /**
- * Letters with the accents after them, once decomposed. Only in these scripts
- * is a letter without its marks still the same letter to someone searching: elsewhere, such as in
- * Japanese "が" or Hindi vowels, the marks make another one.
+ * NFD-decomposed Latin and Greek letters with trailing combining marks.
+ * Accent stripping is limited to these scripts because marks in other scripts (e.g., Japanese
+ * dakuten in "が" or Devanagari vowel signs) change the character itself.
  */
 const ACCENTED = /[\p{Script=Latin}\p{Script=Greek}]\p{M}+/gu;
 
@@ -17,15 +17,12 @@ function foldAccents(text: string): string {
     : text;
 }
 
-/**
- * Text without the differences that search ignores: width, case, accents, and what a language
- * writes in more than one way.
- */
+/** Normalizes text for search by folding width, case, Latin/Greek accents, kana, and kanji variants. */
 export function foldText(text: string): string {
   return foldKanji(foldKana(foldAccents(text.normalize("NFKC").toLowerCase())));
 }
 
-/** Folded text without its spaces, punctuation and symbols. */
+/** Strips whitespace, punctuation, and symbols from folded text, leaving letters, marks, and numbers. */
 export function lettersOf(folded: string): string {
   return folded.replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "");
 }

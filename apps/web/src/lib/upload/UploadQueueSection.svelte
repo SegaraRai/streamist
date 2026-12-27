@@ -75,8 +75,8 @@
               </small>
             {/if}
           </div>
-          <!-- Each button keeps its place whatever the upload does, so a double click on
-               Pause lands on Resume and never on Remove. -->
+          <!-- Keep fixed button slots across state changes so double-clicking Pause lands on Resume
+               rather than shifting Remove under the cursor. -->
           {#if intent.status === "completed"}
             <span {...style("size-9 flex-none")}></span>
             <span {...style("size-9 flex-none")}></span>

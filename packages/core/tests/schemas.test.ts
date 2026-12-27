@@ -37,7 +37,7 @@ describe("wire schemas", () => {
     ).toBe(true);
   });
 
-  it("takes the kind from the filename, or else the media type, when it is not given", () => {
+  it("infers upload kind from filename extension or mediaType when omitted", () => {
     const { kind: _, mediaType: __, ...bare } = audioUpload;
     expect(CreateUploadRequestSchema.parse(bare).kind).toBe("audio");
     expect(CreateUploadRequestSchema.parse({ ...bare, filename: "rip.log" }).kind).toBe(
@@ -64,7 +64,7 @@ describe("wire schemas", () => {
     ).toBe(false);
   });
 
-  it("limits files kept as they are to 200 MiB, and text it reads to one", () => {
+  it("enforces the 200 MiB attachment limit and 1 MiB text file limit", () => {
     const accepts = (filename: string, byteSize: number) =>
       CreateUploadRequestSchema.safeParse({ filename, byteSize }).success;
     for (const [filename, limit] of [
@@ -77,7 +77,7 @@ describe("wire schemas", () => {
     }
   });
 
-  it("keeps anything but music and images with an album, outside an import", () => {
+  it("allows non-audio, non-image files as standalone album attachments outside imports", () => {
     const attach = (filename: string, more: object = {}) =>
       CreateUploadRequestSchema.safeParse({
         filename,

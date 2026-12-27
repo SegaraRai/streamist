@@ -80,7 +80,7 @@ const profileParam = orNotFound(
   }),
 );
 
-/** The merge to preview; a `preserveCreditedAs` that is neither value stands for the default. */
+/** Query schema for artist merge previews; unrecognized `preserveCreditedAs` values fall back to default. */
 const ArtistMergePreviewRequestSchema = z
   .object({
     sourceArtistId: z.string(),
@@ -109,11 +109,11 @@ const AlbumMergePreviewRequestSchema = z
   .pipe(AlbumMergeCommandSchema);
 
 const RepairRequestSchema = z.object({
-  /** Where media that needs it is encoded again. */
+  /** Execution target for re-encoding outdated media. */
   transcode: z.enum(["cloud", "local"]).default("cloud"),
 });
 
-/** A deletion in the trash has the ID of the command that made it. */
+/** Trash entry IDs match the mutation ID of the delete command that created them. */
 const trashParam = orNotFound(
   z.object({
     trashId: MutationIdSchema,
@@ -126,7 +126,7 @@ const sessionParam = orNotFound(
   }),
 );
 
-// An app is named by a hash and a passkey by its authenticator, so their IDs have no form to check.
+// Grant IDs are hashes and passkey IDs are authenticator-generated, so their formats are not constrained.
 const GrantParamSchema = z.object({
   grantId: z.string().min(1),
 });
@@ -241,8 +241,7 @@ management.delete(
   }),
 );
 
-// Previews show the whole library, and are of changes: a managed profile, which only views its own
-// part of the library, gets neither.
+// Previews inspect the full library and prepare mutations, so managed profiles are not allowed.
 
 management.get(
   "/library/artist-merge-preview",
@@ -273,7 +272,7 @@ management.get(
   }),
 );
 
-// A POST, as the tracks do not fit into an address.
+// Uses POST because track ID lists can exceed URL length limits.
 management.post(
   "/library/track-batch-preview",
   requireScope("library:read"),
@@ -342,7 +341,7 @@ management.post(
   }),
 );
 
-/** A short-lived link to a ZIP of the originals a deletion in the trash still holds. */
+/** Creates a short-lived ZIP download link for original files retained in a trash entry. */
 management.post(
   "/library/trash/:trashId/originals",
   requireScope("library:read"),
@@ -421,14 +420,14 @@ management.get("/account/sessions", requireScope("signins:read"), async (context
     userId: user.id,
     now: Date.now(),
   });
-  // The browser asking comes first, then the others by when they were last used.
+  // Place the current browser session first, followed by other sessions by most recent activity.
   const sessions = rows.toSorted(currentSessionFirst(currentHash)).map((row) =>
     SessionSummarySchema.parse({
       id: row.id,
       createdAt: new Date(row.created_at).toISOString(),
       lastSeenAt: new Date(row.last_seen_at).toISOString(),
       expiresAt: new Date(row.expires_at).toISOString(),
-      // A session from before they were cut may have a longer one.
+      // Truncate legacy user-agent strings stored before the length cap was enforced.
       userAgent: row.user_agent?.slice(0, USER_AGENT_MAX_LENGTH) ?? null,
       current: row.token_hash === currentHash,
     }),
@@ -463,7 +462,7 @@ management.delete(
   }),
 );
 
-/** A grant's scopes as Settings lists them. */
+/** Formats a grant's scopes for the Settings UI (excluding `offline_access`). */
 const grantScopes = (scope: string) =>
   scope.split(" ").filter((value) => value && value !== OFFLINE_ACCESS);
 

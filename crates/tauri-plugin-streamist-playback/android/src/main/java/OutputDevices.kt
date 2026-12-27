@@ -11,7 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
 
-/** Another device of the account. Its volume counts in the steps of the volume keys. */
+/** Another playback device on the same account, with volume quantized to hardware volume steps. */
 internal class Output(val id: String, val name: String, val kind: String, val volume: Int?) {
     constructor(json: JSONObject) : this(
         json.getString("id"),
@@ -22,32 +22,31 @@ internal class Output(val id: String, val name: String, val kind: String, val vo
 }
 
 /**
- * The account's other devices, as the system knows outputs of music. It lists them where the media
- * controls name the output, which is how the user sends the music to one and brings it back, and
- * where the controls take the name from of the device that plays in place of this one. The app
- * offers them with [OutputDeviceService], and chooses the one that plays itself. The system only
- * listens to that while the app is in front, so there may be a track without it. For the main
- * thread.
+ * Exposes other devices on the account as Android MediaRouter2 output routes. This lets the user
+ * transfer playback via the system output switcher and displays the active remote device name in
+ * media controls. Routes are published through [OutputDeviceService] and selected automatically;
+ * Android only honors route selection while the app is in the foreground, so a remote track may
+ * play without an active routing session. Main thread only.
  */
 internal object OutputDevices {
     private const val FEATURE = "app.streamist.playback.DEVICE"
 
-    /** How long a device may take to play what it was sent. */
+    /** Timeout waiting for a target device to start playing after a transfer request. */
     private const val PATIENCE_MS = 10_000L
 
-    /** Finds the devices. The system starts the service only for an app that actively looks. */
+    /** Active discovery preference; Android binds the provider service only during active scans. */
     private val finding = RouteDiscoveryPreference.Builder(listOf(FEATURE), true).build()
 
     /**
-     * Has the system list them beside the outputs of this device. It starts the service itself
-     * when the user opens the list.
+     * Passive discovery preference that lists remote devices alongside local outputs; Android
+     * binds the provider service when the user opens the output switcher.
      */
     private val offering = RouteDiscoveryPreference.Builder(
         listOf(FEATURE, MediaRoute2Info.FEATURE_LIVE_AUDIO),
         false,
     ).build()
 
-    /** What the user asked of the system, which waits until the device plays. */
+    /** Pending route transfer request awaiting confirmation that the target device is playing. */
     private class Request(val id: Long, val device: String, val creates: Boolean)
 
     private val main = Handler(Looper.getMainLooper())
@@ -58,17 +57,17 @@ internal object OutputDevices {
     private var sought: RouteDiscoveryPreference? = null
     private var request: Request? = null
 
-    /** Whether the system is about to give a [session]. */
+    /** Whether a MediaRouter2 transfer is currently in progress. */
     private var choosing = false
 
-    /** Names each use of a device, as the system may end one after the next has begun. */
+    /** Monotonic counter for routing session IDs, since release callbacks can overlap a new session. */
     private var uses = 0
     private val use get() = "playback-$uses"
 
-    /** Hears of a new [session]. */
+    /** Invoked when [session] changes. */
     var onChanged: () -> Unit = {}
 
-    /** What the system calls the use of the device that plays; null while it knows of none. */
+    /** Active MediaRouter2 routing session ID for the playing remote device, or null if none. */
     var session: String? = null
         private set(value) {
             if (field != value) {
@@ -100,13 +99,13 @@ internal object OutputDevices {
         }
     }
 
-    /** Takes the devices that the user may send the music to. */
+    /** Updates the list of remote devices available as playback transfer targets. */
     fun offer(context: Context, devices: List<Output>) {
         outputs = devices
         update(context)
     }
 
-    /** Takes what one of them plays. */
+    /** Updates the currently playing remote track (or null when playback is local or stopped). */
     fun show(context: Context, remote: RemoteTrack?) {
         shown = remote
         update(context)
@@ -144,7 +143,7 @@ internal object OutputDevices {
         }
     }
 
-    /** The user, or this app, chose a device. `creates` tells whether none was in use before. */
+    /** Handles route selection by the user or app; `creates` is true when starting a new session. */
     fun chosen(id: Long, device: String, creates: Boolean) {
         refuse()
         val asked = Request(id, device, creates)
@@ -158,7 +157,7 @@ internal object OutputDevices {
         main.postDelayed({ if (request === asked) refuse() }, PATIENCE_MS)
     }
 
-    /** Tells the system which device plays, which may be what it waits for. */
+    /** Notifies MediaRouter2 of the active remote device, completing any matching pending request. */
     private fun answer(remote: RemoteTrack) {
         val service = service ?: return
         val asked = request?.takeIf { it.device == remote.id }
@@ -184,14 +183,14 @@ internal object OutputDevices {
         request = null
     }
 
-    /** The user stopped using a device, rather than choosing another output. */
+    /** Handles the user releasing the current remote session without selecting another route. */
     fun released(use: String) {
         if (use == this.use) {
             left("stop")
         }
     }
 
-    /** Playback leaves the device that plays for this one, as the request to the host says. */
+    /** Ends the remote routing session and sends `request` to the host to return playback locally. */
     private fun left(request: String) {
         if (session == null) {
             return
@@ -215,26 +214,26 @@ internal object OutputDevices {
         if (seek == null) {
             router.unregisterRouteCallback(search)
         } else {
-            // In place of what it looked for before.
+            // Replaces the previously registered route callback preference.
             router.registerRouteCallback(main::post, search, seek)
             choose(router.routes)
         }
     }
 
-    /** Has the system use the device that plays, once it knows it. */
+    /** Transfers MediaRouter2 to the route matching the currently playing remote device. */
     private fun choose(routes: List<MediaRoute2Info>) {
         val remote = shown
         if (remote == null || session != null || choosing) {
             return
         }
-        // The system puts the name of the service before the one given here.
+        // MediaRouter2 prefixes route IDs with the provider service name.
         routes.find { FEATURE in it.features && it.id.endsWith(":${remote.id}") }?.let {
             choosing = true
             router?.transferTo(it)
         }
     }
 
-    /** All that are offered, and the one that plays, which may offer nothing by itself. */
+    /** Combined list of advertised output devices plus the active remote device if not listed. */
     private fun devices(): List<Output> {
         val remote = shown ?: return outputs
         return outputs.filter { it.id != remote.id } + remote.output
@@ -274,7 +273,7 @@ internal object OutputDevices {
         }
 }
 
-/** Tells the system of [OutputDevices], and hears what the user does with them. */
+/** MediaRoute2ProviderService exposing [OutputDevices] routes and handling system route actions. */
 class OutputDeviceService : MediaRoute2ProviderService() {
     override fun onCreate() {
         super.onCreate()
@@ -311,14 +310,14 @@ class OutputDeviceService : MediaRoute2ProviderService() {
         }
     }
 
-    // Only the device that plays has a volume to change here.
+    // Only the currently playing remote device has a controllable volume.
     override fun onSetRouteVolume(requestId: Long, routeId: String, volume: Int) =
         PlaybackHost.setVolume(RemoteTrack.fraction(volume))
 
     override fun onSetSessionVolume(requestId: Long, sessionId: String, volume: Int) =
         PlaybackHost.setVolume(RemoteTrack.fraction(volume))
 
-    // One device plays at a time.
+    // Multi-device group playback is not supported; only one device plays at a time.
     override fun onSelectRoute(requestId: Long, sessionId: String, routeId: String) =
         notifyRequestFailed(requestId, REASON_REJECTED)
 

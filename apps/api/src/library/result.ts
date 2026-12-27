@@ -8,20 +8,20 @@ export interface ValidationDetails {
   items?: (ValidationDetails | undefined)[];
 }
 
-/** Why the library refused a call, as the HTTP status and message a route answers with. */
+/** RPC-serializable failure payload mapped to an HTTP error response by route handlers. */
 export interface LibraryFailure {
   ok: false;
   status: ContentfulStatusCode;
   message: string;
-  /** Validation issues, as `z.treeifyError` reports them. */
+  /** Validation details formatted by `z.treeifyError`. */
   details?: ValidationDetails;
-  /** Names a refusal a client acts on, such as `limit_exceeded`. */
+  /** Machine-readable error code handled by clients (e.g., `limit_exceeded`). */
   code?: string;
-  /** For `restore_requires`: the deletions in the trash to restore first. */
+  /** For `restore_requires`: trash entry IDs that must be restored first. */
   requires?: string[];
 }
 
-/** What a library method returns: its data, or why it refused. RPC carries both as plain values. */
+/** Discriminated RPC return type for library Durable Object methods. */
 export type LibraryResult<T> = { ok: true; data: T } | LibraryFailure;
 
 export function ok<T>(data: T): {
@@ -44,7 +44,7 @@ export function fail(
     : { ok: false, status, message, details };
 }
 
-/** A refusal by one of the library's ceilings (see `LIMITS`). */
+/** Returns a 409 `limit_exceeded` failure for library quota ceilings (see `LIMITS`). */
 export function limitExceeded(message: string): LibraryFailure {
   return {
     ok: false,
@@ -54,7 +54,7 @@ export function limitExceeded(message: string): LibraryFailure {
   };
 }
 
-/** A query whose tables could not be brought up to date: no change to the query helps. */
+/** Returns a 503 `query_unavailable` failure when sandbox tables could not sync with the library. */
 export function queryUnavailable(): LibraryFailure {
   return {
     ok: false,
@@ -65,7 +65,7 @@ export function queryUnavailable(): LibraryFailure {
   };
 }
 
-/** The HTTP answer for a refusal, shaped as `jsonError` shapes every API error. */
+/** Serializes a `LibraryFailure` into a JSON HTTP error response matching `jsonError`. */
 export function failureResponse(failure: LibraryFailure): Response {
   return Response.json(
     {
@@ -83,7 +83,7 @@ export function failureResponse(failure: LibraryFailure): Response {
   );
 }
 
-/** The HTTP answer for a result: `{ ok: true, data }`, or the refusal. */
+/** Serializes a `LibraryResult` into `{ ok: true, data }` or an error response. */
 export function resultResponse(
   result: { ok: true; data: unknown } | LibraryFailure,
   status: ContentfulStatusCode = 200,

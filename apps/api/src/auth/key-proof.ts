@@ -2,8 +2,8 @@ import { structuredLog } from "../ops/observability.ts";
 import { base64Url } from "../utils.ts";
 
 /**
- * Proofs of possession: compact JWS signed by a key the client holds and names in the header, as
- * Device Bound Session Credentials (`dbsc+jwt`) and DPoP (`dpop+jwt`) send them.
+ * Proofs of possession: compact JWS signed by a client-held key embedded in the header, used by
+ * Device Bound Session Credentials (`dbsc+jwt`) and DPoP (`dpop+jwt`).
  */
 
 export type KeyAlgorithm =
@@ -161,7 +161,7 @@ function decodeJson(value: string): Record<string, unknown> | null {
   }
 }
 
-/** Splits a proof of the given `typ`; null when it is not a well-formed one. */
+/** Parses a compact JWS proof of the given `typ`, returning null if malformed. */
 export function parseProof(jwt: string | undefined, typ: string): KeyProof | null {
   const parts = jwt?.split(".");
   if (parts?.length !== 3) {
@@ -187,9 +187,9 @@ function byteLength(value: unknown): number {
 }
 
 /**
- * The public members of a key a client offers, or null when the protocol does not accept it:
- * an AKP key for ML-DSA-65, P-384 for ES384, P-256 for ES256, or RSA >= 2048 bits for RS256.
- * Rejects JWKs carrying any private key material.
+ * Extracts and validates the public JWK offered by a client, or returns null if unsupported:
+ * an AKP key for ML-DSA-*, P-521/P-384/P-256 for ES512/ES384/ES256, or RSA >= 2048 bits for RS256.
+ * Rejects JWKs containing any private key material.
  */
 export function publicKey(
   alg: unknown,
@@ -288,7 +288,7 @@ export function publicKey(
   return null;
 }
 
-/** A key stored as JSON by `publicKey`, or null when it no longer reads as an allowed key. */
+/** Parses a key stored as JSON by `publicKey`, or returns null if it is no longer allowed. */
 export function storedPublicKey(
   value: string | null,
   allowed: readonly KeyAlgorithm[],
@@ -305,9 +305,8 @@ export function storedPublicKey(
 }
 
 /**
- * Why a proof was refused. `import-failed` and `verify-threw` mean the runtime could not check the
- * signature at all, which is the server's fault rather than the client's: a runtime that drops or
- * changes an algorithm (ML-DSA rests on a draft Web Crypto API) shows up as these.
+ * Proof rejection reason. `import-failed` and `verify-threw` indicate a server runtime failure
+ * rather than a client error (for example, if the runtime drops or changes draft ML-DSA support).
  */
 export type ProofRejection =
   | "malformed"
@@ -335,7 +334,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
-/** Checks that the proof is signed by the key with the key's algorithm, and why not. */
+/** Verifies that `proof` was signed by `key` with `key.alg`, returning the rejection reason on failure. */
 export async function checkProof(proof: KeyProof, key: PublicKey): Promise<ProofCheck> {
   if (proof.header.alg !== key.alg) {
     return {
@@ -386,14 +385,14 @@ export async function checkProof(proof: KeyProof, key: PublicKey): Promise<Proof
   }
 }
 
-/** Whether the proof is signed by the key with the key's algorithm. */
+/** Returns whether `proof` was signed by `key` with `key.alg`. */
 export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<boolean> {
   return (await checkProof(proof, key)).ok;
 }
 
 /**
- * Logs a refused proof: as an error when the runtime could not check it, else as a warning. Keys,
- * proofs and challenges stay out of the log.
+ * Logs a rejected proof as an error for runtime failures or a warning for client failures.
+ * Never logs keys, proofs, or challenges.
  */
 export function logProofRejection(
   protocol: "dpop" | "dbsc",
@@ -436,8 +435,7 @@ async function algorithmAvailable(alg: KeyAlgorithm): Promise<boolean> {
       return false;
     }
   }
-  // Without SubtleCrypto.supports, a runtime that does not know the algorithm refuses to
-  // generate a key for it either.
+  // Without SubtleCrypto.supports, an unsupported algorithm fails key generation with NotSupportedError.
   try {
     await crypto.subtle.generateKey(algorithm.import as AlgorithmIdentifier, false, ["verify"]);
     return true;
@@ -447,8 +445,8 @@ async function algorithmAvailable(alg: KeyAlgorithm): Promise<boolean> {
 }
 
 /**
- * The algorithms this runtime can verify, checked once per isolate, so that metadata never
- * offers one whose proofs would all be refused. Each one missing is logged once, as an error.
+ * Returns the candidate algorithms this runtime can verify, cached once per isolate so metadata
+ * never advertises unsupported algorithms. Missing algorithms are logged once as errors.
  */
 export async function availableAlgorithms<const T extends KeyAlgorithm>(
   candidates: readonly T[],
@@ -473,9 +471,7 @@ export async function availableAlgorithms<const T extends KeyAlgorithm>(
   return candidates.filter((alg) => available.has(alg));
 }
 
-/**
- * The key's JWK SHA-256 thumbprint (RFC 7638 / RFC 9964 §5.2 for AKP), which DPoP names a key by.
- */
+/** Computes the JWK SHA-256 thumbprint (RFC 7638 / RFC 9964 §5.2 for AKP) used by DPoP. */
 export async function jwkThumbprint(key: PublicKey): Promise<string> {
   const { jwk } = key;
   // Required members only, in lexicographic order, without whitespace.

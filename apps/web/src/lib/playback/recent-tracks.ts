@@ -1,9 +1,9 @@
 import type { Track } from "@streamist/client";
 
 /**
- * What the home page offers to go on with: the player's track, then those played before it, the
- * newest first. The player says itself what it plays, as the hub does not hear of it while the
- * connection is lost.
+ * Builds the home page's recent tracks list: the locally active track first, followed by hub
+ * playback history (newest first, deduplicated). Placing `current` first keeps the list accurate
+ * while offline before the hub receives updates.
  */
 export function recentTracks(
   current: Track | null,

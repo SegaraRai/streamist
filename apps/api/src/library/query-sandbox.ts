@@ -37,13 +37,13 @@ import type { playsAfter } from "./plays.ts";
 import { fail, ok, queryUnavailable, type LibraryResult } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** How much of a query's answer is sent at most, besides its row limit. */
+/** Maximum serialized response size in characters, in addition to the row limit. */
 const MAX_ANSWER_CHARACTERS = 512 * 1024;
 
-/** The tracks whose texts are asked for at once, so that no step holds the library for long. */
+/** Number of tracks fetched per `trackTexts` batch to avoid holding the library DO for long. */
 const TEXTS_STEP = 500;
 
-/** How long a copy outlives its last query. */
+/** Idle retention duration (ms) before an unused sandbox deletes its local SQLite copy. */
 const UNUSED_COPY_MS = 24 * 60 * 60 * 1000;
 
 const HISTORY_SUFFIX = "/history";
@@ -63,8 +63,8 @@ interface LibraryChanges {
 }
 
 /**
- * The name of the copy that a caller queries. Callers that may read the history have a copy of
- * their own, so that the one the others query holds no record of what was played.
+ * Builds the sandbox Durable Object name for a profile. Callers with `history:read` use a
+ * separate sandbox instance so callers without that scope cannot access play history tables.
  */
 export function querySandboxName(
   libraryName: string,
@@ -75,16 +75,14 @@ export function querySandboxName(
 }
 
 /**
- * A copy of one profile's view of a library as SQL tables, where agents run read-only queries.
- * It holds only what that profile's snapshot holds, never the library's own tables, so a query
- * cannot reach hidden music, jobs or storage keys; and a heavy query stalls only this object, not
- * playback or sync. It catches up with the library before each query, writing only the records
- * that changed. That is a call of its own, so that when the platform stops one of the two, the
- * caller knows whether the query was at fault. A copy named by {@link querySandboxName} for the
- * history also holds what the profile played.
+ * Isolated read-only SQL replica of a single profile's library view for agent queries.
+ * Contains only the profile's projected snapshot (never hidden tracks, jobs, or R2 keys), and
+ * isolates heavy queries from playback and sync. Syncs incrementally via `catchUp` in a separate
+ * RPC before `query` so callers can distinguish sync failures from query timeouts. Sandboxes with
+ * the `/history` suffix also replicate play history.
  *
- * A copy that is no longer queried deletes itself: nothing else knows of the one that a deleted
- * profile or a replaced library leaves, and one that stayed would still hold what was erased since.
+ * Unused sandboxes self-delete via alarm so deleted profiles, replaced libraries, and purged data
+ * are not retained indefinitely.
  */
 export class LibraryQuerySandbox extends DurableObject<Env> {
   readonly #sql: SqlStorage;
@@ -102,14 +100,14 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     });
   }
 
-  /** Deletes the copy, unused for a while. The next query makes it again. */
+  /** Deletes the idle sandbox replica; the next query recreates it on demand. */
   override async alarm(): Promise<void> {
     if (!this.#catchingUp) {
       await this.ctx.storage.deleteAll();
     }
   }
 
-  /** Brings the tables up to date with the library, and answers the revision they are at. */
+  /** Syncs the sandbox tables to the library's latest revision and returns that revision. */
   async catchUp(request: { library: string; caller: LibraryCaller }): Promise<number> {
     this.#catchingUp ??= this.#catchUp(request.library, request.caller).finally(() => {
       this.#catchingUp = null;
@@ -118,8 +116,9 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   /**
-   * Runs one SELECT or WITH statement over the tables as they are. They must be at `revision` or
-   * later, which {@link catchUp} answered: a release between the two calls may have emptied them.
+   * Executes a single read-only SELECT or WITH query against the local replica. Requires the
+   * replica to be at or past `request.revision` (from {@link catchUp}) in case a schema rebuild
+   * reset the tables between calls.
    */
   async query(request: {
     sql: string;
@@ -142,7 +141,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         ...this.#run(request.sql),
       });
     } catch (error) {
-      // The query's own mistake, such as an unknown column; SQLite names it.
+      // Surface SQLite query errors (e.g., unknown column) directly to the caller.
       const message = error instanceof Error ? error.message.replace(/: SQLITE_\w+$/u, "") : "";
       const missing = /no such table: (?:main\.)?(\w+)/u.exec(message)?.[1]?.toLowerCase();
       const hint =
@@ -156,7 +155,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     }
   }
 
-  /** Creates the tables, or builds them again when they are of another version. */
+  /** Initializes sandbox tables, rebuilding them whenever the SQL schema version changes. */
   #prepare(): void {
     const tables = {
       history: this.#history,
@@ -202,7 +201,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     return revision;
   }
 
-  /** Copies the plays that arrived since, or all of them after some were erased or hidden. */
+  /** Incrementally syncs play history, or resets and reloads it after a purge or visibility change. */
   async #catchUpHistory(library: string, caller: LibraryCaller): Promise<void> {
     for (;;) {
       const from = getHistoryCursor.runSync(this.#sql) ?? { version: "", seq: 0 };
@@ -227,7 +226,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     }
   }
 
-  /** Applies what changed in the library since this copy's revision. */
+  /** Applies library delta or snapshot updates since this sandbox's current revision. */
   async #catchUpLibrary(library: string, caller: LibraryCaller): Promise<number> {
     const after = this.#revision();
     const result = await this.env.LIBRARIES.getByName(library).sync(caller, {
@@ -323,8 +322,8 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   /**
-   * Runs the query inside a transaction that always rolls back, so that nothing it might write
-   * stays, and reads at most the rows an answer holds.
+   * Executes `sql` inside a transaction that always rolls back so writes cannot persist, and caps
+   * output at the row and character limits.
    */
   #run(sql: string): Omit<LibraryQueryResult, "revision"> {
     let answer: Omit<LibraryQueryResult, "revision"> | undefined;
@@ -361,7 +360,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 }
 
-/** A value an answer can carry: binary values are described, not sent. */
+/** Converts a SQLite cell value to a JSON-safe scalar, replacing blobs with a byte-length placeholder. */
 function cell(value: SqlStorageValue): SqlValue {
   if (value instanceof ArrayBuffer) {
     return `<${String(value.byteLength)} bytes>`;

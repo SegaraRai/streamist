@@ -6,12 +6,12 @@ import type { PlayerLibrary } from "../environment.ts";
 import type { HostBridge } from "./bridge.ts";
 import type { HostScope } from "./protocol.ts";
 
-/** Whole tracks kept at hand: those around the current one, not the library. */
+/** Maximum number of full `Track` objects retained in the LRU cache. */
 const KEPT_TRACKS = 200;
 
 type Credit = readonly [artistId: string, role: CreditRole];
 
-/** What orders the tracks of a library and finds an artist's, in few enough words to hold it all. */
+/** Compact representation of library track ordering and artist credits to minimize memory use. */
 interface LibraryLines {
   readonly tracks: readonly (readonly [
     id: string,
@@ -21,18 +21,18 @@ interface LibraryLines {
     createdAt: string | null,
     credits: readonly Credit[],
   ])[];
-  /** The primary artists of each album. */
+  /** Primary artist IDs for each album ID. */
   readonly albums: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
- * The library as the host keeps it. The player holds only what orders the tracks, and looks up a
- * track when it gets to it: a large library would take more memory than a phone gives the app.
+ * Host-backed library view. Holds only compact sort/context metadata in memory and loads full
+ * `Track` entities on demand with an LRU cache to stay within mobile memory limits.
  */
 export class HostLibrary implements PlayerLibrary {
   readonly #bridge: HostBridge;
   readonly #scope: HostScope;
-  /** Null when what the host has is to be read, again. */
+  /** Cached compact track list; null when invalidated and awaiting reload from the host. */
   #lines: ContextTrack[] | null = null;
   #ids: ReadonlySet<string> = new Set();
   #present = false;
@@ -67,7 +67,7 @@ export class HostLibrary implements PlayerLibrary {
     return this.#lines;
   }
 
-  /** Whether the host has the library, which it may still be reading after a sign-in. */
+  /** Returns whether the host has loaded the library (may still be syncing after sign-in). */
   get present(): boolean {
     return this.tracks.length > 0 || this.#present;
   }
@@ -86,7 +86,7 @@ export class HostLibrary implements PlayerLibrary {
     } else {
       this.#kept.delete(id);
     }
-    // The one looked up last is forgotten last.
+    // Refresh LRU order so the most recently accessed track is evicted last.
     this.#kept.set(id, track);
     if (this.#kept.size > KEPT_TRACKS) {
       this.#kept.delete(this.#kept.keys().next().value as string);
@@ -94,7 +94,7 @@ export class HostLibrary implements PlayerLibrary {
     return track;
   }
 
-  /** The host has a newer library. */
+  /** Invalidates cached library metadata and tracks after a host library update. */
   changed(): void {
     this.#lines = null;
     this.#kept.clear();

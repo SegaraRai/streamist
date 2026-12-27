@@ -318,7 +318,7 @@ msgstr "エージェントにブラウザのサインアウトを許可します
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:73
+#: src/routes/(public)/(web)/offline/+page.svelte:72
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
@@ -359,7 +359,7 @@ msgstr "このコードは誰にも教えないでください。知った人が
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "リンクを受け取った1人が、{INVITATION_EXPIRY_DAYS}日以内にこのStreamistに参加できます。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:55
+#: src/routes/(public)/(web)/offline/+page.svelte:54
 msgid "Open Streamist once with a connection to keep your library on this device."
 msgstr "一度オンラインでStreamistを開くと、ライブラリがこの端末に保存されます。"
 
@@ -583,7 +583,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "Track"
 msgstr "トラック"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:65
+#: src/routes/(public)/(web)/offline/+page.svelte:64
 msgid "Try again"
 msgstr "再試行"
 
@@ -616,7 +616,7 @@ msgstr "このStreamistのメンバーと、有効な招待。"
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "この連携の確認は終わっています。もう一度連携するには、アプリからやり直してください。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:52
+#: src/routes/(public)/(web)/offline/+page.svelte:51
 msgid "You are offline"
 msgstr "オフラインです"
 

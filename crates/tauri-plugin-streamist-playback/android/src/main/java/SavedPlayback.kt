@@ -7,7 +7,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import java.io.File
 
-/** What played last, and where it stood, to go on from after the app was closed. */
+/** Persists the last played track, position, and volume in SharedPreferences for background resumption. */
 internal class SavedPlayback(context: Context) {
     private val preferences =
         context.getSharedPreferences("streamist-playback", Context.MODE_PRIVATE)
@@ -22,8 +22,8 @@ internal class SavedPlayback(context: Context) {
         get() = preferences.getFloat("volume", 1f)
 
     /**
-     * The track, unless it is gone or of another account than the one that the app plays for.
-     * Signing out clears it.
+     * Returns the saved track if its source is still playable and matches `playingFor` (when
+     * specified). Cleared on sign-out.
      */
     fun item(playingFor: String?): MediaItem? {
         val source = preferences.getString("source", null) ?: return null
@@ -58,7 +58,7 @@ internal class SavedPlayback(context: Context) {
         val item = player.currentMediaItem ?: return
         val source = item.localConfiguration?.uri?.toString() ?: return
         val metadata = item.mediaMetadata
-        // A track that ended starts over.
+        // Reset position to 0 when the track finished playing.
         val position =
             if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
         preferences.edit()

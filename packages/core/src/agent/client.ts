@@ -8,25 +8,25 @@ import {
 import { RevisionSchema } from "../primitives.ts";
 import type { SearchReadings } from "../search/index.ts";
 
-/** What a surface gives the tools: its way to the HTTP API and who calls. */
+/** Runtime context provided by a host surface (HTTP transport, caller identity, and scopes). */
 export interface AgentToolRuntime {
-  /** Sends a request to the API path (without `/api`) as the caller. */
+  /** Sends an authenticated request to an API path (without the `/api` prefix). */
   fetch(path: string, init: RequestInit): Promise<Response>;
-  /** The caller's account, which every library command names. */
+  /** Caller's account ID, attached to every library command envelope. */
   userId: string;
   /** The scopes the caller holds. */
   scopes: ReadonlySet<string>;
   /**
-   * Binds a merge preview to its confirmation: the same for all calls of this caller, and not for
-   * another's. It guards against skipping the preview; what the caller may do, the API checks.
+   * Caller-specific secret used to sign merge preview keys so confirmations match a prior preview.
+   * Prevents skipping previews; authorization is still enforced by the API.
    */
   previewSecret: string;
   newId(): string;
-  /** What search_library finds text by its reading with. */
+  /** Returns language reading tables used by `search_library` for phonetic matching. */
   searchReadings(): SearchReadings | Promise<SearchReadings>;
 }
 
-/** A tool's answer, and whether it reports that nothing was done. */
+/** Structured tool response with an error flag. */
 export interface AgentToolResult {
   value: unknown;
   isError: boolean;
@@ -53,13 +53,13 @@ export function err(value: unknown): AgentToolResult {
   };
 }
 
-/** What a tool answers for a record that is gone. */
+/** Standard error result returned when a target record does not exist. */
 export const notFound = () =>
   err({
     outcome: "not_found",
   });
 
-/** The data that the API wraps in its answers. */
+/** Validates and unwraps the `data` payload from an `{ ok: true, data }` API response. */
 export function answerData<T extends z.ZodType>(body: unknown, schema: T): z.output<T> {
   const parsed = z
     .object({
@@ -70,7 +70,7 @@ export function answerData<T extends z.ZodType>(body: unknown, schema: T): z.out
   return (parsed as { data: z.output<T> }).data;
 }
 
-/** Fails the tool when the API refused for a reason that the agent is not told. */
+/** Throws an HTTP error for non-2xx API responses that are not handled as structured tool errors. */
 export function assertOk(response: Response): void {
   if (!response.ok) {
     throw new Error("Streamist HTTP " + response.status);
@@ -79,11 +79,11 @@ export function assertOk(response: Response): void {
 
 type Method = "GET" | "PATCH" | "PUT" | "DELETE" | "POST";
 
-/** The library's HTTP API as the tools call it. */
+/** HTTP API client wrapper used by agent tool handlers. */
 export type AgentClient = ReturnType<typeof agentClient>;
 
 export function agentClient(runtime: AgentToolRuntime) {
-  /** Sends a request, with a body as JSON, and leaves what its status means to the caller. */
+  /** Sends a JSON request without asserting an OK status, letting the caller inspect the response. */
   const send = (path: string, method: Method, body?: unknown) =>
     runtime.fetch(path, {
       method,
@@ -106,7 +106,7 @@ export function agentClient(runtime: AgentToolRuntime) {
   const snapshot = async () =>
     data(LibrarySnapshotResponseSchema.parse(await request("/library/snapshot")));
 
-  /** Sends a change to one record; a missing one is reported, not thrown. */
+  /** Sends a mutation for a single record, returning `{ found: false }` on 404 instead of throwing. */
   async function change(path: string, method: Method, body?: unknown) {
     const response = await send(path, method, body);
     if (response.status === 404) {
@@ -123,7 +123,7 @@ export function agentClient(runtime: AgentToolRuntime) {
   }
 
   async function apply(baseRevision: number, command: unknown, createdId?: string) {
-    // An edit made against an older library is refused here, not merged by the server.
+    // Reject edits against a stale library revision instead of letting the server merge them.
     const { revision } = answerData(
       await request("/library/revision"),
       z.object({ revision: RevisionSchema }),

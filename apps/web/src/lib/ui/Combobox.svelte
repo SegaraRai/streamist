@@ -2,9 +2,9 @@
   export interface ComboboxOption {
     id: string;
     label: string;
-    /** A second line, such as an album's artist. */
+    /** Optional secondary line (e.g. an album's artist). */
     detail?: string | undefined;
-    /** Other names it is found by. */
+    /** Additional search terms (aliases, sort names) matched alongside `label`. */
     keywords?: readonly string[];
   }
 </script>
@@ -20,7 +20,7 @@
 
   const LIMIT = 50;
 
-  /** The last rank of the options that are written like what is typed. */
+  /** Maximum match rank for literal text matches (higher ranks are phonetic/reading matches). */
   const BY_WRITING = 4;
 
   let {
@@ -40,28 +40,28 @@
     style: inline,
   }: StyleProps & {
     id: string;
-    /** The field's accessible name. */
+    /** Accessible label for the combobox input and listbox. */
     label: string;
     options: readonly ComboboxOption[];
     /**
-     * The chosen option, shown in the field while it is not being typed in. Leave it out for a
-     * field that only adds, such as tags, which clears after each choice.
+     * Selected option ID displayed when not typing. Omit for add-only fields (e.g. tags) that
+     * clear the input after each selection.
      */
     selected?: string | null;
-    /** Options already taken, which are not offered. */
+    /** Option IDs already selected and excluded from suggestions. */
     exclude?: ReadonlySet<string>;
     placeholder?: string;
     maxlength?: number;
     required?: boolean;
     disabled?: boolean;
-    /** What is typed. */
+    /** Current input text. */
     query?: string;
     onselect: (option: ComboboxOption) => void;
-    /** Offers to create what is typed when no option has that name. */
+    /** Optional callback offering to create a new item when no option matches the input exactly. */
     oncreate?: (label: string) => void;
   } = $props();
 
-  /** Lays the options over everything, a dialog's edges included, below the field. */
+  /** Promotes the listbox to the top layer so it is not clipped by dialog overflow. */
   function popover(node: HTMLElement) {
     node.showPopover();
   }
@@ -74,30 +74,29 @@
   let input = $state<HTMLInputElement>();
   let open = $state(false);
   let typing = $state(false);
-  /** The option the arrow keys or the pointer went to, by index into the shown rows. */
+  /** Index of the highlighted row navigated to via arrow keys or mouse hover. */
   let moved = $state<number | null>(null);
-  /** Finds options by their readings, once the field was first used. */
+  /** Lazily loaded phonetic reading lookup table for search matching. */
   let readings = $state.raw<SearchReadings | null>(null);
   /**
-   * What was just created, shown until the new option arrives: creating is asynchronous, and
-   * the field would otherwise fall back to the option chosen before.
+   * Optimistically displayed label for a newly created option while waiting for the async
+   * creation to populate `options`, preventing the input from reverting to the previous selection.
    */
   let created = $state<string | null>(null);
 
   /**
-   * A field that chooses one option keeps it shown while it is not being typed in; a field that
-   * only adds, such as tags, empties after each choice.
+   * Single-select mode (when `selected` is provided) displays the selected option when blurred;
+   * add-only mode clears the input after each selection.
    */
   const choosing = $derived(selected !== undefined);
   const selectedOption = $derived(options.find((option) => option.id === selected) ?? null);
-  // Kept while the field is there, since each key looks through the same options.
+  // Reuse prepared text cache across keystrokes for the lifetime of the combobox.
   const prepare = textPreparer();
 
   /**
-   * Options matching the text, exact matches first, then those that start with it, then the rest
-   * by how closely they match. A field that chooses matches what it shows, the chosen option
-   * included, so that reopening it offers the same options as typing did; a field that only adds
-   * offers everything until something is typed.
+   * Filtered and ranked options: exact matches first, then prefix matches, then substring/reading
+   * matches. Single-select mode filters by the current input (including the selected label);
+   * add-only mode lists all non-excluded options until the user types.
    */
   const found = $derived.by(() => {
     const typed = typing || choosing ? normalized(query) : "";
@@ -125,11 +124,11 @@
       .slice(0, LIMIT);
   });
   const matches = $derived(found.map(({ option }) => option));
-  /** The option whose name is exactly what is typed. */
+  /** Option matching the trimmed input case-insensitively. */
   const exactMatch = $derived(
     matches.find((option) => normalized(option.label) === normalized(query)) ?? null,
   );
-  /** What is typed can be created when nothing has exactly that name. */
+  /** True when `oncreate` is provided and no existing option matches the typed text exactly. */
   const creatable = $derived(
     Boolean(oncreate) &&
       typing &&
@@ -138,8 +137,7 @@
   );
   const rows = $derived(matches.length + (creatable ? 1 : 0));
   /**
-   * The row Enter chooses. Options that may only be read like what is typed do not come before
-   * creating it.
+   * Active row index selected on Enter. Prioritizes the "Create" row over phonetic-only matches.
    */
   const active = $derived(
     moved ?? (creatable && (found[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
@@ -147,7 +145,7 @@
   const expanded = $derived(open && rows > 0);
   const listId = $derived(`${id}-options`);
 
-  // Away from the field, it shows the chosen option.
+  // Sync input text to the selected option label whenever not actively typing.
   $effect(() => {
     if (selectedOption) {
       created = null;
@@ -177,12 +175,12 @@
     }
   }
 
-  /** Without them, such as offline before they were kept, options are found by how they are written. */
+  /** Lazily loads phonetic readings; falls back to literal text matching if unavailable (e.g. offline). */
   async function loadReadings() {
     readings ??= await loadSearchReadings().catch(() => null);
   }
 
-  /** Opens the options with the arrow keys on the chosen one, if it is shown. */
+  /** Opens the listbox and highlights the currently selected option if visible. */
   function openOptions() {
     if (!open && !typing) {
       moved = Math.max(
@@ -194,8 +192,8 @@
   }
 
   /**
-   * Leaving a field that chooses settles what was typed: a name that is exactly an option's
-   * chooses it, as Enter would; anything else goes back to the chosen option.
+   * Commits an exact-match typed label on blur in single-select mode, or reverts the input to the
+   * previously selected option.
    */
   function settle() {
     if (choosing && typing && exactMatch && exactMatch.id !== selected) {
@@ -280,8 +278,7 @@
           break;
         case "Escape":
           if (expanded || (choosing && typing)) {
-            // Closes the options, not the dialog around the field; a field that chooses also
-            // puts its chosen option back.
+            // Close the listbox without closing an enclosing dialog, and revert single-select input.
             event.preventDefault();
             event.stopPropagation();
             open = false;
@@ -308,7 +305,7 @@
       aria-label={label}
     >
       {#each matches as option, index (option.id)}
-        <!-- Chosen with the pointer before the field loses the focus. -->
+        <!-- Prevent mousedown blur so clicking an option selects it before the input settles. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           {...style(

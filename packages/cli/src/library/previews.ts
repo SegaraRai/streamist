@@ -7,7 +7,7 @@ import {
 } from "@streamist/core/library";
 import type { AlbumMergePreview, TrackBatchPreview } from "@streamist/core/management";
 
-/** The names of artists and tags by their IDs, which previews give. */
+/** Map of artist and tag IDs to display names, used to format previews. */
 export type Names = ReadonlyMap<string, string>;
 
 export function namesOf(entities: readonly PublicLibraryEntity[]): Names {
@@ -20,7 +20,7 @@ export function namesOf(entities: readonly PublicLibraryEntity[]): Names {
   );
 }
 
-/** The artist line of an album or track, as the web app shows it. */
+/** Formats the artist credit line for an album or track, matching the web app. */
 export function creditLine(credits: readonly ArtistCredit[], names: Names) {
   return formatArtistCredits(
     credits.map((credit) => ({
@@ -37,7 +37,7 @@ const date = (value: ReleaseDate | null | undefined) => (value ? formatReleaseDa
 const tagList = (ids: readonly string[], names: Names) =>
   ids.map((id) => names.get(id) ?? id).join(", ") || "none";
 
-/** What an edit changes in one track, in a few words. */
+/** Summarizes the field changes an edit makes to a single track. */
 export function trackChange(
   { before, after }: Pick<TrackBatchPreview["tracks"][number], "before" | "after">,
   names: Names,
@@ -58,14 +58,14 @@ export function trackChange(
     parts.push(`released ${date(before.releaseDate)} → ${date(after.releaseDate)}`);
   }
   if (after.credits) {
-    // Credits can differ in what the artist line leaves out, such as a composer.
+    // Credits may differ only in roles omitted from the artist line, such as composer.
     const [from, to] = [creditLine(before.credits ?? [], names), creditLine(after.credits, names)];
     parts.push(from === to ? "other credits" : `credits ${from || "none"} → ${to}`);
   }
   return parts.join(", ") || "no change";
 }
 
-/** What merging two albums does, a line for each thing worth looking over. */
+/** Formats a line-by-line summary of the changes and losses from merging two albums. */
 export function albumMergeLines(preview: AlbumMergePreview, names: Names): string[] {
   const { removedAlbum, retainedAlbum, lostDiscs, tracks, images, deletedArtists } = preview;
   const { before, after } = retainedAlbum;

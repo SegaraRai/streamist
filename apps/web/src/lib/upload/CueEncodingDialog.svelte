@@ -15,7 +15,7 @@
     element?: HTMLDialogElement | undefined;
     filename: string;
     decoding: CueSheetDecoding;
-    /** The encoding chosen, or null when the dialog closed without one. */
+    /** Invoked with the selected encoding, or null if the dialog is dismissed without submitting. */
     onchoose: (encoding: CueTextEncoding | null) => void;
   } = $props();
 
@@ -35,7 +35,7 @@
   let encoding = $state<CueTextEncoding>(decoding.encoding);
   let chosen = false;
 
-  // Closing the dialog any other way, with Escape or the backdrop, chooses nothing.
+  // Treat dismissing via Escape or backdrop click as cancellation.
   $effect(() => {
     const dialog = element;
     if (!dialog) {

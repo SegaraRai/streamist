@@ -11,8 +11,8 @@ export type PageHeaderArtwork = {
 };
 
 /**
- * Whether a header shows the artwork. An album without a cover keeps its generated one; artists and
- * playlists mostly have no image, and their name says it all.
+ * Returns whether the page header should display artwork: always true for albums (using generated
+ * placeholders when missing), and true for artists/playlists only when custom artwork exists.
  */
 export function showsHeaderArtwork({
   kind,

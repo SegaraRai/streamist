@@ -15,57 +15,57 @@ const PING_MILLIS = 30_000;
 const PONG_TIMEOUT_MILLIS = 10_000;
 const COMMAND_TIMEOUT_MILLIS = 10_000;
 
-/** Tells a connection when to try again at once, and that the user is here. */
+/** Subscribes to lifecycle triggers that prompt immediate reconnection or focus notification. */
 export interface PlaybackWakeups {
-  /** Returns the function that stops. */
+  /** Registers callbacks and returns an unsubscribe function. */
   (link: { reconnect: () => void; focus: () => void }): () => void;
 }
 
 export type PlaybackConnectionState = "disconnected" | "connecting" | "connected";
 
 export interface PlaybackConnectHandlers {
-  /** The device as it introduces itself on every connection. */
+  /** Returns device metadata sent in the `hello` handshake on every connection. */
   device(): PlaybackDeviceInfo;
   /**
-   * The state of the link. `account` is that of the connection to the account's hub, where the
-   * link itself goes elsewhere: to the app's host, which plays on without the hub.
+   * Reports connection state changes. When connected via a native host proxy, `account` carries
+   * the host's upstream hub connection state separately from the local link state.
    */
   onConnection(state: PlaybackConnectionState, account?: PlaybackConnectionState): void;
   onDevices(devices: PlaybackDevice[]): void;
   onSession(session: PlaybackSession): void;
-  /** This connection plays now: from the session's state, then running the command if any. */
+  /** Activates playback on this connection from `session` state, then runs `command` if present. */
   onActivate(session: PlaybackSession, command: PlaybackCommand | null): void;
   onDeactivate(): void;
   onCommand(command: PlaybackCommand): void;
   /**
-   * The library changed and is now at `revision`. Null after a reconnection: it may have changed
-   * while the page heard nothing.
+   * Notifies that the library reached `revision`, or null after a reconnect when intermediate
+   * changes may have been missed.
    */
   onLibrary(revision: number | null): void;
-  /** The account's imports moved on; also after a reconnection, as with `onLibrary`. */
+  /** Notifies that import job state changed (also fired on reconnect, like `onLibrary`). */
   onJobs(): void;
 }
 
-/** What the app needs from its link to the account's playback hub. */
+/** Interface between the player and the account's playback hub (or native host proxy). */
 export interface PlaybackLink {
   readonly connectionId: string | null;
-  /** The connection of the app's host, which plays for the page. */
+  /** Connection ID of the native host playing on behalf of this page, if any. */
   readonly hostConnectionId?: string;
-  /** The hub's clock now. */
+  /** Current timestamp on the hub's clock (ms). */
   serverNow(): number;
   start(): void;
   stop(): void;
   reportState(state: PlaybackState, started?: string): void;
   command(command: PlaybackCommand): Promise<PlaybackCommandError | "offline" | null>;
-  /** With the `revision` of a session, only while the hub still has that one. */
+  /** Requests playback transfer to `deviceId`, optionally conditioned on session `revision`. */
   transfer(deviceId: DeviceId, play?: boolean, revision?: number): void;
   updateDevice(change: { name?: string; volume?: number }): void;
   focus(): void;
 }
 
 /**
- * A player's connection to the account's playback hub. It reconnects on its own with backoff;
- * while it is down, the player plays on its own as if no other device existed.
+ * WebSocket connection to the account's playback hub. Reconnects automatically with exponential
+ * backoff; while disconnected, the player continues operating locally.
  */
 export class PlaybackConnect implements PlaybackLink {
   readonly #api: ApiTransport;
@@ -74,7 +74,7 @@ export class PlaybackConnect implements PlaybackLink {
   #connectionId: string | null = null;
   #previousConnectionId: string | null = null;
   #session: PlaybackSession | null = null;
-  /** The hub's clock minus this page's clock. */
+  /** Estimated clock offset: hub time minus local time (ms). */
   #clockOffset = 0;
   #attempt = 0;
   #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -89,7 +89,7 @@ export class PlaybackConnect implements PlaybackLink {
     }
   >();
   #closed = false;
-  /** Whether a connection has been welcomed before: the next welcome is a reconnection. */
+  /** Tracks whether a `welcome` message was already received so later welcomes trigger resync. */
   #welcomed = false;
   readonly #wakeups: PlaybackWakeups;
   #stopWakeups: (() => void) | null = null;
@@ -108,12 +108,12 @@ export class PlaybackConnect implements PlaybackLink {
     return this.#session;
   }
 
-  /** This page's clock reading of a time on the hub's clock. */
+  /** Converts a hub timestamp (ms) to the local clock. */
   localTime(serverTime: number): number {
     return serverTime - this.#clockOffset;
   }
 
-  /** The hub's clock now. */
+  /** Returns the current time on the hub's clock (ms). */
   serverNow(): number {
     return Date.now() + this.#clockOffset;
   }
@@ -146,7 +146,7 @@ export class PlaybackConnect implements PlaybackLink {
     });
   }
 
-  /** Sends a command to the device that plays; resolves with the hub's answer. */
+  /** Sends a command to the active playback device and resolves with the hub's error or null. */
   command(command: PlaybackCommand): Promise<PlaybackCommandError | "offline" | null> {
     if (this.#socket?.readyState !== WebSocket.OPEN) {
       return Promise.resolve("offline");
@@ -323,7 +323,7 @@ export class PlaybackConnect implements PlaybackLink {
       return;
     }
     this.#socket.send("ping");
-    // A connection that silently died answers nothing; replace it.
+    // Close sockets that fail to respond to ping so reconnection starts promptly.
     this.#pongTimer = setTimeout(() => this.#socket?.close(), PONG_TIMEOUT_MILLIS);
   }
 

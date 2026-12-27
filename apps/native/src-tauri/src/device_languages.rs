@@ -1,9 +1,9 @@
-//! The languages that the user prefers in the settings of the system, for the server to answer in.
+//! Reads the system's preferred languages to populate `Accept-Language` for server requests.
 
 use reqwest::header::{ACCEPT_LANGUAGE, HeaderMap, HeaderValue};
 
-/// Has a request ask for the languages of the device, unless it asks for some. Neither WebView2 nor
-/// Android's WebView says them in a request that the app answers.
+/// Inserts the device's `Accept-Language` header if none is already present. Neither WebView2 nor
+/// Android WebView includes it on custom-scheme requests handled by the host.
 pub fn ask_for(headers: &mut HeaderMap) {
     if !headers.contains_key(ACCEPT_LANGUAGE)
         && let Some(languages) = header(&get())
@@ -19,7 +19,7 @@ fn header(languages: &[String]) -> Option<HeaderValue> {
     HeaderValue::from_str(&languages.join(",")).ok()
 }
 
-/// The tags of the languages, such as `ja-JP`, most preferred first.
+/// Returns BCP 47 language tags (e.g., `ja-JP`) ordered from most to least preferred.
 #[cfg(target_os = "windows")]
 pub fn get() -> Vec<String> {
     windows::System::UserProfile::GlobalizationPreferences::Languages()

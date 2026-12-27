@@ -22,13 +22,13 @@ import { grantedScopes } from "./scopes.ts";
 
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
-/** Who is calling: an account, and what this request may do with it. */
+/** Authenticated caller identity and authorized scopes for a request. */
 export interface Principal {
   user: SessionUser;
   scopes: ReadonlySet<Scope>;
-  /** The OAuth client of a bearer token; null for a browser session. */
+  /** OAuth client ID for bearer tokens, or null for browser sessions. */
   clientId: string | null;
-  /** Names the credential, for rate limiting: a browser session, or an app's grant. */
+  /** Rate-limit key identifying the credential (browser session or OAuth grant). */
   credential: string;
 }
 
@@ -43,8 +43,8 @@ export type AppEnv = {
 export const defineAppHandler = createFactory<AppEnv>().defineHandler;
 
 /**
- * Validates a `param` for {@link defineAppHandler} so that a path which cannot name anything is not
- * found, as one whose ID does not exist, instead of being a bad request.
+ * Validates a route `param` for {@link defineAppHandler} and returns 404 (rather than 400) when
+ * the ID format is invalid, matching the response for a nonexistent resource.
  */
 export const orNotFound =
   <Schema extends z.ZodType>(schema: Schema) =>
@@ -54,9 +54,9 @@ export const orNotFound =
   };
 
 /**
- * Lets a request leave its JSON body out, for a handler that validates `json` after it: an empty
- * body reads as `{}`. Any other is read as JSON whatever its content type says; the validation
- * would take a body of another type for an empty object, and drop what it asks for without a word.
+ * Middleware allowing an omitted or empty JSON body before a `json`-validated handler: an empty
+ * body is normalized to `{}`. Non-empty bodies are always parsed as JSON regardless of
+ * Content-Type, preventing validation from silently treating non-JSON payloads as empty objects.
  */
 export const optionalJsonBody = defineMiddleware<AppEnv>(async ({ req }, next) => {
   const text = await req.text();
@@ -110,7 +110,7 @@ export async function currentSessionHash(request: Request): Promise<string | nul
   return token ? sha256(token) : null;
 }
 
-/** The browser session a request's cookie names: its account, and the session's ID. */
+/** Resolves the browser session from the request's session cookie, returning its user and session ID. */
 async function browserSession(
   request: Request,
   env: Env,
@@ -149,7 +149,7 @@ export async function sessionUser(request: Request, env: Env): Promise<SessionUs
   return (await browserSession(request, env))?.user ?? null;
 }
 
-/** The principal of a bearer access token, or null when it is malformed, expired or revoked. */
+/** Resolves the principal for a bearer access token, or returns null if malformed, expired, or revoked. */
 export async function tokenPrincipal(request: Request, env: Env): Promise<Principal | null> {
   const match = /^Bearer ([A-Za-z0-9_-]{43})$/u.exec(request.headers.get("authorization") ?? "");
   if (!match?.[1]) {
@@ -172,8 +172,8 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
 }
 
 /**
- * A request with an Authorization header is judged by its token alone, so a stale token never
- * falls back to a cookie; anything else needs a browser session.
+ * Resolves the request principal. Requests with an Authorization header are authenticated solely
+ * by bearer token (never falling back to a cookie); all other requests require a browser session.
  */
 export async function requestPrincipal(request: Request, env: Env): Promise<Principal | null> {
   if (request.headers.has("authorization")) {
@@ -209,7 +209,7 @@ export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
   if (limited) {
     return limited;
   }
-  // The tools of an agent send no more than the request to them had.
+  // Internal MCP tool dispatches already passed the body limit on the outer `/mcp` request.
   const refused = isInternalRequest(context.req.raw) ? null : await refuseLargeBody(context);
   if (refused) {
     return refused;
@@ -222,8 +222,8 @@ export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
 const scopeChecks = new WeakSet<object>();
 
 /**
- * Refuses the request unless the principal holds the scope. Every authenticated route has one.
- * The refusal names the scope only when authorizing again could grant it.
+ * Middleware requiring `scope` on every authenticated route. Includes `WWW-Authenticate` with the
+ * missing scope only when re-authorization could grant it.
  */
 export function requireScope(scope: Scope) {
   const check = defineMiddleware<AppEnv>(async (context, next) => {
@@ -250,7 +250,7 @@ export function requireScope(scope: Scope) {
   return check;
 }
 
-/** Lets any authenticated principal through: the route only tells it who it signs in as. */
+/** Allows any authenticated principal; used for identity-only routes that return the current user. */
 export const requireIdentity = defineMiddleware<AppEnv>(async (_context, next) => {
   await next();
   return undefined;

@@ -30,13 +30,13 @@ import saveSession from "./save-session.sql";
 import { preparePlayback } from "./schema.ts";
 import trimDevices from "./trim-devices.sql";
 
-/** A player reports state a few times a second at most; far more is a broken client. */
+/** Maximum client messages allowed per second before closing the connection as misbehaving. */
 const MESSAGES_PER_SECOND = 20;
 
-/** How long a connection ticket stays valid: long enough to open a socket right away. */
+/** WebSocket connection ticket TTL in milliseconds. */
 const TICKET_MILLIS = 30_000;
 
-/** Devices that have not connected for this long are forgotten. */
+/** Inactivity duration (ms) after which disconnected devices are pruned. */
 const DEVICE_RETENTION_MILLIS = 180 * 24 * 60 * 60 * 1000;
 
 interface Attachment {
@@ -52,12 +52,11 @@ export interface PlaybackOverview {
 }
 
 /**
- * The playback hub of one profile of an account. Every open client of the profile keeps a
- * hibernatable WebSocket here; the object sleeps between messages, so an idle connection costs
- * nothing but the connection.
+ * Playback hub Durable Object for a single profile. Maintains hibernatable WebSockets for
+ * connected clients so idle connections incur no compute cost between messages.
  */
 export class PlaybackDurableObject extends DurableObject<Env> {
-  /** Messages each connection sent in its current second; forgotten on hibernation. */
+  /** Per-connection message count in the current second (reset on hibernation). */
   readonly #messageRates = new WeakMap<
     WebSocket,
     {
@@ -67,7 +66,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   >();
   readonly #sql: SqlStorage;
   readonly #hub: PlaybackHub;
-  /** Sockets whose close is being handled: they are no device any more. */
+  /** Sockets currently being closed and excluded from active device lookups. */
   readonly #closing = new Set<WebSocket>();
 
   constructor(state: DurableObjectState, env: Env) {
@@ -76,7 +75,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     this.#sql = state.storage.sql;
     state.storage.transactionSync(() => preparePlayback(this.#sql));
     this.#hub = new PlaybackHub(() => this.#connections(), this.#store());
-    // Clients ping to keep their connection and notice a dead one; answering needs no wake-up.
+    // Auto-reply to client keepalive pings without waking the Durable Object.
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -133,34 +132,34 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** The devices and the session, for clients without a connection. */
+  /** Returns current devices and playback session state for HTTP callers. */
   overview(): PlaybackOverview {
     return this.#hub.overview();
   }
 
-  /** The library is now at `revision`: the connected pages pull what changed. */
+  /** Broadcasts the new library `revision` so connected clients pull incremental changes. */
   libraryChanged(revision: number): void {
     this.#hub.libraryChanged(revision);
   }
 
-  /** The account's imports moved on: the connected pages read them again. */
+  /** Notifies connected clients that import jobs have updated. */
   jobsChanged(): void {
     this.#hub.jobsChanged();
   }
 
-  /** The listener erased part of the history: what was played last forgets it too. */
+  /** Clears erased plays from the hub's last-played session state. */
   forgetHistory(erased: ErasedPlays): void {
     this.#hub.forgetHistory(erased);
   }
 
-  /** Closes every connection: the pages connect again, to the hub of the library in use. */
+  /** Closes all WebSocket connections so clients reconnect to the newly active library's hub. */
   disconnect(): void {
     for (const socket of this.ctx.getWebSockets()) {
       socket.close(1012, "The library was replaced");
     }
   }
 
-  /** Runs a command or transfer for a client without a connection. */
+  /** Executes a playback command or transfer for HTTP callers. */
   control(request: PlaybackControlRequest): {
     error: PlaybackCommandError | null;
   } {
@@ -188,7 +187,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     }
     const parsed = PlaybackClientMessageSchema.safeParse(candidate);
     if (!parsed.success) {
-      // A newer client may send what this hub does not know; ignoring it keeps them compatible.
+      // Ignore unrecognized messages from newer clients for forward compatibility.
       return;
     }
     const connection = this.#connection(socket);
@@ -250,7 +249,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     let attachment = socket.deserializeAttachment() as Attachment;
     return {
       id: attachment.id,
-      // The hub goes on with the connection after it had it remember something.
+      // Read updated attachment fields dynamically after `remember()` mutates them.
       get deviceId() {
         return attachment.deviceId;
       },
@@ -309,7 +308,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
           payload: JSON.stringify(device),
           updatedAt: now,
         });
-        // The hub remembers a bounded number of devices: the least recently seen goes first.
+        // Enforce a bounded device limit by evicting the least recently seen device.
         trimDevices.runSync(sql, {
           limit: LIMITS.playbackDevices,
         });

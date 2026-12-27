@@ -44,7 +44,7 @@ export const JobItemErrorSchema = z.object({
   retryable: z.boolean(),
 });
 
-/** A CUE sheet that a file embeds, as found, until someone chooses its encoding. */
+/** Raw embedded CUE sheet held until the user selects its text encoding. */
 export const PendingEmbeddedCueSchema = z.object({
   rawBase64: z.string().min(1),
   audioDurationMs: z.int().nonnegative().nullable().optional(),
@@ -62,12 +62,12 @@ const JobProgressSchema = z.object({
 export const PublicJobSummarySchema = z.object({
   id: JobIdSchema,
   label: z.string().trim().min(1).max(1100),
-  /** What the label is made of, for clients that word it in their own language. */
+  /** First filename in the job, used by clients to construct localized job labels. */
   firstFilename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable(),
   fileCount: z.int().nonnegative(),
   kind: z.enum(["ingest", "transform", "migration", "repair"]),
   status: JobStatusSchema,
-  /** Who transcodes its files: the server, or the computer that imported them. */
+  /** Execution target for transcoding: server-side (`cloud`) or client-side (`local`). */
   executor: z.enum(["cloud", "local"]),
   progress: JobProgressSchema,
   requestedAt: TimestampSchema,
@@ -107,7 +107,7 @@ const PublicJobFileSchema = z.object({
     .nullable(),
   /** Candidate readings when an embedded CUE sheet's text encoding needs confirmation. */
   embeddedCue: EmbeddedCueAmbiguitySchema.optional(),
-  /** Pictures the file embeds beyond those an import takes. */
+  /** Number of embedded pictures in the file exceeding the per-file import limit. */
   skippedPictures: z.int().positive().optional(),
   updatedAt: TimestampSchema,
 });

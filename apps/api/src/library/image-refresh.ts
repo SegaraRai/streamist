@@ -18,7 +18,7 @@ import listRefreshCandidates from "./queries/images/list-refresh-candidates.sql"
 import { currentRevision, libraryOwner } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
-/** Images queued by one repair; a later repair queues the rest. */
+/** Maximum images queued for refresh per repair run; remaining images are queued on later runs. */
 const REFRESHES_PER_REPAIR = 500;
 
 interface OutdatedImage {
@@ -27,14 +27,13 @@ interface OutdatedImage {
   name: string;
   sourceFileId: string;
   objectKey: string;
-  /** Another refresh of it is waiting or running. */
+  /** True if another refresh job for this image is already pending or running. */
   queued: boolean;
 }
 
 /**
- * Images whose variants have other widths than the current preset gives them: they were rendered
- * before the preset changed. An image is as wide as its widest variant, which is no wider than its
- * original, so that width stands in for the original's.
+ * Finds live images whose variant widths do not match the current preset (rendered before a preset
+ * change). Uses the widest variant width as a proxy for the original's width.
  */
 export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
   const rows = listRefreshCandidates.runSync(lib.sql);
@@ -59,8 +58,8 @@ export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
 }
 
 /**
- * Queues the outdated images that are not queued yet to be rendered again from their originals, in
- * one job the server's transcoder (or a local transcoder when `executor` is `"local"`) runs.
+ * Queues unqueued outdated images for re-rendering from their originals in a single repair job
+ * (executed by cloud Containers or a local transcoder when `executor` is `"local"`).
  */
 export async function queueImageRefreshes(
   lib: LibraryDurableObject,
@@ -114,9 +113,9 @@ export async function queueImageRefreshes(
 }
 
 /**
- * Replaces an image's variants with those a refresh rendered. A source narrower than a planned
- * width renders at its own width for each wider one, so only the widest plan of each size is
- * kept. If the image was deleted meanwhile, what was rendered for it is deleted too.
+ * Replaces an image's variants with refreshed renditions. Because narrow sources cap at their
+ * original width across larger preset targets, only the widest planned variant per output size is
+ * retained. If the image was deleted concurrently, the newly rendered objects are queued for deletion.
  */
 export function refreshImage(
   lib: LibraryDurableObject,

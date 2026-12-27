@@ -15,10 +15,10 @@ const SERVICE = "app.streamist.cli";
 
 type Entry = Pick<AsyncEntry, "getPassword" | "setPassword" | "deleteCredential">;
 
-/** Opens an entry of the system keyring; throws where there is no keyring. */
+/** Opens a system keyring entry; throws if no keyring is available. */
 export type OpenEntry = (username: string) => Entry;
 
-/** Where an account's tokens are kept: the system keyring, or a file where Linux has none. */
+/** Token storage backend: the system keyring, or a fallback file on Linux without Secret Service. */
 export type TokenPlace = "keyring" | "file";
 
 interface Storage {
@@ -27,15 +27,15 @@ interface Storage {
   linux?: boolean;
 }
 
-/** Loads the keyring from npm, or from the file next to a standalone executable. */
+/** Loads the native keyring module from npm or from beside a standalone executable. */
 async function systemKeyring(): Promise<OpenEntry> {
   const { AsyncEntry } = standaloneDirectory
     ? (createRequire(import.meta.url)(
         join(standaloneDirectory, STANDALONE_KEYRING_FILENAME),
       ) as typeof import("@napi-rs/keyring"))
     : await import("@napi-rs/keyring");
-  // Left to choose, the library falls back to the kernel's keyring, which forgets a sign-in when
-  // the SSH connection ends, the computer restarts or a few days pass, depending on the system.
+  // By default, the library falls back to the Linux kernel keyring, which drops credentials when
+  // the SSH session ends, on reboot, or after a timeout depending on the system.
   return (username) =>
     new AsyncEntry(SERVICE, username, {
       linux: {
@@ -44,7 +44,7 @@ async function systemKeyring(): Promise<OpenEntry> {
     });
 }
 
-/** Whether a keyring error says that there is no Secret Service, rather than a locked one. */
+/** Returns true if a keyring error indicates no Secret Service is available (rather than locked). */
 const missing = (error: unknown) => (error as { code?: unknown }).code === "PlatformFailure";
 
 function unusable(cause: unknown) {
@@ -57,7 +57,7 @@ function unusable(cause: unknown) {
 
 export const credentialsDirectory = (dir = directory) => join(dir, "credentials");
 
-/** Finds out where a new sign-in can be kept, by keeping something there for a moment. */
+/** Probes where new credentials can be stored by performing a temporary write and delete. */
 export async function chooseTokenPlace({
   dir = directory,
   open,
@@ -95,13 +95,13 @@ const fileSchema = z.object({
 });
 
 /**
- * The account's tokens, in the system keyring or, on Linux without one, in a file. Processes take
- * turns on a lock file in the config directory, because the server rotates refresh tokens and
- * revokes a sign-in whose old one is used again.
+ * Token store for an account, backed by the system keyring or (on Linux without Secret Service)
+ * a private file. Access is serialized with a lock file in the config directory because the server
+ * rotates refresh tokens and revokes the session if an old refresh token is reused.
  *
- * `place` says where a new sign-in goes. Without it the tokens stay where they are: the file
- * counts while it exists, as a desktop session has a keyring that an SSH session of the same
- * user lacks.
+ * `place` specifies where new credentials are written. When omitted, existing storage is preserved:
+ * a credentials file takes precedence while present, since a desktop session may have a keyring
+ * that an SSH session for the same user lacks.
  */
 export async function accountTokens(
   entry: Account,
@@ -138,7 +138,7 @@ export async function accountTokens(
         )
       : Promise.resolve(false);
 
-  /** Runs `task` on the keyring; `absent` is the answer where there is none. */
+  /** Runs `task` against the keyring, returning `absent()` on Linux when no Secret Service exists. */
   async function inKeyring<T, U>(
     task: (refresh: Entry, access: Entry) => Promise<T>,
     absent: () => U,
@@ -215,7 +215,7 @@ export async function accountTokens(
           () => undefined,
         );
       } catch (error) {
-        // The sign-in was the file's; an older one in a locked keyring cannot be reached.
+        // Credentials were stored in the file; ignore unreachable entries in a locked keyring.
         if (!kept) {
           throw error;
         }

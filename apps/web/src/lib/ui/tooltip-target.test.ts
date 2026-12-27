@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { tooltipTarget } from "./tooltip-target.ts";
 
-/** An element that matches the target selector, with these attributes and this text. */
+/** Creates a minimal mock Element matching the tooltip target selector. */
 function element(attributes: Record<string, string>, text = "", properties: object = {}) {
   const node = {
     ...properties,
@@ -15,12 +15,12 @@ function element(attributes: Record<string, string>, text = "", properties: obje
 }
 
 describe("tooltipTarget", () => {
-  it("names an icon by its label", () => {
+  it("uses aria-label for icon-only controls", () => {
     const button = element({ "aria-label": "Next" });
     expect(tooltipTarget(button)).toEqual({ element: button, text: "Next" });
   });
 
-  it("leaves out controls whose name shows, or that have a title, an open menu or an empty text", () => {
+  it("returns null for labeled controls, elements with title, expanded menus, or empty data-tooltip", () => {
     expect(tooltipTarget(element({ "aria-label": "Play" }, "Play"))).toBeNull();
     expect(tooltipTarget(element({ "aria-label": "Next", title: "Next" }))).toBeNull();
     expect(tooltipTarget(element({ "aria-label": "More", "aria-expanded": "true" }))).toBeNull();
@@ -28,20 +28,20 @@ describe("tooltipTarget", () => {
     expect(tooltipTarget(null)).toBeNull();
   });
 
-  it("takes an explicit text, also beside visible text", () => {
+  it("uses explicit data-tooltip text even when visible text is present", () => {
     expect(tooltipTarget(element({ "data-tooltip": "Saved offline" }, "1"))?.text).toBe(
       "Saved offline",
     );
   });
 
-  it("shows none over the open menu of a popover's button", () => {
+  it("suppresses tooltips on popover trigger buttons while their popover is open", () => {
     const menuButton = (open: boolean) =>
       element({ "aria-label": "Devices" }, "", { popoverTargetElement: { matches: () => open } });
     expect(tooltipTarget(menuButton(false))?.text).toBe("Devices");
     expect(tooltipTarget(menuButton(true))).toBeNull();
   });
 
-  it("repeats text only while part of it is cut off", () => {
+  it("returns element text for data-tooltip-if-cut only when content overflows", () => {
     const label = (size: object) =>
       element({ "data-tooltip-if-cut": "" }, " A long title ", {
         scrollWidth: 100,

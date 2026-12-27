@@ -29,7 +29,7 @@
   let pending = $state(false);
   let error = $state<UiMessage>();
 
-  // Opening the dialog again starts afresh.
+  // Clear any previous error message when the dialog closes.
   $effect(() => {
     const dialog = element;
     const clear = () => {

@@ -5,8 +5,8 @@ import { z } from "zod";
 import { pageApi } from "#lib/server/page-api.ts";
 
 /**
- * The first page of the history, read with the page's own credentials so that the first render
- * already lists it. Null where it cannot be read; the page then reads it itself.
+ * Fetches the first page of playback history during SSR using the page's credentials.
+ * Returns null on failure so the client can fetch it after hydration.
  */
 export const getHistoryOverview = query(async () => {
   const read = pageApi();

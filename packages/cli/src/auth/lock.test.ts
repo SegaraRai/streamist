@@ -7,7 +7,7 @@ import { expect, it } from "vite-plus/test";
 
 import { withFileLock } from "./lock.ts";
 
-it("runs tasks on one lock one at a time and takes over an abandoned lock", async () => {
+it("serializes tasks on a lock file and reclaims a stale lock", async () => {
   const dir = await mkdtemp(join(tmpdir(), "streamist-lock-"));
   try {
     const path = join(dir, "locks", "a.lock");
@@ -59,5 +59,5 @@ it("takes the lock while another holder is still deleting it", async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  // Four hundred turns on the file system outlast the default timeout beside parallel builds.
+  // 400 sequential filesystem lock acquisitions can exceed the default timeout during parallel builds.
 }, 30_000);

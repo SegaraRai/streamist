@@ -574,7 +574,7 @@ fn tagged_with_pictures(pictures: &[(u8, &[u8])]) -> Vec<u8> {
 async fn renders_and_stores_each_embedded_picture() {
     use sha2::{Digest, Sha256};
     let (front, back, leaflet) = (png(64, 32), png(32, 64), png(16, 16));
-    // The back cover comes first and the front cover is stored twice; a leaflet goes unasked.
+    // Back cover is stored first, front cover is duplicated, and a leaflet picture is unrequested.
     let server = Server::start(tagged_with_pictures(&[
         (4, &back),
         (3, &front),

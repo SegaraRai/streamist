@@ -9,9 +9,9 @@ export const RepairReportSchema = z.object({
   danglingTrackAlbumIds: z.int().nonnegative(),
   danglingTrackArtistIds: z.int().nonnegative(),
   orphanVariants: z.int().nonnegative(),
-  /** Imported logs, notes, lyrics and booklets that no album holds yet; missing from older reports. */
+  /** Imported supplemental files (logs, notes, lyrics, booklets) not yet attached to an album; omitted in older reports. */
   unattachedFiles: z.int().nonnegative().default(0),
-  /** Artists that nothing credits and no one described; missing from older reports. */
+  /** Unreferenced artists with no description; omitted in older reports. */
   unusedArtists: z.int().nonnegative().default(0),
   terminalJobsMissingEntities: z.int().nonnegative(),
   missingVariantObjects: z.int().nonnegative(),
@@ -19,9 +19,9 @@ export const RepairReportSchema = z.object({
   unreferencedArtifactObjects: z.int().nonnegative(),
   requeuedJobs: z.int().nonnegative(),
   queuedArtifactDeletions: z.int().nonnegative(),
-  /** Images rendered at sizes other than the current ones. */
+  /** Images whose rendered variant widths do not match the current preset. */
   outdatedImages: z.int().nonnegative(),
-  /** Of those, the images queued to be rendered again. */
+  /** Subset of outdated images queued for re-rendering. */
   queuedImageRefreshes: z.int().nonnegative(),
   /** Sources missing current image placeholders, source technical info, or audio analysis. */
   outdatedMetadata: z.int().nonnegative(),
@@ -29,7 +29,7 @@ export const RepairReportSchema = z.object({
   queuedMetadataBackfills: z.int().nonnegative(),
   /** Repair jobs created for local execution when `transcode: "local"` is requested. */
   localRepairJobIds: z.array(z.string()),
-  /** Some objects in the bucket were not looked at. */
+  /** True if the R2 object scan hit its pagination limit before inspecting every object. */
   objectScanTruncated: z.boolean(),
   /** Only a batch of unrecorded job expectations was backfilled during this check. */
   jobScanTruncated: z.boolean(),

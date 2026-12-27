@@ -125,7 +125,7 @@ function command(connection: FakeConnection, type: "play" | "pause") {
   });
 }
 
-/** The connection starts playing by itself. */
+/** Simulates a connection claiming playback ownership with its local state. */
 function claim(connection: FakeConnection, state: Partial<PlaybackState> = {}) {
   send(connection, {
     type: "state",
@@ -169,7 +169,7 @@ describe("playback hub", () => {
     expect(alarm).toBeNull();
   });
 
-  it("tells the devices when a paused player becomes dormant, and when it goes on", () => {
+  it("broadcasts dormancy when a paused player expires and clears it on resume", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);
     const shown = () => remote.last("devices")?.devices.find(({ active }) => active)?.deviceId;
@@ -194,7 +194,7 @@ describe("playback hub", () => {
     expect(shown()).toBe(desk);
   });
 
-  it("does what the user asks on the device itself while the player is dormant", () => {
+  it("routes commands to the local device when the active player is dormant", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);
     claim(player, { playing: false });
@@ -220,7 +220,7 @@ describe("playback hub", () => {
     expect(session.dormant).toBeUndefined();
   });
 
-  it("wakes a dormant player when it is chosen, but not when it reconnects", () => {
+  it("wakes a dormant player on explicit transfer, but preserves dormancy on reconnect", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);
     claim(player, { playing: false });
@@ -242,7 +242,7 @@ describe("playback hub", () => {
     expect(remote.last("devices")?.devices.find(({ active }) => active)?.deviceId).toBe(desk);
   });
 
-  it("forgets the recent tracks that were erased, and tells the devices", () => {
+  it("prunes purged history entries and broadcasts the updated session", () => {
     const entry = (id: string, startedAt: number) => ({ id, trackId: track, startedAt });
     const connection = new FakeConnection("a");
     connection.deviceId = desk;
@@ -258,7 +258,7 @@ describe("playback hub", () => {
     expect(session.revision).toBe(revision);
   });
 
-  it("counts a paused transfer as a fresh pause and forgets the pause once playing", () => {
+  it("resets pausedAt on transfer of a paused session and clears it on resume", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);
     claim(player, { playing: false });
@@ -321,7 +321,7 @@ describe("playback hub", () => {
     expect(connect("new", phone).last("welcome")?.session.history).toHaveLength(50);
   });
 
-  it("lists connected devices once, however many connections each has", () => {
+  it("deduplicates devices with multiple open connections", () => {
     connect("desk-1", desk);
     connect("desk-2", desk);
     const remote = connect("phone", phone);
@@ -329,7 +329,7 @@ describe("playback hub", () => {
     expect(remote.last("welcome")?.devices).toHaveLength(2);
   });
 
-  it("makes the device that starts playing the player, and remotes control it", () => {
+  it("assigns playback ownership to the claiming device and forwards remote commands to it", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);
     claim(player);
@@ -347,7 +347,7 @@ describe("playback hub", () => {
     expect(remote.last("result")).toMatchObject({ error: null });
   });
 
-  it("refuses a remote command with nowhere to play, then plays on the last device", () => {
+  it("rejects remote commands when no device is available and falls back to the last active device once reconnected", () => {
     const remote = connect("phone", phone, { canPlay: false });
     command(remote, "play");
     expect(remote.last("result")).toMatchObject({ error: "no_active_device" });
@@ -389,7 +389,7 @@ describe("playback hub", () => {
     expect(remote.last("session")?.session.state?.queue.currentTrackId).toBe(track);
   });
 
-  it("transfers playback with the position it reached", () => {
+  it("transfers playback with the current elapsed position", () => {
     const player = connect("desk", desk);
     const other = connect("phone", phone);
     claim(player);
@@ -410,7 +410,7 @@ describe("playback hub", () => {
     expect(session.state?.playing).toBe(true);
   });
 
-  it("refuses a transfer that was decided on a session that has changed since", () => {
+  it("ignores conditional transfers with a stale session revision", () => {
     const desktop = connect("desktop", desk);
     const mobile = connect("mobile", phone);
     const { revision } = session;
@@ -437,7 +437,7 @@ describe("playback hub", () => {
     expect(session.activeConnectionId).toBe("desktop");
   });
 
-  it("plays in the tab last in the foreground, and moves to a tab that starts playing", () => {
+  it("targets the most recently focused tab on transfer and switches to a tab that claims playback", () => {
     const first = connect("tab-1", desk);
     now += 1;
     const second = connect("tab-2", desk);
@@ -473,7 +473,7 @@ describe("playback hub", () => {
       activeDeviceId: null,
       lastActiveDeviceId: desk,
     });
-    // Where it was lost: nobody heard what would have played while the hub waited.
+    // Position is frozen at disconnect time, not advanced during the reconnect grace period.
     expect(session.state).toMatchObject({
       playing: false,
       positionMs: 5_000,
@@ -483,7 +483,7 @@ describe("playback hub", () => {
     expect(remote.last("devices")?.devices.every(({ active }) => !active)).toBe(true);
   });
 
-  it("counts on while it waits, for a player that comes back", () => {
+  it("advances elapsed position when a disconnected player reconnects within the grace period", () => {
     const player = connect("desk", desk);
     claim(player);
     now += 5_000;
@@ -496,7 +496,7 @@ describe("playback hub", () => {
     });
   });
 
-  it("hands playing over to the connection that replaces a half-open one", () => {
+  it("transfers ownership immediately when a new connection specifies previousConnectionId", () => {
     const stale = connect("desk", desk);
     claim(stale);
     const fresh = new FakeConnection("desk-new");
@@ -512,7 +512,7 @@ describe("playback hub", () => {
     expect(devices.get(desk)?.volume).toBe(0.5);
   });
 
-  it("sends volume to the named device, not the one playing", () => {
+  it("routes setVolume to the target device rather than the active player", () => {
     const player = connect("desk", desk);
     const other = connect("phone", phone);
     claim(player);
@@ -528,7 +528,7 @@ describe("playback hub", () => {
     expect(hub.devices().find(({ deviceId }) => deviceId === phone)?.volume).toBe(0.2);
   });
 
-  it("lets an agent pick the device when none plays", () => {
+  it("allows external control requests to select a target device when idle", () => {
     const player = connect("desk", desk);
     connect("cli-like", phone, { canPlay: false });
     expect(hub.control({ type: "command", command: { type: "play" }, deviceId: phone })).toBe(
@@ -540,7 +540,7 @@ describe("playback hub", () => {
 });
 
 describe("library changes", () => {
-  it("tells every connected device the library's revision", () => {
+  it("broadcasts library revision updates to all identified connections", () => {
     const deskPage = connect("desk", desk);
     const phonePage = connect("phone", phone);
     const stranger = new FakeConnection("stranger");
@@ -550,11 +550,11 @@ describe("library changes", () => {
 
     expect(deskPage.last("library")).toEqual({ type: "library", revision: 42 });
     expect(phonePage.last("library")).toEqual({ type: "library", revision: 42 });
-    // A connection that has not said hello is no page yet.
+    // Unidentified connections (before hello) do not receive broadcasts.
     expect(stranger.sent).toEqual([]);
   });
 
-  it("tells every connected device that the imports moved on", () => {
+  it("broadcasts job status notifications to all identified connections", () => {
     const deskPage = connect("desk", desk);
     const stranger = new FakeConnection("stranger");
     connections.push(stranger);

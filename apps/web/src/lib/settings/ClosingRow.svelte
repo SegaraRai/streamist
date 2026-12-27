@@ -28,7 +28,7 @@
     } catch (cause) {
       app.error = errorMessage(cause, msg`Could not save this setting`);
     }
-    // As the app has it now, also after a failure.
+    // Reload current app state, including after a failed update.
     choice = await closingChoice();
   }
 </script>

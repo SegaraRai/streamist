@@ -15,38 +15,37 @@ import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
- * The host in Rust, which decides what plays, on which device, and what the account hears of it.
- * It has the service carry that out with [run], and hears what becomes of it with [tell]. Neither
- * needs a window. All but [run] is for the main thread.
+ * JNI bridge to the Rust playback host, which owns queue state, device routing, and account sync.
+ * The host dispatches commands to [PlaybackService] via [run] and receives state events via [tell].
+ * Works without an active UI window. All members except [run] must be called on the main thread.
  */
 internal object PlaybackHost {
     private val main = Handler(Looper.getMainLooper())
 
-    /** Has the service run for the host, once the host asked for it. */
+    /** Active MediaController binding used to start and retain [PlaybackService] for the host. */
     private var controller: ListenableFuture<MediaController>? = null
 
-    /** Counts the snapshots, for as long as the process may tell them. */
+    /** Monotonic counter for playback state snapshots emitted during this process lifetime. */
     private var sequence = 0L
 
-    /** How the device is connected, which the host may not have heard. */
+    /** Latest serialized network connectivity payload, cached until the host attaches. */
     private var network: String? = null
 
-    /** Whether the host listens, and so decides about whatever the player cannot by itself. */
+    /** Whether the Rust host is attached and handling queue/remote decisions. */
     var attached = false
         private set
 
-    /** Whether the system's controls only ask the host, because another device plays. */
+    /** Whether system media controls should forward all actions to the host (remote playback). */
     var forward = false
         private set
 
-    /** What plays on that device. */
+    /** Metadata and state of the track currently playing on a remote device. */
     var remote: RemoteTrack? = null
         private set
 
     /**
-     * Whether the user dismissed the notification, or closed the app with nothing playing here. It
-     * stays away until music plays here again or the user comes back to the app, whatever else
-     * changes.
+     * Whether the user dismissed the notification or closed the app while idle locally. Keeps the
+     * notification hidden until local playback resumes or the user returns to the app.
      */
     var hidden = false
 
@@ -84,8 +83,8 @@ internal object PlaybackHost {
     private external fun answer(call: Long, result: String, failed: Boolean)
 
     /**
-     * Starts the host, unless it runs. Not for the main thread: where Android started only the
-     * service, and not the app, it has to open its files first.
+     * Initializes the Rust playback host if not already running. Must not be called on the main
+     * thread: when Android starts only the background service, this opens local data files first.
      */
     fun begin(context: Context): Boolean =
         begin(context, context.dataDir.absolutePath, context.cacheDir.absolutePath)
@@ -95,45 +94,45 @@ internal object PlaybackHost {
     }
 
     /**
-     * Asks for "play", "pause", "next" or "previous"; with "transfer" to play on this device in
-     * place of the other, and with "stop" to come here paused.
+     * Sends a transport command ("play", "pause", "next", "previous", "transfer" to take over
+     * playback locally, or "stop" to transfer locally in a paused state).
      */
     fun request(name: String) = event(name, null)
 
-    /** Asks for playback to go on on another device. */
+    /** Requests transferring playback to another device ID. */
     fun transferTo(device: String) {
         if (attached) {
             tell("transfer", JSONObject.quote(device))
         }
     }
 
-    /** Asks the device that plays to go to a position. */
+    /** Requests seeking the active playback device to `positionMs`. */
     fun seekTo(positionMs: Long) {
         if (attached) {
             tell("seek", (positionMs / 1000.0).toString())
         }
     }
 
-    /** Asks the device that plays for a volume from 0 to 1. */
+    /** Requests setting the active playback device's volume (normalized 0.0 to 1.0). */
     fun setVolume(volume: Double) {
         if (attached) {
             tell("volume", volume.toString())
         }
     }
 
-    /** The player plays, stopped, or went on into another track. */
+    /** Reports a player state or track transition to the host. */
     fun changed(service: PlaybackService) = event("state", service)
 
-    /** The current track cannot play. */
+    /** Reports a playback error on the current track to the host. */
     fun failed() = event("error", null)
 
-    /** The system's controls moved the position. */
+    /** Reports a seek initiated from system media controls to the host. */
     fun seeked(service: PlaybackService) = event("seeked", service)
 
-    /** The user closed the app, which may be to stop the music too. */
+    /** Reports that the app task was closed by the user. */
     fun closed() = event("closed", null)
 
-    /** How the device is connected, as browsers name it. */
+    /** Reports network connectivity status using browser-style connection type names. */
     fun network(online: Boolean, type: String) {
         network = JSONObject().put("online", online).put("type", type).toString()
         tellNetwork()
@@ -152,8 +151,8 @@ internal object PlaybackHost {
     }
 
     /**
-     * The host calls it from any thread, and hears of the end with [answer]. `account` is the one
-     * that the service last had a track of.
+     * Entry point called from Rust on any thread; dispatches to the main thread and completes via
+     * [answer]. `account` identifies the account associated with the service's current/saved track.
      */
     @JvmStatic
     fun run(context: Context, call: Long, command: String, account: String?, args: String) {
@@ -180,7 +179,7 @@ internal object PlaybackHost {
             action(Result.success(it))
             return
         }
-        // One that is done was for a service that has ended since.
+        // A completed future belonged to a previous service instance that has since stopped.
         val connecting = controller?.takeUnless { it.isDone } ?: run {
             controller?.let(MediaController::releaseFuture)
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -228,7 +227,7 @@ internal object PlaybackHost {
             "setVolume" -> service.setVolume(args.getDouble("volume").toFloat())
             "clear" -> service.clear()
             "end" -> {
-                // The host has nothing open any more. A headset may have the service start over.
+                // Host disconnected; a headset button may restart the service later.
                 attached = false
                 forward = false
                 remote = null
@@ -238,7 +237,7 @@ internal object PlaybackHost {
                 service.end()
             }
             else -> {
-                // The service may be a new one, which has nothing loaded yet.
+                // Service may have just started with no media loaded yet.
                 service.restoreSavedPlayback(account)
                 when (command) {
                     "state" -> {}
@@ -268,7 +267,7 @@ internal object PlaybackHost {
             .put("item", item?.mediaId ?: JSONObject.NULL)
             .put(
                 "source",
-                // The address as the host gave it, without whom it is read for.
+                // Original server URL without the `#account/profile` media-store fragment.
                 item?.localConfiguration?.uri?.toString()?.substringBefore('#') ?: JSONObject.NULL,
             )
             .put("positionSeconds", player.currentPosition / 1000.0)

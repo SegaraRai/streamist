@@ -18,29 +18,29 @@ import type { PlayerEnvironment } from "./environment.ts";
 import type { playbackMedia } from "./media.ts";
 import type { PlayRecorder } from "./recorder.ts";
 
-/** How often the playing device re-anchors its position while nothing else changes. */
+/** Interval (ms) between periodic position broadcasts while playing without other state changes. */
 const POSITION_REPORT_MILLIS = 30_000;
 
-/** Tracks that fail one after another before playback gives up rather than skipping on. */
+/** Maximum consecutive track failures before playback stops instead of skipping further. */
 const MAX_CONSECUTIVE_FAILURES = 3;
 
-/** How far a track may be from its end, beyond the time since its last position, and still end. */
+/** Margin (seconds) beyond elapsed time used to distinguish natural track end from a manual skip. */
 const ADVANCE_SLACK_SECONDS = 2;
 
-/** Why the player leaves the current entry, or starts it over. */
+/** Reason for leaving or restarting the current queue entry. */
 export type TrackChange =
-  /** It played to its end; `repeat` plays it again. */
+  /** Track played to completion; `repeat` replays the same track. */
   | "ended"
   | "repeat"
   | "next"
   | "previous"
-  /** The listener chose something else to play. */
+  /** User explicitly selected another track or context. */
   | "selected"
-  /** The listener removed it from the queue. */
+  /** User removed the current entry from the queue. */
   | "removed"
   | "failed";
 
-/** How the history names a change: why the play before it ended, and why the next one began. */
+/** Maps each `TrackChange` to its play-history end reason and next-track start reason. */
 const PLAY_REASONS = {
   ended: {
     end: "finished",
@@ -82,7 +82,7 @@ export interface AudioCallbacks {
   readonly current: () => Track | null;
   readonly playQueue: () => PlayQueue;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
-  /** What plays after the current entry unless something changes; see `reserveNext`. */
+  /** Media queued to play after the current entry if nothing changes; see `reserveNext`. */
   readonly next: () => PlaybackMedia | null;
   readonly ownsAudio: () => boolean;
   readonly lastPositionReport: () => number;
@@ -91,20 +91,20 @@ export interface AudioCallbacks {
   readonly syncMediaSession: () => void;
   readonly onEnded: () => void;
   /**
-   * The audio went on into the next track, at the end of this one or, with "next", because the
-   * system's own controls skipped. `holds` says whether it still plays that track.
+   * Called when the backend advances to the next track—either at natural track end or (`"next"`)
+   * via native system controls. `holds()` reports whether the backend still holds that track.
    */
   readonly onAdvanced: (change: "ended" | "next", holds: () => boolean) => void;
   readonly onNextTrack: () => void;
   readonly onPreviousTrack: () => void;
-  /** The system's play and pause buttons, while they are forwarded; see `forwardControls`. */
+  /** Forwarded system play/pause button events; see `forwardControls`. */
   readonly onPlayRequested: () => void;
   readonly onPauseRequested: () => void;
-  /** They ask for playback to go to another device, or with null to come here. */
+  /** System request to transfer playback to `deviceId` (or null to transfer back locally). */
   readonly onTransferRequested: (deviceId: string | null) => void;
-  /** They ask for the other device to stop. */
+  /** System request to stop playback on the active remote device. */
   readonly onStopRequested: () => void;
-  /** The system's controls move the position or the volume of the device that plays. */
+  /** System request to seek or change volume on the active playback device. */
   readonly onSeekRequested: (seconds: number) => void;
   readonly onVolumeRequested: (volume: number) => void;
   readonly onSkipFailed: () => Promise<void>;
@@ -126,9 +126,9 @@ export class PlayerAudio {
   #lastPersist = 0;
   /** Incremented whenever playback ownership changes or audio is cleared, canceling in-flight loads. */
   #epoch = 0;
-  /** Counts the tracks loaded, to tell whether another was since. */
+  /** Incremented on each backend load to detect whether another track was loaded since. */
   #loads = 0;
-  /** The clock when the position was last reported. */
+  /** `performance.now()` timestamp of the last position update. */
   #positionAt = 0;
 
   constructor(environment: PlayerEnvironment, callbacks: AudioCallbacks, recorder: PlayRecorder) {
@@ -168,7 +168,7 @@ export class PlayerAudio {
     return this.#backend?.kind ?? "browser";
   }
 
-  /** The ID of the play under way, as the hub knows it. */
+  /** Active play history ID as tracked by the hub. */
   get playId(): string | null {
     return this.#recorder.playId;
   }
@@ -181,7 +181,7 @@ export class PlayerAudio {
     }
   }
 
-  /** Ends the play under way in the history, where the audio stands now. */
+  /** Records the current position and ends the active play history entry. */
   endPlay(reason: PlayEndReason) {
     if (this.#backend) {
       this.#recorder.sample(this.#backend.positionSeconds);
@@ -225,10 +225,10 @@ export class PlayerAudio {
       if (!this.#callbacks.ownsAudio()) {
         return;
       }
-      // The history ends the track here: from now on the position is in the next one.
+      // Finalize the finished track's play record before position moves to the next track.
       const end = trackSeconds(this.#callbacks.current());
       const elapsed = (performance.now() - this.#positionAt) / 1000;
-      // Only the system's controls of the native apps skip without asking this page.
+      // Only native system media controls can advance directly without going through the page.
       const finished =
         audio.kind === "browser" || end - this.position <= elapsed + ADVANCE_SLACK_SECONDS;
       if (finished) {
@@ -309,26 +309,27 @@ export class PlayerAudio {
     this.position = 0;
   }
 
-  /** Has the backend go on into this track by itself when the current one ends. */
+  /** Queues the next track on the backend for gapless transition when the current track ends. */
   reserveNext(media: PlaybackMedia | null) {
     void this.#backend?.setNext(media).catch(() => {});
   }
 
-  /** Has the backend fetch what may play soon. */
+  /** Requests the backend to prefetch upcoming tracks. */
   prefetch(media: readonly PlaybackMedia[]) {
     void this.#backend?.prefetch(media).catch(() => {});
   }
 
-  /** Has the system's controls ask this page rather than act on its own, stopped audio. */
+  /** Publishes available remote output devices to the backend's system controls. */
   offerOutputs(outputs: readonly PlaybackOutput[]) {
     void this.#backend?.offerOutputs(outputs).catch(() => {});
   }
 
+  /** Enables or disables forwarding system media controls to a remote device. */
   forwardControls(forward: boolean, remote: RemotePlayback | null) {
     void this.#backend?.forwardControls(forward, remote).catch(() => {});
   }
 
-  /** Loads media, and what follows it, as a load forgets what was reserved. */
+  /** Loads `media` and re-queues the next track, since `backend.load` clears any queued next track. */
   async #load(backend: PlaybackBackend, media: PlaybackMedia, positionSeconds = 0) {
     this.#loads++;
     await backend.load(media, positionSeconds);
@@ -344,7 +345,7 @@ export class PlayerAudio {
     return this.#backend?.source === this.#environment.resolveSource(media.source);
   }
 
-  /** Takes new metadata or gain for the current track, if the backend has it loaded. */
+  /** Updates metadata and gain for the current track if it is currently loaded in the backend. */
   updateMetadata(media: PlaybackMedia) {
     if (this.#backend && this.holds(media)) {
       void this.#backend.updateMetadata(media).catch(() => {});
@@ -352,8 +353,8 @@ export class PlayerAudio {
   }
 
   /**
-   * Whether the current track sounds already, as when a headset resumed it while the app was
-   * closed.
+   * Returns true if the current track is already playing in the backend (e.g. resumed from a
+   * headset while the app was closed).
    */
   get playsCurrent(): boolean {
     if (!this.#backend || this.#backend.paused) {
@@ -364,7 +365,7 @@ export class PlayerAudio {
     return media !== undefined && this.holds(media);
   }
 
-  /** Goes on with what sounds already, as this page's own. */
+  /** Adopts already-playing backend audio as this player's active playback state. */
   async adopt() {
     if (!this.#backend) {
       return;
@@ -413,14 +414,14 @@ export class PlayerAudio {
     }
   }
 
-  /** Plays the current entry from its start; `change` is what made it current. */
+  /** Starts playback of the current queue entry from 0; `change` records why it became current. */
   async startCurrent(change: TrackChange) {
     this.endPlay(PLAY_REASONS[change].end);
     const track = this.#callbacks.current();
     this.position = 0;
     const media = track ? this.#callbacks.media(track) : undefined;
     if (!track || !media || !this.#backend) {
-      // A track the library lost or that has no audio yet is skipped.
+      // Skip tracks removed from the library or missing playable audio.
       if (track || currentEntry(this.#callbacks.playQueue())) {
         await this.#skipFailed();
       } else {
@@ -435,7 +436,7 @@ export class PlayerAudio {
       if (epoch !== this.#epoch || track.id !== this.#callbacks.current()?.id) {
         return;
       }
-      // Before it plays: the backend says so on its own, which must not look like a resumption.
+      // Begin the play record before `play()` so the backend's "play" event does not treat it as a resume.
       started = this.#recorder.begin(PLAY_REASONS[change].start);
       await this.#backend.play();
     } catch {
@@ -453,7 +454,7 @@ export class PlayerAudio {
     await this.#callbacks.persist();
   }
 
-  /** Takes note that the backend already plays the current entry, having gone on into it. */
+  /** Syncs state when the backend has already gaplessly advanced into the current entry. */
   async continueCurrent(change: TrackChange) {
     const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
@@ -470,7 +471,7 @@ export class PlayerAudio {
     await this.#callbacks.persist();
   }
 
-  /** Waits paused at the start of the current entry, ready to play. */
+  /** Loads the current entry at position 0 in a paused state. */
   async stopAtCurrent(change: TrackChange) {
     this.endPlay(PLAY_REASONS[change].end);
     this.playing = false;
@@ -565,10 +566,10 @@ export class PlayerAudio {
     this.#callbacks.syncMediaSession();
   }
 
-  /** Moves past a track that cannot play, until several in a row have failed. */
+  /** Skips an unplayable track, stopping after `MAX_CONSECUTIVE_FAILURES` consecutive failures. */
   async #skipFailed() {
     if (this.#environment.silent) {
-      // The track waits paused, as a real one would play.
+      // In silent/test mode without audio, stay paused on the track instead of skipping.
       this.playing = false;
       this.#callbacks.syncMediaSession();
       this.#callbacks.broadcast();

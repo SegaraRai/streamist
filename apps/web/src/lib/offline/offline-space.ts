@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro";
 import { formatBytes } from "#lib/format.ts";
 import { LocalizedError, currentLocale } from "#lib/i18n.ts";
 
-/** Reported when a download that was accepted could not finish. */
+/** Error messages reported when a queued offline download fails to complete. */
 export const deviceFull = msg`This device is out of storage, so the remaining tracks were not saved offline`;
 export const filesMissing = msg`Some tracks could not be saved offline because their files are not available`;
 

@@ -9,19 +9,19 @@ use std::{
 
 use super::{MediaError, fetch::Fetch};
 
-/// What a read brought.
+/// Result of a `MediaReader::read_at` call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Read {
-    /// As many bytes, which may be fewer than there was room for.
+    /// Number of bytes read into the caller's buffer (may be less than buffer length).
     Bytes(usize),
     End,
-    /// Nothing yet; the connection may be lost for now. Read again.
+    /// Timed out waiting for network data; the caller should retry.
     Waiting,
 }
 
 #[derive(Clone)]
 pub(super) enum Data {
-    /// A file on this device, and its size.
+    /// Local file handle and its total byte size.
     File(Arc<File>, u64),
     Fetch(Arc<Fetch>),
 }
@@ -31,7 +31,7 @@ struct Inner {
     closed: AtomicBool,
 }
 
-/// Reads one media file, from any thread.
+/// Thread-safe random-access reader for a single media file.
 #[derive(Clone)]
 pub struct MediaReader(Arc<Inner>);
 
@@ -48,7 +48,7 @@ impl MediaReader {
         data.clone().ok_or(MediaError::Closed)
     }
 
-    /// The size of the file, unless it does not become known within `wait`.
+    /// Returns the total file size, or `Ok(None)` if it is not yet known within `wait`.
     pub fn size(&self, wait: Duration) -> Result<Option<u64>, MediaError> {
         match self.data()? {
             Data::File(_, size) => Ok(Some(size)),
@@ -56,7 +56,7 @@ impl MediaReader {
         }
     }
 
-    /// Reads from `offset` on, waiting up to `wait` for the first byte.
+    /// Reads bytes starting at `offset`, waiting up to `wait` for data to become available.
     pub fn read_at(
         &self,
         offset: u64,
@@ -76,8 +76,8 @@ impl MediaReader {
         }
     }
 
-    /// Ends the reads that wait, and all later ones. A player may hold on to its stream for long
-    /// after it went on to another track.
+    /// Cancels any blocked reads and rejects subsequent reads. Called explicitly because native
+    /// players may retain stream handles long after advancing to another track.
     pub fn close(&self) {
         self.0.closed.store(true, Ordering::SeqCst);
         let data = self.0.data.lock().expect("no holder panics").take();

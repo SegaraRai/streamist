@@ -1,5 +1,5 @@
-//! The icon in the notification area, which is there for as long as the user has closing the window
-//! leave the app there. The window is only hidden, so what it does goes on.
+//! System tray icon shown on Windows when the close-to-tray preference is enabled. Closing the
+//! window hides it while keeping the app and playback running.
 
 use std::sync::Mutex;
 
@@ -15,7 +15,7 @@ use super::{Closing, guard};
 
 const ID: &str = "main";
 
-/// The entries to play and to pause, of which the menu has the one that does something now.
+/// Play and pause tray menu items; only the item matching the current playback state is inserted.
 #[derive(Clone)]
 struct Transport {
     menu: Menu<Wry>,
@@ -25,7 +25,7 @@ struct Transport {
 }
 
 impl Transport {
-    /// Where the entry is in the menu: after the one that opens the window, and a line.
+    /// Menu index for the play/pause item (immediately after "Open" and the separator).
     const POSITION: usize = 2;
 
     fn entries(&self) -> (&MenuItem<Wry>, &MenuItem<Wry>) {
@@ -39,7 +39,7 @@ impl Transport {
 
 static TRANSPORT: Mutex<Option<Transport>> = Mutex::new(None);
 
-/// Shows the icon, or takes it away.
+/// Shows or removes the system tray icon.
 pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
     if !shown {
         app.remove_tray_by_id(ID);
@@ -96,7 +96,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         playing: controls::playing(),
     };
     menu.insert(transport.entries().0, Transport::POSITION)?;
-    // The one before may wait for the main thread as it goes, so not while this is locked.
+    // Drop the previous `Transport` outside the lock because dropping menu items may dispatch to the main thread.
     let before = TRANSPORT
         .lock()
         .expect("no holder panics")
@@ -105,7 +105,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Ok(menu)
 }
 
-/// Has the menu offer to pause while music plays, and otherwise to play.
+/// Updates the tray menu to show Pause when playing and Play otherwise.
 pub fn show_playing(app: &AppHandle, playing: bool) {
     if app.tray_by_id(ID).is_none() {
         return;
@@ -128,7 +128,7 @@ pub fn show_playing(app: &AppHandle, playing: bool) {
     });
 }
 
-/// Has the menu speak the user's language, which may have changed.
+/// Rebuilds the tray menu using the current locale strings.
 pub fn translate(app: &AppHandle) {
     if let Some(icon) = app.tray_by_id(ID)
         && let Ok(menu) = menu(app)
@@ -137,7 +137,7 @@ pub fn translate(app: &AppHandle) {
     }
 }
 
-/// Brings the window back, from wherever it is.
+/// Restores, shows, and focuses the main window.
 pub fn open(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
@@ -146,8 +146,9 @@ pub fn open(app: &AppHandle) {
     }
 }
 
-/// Hides the window if the app stays in the notification area. It answers false if it does not, or
-/// if Windows could not show the icon, without which the user could not get the window back.
+/// Hides the window to the system tray if close-to-tray is enabled and the tray icon is visible.
+/// Returns `false` if the app should close instead or if the tray icon is missing (so the user
+/// cannot lose access to the window).
 pub fn take(window: &Window) -> bool {
     let app = window.app_handle();
     let closing = app.state::<Closing>();
@@ -160,14 +161,14 @@ pub fn take(window: &Window) -> bool {
     true
 }
 
-/// Says where the app went.
+/// Shows a balloon notification informing the user that the app is still running in the tray.
 fn tell(app: &AppHandle) {
     use windows::Win32::{
         Foundation::HWND,
         UI::Shell::{NIF_INFO, NIIF_INFO, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW},
     };
 
-    /// Copies a text into a field that ends with a zero.
+    /// Copies UTF-16 text into a NUL-terminated fixed-size buffer.
     fn fill(field: &mut [u16], text: &str) {
         let last = field.len() - 1;
         for (target, unit) in field[..last].iter_mut().zip(text.encode_utf16()) {
@@ -189,8 +190,8 @@ fn tell(app: &AppHandle) {
         };
         fill(&mut data.szInfoTitle, words.hidden_title());
         fill(&mut data.szInfo, words.hidden_text());
-        // The icon's window has this icon alone, whose number the library counts up and keeps to
-        // itself. Windows refuses any other.
+        // The tray library assigns an internal sequential icon ID to this window; probe until
+        // `Shell_NotifyIconW` accepts the matching `uID`.
         for id in 0..256 {
             data.uID = id;
             // SAFETY: the structure is complete, and its window belongs to this process.

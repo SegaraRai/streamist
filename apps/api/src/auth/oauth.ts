@@ -52,7 +52,7 @@ import { chosenScope, normalizedScope } from "./scopes.ts";
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = CONNECTED_APP_IDLE_DAYS * 24 * 60 * 60;
 const AUTHORIZATION_CODE_MILLIS = 90 * 1_000;
-/** How long a code lasts that a person copies from the code page into a terminal. */
+/** Lifetime in milliseconds for a manual copy-paste authorization code (used by CLI over SSH). */
 const COPIED_CODE_MILLIS = 5 * 60 * 1_000;
 const AUTHORIZATION_REQUEST_MILLIS = 10 * 60 * 1_000;
 
@@ -65,26 +65,25 @@ export interface NativeClient {
     | "streamist-android-debug";
   name: string;
   platform: "CLI" | "MCP" | "Windows" | "Android";
-  /** What an authorization request without a scope parameter asks for. */
+  /** Default scopes requested when an authorization request omits the `scope` parameter. */
   defaultScopes: readonly TokenScope[];
   /**
-   * What the client cannot work without. Every request carries these and every grant includes
-   * them; the account holder chooses among the other requested scopes, starting from the
-   * default ones.
+   * Minimum scopes required by the client. Always included in requests and grants; the user
+   * selects among any remaining requested scopes, pre-checked from `defaultScopes`.
    */
   requiredScopes: readonly TokenScope[];
 }
 
-// Every client may hold every scope a token carries; the account holder decides what it gets. For
-// the CLI and agents what reaches beyond the library starts unchecked on the consent screen, and
-// the apps, which are the account holder's own screens, require all of it.
+// Every client may request any token scope; the account holder decides what to grant.
+// For CLI and MCP clients, scopes beyond library access start unchecked on the consent screen.
+// Native apps act as full account clients and require all scopes.
 const clients: readonly NativeClient[] = [
   {
     id: "streamist-mcp-http",
     name: "Streamist MCP",
     platform: "MCP",
     defaultScopes: ["library:read", "playback"],
-    // Nearly every tool reads the library; the rest are what the account holder allows.
+    // Nearly every MCP tool reads the library; all other scopes are optional.
     requiredScopes: ["library:read"],
   },
   {
@@ -119,8 +118,8 @@ const clients: readonly NativeClient[] = [
 ];
 
 /**
- * An MCP client that names itself by the URL of its Client ID Metadata Document. It may do what
- * Streamist's own MCP client may; its name is only a claim, so screens show its host beside it.
+ * An MCP client identified by its Client ID Metadata Document URL. Receives the same scope policy
+ * as the built-in MCP client; because its name is self-asserted, UI screens also display its host.
  */
 export interface MetadataClient {
   id: string;
@@ -151,7 +150,7 @@ export function metadataClient(metadata: ClientMetadata): MetadataClient {
   };
 }
 
-/** Whether a client reaches Streamist through `/mcp` and so names it as the OAuth resource. */
+/** Returns whether a client accesses Streamist via `/mcp` and therefore requires it as the OAuth resource. */
 function remoteClient(client: OAuthClient): boolean {
   return client.id === "streamist-mcp-http" || "metadata" in client;
 }
@@ -163,7 +162,7 @@ type ClientResolution =
     }
   | MetadataFailure;
 
-/** Finds one of Streamist's own clients, or fetches the document a metadata client ID names. */
+/** Looks up a built-in client by ID, or fetches the metadata document for a URL client ID. */
 export async function resolveClient(
   env: Env,
   clientId: string | null | undefined,
@@ -181,8 +180,8 @@ export async function resolveClient(
 }
 
 /**
- * How a grant shows its client: Streamist's own clients by their names, a metadata client by
- * the name its document claimed when last fetched, or by its host.
+ * Returns display metadata for a grant's client: built-in clients use their static name, while
+ * metadata clients use their last-fetched claimed name or fall back to their host.
  */
 export function grantClient(
   clientId: string,
@@ -216,8 +215,8 @@ export function grantClient(
 }
 
 /**
- * The page of this instance that shows a code to copy, for a CLI on a computer that the browser
- * cannot reach, such as one used over SSH.
+ * Instance page displaying a copyable authorization code for CLI sessions that the browser
+ * cannot reach over loopback (e.g., over SSH).
  */
 const codePage = (appOrigin: string) => new URL("/oauth/code", appOrigin).href;
 
@@ -252,18 +251,18 @@ export function validRedirectUri(client: OAuthClient, value: string, appOrigin: 
 }
 
 /**
- * The scope an authorization request asks for, with the client's required scopes added, or null
- * when it asks for an unknown scope.
+ * Normalizes the requested scope string with the client's required scopes added, or returns null
+ * if an unknown scope is requested.
  */
 export function requestedScope(client: OAuthClient, value: string | undefined): string | null {
-  // A scope no token carries is dropped; only a scope no route knows makes the request invalid.
+  // Drop browser-only scopes that tokens cannot carry; reject only unrecognized scope names.
   const asked = (value ?? client.defaultScopes.join(" "))
     .split(/\s+/u)
     .filter((scope) => !isScope(scope) || isTokenScope(scope));
   return normalizedScope([...asked, ...client.requiredScopes].join(" "));
 }
 
-/** A requested scope without what the account itself does not hold. */
+/** Filters a requested scope string to only scopes the account is eligible to hold. */
 export function scopeForAccount(scope: string, owner: boolean): string {
   const held = heldScopes({ owner, browser: false });
   return scope
@@ -273,8 +272,8 @@ export function scopeForAccount(scope: string, owner: boolean): string {
 }
 
 /**
- * What the consent screen shows: the required scopes first, then the ones the account holder
- * may grant and which of those start checked. Scopes the request lacks are not shown.
+ * Computes the consent screen scope groups: required scopes first, then optional scopes and
+ * which optional scopes start pre-checked. Unrequested scopes are omitted.
  */
 export function consentChoices(client: ClientScopes, requested: string) {
   const requestedSet = new Set(requested.split(" "));
@@ -288,8 +287,8 @@ export function consentChoices(client: ClientScopes, requested: string) {
 }
 
 /**
- * The scope an accepted request grants: the required scopes and what the account holder chose
- * among the rest, or the suggested ones when nothing was chosen. Null when that is nothing.
+ * Computes the granted scope string from required scopes plus the user's chosen optional scopes
+ * (or the suggested defaults if none were specified). Returns null if the result is empty.
  */
 export function consentScope(
   client: ClientScopes,
@@ -300,15 +299,15 @@ export function consentScope(
   return chosenScope(requested, [...required, ...(chosen ?? suggested)]);
 }
 
-/** What a grant's client may hold, without fetching the document of a metadata client. */
+/** Returns a grant client's scope policy without fetching external metadata documents. */
 function grantClientScopes(clientId: string, appOrigin: string): ClientScopes | undefined {
   return clientById(isMetadataClientId(clientId, appOrigin) ? "streamist-mcp-http" : clientId);
 }
 
-/** Every scope a token of the account may carry, as a scope string. */
+/** Returns all token scopes available to the account as a space-delimited string. */
 const accountScope = (owner: boolean) => scopeForAccount(TOKEN_SCOPES.join(" "), owner);
 
-/** The scopes the account holder may give a connected client or take from it. */
+/** Returns the optional scopes the account holder may toggle for a connected client. */
 export function optionalScopes(
   clientId: string,
   owner: boolean,
@@ -319,9 +318,9 @@ export function optionalScopes(
 }
 
 /**
- * Changes what a grant may do, at once: it is looked up on every request. The choice
- * follows the rules of the consent screen, except that it is not limited to what the client asked
- * for. Returns the new scope, or null when the grant has ended.
+ * Updates a grant's scopes immediately (grants are checked on every request). Applies the same
+ * rules as the consent screen without restricting to the original request. Returns the updated
+ * scope string, or null if the grant was already revoked.
  */
 export async function changeGrantScope(
   env: Env,
@@ -342,8 +341,8 @@ export async function changeGrantScope(
 }
 
 /**
- * A grant's scope with what its client has come to require since it signed in, such as a scope that
- * a new version of Streamist added, so that an app needs no new sign-in for it.
+ * Augments a grant's scope with any required scopes added by newer Streamist versions so native
+ * apps do not require re-authentication after an upgrade.
  */
 export function completedScope(client: ClientScopes, scope: string, owner: boolean): string {
   const held = heldScopes({ owner, browser: false });
@@ -394,7 +393,7 @@ interface TokenPair {
   expires_in: number;
 }
 
-/** A new access and refresh token, with what their rows hold besides the grant. */
+/** Generates a new access/refresh token pair along with their hashed database row payloads. */
 async function newTokens(scope: string) {
   const accessToken = randomToken(32);
   const refreshToken = randomToken(48);
@@ -435,7 +434,7 @@ async function startGrant(
 ): Promise<TokenPair> {
   const { now, refresh, access, pair } = await newTokens(code.scope);
   const grantId = crypto.randomUUID();
-  // Without the authorization, which a use of the code ends, there is no grant for the token.
+  // Deleting the authorization record ensures the code is single-use; a replay fails the insert.
   await batch(env.ACCOUNTS, [
     recordGrant.bindParams({
       id: grantId,
@@ -452,7 +451,7 @@ async function startGrant(
     }),
     insertAccessToken.bindParams(access),
   ]);
-  // An account keeps a bounded number of grants: the least recently used is signed out.
+  // Enforce a bounded grant limit per account by revoking the least recently used grant.
   await trimUserGrants.run(env.ACCOUNTS, {
     userId: code.userId,
     limit: LIMITS.signedInDevices,
@@ -460,7 +459,7 @@ async function startGrant(
   return pair;
 }
 
-/** Trades a refresh token for new tokens, or for null if it was revoked or used since it was read. */
+/** Rotates a refresh token into a new token pair, or returns null if already revoked or used. */
 async function renewGrant(
   env: Env,
   previous: {
@@ -483,7 +482,7 @@ async function renewGrant(
   return renewed ? pair : null;
 }
 
-/** Signs out a grant, whose tokens stop working at once. */
+/** Revokes a grant, immediately invalidating all of its tokens. */
 export async function endGrant(env: Env, grantId: string): Promise<void> {
   await deleteGrant.run(env.ACCOUNTS, {
     grantId,
@@ -504,14 +503,14 @@ const defineOAuthHandler = createFactory<{ Bindings: Env }>().defineHandler;
 
 const limitOAuth = limitByAddress<OAuthEnv>("RATE_LIMIT_PUBLIC", "oauth");
 
-/** The host of a URL that a request brought, if it is one. */
+/** Extracts the host from a valid URL string, or returns undefined. */
 function hostOf(value: string | undefined): string | undefined {
   return value && URL.canParse(value) ? new URL(value).host : undefined;
 }
 
 /**
- * Refuses an authorization request whose client cannot be trusted with the person: they stay here,
- * on a page that says why.
+ * Rejects an authorization request for an untrusted client or redirect URI by redirecting the user
+ * to this instance's OAuth error page instead of the untrusted client.
  */
 function refuseAuthorization(
   context: Context<OAuthEnv>,
@@ -563,7 +562,7 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
       302,
     );
   }
-  // A client that cannot be trusted is never sent the person back: the error is shown here.
+  // Never redirect the user back to an untrusted client; display the error on this instance.
   const resolved = native
     ? { ok: true as const, client: native }
     : await resolveClient(context.env, query.client_id);
@@ -626,8 +625,8 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
       302,
     );
   }
-  // Only a suggestion for the consent page, so one that cannot name a grant is left out. The apps
-  // and the CLI send it; other clients are known by the name in their metadata.
+  // Optional device name hint for the consent page; invalid values are ignored. Sent by native
+  // apps and the CLI; metadata clients use the name from their metadata document.
   const deviceName = native ? GrantNameSchema.safeParse(query.device_name) : null;
   const requestToken = randomToken();
   const requestHash = await sha256(requestToken);
@@ -674,7 +673,7 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
         id: client.id,
         name: client.name,
         platform: client.platform,
-        // Set for a client that named itself by a URL: the only part of it Streamist verified.
+        // Set for metadata URL clients: the host is the only verified identifier.
         host: metadata ? metadataClientHost(client.id) : null,
       },
       redirect: {
@@ -692,7 +691,7 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
 const AuthorizationDecisionRequestSchema = z.object({
   accept: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),
-  // An empty name leaves the grant under the client's own name.
+  // Empty name falls back to the client's default display name.
   name: optionalLineInput(GRANT_NAME_MAX_LENGTH).nullish(),
 });
 
@@ -802,7 +801,7 @@ oauth.post("/token", limitOAuth, async (context) => {
 
   const dpop = await dpopProof(context.req.raw);
   if (dpop.kind === "invalid") {
-    // The reason lets the app tell its own fault from a server that can no longer check its key.
+    // Return the rejection reason so the client can distinguish its own proof error from a runtime failure.
     return oauthError(
       "invalid_dpop_proof",
       `The DPoP proof is invalid: ${dpop.reason}${dpop.alg ? ` (${dpop.alg})` : ""}`,
@@ -865,8 +864,8 @@ oauth.post("/token", limitOAuth, async (context) => {
       await endGrant(context.env, row.grant_id);
       return oauthError("invalid_grant", "Refresh token reuse was detected");
     }
-    // A bound token renews only with its key. Without it the token is left as it is, so whoever
-    // copied it cannot sign the device out either.
+    // Bound refresh tokens require a matching DPoP key. Leave the token intact on mismatch so an
+    // attacker with a copied token cannot force-revoke the legitimate device's grant.
     if (row.dpop_jkt && row.dpop_jkt !== dpopJkt) {
       return oauthError("invalid_grant", "Refresh token is bound to another DPoP key");
     }
@@ -885,8 +884,8 @@ oauth.post("/token", limitOAuth, async (context) => {
         scope,
       });
     } catch (error) {
-      // The database failed, which says nothing about the token: the client keeps it and tries
-      // again, while invalid_grant would sign it out.
+      // Return 503 on database errors so the client retains the refresh token and retries,
+      // whereas invalid_grant would sign the client out.
       console.error(structuredLog("error", "oauth.renewal_failed", diagnosticError(error)));
       return oauthError("temporarily_unavailable", "The token could not be renewed now", 503);
     }

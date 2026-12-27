@@ -2,9 +2,8 @@ import { browser } from "$app/env";
 import type { ReleaseDate } from "@streamist/core/library";
 
 /**
- * How dates read: in the viewer's language, and in their time zone. The server does not know
- * the zone, so it renders in the one the browser named in its cookie (`timeZone`); the browser
- * renders in its own.
+ * Locale and time zone configuration for date formatting. Because SSR does not know the client's
+ * time zone directly, it uses the `timeZone` cookie value while the browser uses its local zone.
  */
 export interface DateDisplay {
   locale: string | undefined;
@@ -18,14 +17,14 @@ export function dateDisplay(locale: string | undefined, serverTimeZone: string):
   };
 }
 
-/** A date without its time, for when something was made or joined. */
+/** Formats an ISO timestamp as a date without time (e.g. creation or join dates). */
 export function formatDay(value: string, display: DateDisplay): string {
   return new Date(value).toLocaleDateString(display.locale, {
     timeZone: display.timeZone,
   });
 }
 
-/** A date with its time to the minute, for when something was last used or expires. */
+/** Formats an ISO timestamp as a short date and time to the minute (e.g. last-used or expiry). */
 export function formatMoment(value: string, display: DateDisplay): string {
   return new Date(value).toLocaleString(display.locale, {
     dateStyle: "short",
@@ -35,8 +34,8 @@ export function formatMoment(value: string, display: DateDisplay): string {
 }
 
 /**
- * A release date as precisely as it is known: a year, a month or a day. It is a calendar date,
- * the same in every time zone.
+ * Formats a release date according to its known precision (year, month, or day) in UTC so the
+ * calendar date is identical across time zones.
  */
 export function formatReleaseDay(date: ReleaseDate, locale: string | undefined): string {
   const year = date.value.slice(0, 4);

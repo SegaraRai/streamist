@@ -28,7 +28,7 @@ export function currentPreviewScenario(): PreviewScenario {
   );
 }
 
-/** The playback hub of the current scenario, run in the page. */
+/** Creates an in-page playback hub link for the active preview scenario. */
 export function createFixturePlaybackLink(
   handlers: PlaybackConnectHandlers,
   trackIds: readonly TrackId[],

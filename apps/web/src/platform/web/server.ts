@@ -58,17 +58,17 @@ export async function proxyApiRequest(
   });
 }
 
-/** A browser does not tell what its device is called. */
+/** Always null on web because browsers do not expose the OS device name in requests. */
 export function systemDeviceName(_request: Request): string | null {
   return null;
 }
 
-/** A browser has a window of its own. */
+/** Always false on web because browsers render their own window chrome. */
 export function drawsTitleBar(_request: Request): boolean {
   return false;
 }
 
-/** Responses that only the Web Worker answers, before any page is resolved. */
+/** Handles Web Worker-only endpoints before SvelteKit route resolution. */
 export async function platformResponse(
   event: RequestEvent,
   bindings?: WebBindings,

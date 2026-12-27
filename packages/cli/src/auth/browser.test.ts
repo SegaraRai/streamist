@@ -50,7 +50,7 @@ it("stops reading when the sign-in ends without Enter", async () => {
   expect(io.launch).not.toHaveBeenCalled();
 });
 
-it("asks to open the link by hand when no browser starts", async () => {
+it("prompts to open the link manually when no browser starts", async () => {
   const io = terminal();
   io.launch.mockRejectedValue(new Error("no browser"));
   offerLink(url, new AbortController().signal, io);
@@ -58,7 +58,7 @@ it("asks to open the link by hand when no browser starts", async () => {
   await vi.waitFor(() => expect(io.text()).toContain("Could not open a browser"));
 });
 
-it("asks for a code only where someone at a terminal came over SSH", () => {
+it("requests a verification code only in an interactive SSH session", () => {
   const ssh = { SSH_CONNECTION: "192.0.2.1 1 192.0.2.2 22" };
   expect(browserIsElsewhere(ssh, terminal().input)).toBe(true);
   expect(browserIsElsewhere({}, terminal().input)).toBe(false);
@@ -66,7 +66,7 @@ it("asks for a code only where someone at a terminal came over SSH", () => {
   expect(browserIsElsewhere(ssh, terminal({ tty: false }).input)).toBe(false);
 });
 
-it("reads a pasted code, asking again for one that is cut off", async () => {
+it("reads a pasted code and re-prompts on truncated input", async () => {
   const io = terminal();
   const code = "c".repeat(43);
   const asked = askForCode(url, io);

@@ -14,7 +14,7 @@ export interface Credited {
   tagIds: readonly string[];
 }
 
-/** The fields of the library's entities that decide what a view shows. */
+/** Minimal entity projections needed to compute view selections. */
 export interface LibraryIndex {
   albums: readonly (Credited & {
     title: string;
@@ -49,7 +49,7 @@ export interface LibraryIndex {
   }[];
 }
 
-/** The index of a library that is all in memory. */
+/** Builds a `LibraryIndex` from an in-memory array of public library entities. */
 export function libraryIndexOf(entities: readonly PublicLibraryEntity[]): LibraryIndex {
   return {
     albums: entities.filter((entity) => entity.entityType === "album"),
@@ -60,7 +60,7 @@ export function libraryIndexOf(entities: readonly PublicLibraryEntity[]): Librar
   };
 }
 
-/** Whether a credit names a primary artist, which one without a role does. */
+/** Returns true if a credit has role `"primary"` or no explicit role. */
 export function isPrimaryCredit({ role }: { role?: CreditRole | undefined }): boolean {
   return role === undefined || role === "primary";
 }
@@ -75,7 +75,7 @@ export function albumPrimaryArtistIds(library: LibraryIndex): Map<string, string
   );
 }
 
-/** The tracks as contexts made from the library, such as all tracks, are built from them. */
+/** Converts indexed tracks into `ContextTrack` entries for library-backed playback contexts. */
 export function contextTracksOf(library: LibraryIndex): ContextTrack[] {
   const primaryArtistIds = albumPrimaryArtistIds(library);
   return library.tracks.map((track) => ({

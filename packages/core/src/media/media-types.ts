@@ -2,10 +2,7 @@ export const OPUS_WEBM_MEDIA_TYPE = "audio/webm; codecs=opus";
 export const AAC_MP4_MEDIA_TYPE = "audio/mp4; codecs=mp4a.40.2";
 export const FLAC_MEDIA_TYPE = "audio/flac; codecs=flac";
 
-/**
- * How whoever stores an object in the media bucket has it cached: its key never gets other bytes.
- * The transcoder sends the same.
- */
+/** Cache-Control header for immutable objects in the media bucket (matched by the transcoder). */
 export const MEDIA_CACHE_CONTROL = "private, max-age=14400, immutable";
 
 /** The formats that images are rendered in. */

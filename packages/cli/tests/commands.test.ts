@@ -20,7 +20,7 @@ it("parses --set as text or typed JSON", () => {
   expect(() => buildPatch({})).toThrow();
 });
 
-it("takes only integers that a command can work with", () => {
+it("accepts only integers within the allowed range", () => {
   const parse = intUpTo(16);
   expect([parse("1"), parse("16")]).toEqual([1, 16]);
   for (const value of ["0", "17", "2.5", "many", ""]) {

@@ -27,27 +27,27 @@ import androidx.media3.session.MediaSessionService
 import android.os.Handler
 import android.os.Looper
 
-/** Media3 marks the intent of a notification that was swiped away with it. */
+/** Media3 intent extra set when the user swipes away the media notification. */
 private const val NOTIFICATION_DISMISSED = "androidx.media3.session.NOTIFICATION_DISMISSED_EVENT_KEY"
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
-    /** The account that the loaded track plays for. */
+    /** Account ID associated with the currently loaded track. */
     private var account: String? = null
     private var session: MediaSession? = null
-    /** The player itself. The session has it behind the system's controls. */
+    /** Underlying ExoPlayer instance, wrapped by [controls] for the MediaSession. */
     lateinit var player: Player
         private set
     private lateinit var controls: SystemControlsPlayer
 
-    /** Whether nothing is loaded because the app was closed, and not because playback is over. */
+    /** True when media items were cleared by [end] rather than natural playback completion. */
     private var ended = false
     private val files by lazy { HeldMediaFiles(applicationContext) }
     private val handler = Handler(Looper.getMainLooper())
     private val saved by lazy { SavedPlayback(this) }
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
 
-    /** Tells the host when it can reach its server again, and whether data may be paid for. */
+    /** Notifies the host of network availability and transport type changes. */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         private var type: String? = null
 
@@ -64,7 +64,7 @@ class PlaybackService : MediaSessionService() {
         override fun onLost(network: Network) = tell("none")
 
         private fun tell(type: String) {
-            // The strength of a signal is a change too.
+            // Ignore capability updates that do not change the transport type (e.g., signal strength).
             if (type != this.type) {
                 this.type = type
                 PlaybackHost.network(online = type != "none", type)
@@ -77,14 +77,13 @@ class PlaybackService : MediaSessionService() {
             handler.postDelayed(this, 5_000L)
         }
     }
-    /** The listener's volume; the player's own also counts the gain of what plays. */
+    /** User-selected volume (0..1); ExoPlayer's actual volume multiplies this by track gain. */
     var volume = 1f
         private set
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             applyVolume()
-            // What has played is not kept, so that Previous restarts the track, as it does after
-            // a load.
+            // Drop previously played items so Previous restarts the current track consistently.
             if (player.currentMediaItemIndex > 0) {
                 player.removeMediaItems(0, player.currentMediaItemIndex)
             }
@@ -125,14 +124,14 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Whether it plays, or will once enough has arrived; not while a call holds it. */
+    /** True when actively playing or buffering, excluding audio-focus suppression (e.g., phone calls). */
     val playing: Boolean
         get() = player.playWhenReady &&
             player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
             (player.playbackState == Player.STATE_READY ||
                 player.playbackState == Player.STATE_BUFFERING)
 
-    /** Without its notification, music could not be stopped. Another device just plays on. */
+    /** Hides the notification and pauses local playback (remote devices keep playing). */
     private fun dismiss() {
         PlaybackHost.hidden = true
         if (!PlaybackHost.forward) {
@@ -165,18 +164,18 @@ class PlaybackService : MediaSessionService() {
             return true
         }
 
-        /** A headset or the system asks for music and nothing is loaded. */
+        /** Handles media resumption requests from headsets or the OS when no item is loaded. */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             if (PlaybackHost.attached && isForPlayback) {
-                // It knows better what plays, on whichever device.
+                // Delegate to the host, which owns queue state across all devices.
                 PlaybackHost.request("play")
                 return Futures.immediateFailedFuture(IllegalStateException("The host is asked"))
             }
-            // The host goes on from here once it has started, or opened again what it had.
+            // Start the Rust host asynchronously so it can take over once initialized.
             PlaybackHost.beginSoon(applicationContext)
             val item = saved.item(account)
             if (item == null) {
@@ -192,7 +191,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         active = this
-        // It reads the files of saved music by itself.
+        // Route media-store URIs through the Rust host's authenticated cache/downloader.
         val dataSourceFactory = DefaultDataSource.Factory(
             this,
             MediaFileDataSource.Factory(applicationContext),
@@ -201,7 +200,7 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory),
             )
-            // Pauses for calls and other players, and when headphones are unplugged.
+            // Handle audio focus (calls/other apps) and pause when headphones disconnect.
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -210,13 +209,13 @@ class PlaybackService : MediaSessionService() {
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
-            // Streams go on with the screen off.
+            // Keep CPU and Wi-Fi awake while streaming with the screen off.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player = exoPlayer
         controls = SystemControlsPlayer(exoPlayer) { PlaybackHost.seeked(this) }
         exoPlayer.addListener(playerListener)
-        // The server refuses artwork without credentials, so it comes from the media store too.
+        // Artwork endpoints require authentication, so load bitmaps through the same data source.
         val artworkLoader = CacheBitmapLoader(
             DataSourceBitmapLoader.Builder(this)
                 .setDataSourceFactory(dataSourceFactory)
@@ -235,8 +234,8 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     /**
-     * The host listens now, something else plays on another device than before, or the user hid
-     * that or came back to it.
+     * Refreshes [controls], [OutputDevices], and the notification after host attach, remote track
+     * updates, or notification visibility changes.
      */
     fun controlsChanged() {
         val remote = PlaybackHost.remote.takeUnless { PlaybackHost.hidden }
@@ -254,7 +253,7 @@ class PlaybackService : MediaSessionService() {
         player.volume = volume * (player.currentMediaItem?.gain ?: 1f).coerceIn(0f, 1f)
     }
 
-    /** Loads what played last, if it is of the account that the app plays for. */
+    /** Restores the last saved track if it belongs to `account` and nothing is currently loaded. */
     fun restoreSavedPlayback(account: String?) {
         if (account == null || player.currentMediaItem != null) {
             return
@@ -271,7 +270,7 @@ class PlaybackService : MediaSessionService() {
         player.prepare()
     }
 
-    /** Has a track follow the loaded one without a gap, or nothing. */
+    /** Queues the next track for gapless playback, or clears any previously queued next track. */
     fun setNext(item: MediaItem?) {
         if (player.currentMediaItem == null) {
             return
@@ -281,8 +280,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Takes new metadata or gain for the loaded or the reserved track, such as artwork changed
-     * while it plays. The item keeps its source, so the player goes on without loading it again.
+     * Updates metadata and gain for a loaded or queued track (e.g., updated artwork) in place
+     * without reloading its audio source.
      */
     internal fun updateMetadata(media: PlaybackMedia) {
         for (index in 0 until player.mediaItemCount) {
@@ -297,12 +296,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     fun play() {
-        // After a failure it tries again where it stood.
+        // Re-prepare after a playback error to retry from the current position.
         if (player.playerError != null) player.prepare()
         player.play()
     }
 
-    /** Stops, takes the notification away, and keeps what played last for a headset to resume. */
+    /** Stops playback, removes the notification, and preserves saved state for headset resumption. */
     fun end() {
         savePlayback()
         ended = true
@@ -327,7 +326,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun savePlayback() {
-        // What was resumed without the app stays with its account.
+        // Preserve the saved account ID when playback was resumed without the app UI.
         val account = account ?: saved.account ?: return
         saved.save(player, account, volume)
     }
@@ -339,8 +338,8 @@ class PlaybackService : MediaSessionService() {
             super.onTaskRemoved(rootIntent)
             return
         }
-        // Nothing sounds here, so nothing of the app stays. The system may end the process before
-        // the service, which would leave the notification behind.
+        // Nothing is playing locally, so tear down the service and cancel the notification
+        // explicitly in case Android kills the process before onDestroy runs.
         PlaybackHost.hidden = true
         controlsChanged()
         stopForeground(STOP_FOREGROUND_REMOVE)

@@ -72,12 +72,12 @@
     track: Track;
     context?: string;
     playlistId?: string | undefined;
-    /** The entry this row shows; playlist actions apply to it, not to every copy of the track. */
+    /** Playlist entry ID for this row; playlist actions target this entry rather than all copies of the track. */
     playlistEntryId?: string | undefined;
     playlistIndex?: number | undefined;
     playlistLength?: number | undefined;
     triggerStyle?: StyleProps;
-    /** Opens only at the pointer, from a right click on the track, without a button. */
+    /** When true, omits the trigger button and opens only as a context menu at the pointer. */
     contextMenu?: boolean;
     defaultMenu?: boolean;
   } = $props();
@@ -88,12 +88,12 @@
   let addingToPlaylist = $state(false);
   let deleteDialog = $state<HTMLDialogElement>();
   /**
-   * The dialog that is open. Only it exists: a list renders this menu on every row, where closed
-   * dialogs, with a choice of every album, made scrolling slow.
+   * Currently mounted dialog (`"detail"`, `"delete"`, or null). Mounting dialogs lazily avoids
+   * rendering hidden album pickers on every track row, which slows down list scrolling.
    */
   let opened = $state<"detail" | "delete" | null>(null);
 
-  /** Adds a dialog to the page and opens it; it leaves the page again once closed. */
+  /** Mounts and opens the requested dialog, then unmounts it when closed. */
   async function show(which: NonNullable<typeof opened>) {
     opened = which;
     await tick();
@@ -133,7 +133,7 @@
   let comment = $state("");
   let lyrics = $state("");
   let lyricsInput = $state<HTMLInputElement>();
-  // The snapshot has no comment or lyrics; saving leaves them alone until they are read.
+  // The library snapshot omits comment and lyrics; do not overwrite them on save until fetched.
   let textLoaded = $state(false);
   let tagNames = $state<string[]>([]);
   const recentPlaylists = $derived(app.library.recentPlaylists());
@@ -157,7 +157,7 @@
   const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);
   const combinedTags = $derived(effectiveTags(track));
 
-  /** Creates the album that was typed, credited to the track's primary artists, and files it there. */
+  /** Creates a new album credited to the track's primary artists and assigns the track to it. */
   async function createAlbum(albumTitle: string) {
     const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
     const primary = creditPayload(credits, artistNames).filter(({ role }) => role === "primary");
@@ -194,7 +194,7 @@
     );
   }
 
-  /** Puts the lyrics of a file into the form, to be looked over and saved with the rest. */
+  /** Decodes a local lyrics file into the form field so it can be reviewed and saved. */
   async function loadLyrics(file: File) {
     error = null;
     try {
@@ -240,7 +240,7 @@
     }
   }
 
-  /** The date the track keeps: none when it is the album's own. */
+  /** Returns the track's own release date, or null when it matches the album's release date. */
   function ownReleaseDate() {
     const date = releaseDateFromText(releaseDate);
     return albumId === track.albumId && sameReleaseDate(date, track.albumReleaseDate ?? null)

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackMedia {
-    /// Names this load or reservation; the same source may play twice in a row.
+    /// Unique identifier for this load or reservation (distinguishes repeated plays of the same source).
     pub item: String,
     pub source: String,
     pub title: String,
@@ -13,12 +13,12 @@ pub struct PlaybackMedia {
     pub media_type: Option<String>,
     pub byte_size: Option<u64>,
     pub duration_seconds: f64,
-    /// What the volume is multiplied by while this plays, to even out loudness.
+    /// Linear loudness normalization multiplier applied to volume during playback.
     pub gain: Option<f64>,
     pub locale: Option<String>,
 }
 
-/// Media to follow the loaded one, for the account it plays for.
+/// Next track queued for gapless playback, with its account/profile scope.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NextMedia {
@@ -27,7 +27,7 @@ pub struct NextMedia {
     pub(super) media: PlaybackMedia,
 }
 
-/// Audio that may play soon.
+/// Upcoming audio file descriptor for prefetching.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComingMedia {
@@ -35,21 +35,21 @@ pub struct ComingMedia {
     pub(super) byte_size: u64,
 }
 
-/// How the player stands. On Android the service tells it as this too, and the host passes it on.
+/// Current native player state snapshot (shared with the Android Kotlin media service).
 #[cfg(any(not(target_os = "android"), test))]
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackSnapshot {
-    /// The loaded media, by the name its load or reservation gave it.
+    /// Identifier of the currently loaded item.
     #[serde(default)]
     pub(super) item: Option<String>,
     pub(super) source: Option<String>,
     pub(super) position_seconds: f64,
     pub(super) duration_seconds: f64,
     pub(super) volume: f64,
-    /// Whether it plays, or will once enough has arrived.
+    /// Whether playback is active or buffering to play.
     pub(super) playing: bool,
-    /// Counts the snapshots, so that the page can tell one that arrives late.
+    /// Monotonic snapshot counter used by pages to ignore stale updates.
     pub(super) sequence: u64,
 }
 

@@ -39,19 +39,19 @@ export class PlayerSession {
   readonly #callbacks: SessionCallbacks;
 
   /**
-   * Whether this page asks the hub to be the player of what it has already: `adopted` was resumed
-   * before the page opened, `kept` was played while the hub could not be reached.
+   * Pending ownership claim sent to the hub: `"adopted"` for audio already playing before the page
+   * opened, `"kept"` for local playback continued while disconnected.
    */
   readonly #claim: Cell<"adopted" | "kept" | null>;
-  /** Whether the hub was connected when it was last heard of. */
+  /** Whether the hub was connected on the previous `#followTarget()` pass. */
   #joined = false;
-  /** Whether this page went on by itself since it lost the hub, which knows less than it. */
+  /** True if local playback changed while disconnected from the hub. */
   #ahead = false;
   #applyingRemotePlayback = false;
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #lastPositionReport = 0;
   #operations = Promise.resolve();
-  /** What the user did before the hub answered, in order. */
+  /** User actions queued while waiting for the initial hub session. */
   #pending: (() => Promise<void>)[] = [];
   #waitingForSession = true;
 
@@ -277,7 +277,7 @@ export class PlayerSession {
       if (this.controlled) {
         queueMicrotask(() => void run());
       } else {
-        // Without a hub, the actions work on the queue this device had last.
+        // Offline: restore the last local queue before running queued actions.
         void this.#callbacks
           .restore()
           .catch(() => {})
@@ -285,7 +285,7 @@ export class PlayerSession {
       }
     }
     if (!this.controlled && !joined && !first && this.hub.linked) {
-      // Another attempt to connect failed, which changes nothing for what plays here meanwhile.
+      // Failed reconnect attempt while already offline; leave local playback untouched.
       return;
     }
     this.#stopMirror();
@@ -293,7 +293,7 @@ export class PlayerSession {
       return;
     }
     if (this.controlled) {
-      // A session that comes before the hub has answered a claim may have made it refuse.
+      // Re-evaluate pending claims if another session update arrived before the hub answered.
       const adopts = first || this.#claim.value === "adopted";
       const returned = !joined || this.#claim.value === "kept";
       if (adopts ? this.#adopt() : returned && this.#keep()) {
@@ -308,7 +308,7 @@ export class PlayerSession {
     }
   }
 
-  /** The hub can no longer be reached: the player plays on by itself, and a mirror stops. */
+  /** Handles hub disconnect: local playback continues offline, while mirrored playback stops. */
   #lost() {
     const player = this.#claim.value !== null || this.hub.wasPlayer;
     this.#claim.value = null;
@@ -320,8 +320,8 @@ export class PlayerSession {
   }
 
   /**
-   * Goes on with what this page played while it could not reach the hub, where `keepsOwnPlayback`
-   * says so. The hub answers by activating this page.
+   * Claims hub ownership to preserve offline playback when `keepsOwnPlayback` allows it.
+   * The hub confirms by sending `activate`.
    */
   #keep(): boolean {
     const { session, deviceId } = this.hub;
@@ -345,8 +345,8 @@ export class PlayerSession {
   }
 
   /**
-   * Takes playback for this device if no other has it and the account's current track sounds here
-   * already. The hub answers by activating this page, or tells of the device that was faster.
+   * Claims hub ownership when no device is active and the session's current track is already
+   * playing locally. The hub either activates this connection or sends the winning device's session.
    */
   #adopt(): boolean {
     const { session } = this.hub;

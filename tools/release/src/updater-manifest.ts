@@ -42,8 +42,8 @@ export function renderUpdaterManifest(input: UpdaterManifestInput): string {
         url: url(installer),
       },
     },
-    // Not a platform: Tauri's updater refuses a manifest with a platform that has no signature.
-    // Android checks the package's own.
+    // Listed outside `platforms` because Tauri's updater rejects unsigned platform entries;
+    // Android verifies APK signatures itself.
     android: {
       url: url(apk),
     },

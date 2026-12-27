@@ -6,8 +6,9 @@ import { errorMessage } from "#lib/i18n.ts";
 import type { AppState } from "#lib/state.svelte.ts";
 
 /**
- * Deletes a collection. Its own page is left for `list` first, because it has nothing to show from
- * the moment the collection is gone; a list it is deleted from stays.
+ * Deletes a collection. When invoked from the collection's own detail page, navigates back to
+ * `list` first so the page does not render a missing entity; when invoked from a list page, stays
+ * on the current route.
  */
 export async function deleteAndLeave(
   app: AppState,
@@ -23,7 +24,7 @@ export async function deleteAndLeave(
   try {
     await remove(id);
   } catch (error) {
-    // The dialog that would say so went away with the page.
+    // Surface the error in app state since the originating dialog unmounted on navigation.
     app.error = errorMessage(error, msg`Could not complete this action.`);
   }
 }

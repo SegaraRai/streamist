@@ -3,26 +3,26 @@ import { WebmAudioIndex } from "./webm-audio.ts";
 
 const OPUS = 'audio/webm; codecs="opus"';
 
-/** Larger files are played by the browser itself: these are held in memory whole. */
+/** Maximum file size buffered in memory for MSE; larger files fall back to direct audio src. */
 const MAX_BYTES = 16 * 1024 * 1024;
 
-/** How much is handed to the browser before and kept behind the playhead, in seconds. */
+/** Buffer window around the playhead in seconds (buffered ahead / retained behind). */
 const AHEAD = 60;
 const BEHIND = 20;
 
-/** How long before a track ends the next one is fetched, in seconds. */
+/** Seconds remaining in the current track before prefetching the next track. */
 const FETCH_NEXT = 60;
 
-/** How long a jump waits for its part of a file before the browser fetches that part itself. */
+/** Maximum wait (ms) for buffered seek data before falling back to direct audio src. */
 const JUMP_PATIENCE_MILLIS = 3_000;
 
-/** Audio fades in after a jump unless the decoder hears this much before it (Opus, in seconds). */
+/** Opus pre-roll (seconds) included before a seek target so the decoder converges without fade-in. */
 const PRE_ROLL = 0.08;
 
-/** How much is appended at a time, in clusters of a second. */
+/** Number of 1-second clusters appended to the SourceBuffer per batch. */
 const APPEND_CLUSTERS = 10;
 
-/** A file being fetched into memory. */
+/** WebM audio file being fetched into memory. */
 class TrackFile {
   readonly source: string;
   readonly index = new WebmAudioIndex();
@@ -40,7 +40,7 @@ class TrackFile {
     void this.#fetch();
   }
 
-  /** The bytes of its header, or of clusters from one to before another. */
+  /** Returns the WebM header bytes. */
   header(): Uint8Array<ArrayBuffer> {
     return this.#bytes.slice(0, this.index.headerBytes ?? 0);
   }
@@ -99,13 +99,13 @@ class TrackFile {
   }
 }
 
-/** A track on the timeline that the browser plays. */
+/** A track scheduled on the active MSE timeline. */
 interface Placed {
   media: PlaybackMedia;
   file: TrackFile;
-  /** Where the file's own clock starts; its audio starts a codec delay later. */
+  /** Timeline offset where the file's clock starts; decoded audio starts after codec delay. */
   offset: number;
-  /** The first cluster not appended yet. */
+  /** Index of the next cluster to append. */
   cluster: number;
   headerAppended: boolean;
 }
@@ -115,9 +115,9 @@ const audioEnd = (placed: Placed) => audioStart(placed) + placed.file.index.dura
 
 interface Jump {
   from: "start";
-  /** The position in the current track to go on from. */
+  /** Target seek position in the current track (seconds). */
   seek: number;
-  /** Until when the file has time to arrive there. */
+  /** `performance.now()` deadline before falling back to direct audio src. */
   deadline: number;
 }
 
@@ -125,24 +125,24 @@ function jumpTo(seek: number): Jump {
   return { from: "start", seek, deadline: performance.now() + JUMP_PATIENCE_MILLIS };
 }
 
-/** One timeline of tracks that follow each other, from a `load` until the next. */
+/** Active MediaSource timeline spanning consecutive gapless tracks between `load` calls. */
 interface Timeline {
   mediaSource: MediaSource;
   url: string;
   current: Placed;
-  /** The reserved track once it has its place after the current one. */
+  /** Next track once scheduled on the timeline after `current`. */
   following: Placed | null;
-  /** Something the browser holds must go: all of it for a jump, or what follows the current. */
+  /** Pending SourceBuffer eviction: full reset for a seek, or trimming everything after `current`. */
   discard: Jump | { from: "end" } | null;
   closed: boolean;
-  /** Resolves when there may be something to do again. */
+  /** Resolves when the buffer feeder loop should run another step. */
   woken: PromiseWithResolvers<void>;
 }
 
 /**
- * Plays through an audio element. Opus in WebM goes through Media Source Extensions, where the
- * next track is appended to the same timeline and follows without a gap; what the browser cannot
- * take that way, it plays from its address.
+ * HTML `<audio>` playback backend. Opus-in-WebM tracks stream via Media Source Extensions so the
+ * next track appends to the same timeline gaplessly; unsupported or oversized tracks fall back to
+ * direct URL playback.
  */
 export class HtmlPlaybackBackend extends EventPlaybackBackend {
   readonly kind = "browser" as const;
@@ -150,7 +150,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
   readonly #audio = new Audio();
   #media: PlaybackMedia | null = null;
   #volume = 1;
-  /** Null while the audio element plays from an address. */
+  /** Active MSE timeline, or null when playing directly from a URL. */
   #timeline: Timeline | null = null;
   #next: { media: PlaybackMedia; file: TrackFile | null } | null = null;
   #boundaryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -203,7 +203,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     const reserved = this.#next?.media.source === media.source ? this.#next.file : null;
     const reusable = reserved && reserved !== this.#timeline?.current.file ? reserved : null;
     if (reusable) {
-      // Its file lives on in the new timeline.
+      // Keep the prefetched TrackFile alive for the new timeline.
       this.#next = null;
     }
     this.#close();
@@ -248,7 +248,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#wake();
   }
 
-  /** A page shows its metadata through the Media Session, which the player updates itself. */
+  /** Updates stored metadata and replay gain; Media Session metadata is managed by the page. */
   async updateMetadata(media: PlaybackMedia): Promise<void> {
     if (this.#media?.source === media.source) {
       this.#media = media;
@@ -262,7 +262,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     try {
       await this.#audio.play();
     } catch (error) {
-      // Turning to the address of the same track interrupts the start, not the listener.
+      // Falling back to direct URL playback for the same track aborts the first play(); retry once.
       if (!timeline || this.#timeline || this.#media?.source !== media?.source) {
         throw error;
       }
@@ -287,7 +287,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     }
     timeline.discard = jumpTo(positionSeconds);
     if (this.#audio.readyState > 0) {
-      // Falls silent there until the audio arrives.
+      // Move playhead to the target time so audio stays silent until buffered data arrives.
       this.#audio.currentTime = time;
     }
     this.#wake();
@@ -298,10 +298,10 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#applyVolume();
   }
 
-  /** It fetches the reserved track by itself, and keeps none. */
+  /** No-op: MSE fetches the queued next track automatically and does not cache additional files. */
   async prefetch(): Promise<void> {}
 
-  /** A browser shows only what plays in it. */
+  /** No-op: browser audio elements do not expose remote system media controls. */
   async forwardControls(): Promise<void> {}
 
   async clear(): Promise<void> {
@@ -348,7 +348,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
 
   #dropNext(): void {
     const timeline = this.#timeline;
-    // A track that repeats follows itself with the same file.
+    // A track repeating itself shares the same TrackFile as `current`.
     if (this.#next?.file !== timeline?.current.file) {
       this.#next?.file?.cancel();
     }
@@ -362,7 +362,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#stopBoundaryTimer();
   }
 
-  /** Has the browser play the current track by itself, from where it is; nothing follows it. */
+  /** Falls back to direct URL playback for the current track without gapless continuation. */
   #playFromAddress(positionSeconds = this.positionSeconds): void {
     const media = this.#media;
     if (!media) {
@@ -373,12 +373,12 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#audio.src = media.source;
     this.#audio.currentTime = positionSeconds;
     if (playing) {
-      // A failure reaches the listeners as the element's error.
+      // Playback failures surface to listeners via the audio element's error event.
       this.#audio.play().catch(() => {});
     }
   }
 
-  /** Looks where the playhead is: into the next track, or near the end of what has arrived. */
+  /** Checks playhead position to advance into `following` or fall back if buffering stalled. */
   #follow(): void {
     const timeline = this.#timeline;
     if (!timeline || timeline.discard?.from === "start") {
@@ -397,7 +397,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     } else if (following && !this.#audio.paused && this.#boundaryTimer === null) {
       const left = audioStart(following) - time;
       if (left < 1) {
-        // The position is reported about four times a second, which is too coarse for the volume.
+        // `timeupdate` fires ~4 times/sec, which is too coarse for applying the next track's gain.
         this.#boundaryTimer = setTimeout(() => {
           this.#boundaryTimer = null;
           this.#follow();
@@ -418,7 +418,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     }
   }
 
-  /** Keeps the browser supplied for as long as the timeline lives. */
+  /** Drives the SourceBuffer feeder loop for the lifetime of `timeline`. */
   async #run(timeline: Timeline): Promise<void> {
     const { mediaSource } = timeline;
     await once(mediaSource, "sourceopen");
@@ -434,7 +434,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     }
   }
 
-  /** Does one thing the timeline needs; false when there is nothing to do. */
+  /** Executes one SourceBuffer maintenance or append step; returns false when idle. */
   async #step(timeline: Timeline, buffer: SourceBuffer): Promise<boolean> {
     const { current, discard } = timeline;
     if (current.file.index.headerBytes === null) {
@@ -498,8 +498,8 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
       }
       const to = Math.min(clusters.length, placed.cluster + APPEND_CLUSTERS);
       if (!placed.headerAppended) {
-        // The decoder drops the codec's delay only once, at the start of the timeline: for a
-        // track that follows, the window cuts it off, as it does the padding at every end.
+        // The decoder strips codec delay only once at timeline start; for subsequent tracks,
+        // `appendWindowStart`/`appendWindowEnd` trim both codec delay and end padding.
         buffer.appendWindowStart = 0;
         buffer.appendWindowEnd = audioEnd(placed);
         buffer.appendWindowStart = placed.offset === 0 ? 0 : audioStart(placed);
@@ -533,7 +533,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
       timeline.following = place(next.media, next.file, audioEnd(current));
       return true;
     }
-    // Nothing follows, or it cannot: the end is the end, until something is appended again.
+    // No streamable next track is queued; signal end-of-stream until another track is appended.
     if (mediaSource.readyState === "open") {
       mediaSource.endOfStream();
     }
@@ -555,7 +555,7 @@ function absolute(source: string): string {
   return new URL(source, location.href).href;
 }
 
-/** Whether a track may go through Media Source Extensions; its file may still turn out not to. */
+/** Returns true if a track is eligible for MSE streaming (its file may still fail at runtime). */
 function canStream({ mediaType, byteSize }: PlaybackMedia): boolean {
   return (
     typeof MediaSource !== "undefined" &&
@@ -580,7 +580,7 @@ function once(target: EventTarget, name: string): Promise<void> {
   });
 }
 
-/** Waits for an operation of the buffer; a refused one rejects. */
+/** Waits for the current SourceBuffer operation to finish, rejecting on error. */
 function finished(buffer: SourceBuffer): Promise<void> {
   return new Promise((resolve, reject) => {
     const failed = () => reject(new TypeError("The browser refused the audio"));
@@ -608,7 +608,7 @@ async function remove(
   from: number,
   to = Infinity,
 ): Promise<void> {
-  // Nothing was appended yet, or nothing from there on.
+  // Nothing buffered yet, or `from` is already past the end of the timeline.
   if (!buffer.buffered.length || from >= mediaSource.duration) {
     return;
   }

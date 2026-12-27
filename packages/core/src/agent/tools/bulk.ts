@@ -42,7 +42,7 @@ const albumPair = {
   targetAlbumId: AlbumIdSchema.describe("The album that keeps everything."),
 };
 
-/** What chooses the tracks of an edit of many, and the edit. */
+/** Shared input fields for selecting tracks and specifying a batch-update patch. */
 const trackBatch = {
   trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
   query: z
@@ -145,7 +145,7 @@ export const bulkTools = {
 export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> {
   const { request, send, snapshot, apply, runtime } = client;
 
-  /** Proves that this caller was shown the preview of exactly this merge at this revision. */
+  /** Computes the digest binding this caller's merge parameters and revision to a prior preview. */
   const mergeKey = (
     type: "artist.merge" | "album.merge",
     source: string,
@@ -154,7 +154,7 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
     ...options: boolean[]
   ) => digest(JSON.stringify([type, source, target, revision, ...options, runtime.previewSecret]));
 
-  /** Asks for a preview, or gives the reason why the change itself would be refused. */
+  /** Requests a change preview, converting HTTP 422 responses into structured rejection results. */
   async function preview<T>(
     schema: z.ZodType<T>,
     path: string,
@@ -183,8 +183,8 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
   }
 
   /**
-   * The tracks that an edit of many is for, given by their IDs or by a query, with the revision
-   * that a query chose them at.
+   * Resolves target track IDs from explicit IDs or a query, along with the snapshot revision used
+   * for query resolution.
    */
   async function chosenTracks({
     trackIds,
@@ -407,7 +407,7 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
         return answer.refusal;
       }
       const { revision, tracks, deletedArtists } = answer.preview;
-      // The query may choose others by now.
+      // Reject if the library revision changed between query resolution and preview.
       if (chosen.revision !== null && chosen.revision !== revision) {
         return err({
           outcome: "conflict",

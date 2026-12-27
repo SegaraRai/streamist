@@ -11,9 +11,9 @@ import { systemDeviceName } from "#platform/server";
 import { layoutRouteData, type LayoutRouteData } from "./route-data.ts";
 
 /**
- * What a signed-in page starts from: the session, the profiles and the library, whole or the part
- * the page shows. Only the app layout reads it, to seed `AppState`, from which everything renders;
- * client navigation needs no request, and what changes later changes the state, not this query.
+ * SSR bootstrap query returning the signed-in session, profiles, and full or partial library
+ * snapshot. Called only by the app layout to seed `AppState`; subsequent client navigations and
+ * mutations read from and update `AppState` directly without re-running this query.
  */
 export const getAppData = query(async (): Promise<LayoutRouteData> => {
   const event = getRequestEvent();

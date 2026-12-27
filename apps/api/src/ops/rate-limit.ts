@@ -27,7 +27,7 @@ export type RateLimitBinding =
   /** Media, which players read in many Range requests, per credential: 3,000 a minute. */
   | "RATE_LIMIT_MEDIA";
 
-/** Requests the MCP endpoint dispatches to the API for its tools: counted once, at `/mcp`. */
+/** Tracks internal API requests dispatched by the MCP endpoint (already counted at `/mcp`). */
 const internalRequests = new WeakSet<Request>();
 
 export function markInternalRequest(request: Request): Request {
@@ -35,20 +35,20 @@ export function markInternalRequest(request: Request): Request {
   return request;
 }
 
-/** Whether the MCP endpoint made the request, which checked the one it answers. */
+/** Returns whether `request` was dispatched internally by the MCP endpoint. */
 export function isInternalRequest(request: Request): boolean {
   return internalRequests.has(request);
 }
 
 /**
- * Bits of an IPv6 address that name one subscriber. A line gets anything from a /64 to a /48, so
- * counting by a smaller prefix would let one client rotate addresses past its limit.
+ * IPv6 prefix length used to identify a single subscriber. ISPs typically assign /64 to /48, so
+ * a narrower prefix would allow rotating addresses to bypass rate limits.
  */
 const IPV6_PREFIX_BITS = 48;
 
 /**
- * Who an unauthenticated request is counted as: an IPv4 address as is, since NAT already puts
- * many people behind one, and an IPv6 address by its subscriber prefix.
+ * Extracts the rate-limit key for an unauthenticated request: full IPv4 address (since NAT already
+ * shares one address across users) or `/48` prefix for IPv6.
  */
 export function clientAddress(request: Request): string {
   const address = request.headers.get("cf-connecting-ip")?.trim().toLowerCase();
@@ -75,7 +75,7 @@ export function clientAddress(request: Request): string {
   return `${prefix.map((group) => group.toString(16)).join(":")}::/${String(IPV6_PREFIX_BITS)}`;
 }
 
-/** The eight 16-bit groups of an IPv6 address, or null when it is not one. */
+/** Parses an IPv6 address into eight 16-bit groups, or returns null if invalid. */
 function ipv6Groups(address: string): number[] | null {
   const [head = "", tail, extra] = address.split("::");
   if (extra !== undefined) {
@@ -95,7 +95,7 @@ function ipv6Groups(address: string): number[] | null {
   return groups.map((group) => Number.parseInt(group, 16));
 }
 
-/** Counts one request under the key; true while the key is within its limit. */
+/** Increments the rate limit counter for `key` and returns true if within the limit. */
 export async function withinRateLimit(
   env: Env,
   binding: RateLimitBinding,
@@ -138,7 +138,7 @@ function logRefusal(request: Request, binding: RateLimitBinding): void {
   );
 }
 
-/** Limits a route that needs no sign-in by the caller's address. */
+/** Middleware that rate-limits an unauthenticated route by client IP address. */
 export function limitByAddress<E extends { Bindings: Env } = { Bindings: Env }>(
   binding: RateLimitBinding,
   group: string,
@@ -214,21 +214,21 @@ export async function recordUnauthenticatedFailure(
   return rateLimitedResponse();
 }
 
-// Clients that name themselves by a metadata document URL are MCP clients too.
+// Clients identified by a metadata document URL are also treated as MCP clients.
 const isAgentClient = (clientId: string) =>
   clientId === "streamist-mcp-http" ||
   clientId === "streamist-cli" ||
   clientId.startsWith("https://");
 
-/** Who a signed-in request is counted as: each browser session and each app or token apart. */
+/** Returns the per-credential rate-limit key (distinct per browser session or OAuth grant). */
 export function credentialKey(principal: Principal): string {
   return principal.credential;
 }
 
 /**
- * Counts a signed-in request against its credential: media apart from the rest, and MCP and CLI
- * tokens more tightly than browsers and apps. Requests the MCP endpoint dispatches for its tools
- * were counted at `/mcp`.
+ * Rate-limits an authenticated request by credential: media uses a separate high-limit bucket,
+ * while MCP and CLI tokens use a tighter bucket than browsers and native apps. Internal MCP tool
+ * dispatches are skipped because they were counted at `/mcp`.
  */
 export async function limitPrincipal(
   context: Context<AppEnv>,
@@ -250,12 +250,13 @@ export async function limitPrincipal(
   return null;
 }
 
-/** Accounts that passed the daily ceiling, as this isolate learned it, with the day. */
+/** Per-isolate cache of account IDs that have exceeded `DAILY_REQUESTS`, mapped to UTC date (`YYYY-MM-DD`). */
 const overDailyCeiling = new Map<string, string>();
 
 /**
- * Applies the daily ceiling. The count runs after the response, so it adds no latency: an isolate
- * learns an account is over from its own count and refuses it for the rest of the day.
+ * Enforces the daily per-account request ceiling. Counting runs in `waitUntil` after the response
+ * to avoid added latency; once an isolate observes the ceiling exceeded, it rejects further
+ * requests from that account until the next UTC day.
  */
 export function limitDaily(context: Context<AppEnv>, principal: Principal): Response | null {
   if (isInternalRequest(context.req.raw)) {
@@ -302,8 +303,8 @@ function secondsUntilTomorrow(): number {
 }
 
 /**
- * Limits signing uploads and download links apart from the credential's other requests, since a
- * large import signs many of them.
+ * Rate-limits upload and archive link signing separately from general API requests because large
+ * imports sign many URLs.
  */
 export const limitSigning = defineMiddleware<AppEnv>(async (context, next) => {
   const principal = context.get("principal");

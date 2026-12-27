@@ -8,15 +8,15 @@ import org.json.JSONObject
 
 private const val GAIN = "app.streamist.playback.gain"
 
-/** Carries a track's gain with its metadata, to where the volume is applied. */
+/** Bundles ReplayGain/track gain metadata so volume adjustment can read it per item. */
 internal fun gainExtras(gain: Float) = Bundle().apply { putFloat(GAIN, gain) }
 
 internal val MediaItem.gain: Float
     get() = mediaMetadata.extras?.getFloat(GAIN, 1f) ?: 1f
 
-/** Media as the host describes it. */
+/** Deserializes a track payload sent by the Rust playback host into Media3 types. */
 internal class PlaybackMedia(private val json: JSONObject) {
-    /** Names this load or reservation; the same source may play twice in a row. */
+    /** Unique ID for this playback load/reservation (the same source URL may play consecutively). */
     val id: String = json.getString("item")
 
     private fun text(name: String): String? = if (json.isNull(name)) null else json.getString(name)

@@ -1,12 +1,12 @@
 import type { Attachment } from "svelte/attachments";
 
 /**
- * Keeps the focus inside an element that covers the page, as a modal dialog would, while it is
- * not one: everything around it is inert while `active`, and the focus goes back where it was.
- * Keyboard shortcuts, which listen on the window, still work.
+ * Traps focus within a non-modal full-screen overlay by marking all ancestor siblings `inert`
+ * while `active`, and restores focus to the previously focused element on cleanup. Window-level
+ * keyboard shortcuts continue to work.
  *
- * An element that sets its own `inert` is marked `data-inert-managed` and left alone: setting and
- * clearing it here would fight its own updates. It must be inert itself while the cover is up.
+ * Siblings with `data-inert-managed` manage their own `inert` attribute and are skipped here to
+ * avoid conflicting updates.
  */
 export function isolateFocus(active: boolean): Attachment<HTMLElement> {
   return (node) => {

@@ -111,7 +111,7 @@ export default defineConfig(({ command, mode }) => {
                 },
               })
             : adapterCloudflare(),
-        // Native builds write beside the Worker build so the two never replace each other.
+        // Native builds use a separate outDir so they do not overwrite the Worker build.
         outDir: target === "native" ? ".svelte-kit-native" : ".svelte-kit",
         // kit.files is deprecated in favor of separate packages, but one app serves both targets:
         // native builds exclude the web service worker.
@@ -131,15 +131,15 @@ export default defineConfig(({ command, mode }) => {
         version: {
           name: releaseId,
         },
-        // The app shell registers the service worker. A second registration, as the module that
-        // SvelteKit makes of it, would reinstall the worker on every page load.
+        // The app shell registers the service worker manually; SvelteKit's auto-registration would
+        // reinstall the worker on every page load.
         serviceWorker: {
           register: false,
         },
       }),
     ],
     test: {
-      // What the built server answers can only be tested after a build: `test:built`.
+      // Built-server SSR tests require a completed build and run via `test:built`.
       include: [testsBuild ? "tests/built/**/*.test.ts" : "**/*.test.ts"],
       exclude: ["**/node_modules/**", ...(testsBuild ? [] : ["tests/built/**"])],
     },
@@ -173,7 +173,7 @@ export default defineConfig(({ command, mode }) => {
             output: [".svelte-kit-native/**", "dist/native/**", "!dist/native/playback/**"],
           },
         },
-        // The player that the host runs without the pages, as one module.
+        // Headless playback host bundled as a single module for the native app.
         "build:native-player": {
           command: "vp build --config config/playback-host.config.ts",
           dependsOn: ["sync"],
@@ -182,9 +182,9 @@ export default defineConfig(({ command, mode }) => {
             output: ["dist/playback-host/**"],
           },
         },
-        // All that the host embeds. The player goes beside the pages, whose build clears the
-        // directory. It is a task of its own as it reads what a build wrote, which the other
-        // tasks leave out of what they depend on.
+        // Packages all native assets embedded by the host. Runs after `build:native-pages` (which
+        // clears `dist/native`) so the playback host bundle is written alongside the pages. Kept as
+        // a separate task because it consumes build outputs excluded from other tasks' inputs.
         "build:native": {
           command:
             "fetchlet build dist/playback-host/player.mjs --out dist/native/playback --backend quickjs --require crypto",
@@ -220,8 +220,8 @@ export default defineConfig(({ command, mode }) => {
           dependsOn: ["i18n:extract"],
           cache: false,
         },
-        // Fast and often the first to fail. It rewrites the catalogs while it compares them, so
-        // what reads them waits for it.
+        // Fast and frequently the first check to fail. Rewrites catalogs during comparison, so
+        // downstream tasks that read catalogs depend on it.
         "i18n:check": {
           command: "streamist-check-i18n",
           dependsOn: ["sync"],
@@ -229,7 +229,7 @@ export default defineConfig(({ command, mode }) => {
             input: [
               "lingui.config.ts",
               "lingui.native.config.ts",
-              // The languages the catalogs are for.
+              // Supported locale list used to validate catalogs.
               {
                 pattern: "packages/core/src/locale.ts",
                 base: "workspace",

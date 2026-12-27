@@ -2,7 +2,7 @@ import { heldScopes } from "../scopes.ts";
 import { searchReadings } from "../search/index.ts";
 import { agentToolHandlers } from "./agent-tool-runner.ts";
 
-/** Every tool over an API that `answer` plays, and the requests that reached it. */
+/** Creates agent tool handlers backed by a mock `answer` function and records all outgoing requests. */
 export function handlers(answer: (path: string) => Response) {
   const requests: { path: string; method: string | undefined; body: unknown }[] = [];
   const tools = agentToolHandlers({

@@ -83,7 +83,7 @@ const exchange = (code: string, redirectUri: string) =>
     env,
   );
 
-it("shows a code to copy only on the page of the instance", async () => {
+it("allows the copyable code redirect only on the instance's own origin", async () => {
   const allowed = await authorize(codePage);
   expect(allowed.status).toBe(302);
   expect(allowed.headers.get("location")).toContain("/login?");
@@ -91,7 +91,7 @@ it("shows a code to copy only on the page of the instance", async () => {
   expect(refused.headers.get("location")).toContain("/oauth/error?problem=redirect_uri");
 });
 
-it("suggests the name of the device that asks, if it said one that can name a grant", async () => {
+it("passes a valid device_name hint to the consent page and ignores invalid values", async () => {
   const suggested = async (more: Record<string, string>) => {
     const asked = await authorize(loopback, { cookie }, more);
     const request = new URL(asked.headers.get("location")!).searchParams.get("request")!;
@@ -105,7 +105,7 @@ it("suggests the name of the device that asks, if it said one that can name a gr
   expect(await suggested({ device_name: "a".repeat(81) })).toBeNull();
 });
 
-it("gives a code to copy five minutes, and one an app receives 90 seconds", async () => {
+it("expires copyable CLI codes after 5 minutes and loopback codes after 90 seconds", async () => {
   for (const [redirectUri, seconds] of [
     [codePage, 300],
     [loopback, 90],
@@ -121,7 +121,7 @@ it("gives a code to copy five minutes, and one an app receives 90 seconds", asyn
   }
 });
 
-it("shows the code, or the refusal, on the instance's own page", async () => {
+it("redirects with code or access_denied to the instance code page and binds code to redirect_uri", async () => {
   const accepted = await answer(codePage, true);
   expect(accepted.origin + accepted.pathname).toBe(codePage);
   expect(accepted.searchParams.get("code")).toMatch(/^[A-Za-z0-9_-]{43}$/u);

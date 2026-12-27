@@ -36,7 +36,7 @@
         trigger,
         trigger.asAnchor(),
         "flex w-full px-2 py-2 items-center gap-2.5 text-left rounded-xl actionable:ah:bg-raised",
-        // The open menu keeps the profile it switches from marked.
+        // Keep the trigger highlighted while the profile switcher popover is open.
         { [switcher("has-[>[popover]:popover-open]")]: "bg-raised" },
       )}
       type="button"

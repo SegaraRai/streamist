@@ -3,10 +3,10 @@ import { z } from "zod";
 import { apiResult } from "../api/api.ts";
 import { LIBRARY_QUERY_MAX_LENGTH } from "./statement.ts";
 
-/** The rows a query answers with at most; it reports that more exist. */
+/** Maximum rows returned per query; `truncated` is set to true when additional rows exist. */
 export const LIBRARY_QUERY_MAX_ROWS = 1_000;
 
-/** The kind of record an ID column names, by its name: alias IDs as track_id, album_id… */
+/** Maps query column names (`track_id`, `album_id`, etc.) to their entity kinds. */
 export function libraryQueryIdColumns(
   columns: readonly string[],
 ): { column: string; kind: "track" | "album" | "artist" | "playlist" | "tag" }[] {
@@ -28,7 +28,7 @@ export const LibraryQueryRequestSchema = z.object({
 });
 
 export const LibraryQueryResultSchema = z.object({
-  /** The library revision the tables were up to date with. */
+  /** Library revision reflected by the queried SQL tables. */
   revision: z.int().nonnegative(),
   columns: z.array(z.string()),
   rows: z.array(z.array(z.union([z.string(), z.number(), z.null()]))),
@@ -38,7 +38,7 @@ export const LibraryQueryResultSchema = z.object({
       kind: z.enum(["track", "album", "artist", "playlist", "tag"]),
     }),
   ),
-  /** More rows exist than the answer holds. */
+  /** True if the query produced more rows than `LIBRARY_QUERY_MAX_ROWS`. */
   truncated: z.boolean(),
 });
 

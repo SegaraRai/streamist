@@ -11,7 +11,7 @@ import { getContext, setContext } from "svelte";
 
 import { scopeFromPath } from "#platform/scope";
 
-/** A native page outside any account, such as the sign-in page. */
+/** Scope used for native pages outside any signed-in account (e.g. the sign-in screen). */
 const SIGNED_OUT_SCOPE: ClientScope = {
   account: "signed-out",
   profile: null,
@@ -21,19 +21,18 @@ const SIGNED_OUT_SCOPE: ClientScope = {
 const ACTIVE_PROFILE_KEY = "streamist:active-profile";
 
 /**
- * Everything a page needs to talk to its account: the scope its URL names, the API transport and
- * storage keys of that scope, and the profile the page views. The root layout creates one per
- * document and passes it down; modules receive it as an argument instead of reading a current
- * account.
+ * Per-document context for communicating with a single account: its URL scope, API transport,
+ * scoped storage keys, and active profile. Created by the root layout and passed down via
+ * context; modules accept it explicitly rather than reading global account state.
  */
 export class ClientContext {
   readonly scope: ClientScope;
   readonly api: ApiTransport;
-  /** The profile requests are made for. Native pages take it from the URL and never change it. */
+  /** Active profile ID for API requests. Native pages derive this from the URL and keep it fixed. */
   profile = $state<string | null>(null);
   /**
-   * Requests waiting to be sent again because the API rate-limited them or is being updated,
-   * which the shell tells the user about.
+   * Count of in-flight requests awaiting retry due to API rate limiting or temporary unavailability,
+   * displayed in the app shell.
    */
   waitingRequests = $state<Record<RetryReason, number>>({
     rate_limited: 0,
@@ -60,22 +59,22 @@ export class ClientContext {
     );
   }
 
-  /** Whether the page chooses its profile (browser) rather than its URL naming it (native). */
+  /** Whether the client selects its profile in-page (web) rather than via the URL path (native). */
   get choosesProfile(): boolean {
     return this.scope.profile === undefined;
   }
 
-  /** A storage key of this account. */
+  /** Returns a storage key scoped to this account. */
   key(name: string): string {
     return scopedStorageKey(this.scope, name);
   }
 
-  /** A storage id of this account's user as the current profile. */
+  /** Returns a storage identifier scoped to this account, user, and active profile. */
   profileKey(userId: string): string {
     return `${this.key(userId)}:${this.profile ?? "owner"}`;
   }
 
-  /** The application path of a page `pathname` of this scope, for comparing routes. */
+  /** Strips this scope's URL prefix from `pathname` to produce a comparable application route. */
   route(pathname: string): string;
   route(pathname: string | undefined): string | undefined;
   route(pathname: string | undefined): string | undefined {
@@ -86,12 +85,12 @@ export class ClientContext {
     return pathname.slice(prefix.length) || "/";
   }
 
-  /** An application path of this scope. */
+  /** Prefixes an application path with this scope's URL prefix. */
   href(path: string): string {
     return scopedHref(this.scope, path);
   }
 
-  /** Records the profile a browser page chose. Native pages navigate to another scope instead. */
+  /** Persists the selected profile in browser mode; native pages navigate to another scope instead. */
   chooseProfile(profileId: string | null): void {
     if (!this.choosesProfile) {
       return;

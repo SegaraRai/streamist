@@ -4,9 +4,9 @@ import { LIMITS, LIMIT_EXCEEDED, imageLimit } from "../../limits.ts";
 import { LibraryCommandPlanError } from "./draft.ts";
 
 /**
- * Refuses a change that grows a library past one of its ceilings. A count or number that was
- * already past the ceiling, as a library from before it may be, can still shrink or stay. That is
- * why the schemas, which also read what is stored, leave these ceilings out.
+ * Rejects mutations that push a count or numeric field above `LIMITS`. Values already above a
+ * limit (e.g., from legacy data) may remain unchanged or decrease, which is why read schemas do
+ * not enforce these upper bounds directly.
  */
 export function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): void {
   const counts = (entities: Iterable<Entity>) => {
@@ -31,7 +31,7 @@ export function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Ent
       } else if (entity.entityType === "artist") {
         aliases.set(entity.id, entity.aliases.length);
       } else if (entity.entityType === "album") {
-        // No two discs have one number, so this bounds how many there are as well.
+        // Disc numbers are unique per album, so bounding the max disc number also bounds the disc count.
         discs.set(entity.id, Math.max(0, ...entity.discs.map(({ discNumber }) => discNumber)));
       } else if (entity.entityType === "track") {
         discs.set(entity.id, entity.discNumber);

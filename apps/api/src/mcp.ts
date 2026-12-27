@@ -29,11 +29,11 @@ import { jsonError, uuidV7 } from "./utils.ts";
 type Options = {
   origin: string;
   token: string;
-  /** Names the app's grant, which outlives the tokens it renews. */
+  /** Rate-limit identifier for the OAuth grant, which persists across token renewals. */
   credential: string;
-  /** The account the token belongs to. */
+  /** Account ID owning the bearer token. */
   userId: string;
-  /** The scopes of the caller's token; tools that need others are not offered. */
+  /** Scopes held by the caller's token; tools requiring other scopes are not registered. */
   scopes?: ReadonlySet<string>;
   transport?: (url: URL, init: RequestInit) => Promise<Response>;
 };
@@ -73,8 +73,8 @@ export function createServer({
     fetch: (path, init) =>
       transport(new URL("/api" + path, url), {
         ...init,
-        // Workers refuse "error" without a compatibility flag. A redirect is never an answer
-        // here: its 3xx response is not ok, so the tool reports it as a failure.
+        // Workers reject redirect: "error" without a compatibility flag. Use "manual" so any 3xx
+        // response has ok === false and is reported as a tool failure.
         redirect: "manual",
         headers: {
           ...(init.headers as Record<string, string>),
@@ -83,8 +83,8 @@ export function createServer({
       }),
     userId,
     scopes,
-    // A preview key binds to the grant, so another app cannot confirm the merge. The token would
-    // not do: some clients renew it between almost any two calls.
+    // Bind merge preview keys to the grant rather than the access token so another client cannot
+    // confirm the merge, while still surviving access token rotation between calls.
     previewSecret: credential,
     newId: uuidV7,
     searchReadings: () => searchReadings,
@@ -169,7 +169,7 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
     // Agents authenticate with a token only: a browser cookie must never drive tools.
     const principal = await tokenPrincipal(context.req.raw, context.env);
     if (!principal) {
-      // Without a token the endpoint only explains how to get one; it is counted by address.
+      // Unauthenticated requests only receive auth metadata; rate-limit by IP address.
       if (
         !(await withinRateLimit(
           context.env,
@@ -197,8 +197,7 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
       });
     }
 
-    // Whatever the account holder granted works as far as it goes; a grant that leaves no tool
-    // asks for more.
+    // Allow any grant that enables at least one tool; request library:read if none are available.
     if (agentToolsFor(principal.scopes).length === 0) {
       return new Response(null, {
         status: 403,
@@ -224,7 +223,7 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
       credential: principal.credential,
       userId: principal.user.id,
       scopes: principal.scopes,
-      // The tool's own API requests were counted here, as one MCP request.
+      // Mark internal API calls so rate limiting counts only the outer MCP request.
       transport: (url, init) => dispatch(markInternalRequest(new Request(url, init)), context.env),
     });
   });

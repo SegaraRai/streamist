@@ -10,12 +10,12 @@ const androidWebView =
   "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 
 describe("playback device", () => {
-  it("names a browser by its browser and system", () => {
+  it("derives default web device names from browser and OS", () => {
     expect(defaultPlaybackDeviceName("web", chromeOnWindows)).toBe("Chrome on Windows");
     expect(defaultPlaybackDeviceName("web", safariOnIphone)).toBe("Safari on iOS");
   });
 
-  it("tells the native apps apart", () => {
+  it("distinguishes Android, Windows, and web device kinds", () => {
     expect(playbackDeviceKind("native", androidWebView)).toBe("android");
     expect(playbackDeviceKind("native", chromeOnWindows)).toBe("windows");
     expect(playbackDeviceKind("web", androidWebView)).toBe("web");

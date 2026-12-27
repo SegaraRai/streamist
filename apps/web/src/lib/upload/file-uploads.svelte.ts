@@ -12,7 +12,7 @@ import type { ImportState } from "./import-state.svelte.ts";
 import { refusedAttachment } from "./refused-attachment.ts";
 import { abortUpload, delay, uploadFile, type UploadCheckpoint } from "./upload.ts";
 
-/** What a file is added to: only an album keeps other files than images. */
+/** Target collection for a file upload (only albums support non-image attachments). */
 export interface FileOwner {
   type: "album" | "artist" | "playlist";
   id: string;
@@ -27,32 +27,32 @@ export type FileUploadStatus =
   | "done"
   | "failed";
 
-/** A file being added to the images or the attachments of an item. */
+/** State of a single image or attachment upload for a library item. */
 export interface FileUpload {
   readonly id: string;
   readonly owner: FileOwner;
   readonly kind: "image" | "attachment";
   readonly file: File;
-  /** The name that it is given in the library. */
+  /** Display name assigned to the file in the library. */
   readonly name: string;
   readonly role: "artwork" | null;
-  /** A URL of the chosen image, which this browser may be unable to show. */
+  /** Object URL for local image preview (may fail to decode for formats like HEIC). */
   readonly preview: string | null;
   readonly status: FileUploadStatus;
-  /** How much of the step it is at is done, from 0 to 1; the server does not say while it converts. */
+  /** Normalized progress (0 to 1) for the active phase; indeterminate during server conversion. */
   readonly progress: number;
   readonly error: UiMessage | null;
-  /** Whether trying again can help, unlike with a file that is refused as it is. */
+  /** Whether retrying this failed upload can succeed (false for validation rejections). */
   readonly retryable: boolean;
   readonly checkpoint: UploadCheckpoint | null;
-  /** An uploaded image's own file, by which its image is found once it is converted. */
+  /** Upload source ID and source file ID used to match the resulting library image after conversion. */
   readonly sourceId: string | null;
   readonly sourceFileId: string | null;
   readonly jobId: string | null;
   readonly attachmentId: string | null;
 }
 
-/** What the uploads need from the app they belong to. */
+/** Host dependencies required by `FileUploads` from `AppState`. */
 export interface FileUploadsHost {
   readonly client: ClientContext;
   readonly user: { id: string } | null;
@@ -70,7 +70,7 @@ export interface FileUploadsHost {
   refreshMediaReadiness(): Promise<boolean>;
 }
 
-/** The server's side of an upload, which tests stand in for. */
+/** Default upload/job API functions, injectable for tests. */
 const server = {
   abortUpload,
   getJob,
@@ -81,7 +81,7 @@ const server = {
 
 export type FileUploadServer = typeof server;
 
-/** Files uploaded at once; each large one goes in several parts at once already. */
+/** Maximum concurrent file uploads (large files already upload multiple parts in parallel). */
 const PARALLEL_UPLOADS = 2;
 
 const FIRST_CHECK_MS = 1_000;
@@ -95,11 +95,11 @@ const SENDING: ReadonlySet<FileUploadStatus> = new Set([
 ]);
 
 /**
- * The images and attachments being added, on whichever page. They live as long as the page does:
- * the chosen files are not stored, so closing it loses those that are not uploaded yet.
+ * Manages in-memory image and attachment uploads for the lifetime of the page. Files are not
+ * persisted to IndexedDB, so closing the page discards uploads that have not finished sending.
  */
 export class FileUploads {
-  /** In the order they were added. */
+  /** Upload entries in insertion order. */
   entries = $state.raw<readonly FileUpload[]>([]);
   readonly #host: FileUploadsHost;
   readonly #server: FileUploadServer;
@@ -112,7 +112,7 @@ export class FileUploads {
     this.#server = { ...server, ...stand };
   }
 
-  /** Whether closing the page now would lose files. */
+  /** True while any file is still queued or transmitting and would be lost if the page closed. */
   get isUploading(): boolean {
     return this.entries.some(({ status }) => SENDING.has(status));
   }
@@ -130,7 +130,7 @@ export class FileUploads {
     );
   }
 
-  /** The record that an upload became, once the library has it. */
+  /** Returns the created library image or attachment record once synced, or `undefined`. */
   result(entry: FileUpload): { id: string } | undefined {
     const { library } = this.#host;
     return entry.kind === "image"
@@ -142,7 +142,7 @@ export class FileUploads {
         : undefined;
   }
 
-  /** How many more files of a kind an item takes, those on their way included. */
+  /** Returns remaining capacity for `kind` on `owner`, counting both stored items and active uploads. */
   room(owner: FileOwner, kind: FileUpload["kind"]): number {
     const { library } = this.#host;
     const [limit, stored] =
@@ -156,9 +156,8 @@ export class FileUploads {
   }
 
   /**
-   * Starts adding files: images to the images, and what else an album keeps to its attachments.
-   * One that cannot be added is listed as failed, saying why. Those that the item has no room for
-   * are left out and counted.
+   * Enqueues files as images or (for albums) attachments. Invalid files are recorded as failed
+   * with a reason; files exceeding capacity are omitted and counted in `leftOut`.
    */
   add(
     owner: FileOwner,
@@ -212,7 +211,7 @@ export class FileUploads {
     return { added, leftOut };
   }
 
-  /** Goes on with a failed one from the step that failed. */
+  /** Retries a failed upload from the step that failed (upload, commit, or conversion job). */
   async retry(id: string): Promise<void> {
     const entry = this.find(id);
     if (entry?.status !== "failed" || !entry.retryable) {
@@ -234,12 +233,12 @@ export class FileUploads {
     void this.#watch();
   }
 
-  /** Whether an upload can still be called off: once it is sent, the server goes on with it. */
+  /** Returns true if an upload can still be cancelled before server processing begins. */
   isCancellable({ status }: FileUpload): boolean {
     return status === "queued" || status === "hashing" || status === "uploading";
   }
 
-  /** Calls off an upload, or takes a failed one off the list. */
+  /** Cancels an in-progress upload (aborting server state if needed) or dismisses a failed entry. */
   async remove(id: string): Promise<void> {
     const entry = this.find(id);
     if (!entry || !(this.isCancellable(entry) || entry.status === "failed")) {
@@ -249,12 +248,12 @@ export class FileUploads {
     this.#controllers.get(id)?.abort();
     const created = entry.checkpoint?.created;
     if (created && created.mode !== "existing" && !entry.sourceFileId) {
-      // The server gives up on what is left there by itself, only later.
+      // Best-effort server abort; orphaned server uploads are eventually garbage-collected.
       await this.#server.abortUpload(this.#host.client, created.sourceFileId).catch(() => {});
     }
   }
 
-  /** Lets go of those that are done: the item lists what they became. */
+  /** Removes completed upload entries for `owner` once the UI no longer needs their pinned slots. */
   settle(owner: FileOwner): void {
     this.#forget(
       new Set(this.of(owner).flatMap(({ id, status }) => (status === "done" ? [id] : []))),
@@ -288,7 +287,7 @@ export class FileUploads {
         .uploading(() => this.#drain())
         .finally(() => {
           this.#workers -= 1;
-          // One may have been added as this worker found nothing more to do.
+          // Re-check queue in case another file was added while this worker was exiting.
           this.#run();
         });
     }
@@ -300,15 +299,15 @@ export class FileUploads {
       if (!entry) {
         return;
       }
-      // Taken before anything is awaited, so that no other worker takes it.
+      // Claim entry synchronously before awaiting so no other worker picks it up.
       this.#update(entry.id, { status: "hashing" });
       try {
         await this.#send(entry);
       } catch (error) {
-        // One that was called off is off the list already.
+        // Update is a no-op if the entry was already removed/cancelled.
         this.#fail(entry.id, error, msg`Upload failed`);
         if (entry.checkpoint) {
-          // Going on with it did not work, so the next try starts over.
+          // Clear checkpoint after a resume failure so the next retry uploads from scratch.
           this.#update(entry.id, { checkpoint: null });
         }
       }
@@ -321,7 +320,7 @@ export class FileUploads {
     if (!user) {
       throw new LocalizedError(msg`Sign in before uploading`);
     }
-    // An image converted on this device does not need the server's media processing.
+    // Skip server readiness check when converting images locally on this device.
     if (
       kind === "image" &&
       !imports.convertsLocally &&
@@ -330,11 +329,11 @@ export class FileUploads {
       throw new LocalizedError(msg`Media processing is temporarily unavailable.`);
     }
     if (!this.find(id)) {
-      // Called off meanwhile.
+      // Entry was cancelled while awaiting readiness check.
       return;
     }
     if (entry.sourceId && entry.sourceFileId) {
-      // It is uploaded, and only its conversion could not be started.
+      // File is already uploaded; retry only the conversion commit step.
       this.#update(id, { status: "completing" });
       await this.#convert(id, await imports.commit(entry.sourceId, [entry.sourceFileId]));
       return;
@@ -361,14 +360,14 @@ export class FileUploads {
       );
       if (kind === "attachment") {
         this.#update(id, { attachmentId: result.attachmentId, sourceFileId: result.sourceFileId });
-        // Shown from the next sync if this one does not work.
+        // Ignore transient sync errors; the attachment will appear on the next sync.
         await this.#host.sync().catch(() => {});
         this.#update(id, { status: "done" });
         return;
       }
       this.#update(id, { sourceId: result.sourceId, sourceFileId: result.sourceFileId });
       if (!result.job) {
-        // Converted where this device converts imports, as music is.
+        // Hand off original for local conversion if configured, matching audio imports.
         await imports.handOver(result.sourceFileId, file);
       }
       await this.#convert(
@@ -385,7 +384,7 @@ export class FileUploads {
     void this.#watch();
   }
 
-  /** Asks how the conversions are going, less and less often, until all have ended. */
+  /** Polls active image conversion jobs with exponential backoff until none remain. */
   async #watch(): Promise<void> {
     if (this.#watching) {
       return;
@@ -396,7 +395,7 @@ export class FileUploads {
       while (this.#processing.length > 0) {
         await delay(pause);
         const before = this.#processing.length;
-        // A failed request says nothing about the conversions; the next one asks again.
+        // Ignore transient polling failures and retry on the next interval.
         await this.#check().catch(() => {});
         pause =
           this.#processing.length < before
@@ -414,13 +413,13 @@ export class FileUploads {
 
   async #check(): Promise<void> {
     const { client } = this.#host;
-    // A notice of the hub may have brought the images before this asks for them.
+    // Reconcile first in case a hub notification already synced the converted image.
     this.#finish();
     const waiting = this.#processing;
     if (waiting.length === 0) {
       return;
     }
-    // One request tells of all but those that many newer jobs came after.
+    // Fetch recent jobs in a single batch; fall back to per-job lookup only if pushed off the first page.
     const { jobs } = await this.#server.getJobs(client, { limit: LIMITS.jobPage });
     const statuses = new Map<string, string>(jobs.map(({ id, status }) => [id, status]));
     const succeeded: string[] = [];
@@ -443,7 +442,7 @@ export class FileUploads {
     this.#finish();
     for (const id of succeeded) {
       if (this.find(id)?.status === "processing") {
-        // The server keeps one of a picture, and gives up the copy.
+        // Job succeeded without creating a new image entity, indicating the server deduplicated it.
         this.#update(id, {
           status: "failed",
           error: msg`The same image is already here`,
@@ -453,7 +452,7 @@ export class FileUploads {
     }
   }
 
-  /** Ends those whose image the library has. */
+  /** Marks processing entries as `"done"` once their resulting image exists in the library. */
   #finish(): void {
     for (const entry of this.#processing) {
       if (this.result(entry)) {

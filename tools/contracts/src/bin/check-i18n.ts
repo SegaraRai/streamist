@@ -12,7 +12,7 @@ import { parsePoEntries, untranslatedEntries } from "../po.ts";
 
 const webRoot = process.cwd();
 const localeRoot = resolve(webRoot, "src/lib/i18n/locales");
-/** The catalogs of the pages, and those of what the host of the native apps says by itself. */
+/** Message catalogs for the web UI and native host strings. */
 const configs = ["lingui.config.ts", "lingui.native.config.ts"];
 
 function collectFiles(directory: string, extension: string): string[] {
@@ -131,7 +131,7 @@ try {
       failed = true;
     }
 
-    // Compiling, even strictly, takes the source language for a missing translation.
+    // Even in strict mode, compiling falls back to the source string for missing translations.
     const untranslated = discoveredPo.flatMap((path) =>
       untranslatedEntries(readFileSync(path, "utf8")).map(
         ({ id }) => `${relative(webRoot, path)}: ${JSON.stringify(id)}`,

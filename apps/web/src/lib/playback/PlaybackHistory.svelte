@@ -12,7 +12,7 @@
   let {
     scrollRoot,
   }: {
-    /** What scrolls the list, once it is bound. */
+    /** External scroll container element once bound. */
     scrollRoot?: HTMLElement | undefined;
   } = $props();
 

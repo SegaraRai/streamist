@@ -118,7 +118,7 @@ describe("searchLibrary", () => {
     expect(titles("tag:missing")).toEqual([]);
   });
 
-  it("lists what is written like the query before what is only read like it", () => {
+  it("ranks literal text matches ahead of phonetic reading matches", () => {
     const library = [
       track("30", "雪の音", album.id),
       track("31", "ユキ", album.id),
@@ -131,7 +131,7 @@ describe("searchLibrary", () => {
     expect(found("snow flakes")).toEqual(["Ｓｎｏｗ　Ｆｌａｋｅｓ", "Snow-Flakes 2"]);
   });
 
-  it("finds items by sort names, their artists' included", () => {
+  it("matches items by their own sort names and their artists' sort names", () => {
     const read = parse({
       ...artist,
       id: id("40"),
@@ -170,7 +170,7 @@ describe("tracksToEdit", () => {
   ];
 
   it.each(["snow flakes", "SNOW", "髙橋", "zoé t.", "zed", "snow tag:bgm", 'tag:"off vocal"'])(
-    "chooses a track by %s",
+    "matches a track by %s",
     (query) => {
       expect(tracksToEdit(library, query)).toEqual([id("51")]);
     },
@@ -187,7 +187,7 @@ describe("tracksToEdit", () => {
     ["album titles", "soundtrack"],
     ["left out tags", "snow -tag:bgm"],
     ["nothing", " "],
-  ])("does not go by %s", (_, query) => {
+  ])("does not match by %s", (_, query) => {
     expect(tracksToEdit(library, query)).toEqual([]);
   });
 });
@@ -215,7 +215,7 @@ describe("collectionTrackIds", () => {
   });
 });
 
-it("matches the search page's texts with every name of a credit, narrowed by tags", () => {
+it("matches track search texts including all credit names and applies tag filters", () => {
   const texts = () =>
     textPreparer()(
       trackSearchTexts({

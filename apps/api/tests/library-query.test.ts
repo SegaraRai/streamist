@@ -211,7 +211,7 @@ async function rows(sql: string): Promise<LibraryQueryResult> {
 }
 
 describe("library query sandbox", () => {
-  it("answers from the profile's snapshot, with album values the tracks inherit", async () => {
+  it("queries the profile snapshot including album-inherited release dates and tags", async () => {
     const answer = await rows(
       "SELECT id AS track_id, release_year, release_date_from_album FROM tracks ORDER BY track_number",
     );
@@ -236,7 +236,7 @@ describe("library query sandbox", () => {
     ]);
   });
 
-  it("counts discs by their tracks, and a file once however many tracks share it", async () => {
+  it("counts distinct discs per album and deduplicates shared source files across tracks", async () => {
     const sourceFile = {
       filename: "disc.flac",
       mediaType: "audio/flac",
@@ -259,7 +259,7 @@ describe("library query sandbox", () => {
     ]);
   });
 
-  it("finds albums by their artwork as it comes and goes", async () => {
+  it("updates album artwork_id as artwork images are added or cleared", async () => {
     const palette = {
       algorithm: "oklab-kmeans-v1",
       dominant: "#000000",
@@ -294,7 +294,7 @@ describe("library query sandbox", () => {
     expect((await rows(without)).rows).toEqual([[1]]);
   });
 
-  it("tells the texts that the snapshot leaves out, also when only they change", async () => {
+  it("exposes track text metadata omitted from snapshots and updates when only text changes", async () => {
     texts = {
       [opening.id]: {
         lyricsKind: "lrc",
@@ -313,7 +313,7 @@ describe("library query sandbox", () => {
     expect((await rows(sql)).rows[0]).toEqual(["plain", 0, null]);
   });
 
-  it("rewrites only what changed, and removes what the library no longer shows", async () => {
+  it("rewrites only modified entities and deletes removed entities on sync", async () => {
     await rows("SELECT 1");
     writes.length = 0;
     changes = {
@@ -338,7 +338,7 @@ describe("library query sandbox", () => {
     expect(writes.some((sql) => sql.includes("INTO track_rows"))).toBe(true);
   });
 
-  it("does not ask for changes again while the library has none", async () => {
+  it("skips rewriting sandbox tables when the library revision has not changed", async () => {
     await rows("SELECT 1");
     await rows("SELECT 2");
     expect(sync).toHaveBeenLastCalledWith(caller, {
@@ -348,7 +348,7 @@ describe("library query sandbox", () => {
     expect(writes.filter((sql) => sql.includes("UPDATE sandbox_state"))).toHaveLength(1);
   });
 
-  it("refuses a WITH statement that writes and keeps the tables", async () => {
+  it("rejects mutating WITH statements and preserves sandbox tables", async () => {
     expect(await query("WITH gone AS (SELECT 1) DELETE FROM tags RETURNING id")).toMatchObject({
       ok: false,
       code: "invalid_query",
@@ -356,7 +356,7 @@ describe("library query sandbox", () => {
     expect((await rows("SELECT count(*) AS tags FROM tags")).rows).toEqual([[2]]);
   });
 
-  it("stops at the row limit and says so", async () => {
+  it("truncates results at the row limit and sets truncated to true", async () => {
     const answer = await rows(
       "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500) SELECT i FROM n",
     );
@@ -364,7 +364,7 @@ describe("library query sandbox", () => {
     expect(answer.truncated).toBe(true);
   });
 
-  it("explains a query it cannot run", async () => {
+  it("returns invalid_query errors for multi-statement or malformed SQL", async () => {
     expect(await query("SELECT 1; DELETE FROM tags")).toMatchObject({
       ok: false,
       status: 400,
@@ -378,7 +378,7 @@ describe("library query sandbox", () => {
     });
   });
 
-  it("keeps its copy when it starts again", async () => {
+  it("reuses persisted sandbox tables across Durable Object restarts", async () => {
     await rows("SELECT 1");
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
     expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[2]]);
@@ -388,7 +388,7 @@ describe("library query sandbox", () => {
     });
   });
 
-  it("builds a copy with other tables again, whatever number it was given", async () => {
+  it("rebuilds sandbox tables when the stored schema version is outdated", async () => {
     // What the first release left: no languages, and a version that was not raised with them.
     db = new DatabaseSync(":memory:");
     db.exec(`
@@ -411,7 +411,7 @@ describe("library query sandbox", () => {
     expect((await rows("SELECT count(*) FROM tracks")).rows).toEqual([[2]]);
   });
 
-  it("does not answer from tables older than the caller caught up with", async () => {
+  it("returns query_unavailable when sandbox tables are older than the requested revision", async () => {
     await rows("SELECT 1");
     expect(
       await sandbox.query({
@@ -451,7 +451,7 @@ describe("library query sandbox", () => {
   });
 });
 
-describe("library query sandbox with the history", () => {
+describe("library query sandbox with play history", () => {
   const play = (suffix: string, extra: Partial<Play> = {}): Play =>
     PlaySchema.parse({
       id: id(`a${suffix}`),
@@ -508,7 +508,7 @@ describe("library query sandbox with the history", () => {
     sandbox = new LibraryQuerySandbox(sandboxState(db, name).state, env);
   });
 
-  it("copies the plays a step at a time, and drops them when the history starts over", async () => {
+  it("syncs play history incrementally and resets when history version changes", async () => {
     steps = [
       {
         restart: true,
@@ -553,7 +553,7 @@ describe("library query sandbox with the history", () => {
     ]);
   });
 
-  it("counts a play by all its stretches, and a skip only when it does not count", async () => {
+  it("aggregates transferred play segments and counts skips only for uncounted plays", async () => {
     const at = Date.UTC(2026, 11, 24);
     steps = [
       {
@@ -592,7 +592,7 @@ describe("library query sandbox with the history", () => {
     ]);
   });
 
-  it("holds no plays for a caller without the scope, and says why", async () => {
+  it("omits play history tables without history:read scope and hints the required scope", async () => {
     db = new DatabaseSync(":memory:");
     const name = querySandboxName("library", null, false);
     sandbox = new LibraryQuerySandbox(sandboxState(db, name).state, env);
@@ -660,7 +660,7 @@ describe("POST /library/query", () => {
     logged.mockRestore();
   });
 
-  it("lets only a token that may read the history query the copy that holds it", async () => {
+  it("routes only tokens with history:read to the history-enabled sandbox", async () => {
     asked = [];
     await post("SELECT 1");
     row.scope = "library:read history:read";
@@ -672,14 +672,14 @@ describe("POST /library/query", () => {
     expect(asked).toEqual(["library/owner", "library/owner/history"]);
   });
 
-  it("answers a query", async () => {
+  it("executes a valid SQL query and returns rows", async () => {
     expect(await post("SELECT count(*) FROM artists")).toMatchObject({
       status: 200,
       body: { ok: true, data: { revision: 5, rows: [[1]] } },
     });
   });
 
-  it("does not blame the query when the tables cannot be brought up to date", async () => {
+  it("returns 503 query_unavailable instead of invalid_query when catchUp fails", async () => {
     sync.mockRejectedValueOnce(new Error("table artists has no column named language"));
     expect(await post("SELECT count(*) FROM artists")).toMatchObject({
       status: 503,
@@ -690,7 +690,7 @@ describe("POST /library/query", () => {
     expect(await post("SELECT count(*) FROM artists")).toMatchObject({ status: 200 });
   });
 
-  it("answers query_timeout when the platform stops the query itself", async () => {
+  it("returns 422 query_timeout when the platform terminates the query", async () => {
     const stub = {
       catchUp: async () => 5,
       query: async () => {
@@ -705,7 +705,7 @@ describe("POST /library/query", () => {
   });
 });
 
-it("deletes a copy that is not queried for a day, and makes it again when it is", async () => {
+it("deletes an idle sandbox replica after 24 hours and recreates it on the next query", async () => {
   const titles = async () => {
     const result = await query("SELECT title FROM albums");
     return result.ok ? result.data.rows : result;

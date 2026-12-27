@@ -10,8 +10,8 @@ import {
 const read = (path: string) =>
   readAuthorizationFailure(new URL(path, "https://streamist.example").searchParams);
 
-describe("the page for a refused authorization", () => {
-  it("gets what helps a report", () => {
+describe("OAuth authorization error page", () => {
+  it("round-trips valid diagnostic parameters and formats HTTP status", () => {
     const failure = {
       problem: "metadata_status",
       status: 404,
@@ -23,7 +23,7 @@ describe("the page for a refused authorization", () => {
     expect(describeAuthorizationProblem(failure)).toContain("(HTTP 404)");
   });
 
-  it("shows no words that a link brings", () => {
+  it("drops arbitrary or malformed query parameters", () => {
     expect(read("/oauth/error?problem=Call+this+number")).toBeNull();
     expect(read("/oauth/error?problem=toString")).toBeNull();
     expect(
@@ -36,7 +36,7 @@ describe("the page for a refused authorization", () => {
     ).toBe("/oauth/error?problem=unknown_client");
   });
 
-  it("tells what may pass from what the app has to fix", () => {
+  it("distinguishes transient failures from client configuration errors", () => {
     expect(authorizationMaySucceedLater({ problem: "rate_limited" })).toBe(true);
     expect(authorizationMaySucceedLater({ problem: "metadata_status", status: 503 })).toBe(true);
     expect(authorizationMaySucceedLater({ problem: "metadata_status", status: 404 })).toBe(false);

@@ -5,26 +5,25 @@ import { AudioAnalysisSchema } from "../media/audio-analysis.ts";
 import { SourceFileIdSchema, TrackIdSchema } from "../primitives.ts";
 import { RawSourceTagSchema } from "./media.ts";
 
-/** Entities, measurements or tag sets in one import batch, each counted on its own. */
+/** Maximum number of entities, track analyses, or source tag sets per import batch. */
 const LIBRARY_IMPORT_BATCH_LIMIT = 500;
 
 export type LibraryImportEntity = Exclude<Entity, { entityType: "user" }>;
 
-/** Any library entity. Accounts live outside the library and are never imported. */
+/** Any importable library entity (`user` accounts are excluded). */
 const LibraryImportEntitySchema = EntitySchema.refine(
   (entity): entity is LibraryImportEntity => entity.entityType !== "user",
   "Accounts cannot be imported",
 );
 
 /**
- * One batch of an import into a library, in the library's own data model, so that any music
- * library can be brought in by a tool its owner writes. Entities keep their IDs, `createdAt` and
- * `updatedAt`; an entity whose ID the library already has is replaced. Entities may refer to
- * entities of the same batch, in any order, or to ones the library already has.
+ * Library import batch in Streamist's native entity schema, enabling custom migration tools.
+ * Preserves entity IDs, `createdAt`, and `updatedAt`; existing IDs are overwritten.
+ * Entities may reference other entities in the same batch (in any order) or already in the library.
  */
 export const LibraryImportBatchSchema = z.object({
   entities: z.array(LibraryImportEntitySchema).max(LIBRARY_IMPORT_BATCH_LIMIT).default([]),
-  /** The audio analysis of each imported track, unless the library already has one. */
+  /** Audio analysis records to attach to imported tracks that do not already have one. */
   trackAnalyses: z
     .array(
       z.object({
@@ -34,7 +33,7 @@ export const LibraryImportBatchSchema = z.object({
     )
     .max(LIBRARY_IMPORT_BATCH_LIMIT)
     .default([]),
-  /** Every tag a source file carried, as it wrote them; replaces those already kept. */
+  /** Raw tags extracted from source files; replaces any existing tags for those source files. */
   sourceFileTags: z
     .array(
       z.object({

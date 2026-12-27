@@ -32,13 +32,12 @@ import type { LibraryCaller } from "./types.ts";
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
-/** How many changes an answer lists when the request names no limit that can be used. */
+/** Default delta page size when the request omits a valid `limit`. */
 const SYNC_DEFAULT_LIMIT = 250;
 
 /**
- * Drops history nothing reads any more: changes too old for a delta, and receipts of mutations and
- * import batches too old to be retried. A later retry is still not applied twice, because its base revision
- * has passed.
+ * Prunes sync events and analysis changes older than the delta window, plus expired mutation and
+ * import batch receipts. Late retries still cannot re-apply because their base revision has passed.
  */
 export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): void {
   const oldest = currentRevision(lib) - SYNC_DELTA_LIMIT;
@@ -56,7 +55,7 @@ export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): v
   });
 }
 
-/** The query of the changes after a revision; past `limit` of them, the library comes whole. */
+/** Query schema for incremental sync; exceeding `limit` triggers a full snapshot response. */
 export const SyncRequestSchema = z.object({
   after: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce

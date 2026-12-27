@@ -147,7 +147,7 @@ beforeEach(async () => {
   opened = await open();
 });
 
-it("keeps a play once however often it is sent, without a new library revision", () => {
+it("deduplicates repeated play submissions without bumping the library revision", () => {
   const { library, owner, shown } = opened;
   const revision = library.revision();
   const sent = play(shown);
@@ -158,7 +158,7 @@ it("keeps a play once however often it is sent, without a new library revision",
   expect(data(library.usage()).records.plays).toBe(1);
 });
 
-it("keeps a play of a device whose clock is wrong, at times that can be", () => {
+it("clamps play timestamps from devices with skewed clocks to valid bounds", () => {
   vi.useFakeTimers({ now: T, toFake: ["Date"] });
   try {
     const { owner, shown } = opened;
@@ -183,7 +183,7 @@ it("keeps a play of a device whose clock is wrong, at times that can be", () => 
   }
 });
 
-it("copies plays in the order they arrive, not in the order they were played", () => {
+it("syncs plays in arrival order rather than playback timestamp order", () => {
   const { owner, shown } = opened;
   record(owner, play(shown, { startedAt: T + 10 }));
   const { cursor } = copied(owner);
@@ -195,7 +195,7 @@ it("copies plays in the order they arrive, not in the order they were played", (
   expect(step.plays).toEqual([late]);
 });
 
-it("lists a play that moved between devices once, with all it sounded", () => {
+it("merges transferred play segments into one history entry with summed listened duration", () => {
   const { library, owner, shown } = opened;
   const playId = randomUUIDv7();
   record(
@@ -208,7 +208,7 @@ it("lists a play that moved between devices once, with all it sounded", () => {
   ]);
 });
 
-it("pages through the history, also where plays began at the same time", () => {
+it("paginates play history cleanly including plays with identical timestamps", () => {
   const { library, owner, shown } = opened;
   const plays = Array.from({ length: PLAY_PAGE + 10 }, () => play(shown));
   record(owner, ...plays);
@@ -224,7 +224,7 @@ it("pages through the history, also where plays began at the same time", () => {
   );
 });
 
-it("keeps each profile's history apart", () => {
+it("isolates play history per profile", () => {
   const { owner, kids, shown } = opened;
   const [mine, theirs] = [play(shown), play(shown)];
   record(owner, mine);
@@ -233,7 +233,7 @@ it("keeps each profile's history apart", () => {
   expect(listed(kids)).toEqual([theirs.playId]);
 });
 
-it("hides from a managed profile what it played before the track was hidden from it", () => {
+it("hides previously played tracks from a managed profile after they are excluded", () => {
   const { kids, shown, hidden, hide } = opened;
   const [seen, secret] = [play(shown, { startedAt: T + 1 }), play(hidden)];
   record(kids, seen, secret);
@@ -249,7 +249,7 @@ it("hides from a managed profile what it played before the track was hidden from
   expect(copied(kids, step.cursor)).toMatchObject({ restart: true, plays: [seen, secret] });
 });
 
-it("keeps the plays of a deleted track for the owner", () => {
+it("retains play history of deleted tracks for the owner", () => {
   const { owner, shown, apply } = opened;
   const kept = play(shown, { trackTitle: "As it was" });
   record(owner, kept);
@@ -258,7 +258,7 @@ it("keeps the plays of a deleted track for the owner", () => {
   expect(listed(owner)).toEqual([kept.playId]);
 });
 
-it("erases one play for good, on the hub and in copies too", async () => {
+it("permanently purges a single play from history, playback hub, and sandbox copies", async () => {
   const { library, owner, shown } = opened;
   const [gone, stays] = [play(shown), play(shown, { startedAt: T + 1 })];
   record(owner, gone, stays);
@@ -271,7 +271,7 @@ it("erases one play for good, on the hub and in copies too", async () => {
   expect(listed(owner)).toEqual([stays.playId]);
 });
 
-it("erases a period, and drops what a device sends of it later", async () => {
+it("purges plays within a time range and ignores late uploads from that range", async () => {
   const { library, owner, kids, shown } = opened;
   const now = Date.now();
   const [old, recent, theirs] = [
@@ -296,7 +296,7 @@ it("erases a period, and drops what a device sends of it later", async () => {
   expect(listed(owner)).toEqual([]);
 });
 
-it("erases a managed profile's plays with it", () => {
+it("deletes a managed profile's play history when the profile is deleted", () => {
   const { library, db, kids, shown } = opened;
   record(kids, play(shown));
   data(library.changeProfile(kids.profileId, { type: "delete" }));
@@ -336,9 +336,8 @@ it("records, lists and erases plays over HTTP", async () => {
   expect(listed(owner)).toEqual([]);
 });
 
-// A device sends a refused batch again in parts, and drops the one record that is refused alone,
-// only for this status: with another one, a bad record would hold up the rest for good.
-it("answers 400 to what is no play, and records nothing of it", async () => {
+// Clients split a 400-rejected batch and drop only the invalid record; other statuses block retries.
+it("returns 400 for invalid play payloads without recording any plays", async () => {
   const { owner, shown } = opened;
   const batch = (...plays: unknown[]) => JSON.stringify({ plays });
   for (const body of [
@@ -355,7 +354,7 @@ it("answers 400 to what is no play, and records nothing of it", async () => {
   expect(listed(owner)).toEqual([]);
 });
 
-it("answers 400 to an unreadable cursor or purge, and erases nothing", async () => {
+it("returns 400 for invalid pagination cursors or purge payloads without erasing plays", async () => {
   const { owner, shown } = opened;
   const kept = play(shown);
   record(owner, kept);

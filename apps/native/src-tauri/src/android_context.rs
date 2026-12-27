@@ -1,6 +1,6 @@
-//! The Android application, as native code reaches it. Tauri keeps it in `ndk-context` once a window
-//! opens, and panics if it is there already. So when the media service starts without a window, it
-//! goes in here instead.
+//! Access to the Android application context from native code. Tauri stores the context in
+//! `ndk-context` when a window opens and panics if it is already initialized, so headless
+//! media service startup stores the context here instead.
 
 use std::sync::{Arc, OnceLock};
 
@@ -16,7 +16,7 @@ use jni::{
 static CONTEXT: OnceLock<AndroidContext> = OnceLock::new();
 static APPLICATION: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 
-/// Keeps the application of `context`, for a process that may never open a window.
+/// Stores the application context from `context` for headless startup without a window.
 pub fn provide(env: &mut Env<'_>, context: &JObject<'_>) -> keyring_core::Result<()> {
     if CONTEXT.get().is_none() {
         // SAFETY: both pointers come from the native call under way, on this thread, and the raw
@@ -54,7 +54,7 @@ fn application_of(
     env.new_global_ref(application)
 }
 
-/// The application, whichever of the two holds it.
+/// Returns the Android application context from either this module or `ndk-context`.
 pub fn application<'local>(env: &mut Env<'local>) -> jni::errors::Result<JObject<'local>> {
     if let Some(application) = APPLICATION.get() {
         return env.new_local_ref(application);
@@ -65,7 +65,7 @@ pub fn application<'local>(env: &mut Env<'local>) -> jni::errors::Result<JObject
     env.new_local_ref(&application)
 }
 
-/// A class of the app. Threads of native code find only those of the system by themselves.
+/// Loads an app class using the context's `ClassLoader` (native threads only see system classes).
 pub fn class<'local>(
     env: &mut Env<'local>,
     context: &JObject<'_>,
@@ -100,7 +100,7 @@ pub fn vm() -> Option<JavaVM> {
     (!vm.is_null()).then(|| unsafe { JavaVM::from_raw(vm.cast()) })
 }
 
-/// The store of the credentials, which is the same with and without a window.
+/// Returns the Android credential store, usable both with and without a Tauri window.
 pub fn credential_store() -> keyring_core::Result<Arc<Store>> {
     match CONTEXT.get() {
         Some(context) => Store::new_with_context(context.clone(), StoreConfig::default()),
@@ -108,7 +108,7 @@ pub fn credential_store() -> keyring_core::Result<Arc<Store>> {
     }
 }
 
-/// What the user calls this device, or its model where the system does not say.
+/// Returns the user-configured device name, falling back to `android.os.Build.MODEL`.
 pub fn device_name() -> Option<String> {
     vm()?
         .attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
@@ -152,7 +152,7 @@ pub fn device_name() -> Option<String> {
         .ok()?
 }
 
-/// The languages the user prefers, the first one most, as `ja-JP,en-US`.
+/// Returns the user's preferred locale tags in priority order (e.g., `ja-JP,en-US`).
 pub fn languages() -> Option<String> {
     vm()?
         .attach_current_thread(|env| -> jni::errors::Result<String> {

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "./text/text.ts";
 
-/** The longest ID that a client makes up, such as that of a play or a command. */
+/** Maximum length for client-generated IDs (e.g., play IDs and command IDs). */
 export const CLIENT_ID_MAX_LENGTH = 64;
 
 const entityId = <Brand extends string>(_brand: Brand) => z.uuidv7().brand<Brand>();
@@ -80,10 +80,7 @@ export const NonEmptyTextSchema = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
 
 export const DescriptionSchema = z.string().max(LONG_TEXT_MAX_LENGTH).default("");
 
-/**
- * A BCP 47 language tag, such as `ja`, `en-US` or `zh-Hant`: the language a title is written in,
- * which chooses how it breaks into lines and which glyphs show it.
- */
+/** BCP 47 language tag (e.g., `ja`, `en-US`, `zh-Hant`) controlling line breaking and CJK glyph selection. */
 export const LanguageTagSchema = z
   .string()
   .trim()

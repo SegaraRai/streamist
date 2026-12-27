@@ -1,5 +1,5 @@
 <!--
-  Where the CLI and the Windows app send the browser once a sign-in has ended on their side.
+  Landing page that the CLI and Windows app redirect the browser to after completing sign-in.
 -->
 <script lang="ts">
   import { page } from "$app/state";

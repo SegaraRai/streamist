@@ -1,6 +1,6 @@
 import type { PlaybackWakeups } from "@streamist/player/connect";
 
-/** A page's: its network came back, or the user came back to it. */
+/** Subscribes to browser online, focus, and visibility events to wake up playback connections. */
 export const pageWakeups: PlaybackWakeups = ({ reconnect, focus }) => {
   const visible = () => {
     if (document.visibilityState === "visible") {

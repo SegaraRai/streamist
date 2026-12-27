@@ -59,7 +59,7 @@ it("tells the account's playback hubs once about the changes of a moment", async
     expect(libraryChanged).toHaveBeenCalledTimes(1);
     expect(libraryChanged).toHaveBeenCalledWith(library.revision());
 
-    // Every profile plays in a hub of its own, and its pages hear of the change there.
+    // Each profile has its own playback hub and receives change notifications there.
     const kids = data(
       library.createProfile(caller, {
         name: "Kids",
@@ -87,7 +87,7 @@ it("tells the account's playback hubs once about the changes of a moment", async
   }
 });
 
-it("tells the playback hub once in a while that the imports moved on", async () => {
+it("debounces import job-update notifications sent to the playback hub", async () => {
   vi.useFakeTimers();
   const jobsChanged = vi.fn(async () => {});
   const { db, library } = await openLibrary({

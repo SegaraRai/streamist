@@ -17,7 +17,7 @@ use super::{
     source::{Library, Source},
 };
 
-/// How much is kept of what played.
+/// Maximum disk cache size for played media files.
 const CACHE_BYTES: u64 = if cfg!(target_os = "android") {
     500_000_000
 } else {
@@ -27,23 +27,23 @@ const CACHE_BYTES: u64 = if cfg!(target_os = "android") {
 pub struct Inner<S> {
     source: Arc<S>,
     cache: Arc<Cache>,
-    /// The files being fetched, by account and path. Their readers keep them.
+    /// In-flight fetches keyed by `(account, path)`, kept alive by active readers.
     fetches: Mutex<HashMap<(String, String), Weak<Fetch>>>,
     turns: Arc<Turns>,
     ahead: Mutex<Ahead>,
 }
 
-/// What is fetched before the player asks for it.
+/// Background prefetch queue state.
 #[derive(Default)]
 struct Ahead {
     task: Option<JoinHandle<()>>,
     under_way: Arc<Mutex<UnderWay>>,
 }
 
-/// The file that the task fetches now.
+/// Media item currently being prefetched.
 type UnderWay = Option<(MediaRef, Arc<Fetch>)>;
 
-/// The media files of every account, wherever they are.
+/// Manages cached, offline, and streaming media access across all accounts.
 pub struct MediaStore<S = Library>(Arc<Inner<S>>);
 
 impl<S> Clone for MediaStore<S> {
@@ -63,13 +63,13 @@ impl<S: Source> MediaStore<S> {
         })))
     }
 
-    /// Opens a file. It does not wait for the server: what is not on this device begins to
-    /// arrive, and goes on doing so until the reader is closed.
+    /// Opens a reader for `media` without blocking on the server; remote files stream on demand
+    /// until the reader is closed.
     pub fn open(&self, media: MediaRef) -> MediaReader {
         MediaReader::new(self.find(media, Purpose::Player))
     }
 
-    /// The file on this device, or as it arrives.
+    /// Resolves `media` from offline storage, an active fetch, the disk cache, or a new fetch.
     fn find(&self, media: MediaRef, purpose: Purpose) -> Data {
         let on_device = |file: File| {
             let size = file.metadata().ok()?.len();
@@ -104,14 +104,14 @@ impl<S: Source> MediaStore<S> {
         Data::Fetch(fetch)
     }
 
-    /// Has these files, given with their sizes, on this device before they are opened, one after
-    /// another while the player does not need the connection. They replace those of the last call.
+    /// Sequentially prefetches `files` (with known byte sizes) into the disk cache while the player
+    /// is not using the network, replacing any previous prefetch list.
     pub fn prefetch(&self, files: Vec<(MediaRef, u64)>) {
         let mut ahead = self.0.ahead.lock().expect("no holder panics");
         if let Some(task) = ahead.task.take() {
             task.abort();
         }
-        // What has arrived of a file that is still wanted is not given up.
+        // Retain an in-flight prefetch if it is still present in the new list.
         let wanted = |(media, _): &(MediaRef, Arc<Fetch>)| files.iter().any(|(it, _)| it == media);
         let earlier = std::mem::take(&mut ahead.under_way);
         let earlier = earlier.lock().expect("no holder panics").take();
@@ -128,7 +128,7 @@ impl<S: Source> MediaStore<S> {
                 let Some(store) = store.upgrade().map(Self) else {
                     return;
                 };
-                // A larger file is not kept, and nor is any without room.
+                // Skip files that exceed the whole-file threshold or do not fit in the cache.
                 if bytes > WHOLE || !store.0.cache.fits(bytes) {
                     continue;
                 }
@@ -144,7 +144,7 @@ impl<S: Source> MediaStore<S> {
         }));
     }
 
-    /// Removes everything of an account that signed out.
+    /// Aborts active fetches and deletes cached files for a signed-out `account`.
     pub fn forget(&self, account: &str) -> std::io::Result<()> {
         self.prefetch(Vec::new());
         let fetches: Vec<_> = {
@@ -161,7 +161,7 @@ impl<S: Source> MediaStore<S> {
     }
 }
 
-/// Opens the media store of the app, which keeps files in `folder`.
+/// Initializes the application's `MediaStore`, caching files under `folder`.
 pub fn start(folder: PathBuf, accounts: Accounts, offline: Offline) -> std::io::Result<MediaStore> {
     MediaStore::open_with(Library { accounts, offline }, folder, CACHE_BYTES)
 }
@@ -190,18 +190,18 @@ mod tests {
 
     const LONG: Duration = Duration::from_secs(20);
 
-    /// A server with one file, which can cut its answers short or send them slowly.
+    /// Mock HTTP media server supporting simulated disconnects and throttled block delivery.
     struct Server {
         address: String,
         body: Arc<Vec<u8>>,
         saved: Mutex<Option<PathBuf>>,
         away: AtomicBool,
         gone: AtomicBool,
-        /// Where each request began.
+        /// Recorded starting byte offset of each HTTP range request.
         requests: Mutex<Vec<u64>>,
-        /// How many bytes the next answers bring before the connection is lost.
+        /// Byte limits after which subsequent responses close early to simulate disconnects.
         cuts: Mutex<VecDeque<usize>>,
-        /// How long a block takes, in milliseconds, and how many bytes were sent.
+        /// Per-block artificial delay (ms) and total bytes sent.
         pace: AtomicU64,
         sent: AtomicUsize,
     }
@@ -302,7 +302,7 @@ mod tests {
             self.store.open(MediaRef::new("a", "owner", &path).unwrap())
         }
 
-        /// Whether `length` bytes from `offset` on are those of the file.
+        /// Returns `true` if `length` bytes read from `offset` match the server's payload.
         fn reads(&self, reader: &MediaReader, offset: usize, length: usize) -> bool {
             let mut bytes = vec![0; length];
             let mut read = 0;
@@ -352,7 +352,7 @@ mod tests {
         let device = Device::new(size);
         let reader = device.open("one");
         assert_eq!(reader.size(LONG), Ok(Some(size as u64)));
-        // Another reader of the same file shares what arrives.
+        // A second reader of the same file shares the in-flight fetch.
         let second = device.open("one");
         assert!(device.reads(&reader, 0, size));
         assert!(device.reads(&second, 1_000, size - 1_000));
@@ -375,12 +375,12 @@ mod tests {
         let device = Device::new(blocks * BLOCK as usize);
         device.server.pace.store(25, Ordering::SeqCst);
         let reader = device.open("one");
-        // What Windows reads before it plays.
+        // Initial 256 KiB read matching what Windows MediaPlayer reads before playback starts.
         assert!(device.reads(&reader, 0, 256 * 1024));
         let sent = device.server.sent.load(Ordering::SeqCst);
         assert!(sent < blocks / 2 * BLOCK as usize, "{sent} bytes were sent");
         assert!(!device.kept("one").exists());
-        // The rest comes in time, over the same connection.
+        // Remaining blocks stream over the same HTTP connection.
         assert!(device.reads(&reader, 0, blocks * BLOCK as usize));
         assert_eq!(device.requests(), [0]);
     }
@@ -391,7 +391,7 @@ mod tests {
         device.prefetch(&["one", "two"]);
         eventually(|| device.kept("one").exists() && device.kept("two").exists());
         assert_eq!(device.requests(), [0, 0]);
-        // They are there already, and nothing holds on to them.
+        // Files are already cached and no fetch handle is retained.
         device.prefetch(&["two", "one"]);
         device.server.away.store(true, Ordering::SeqCst);
         assert!(device.reads(&device.open("one"), 0, 3 * BLOCK as usize));
@@ -412,7 +412,7 @@ mod tests {
         let playing = device.open("now");
         assert!(device.reads(&playing, 0, blocks * BLOCK as usize));
         assert!(!device.kept("later").exists());
-        // It goes on where it was interrupted.
+        // Prefetch resumes from the interrupted offset once the player finishes.
         eventually(|| device.kept("later").exists());
         let requests = device.requests();
         assert_eq!(requests[..2], [0, 0]);
@@ -433,7 +433,7 @@ mod tests {
         assert!(device.reads(&reader, 0, 2 * BLOCK as usize));
         assert!(device.reads(&reader, 0, blocks * BLOCK as usize));
         let requests = device.requests();
-        // What had arrived is not fetched again.
+        // Already-prefetched blocks are not re-requested.
         assert!(requests[1] >= 2 * BLOCK, "{requests:?}");
     }
 
@@ -443,7 +443,7 @@ mod tests {
         device.server.pace.store(20, Ordering::SeqCst);
         device.prefetch(&["one", "two", "three"]);
         eventually(|| device.server.sent.load(Ordering::SeqCst) > 3 * BLOCK as usize);
-        // The queue changed: the one under way comes later, and keeps what has arrived.
+        // Queue changed: the in-flight item moved later in the list and keeps its downloaded blocks.
         device.prefetch(&["four", "one"]);
         eventually(|| device.kept("one").exists() && device.kept("four").exists());
         assert_eq!(device.requests(), [0, 0]);
@@ -486,13 +486,13 @@ mod tests {
         let blocks = 100;
         let size = blocks * BLOCK as usize;
         let device = Device::new(size);
-        // Only the beginning arrives, then the connection is lost for a second.
+        // First block arrives, then the connection drops before the seek target.
         device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
         let reader = device.open("one");
         assert!(device.reads(&reader, 0, 10));
         assert!(device.reads(&reader, 60 * BLOCK as usize + 5, 1_000));
         assert_eq!(device.requests()[..2], [0, 60 * BLOCK]);
-        // What was left out follows.
+        // Skipped earlier blocks are fetched afterwards so the whole file can be cached.
         assert!(device.reads(&reader, 0, size));
         eventually(|| device.kept("one").exists());
         assert_eq!(
@@ -507,9 +507,9 @@ mod tests {
         let device = Device::new(size);
         let reader = device.open("large");
         assert!(device.reads(&reader, 0, size));
-        // Back to what is no longer held.
+        // Seek back to an evicted block.
         assert!(device.reads(&reader, 0, 1_000));
-        // One that is only reserved rests while another plays, and starves none.
+        // A second reader (e.g. a reserved track) stays idle without starving the active reader.
         let reserved = device.open("large");
         assert!(device.reads(&reserved, 10 * BLOCK as usize, 1_000));
         assert!(device.reads(&reader, size - 1_000, 1_000));
@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(waiting.join().unwrap(), Err(MediaError::Closed));
         assert!(since.elapsed() < Duration::from_millis(500));
         assert_eq!(reader.read_at(0, &mut [0], LONG), Err(MediaError::Closed));
-        // Nobody reads it, so it is not fetched any further.
+        // With no active readers, no further retry requests are issued.
         std::thread::sleep(Duration::from_millis(1_500));
         assert_eq!(device.requests(), [0]);
     }
@@ -545,7 +545,7 @@ mod tests {
         let reader = device.open("one");
         let read = |reader: &MediaReader| reader.read_at(0, &mut [0], LONG);
         assert_eq!(read(&reader), Err(MediaError::Unreachable));
-        // It is asked for anew once it is opened again, for the first reader as well.
+        // Re-opening retries the failed fetch and unblocks the original reader as well.
         device.server.away.store(false, Ordering::SeqCst);
         let again = device.open("one");
         assert_eq!(read(&again), Ok(Read::Bytes(1)));
@@ -563,7 +563,7 @@ mod tests {
         device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
         let current = device.open("one");
         assert!(device.reads(&current, 0, 10));
-        // The connection is lost, and the next track does not come before the rest.
+        // Even after a disconnect, the current track finishes before the next track begins fetching.
         let next = device.open("two");
         assert!(device.reads(&next, 0, 10));
         assert_eq!(device.requests(), [0, BLOCK, 0]);
@@ -578,7 +578,7 @@ mod tests {
         assert!(device.reads(&track, 0, 10));
         let image = MediaRef::new("a", "owner", "/media/image/cover").unwrap();
         assert!(device.reads(&device.store.open(image), 0, 10));
-        // The track had yet to try again.
+        // Track retry has not fired yet, while the image fetched immediately.
         assert_eq!(device.requests(), [0, 0]);
     }
 
@@ -601,7 +601,7 @@ mod tests {
         std::fs::write(&saved, &*device.server.body).unwrap();
         *device.server.saved.lock().unwrap() = Some(saved.clone());
         let reader = device.open("one");
-        // It plays on when it is removed.
+        // Open handle remains readable even after the saved file is unlinked.
         std::fs::remove_file(&saved).unwrap();
         assert!(device.reads(&reader, 0, 1_000));
         assert!(device.requests().is_empty());

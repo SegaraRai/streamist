@@ -1,11 +1,11 @@
-/** Where the native app keeps the music saved on this device. */
+/** Native app storage directory configuration for offline music. */
 export interface MediaFolder {
   path: string;
-  /** Whether the user chose it. */
+  /** Whether the user selected a custom directory instead of the default. */
   chosen: boolean;
-  /** Off while its drive is not there. */
+  /** False when the folder's drive or mount point is currently unavailable. */
   available: boolean;
-  /** Bytes, while the files are being moved. */
+  /** Byte progress while migrating offline files to a new folder. */
   moving: {
     done: number;
     total: number;

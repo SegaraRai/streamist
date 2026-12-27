@@ -27,7 +27,7 @@ describe("image order", () => {
     expect(sorted.map(({ id }) => id)).toEqual(["b", "a"]);
   });
 
-  it("sorts by the name it is given rather than the current one", () => {
+  it("sorts using the name returned by nameOf instead of the current image name", () => {
     const images = [image("a", "zzz", null), image("b", "mmm", null)];
     const earlier = new Map([["a", "aaa"]]);
     const sorted = sortImages(images, (item) => earlier.get(item.id) ?? item.name);

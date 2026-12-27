@@ -7,13 +7,10 @@ import {
   clipLine,
 } from "../text/text.ts";
 
-/** CD audio frames per second: every CUE sheet position and frame range counts in these. */
+/** CD audio frames per second (75 fps), the unit used for all CUE positions and ranges. */
 export const CUE_FRAMES_PER_SECOND = 75;
 
-/**
- * The most silence the transcoder adds to a track. A longer PREGAP or POSTGAP is a mistake, and
- * only this much of it is added.
- */
+/** Maximum silence frames the transcoder will add to a track; longer PREGAP/POSTGAP values are capped. */
 const MAX_SILENCE_FRAMES = LIMITS.silenceSeconds * CUE_FRAMES_PER_SECOND;
 
 interface CueRem {
@@ -145,9 +142,9 @@ function parseRem(argument: string | undefined, line: number): CueRem {
 }
 
 /**
- * Reads a CUE sheet. Commands outside the standard, such as COMPOSER or a comment, are skipped:
- * rippers and players add their own, and none of them says where a track is. Texts longer than a
- * library keeps are cut, so that no name keeps the audio from being imported.
+ * Parses a CUE sheet. Non-standard commands (e.g., COMPOSER or comments) are ignored because
+ * rippers add custom tags that do not affect track boundaries. Overlong text fields are truncated
+ * to library limits so metadata length never blocks audio import.
  */
 export function parseCueSheet(input: string): CueSheet {
   const sheet: CueSheet = {
@@ -231,8 +228,8 @@ export function parseCueSheet(input: string): CueSheet {
       }
       case "INDEX": {
         if (!currentTrack) {
-          // EAC's sheets for gaps appended to the previous track name a track, and its INDEX 00,
-          // under the file that ends with its gap, and give INDEX 01 under the file that holds it.
+          // EAC sheets with "gaps appended to previous track" declare TRACK and INDEX 00 under the
+          // previous FILE and place INDEX 01 under the following FILE.
           const previous = sheet.files.at(-2)?.tracks;
           const unfinished = previous?.at(-1);
           if (unfinished && !unfinished.indexes.some((entry) => entry.number === 1)) {
@@ -292,7 +289,7 @@ export function parseCueSheet(input: string): CueSheet {
         if (!argument) {
           break;
         }
-        // Rippers write `PERFORMER ""` for a track without one; an empty value is no value.
+        // Rippers emit `PERFORMER ""` when unset; treat empty strings as absent.
         const parsed = clipLine(value(argument, command, lineNumber));
         if (!parsed) {
           break;
@@ -390,8 +387,8 @@ export function cueFramesToMilliseconds(frames: number): number {
 }
 
 /**
- * Where each track of a file starts and ends, so that together they cover all of it: a gap belongs
- * to the track before it, and what precedes the file's first INDEX 01, such as a hidden track, to
+ * Computes contiguous frame ranges for all tracks in a CUE file. Gaps are appended to the
+ * preceding track, and audio before the first INDEX 01 (e.g., a hidden track) is included in
  * the first track.
  */
 export function planCueFileTrackRanges(file: CueFile): Array<{

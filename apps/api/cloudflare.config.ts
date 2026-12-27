@@ -86,8 +86,9 @@ export function apiWorker() {
       compatibilityFlags: ["nodejs_compat", "webcrypto_modern_algorithms"],
       entrypoint,
       workersDev: !deployed,
-      // Restoring a large library may take longer than the default of 30 seconds. Only then, because
-      // this limit is also what stops a query of an agent that never ends (LibraryQuerySandbox).
+      // Restoring a large library may take longer than the default 30-second limit. Apply this
+      // override only when restore is enabled, because the CPU limit also bounds runaway agent
+      // queries in LibraryQuerySandbox.
       ...(restoreToken && { limits: { cpuMs: 300_000 } }),
       triggers: workerTriggers,
       observability: WORKER_OBSERVABILITY,

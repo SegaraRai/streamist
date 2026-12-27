@@ -17,8 +17,8 @@
     labelledby: string;
     wide?: boolean;
     /**
-     * Whether a click outside closes it. Off for a form that edits, where a stray click would
-     * throw away what was typed; Escape and its own buttons still close it.
+     * Whether clicking the backdrop closes the dialog. Disabled for edit forms to prevent
+     * accidental data loss; Escape and explicit buttons still close the dialog.
      */
     dismissible?: boolean;
     children: Snippet;
@@ -37,9 +37,9 @@
   aria-labelledby={labelledby}
   data-wide={wide}
 >
-  <!-- The backdrop is over the title bar of the page, whatever its z-index. This one drags the window
-       over its full width and shows the window's buttons. Menus in the dialog have to come after it
-       to take their area away again (see title-bar.css). -->
+  <!-- Top-layer dialog backdrops cover the page title bar regardless of z-index. Render a
+       full-width drag region and window buttons inside the dialog; dialog menus must follow in
+       DOM order to reclaim pointer hit-testing (see title-bar.css). -->
   <div
     {...style(
       "fixed inset-x-0 top-0 hidden h-(--app-header-height) justify-end text-white pointer-events-none title-bar-drag title-bar:flex",

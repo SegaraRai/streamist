@@ -14,8 +14,8 @@
       "sticky top-0 flex overflow-hidden min-h-svh p-login-hero flex-col justify-between self-start text-white bg-login-canvas max-shell:hidden",
     )}
   >
-    <!-- Wider than the panel, so that the tilted row runs off both of its sides. In a low window
-         it shrinks, as the heading does, to stay clear of the text. -->
+    <!-- Oversized rotated bar track so it bleeds past both edges; shrinks on short viewports to
+         stay clear of the heading text. -->
     <div
       aria-hidden="true"
       {...style(

@@ -1,11 +1,11 @@
 import { KANJI_BY_READING } from "./generated/kanji-by-reading.ts";
 import { foldKanji } from "./variants.ts";
 
-/** The readings of kanji and of words, in hiragana. */
+/** Hiragana readings for single kanji and irregular multi-character words. */
 export interface KanjiReadings {
-  /** The readings of one kanji. */
+  /** Hiragana readings for each single kanji. */
   kanji: ReadonlyMap<string, readonly string[]>;
-  /** Words not read as their kanji are, by their first character. */
+  /** Irregular word readings (jukujikun), indexed by the word's first character. */
   words: ReadonlyMap<
     string,
     readonly {
@@ -15,7 +15,7 @@ export interface KanjiReadings {
   >;
 }
 
-/** Common readings that the generated data lacks, written as it is. */
+/** Supplemental single-kanji readings missing from the generated Mozc table. */
 const MORE_BY_READING = `
 かなで奏
 はるか遥
@@ -87,9 +87,9 @@ const MORE_BY_READING = `
 `;
 
 /**
- * Everyday words that are not read as their kanji are, each with its readings. A word that the
- * readings of its kanji already find does not belong here. Neither do rare names, nor readings
- * that only a title gives a word: sort names find those, in any language.
+ * Common words with irregular readings (jukujikun) not derivable from their individual kanji.
+ * Excludes words already matched by single-kanji readings, rare names, and title-specific readings
+ * (which are handled by `sortName` / `sortTitle`).
  */
 export const WORD_READINGS = `
 明日 あした
@@ -260,7 +260,7 @@ function parse(): KanjiReadings {
   for (const [, reading, characters] of foldKanji(KANJI_BY_READING + MORE_BY_READING).matchAll(
     /^([ぁ-ゖー]+)(.+)$/gmu,
   )) {
-    // Forms of one kanji bring their readings together.
+    // Kanji variants are folded to their canonical form so their readings merge.
     for (const character of new Set(characters)) {
       const readings = kanji.get(character);
       if (readings) {
@@ -296,7 +296,7 @@ function parse(): KanjiReadings {
 
 let parsed: KanjiReadings | undefined;
 
-/** Parsed when first asked for: most searches are not in kana. */
+/** Lazily parses reading tables on first use (most searches do not contain kana). */
 export function kanjiReadings(): KanjiReadings {
   return (parsed ??= parse());
 }

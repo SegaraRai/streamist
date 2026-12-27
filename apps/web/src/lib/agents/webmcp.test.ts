@@ -51,7 +51,7 @@ async function register(options: { canManageLibrary?: boolean; allow?: boolean }
   return { tools, requests, changed, confirm, call };
 }
 
-it("offers what the page's session may do, except uploads an agent cannot send", () => {
+it("exposes tools permitted by the session, excluding remote-only uploads", () => {
   const tools = webMcpTools({ canManageLibrary: true, instanceOwner: true });
   expect(tools).toContain("delete_tag");
   expect(tools).toContain("control_playback");
@@ -72,7 +72,7 @@ it("describes tools with JSON Schema and WebMCP hints", async () => {
     inputSchema: { type: "object", required: ["query"] },
     annotations: { readOnlyHint: true, untrustedContentHint: true, consequentialHint: false },
   });
-  // The page's profile answers: a page offers no other.
+  // WebMCP tools always target the page's active profile and do not accept a profile parameter.
   expect(tools.get("search_library")?.inputSchema).toMatchObject({
     properties: { query: {} },
   });
@@ -93,7 +93,7 @@ it("rejects invalid input without calling the API", async () => {
   expect(requests).toEqual([]);
 });
 
-it("changes nothing when the person declines", async () => {
+it("makes no API call when the user declines confirmation", async () => {
   const { call, requests, confirm } = await register({ allow: false });
   expect(await call("delete_tag", { tagId: tag, baseRevision: 5 })).toEqual({
     isError: true,
@@ -103,7 +103,7 @@ it("changes nothing when the person declines", async () => {
   expect(requests).toEqual([]);
 });
 
-it("applies an allowed edit as the signed-in user and shows the change", async () => {
+it("applies a confirmed edit as the signed-in user and triggers sync", async () => {
   const { call, requests, changed } = await register();
   expect(await call("delete_tag", { tagId: tag, baseRevision: 5 })).toMatchObject({
     outcome: "applied",
@@ -115,7 +115,7 @@ it("applies an allowed edit as the signed-in user and shows the change", async (
   expect(changed).toHaveBeenCalledOnce();
 });
 
-it("refuses an edit made against an older library", async () => {
+it("rejects an edit based on a stale library revision", async () => {
   const { call, requests, changed } = await register();
   expect(await call("rename_tag", { tagId: tag, baseRevision: 4, name: "New" })).toEqual({
     isError: true,

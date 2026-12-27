@@ -50,7 +50,7 @@ describe("playback media", () => {
     );
   });
 
-  it("describes the variant it plays", () => {
+  it("returns metadata and gain for the selected variant", () => {
     expect(playbackMedia(track, options)).toMatchObject({
       source: "/media/low.webm",
       mediaType: "audio/webm; codecs=opus",
@@ -61,7 +61,7 @@ describe("playback media", () => {
     });
   });
 
-  it("has nothing to play without audio", () => {
+  it("returns undefined when the track has no audio variants", () => {
     expect(playbackMedia({ ...track, variants: [] }, options)).toBeUndefined();
   });
 });

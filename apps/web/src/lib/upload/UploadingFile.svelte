@@ -14,11 +14,11 @@
     layout,
   }: {
     upload: FileUpload;
-    /** As a picture of the grid, a row of the list of images, or one of the attachments. */
+    /** Display variant: image grid tile, image list row, or attachment list row. */
     layout: "tile" | "image" | "file";
   } = $props();
 
-  // Browsers cannot show every format that the server takes, such as HEIC.
+  // Set if the browser cannot decode the local preview image format (e.g. HEIC).
   let unreadable = $state(false);
 
   const failed = $derived(upload.status === "failed");

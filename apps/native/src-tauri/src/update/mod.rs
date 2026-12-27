@@ -1,5 +1,5 @@
-//! Updates the app from the releases of the Streamist repository, when the user asks for it. Each
-//! platform has the same functions: `find` a newer version, `prepare`, `download` it and `install` it.
+//! User-initiated app updates from GitHub releases. Each platform module implements `find`,
+//! `prepare`, `download`, and `install`.
 
 pub mod commands;
 #[cfg(any(target_os = "android", test))]
@@ -14,7 +14,7 @@ mod platform;
 
 pub use platform::init;
 
-/// Only the production profile names where its releases are.
+/// Returns `true` if the build config includes the updater plugin (production builds only).
 pub fn is_supported(config: &tauri::Config) -> bool {
     config.plugins.0.contains_key("updater")
 }

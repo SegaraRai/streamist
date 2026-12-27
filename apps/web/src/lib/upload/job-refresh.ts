@@ -6,9 +6,9 @@ export interface JobRefreshLoopOptions {
   activeIntervalMs?: number;
   maxActiveIntervalMs?: number;
   idleIntervalMs?: number;
-  /** While the server says when jobs change, active ones are read this often only in case. */
+  /** Fallback polling interval (ms) for active jobs while push notifications are connected. */
   notifiedIntervalMs?: number;
-  /** Whether the server says when jobs change, so that `wake` follows each change. */
+  /** Returns true when hub push notifications are active and calling `wake()` on job changes. */
   isNotified?: () => boolean;
   maxRetryIntervalMs?: number;
   isPaused?: () => boolean;
@@ -39,7 +39,7 @@ export class JobRefreshLoop {
   #refreshing = false;
   #refreshRequested = false;
   #failures = 0;
-  /** Refreshes in a row that found active jobs. */
+  /** Number of consecutive refreshes that observed active jobs (drives active backoff). */
   #activeRefreshes = 0;
 
   constructor(refresh: () => Promise<JobRefreshResult>, options: JobRefreshLoopOptions = {}) {
@@ -143,8 +143,8 @@ export class JobRefreshLoop {
 }
 
 /**
- * The job list once its newest page is loaded again. Jobs loaded past that page stay; a job that
- * would be on it but is not, such as a discarded one, is gone.
+ * Merges a refreshed first page of jobs with previously loaded older pages, dropping removed
+ * jobs that no longer appear on the newest page.
  */
 export function mergeJobPage<T extends { id: string }>(
   shown: readonly T[],

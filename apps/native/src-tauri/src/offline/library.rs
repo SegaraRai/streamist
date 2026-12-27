@@ -1,5 +1,4 @@
-//! Each profile's library as the server last described it, kept from the answers that pass
-//! through the host, so that pages can be rendered without a connection.
+//! Caches each profile's library from intercepted API responses so pages can render offline.
 
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
@@ -50,24 +49,24 @@ impl Entity {
     }
 }
 
-/// A saved library of more entities is not handed to a page that renders on the server.
+/// Maximum entity count included inline during SSR; larger libraries are loaded client-side.
 const WHOLE_LIBRARY_ENTITIES: i64 = 300;
 
-/// What the API adds to an answer with only a part of the library: here, none of it.
+/// Partial-library metadata marker indicating an empty SSR payload (`view: "none"`).
 const NO_PART: &str =
     r#"{"view":"none","counts":{"album":0,"artist":0,"playlist":0,"track":0},"trackCounts":{}}"#;
 
-/// What became of changes to a library.
+/// Result of applying a library sync response to the local cache.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kept {
-    /// They do not follow the library that is saved, which must be read whole.
+    /// Sync response did not match the cached revision; a full bootstrap fetch is required.
     Missed,
-    /// There were none.
+    /// Library was already up to date.
     Unchanged,
     Changed,
 }
 
-/// A saved answer of `GET /api/bootstrap`.
+/// Cached `GET /api/bootstrap` response payload and metadata.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
     /// Stored session and profiles JSON.
@@ -158,8 +157,8 @@ impl Database {
         Ok(transaction.commit()?)
     }
 
-    /// Applies the answer of `GET /api/library/sync?after={after}`. Changes that do not follow
-    /// the saved revision are left out.
+    /// Applies a `GET /api/library/sync?after={after}` response; ignores deltas that do not match
+    /// the cached revision.
     pub fn save_changes(
         &self,
         account: &str,
@@ -202,8 +201,9 @@ impl Database {
         Ok(Kept::Changed)
     }
 
-    /// The saved library as `GET /api/bootstrap` answers it. While a page renders, which the API
-    /// would answer with what that page shows, a large one is left out: the page reads it itself.
+    /// Returns the cached library formatted as a `GET /api/bootstrap` response. When `rendering`
+    /// is `true` (SSR) and the entity count exceeds `WHOLE_LIBRARY_ENTITIES`, omits entities so the
+    /// client loads them directly.
     pub fn saved_bootstrap(
         &self,
         account: &str,
@@ -314,7 +314,7 @@ mod tests {
     fn keeps_the_library_in_step_with_the_answers_that_pass() {
         let database = Database::in_memory();
         assert_eq!(database.saved_bootstrap("a", "owner", false).unwrap(), None);
-        // Changes to a library that was never read say nothing about the rest of it.
+        // Ignore sync responses when no initial library snapshot has been cached yet.
         assert!(!changes(
             &database,
             4,
@@ -343,7 +343,7 @@ mod tests {
         assert_eq!(saved(&database, "owner"), current);
         assert_eq!(saved(&database, "kids")["revision"], 5);
 
-        // A gap cannot be filled from a delta, but a whole library replaces whatever is there.
+        // A revision gap rejects delta updates, whereas a full snapshot replaces the cached state.
         assert!(!changes(&database, 8, "delta", &[entity("4", "Four")], &[]));
         assert_eq!(saved(&database, "owner"), current);
         assert!(changes(

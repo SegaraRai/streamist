@@ -1,11 +1,8 @@
-/**
- * What shows a tooltip: an icon that only names itself to assistive technology, or text that may be
- * cut off.
- */
+/** Selector matching tooltip candidates: icon-only labeled controls, explicit `data-tooltip`, or truncated text. */
 const TARGET =
   ':is(button, [role="button"], [role="img"])[aria-label], [data-tooltip], [data-tooltip-if-cut]';
 
-/** Whether a menu that this control opens is open, and a tooltip would lie over it. */
+/** Returns whether `element` currently has an expanded menu or open popover that a tooltip would overlap. */
 function hasOpenMenu(element: Element) {
   return (
     element.getAttribute("aria-expanded") === "true" ||
@@ -13,15 +10,14 @@ function hasOpenMenu(element: Element) {
   );
 }
 
-/** Whether truncation or a line clamp hides part of the element's text. */
+/** Returns whether `element`'s text is truncated horizontally or vertically. */
 function isCut(element: Element) {
   return element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
 }
 
 /**
- * The element a tooltip is for, and its text, or nothing where a tooltip would only repeat. An empty
- * `data-tooltip` asks for none, and `data-tooltip-if-cut` for the element's own text while part of it
- * is cut off.
+ * Resolves the tooltip target element and text for `node`, or null if no tooltip should display.
+ * An empty `data-tooltip` suppresses tooltips; `data-tooltip-if-cut` displays text only when truncated.
  */
 export function tooltipTarget(
   node: Pick<Element, "closest"> | null,
@@ -41,7 +37,7 @@ export function tooltipTarget(
     };
   }
   const text = element.getAttribute("data-tooltip") ?? element.getAttribute("aria-label") ?? "";
-  // A control that shows its name already needs none.
+  // Skip aria-label tooltips on controls that already render visible text.
   const named = !element.hasAttribute("data-tooltip") && content;
   if (!text.trim() || named) {
     return null;

@@ -45,10 +45,7 @@ export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCo
   return [...found.values()];
 }
 
-/**
- * Everything that a command writes, and what it read for it: its plan, and the deletes of what it
- * leaves without a use.
- */
+/** Computes all writes for `command` (its direct plan plus unused source-file and artist cleanups). */
 export function commandWrites(
   lib: LibraryDurableObject,
   command: LibraryCommand,
@@ -87,7 +84,7 @@ export function executeLibraryCommand(
   if (envelope.userId !== userId) {
     return fail(403, "Library owner mismatch");
   }
-  // A managed profile only views the library: what it hides must not be changed through it.
+  // Managed profiles have read-only access to their filtered view and cannot mutate the library.
   if (requestedProfile(lib, caller).kind !== "owner") {
     return fail(403, "A managed profile cannot change the library");
   }
@@ -132,8 +129,8 @@ export function executeLibraryCommand(
 }
 
 /**
- * The client names what it creates. The plan sees only live entities, so a deleted one's ID would
- * pass it and bring the row back with new contents, leaving its trash entry unable to restore it.
+ * Rejects creation commands that reuse a previously deleted entity ID. Because the planner only
+ * reads live entities, reusing a deleted ID would overwrite the row and break trash restoration.
  */
 function assertCreatedIdUnused(lib: LibraryDurableObject, command: LibraryCommand): void {
   const created =
@@ -164,9 +161,9 @@ export function storeCommandReceipt(
 }
 
 /**
- * A profile rule on a merged album would go with it, and its tracks would follow the target's
- * rules instead: a hidden album could show its tracks. Each track keeps the source's rule as its
- * own, unless it has one or the target's rule says the same.
+ * Copies profile visibility rules from a merged source album onto its tracks before the source
+ * album is deleted, unless the track already has its own rule or the target album has the same
+ * rule. Prevents a hidden album's tracks from becoming visible under the target album.
  */
 function keepMergedAlbumRules(
   lib: LibraryDurableObject,
@@ -187,7 +184,7 @@ export function commitCommandPlan(
 ): unknown {
   let revision = currentRevision(lib);
   const eventIds: string[] = [];
-  // A deletion goes to the trash: its objects stay until the trash purges it.
+  // Soft-deleted entities go to the trash; retain their R2 objects until the trash entry is purged.
   const trashed = isTrashedCommand(envelope.command);
   const merge = envelope.command.type === "album.merge" ? envelope.command : null;
   lib.ctx.storage.transactionSync(() => {
@@ -217,8 +214,7 @@ export function commitCommandPlan(
       eventIds.push(writer.write(write, trashed ? undefined : "entity_deleted"));
     }
     if (merge && visibleBefore) {
-      // The rules on the albums and on their tags now meet, but a merge must not show a profile
-      // what was hidden from it.
+      // Ensure merging album/tag rules never reveals previously hidden tracks to a managed profile.
       hideRevealedTracks(lib, merge.targetAlbumId, visibleBefore);
     }
     revision = writer.finish();

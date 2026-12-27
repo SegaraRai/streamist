@@ -1,10 +1,10 @@
-/** The page the service worker keeps, which opens the others while there is no connection. */
+/** Route cached by the service worker to handle offline navigation fallbacks. */
 export const OFFLINE_PATH = "/offline";
 
-/** Names the release a page belongs to, so that its shell is stored with its own assets only. */
+/** Response header identifying the app release so the service worker caches matching shells and assets together. */
 export const VERSION_HEADER = "x-streamist-version";
 
-/** The application path the offline page was asked to open. */
+/** Extracts and validates the target application path from the offline fallback query string. */
 export function offlineTarget(search: URLSearchParams, origin: string): string {
   const requested = search.get("to");
   if (!requested?.startsWith("/")) {

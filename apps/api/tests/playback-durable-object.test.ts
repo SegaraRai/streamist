@@ -159,7 +159,7 @@ it("persists the account history and serves the same summary after hibernation",
   }
 });
 
-it("names the device that plays after it connected again", () => {
+it("restores active device state after the playing device reconnects", () => {
   const db = new DatabaseSync(":memory:");
   try {
     const deviceId = "0198ad68-0e00-7000-8000-00000000000d";
@@ -241,7 +241,7 @@ it("names the device that plays after it connected again", () => {
   }
 });
 
-it("keeps the devices of tables made before their keys had to have a value", () => {
+it("preserves playback_devices rows when migrating legacy nullable primary keys", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`

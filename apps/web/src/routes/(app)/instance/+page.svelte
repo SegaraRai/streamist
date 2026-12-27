@@ -31,7 +31,7 @@
   const app = useApp();
   const client = app.client;
 
-  // The first render lists what the server read with the page.
+  // Initial render uses the instance overview loaded on the server.
   const overview = $derived(await getInstanceOverview());
   let members = $state<Member[] | null>(untrack(() => overview?.members ?? null));
   let invitations = $state<Invitation[] | null>(untrack(() => overview?.invitations ?? null));
@@ -100,7 +100,7 @@
     creating = true;
     createError = null;
     try {
-      // A link is shown only once: a failure keeps the one on screen.
+      // Invitation links are shown only once, so a failed creation preserves the currently displayed link.
       created = await createInvitation(client, username.trim() || null);
       copied = false;
       username = "";

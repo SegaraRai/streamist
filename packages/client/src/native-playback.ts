@@ -9,13 +9,13 @@ import {
   type RemotePlayback,
 } from "./playback-backend.ts";
 
-/** How often the position is read once more after playback stopped, as it may have just ended. */
+/** Number of extra position polls after playback pauses, to catch natural track end. */
 const STILL_POLLS = 4;
 
-/** The native host's player, as whoever drives it reaches it. */
+/** Bridge interface to the native host's playback commands and events. */
 export interface NativePlayerHost {
   invoke<Result>(command: string, args?: Record<string, unknown>): Promise<Result>;
-  /** Calls `handler` with what comes with each event; returns the function that stops. */
+  /** Subscribes `handler` to a host event and returns an unsubscribe function. */
   listen(event: string, handler: (payload: never) => void): Promise<() => void>;
 }
 
@@ -41,7 +41,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     playing: false,
     sequence: 0,
   };
-  /** The reserved media, by the name the host knows it by. */
+  /** Queued next track keyed by the item ID registered with the native host. */
   #next: {
     item: string;
     media: PlaybackMedia;
@@ -62,7 +62,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
         this.emit("error");
       }),
       this.#host.listen("playback://next-failed", () => {
-        // It is loaded when its turn comes, where a failure is handled.
+        // Preload failed; clear the queued next track so normal load handles errors on advance.
         this.#next = null;
         if (atEnd(this.#snapshot)) {
           this.emit("ended");
@@ -101,13 +101,13 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
         this.emit("volumerequest");
       }),
     ]);
-    // The host says at once what changes; the page before this one may have had it forward controls.
+    // Reset control forwarding in case a previous page left it enabled.
     await this.forwardControls(false, null);
-    // What the page before this one reserved is not known here.
+    // Clear any next track queued by a previous page.
     this.#snapshot = await this.#host.invoke<PlaybackSnapshot>("playback_set_next", {
       next: null,
     });
-    // Follows the position, until some time after it last moved: the host says when it plays again.
+    // Poll position while playing and briefly after pausing; the host pushes resume events.
     let still = 0;
     this.#pollTimer = setInterval(() => {
       still = this.#snapshot.playing ? 0 : still + 1;
@@ -135,7 +135,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
   async load(media: PlaybackMedia, positionSeconds = 0): Promise<void> {
     const item = crypto.randomUUID();
     this.#next = null;
-    // From here on, what the host said before it loaded this is out of date.
+    // Ignore host snapshots for earlier items once this load starts.
     this.#snapshot = {
       ...this.#snapshot,
       item,
@@ -192,7 +192,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
   async prefetch(media: readonly PlaybackMedia[]): Promise<void> {
     await this.#host.invoke("playback_prefetch", {
       ...this.#owner,
-      // A file whose size is not known may be too large to keep.
+      // Skip entries without a known byteSize so oversized files are not cached unboundedly.
       media: media.flatMap(({ source, byteSize }) => (byteSize ? [{ source, byteSize }] : [])),
     });
   }
@@ -216,7 +216,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     );
   }
 
-  /** The host keeps playing for the account that loaded the media, whatever page controls it. */
+  /** Account and profile that own the loaded media in the native host. */
   get #owner() {
     return {
       account: this.#scope.account,
@@ -248,13 +248,13 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     );
   }
 
-  /** Whether the other device has played since it is the one that plays. */
+  /** Whether the active remote device has played since becoming the remote target. */
   #heard = false;
-  /** Whether the system's controls sent playback to another device, so it is shown even paused. */
+  /** Whether the user explicitly transferred playback via system controls (show even if paused). */
   #sent = false;
 
   async forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void> {
-    // One that only stands paused, perhaps since yesterday, is nothing to show unasked.
+    // Do not surface a stale paused remote device in system controls unless it played or was targeted.
     this.#heard = remote !== null && (this.#heard || this.#sent || remote.playing);
     this.#sent &&= remote === null;
     await this.#host.invoke("playback_forward_controls", {
@@ -320,7 +320,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     if (previous.positionSeconds !== snapshot.positionSeconds) {
       this.emit("timeupdate");
     }
-    // With a track reserved, the host goes on by itself.
+    // When a next track is queued, the native host advances automatically instead of ending.
     if (!advanced && !this.#next && atEnd(snapshot) && !atEnd(previous)) {
       this.emit("ended");
     }

@@ -4,13 +4,13 @@
 
   import { useApp } from "#lib/state.svelte.ts";
 
-  /** The section's own look: the home page's hero, or a list page's empty state. */
+  /** Renders the full-height home hero layout when true, or the standard list empty state otherwise. */
   let { hero = false }: { hero?: boolean } = $props();
 
   const app = useApp();
 </script>
 
-<!-- A managed profile cannot import: it is told what it is waiting for instead. -->
+<!-- Managed profiles cannot import music, so display a waiting message instead of an import CTA. -->
 <section
   {...style(
     hero

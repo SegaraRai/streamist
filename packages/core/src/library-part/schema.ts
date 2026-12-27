@@ -1,23 +1,23 @@
 import { z } from "zod";
 
 /**
- * Items of a list that a part holds, and that a grid draws before it knows its size: eight rows of
- * a large screen's twelve columns, and whole rows of two, three, four, six and eight.
+ * Maximum list items included in a partial library response (96 = 8 rows of 12 columns,
+ * evenly divisible by 2, 3, 4, 6, and 8 columns).
  */
 export const PART_LIST_LENGTH = 96;
 
-/** Tracks of one collection that a part holds at most. */
+/** Maximum tracks included in a partial response for a single collection. */
 export const PART_COLLECTION_TRACKS = 300;
 
-/** What a view shows besides the library itself. */
+/** Additional inputs needed by specific views beyond the library index. */
 export interface LibraryViewOptions {
-  /** Tracks played last, newest first, which `home` offers to resume. */
+  /** Recently played track IDs (newest first) used by the `home` view. */
   recent?: readonly string[] | undefined;
-  /** What `search` looks for. */
+  /** Search query string used by the `search` view. */
   query?: string | undefined;
 }
 
-/** How many of each kind there are. */
+/** Entity counts by type. */
 const CountsSchema = z.object({
   album: z.int().nonnegative(),
   artist: z.int().nonnegative(),
@@ -25,51 +25,48 @@ const CountsSchema = z.object({
   track: z.int().nonnegative(),
 });
 
-/** The pages that show something of the library of their own, and `none` for the others. */
+/** Named page views with dedicated library subsets, plus `none` for pages needing no entities. */
 const PageViewSchema = z.enum([
   "home",
   "albums",
   "artists",
   "playlists",
   "tracks",
-  /** Lists the tags. */
+  /** Loads library tags for settings. */
   "settings",
-  /** Answers a query. */
+  /** Loads search results for a query. */
   "search",
-  /** Shows the player with the words of its track. */
+  /** Now-playing view (player state is returned separately). */
   "now-playing",
   "none",
 ]);
 
 export type PageView = z.infer<typeof PageViewSchema>;
 
-/** The page of an album, an artist or a playlist. */
+/** View identifier for a single album, artist, or playlist (`collection:<id>`). */
 const CollectionViewSchema = z.templateLiteral([
   "collection:",
   z.string().regex(/^[0-9A-Za-z-]{1,64}$/u),
 ]);
 
-/**
- * What a page shows of the library, for which the server reads no more than it renders. It is a
- * string, as it travels in a query.
- */
+/** String view identifier passed in query parameters so the server returns only the entities needed by that page. */
 export const LibraryViewSchema = z.union([PageViewSchema, CollectionViewSchema]);
 
 export type LibraryView = z.infer<typeof LibraryViewSchema>;
 
-/** Says that a library answer holds only what one view shows. */
+/** Metadata describing a partial library response scoped to a single view. */
 export const LibraryPartSchema = z.object({
   view: LibraryViewSchema,
-  /** How much the whole library holds. */
+  /** Total entity counts across the full library. */
   counts: CountsSchema,
-  /** How many tracks each listed collection has, whose tracks the part may leave out. */
+  /** Total playable track count per included collection (may exceed the tracks present in the partial response). */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
   /**
-   * How many tracks credit each listed artist in any role, on themselves or on their album. An
-   * instance older than the app leaves it out.
+   * Total tracks crediting each listed artist in any role (directly or via the track's album).
+   * Optional for compatibility with older servers.
    */
   creditedTrackCounts: z.record(z.string(), z.int().nonnegative()).optional(),
-  /** How many albums and tracks carry each tag directly, where the view lists the tags. */
+  /** Direct album and track counts per tag, included for views that list tags. */
   tagUsage: z
     .record(
       z.string(),
@@ -79,7 +76,7 @@ export const LibraryPartSchema = z.object({
       }),
     )
     .optional(),
-  /** What was searched, and how much of each kind in the whole library matches it. */
+  /** Active search query and total match counts across the full library. */
   search: z
     .object({
       query: z.string(),

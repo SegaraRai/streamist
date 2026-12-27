@@ -93,7 +93,7 @@ function fakeContainer(options: { running?: string; healthyAfter?: number } = {}
   };
 }
 
-it("starts the Container once for requests that arrive together, and waits until it is healthy", async () => {
+it("starts the Container once for concurrent requests and waits until healthy", async () => {
   const { started, container, health } = fakeContainer({ healthyAfter: 3 });
   const responses = await Promise.all([health(), health()]);
   expect(responses.map(({ status }) => status)).toEqual([200, 200]);
@@ -101,7 +101,7 @@ it("starts the Container once for requests that arrive together, and waits until
   expect(container.setInactivityTimeout).toHaveBeenCalled();
 });
 
-it("refuses a second job while one is running, and takes another afterwards", async () => {
+it("rejects a second concurrent job with 429 and accepts the next after completion", async () => {
   const { jobs, post, health } = fakeContainer();
   const first = post();
   expect((await post()).status).toBe(429);
@@ -115,7 +115,7 @@ it("refuses a second job while one is running, and takes another afterwards", as
   expect((await next).status).toBe(200);
 });
 
-it("replaces a Container of an earlier image, but keeps one of the current image", async () => {
+it("replaces a Container running an older image while keeping one on the current image", async () => {
   const stale = fakeContainer({ running: "old" });
   await stale.health();
   expect(stale.container.destroy).toHaveBeenCalledOnce();
@@ -148,7 +148,7 @@ it("sends a job to the account's assigned Container", async () => {
   expect(asked).toEqual(["user/1", "user/3"]);
 });
 
-it("asks for a free Container often at first, and then once a minute", () => {
+it("polls for a free Container every 5–10s initially, then backs off to 30–60s", () => {
   for (const n of [1, 30, 31, 1439]) {
     const delay = transcoderWaitSeconds(n);
     expect(delay).toBeGreaterThanOrEqual(n <= 30 ? 5 : 30);

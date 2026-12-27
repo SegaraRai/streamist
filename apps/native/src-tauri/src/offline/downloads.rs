@@ -1,4 +1,4 @@
-//! Fetches the files of chosen tracks, one after another, for as long as the app runs.
+//! Background worker that sequentially downloads queued offline tracks and artwork.
 
 use std::{collections::HashSet, future::Future, sync::Arc, time::Duration};
 
@@ -8,24 +8,24 @@ use crate::auth::{AuthError, accounts::Accounts};
 
 use super::{Notice, Offline, OfflineError, database::Waiting};
 
-/// How long an interrupted download waits before it goes on, longer each time.
+/// Backoff delays (in seconds) between retry passes after interrupted downloads.
 const RETRY_DELAYS: [u64; 4] = [30, 60, 120, 300];
 
-/// A connection that brings nothing for this long is taken for lost.
+/// Idle timeout before a stalled download response is treated as disconnected.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Why a file was not stored.
+/// Error classification for an offline file download.
 #[derive(Debug)]
 pub enum DownloadError {
-    /// The server cannot be asked now.
+    /// Transient network, auth, or server error; retry later.
     Interrupted,
-    /// The server does not have it.
+    /// File not found or invalid on the server.
     Missing,
     Full,
     Stopped,
 }
 
-/// Where media files come from.
+/// Source for fetching remote media files.
 pub trait Source: Send + Sync + 'static {
     fn fetch(
         &self,
@@ -60,7 +60,7 @@ impl Source for Accounts {
     }
 }
 
-/// The download in progress, so that removing its track can stop it.
+/// Handle to the active download so removing its track can cancel it immediately.
 pub struct Download {
     pub account: String,
     pub profile: String,
@@ -85,7 +85,7 @@ impl<S: Source> Offline<S> {
         }
     }
 
-    /// Whether all files are about to move, which the downloads make way for.
+    /// Returns `true` if a folder relocation is in progress (downloads pause until it finishes).
     fn is_moving(&self) -> bool {
         self.folder.moving.lock().expect("no move panics").is_some()
     }
@@ -112,8 +112,8 @@ impl<S: Source> Offline<S> {
         }
     }
 
-    /// Downloads every waiting track and then missing artwork. It tells whether some remain
-    /// because their server could not be asked.
+    /// Downloads all queued tracks and their artwork. Returns `true` if any tracks remain queued
+    /// due to unreachable servers.
     pub(super) async fn pass(&self) -> Result<bool, OfflineError> {
         let _writing = self.writing.lock().await;
         if !self.reach()? {
@@ -179,7 +179,7 @@ impl<S: Source> Offline<S> {
                 .download_file(&track.account, &track.profile, image)
                 .await
             {
-                // A track is saved even if one of its images is not there.
+                // Missing artwork does not prevent saving the track audio.
                 Err(DownloadError::Missing) => {}
                 result => result?,
             }

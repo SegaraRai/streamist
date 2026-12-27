@@ -18,7 +18,7 @@ import { compareNames, textLanguage } from "@streamist/core/text";
 import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "./library.ts";
 import { resolveMediaUrl } from "./media.ts";
 
-/** Pages rendered on the server keep their order once the browser takes over. */
+/** Deterministic name comparator so SSR and client-rendered lists keep the same order. */
 function byName<T extends { id: string }>(name: (item: T) => string) {
   return (left: T, right: T) =>
     compareNames(name(left), name(right)) || compareIds(left.id, right.id);
@@ -31,13 +31,13 @@ function isType<T extends PublicLibraryEntity["entityType"]>(
   return entity.entityType === entityType;
 }
 
-/** The library as clients show it, made of the entities that the API answers with. */
+/** Builds the client-side library snapshot from public API entities. */
 export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySnapshot {
   const artists = entities.filter((entity) => isType(entity, "artist"));
   const albums = entities.filter((entity) => isType(entity, "album"));
   const coreTracks = entities
     .filter((entity) => isType(entity, "track"))
-    // The order every device gives a context built from the library, such as all tracks.
+    // Canonical track order used by library-derived playback contexts (e.g. all tracks).
     .toSorted(compareLibraryTracks);
   const playlists = entities.filter((entity) => isType(entity, "playlist"));
   const tags = entities
@@ -68,8 +68,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
         artistName: artist?.name ?? credit.artistId,
       };
     });
-  // An album's titles and names are written in one language more often than not: together they
-  // settle the language of a title in Han characters alone.
+  // Group an album's titles and artist names as context to disambiguate Han-only titles.
   const albumTexts = new Map<string, string[]>();
   const artistTexts = new Map<string, string[]>();
   for (const album of albums) {
@@ -93,7 +92,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       id: track.id,
       title: track.title,
       language: track.language,
-      // The language the user set wins: the track's own, else its album's.
+      // Explicit user language takes precedence: track language, then album language, then heuristic.
       lang: track.language ?? album?.language ?? guessLang(track.title, context),
       albumLang: album ? (album.language ?? guessLang(album.title, context)) : undefined,
       sortTitle: track.sortTitle,
@@ -167,7 +166,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       creditedTrackCounts.set(id, (creditedTrackCounts.get(id) ?? 0) + 1);
     }
   }
-  // In the orders of their lists, which a part of the library is cut off by too.
+  // Sorted in canonical list order, matching server-side pagination slices.
   const collections: Collection[] = [
     ...albums.toSorted(compareAlbums).map((album) => ({
       id: album.id,

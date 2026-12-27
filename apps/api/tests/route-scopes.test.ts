@@ -114,7 +114,7 @@ describe("route scopes", () => {
     };
   };
 
-  it("removes an import that left no file to delete, which needs no upload record changed", async () => {
+  it("removes a completed job with no discarded source files without issuing an empty D1 batch", async () => {
     const removal = request(
       "library:write offline_access",
       "DELETE",
@@ -141,7 +141,7 @@ describe("route scopes", () => {
     });
   });
 
-  it("lets a token reach only the routes its scopes allow", async () => {
+  it("restricts bearer tokens to routes permitted by their granted scopes", async () => {
     const read = "library:read signins:read offline_access";
     const reading = request(read, "GET", "/api/library/snapshot");
     expect((await reading.response).status).toBe(200);
@@ -215,7 +215,7 @@ describe("route scopes", () => {
     expect((await unread.response).status).toBe(403);
   });
 
-  it("refuses every change made or previewed through a managed profile, and lets it read", async () => {
+  it("rejects mutations and previews on managed profiles while permitting reads", async () => {
     const every = [...SCOPES, "offline_access"].join(" ");
     const managed = { "x-streamist-profile": PROFILE_ID };
     for (const [method, path] of [
@@ -257,7 +257,7 @@ describe("route scopes", () => {
     expect((await pinned.response).status).not.toBe(403);
   });
 
-  it("refuses an unknown or malformed bearer token instead of falling back to a cookie", async () => {
+  it("rejects unknown or malformed bearer tokens without falling back to session cookies", async () => {
     const response = await app.request(
       "https://streamist.example/api/library/snapshot",
       { headers: { authorization: "Bearer short", cookie: "streamist_session=x" } },

@@ -16,7 +16,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-it("gives each change a revision and a sync event, and queues only objects it has a reason for", async () => {
+it("assigns sequential revisions and sync events, queueing R2 deletions only when a reason is given", async () => {
   const { db, library } = await openLibrary();
   const now = new Date().toISOString();
   const userId = randomUUIDv7();
@@ -71,7 +71,7 @@ it("gives each change a revision and a sync event, and queues only objects it ha
   db.close();
 });
 
-it("keeps a library to one account, and what others name from being deleted", async () => {
+it("restricts a library to a single account and blocks deleting referenced entities", async () => {
   const { db, library } = await openLibrary();
   const record = {
     revision: 0,
@@ -115,7 +115,7 @@ it("keeps a library to one account, and what others name from being deleted", as
   db.close();
 });
 
-it("refuses rows that would keep the library from being read", async () => {
+it("rejects rows that violate entity-table integrity triggers and constraints", async () => {
   const { db, library } = await openLibrary();
   const userId = randomUUIDv7();
   const file = storeAudioFile(library, { userId, revision: 0 });

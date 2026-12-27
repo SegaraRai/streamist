@@ -1,6 +1,6 @@
 <!--
-  Where the consent page sends the person when the CLI runs on a computer that this browser cannot
-  reach, such as one used over SSH: they copy the code into its terminal.
+  Target of the consent page when the CLI runs on a host unreachable from this browser (such as
+  over SSH), allowing the user to copy the authorization code into the terminal.
 -->
 <script lang="ts">
   import { page } from "$app/state";
@@ -9,7 +9,7 @@
 
   import ConnectCard from "#lib/oauth/ConnectCard.svelte";
 
-  // Only what looks like a code: a link must not put words of its own on this page.
+  // Validate the code format so a crafted link cannot inject arbitrary text onto this page.
   const code = $derived(
     /^[A-Za-z0-9_-]{43}$/u.exec(page.url.searchParams.get("code") ?? "")?.[0] ?? null,
   );

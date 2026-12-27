@@ -5,11 +5,10 @@ import { CLIENT_ID_MAX_LENGTH } from "../primitives.ts";
 import type { TrackId } from "../primitives.ts";
 
 /*
- * The play queue: the entries in the order they play, with the ones already played before the
- * current one. Each entry has an id of its own, so the same track may be queued twice and every
- * edit names the entry it means. Entries the user queued ("play next", "add to queue") play
- * before the rest of the context and are never shuffled; the context's natural order is kept so
- * that shuffle can be undone. See docs/PLAYBACK.md.
+ * Play queue state and operations. Entries are stored in playback order with played entries
+ * preceding `current`. Each entry has a unique numeric ID so duplicate tracks can be targeted
+ * individually. User-queued entries ("play next", "add to queue") play before remaining context
+ * entries and are never shuffled; `natural` retains the unshuffled context order. See docs/PLAYBACK.md.
  */
 
 export const PlaybackContextKindSchema = z.enum([
@@ -33,7 +32,7 @@ export const PlaybackContextSchema = z.object({
 
 export type PlaybackContext = z.infer<typeof PlaybackContextSchema>;
 
-/** Contexts that devices build from the library rather than share as a list of tracks. */
+/** Context kinds resolved from each device's synced library instead of sending explicit track ID lists. */
 export const REFERENCED_CONTEXT_KINDS = ["library", "artist"] as const satisfies readonly z.infer<
   typeof PlaybackContextKindSchema
 >[];
@@ -58,7 +57,7 @@ export interface PlayQueue {
 /** Returns a number in [0, 1). */
 type Random = () => number;
 
-/** A random source that every device repeats from the same seed (mulberry32). */
+/** Deterministic PRNG (mulberry32) producing identical shuffle sequences across devices from a shared seed. */
 export function seededRandom(seed: number): Random {
   let state = seed >>> 0;
   return () => {
@@ -92,8 +91,8 @@ function shuffledCopy<T>(values: readonly T[], random: Random): T[] {
 }
 
 /**
- * Starts a context at one of its tracks. In order, the tracks before it stay in the queue as
- * played; shuffled, it plays first and the rest follow in a random order.
+ * Initializes a queue from `trackIds` at `index`. When unshuffled, preceding tracks remain as
+ * played entries; when shuffled, the selected track is placed first followed by the shuffled remainder.
  */
 export function startQueue(
   trackIds: readonly TrackId[],
@@ -132,15 +131,15 @@ export function startQueue(
   };
 }
 
-/** Moves to an entry, leaving the order as it is. */
+/** Sets `current` to the entry with `entryId` without reordering, or returns null if not found. */
 export function skipToEntry(queue: PlayQueue, entryId: number): PlayQueue | null {
   const index = queue.entries.findIndex(({ id }) => id === entryId);
   return index < 0 ? null : { ...queue, current: index };
 }
 
 /**
- * Starts the context again from its beginning: queued entries that played are gone, and a
- * shuffled context gets a new order that does not start with the track that just played.
+ * Wraps the queue to the beginning of the context: drops played user-queued entries and,
+ * when shuffled, reshuffles without starting on the track that just finished.
  */
 function rewound(queue: PlayQueue, shuffle: boolean, random: Random): PlayQueue {
   const upcomingUser = queue.entries.slice(queue.current + 1).filter(({ user }) => user);
@@ -163,8 +162,8 @@ function rewound(queue: PlayQueue, shuffle: boolean, random: Random): PlayQueue 
 }
 
 /**
- * The entry after the current one. Past the end it starts over; `ended` says that playback
- * should stop there, at the start, because repeat is off.
+ * Advances to the next entry, wrapping to the start past the end.
+ * Sets `ended: true` when wrapping with `repeat: "off"` so playback stops at index 0.
  */
 export function nextEntry(
   queue: PlayQueue,
@@ -240,7 +239,7 @@ export function enqueueTracks(
   return insertEntries(queue, trackIds, at, true);
 }
 
-/** Removes entries. When the current one goes, its successor becomes current. */
+/** Removes entries by ID; if the current entry is removed, advances to its successor. */
 export function removeEntries(
   queue: PlayQueue,
   entryIds: Iterable<number>,
@@ -275,7 +274,7 @@ export function removeEntries(
   };
 }
 
-/** Removes every entry of these tracks, as when they leave the library. */
+/** Removes all queue entries whose `trackId` is in `trackIds`. */
 export function removeTracks(
   queue: PlayQueue,
   trackIds: ReadonlySet<string>,
@@ -286,7 +285,7 @@ export function removeTracks(
   );
 }
 
-/** Moves an entry to an index of the queue as it stands without it. */
+/** Moves `entryId` to target index `to` (indexed after removing the entry) while tracking `current`. */
 export function moveEntry(queue: PlayQueue, entryId: number, to: number): PlayQueue {
   const from = queue.entries.findIndex(({ id }) => id === entryId);
   if (from < 0) {
@@ -312,8 +311,8 @@ export function clearUpcoming(queue: PlayQueue): PlayQueue {
 }
 
 /**
- * Shuffles the context entries still to come, or puts them back in natural order from the
- * current track on. Played entries and the ones the user queued keep their place.
+ * Shuffles upcoming context entries or restores their natural order relative to the current track.
+ * Already-played entries and user-queued entries keep their positions.
  */
 export function setQueueShuffle(
   queue: PlayQueue,

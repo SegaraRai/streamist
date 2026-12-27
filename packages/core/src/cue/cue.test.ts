@@ -116,7 +116,7 @@ TRACK 02 AUDIO
     expect(required(required(cue.files[0]).tracks[0]).performer).toBeNull();
   });
 
-  it("cuts texts that are longer than a library keeps", () => {
+  it("truncates metadata fields exceeding library length limits", () => {
     const long = "🎵".repeat(600);
     const sheet = parseCueSheet(`TITLE "${long}"
 REM GENRE "${long}"
@@ -158,7 +158,7 @@ TRACK 01 AUDIO
     expect(cue.performer).toBe("Album Artist");
   });
 
-  it("puts a track whose gap ends the previous file in the file that holds it", () => {
+  it("moves a track declared with INDEX 00 in the previous file to the file containing its INDEX 01", () => {
     const cue = parseCueSheet(`FILE "1.wav" WAVE
 TRACK 01 AUDIO
   INDEX 01 00:00:00
@@ -236,7 +236,7 @@ TRACK 01 AUDIO
     expect(cueFramesToMilliseconds(1)).toBe(13);
   });
 
-  it("adds no more silence than the transcoder does", () => {
+  it("caps generated silence at the transcoder limit", () => {
     const cue = parseCueSheet(`FILE "disc.wav" WAVE
 TRACK 01 AUDIO
   PREGAP 00:50:00

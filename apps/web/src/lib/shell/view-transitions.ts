@@ -1,9 +1,9 @@
 import { style } from "stillwind/svelte";
 
-// Shared element transitions. A name pairs the old and new snapshot only when both surfaces
-// take it from the same definition with the same key, so every surface imports these.
+// Shared view-transition definitions. Old and new snapshots only pair when both surfaces reference
+// the same definition and key, so all surfaces import from here.
 
-/** Morphs the player bar, the sidebar panel and the full-screen player into each other. */
+/** Shared transition morphing between the player bar, sidebar panel, and full-screen player. */
 export const playbackTransition = style.viewTransition({
   label: "playback",
   group: "duration-420 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
@@ -11,7 +11,7 @@ export const playbackTransition = style.viewTransition({
   new: "h-full overflow-clip mix-blend-normal [animation-duration:inherit]",
 });
 
-/** The artwork travels farther than the other playback elements, so it moves a little longer. */
+/** Slightly longer transition for playback artwork, which travels farther across layouts. */
 export const playbackArtworkTransition = style.viewTransition({
   label: "playback-artwork",
   group: "duration-480 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",
@@ -19,12 +19,12 @@ export const playbackArtworkTransition = style.viewTransition({
   new: "h-full overflow-clip mix-blend-normal [animation-duration:inherit]",
 });
 
-/** Keeps the player bar's extra controls in place while the rest of the bar morphs. */
+/** Keeps the player bar's secondary controls anchored while the rest of the bar transitions. */
 export const playbackFooterTransition = style.viewTransition({
   label: "playback-footer",
 });
 
-/** Moves a collection's artwork and titles between its grid item and its page. */
+/** Shared transition for collection artwork and titles between grid cards and detail pages. */
 export const collectionTransition = style.viewTransition({
   label: "collection",
   group: "duration-460 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0",

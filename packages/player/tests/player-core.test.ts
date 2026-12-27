@@ -50,7 +50,7 @@ class Backend extends EventTarget {
   async dispose() {}
 }
 
-/** A player with nothing around it that a page would have. */
+/** Creates a headless `PlayerCore` without UI reactive effects. */
 async function setup() {
   const ids = ["a", "b", "c", "d", "e"] as TrackId[];
   const tracks = ids.map(
@@ -159,7 +159,7 @@ async function setup() {
   return { player, backend, ids, plays, command, handlers: () => handlers, session: () => session };
 }
 
-it("plays on commands of the hub, and follows them without effects", async () => {
+it("executes hub commands and syncs backend followers without reactive effects", async () => {
   const { player, backend, ids, command } = await setup();
   await command(
     {
@@ -176,7 +176,7 @@ it("plays on commands of the hub, and follows them without effects", async () =>
   const ahead = () => backend.prefetch.mock.lastCall?.[0].map(({ source }) => source);
   expect(ahead()).toEqual([address("b"), address("c")]);
 
-  // Nothing changed, so nothing is told again.
+  // Repeated `follow()` calls with no state changes must not invoke backend setters again.
   const told = backend.prefetch.mock.calls.length + backend.setNext.mock.calls.length;
   player.follow();
   player.follow();
@@ -200,7 +200,7 @@ it("plays on commands of the hub, and follows them without effects", async () =>
   expect(backend.next).toBe(address("e"));
 });
 
-it("records what it played, and gives the controls away with playback", async () => {
+it("records play history and forwards controls when playback transfers away", async () => {
   const { player, backend, ids, plays, command, handlers, session } = await setup();
   await command(
     {

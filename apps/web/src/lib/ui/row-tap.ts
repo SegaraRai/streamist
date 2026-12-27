@@ -1,15 +1,15 @@
 import { style } from "stillwind/svelte";
 import type { Attachment } from "svelte/attachments";
 
-/** Touch screens, where a row is too small a target to aim at one part of. */
+/** Media query targeting touch devices where track rows act as full-row play targets. */
 const TOUCH = style.media("touch");
 
-/** What a tap inside a row means by itself, rather than the row. */
+/** Selector for interactive descendants that handle their own tap actions instead of playing the row. */
 const OWN_ACTION = 'a,button,input,select,textarea,label,summary,dialog,[popover],[role="menu"]';
 
 /**
- * On a touch screen, a tap anywhere in a row that is not on a link, button or menu of its own
- * plays the row's track. A pointer aims at the title instead.
+ * On touch screens, triggers `play` when tapping anywhere in a row outside nested links, buttons,
+ * or menus. On pointer devices, clicking the title or play button handles playback instead.
  */
 export function tapToPlay(play: () => void): Attachment<HTMLElement> {
   return (row) => {

@@ -4,12 +4,13 @@ import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
 
 import type { LibraryLists } from "./library-query.ts";
 
-/** What is known of a library: its entities, and the lists made of them that the app shows. */
+/** Snapshot of loaded library entities and their derived UI lists. */
 export interface LibraryContents extends LibraryLists {
   readonly entities: readonly PublicLibraryEntity[];
   /**
-   * How much of the library this is: nothing yet, all of it, or the part of a large one that the
-   * page rendered on the server shows. Whoever says that something is missing asks this first.
+   * Completeness of this snapshot: `"none"` before load, `"whole"` when complete, or a
+   * `LibraryPart` describing a partial SSR slice of a large library. Check this before treating
+   * absent items as deleted or missing.
    */
   readonly extent: "none" | "whole" | LibraryPart;
 }
@@ -22,7 +23,7 @@ export const NO_LIBRARY: LibraryContents = {
   extent: "none",
 };
 
-/** The library made of these entities, or the part of it that came with a page. */
+/** Builds a `LibraryContents` projection from entities and an optional partial SSR descriptor. */
 export function libraryContents(
   entities: readonly PublicLibraryEntity[],
   part?: LibraryPart,
@@ -31,7 +32,7 @@ export function libraryContents(
   return {
     entities,
     tracks,
-    // Collections know how many tracks they have, also where the part leaves those out.
+    // Attach full track counts from the partial descriptor even when individual tracks are omitted.
     collections: part
       ? collections.map((collection) => ({
           ...collection,
@@ -47,14 +48,14 @@ export function libraryContents(
   };
 }
 
-/** The part of the library this is, if it is only one. */
+/** Returns the `LibraryPart` descriptor if this snapshot is partial, or null otherwise. */
 export function partOf({ extent }: LibraryContents): LibraryPart | null {
   return typeof extent === "object" ? extent : null;
 }
 
 /**
- * How much of what `view` shows is here: all of it, the beginning of it, as the server renders it,
- * or nothing yet, on another page than the server rendered. The whole library follows by itself.
+ * Returns how much of `view` is currently available: `"all"` for a full library, `"part"` for a
+ * matching partial SSR slice, or `"pending"` when navigating to a view not covered by the slice.
  */
 export function shownOf(library: LibraryContents, view: LibraryView): "all" | "part" | "pending" {
   if (library.extent === "whole") {

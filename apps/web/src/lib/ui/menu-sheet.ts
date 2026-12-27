@@ -5,15 +5,14 @@ import { closesSheet } from "./sheet-pull.ts";
 
 const TOUCH = style.media("touch");
 
-/** Whether menus come up from the bottom of the screen, as `action-menu-sheet` styles them. */
+/** Returns whether action menus should render as bottom sheets (touch viewports). */
 export function showsMenuSheets(): boolean {
   return matchMedia(TOUCH).matches;
 }
 
 /**
- * Lets a menu that shows as a sheet be put away by a tap beside its panel or by pulling the panel
- * down. The popover covers the screen, so that no touch reaches the page beneath it: neither the
- * tap that closes the menu nor a swipe that would open a drawer.
+ * Adds backdrop-tap and swipe-down dismissal to bottom-sheet menu popovers. Blocks underlying
+ * touches so neither dismissal taps nor horizontal swipes leak to the page or drawers beneath.
  */
 export const menuSheet: Attachment<HTMLElement> = (node) => {
   let panel: HTMLElement | null = null;
@@ -38,7 +37,7 @@ export const menuSheet: Attachment<HTMLElement> = (node) => {
     if (!showsMenuSheets()) {
       return;
     }
-    // A submenu is inside its menu's panel, whose gestures are not for it.
+    // Prevent submenu sheet touches from bubbling to the parent menu sheet.
     event.stopPropagation();
     const touch = event.touches[0]!;
     const target = event.target;
@@ -67,7 +66,7 @@ export const menuSheet: Attachment<HTMLElement> = (node) => {
     if (panel && gesture === "scroll" && panel.scrollHeight > panel.clientHeight) {
       return;
     }
-    // What the panel does not scroll itself would scroll the page.
+    // Prevent unhandled touchmove from scrolling the background page.
     if (event.cancelable) {
       event.preventDefault();
     }
@@ -92,7 +91,7 @@ export const menuSheet: Attachment<HTMLElement> = (node) => {
       if (event.type === "touchend" && closesSheet(offset, velocity, panel.clientHeight)) {
         close();
       }
-      // Closed, it goes on down from here; otherwise it comes back up.
+      // Clear inline drag offset so CSS transitions animate either dismissal or snap-back.
       panel.style.removeProperty("--menu-sheet-offset");
     }
     panel = null;

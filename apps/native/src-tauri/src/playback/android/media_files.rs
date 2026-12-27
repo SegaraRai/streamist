@@ -1,5 +1,5 @@
-//! The media store as the Kotlin media service reads it: the native methods of `MediaFiles.kt`.
-//! Kotlin names an open file by a number, and never holds a pointer or a credential.
+//! JNI bridge exposing `MediaStore` to the Kotlin media service (`MediaFiles.kt`).
+//! Kotlin references open files via opaque integer IDs and never handles raw pointers or credentials.
 
 use std::{
     collections::HashMap,
@@ -19,7 +19,7 @@ use jni::{
 
 use crate::media_store::{MediaError, MediaReader, MediaRef, MediaStore, Read};
 
-/// What the methods answer in place of a size or a length, as `MediaFiles.kt` has them.
+/// Sentinel return codes matching `MediaFiles.kt`.
 const END: i32 = -1;
 const WAITING: i32 = -2;
 const MISSING: i32 = -3;
@@ -29,7 +29,7 @@ static STORE: OnceLock<MediaStore> = OnceLock::new();
 static READERS: LazyLock<Mutex<HashMap<i64, MediaReader>>> = LazyLock::new(Mutex::default);
 static LAST: AtomicI64 = AtomicI64::new(0);
 
-/// Lets the media service read from the store.
+/// Registers the `MediaStore` instance for JNI file reads from the media service.
 pub(super) fn provide(store: MediaStore) {
     let _ = STORE.set(store);
 }
@@ -50,7 +50,7 @@ fn code(error: MediaError) -> i32 {
     }
 }
 
-/// Opens a file and answers its number, or 0 if it cannot be one or the store has not started.
+/// Opens a media file and returns its opaque handle ID, or `0` on invalid input or before initialization.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_MediaFiles_open<'local>(
     mut env: EnvUnowned<'local>,
@@ -91,7 +91,7 @@ extern "system" fn Java_app_streamist_playback_MediaFiles_size<'local>(
     }
 }
 
-/// Reads into `buffer` from `start` on and answers how many bytes there are.
+/// Reads up to `length` bytes at `offset` into `buffer` starting at `start`, returning byte count or sentinel code.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_MediaFiles_read<'local>(
     mut env: EnvUnowned<'local>,
@@ -103,7 +103,7 @@ extern "system" fn Java_app_streamist_playback_MediaFiles_read<'local>(
     length: jint,
     wait_millis: jlong,
 ) -> jint {
-    /// The most that one call copies.
+    /// Maximum bytes copied per JNI read call.
     const MOST: usize = 64 * 1024;
 
     let read = |env: &mut Env<'local>| -> jni::errors::Result<jint> {

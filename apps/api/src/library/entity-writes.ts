@@ -46,8 +46,8 @@ import { assertLibraryOwner, currentRevision, setLibraryRevision } from "./store
 type Operation = OfflineMutationEnvelope["operation"];
 
 /**
- * A change as the sync history keeps it. A deleted variant leaves nothing to tell what it was a
- * variant of, so its event does: `variantOf` is null when that is gone too.
+ * Sync history operation payload. Deleted variants include `variantOf` (the parent track or image
+ * ID, or null if also deleted) because the variant row no longer exists to look it up.
  */
 export type RecordedOperation = Operation & { variantOf?: string | null };
 
@@ -58,21 +58,21 @@ export type EntityWrite =
 /** Writes entities as synced changes, one revision each. */
 export interface EntityWriter {
   /**
-   * Stores one change with its sync event, and returns the event's ID. The object of a deleted
-   * entity is queued for deletion for `objectReason`; without one it stays.
+   * Applies one change and records its sync event, returning the event ID. When `objectReason` is
+   * provided on a delete, queues the entity's R2 object for deletion; otherwise leaves it in R2.
    */
   write(change: EntityWrite, objectReason?: string): string;
-  /** Makes the last change's revision the library's, once every change is written. */
+  /** Advances the library's stored revision to the final written revision. */
   finish(): number;
 }
 
 /**
- * Starts a set of changes that follow the library's current revision. Every synced change to
- * entities goes through here. Use it within one transaction, up to `finish`.
+ * Creates a transactional writer that assigns sequential revisions and sync events to entity
+ * changes. Must be called inside a transaction and finalized with `finish()`.
  */
 export function entityWriter(
   lib: LibraryDurableObject,
-  /** The command or mutation that asked for the changes; null for the library's own upkeep. */
+  /** Originating command or mutation ID, or null for internal maintenance writes. */
   mutationId: string | null = null,
 ): EntityWriter {
   let revision = currentRevision(lib);
@@ -155,8 +155,8 @@ export function enqueueObjectDeletion(
 }
 
 /**
- * Stores an entity without a sync event. Only an import of a whole library calls it directly, as
- * clients then load the library afresh; everything else uses `entityWriter`.
+ * Persists an entity without emitting a sync event. Used directly only by full-library imports
+ * (which trigger a full client reload); all other writes must use `entityWriter`.
  */
 export function persistEntity(
   lib: LibraryDurableObject,
@@ -189,7 +189,7 @@ export function persistEntity(
 const jsonOrNull = (value: unknown) =>
   value === null || value === undefined ? null : JSON.stringify(value);
 
-/** Writes an entity to the table of its type, and the lists it holds to theirs. */
+/** Persists an entity into its type-specific table and updates its associated relation tables. */
 function storeRow(
   lib: LibraryDurableObject,
   entity: Exclude<Entity, { entityType: "user" }>,
@@ -372,7 +372,7 @@ function storeRow(
   }
 }
 
-/** The lists that albums and tracks share, as the queries that insert them take them. */
+/** Formats credit and tag list query parameters shared by albums and tracks. */
 const listsOf = (owner: {
   id: string;
   credits: readonly ArtistCredit[];
@@ -383,8 +383,8 @@ const listsOf = (owner: {
 });
 
 /**
- * Deletes an entity with the rows that belong to it alone, and leaves its record to tell that there
- * was one. It fails while another entity still names it.
+ * Deletes an entity's type-specific row and visibility rules while retaining a tombstone in the
+ * entity index. Fails with a foreign-key error if another live entity still references it.
  */
 function deleteEntity(
   lib: LibraryDurableObject,

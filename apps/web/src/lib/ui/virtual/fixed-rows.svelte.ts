@@ -5,14 +5,13 @@ import { fixedRowWindow, listScrollOffset } from "./rows.ts";
 
 export interface FixedRowsOptions {
   count: () => number;
-  /** In pixels, the same for every row; the styles of a row have to agree. */
+  /** Uniform row height in pixels (must match CSS row height). */
   rowHeight: number;
 }
 
 /**
- * A virtual list whose rows all have one height that is known beforehand. Nothing is measured but
- * the scroll position, and nothing ever writes to it. Rows whose height depends on what they
- * show belong in a `MeasuredGrid`.
+ * Virtual list for uniform, fixed-height rows. Only reads scroll position and never mutates it.
+ * Use `MeasuredGrid` for variable-height rows.
  */
 export class FixedRows {
   #options: FixedRowsOptions;
@@ -24,8 +23,7 @@ export class FixedRows {
   readonly window = $derived.by(() =>
     fixedRowWindow(this.#options.count(), this.#scrollTop, this.viewportHeight, this.rowHeight),
   );
-  // As numbers, which stay equal while scrolling stays within a row: what reads them then does not
-  // run again.
+  // Derive primitive indices so consumers do not re-run while scrolling within the same row.
   readonly #start = $derived(this.window.start);
   readonly #end = $derived(this.window.end);
   readonly totalHeight = $derived.by(() => this.#options.count() * this.rowHeight);
@@ -35,7 +33,7 @@ export class FixedRows {
     this.rowHeight = options.rowHeight;
   }
 
-  /** The items to draw, each with its place in the whole list. */
+  /** Returns the visible window slice of `items`, paired with each item's full-list index. */
   slice<T>(items: readonly T[]): {
     item: T;
     index: number;
@@ -51,16 +49,15 @@ export class FixedRows {
     return index * this.rowHeight;
   }
 
-  /** Reads the scroll position now, rather than at the next scroll event. */
+  /** Synchronously re-reads scroll position without waiting for the next scroll event. */
   measure = () => {
     this.#measure?.();
   };
 
   /**
-   * Follows the scrolling of the page, of an element around the list, or of the list itself. An
-   * element around the list is bound only after the list is attached: until then it is undefined,
-   * and the rows stay those for `firstViewportHeight`. Never pass "self" in its place: a list that
-   * does not scroll by itself is as high as all of its rows, which would all be drawn.
+   * Attaches scroll tracking to `"page"`, `"self"`, or an ancestor scroll element. Ancestor
+   * elements may be `undefined` until bound, keeping the initial `firstViewportHeight` window.
+   * Do not pass `"self"` for non-scrolling lists, as that renders all rows.
    */
   scrolledBy(
     scroller: "page" | "self" | HTMLElement | undefined,
@@ -88,7 +85,7 @@ export class FixedRows {
       };
 
       const observer = new ResizeObserver(measure);
-      // What is above the list may grow and move it.
+      // Observe body/root because content above the list can resize and shift its offset.
       observer.observe(root ?? document.body);
       if (root && root !== node) {
         observer.observe(node);

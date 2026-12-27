@@ -28,7 +28,7 @@
 
   const KINDS = ["album", "artist", "playlist", "track"] as const satisfies LibrarySearchKind[];
 
-  /** Where the focus brings up a keyboard over the page. */
+  /** Media query for touch devices where focusing an input opens an on-screen keyboard. */
   const TOUCH = style.media("touch");
 
   const app = useApp();
@@ -49,7 +49,7 @@
     track: $t`Tracks`,
   });
   const foundKinds = $derived(KINDS.filter((item) => results && results.counts[item] > 0));
-  /** The kind that is shown alone: not one that the query finds nothing of. */
+  /** Active result kind filter, cleared when the current query has no matches of that kind. */
   const kind = $derived(foundKinds.find((item) => item === chosenKind) ?? null);
   const total = $derived(foundKinds.reduce((sum, item) => sum + results!.counts[item], 0));
   const collections = $derived(
@@ -57,7 +57,7 @@
   );
   const tracks = $derived(!kind || kind === "track" ? (results?.tracks ?? []) : []);
 
-  /** The address as kept below: back on such an entry, `page.url` is the one it had before. */
+  /** Current URL including shallow-routing updates, since `page.url` retains the pre-shallow URL on back navigation. */
   function keptUrl() {
     return page.shallow?.url ?? page.url;
   }
@@ -67,13 +67,13 @@
     return KINDS.find((item) => item === value) ?? null;
   }
 
-  /** Whether another page of the app led here, for browsers that do not tell what is behind. */
+  /** Tracks whether navigation arrived from another app route, for browsers without `navigation.canGoBack`. */
   let cameFromApp = false;
 
-  // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
-  // as the navigation's, comes back to what was searched last.
+  // Tag links pass `?q=` even when already on this page; links without `?q=` (such as main
+  // navigation) restore the last search query.
   afterNavigate(async ({ from, shallow, type }) => {
-    // Keeping the query in the address, as below, is one too, and changes nothing here.
+    // Ignore shallow `goto` updates triggered by syncing the query to the URL below.
     if (shallow && type === "goto") {
       return;
     }
@@ -82,7 +82,7 @@
     const asked = url.searchParams.get("q");
     query = asked ?? app.lastSearch;
     chosenKind = kindIn(url);
-    // The navigation's link is there to search, where that does not cover the page with a keyboard.
+    // Focus the search input when navigating via a link without `?q=`, except on touch devices where it opens an on-screen keyboard.
     if (type === "link" && asked === null && !matchMedia(TOUCH).matches) {
       await tick();
       if (field) {
@@ -91,14 +91,14 @@
     }
   });
 
-  // The address keeps the query and the kind too, so that going back to this page or reloading it finds it.
+  // Sync query and kind filter to the URL so reloading or navigating back restores them.
   $effect(() => {
     const current = query;
     const currentKind = current ? chosenKind : null;
     app.lastSearch = current;
-    // Waits for a pause in typing: browsers limit how often a page may replace its address.
+    // Debounce URL updates because browsers rate-limit `history.replaceState`.
     const timer = setTimeout(() => {
-      // Not `page.url`, which a shallow change of the address leaves as it was.
+      // Read `location.href` instead of `page.url`, which is not updated by shallow routing.
       const url = new URL(location.href);
       if ((url.searchParams.get("q") ?? "") === current && kindIn(url) === currentKind) {
         return;
@@ -137,8 +137,8 @@
   }
 
   /**
-   * Remembers the search once a result is opened, played or otherwise used: the results show while
-   * typing, so that few searches are submitted.
+   * Saves the query to search history when a result is opened, played, or activated, since
+   * live results mean users rarely submit the form.
    */
   const rememberOnUse: Attachment<HTMLElement> = (element) => {
     const used = (event: Event) => {
@@ -146,7 +146,7 @@
         commitSearch();
       }
     };
-    // Shift with Enter plays a card without a click.
+    // Shift+Enter plays a card without triggering a click event.
     const keyDown = (event: KeyboardEvent) => {
       if (event.key === "Enter" && event.shiftKey && !event.repeat) {
         used(event);
@@ -161,8 +161,8 @@
   };
 
   /**
-   * Escape clears the search, and with nothing to clear goes back to the page before. It comes
-   * before what else Escape closes beside the page, but after a menu or dialog on it.
+   * Handles Escape: clears the query if non-empty, otherwise navigates back. Takes precedence
+   * over global Escape handlers, but yields to open dialogs, popovers, and the Now Playing sheet.
    */
   function escape(event: KeyboardEvent) {
     const { target } = event;
@@ -176,7 +176,7 @@
       event.shiftKey ||
       page.state.nowPlayingSheet ||
       !(target instanceof Element) ||
-      // With the focus nowhere, an open panel is what Escape closes.
+      // When focus is on document.body and the desktop player panel is open, let Escape close the panel.
       !(target === document.body
         ? app.player.presentation.mode !== "desktop-panel"
         : container?.contains(target)) ||
@@ -189,7 +189,7 @@
     }
     event.preventDefault();
     event.stopPropagation();
-    // Holding the key clears, but does not leave the page as well.
+    // Holding Escape clears the query without also triggering back navigation on key repeat.
     if (query) {
       clearSearch();
     } else if (!event.repeat) {
@@ -197,7 +197,7 @@
     }
   }
 
-  /** Down from the field goes to the first result, or to the recent searches. */
+  /** Moves focus from the search input to the first result or recent search on ArrowDown. */
   function fieldKeyDown(event: KeyboardEvent) {
     if (
       event.key !== "ArrowDown" ||
@@ -216,7 +216,7 @@
     }
   }
 
-  // What was searched in another tab joins the history here too.
+  // Sync search history updates made in other tabs.
   $effect(() => {
     const userId = app.user?.id;
     if (!userId) {
@@ -240,7 +240,7 @@
     action={client.href("/search")}
     role="search"
     onsubmit={(event) => {
-      // The results follow what is typed; without scripts, the server answers the form.
+      // Results update live as the user types; the form action provides a no-JS server fallback.
       event.preventDefault();
       commitSearch();
     }}
@@ -334,7 +334,7 @@
       {/if}
     </div>
     {#if total > 0 && !tracks.length && !collections.length}
-      <!-- The first results that the server rendered have none of this kind. -->
+      <!-- Initial SSR results do not include any items of the selected kind. -->
       <LibraryLoading />
     {:else if total === 0}
       <div {...style("empty-state")}>
@@ -351,7 +351,7 @@
       {searches}
       onchoose={(search, byKey) => {
         query = search;
-        // The list goes away, and with it the button that a key has the focus on.
+        // Selecting a recent search unmounts the list, so restore focus to the input on keyboard selection.
         if (byKey) {
           field?.focus();
         }

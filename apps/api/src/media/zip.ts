@@ -271,8 +271,8 @@ export function createZip(entries: readonly ZipEntry[], options: ZipOptions = {}
         await writer.write(trailer);
         await writer.close();
       } catch (error) {
-        // A cut-off archive must not look complete: fail the download instead. A failed pipe has
-        // aborted the stream already.
+        // Abort the stream on failure so a truncated archive is not delivered as complete;
+        // a failed pipeTo has already aborted the stream.
         await (writer ?? stream).abort(error).catch(() => undefined);
         throw error;
       }

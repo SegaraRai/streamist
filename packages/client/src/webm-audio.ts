@@ -1,7 +1,8 @@
 /**
- * Reads just enough of a WebM file with one Opus track to append it piece by piece: what comes
- * before its first cluster, and where each cluster starts. The transcoder writes one cluster per
- * second whose packets all decode on their own (crates/media/src/audio/encode/webm.rs).
+ * Incremental parser for single-track Opus WebM files used by MSE streaming. Locates the
+ * initialization segment (bytes before the first cluster) and each cluster's byte range and
+ * timestamp. Matches the transcoder's 1-second independent-packet clusters
+ * (crates/media/src/audio/encode/webm.rs).
  */
 
 const SEGMENT = 0x1853_8067;
@@ -14,11 +15,11 @@ const CODEC_DELAY = 0x56aa;
 const CLUSTER = 0x1f43_b675;
 const CLUSTER_TIMESTAMP = 0xe7;
 
-/** Elements whose children are read; every other one is skipped whole. */
+/** Container elements to descend into; all other elements are skipped. */
 const ENTERED = new Set([SEGMENT, INFO, TRACKS, TRACK_ENTRY]);
 
 export interface WebmCluster {
-  /** When its first packet plays, on the file's own clock, which counts the codec delay. */
+  /** Timestamp of the cluster's first packet in file time (includes codec delay). */
   seconds: number;
   start: number;
   end: number;
@@ -26,27 +27,27 @@ export interface WebmCluster {
 
 interface ElementHeader {
   id: number;
-  /** Where its content starts. */
+  /** Byte offset where the element payload begins. */
   start: number;
   end: number;
 }
 
-/** Follows a WebM file as it arrives. Its fields hold what the bytes so far have shown. */
+/** Incremental WebM index populated as bytes arrive. */
 export class WebmAudioIndex {
-  /** How many bytes come before the first cluster; null until it was reached. */
+  /** Byte length of the header before the first cluster, or null until the first cluster is seen. */
   headerBytes: number | null = null;
-  /** How long the audio is without the codec's delay and padding. */
+  /** Audio duration in seconds excluding codec delay and end padding. */
   durationSeconds = 0;
-  /** What the decoder drops from the start. */
+  /** Opus pre-skip / codec delay in seconds trimmed by the decoder at the start. */
   codecDelaySeconds = 0;
-  /** The clusters that have arrived whole. */
+  /** Complete clusters parsed so far. */
   readonly clusters: WebmCluster[] = [];
 
   #offset = 0;
   #secondsPerTick = 0.001;
   #durationTicks = 0;
 
-  /** Reads on; `bytes` holds the file from its start. Throws where it is not such a file. */
+  /** Parses newly arrived bytes from a prefix buffer `bytes`. Throws on invalid WebM input. */
   read(bytes: Uint8Array): void {
     for (;;) {
       const element = elementAt(bytes, this.#offset);
@@ -75,7 +76,7 @@ export class WebmAudioIndex {
     }
   }
 
-  /** The last cluster that starts at or before `seconds`; -1 before the first. */
+  /** Returns the index of the last cluster starting at or before `seconds`, or -1 if none. */
   clusterAt(seconds: number): number {
     return this.clusters.findLastIndex((cluster) => cluster.seconds <= seconds);
   }
@@ -108,7 +109,7 @@ export class WebmAudioIndex {
   }
 }
 
-/** The element that starts at `offset`, or null while its header has not arrived. */
+/** Parses the EBML element header at `offset`, or returns null if incomplete. */
 function elementAt(bytes: Uint8Array, offset: number): ElementHeader | null {
   const idLength = lengthAt(bytes, offset);
   if (idLength === null || offset + idLength >= bytes.length) {
@@ -119,7 +120,7 @@ function elementAt(bytes: Uint8Array, offset: number): ElementHeader | null {
   if (sizeLength === null || start > bytes.length) {
     return null;
   }
-  // The first byte also marks the length; without the mark, any real size is a safe integer.
+  // Strip the leading VINT length-marker bit; valid sizes fit in a JS safe integer.
   const top = bytes[offset + idLength]! - 2 ** (8 - sizeLength);
   const size = top * 256 ** (sizeLength - 1) + unsigned(bytes, offset + idLength + 1, start);
   if (size === 2 ** (7 * sizeLength) - 1) {
@@ -132,7 +133,7 @@ function elementAt(bytes: Uint8Array, offset: number): ElementHeader | null {
   };
 }
 
-/** How many bytes the variable-size integer at `offset` takes. */
+/** Returns the byte length of the EBML VINT starting at `offset`, or null if out of bounds. */
 function lengthAt(bytes: Uint8Array, offset: number): number | null {
   const first = bytes[offset];
   if (first === undefined) {

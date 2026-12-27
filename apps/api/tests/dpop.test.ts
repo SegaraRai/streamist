@@ -189,7 +189,7 @@ async function refreshTokenOf(response: Response): Promise<string> {
 }
 
 describe("renewing a grant", () => {
-  /** Has `meanwhile` happen after a renewal has read its token and before it writes. */
+  /** Invokes `meanwhile` after refresh-token lookup and before writing the rotated token. */
   const interrupted = (env: Env, meanwhile: () => Promise<unknown> | void): Env => ({
     ...env,
     ACCOUNTS: {
@@ -208,7 +208,7 @@ describe("renewing a grant", () => {
       )
       .all();
 
-  it("does not bring back a grant that is signed out meanwhile", async () => {
+  it("does not resurrect a grant that was revoked concurrently", async () => {
     const { db, env } = accounts();
     try {
       const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
@@ -225,7 +225,7 @@ describe("renewing a grant", () => {
     }
   });
 
-  it("keeps a token that the database failed to renew", async () => {
+  it("preserves a refresh token when renewal fails due to a database error", async () => {
     const { db, env } = accounts();
     let failed = false;
     const error = vi.spyOn(console, "error").mockReturnValue();
@@ -249,7 +249,7 @@ describe("renewing a grant", () => {
     }
   });
 
-  it("signs out a grant whose token is used twice at once", async () => {
+  it("revokes the grant when a refresh token is used concurrently", async () => {
     const { db, env } = accounts();
     try {
       const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
@@ -271,8 +271,8 @@ describe("renewing a grant", () => {
   });
 });
 
-describe("changing what a grant may do", () => {
-  /** What an access token may do, as the API sees it. */
+describe("updating grant scopes", () => {
+  /** Returns sorted active scopes for an access token response. */
   const scopesOf = async (env: Env, response: Response) => {
     const { access_token: accessToken } = await response.clone().json<{ access_token: string }>();
     const request = new Request(origin, { headers: { authorization: `Bearer ${accessToken}` } });
@@ -280,7 +280,7 @@ describe("changing what a grant may do", () => {
   };
   const cli = { client_id: "streamist-cli" };
 
-  it("applies to the tokens in use and to those renewed from them", async () => {
+  it("applies scope changes to active access tokens and subsequently renewed tokens", async () => {
     const { db, env } = accounts();
     try {
       const signedIn = await token(env, {
@@ -295,7 +295,7 @@ describe("changing what a grant may do", () => {
       const grantId = db.prepare("SELECT id FROM oauth_grants").get()!.id as string;
       const grant = { grantId, clientId: cli.client_id, userId: "u1", owner: false };
 
-      // Beyond what the client asked for, with what a scope implies, within what the account holds.
+      // Can add scopes beyond the original request (with implied scopes), bounded by account eligibility.
       const widened = "history:read library:read library:write offline_access";
       expect(
         await changeGrantScope(env, grant, [
@@ -315,7 +315,7 @@ describe("changing what a grant may do", () => {
       expect(await renewed.clone().json()).toMatchObject({ scope: widened });
       expect(await scopesOf(env, renewed)).toEqual(held);
 
-      // What the client requires stays, and the access tokens already issued lose the rest too.
+      // Client-required scopes remain; previously issued access tokens also lose removed optional scopes.
       const least = "library:read offline_access";
       expect(await changeGrantScope(env, grant, [])).toBe(least);
       expect(await scopesOf(env, signedIn)).toEqual(["library:read"]);
@@ -332,7 +332,7 @@ describe("changing what a grant may do", () => {
     }
   });
 
-  it("offers what the account holds, and nothing for an app that requires everything", () => {
+  it("lists optional scopes eligible for the account, and none for apps that require all scopes", () => {
     expect(optionalScopes("streamist-windows", true, origin)).toEqual([]);
     expect(optionalScopes("unknown", true, origin)).toEqual([]);
     for (const id of ["streamist-cli", "https://agent.example/client.json"]) {
@@ -343,7 +343,7 @@ describe("changing what a grant may do", () => {
     }
   });
 
-  it("gives an app the scopes it has come to require when it renews", async () => {
+  it("adds newly required app scopes on token renewal", async () => {
     const { db, env } = accounts();
     try {
       // Signed in when the app required only `library:read`.
@@ -361,7 +361,7 @@ describe("changing what a grant may do", () => {
   });
 });
 
-it("signs out the least recently used app past the limit, and no other account's", async () => {
+it("evicts the least recently used grant past the per-account limit without affecting other accounts", async () => {
   const { db, env } = accounts();
   try {
     await refreshTokenOf(await exchange(env, await authorizationCode(db)));
@@ -424,7 +424,7 @@ describe("DPoP-bound grants", () => {
         dpop_jkt: key.jkt,
       });
 
-      // Without the key the token is refused, and left usable for the device that holds it.
+      // Missing or wrong DPoP key is rejected without revoking the legitimate device's token.
       const missing = await renew(env, first);
       expect(missing.status).toBe(400);
       expect(await missing.json()).toMatchObject({ error: "invalid_grant" });
@@ -441,7 +441,7 @@ describe("DPoP-bound grants", () => {
     }
   });
 
-  it("refuses a proof for another request, an old one, or one carrying private key material", async () => {
+  it("rejects DPoP proofs with mismatched request claims, stale iat, or private key material", async () => {
     const { db, env } = accounts();
     try {
       const key = await deviceKey("ES256");

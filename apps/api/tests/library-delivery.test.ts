@@ -76,7 +76,7 @@ const entitiesOf = (json: unknown) => {
   return parsed.ok ? parsed.data.entities : [];
 };
 
-it("sends a large library in parts, the same from memory and from the cache", async () => {
+it("streams a large library snapshot in chunks identically from origin, memory, and KV cache", async () => {
   const { db, lib, caller, cache, pending, description } = await largeLibrary();
   try {
     const first = await lib.snapshot(caller);
@@ -95,7 +95,7 @@ it("sends a large library in parts, the same from memory and from the cache", as
 
     const native = await lib.snapshot({ ...caller, mediaOrigin: "https://music.example" });
     const album = entitiesOf(await native.json()).find(({ entityType }) => entityType === "album");
-    // Only whole values that are media paths change, not text that mentions one.
+    // Rewrite only standalone JSON strings starting with `/media/`, not inline prose mentions.
     expect(album).toMatchObject({ description });
   } finally {
     db.close();

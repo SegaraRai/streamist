@@ -12,7 +12,7 @@
 
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
-  // A managed profile must not see, by way of what was deleted, what is hidden from it.
+  // Redirect managed profiles away from Trash so they cannot view deleted items hidden from them.
   $effect(() => {
     if (app.activeProfile?.kind === "managed") {
       void goto(client.href("/"));

@@ -45,8 +45,7 @@
   import { scrollLock } from "./scroll-lock.ts";
   import Shortcuts from "./Shortcuts.svelte";
 
-  // At the top nothing is behind the header, which then lets the page's glow through. Its own
-  // background comes in with the distance scrolled, so that no single pixel switches it.
+  // Scroll distance over which the header fades from transparent (showing page ambience) to opaque.
   const HEADER_COVER_DISTANCE = 160;
 
   const nativeGestureEdgeSize = 24;
@@ -66,7 +65,7 @@
     data: LayoutRouteData;
   } = $props();
 
-  // Before anything below renders: the shell, its pages and its dialogs read the app state only.
+  // Seed AppState synchronously before child components render, since they read exclusively from it.
   untrack(() => {
     app.seed(data);
   });
@@ -81,7 +80,7 @@
   let playbackSidebarOverlay = $state(false);
   let sidebar = $state<HTMLElement>();
   let main = $state<HTMLElement>();
-  // A width that is being dragged, before it is stored.
+  // Temporary sidebar width during an active resize drag before persisting.
   let draggedSidebarWidth = $state<number | null>(null);
   const sidebarWidth = $derived(draggedSidebarWidth ?? app.device.values.panelSizes.sidebarWidth);
   let sidebarProgress = $state(0);
@@ -104,7 +103,7 @@
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
-  // Not before the server runs that version too; Settings offers it even so.
+  // Only show the header update badge once the server is at least as new as the available app release.
   const updateReady = $derived(
     app.canManageLibrary &&
       app.update.available !== null &&
@@ -121,7 +120,7 @@
     { href: "/playlists", label: $t`Playlists`, icon: style("icon-lucide--list-music") },
   ]);
 
-  // The same colors as the page's own header, whose glow continues behind this one.
+  // Match the active page header's ambient palette so its backdrop extends seamlessly behind the sticky header.
   const pageAmbience = $derived.by(() => {
     const artwork = pageHeader.info?.artwork;
     return artwork
@@ -134,10 +133,10 @@
   });
 
   function updateHeaderCover() {
-    // A scroll lock takes the page out of the scroller, which then reports the top.
+    // Ignore scrollY while scroll-lock fixes the body (which resets window.scrollY to 0).
     if (document.body.style.position !== "fixed") {
       const progress = Math.min(1, Math.max(0, window.scrollY / HEADER_COVER_DISTANCE));
-      // Smoothstep: neither end of the distance shows as a change of pace.
+      // Smoothstep easing for a gradual transition at both ends of the scroll range.
       headerCover = progress * progress * (3 - 2 * progress);
     }
   }
@@ -169,7 +168,7 @@
     storePanelSize("playbackSidebarWidth", value, commit);
   }
 
-  /** Swiping the panel in shows the queue. One that is open already keeps what it shows. */
+  /** Switches the playback panel to the queue view when swiped open from closed; preserves current tab if already open. */
   function showQueueOnSwipe() {
     if (!app.player.ui.queueOpen && app.player.ui.panelView === "now-playing") {
       app.player.ui.panelView = "queue";
@@ -230,7 +229,7 @@
           }
         },
         () => {
-          // Offline, the worker that is already installed goes on; the next page load retries.
+          // Ignore registration errors offline; the installed service worker continues and the next load retries.
         },
       );
     }
@@ -255,7 +254,7 @@
     };
   });
 
-  // Closing the page breaks off uploads and loses the files that wait for theirs.
+  // Warn before closing while uploads are active or files are still being persisted to IndexedDB.
   $effect(() => {
     const uploading = app.imports.isUploading;
     void askBeforeClosing(
@@ -295,9 +294,9 @@
     }
   });
 
-  // Over the page, the playback panel would hide what one of its links leads to. Now Playing covers
-  // the panel instead, and comes back to it. It closes before the page changes: the scroll lock it
-  // holds puts the page back to where it was, which is not where the next one starts.
+  // Close the overlay playback panel before navigating away so it does not cover the destination
+  // page and its scroll lock releases before the new route scrolls. Keep it open across /now-playing
+  // round trips.
   beforeNavigate(({ from, to, shallow, willUnload }) => {
     if (!from || !to || shallow || willUnload || !playbackSidebarOverlay) {
       return;
@@ -566,7 +565,7 @@
       onvalue={updateSidebarWidth}
     />
     {#if app.player.current}
-      <!-- It slides with the panel instead of appearing at the panel's open edge at once. -->
+      <!-- Slide the resize handle with the playback panel rather than snapping it to the open edge. -->
       <ResizeHandle
         {...style(
           "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden playback-sidebar-handle shell:block",
@@ -636,8 +635,7 @@
           <Wordmark />
         </span>
       {/if}
-      <!-- Always takes the free space, so that what follows stays at the right edge whether the
-           page's title shows here or not. Search lives in the bottom navigation on small screens. -->
+      <!-- Flex spacer keeping status indicators right-aligned regardless of whether the compact title is shown. -->
       <div {...style("flex-1")}></div>
       {#if !app.online}
         <span {...style("inline-flex flex-none items-center gap-1.5 text-xs text-muted")}>

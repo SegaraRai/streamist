@@ -51,12 +51,12 @@ const tokenPermissions: Record<TokenScope, Permission> = {
 };
 
 /**
- * What each OAuth scope lets an app do, as the consent screen and Settings describe it. Looked up
- * by what the server answers, which may name a scope this client does not know.
+ * Human-readable labels and descriptions for OAuth scopes shown on the consent screen and in
+ * Settings. Keyed by raw scope string because the server may return scopes unknown to this client.
  */
 export const permissions: Record<string, Permission | undefined> = tokenPermissions;
 
-/** One part of the account an app reaches, with what it may do there. */
+/** Summary of granted abilities within a single account area. */
 export interface GrantArea {
   id: "library" | "playback" | "members" | "signins" | "account";
   label: MessageDescriptor;
@@ -110,7 +110,7 @@ const AREAS: readonly {
 
 const READ_SCOPES = new Set(["history:read", "library:read", "members:read", "signins:read"]);
 
-/** The parts of the account that `scopes` reach, in a fixed order; unknown scopes are left out. */
+/** Groups `scopes` into account areas in canonical order, ignoring unknown scopes. */
 export function grantAreas(scopes: readonly string[]): GrantArea[] {
   const held = new Set(scopes);
   return AREAS.flatMap(({ abilities, ...area }) => {
@@ -120,8 +120,8 @@ export function grantAreas(scopes: readonly string[]): GrantArea[] {
 }
 
 /**
- * How far `scopes` reach, in a word: every permission, reading only, or some. `known` is the
- * permissions this client knows; a scope it does not know makes the grant partial at most.
+ * Summarizes the breadth of `scopes` as `"full"`, `"read"`, or `"partial"`.
+ * Unknown scopes prevent a grant from being classified as `"full"` or `"read"`.
  */
 export function grantLevel(
   scopes: readonly string[],

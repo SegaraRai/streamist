@@ -27,7 +27,7 @@
 
   let selectionError = $state<UiMessage | null>(null);
 
-  // The first render shows the imports and readiness that the server read with the page.
+  // Initial render uses the import jobs and readiness state loaded on the server.
   const overview = $derived(await getImportOverview());
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
@@ -37,7 +37,7 @@
 
   const mediaTransformAvailable = $derived(app.mediaTransformAvailable);
   const readinessMessage = $derived(app.mediaTransformMessage);
-  // Converting on this computer needs nothing of the server's.
+  // Local transcoding does not require server-side media transform readiness.
   const canImport = $derived(mediaTransformAvailable || app.imports.convertsLocally);
 
   onMount(() => {
@@ -69,7 +69,7 @@
         try {
           planned.push(...(await planSelection(group, chooseCueEncoding)));
         } catch (error) {
-          // The other folders do not depend on this one.
+          // Continue planning remaining folders if one folder fails.
           selectionError = errorMessage(error, msg`Upload failed`);
         }
       }
@@ -86,7 +86,7 @@
     resolve: (encoding: CueTextEncoding | null) => void;
   } | null>(null);
 
-  /** Asks which encoding a CUE sheet is in when detection could not tell. */
+  /** Prompts the user to select a CUE sheet text encoding when automatic detection fails. */
   function chooseCueEncoding(
     filename: string,
     decoding: CueSheetDecoding,

@@ -125,7 +125,7 @@ export function maintenanceHandlers(client: AgentClient): HandlersOf<typeof main
 
     async repair_library() {
       const repaired = answerData(await request("/manage/library/repair", {}), RepairReportSchema);
-      // What the repair queued for deletion goes now rather than in the next scheduled pass.
+      // Immediately reconcile objects queued for deletion by the repair instead of waiting for the scheduled pass.
       const deleted = answerData(
         await request("/manage/library/reconcile/deletions", {}),
         ObjectReconciliationReportSchema,

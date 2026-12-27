@@ -5,14 +5,14 @@ import { LIBRARY_SQL_TABLES } from "./tables.ts";
 import { LIBRARY_SQL_VIEWS } from "./views.ts";
 
 /**
- * Bumped when {@link librarySqlRows} fills the same columns differently. A changed table or view
- * needs no bump: {@link librarySqlVersion} covers it.
+ * Increment when {@link librarySqlRows} changes row serialization without changing DDL.
+ * Table and view DDL changes are automatically reflected by {@link librarySqlVersion}.
  */
 const LIBRARY_SQL_ROWS_VERSION = 1;
 
-/** Which tables a copy holds. */
+/** Options controlling optional tables in a SQL schema instance. */
 interface LibrarySqlOptions {
-  /** With what was played, which only `history:read` may read. */
+  /** Include play history tables (requires `history:read`). */
   history?: boolean;
 }
 
@@ -22,7 +22,7 @@ const sqlTables = ({ history }: LibrarySqlOptions): readonly SqlTable[] =>
 const sqlViews = ({ history }: LibrarySqlOptions): readonly SqlView[] =>
   history ? [...LIBRARY_SQL_VIEWS, TRACK_PLAYS_SQL_VIEW] : LIBRARY_SQL_VIEWS;
 
-/** The statements that create the tables and views. */
+/** Returns all `CREATE TABLE`, `CREATE INDEX`, and `CREATE VIEW` DDL statements. */
 export function librarySqlSchema(options: LibrarySqlOptions = {}): string[] {
   return [
     ...sqlTables(options).map(
@@ -42,19 +42,19 @@ export function librarySqlSchema(options: LibrarySqlOptions = {}): string[] {
 }
 
 /**
- * What a copy of the tables was built as: a copy of another version is built again. It comes from
- * the statements themselves, so a table cannot change while existing copies keep their old one.
+ * Computes a schema version fingerprint from the DDL statements and row version.
+ * Existing copies with a mismatched version are rebuilt automatically.
  */
 export function librarySqlVersion(options: LibrarySqlOptions = {}): string {
   return fingerprint(JSON.stringify([LIBRARY_SQL_ROWS_VERSION, librarySqlSchema(options)]));
 }
 
-/** The names of the tables and views a query reads. */
+/** Returns the public table and view names exposed to SQL queries. */
 export function librarySqlTableNames(): string[] {
   return librarySqlSchemaInfo().map(({ name }) => name);
 }
 
-/** The tables and views a query reads, with each column's type and meaning. */
+/** Returns structured schema metadata (tables, views, and columns) exposed to SQL queries. */
 export function librarySqlSchemaInfo(options: LibrarySqlOptions = {}): {
   name: string;
   kind: "table" | "view";
@@ -82,7 +82,7 @@ export function librarySqlSchemaInfo(options: LibrarySqlOptions = {}): {
   ];
 }
 
-/** What a query runs into that neither the tables nor SQLite's own documentation tell. */
+/** Environment-specific SQLite caveats and Durable Object limits appended to schema docs. */
 export const LIBRARY_SQL_NOTES: readonly string[] = [
   "Queries run on SQLite in a Cloudflare Durable Object, whose limits are lower than SQLite's defaults.",
   "LIKE and GLOB patterns hold at most 50 bytes, about 16 Japanese characters: find longer text with instr(lower(title), lower('text')) > 0, as instr() is case-sensitive.",
@@ -91,7 +91,7 @@ export const LIBRARY_SQL_NOTES: readonly string[] = [
   "REGEXP, median() and percentile() do not exist. Window functions and the JSON functions do.",
 ];
 
-/** The tables and views a query reads, described for whoever writes it. */
+/** Formats a plain-text schema summary and environment notes for query authors. */
 export function librarySqlSchemaDescription(options: LibrarySqlOptions = {}): string {
   const describe = (name: string, columns: readonly SqlColumn[]) =>
     `${name}(${columns.map((column) => (column.doc ? `${column.name}: ${column.doc}` : column.name)).join(", ")})`;

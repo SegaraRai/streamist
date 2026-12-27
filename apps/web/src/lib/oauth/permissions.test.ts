@@ -4,14 +4,14 @@ import { grantAreas, grantLevel, permissions } from "./permissions.ts";
 
 const every = Object.keys(permissions);
 
-it("names how far a grant reaches in a word", () => {
+it("classifies scope grants as full, read, or partial", () => {
   expect(grantLevel(every)).toBe("full");
   expect(grantLevel(["library:read", "signins:read"])).toBe("read");
   expect(grantLevel(["library:read", "playback"])).toBe("partial");
   expect(grantLevel([])).toBe("partial");
 });
 
-it("groups scopes into the areas they reach, in a fixed order", () => {
+it("groups scopes into account areas in canonical order", () => {
   const areas = grantAreas(["playback", "uploads", "library:read", "future:scope"]);
   expect(areas.map(({ id }) => id)).toEqual(["library", "playback"]);
   expect(areas[0]?.abilities).toHaveLength(2);

@@ -23,7 +23,7 @@ export interface BackupHandlers {
   row(table: string, row: Record<string, SqlStorageValue>): void;
 }
 
-/** What separates the head of a backup from its tables, and one table from the next. */
+/** Delimiters separating the backup header from tables and individual tables from one another. */
 const TABLES = '],"tables":[';
 const NEXT_TABLE = ']},{"name":"';
 const END = "]}]}";
@@ -40,10 +40,9 @@ function decodeValue(value: unknown): SqlStorageValue {
 }
 
 /**
- * Reads a library backup line by line, because a large one does not fit in memory. `backup` in
- * maintenance.ts starts each row on a line of its own. What separates tables follows the row
- * before it, and cannot occur within a row: quotes in its text are escaped, and no value of a row
- * is an array.
+ * Streams and parses a library backup line by line so large backups do not need to fit in memory.
+ * `backup` in maintenance.ts emits one row per line; table delimiters follow the preceding row and
+ * cannot appear inside a row because strings are JSON-escaped and no column value is an array.
  */
 export async function readLibraryBackup(
   body: ReadableStream<Uint8Array>,
@@ -53,7 +52,7 @@ export async function readLibraryBackup(
   let started = false;
   let ended = false;
 
-  /** Reads the tables a line opens; the last one's rows follow, unless the backup ends here. */
+  /** Parses table headers opened on the current line and sets the active table for subsequent rows. */
   const openTables = (json: string) => {
     ended = json.endsWith(END);
     const tables = z

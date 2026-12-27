@@ -1,6 +1,6 @@
 import type { NewCell } from "@streamist/player";
 
-/** Cells that components and effects follow. */
+/** Svelte `$state.raw`-backed cell factory for `@streamist/player`. */
 export const reactiveCell: NewCell = (initial) => {
   let current = $state.raw(initial);
   return {

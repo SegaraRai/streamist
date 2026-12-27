@@ -41,7 +41,7 @@ export interface FixtureProfileState {
   invitations: FixtureInvitation[];
   backups: BackupStatus;
   trash: TrashEntry[];
-  /** What was played, the latest first. */
+  /** Play history entries ordered most recent first. */
   plays: PlaySummary[];
   revision: number;
 }

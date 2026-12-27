@@ -85,7 +85,7 @@ type StoredJob = Omit<NonNullable<ReturnType<typeof findJob.runSync>>, "hidden_a
 
 const isoTime = (millis: number) => new Date(millis).toISOString();
 
-/** A job of the import history; one removed from it is kept, but is not found. */
+/** Looks up a visible job in import history (returns null if hidden/removed). */
 function visibleJob(lib: LibraryDurableObject, jobId: string) {
   const job = findJob.runSync(lib.sql, { jobId });
   return job?.hidden_at === null ? job : null;
@@ -113,8 +113,8 @@ export function jobFiles(
       row.kind !== null;
     const filename = hasSource ? row.filename! : (row.item_filename ?? "Unknown file");
     const kind = hasSource ? row.kind! : "audio";
-    // An import also lists the files of its sources that it made no item for, such as a CUE
-    // sheet's. Other jobs, such as a refresh of images from many imports, list only their items.
+    // Ingest jobs also display non-transcoded source files (e.g., CUE sheets).
+    // Repair jobs (e.g., image refreshes spanning multiple imports) list only their own items.
     if (hasSource && row.job_kind === "ingest") {
       const sourceIds = sourceIdsByJob.get(row.job_id) ?? new Set<string>();
       sourceIds.add(row.source_id!);
@@ -209,7 +209,7 @@ export function publicJob(job: StoredJob, files: readonly unknown[]) {
   });
 }
 
-/** What a list of jobs tells of one, without its files. */
+/** Builds a job summary (omitting the per-file details array) for job list responses. */
 export function jobSummary(
   job: StoredJob,
   files: ReadonlyMap<string, readonly unknown[]>,
@@ -250,7 +250,7 @@ export function parseJobCursor(
   }
 }
 
-/** The query of a page of jobs; `cursor` is the `nextCursor` of the page before it. */
+/** Query parameters for paginated job listings (`cursor` is the previous page's `nextCursor`). */
 export const JobPageRequestSchema = z.object({
   limit: z.coerce.number().int().min(1).max(LIMITS.jobPage).optional(),
   cursor: z.string().optional(),
@@ -304,7 +304,7 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
   return ok(PublicJobDetailSchema.parse({ ...detail, importedTracks }));
 }
 
-/** Work to queue as one job. Its commands share the job and executor that they name. */
+/** Job creation payload; all item commands must share the same `jobId` and `executor`. */
 export interface NewJob {
   kind: "ingest" | "repair";
   files: readonly {
@@ -369,7 +369,7 @@ export function jobItems(lib: LibraryDurableObject, jobId: string) {
   });
 }
 
-/** Returns a failed job's failed items to pending, and their commands to send again. */
+/** Resets failed items of a failed or partially succeeded job to pending and returns their commands. */
 export function retryJob(lib: LibraryDurableObject, jobId: string, options?: RetryJobRequest) {
   const job = findJob.runSync(lib.sql, {
     jobId,
@@ -488,8 +488,8 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
 }
 
 /**
- * Hands what remains of a job for local transcoding to the server, with the commands to send to
- * it. The computer that had begun on an item loses its claim, so its late result is refused.
+ * Reassigns unfinished items of a local-transcode job to cloud execution and returns their
+ * commands. Invalidates any active local lease so late local results are rejected.
  */
 export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
   const job = visibleJob(lib, jobId);
@@ -517,8 +517,8 @@ export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
 }
 
 /**
- * Returns the items in `statuses` to pending, without what earlier attempts left: those among
- * `itemIds`, or all of the job's.
+ * Resets items matching `statuses` (and optionally `itemIds`) to pending, clearing prior attempt
+ * state and artifact records.
  */
 function restartItems(
   lib: LibraryDurableObject,
@@ -553,9 +553,9 @@ function pendingCommands(
 }
 
 /**
- * Gives up the items of a job that did not succeed: they leave the job, and their uploaded
- * files are deleted unless a track or image uses them. A job left with no item is removed.
- * Returns the source files deleted, for the upload records to follow.
+ * Discards unfinished items from a job, deleting their source files if no track or image
+ * references them, and deletes the job row if no items remain. Returns deleted source file IDs
+ * so D1 upload records can be cleaned up.
  */
 function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
   const items = listUnfinishedItems.runSync(lib.sql, {
@@ -563,9 +563,8 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
   });
   const commands = items.map(storedCommand);
   const sourceFileIds = commands.map(({ sourceFileId }) => sourceFileId);
-  // A device that converts the job may still upload what it was converting, until its upload
-  // URLs expire; whatever it uploads then belongs to nothing, and is deleted once it can no
-  // longer arrive.
+  // Local transcoders may still upload outputs until their presigned URLs expire; schedule
+  // deferred deletion for those keys after URL expiry.
   const lateUploads = commands
     .filter(({ executor }) => executor === "local")
     .flatMap((command) =>
@@ -599,7 +598,7 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
       });
     }
     for (const objectKey of lateUploads) {
-      // An output uploaded already waits with the rest, which deletes it all at once.
+      // Schedule cleanup of any already-uploaded output alongside deferred late-upload keys.
       upsertLateUploadDeletion.runSync(lib.sql, {
         objectKey,
         nextAttemptAt: afterUploads,
@@ -627,8 +626,8 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
 }
 
 /**
- * Removes a job from the import history that is finished, or that waits for the computer which
- * imported it. Files it did not import are deleted; what it imported stays in the library.
+ * Removes a finished or local-transcode job from import history, discarding any unfinished files
+ * while preserving already-imported library entities.
  */
 export function removeJob(lib: LibraryDurableObject, jobId: string) {
   const job = visibleJob(lib, jobId);
@@ -661,7 +660,7 @@ export interface JobItemClaim {
   leaseMillis?: number;
 }
 
-/** Leases a pending item, or one whose lease ran out, to the transcoder named `owner`. */
+/** Claims a pending or expired-lease item for `owner`, returning the new fencing token. */
 export function claimJobItem(lib: LibraryDurableObject, jobId: string, claim: JobItemClaim) {
   const body = claim;
   if (!body.itemId || !body.owner || body.owner.length > 256) {
@@ -712,7 +711,7 @@ export interface JobItemCompletion {
   result: TransformResult;
 }
 
-/** Records a leased item's result, and imports what it produced when every artifact is ready. */
+/** Records a leased item's transform result and materializes its library entities when all artifacts are ready. */
 export function completeJobItem(
   lib: LibraryDurableObject,
   jobId: string,
@@ -755,7 +754,7 @@ export function completeJobItem(
     return fail(404, "Transform job was not found");
   }
   const command = storedCommand(jobRow);
-  // Besides what was planned, a result holds the outputs of the pictures the file embeds.
+  // Results may include extracted embedded-picture artifacts in addition to pre-planned artifacts.
   const isInspect = command.inspectPlan !== undefined;
   const planned = new Map(
     plannedArtifacts(command).map((artifact) => [artifact.artifactId as string, artifact]),
@@ -797,7 +796,7 @@ export function completeJobItem(
   try {
     lib.ctx.storage.transactionSync(() => {
       if (allReady) {
-        // Only now is there a record of the pictures, so room the file did not use costs nothing.
+        // Insert artifact rows for extracted embedded pictures only when present to avoid unused rows.
         for (const { artifactId } of pictureOutputs) {
           insertArtifactIfMissing.runSync(lib.sql, {
             artifactId,
@@ -835,7 +834,7 @@ export function completeJobItem(
         fence: body.fence,
       });
       if (allReady) {
-        // The outputs are recorded above, so what the file made can be told from them.
+        // Record expected entities after artifacts are persisted so integrity checks can verify them.
         recordIngestExpectations(lib, command);
       }
       recomputeJob(lib, jobId);
@@ -894,7 +893,7 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
   return ok(null);
 }
 
-/** Brings a job's status up to date with its files, and tells the open pages it moved on. */
+/** Recomputes aggregate job status from item statuses and schedules a client job-update broadcast. */
 export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
   lib.announceJobs();
   const counts = countItemsByStatus.runSync(lib.sql, {

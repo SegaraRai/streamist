@@ -63,7 +63,7 @@ import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
-/** Drops repeats: names that differ only in width or case are one artist. */
+/** Deduplicates artist credits after name normalization (matching artistId, role, creditedAs, and roleLabel). */
 function uniqueCredits<
   T extends {
     artistId: string;
@@ -84,13 +84,12 @@ function uniqueCredits<
   );
 }
 
-/** How many finished files a check gives expectations that they were finished without. */
+/** Maximum legacy completed items backfilled with ingest expectations per integrity check. */
 const EXPECTATIONS_RECORDED_PER_CHECK = 300;
 
 /**
- * Records what a finished file should have made: its album and tracks, the images whose outputs
- * are ready, and its ready audio variants, as [entityType, entityId] pairs. Without a command,
- * that of an item that no longer parses, it records nothing to look for.
+ * Records the expected `[entityType, entityId]` pairs produced by a completed job item (album,
+ * tracks, ready images, and ready audio variants). Records an empty list if the command no longer parses.
  */
 export function recordIngestExpectations(
   lib: LibraryDurableObject,
@@ -136,7 +135,7 @@ export function recordIngestExpectations(
   });
 }
 
-/** Every object the bucket holds for the user, read a page of a thousand keys at a time. */
+/** Lists all R2 object keys under `users/<userId>/` in pages of 1,000. */
 async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Promise<Set<string>> {
   const keys = new Set<string>();
   let cursor: string | undefined;
@@ -154,7 +153,7 @@ async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Prom
   return keys;
 }
 
-/** The command of a job item, if it still parses. */
+/** Loads and parses the stored transform command for `itemId`, or returns undefined if invalid. */
 function itemCommand(lib: LibraryDurableObject, itemId: string): TransformCommand | undefined {
   const row = getItemCommand.runSync(lib.sql, {
     itemId,
@@ -164,9 +163,8 @@ function itemCommand(lib: LibraryDurableObject, itemId: string): TransformComman
 }
 
 /**
- * Compares the library with the bucket and with what its finished imports made. Every object is
- * looked at, from a listing of the user's objects, and every finished file for the entities its
- * command should have made.
+ * Reconciles library entities against R2 objects and completed job expectations, optionally
+ * requeuing missing outputs and queueing unreferenced artifacts for deletion when `apply` is true.
  */
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
@@ -219,8 +217,8 @@ export async function reconcileIngestIntegrity(
     }
   });
   const itemsMissingEntities = listItemsMissingEntities.runSync(lib.sql).map((row) => row.item_id);
-  // Everything above is read before the bucket is: while the check waits for it, other files may
-  // finish, and what they make must not look missing or unused.
+  // Read SQL state before listing R2 so items completing concurrently during the R2 listing are
+  // not misclassified as missing or unreferenced.
   const stored = await storedObjectKeys(lib, userId);
   const itemByObjectKey = new Map(artifactRows.map((row) => [row.object_key, row.item_id]));
 
@@ -291,7 +289,7 @@ export async function reconcileIngestIntegrity(
   if (apply && (commandsToRequeue.size > 0 || deletionKeys.length > 0)) {
     lib.ctx.storage.transactionSync(() => {
       for (const command of commandsToRequeue.values()) {
-        // Another repair may have sent it again while this one read the bucket.
+        // Skip if another concurrent repair already requeued this item during the R2 listing.
         const requeued = requeueJobItem.runSync(lib.sql, {
           now: Date.now(),
           itemId: command.itemId,
@@ -350,8 +348,8 @@ export interface CompletedArtifact {
 }
 
 /**
- * The album's discs once the disc the tracks land on carries a catalog number. A catalog already
- * on that disc is kept; the discs come back unchanged when there is nothing to add.
+ * Returns `discs` with `catalog` set on `discNumber` (inserting the disc in order if absent).
+ * Preserves any existing catalog on that disc and returns `discs` unchanged when `catalog` is null.
  */
 export function withDiscCatalog(
   discs: Album["discs"],
@@ -373,9 +371,8 @@ export function withDiscCatalog(
 }
 
 /**
- * Keeps every tag a file carried, including those no field covers, so that a field added later
- * can be filled without reading the files again. They are beside the entities because nothing
- * syncs or shows them.
+ * Stores all raw source file tags (including unmapped fields) in a side table so future schema
+ * additions can be backfilled without re-reading R2 files. Not synced to clients.
  */
 export function storeSourceFileTags(
   lib: LibraryDurableObject,
@@ -391,10 +388,7 @@ export function storeSourceFileTags(
   });
 }
 
-/**
- * Gives the source file the digests the transcoder measured, so every file whose ingest
- * succeeded has both.
- */
+/** Persists transcoder-measured digests and technical media info onto the source file entity. */
 export function recordSourceDigests(
   lib: LibraryDurableObject,
   command: TransformCommand,
@@ -429,8 +423,8 @@ export function recordSourceDigests(
 }
 
 /**
- * Deletes the artists an import credited on its album until its other files said otherwise, unless
- * something credits them now or anyone added to them.
+ * Deletes temporary artists credited on an album by earlier import files once later files
+ * supersede them, unless still credited elsewhere or given user-authored metadata.
  */
 function deleteUnusedArtists(
   lib: LibraryDurableObject,
@@ -466,7 +460,7 @@ function imageEntity(lib: LibraryDurableObject, row: { id: string } | null | und
   return (row && libraryEntity(lib, "image", row.id)) ?? null;
 }
 
-/** Another image of the owner whose original is the same picture. */
+/** Finds another image on the same owner whose original shares the same SHA-256 digest. */
 function imageWithPicture(
   lib: LibraryDurableObject,
   owner: ImageOwner,
@@ -500,7 +494,7 @@ export function discardObjects(
   }
 }
 
-/** Extensions of the picture types an embedded picture is stored as; others are untyped. */
+/** File extensions for known embedded picture MIME types; unknown types fall back to `.bin`. */
 const PICTURE_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
@@ -515,7 +509,7 @@ const PICTURE_EXTENSIONS: Record<string, string> = {
   "image/jxl": "jxl",
 };
 
-/** What a picture is called beside its audio file's name, such as "front cover". */
+/** Formats a human-readable label for an embedded picture (e.g. `"front cover"`, `"disc"`). */
 function pictureLabel(kind: string | null, picture: number): string {
   const names: Record<string, string> = {
     media: "disc",
@@ -541,9 +535,9 @@ type Rendition = {
 };
 
 /**
- * Adds an image with its renditions, unless the owner has one of the same picture already or no
- * room for more. Artwork embedded in a file never displaces other artwork, so a folder image wins
- * whichever finishes first. An embedded picture is stored as a source file of its own.
+ * Adds an image and its deduplicated renditions unless the owner already has an identical picture
+ * or is at its image limit. Embedded artwork never displaces an existing role holder so folder
+ * images win regardless of completion order. Embedded pictures are persisted as standalone sourceFiles.
  */
 function addImage(
   lib: LibraryDurableObject,
@@ -582,8 +576,8 @@ function addImage(
   if (!dimensions.palette) {
     throw new Error("Image transform result is missing its palette");
   }
-  // A source narrower than a planned width renders at its own width for each wider one; only the
-  // widest plan of each size is kept, and the copies are deleted.
+  // Narrow sources cap at their original dimensions across larger preset widths; retain only the
+  // widest planned variant per output dimensions and discard duplicate objects.
   const plannedWidth = ({ planned }: Rendition) =>
     planned.spec.kind === "image" ? planned.spec.width : 0;
   const keptBySize = new Map<string, Rendition>();
@@ -599,8 +593,7 @@ function addImage(
     ...(original ? [original.objectKey] : []),
     ...renditions.map(({ result }) => result.objectKey),
   ];
-  // An import carries the same picture in every file that embeds it, and often beside them; the
-  // owner keeps one.
+  // Multiple tracks in an album often embed the same cover art; keep a single image per owner.
   const same = image.pictureSha256
     ? imageWithPicture(lib, owner, image.imageId, image.pictureSha256)
     : null;
@@ -695,7 +688,7 @@ function addImage(
   }
 }
 
-/** The owner's images, with those this import is adding. */
+/** Returns total images for `owner`, including new images staged in `entities`. */
 function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: readonly unknown[]) {
   const stored =
     countOwnerImages.runSync(lib.sql, {
@@ -709,7 +702,7 @@ function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: read
   return stored + adding;
 }
 
-/** Another image of the owner that has the role. */
+/** Finds another image on `owner` currently holding `role`. */
 function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, imageId: string) {
   return imageEntity(
     lib,
@@ -721,7 +714,7 @@ function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, 
   );
 }
 
-/** The tracks an import has already added to its album. */
+/** Returns tracks already ingested into `albumId` from `sourceId`. */
 function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: string) {
   return entitiesByKeys(
     lib,
@@ -734,7 +727,7 @@ function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: st
   ).filter((entity): entity is Track & { entityType: "track" } => entity.entityType === "track");
 }
 
-/** The credits earlier files of an import gave the album; a name no artist has matches nothing. */
+/** Resolves primary artist credits for `artistNames` against existing library artists. */
 function knownCredits(lib: LibraryDurableObject, artistNames: readonly string[]) {
   return uniqueCredits(
     [...resolveLibraryArtistNames(lib, artistNames).values()].map(({ id, creditedAs }) => ({
@@ -891,7 +884,7 @@ export function materializeIngest(
           : [];
       });
       if (!original || renditions.length !== renditionIds.length) {
-        // The file embeds no such picture, or one that cannot be shown.
+        // Embedded picture was absent or could not be rendered; discard any partial outputs.
         discardObjects(
           lib,
           [original, ...renditions.map(({ result }) => result)].flatMap((result) =>
@@ -941,7 +934,7 @@ export function materializeIngest(
     plannedTrack &&
     ingestPlan.tracks.length === 1
   ) {
-    // A lone file without a CUE sheet describes itself better than its filename does.
+    // Single-file imports without a CUE sheet prefer embedded tags over filename-derived defaults.
     const { artist, albumArtist, songwriter, composer, lyricist } = sourceMetadata;
     const trackArtists = sourceMetadata.artists ?? (artist ? [artist] : []);
     const albumArtists = sourceMetadata.albumArtists ?? (albumArtist ? [albumArtist] : []);
@@ -975,8 +968,8 @@ export function materializeIngest(
   if (!existingAlbum && ingestPlan.targetAlbumId) {
     throw new Error("Target album no longer exists");
   }
-  // The files of an import finish in any order, so each one settles the album again from the tags
-  // of all that did. An album chosen for the import, or named by a CUE sheet, is left as it is.
+  // Import files complete in arbitrary order, so recompute album metadata from all ingested
+  // sibling tracks. Explicitly targeted albums and CUE-named albums are not overwritten.
   const tagged =
     ingestPlan.useSourceMetadata && !ingestPlan.targetAlbumId && sourceId && plannedTrack
       ? {
@@ -996,8 +989,8 @@ export function materializeIngest(
         ingestPlan.album,
       )
     : null;
-  // Names become artists here, inside the import's transaction: an artist made by an earlier
-  // ingest or by hand is found, and one name never becomes two artists.
+  // Resolve artist names inside the ingest transaction so concurrent/prior artists are reused
+  // without creating duplicates.
   const replacePlaceholderAlbum =
     Boolean(existingAlbum) &&
     !ingestPlan.useSourceMetadata &&
@@ -1081,7 +1074,7 @@ export function materializeIngest(
       title = ingestPlan.album.title;
     }
     if (before && after && tagged) {
-      // Only what the tags said so far is replaced; anything else was edited since.
+      // Update only fields that still match the previous tag-derived values, preserving manual edits.
       if (title === before.title) {
         title = after.title;
       }
@@ -1209,8 +1202,7 @@ export function materializeIngest(
       }),
     );
   }
-  // A range's analysis rides on one of its outputs; every output of a track shares a range.
-  // It is stored first because a track cannot be stored without one.
+  // Each audio range attaches its analysis to one output; persist analysis before inserting tracks.
   for (const track of ingestPlan.tracks) {
     const analysis = track.artifactIds
       .map((artifactId) => ready.get(artifactId)?.analysis)

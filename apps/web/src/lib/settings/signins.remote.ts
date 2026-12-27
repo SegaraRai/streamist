@@ -13,9 +13,8 @@ const answer = <T extends z.ZodRawShape>(shape: T) =>
   z.object({ ok: z.literal(true), data: z.object(shape) });
 
 /**
- * Where the account is signed in and what its library stores, read with the page's own credentials so that the first render
- * already lists it, the browser asking first. Null where it cannot be read, as with fixtures; the
- * page then reads it itself.
+ * Fetches active sessions, connected apps, passkeys, and library usage during SSR using the page's
+ * credentials. Returns null on failure (e.g. in fixtures), letting the client fetch on mount.
  */
 export const getSignins = query(async () => {
   const read = pageApi();

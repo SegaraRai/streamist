@@ -105,8 +105,8 @@ impl SymphoniaSource {
                     total_samples
                 },
                 media_samples,
-                // Timestamps count the delay in some containers and not in others, so positions
-                // come from the samples, and a range is reached by decoding up to it.
+                // Containers disagree on whether timestamps include encoder delay, so track
+                // position by decoded sample count and reach ranges by decoding sequentially.
                 sample_timestamps: false,
                 position: 0,
                 delay: decoder.pre_skip,
@@ -356,7 +356,7 @@ mod tests {
         }
         drop(decoder);
         std::fs::remove_file(&path).unwrap();
-        // The tone starts at once: what prepares the decoder is gone.
+        // The tone starts immediately because the encoder pre-skip has been trimmed.
         assert!(samples[..200].iter().any(|sample| sample.abs() > 0.3));
         (duration, samples.len() / 2)
     }

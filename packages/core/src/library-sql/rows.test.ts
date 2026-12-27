@@ -143,7 +143,7 @@ describe("library SQL rows", () => {
     ]);
   });
 
-  it("tells the file of a track by its ID, wherever its media is served from", () => {
+  it("extracts source file_id from both relative paths and absolute URLs", () => {
     const file = {
       filename: "disc.flac",
       mediaType: "audio/flac",
@@ -178,7 +178,7 @@ describe("library SQL rows", () => {
     });
   });
 
-  it("calls lyrics LRC only where the player can follow them", () => {
+  it("classifies lyrics as lrc only when they contain usable timestamps", () => {
     expect(lyricsKind(null)).toBeNull();
     expect(lyricsKind(" \n")).toBeNull();
     expect(lyricsKind("First\nSecond")).toBe("plain");

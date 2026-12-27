@@ -1,6 +1,5 @@
-//! The media files that the player reads. It names a file and reads its bytes; whether they are
-//! saved on this device, kept from before or still on their way from the server, and what the
-//! server asks for in return, stays in here.
+//! Unified media file access for playback, abstracting offline files, local cache, and
+//! authenticated on-demand streaming from the server.
 
 mod cache;
 mod fetch;
@@ -13,8 +12,7 @@ pub use store::{MediaStore, start};
 
 use crate::offline::file_name;
 
-/// An audio file or an image of an account, as one of its profiles may read it. What a path names
-/// never changes.
+/// Immutable reference to an account's audio or image file accessed under a specific profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaRef {
     account: String,
@@ -23,7 +21,7 @@ pub struct MediaRef {
 }
 
 impl MediaRef {
-    /// Nothing unless `path` is one such as `/media/audio/{id}`.
+    /// Constructs a `MediaRef`, returning `None` unless `path` is a valid media path (e.g. `/media/audio/{id}`).
     pub fn new(account: &str, profile: &str, path: &str) -> Option<Self> {
         file_name(path).is_some().then(|| Self {
             account: account.into(),

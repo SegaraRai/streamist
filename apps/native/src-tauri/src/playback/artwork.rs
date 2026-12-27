@@ -7,12 +7,11 @@ use crate::auth::accounts::Scope;
 #[cfg(target_os = "windows")]
 use super::{PlaybackManager, PlaybackMedia};
 
-/// Gives a loaded or reserved track its artwork for the system media controls once it has
-/// arrived. Its address needs the account's credentials, which the controls cannot send,
-/// so the app fetches the image itself; playback does not wait for it, and a missing image
-/// only leaves the artwork out. When the frontend already converted the artwork to a PNG/JPEG
-/// `data:` URL, it is decoded directly without a network fetch or requiring a Windows AVIF
-/// codec extension.
+/// Fetches or decodes artwork for a loaded or reserved track and updates Windows system media
+/// controls asynchronously. Because system media controls cannot attach account credentials, the
+/// host fetches authenticated artwork URLs itself without blocking playback; missing artwork is
+/// ignored. Pre-converted PNG/JPEG `data:` URLs from the frontend are decoded directly without
+/// network I/O or a Windows AVIF codec extension.
 #[cfg(target_os = "windows")]
 pub(super) fn show_artwork_later(app: &AppHandle, auth: Scope, media: &PlaybackMedia) {
     let app = app.clone();

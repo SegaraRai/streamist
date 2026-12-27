@@ -10,35 +10,35 @@ import type { Cell, NewCell } from "./cell.ts";
 import type { PlaybackConnectHandlers, PlaybackConnectionState, PlaybackLink } from "./connect.ts";
 
 /**
- * Where this page's playback controls act.
- * - `local`: this page or its app plays, or no device does, or the one
- *   that did was left paused and is `dormant`.
- * - `tab`: another page of this device plays.
- * - `remote`: another device plays.
+ * Target of this page's playback controls:
+ * - `local`: this page or its host owns playback, no device is active, or the active device is
+ *   paused and `dormant`.
+ * - `tab`: another page on this same device owns playback.
+ * - `remote`: another device owns playback.
  */
 export type PlaybackTarget = "local" | "tab" | "remote";
 
-/** What the page's player does when the hub speaks to it. */
+/** Callbacks invoked by `PlaybackHub` in response to hub messages and state changes. */
 export type PlaybackHubEvents = Pick<
   PlaybackConnectHandlers,
   "device" | "onActivate" | "onDeactivate" | "onCommand" | "onLibrary" | "onJobs"
 > & {
-  /** The connection, the devices or the session changed: the target may have moved. */
+  /** Called when connection, devices, or session changes (playback target may have changed). */
   onChange(): void;
   onDevicesChanged(): void;
 };
 
-/** This page's view of the account's playback hub: the devices, the session and who plays. */
+/** Client view of the account's playback hub: connected devices, active session, and ownership. */
 export class PlaybackHub {
   readonly #connection: Cell<PlaybackConnectionState>;
   readonly #accountConnection: Cell<PlaybackConnectionState>;
   readonly #devices: Cell<PlaybackDevice[]>;
   readonly #session: Cell<PlaybackSession | null>;
   readonly #events: PlaybackHubEvents;
-  /** The other device that played when the page was read, until this page hears from the hub. */
+  /** SSR-seeded remote active device, displayed until the live hub session arrives. */
   readonly #rendered: Cell<PlaybackDevice | null>;
   readonly #connectionId: Cell<string | null>;
-  /** The connection before this one, or the one that was lost. */
+  /** Connection ID from the previous session before disconnect/reconnect. */
   #previousConnectionId: string | null = null;
   #deviceId: DeviceId | null = null;
   #link: PlaybackLink | null = null;
@@ -57,12 +57,12 @@ export class PlaybackHub {
     return this.#connection.value;
   }
 
-  /** The connection to the account's other devices, for the user to see. */
+  /** Upstream hub connection state exposed in UI status indicators. */
   get accountConnection(): PlaybackConnectionState {
     return this.#accountConnection.value;
   }
 
-  /** The account's connected devices, this one included. */
+  /** All connected devices for this account, including the current device. */
   get devices(): PlaybackDevice[] {
     return this.#devices.value;
   }
@@ -72,8 +72,8 @@ export class PlaybackHub {
   }
 
   /**
-   * Shows the device that played when the page was read, unless this is it. The page came from a
-   * server that reached the hub, so it is about to connect.
+   * Seeds the initial SSR-rendered active device (unless it is this device) and sets connection
+   * state to `"connecting"` until the live hub connects.
    */
   seed(device: PlaybackDevice | null, ownDeviceId: string | null): void {
     this.#rendered.value = device?.deviceId === ownDeviceId ? null : device;
@@ -81,7 +81,7 @@ export class PlaybackHub {
     this.#accountConnection.value = "connecting";
   }
 
-  /** This device, once the page has connected. */
+  /** This device's ID, populated once `connect()` has been called. */
   get deviceId(): DeviceId | null {
     return this.#deviceId;
   }
@@ -107,7 +107,7 @@ export class PlaybackHub {
     return session.activeDeviceId === this.#deviceId ? "tab" : "remote";
   }
 
-  /** The device that plays, when it is not this page. */
+  /** Active playback device when another tab or remote device owns playback, else null. */
   get remoteDevice(): PlaybackDevice | null {
     if (this.#rendered.value) {
       return this.#rendered.value;
@@ -118,7 +118,7 @@ export class PlaybackHub {
     return this.devices.find(({ deviceId }) => deviceId === this.session?.activeDeviceId) ?? null;
   }
 
-  /** Whether this page is the account's player. */
+  /** Returns true if this connection currently owns playback on the hub. */
   get isPlayer(): boolean {
     return (
       this.#connectionId.value !== null &&
@@ -127,8 +127,8 @@ export class PlaybackHub {
   }
 
   /**
-   * Whether the session, as far as this page knows, still has the connection it lost as the
-   * player: nobody else has played since, or the hub has not noticed the loss.
+   * Returns true if the hub session still lists this page's previous (disconnected) connection ID
+   * as active, meaning no other device took over or the hub has not yet detected the disconnect.
    */
   get wasPlayer(): boolean {
     return (
@@ -190,24 +190,24 @@ export class PlaybackHub {
     this.#events.onChange();
   }
 
-  /** The hub's clock now, or this device's while the page has no link. */
+  /** Returns the current hub timestamp (ms), falling back to local `Date.now()` while unlinked. */
   serverNow(): number {
     return this.#link?.serverNow() ?? Date.now();
   }
 
-  /** Sends a command to the device that plays. Resolves with why it failed, if it did. */
+  /** Sends a playback command to the active device and resolves with any error or null. */
   command(command: PlaybackCommand): ReturnType<PlaybackLink["command"]> {
     return this.#link?.command(command) ?? Promise.resolve(null);
   }
 
-  /** It goes on as it is there, playing or paused, unless `play` says which. */
+  /** Transfers playback to `deviceId`, preserving play/pause state unless `play` is specified. */
   transfer(deviceId: DeviceId, play?: boolean): void {
     this.#link?.transfer(deviceId, play);
   }
 
   /**
-   * Asks for this page to be the player, for what the session says now. If another device is
-   * faster, nothing comes of it, and the session that arrives instead is to be judged anew.
+   * Requests playback ownership for this device conditional on the current session revision.
+   * If another device updates the session first, the claim is ignored and the new session applies.
    */
   claim(): void {
     if (this.#deviceId && this.session) {

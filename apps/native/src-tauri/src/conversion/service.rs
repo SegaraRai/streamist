@@ -16,18 +16,18 @@ use super::{
 
 const RECORD: &str = "conversions.json";
 
-/// How long work that could not go on waits, longer each time.
+/// Backoff delays (in seconds) between retry passes after transient failures.
 const RETRY_DELAYS: [u64; 4] = [30, 60, 120, 300];
 
-/// A result took long to make, so reporting it is tried again before the work is done over.
+/// Number of attempts to report a finished transcode result before giving up on the pass.
 const REPORT_ATTEMPTS: u32 = 5;
 
-/// Originals whose import was never committed go after this long.
+/// Retention period before uncommitted staged original files are deleted.
 const ABANDONED_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 struct Inner<B> {
     record: PathBuf,
-    /// The originals, in a folder for each account.
+    /// Directory containing staged original files, partitioned into per-account subdirectories.
     inputs: PathBuf,
     jobs: Mutex<Vec<Job>>,
     backend: B,
@@ -45,9 +45,9 @@ impl<B> Clone for Conversions<B> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Outcome {
     Done,
-    /// Something failed, which may be tried again with what is kept of it.
+    /// At least one item failed; its staged original is kept for retries.
     Failed,
-    /// Something remains to be done later.
+    /// Remaining work is deferred to a later pass.
     Later,
 }
 
@@ -117,7 +117,7 @@ impl<B: Backend> Conversions<B> {
         self.0.inputs.join(account).join(file)
     }
 
-    /// Takes a piece of an original that a page uploads; the last one completes it.
+    /// Appends a chunk of a staged original upload file; renames it into place once complete.
     pub(super) fn receive(&self, piece: &Piece, bytes: &[u8]) -> std::io::Result<()> {
         let input = self.input(&piece.account, &piece.file);
         let unfinished = input.with_added_extension("part");
@@ -168,8 +168,8 @@ impl<B: Backend> Conversions<B> {
         }
     }
 
-    /// Takes on the import `id`, of which `files` were handed over. One that the server converts
-    /// itself is let go again.
+    /// Registers import job `id` with its locally staged source `files`. Jobs handled server-side
+    /// are dropped when queried.
     pub(super) fn add(&self, account: &str, id: &str, files: Vec<String>) {
         self.change(|jobs| {
             let known = jobs
@@ -208,8 +208,8 @@ impl<B: Backend> Conversions<B> {
         }
     }
 
-    /// Converts what every import waits for, one item after another: the transcoder uses all
-    /// processors itself.
+    /// Processes pending conversion items sequentially because the transcoder already saturates
+    /// available CPU cores.
     pub(super) async fn pass(&self) -> Outcome {
         let mut outcome = Outcome::Done;
         for job in self.jobs() {
@@ -225,7 +225,7 @@ impl<B: Backend> Conversions<B> {
                 Ok(Outcome::Failed) => {}
                 Ok(Outcome::Later) => outcome = Outcome::Later,
                 Err(Problem::SignedOut) => {
-                    // Nothing of the account stays, except which imports go on once it is back.
+                    // Clear credentials-dependent state and staged files, keeping job IDs to resume after re-sign-in.
                     self.change(|jobs| {
                         for known in jobs.iter_mut().filter(|known| known.account == job.account) {
                             known.claims.clear();
@@ -261,7 +261,7 @@ impl<B: Backend> Conversions<B> {
         for item in items {
             let claim = job.claims.get(&item.item_id);
             outcome = outcome.max(match item.status.as_str() {
-                // A claim from before the item was retried is worth nothing.
+                // Discard any pre-retry claim when the item returns to pending.
                 "pending" => self.convert(job, &item, None).await?,
                 "running" => match claim.filter(|claim| claim.is_usable()) {
                     Some(claim) => self.convert(job, &item, Some(claim.clone())).await?,
@@ -288,7 +288,7 @@ impl<B: Backend> Conversions<B> {
                 let path = format!("{base}/claim");
                 let claim: Claim = match backend.api(&job.account, &path, Some(json!({}))).await? {
                     (200, answer) => parse(&answer["data"])?,
-                    // Another computer was faster.
+                    // Another worker claimed this item first.
                     (404 | 409, _) => return Ok(Outcome::Later),
                     (status, _) => return Err(unexpected(status)),
                 };
@@ -320,7 +320,7 @@ impl<B: Backend> Conversions<B> {
                     Some("failed") => ReportOutcome::FailedByServer,
                     _ => ReportOutcome::Done,
                 },
-                // The item was removed, or is no longer this app's to finish.
+                // Item was deleted or its claim is no longer held by this device.
                 _ => {
                     self.set_claim(job, &item.item_id, None);
                     return Ok(Outcome::Later);
@@ -346,14 +346,14 @@ impl<B: Backend> Conversions<B> {
         Ok(outcome)
     }
 
-    /// The transcoder's result, or why this file cannot be converted.
+    /// Runs the transcoder for `claim`, returning its JSON result or a per-file failure message.
     pub(super) async fn transcode(
         &self,
         input: &Path,
         claim: &Claim,
     ) -> Result<Result<Value, String>, Problem> {
         let backend = &self.0.backend;
-        // Only if it was not handed over, as by another computer, or was lost since.
+        // Download the source file only if it was not staged locally (e.g., uploaded from another device).
         if !input.is_file() {
             let Some(url) = claim.request["input"]["url"].as_str() else {
                 return Ok(Err("The request names no file".into()));
@@ -421,7 +421,7 @@ mod tests {
 
     const HOUR: u64 = 60 * 60 * 1_000;
 
-    /// A server with one import, and a transcoder that repeats what it reads.
+    /// Mock backend with one import job and a transcoder that echoes the input file contents.
     #[derive(Default)]
     struct Fake {
         items: Mutex<BTreeMap<&'static str, &'static str>>,

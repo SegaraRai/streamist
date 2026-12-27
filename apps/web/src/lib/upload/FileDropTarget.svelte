@@ -6,28 +6,28 @@
     refusal = null,
     onfiles,
   }: {
-    /** What dropping does, shown while files are over the page. */
+    /** Prompt label displayed in the overlay while dragging files over the window. */
     label: string;
-    /** Why the page takes no files now, shown in place of the label. */
+    /** Optional error/disabled message shown in place of `label` when drops are disallowed. */
     refusal?: string | null;
     onfiles: (files: File[]) => void;
   } = $props();
 
   let dragging = $state(false);
 
-  /** Whether files are dragged, rather than a link or text of the page. */
+  /** Returns true when the drag payload contains files (ignoring links or text selections). */
   function hasFiles(event: DragEvent): boolean {
     return event.dataTransfer?.types.includes("Files") ?? false;
   }
 
-  /** An open dialog, such as the image viewer, covers what the files would be added to. */
+  /** Returns true when a modal dialog (e.g. ImageViewer) is open and should block page drops. */
   function isCovered(): boolean {
     return Boolean(document.querySelector("dialog:modal"));
   }
 </script>
 
-<!-- The whole page takes files. One that is dropped where nothing takes it would open in place of the
-     page, so this also keeps the ones that it does not add. -->
+<!-- Intercept file drags across the entire window so stray drops do not navigate the browser
+     away from the app, even when drops are currently refused. -->
 <svelte:window
   ondragover={(event) => {
     if (!hasFiles(event)) {
@@ -38,7 +38,7 @@
     event.dataTransfer!.dropEffect = dragging && !refusal ? "copy" : "none";
   }}
   ondragleave={(event) => {
-    // Only leaving the window has nothing that the pointer goes on to.
+    // `relatedTarget === null` indicates the pointer left the browser window.
     if (event.relatedTarget === null) {
       dragging = false;
     }

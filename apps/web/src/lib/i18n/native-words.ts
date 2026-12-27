@@ -1,10 +1,10 @@
 import { msg } from "@lingui/core/macro";
 
 /**
- * What the host of the native apps shows by itself, outside of any page: the icon in the
- * notification area and the buttons of the taskbar. Nothing imports this. `lingui.native.config.ts`
- * has these translated in a catalog of their own, which the host embeds and reads by these names
- * (`locale` in `apps/native/src-tauri`). They are whole texts: the host cannot fill in values.
+ * Strings rendered directly by the native host outside any webview (system tray icon and taskbar
+ * controls). This file is not imported at runtime; `lingui.native.config.ts` extracts these into a
+ * dedicated catalog embedded by the native host (`locale` in `apps/native/src-tauri`). Entries must
+ * be static strings without interpolation parameters.
  */
 export const nativeWords = [
   msg({

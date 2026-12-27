@@ -87,10 +87,7 @@ export const PublicAudioVariantSchema = AudioVariantSchema.pick({
   path: publicMediaLocator,
 });
 
-/**
- * Long track text that the snapshot leaves out; clients read it per track when they show or edit
- * it.
- */
+/** Long track text fields omitted from the library snapshot and fetched per track on demand. */
 export const TrackDetailsSchema = TrackSchema.pick({
   id: true,
   comment: true,
@@ -151,7 +148,7 @@ const PublicImageSchema = z.object({
   downloadPath: publicMediaLocator.nullable().default(null),
   /** Original image properties measured when ingested or refreshed. */
   sourceInfo: SourceImageInfoSchema.nullable().optional(),
-  /** The uploaded image file this image comes from; embedded artwork has none of its own. */
+  /** Source file metadata for uploaded images; null for embedded artwork. */
   sourceFile: PublicSourceFileSchema.nullable().optional(),
 });
 

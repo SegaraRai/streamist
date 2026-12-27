@@ -11,16 +11,16 @@ import {
 import { TOKEN_SCOPES } from "@streamist/core/scopes";
 import type { z } from "zod";
 
-/** How full the account's lists are in a scenario. */
+/** Density of account sessions, grants, and passkeys in a preview scenario. */
 export type PreviewAccount = "typical" | "busy" | "empty";
 
-/** What Settings lists of the account: its browsers, connected apps and passkeys. */
+/** Account data displayed in Settings: sessions, connected apps, passkeys, usage, and trash. */
 export interface FixtureAccount {
   sessions: z.infer<typeof SessionSummarySchema>[];
   grants: z.infer<typeof GrantSummarySchema>[];
   passkeys: z.infer<typeof PasskeySummarySchema>[];
   usage: z.infer<typeof LibraryUsageSchema>;
-  /** The library's trash. */
+  /** Deleted items in the library trash. */
   trash: TrashEntry[];
 }
 
@@ -67,7 +67,7 @@ function grant(
     client,
     name,
     scopes,
-    // The apps require every scope; the CLI and agents only this one.
+    // Native apps require all scopes; CLI and MCP agents only require `library:read`.
     ...(client.platform === "CLI" || client.platform === "MCP"
       ? { optionalScopes: TOKEN_SCOPES.filter((scope) => scope !== "library:read") }
       : {}),
@@ -78,7 +78,7 @@ function grant(
   };
 }
 
-/** When a deletion of `days` ago was made, and when it goes. */
+/** Returns `deletedAt` and `purgeAt` timestamps for an item deleted `days` ago. */
 function deletedAgo(days: number) {
   const deletedAt = Date.now() - days * DAY;
   return {
@@ -87,7 +87,7 @@ function deletedAgo(days: number) {
   };
 }
 
-/** One deletion of each kind, of different ages, the last a day from its purge. */
+/** One trash entry per entity kind at varying ages, with the oldest one day from purge. */
 function trash(): TrashEntry[] {
   return [
     {
@@ -314,8 +314,8 @@ let loaded: {
 } | null = null;
 
 /**
- * The account's lists for the current scenario, kept for the page's life so that renaming,
- * removing and signing out change them as the server would.
+ * Returns mutable account fixture state for the current scenario, persisted for the page
+ * lifetime so renames, revocations, and sign-outs behave like server mutations.
  */
 export function fixtureAccount(kind: PreviewAccount): FixtureAccount {
   if (loaded?.kind !== kind) {

@@ -36,15 +36,15 @@ use tauri::{
 };
 use tauri_plugin_opener::OpenerExt;
 
-/// The configuration and what the build embeds.
+/// Generates the Tauri application context from configuration and embedded assets.
 fn context() -> tauri::Context {
     tauri::generate_context!()
 }
 
 type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
 
-/// Opens a web page in the system's browser. The window asks for it on the main thread, which on
-/// Android also has to do it, so nothing waits for it there.
+/// Opens `url` in the system browser on a blocking thread so the main/UI thread is not blocked
+/// (especially on Android, where launching an intent must not deadlock the caller).
 fn open_externally(app: &AppHandle, url: &tauri::Url) {
     let (app, url) = (app.clone(), url.to_string());
     tauri::async_runtime::spawn_blocking(move || {
@@ -52,7 +52,7 @@ fn open_externally(app: &AppHandle, url: &tauri::Url) {
     });
 }
 
-/// Opens a window of the app by the name `label`, as `adjust` leaves it. It is not shown yet.
+/// Creates a hidden application window with the given `label`, customized by `adjust`.
 fn open_window(
     app: &AppHandle,
     label: &str,
@@ -71,8 +71,8 @@ fn open_window(
     let navigations = app.clone();
     let new_windows = app.clone();
     let window = WebviewWindowBuilder::from_config(app, &window)?
-        // Printing, finding in the page and reloading make no sense in an app. Editing
-        // keys such as copy and paste stay. Development keeps reload and the inspector.
+        // Disable browser shortcuts (print, find, reload) in production while keeping editing
+        // shortcuts (copy/paste); keep reload and DevTools enabled in dev builds.
         .browser_accelerator_keys(cfg!(feature = "dev"))
         .on_navigation(move |url| match web::navigation(url) {
             web::Navigation::Allow => true,
@@ -82,8 +82,7 @@ fn open_window(
             }
             web::Navigation::Deny => false,
         })
-        // The app never opens a second window; a web link asking for one opens in the
-        // system browser.
+        // Disallow secondary app windows; open external links in the system browser instead.
         .on_new_window(move |url, _| {
             if web::navigation(&url) == web::Navigation::OpenExternally {
                 open_externally(&new_windows, &url);
@@ -97,12 +96,12 @@ fn open_window(
             #[cfg(not(target_os = "windows"))]
             tauri::webview::PageLoadEvent::Finished => {}
         });
-    // The pages draw the title bar.
+    // Custom client-side title bar.
     #[cfg(target_os = "windows")]
     let window = window
         .decorations(false)
-        // Windows gives a window's drops either to the app or to its page, and the pages take them:
-        // files to add, and the tracks of a playlist to reorder.
+        // Disable Tauri's native drag-drop handler so DOM drag-and-drop events (file imports and
+        // playlist reordering) reach the web page directly.
         .disable_drag_drop_handler();
     Ok(adjust(window).build()?)
 }
@@ -130,8 +129,8 @@ pub fn run() {
         .manage(closing::guard::CloseGuard::default())
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
-        // The plugin's script would take clicks on links to a new window and ask for them through
-        // the IPC, which the pages may not use for that. `open_window` opens them instead.
+        // Disable the opener plugin's JS click interceptor (pages lack IPC permission for it);
+        // `open_window` handles external links via `on_navigation` / `on_new_window` instead.
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -153,7 +152,7 @@ pub fn run() {
                 conversion::start(&app.path().app_data_dir()?, backend.accounts.clone())
                     .map_err(|error| format!("conversion storage is unavailable: {error}"))?,
             );
-            // The pages are rendered in this process before the window asks for the first one.
+            // Start the in-process SSR runtime before opening the window.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
             let webview = tauri::async_runtime::block_on(web::start(backend.api.clone()))?;
             app.manage(backend.accounts.clone());
@@ -171,7 +170,7 @@ pub fn run() {
                 title_bar::install(&window)?;
                 playback::install_windows_taskbar_controls(app.handle())?;
                 playback::install_windows_media_controls(app.handle())?;
-                // A page says the language when it opens, but the icon is there before.
+                // Initialize native UI locale from the last opened session before creating the tray icon.
                 let opening = backend.offline.database.opening().ok().flatten();
                 if let Some(opening) = opening
                     && let Ok(opening) = serde_json::from_str(&opening.message)
@@ -183,7 +182,7 @@ pub fn run() {
                     eprintln!("the notification area has no icon: {error}");
                 }
             }
-            // The scheme's responses reach the window whole, so the host reloads it on a new build.
+            // Custom-scheme responses are served whole, so reload the window on each dev rebuild.
             #[cfg(feature = "dev")]
             {
                 let window = window.clone();
@@ -243,8 +242,8 @@ fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
     }
 }
 
-/// Music plays on after the user closed the app, so its process stays, and opens a new window when
-/// the user comes back.
+/// Keeps the Android process alive after the activity closes so playback continues, creating a new
+/// window when the user reopens the app.
 #[cfg(target_os = "android")]
 fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
     let mut opened = 1;
@@ -254,8 +253,7 @@ fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
             code: None, api, ..
         } => api.prevent_exit(),
         RunEvent::ActivityRequested { activity_id, .. } => {
-            // A label of its own: the window before may still be closing, and what its label names
-            // goes with it.
+            // Use a fresh window label because the previous window may still be tearing down.
             opened += 1;
             let window = open_window(app, &format!("main-{opened}"), |window| {
                 window.activity_id(activity_id)

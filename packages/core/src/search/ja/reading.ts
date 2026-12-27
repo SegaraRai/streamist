@@ -4,7 +4,7 @@ import { kanjiReadings, type KanjiReadings } from "./kanji-readings.ts";
 const HAN = /\p{Script=Han}/u;
 const KANA = /[ぁ-ゖ]/u;
 
-/** How the first kana of a reading may sound after another character: 花 is "ばな" in 火花. */
+/** Rendaku voicing map for the initial kana of a non-leading reading (e.g., 花 -> "ばな" in 火花). */
 const VOICED: Record<string, string> = {
   か: "が",
   き: "ぎ",
@@ -28,44 +28,44 @@ const VOICED: Record<string, string> = {
   ほ: "ぼぽ",
 };
 
-/** The small kana of names such as 霧ヶ峰, which stand for a word of their own. */
+/** Alternate readings for small kana counters in names such as 霧ヶ峰. */
 const COUNTERS: Record<string, readonly string[]> = {
   ゕ: ["か", "が", "こ"],
   ゖ: ["か", "が", "こ"],
 };
 
-/** A reading with the forms it takes between other characters. */
+/** Expands a kanji reading with rendaku voicing and geminate (`っ`) variants. */
 function soundsOf(reading: string, first: boolean): string[] {
   const voiced = first
     ? []
     : Array.from(VOICED[reading[0]!] ?? "", (kana) => kana + reading.slice(1));
   return [reading, ...voiced].flatMap((sound) =>
-    // The end of a reading may shorten before the next: 学 is "がっ" in 学校.
+    // Allow geminate contraction at reading boundaries (e.g., 学 -> "がっ" in 学校).
     sound.length > 1 && /[きくちつ]$/u.test(sound) ? [sound, `${sound.slice(0, -1)}っ`] : [sound],
   );
 }
 
 /**
- * Whether a query can be looked for by reading: it has kana, and more than one character, since
- * nearly every title has a kanji whose reading starts with a given kana.
+ * Returns true if `letters` is eligible for kana reading lookup: requires at least 2 characters
+ * and at least one kana (single-kana queries match too many kanji).
  */
 function canBeReading(letters: string): boolean {
   return letters.length > 1 && KANA.test(letters);
 }
 
-/** What reading one character or word adds: from one place in the query to a later one. */
+/** Matched span `[from, to)` within the query string contributed by one character or word. */
 type Step = readonly [from: number, to: number];
 
 /**
- * Finds text by how it is read. Rather than guess the one reading of a text, which goes wrong for
- * names above all, any combination of the readings of its kanji counts. Both the query and the
- * texts are the letters of folded text; the query may end within a reading, as while it is typed.
+ * Builds a predicate matching folded letter strings against `query` by any valid combination of
+ * kanji and word readings (avoiding single-reading disambiguation errors on names). Supports
+ * prefix matches at the end of `query` for incremental typing.
  */
 export function readingMatcher(
   query: string,
   { kanji, words }: KanjiReadings,
 ): (letters: string) => boolean {
-  /** Where in the query any of these sounds may be read. */
+  /** Computes all `[from, to)` positions in `query` where any sound in `sounds` matches. */
   const stepsOf = (sounds: Iterable<string>): Step[] =>
     Array.from(new Set(sounds)).flatMap((sound) =>
       Array.from({ length: query.length }, (_, from): Step[] => {
@@ -77,7 +77,7 @@ export function readingMatcher(
       }).flat(),
     );
 
-  // A library repeats its characters, so each is looked up in the query once.
+  // Cache per-character/word step lookups across repeated characters in the library.
   const known = new Map<string, readonly Step[]>();
   const once = (key: string, sounds: () => Iterable<string>): readonly Step[] => {
     let steps = known.get(key);
@@ -98,7 +98,7 @@ export function readingMatcher(
     if (!HAN.test(letters)) {
       return false;
     }
-    /** The places in the query that may be read by the time each character starts. */
+    /** Reachable query offsets at each character index in `letters`. */
     const reached: (Set<number> | undefined)[] = [];
     let start = 0;
     let index = 0;
@@ -137,7 +137,7 @@ export function readingMatcher(
   };
 }
 
-/** Japanese, whose kanji are found by their readings in kana. */
+/** Japanese `LanguageReading` matching kanji strings against kana queries. */
 export const japaneseReading: LanguageReading = {
   matcher: (query) => (canBeReading(query) ? readingMatcher(query, kanjiReadings()) : null),
 };

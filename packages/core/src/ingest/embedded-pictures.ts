@@ -4,8 +4,8 @@ import type { TransformCommand } from "./media.ts";
 type PlannedArtifact = TransformCommand["artifacts"][number];
 
 /**
- * Four 32-bit lanes of a string's hash (cyrb128). Not cryptographic: it only spreads the IDs of one
- * job item, whose own ID is random, apart.
+ * Computes a 128-bit non-cryptographic hash (cyrb128) as four 32-bit lanes.
+ * Used only to derive distinct deterministic IDs within a single randomly-ID'd job item.
  */
 function hash128(text: string): [number, number, number, number] {
   let [h1, h2, h3, h4] = [1_779_033_703, 3_144_134_277, 1_013_904_242, 2_773_480_762];
@@ -24,8 +24,8 @@ function hash128(text: string): [number, number, number, number] {
 }
 
 /**
- * A UUIDv7 that the item and `name` always give: the item's timestamp, then hashed bits. Room for
- * a picture costs nothing to store, because what it would be called is worked out, not kept.
+ * Derives a deterministic UUIDv7 from `itemId` (reusing its timestamp prefix) and `name`.
+ * Allows planning embedded picture slots without persisting pre-allocated IDs.
  */
 function derivedId(itemId: string, name: string): string {
   const hex = hash128(`${itemId}/${name}`)
@@ -41,7 +41,7 @@ function derivedId(itemId: string, name: string): string {
   ].join("-");
 }
 
-/** What a command makes of one picture an audio file embeds, if the file has it. */
+/** Builds the planned original and rendition artifacts for a single embedded picture slot. */
 export function embeddedPicturePlan(command: TransformCommand, picture: number) {
   const settings = command.embeddedPictures;
   if (!settings || picture < 0 || picture >= settings.limit) {
@@ -50,7 +50,7 @@ export function embeddedPicturePlan(command: TransformCommand, picture: number) 
   const id = (name: string) => derivedId(command.itemId, `picture/${String(picture)}/${name}`);
   const imageId = id("image");
   const sourceFileId = id("source");
-  // The picture is a source file of its own, beside the audio file it was found in.
+  // Store the extracted picture as its own source file alongside the audio source object.
   const original: PlannedArtifact = {
     artifactId: id("original") as PlannedArtifact["artifactId"],
     variantId: id("original-variant") as PlannedArtifact["variantId"],
@@ -86,7 +86,7 @@ export function embeddedPicturePlan(command: TransformCommand, picture: number) 
   };
 }
 
-/** Every picture a command has room for. */
+/** Returns planned artifact sets for all embedded picture slots configured on `command`. */
 export function embeddedPicturePlans(command: TransformCommand) {
   return Array.from({ length: command.embeddedPictures?.limit ?? 0 }, (_, picture) =>
     embeddedPicturePlan(command, picture)!,
@@ -94,8 +94,8 @@ export function embeddedPicturePlans(command: TransformCommand) {
 }
 
 /**
- * The outputs a transcoder may produce for a command: those it plans, and those of every picture
- * the audio file may embed, which exist only when it does.
+ * Returns all artifacts a transcoder may produce for `command`, including optional artifacts for
+ * each configured embedded picture slot.
  */
 export function plannedArtifacts(command: TransformCommand): PlannedArtifact[] {
   return [

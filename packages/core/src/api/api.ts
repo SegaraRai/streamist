@@ -52,7 +52,7 @@ const PageInfoSchema = z.object({
 export const SessionSchema = z.object({
   user: UserSchema,
   revision: RevisionSchema,
-  /** Whether the account owns the instance: it alone manages members and registration links. */
+  /** True if this account is the instance owner, with permission to manage members and invitations. */
   instanceOwner: z.boolean(),
   /** The version the server runs. */
   serverVersion: z.string(),
@@ -65,7 +65,7 @@ export const GetSessionResponseSchema = apiResult(SessionSchema);
 const LibrarySnapshotSchema = z.object({
   revision: RevisionSchema,
   entities: z.array(PublicLibraryEntitySchema),
-  /** Present when the entities are only those that one view shows. */
+  /** Present when the response contains only a partial subset of entities for a single view. */
   part: LibraryPartSchema.optional(),
 });
 
@@ -76,7 +76,7 @@ export const BootstrapResponseSchema = apiResult(
     session: SessionSchema,
     profiles: ProfilesResponseSchema,
     playback: PlaybackSummarySchema.nullable(),
-    /** What the player shows; null when nothing plays, and left out when that is not known. */
+    /** Current player view; null when idle, or omitted when playback state is unavailable. */
     player: PlayerViewSchema.nullish(),
     library: LibrarySnapshotSchema,
   }),
@@ -292,7 +292,7 @@ export const CreateMediaArchiveRequestSchema = z.object({
   quality: MediaQualitySchema,
 });
 
-/** A short-lived link to the archive; it carries its own authorization, like a signed link. */
+/** Short-lived pre-authorized download link for the generated ZIP archive. */
 export const MediaArchiveLinkSchema = z.object({
   url: z.url(),
   filename: z.string().min(1),

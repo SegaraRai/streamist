@@ -197,12 +197,12 @@ it("fills a lone file's track from its tags", async () => {
   ]);
 });
 
-it("takes lyrics from a file beside the audio before those in its tags", async () => {
+it("prefers companion lyrics file over embedded lyrics tags", async () => {
   const { track } = await ingest(true, "[00:01.00]Line one");
   expect(track.lyrics).toBe("[00:01.00]Line one");
 });
 
-it("does not give a CUE sheet's tracks the lyrics of the whole file", async () => {
+it("does not copy whole-file lyrics onto CUE-split tracks", async () => {
   const { track, credits, tags } = await ingest(false);
   expect(track).toMatchObject({ lyrics: null, bpm: null });
   expect(credits(track)).toEqual([["Planned", "primary"]]);

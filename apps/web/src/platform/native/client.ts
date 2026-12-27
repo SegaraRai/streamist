@@ -11,12 +11,12 @@ import { closeOpenMenu } from "#lib/ui/popover.ts";
 import { installHistoryKeys } from "./history-keys.ts";
 import { resolveNativeMediaUrl } from "./media-url.ts";
 
-/** The licenses of the libraries in this client. */
+/** Loads the third-party license text bundled with the native client. */
 export async function loadLicenses(): Promise<string> {
   return (await import("#lib/about/licenses-native.txt?raw")).default;
 }
 
-/** The client the page runs in. */
+/** Active client platform identifier. */
 export const platform: "web" | "native" = "native";
 
 /** The Tauri host owns offline media files; the URI scheme has no service worker. */
@@ -25,8 +25,8 @@ export const usesServiceWorker = false;
 let installed = false;
 
 /**
- * Installs the host's adapters for this document. A native document belongs to the one scope its
- * URL names; another account or profile is another document.
+ * Installs native host adapters for the current document. Each native document is bound to the
+ * single account/profile scope encoded in its URL; switching accounts or profiles loads a new document.
  */
 export function installPlatform(client: ClientContext): void {
   if (installed) {
@@ -34,7 +34,7 @@ export function installPlatform(client: ClientContext): void {
   }
   installed = true;
   installHistoryKeys();
-  // The back button of Android asks for this first; see `prepare-android-project.ts`.
+  // Invoked by the Android back-button handler before navigating back; see `prepare-android-project.ts`.
   Object.assign(window, {
     streamistCloseMenu: closeOpenMenu,
   });
@@ -58,7 +58,7 @@ export async function accounts() {
   }>("native_accounts");
 }
 
-/** Records that `account` opens as `profile` and returns the path of that scope. */
+/** Persists `profile` as the active profile for `account` and returns its scoped route path. */
 export async function openAccount(account: string, profile: string | null): Promise<string> {
   return invoke<string>("native_account_open", {
     account,
@@ -66,23 +66,23 @@ export async function openAccount(account: string, profile: string | null): Prom
   });
 }
 
-/** The path that opens `profile` of the page's account. */
+/** Returns the scoped route path for `profile` under the current account. */
 export async function openProfile(client: ClientContext, profile: string | null): Promise<string> {
   return openAccount(client.scope.account ?? "", profile);
 }
 
-/** The origin of the server the page's account belongs to. */
+/** Returns the server origin associated with the current account. */
 export async function instanceOrigin(client: ClientContext): Promise<string | null> {
   const { accounts: signedIn } = await accounts();
   return signedIn.find(({ id }) => id === client.scope.account)?.origin ?? null;
 }
 
-/** Unknown to a first render: the app's pages are served from its own origin, not the server's. */
+/** Always null during SSR because native pages are served from the app's custom origin, not the server's. */
 export function renderedInstanceOrigin(_url: { origin: string }): string | null {
   return null;
 }
 
-/** Null where the system does not let the app keep its files in a folder of the user's choice. */
+/** Returns the configured offline media folder, or null on platforms without user-selectable storage folders. */
 export async function mediaFolder(): Promise<MediaFolder | null> {
   return invoke<MediaFolder | null>("offline_folder");
 }
@@ -108,7 +108,7 @@ async function moveMedia<T>(command: string, args?: Record<string, unknown>): Pr
   }
 }
 
-/** Asks for a folder and moves the saved music there. It tells whether one was picked. */
+/** Prompts the user to pick a folder and moves offline media there; returns whether a folder was selected. */
 export async function chooseMediaFolder(title: string): Promise<boolean> {
   return moveMedia("offline_folder_choose", { title });
 }
@@ -117,7 +117,7 @@ export async function resetMediaFolder(): Promise<void> {
   await moveMedia("offline_folder_reset");
 }
 
-/** Whether the host has a transcoder, which only the Windows app ships. */
+/** Returns whether the native host ships a local transcoder (Windows only). */
 export async function canConvertLocally(): Promise<boolean> {
   return invoke<boolean>("conversion_available").catch(() => false);
 }
@@ -125,8 +125,8 @@ export async function canConvertLocally(): Promise<boolean> {
 const PIECE_BYTES = 8 * 1024 * 1024;
 
 /**
- * Gives the host the original it will convert, which the page has and the host cannot read. It is
- * sent in pieces, as the host takes each one whole.
+ * Transfers an original media file from the WebView to the native host for local transcoding.
+ * Sent in fixed-size chunks because the host buffers each IPC payload in memory.
  */
 export async function handOverOriginal(
   client: ClientContext,
@@ -148,7 +148,7 @@ export async function handOverOriginal(
   } while (offset < file.size);
 }
 
-/** Lets the host convert an import committed for local transcoding. */
+/** Starts local transcoding on the native host for a committed import job. */
 export async function convertLocally(
   client: ClientContext,
   jobId: string,
@@ -161,14 +161,14 @@ export async function convertLocally(
   });
 }
 
-/** What the user closes on this system, and whether the app stays then. */
+/** Platform close target and whether the app stays running in the background when closed. */
 export interface ClosingChoice {
-  /** The app, swiped away from the recent ones, or its window. */
+  /** Whether the user closes a desktop window or swipes away a mobile app from recents. */
   what: "app" | "window";
   stays: boolean;
 }
 
-/** The host keeps the choice: it needs it when no page is there. */
+/** Reads the background-on-close preference stored in the native host (needed when no WebView is open). */
 export async function closingChoice(): Promise<ClosingChoice | null> {
   return invoke<ClosingChoice>("closing");
 }
@@ -187,8 +187,8 @@ export interface CloseQuestion {
 }
 
 /**
- * Makes the app ask before it closes, or nothing again. On Android only an update closes it; the
- * system asks nothing when it ends an app.
+ * Configures or clears a confirmation prompt before closing the app. On Android this only guards
+ * update-triggered restarts because the OS does not prompt when terminating apps.
  */
 export async function askBeforeClosing(question: CloseQuestion | null): Promise<void> {
   await invoke("close_guard", {
@@ -198,13 +198,13 @@ export async function askBeforeClosing(question: CloseQuestion | null): Promise<
 
 export interface AvailableUpdate {
   version: string;
-  /** Whether the app can install it, rather than only say where to get it. */
+  /** Whether the app can install the update directly rather than linking to a download page. */
   installs: boolean;
-  /** Whether the app opens again by itself after that. */
+  /** Whether the app automatically relaunches after installing the update. */
   reopens: boolean;
 }
 
-/** Whether the host looks for updates, which only a released app does. */
+/** Returns whether this build supports update checks (enabled only in release builds). */
 export async function canUpdate(): Promise<boolean> {
   return invoke<boolean>("update_supported").catch(() => false);
 }
@@ -213,7 +213,7 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   return invoke<AvailableUpdate | null>("update_check");
 }
 
-/** Downloads the newest version and closes the app for it, unless the user wants it to stay. */
+/** Downloads and installs the latest release, closing the app unless the user cancels. */
 export async function installUpdate(onProgress: (percent: number) => void): Promise<void> {
   await invoke("update_install", {
     progress: new Channel<number>(onProgress),
@@ -221,11 +221,11 @@ export async function installUpdate(onProgress: (percent: number) => void): Prom
 }
 
 export async function switchAccount(): Promise<void> {
-  // The music plays on until a page of another account opens.
+  // Playback continues until a page for another account is opened.
   window.location.assign("/login");
 }
 
-/** Opens the sign-in after a sign-out, with no way back to the pages of the account that is gone. */
+/** Clears navigation history for the signed-out account and redirects to `/login`. */
 export async function leaveAccount(): Promise<void> {
   await invoke("history_forget").catch((error: unknown) => {
     console.error("could not forget the pages of the account", error);

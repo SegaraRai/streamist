@@ -6,8 +6,8 @@ import { fingerprint } from "./fingerprint.ts";
 import type { LibrarySqlRow, LibrarySqlRows, LibrarySqlTableName } from "./tables.ts";
 
 /**
- * The tables that hold a record's rows, each with the column that names the record. Replacing a
- * record deletes its rows in each of them and writes the new ones.
+ * Maps each entity type to the SQL tables and foreign-key columns it owns.
+ * Updating an entity deletes its existing rows in those tables and inserts the new rows.
  */
 export const LIBRARY_SQL_OWNED: Partial<
   Record<PublicLibraryEntity["entityType"], readonly { table: LibrarySqlTableName; key: string }[]>
@@ -56,11 +56,11 @@ function credits(
 
 const year = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : null);
 
-/** What the tables tell of the long texts of a track, which the snapshot leaves out. */
+/** Track text metadata omitted from the public snapshot, projected into SQL columns. */
 export interface TrackTexts {
   lyricsKind: "plain" | "lrc" | null;
   hasComment: boolean;
-  /** JSON of the file's tags, without its comment. */
+  /** JSON-encoded source file tags (excluding comments). */
   sourceTags: string | null;
 }
 
@@ -70,7 +70,7 @@ const NO_TEXTS: TrackTexts = {
   sourceTags: null,
 };
 
-/** How lyrics are written: `lrc` only where the player can follow them. */
+/** Returns `"lrc"` for timed lyrics parseable by the player, `"plain"` for untimed text, or null if empty. */
 export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
   if (!lyrics?.trim()) {
     return null;
@@ -78,10 +78,10 @@ export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
   return parseLyrics(lyrics).lines ? "lrc" : "plain";
 }
 
-/** The ID in a `/media/source/{id}` locator, which may be absolute. */
+/** Extracts the source file ID from a relative or absolute `/media/source/{id}` path. */
 const sourceFileId = (path: string | null | undefined) => path?.split("/").at(-1) ?? null;
 
-/** A record's rows in the tables of {@link LIBRARY_SQL_OWNED}; `texts` are those of a track. */
+/** Projects an entity into its owned SQL table rows ({@link LIBRARY_SQL_OWNED}); `texts` supplies track-only text metadata. */
 export function librarySqlRows(
   entity: PublicLibraryEntity,
   texts: TrackTexts = NO_TEXTS,
@@ -251,7 +251,7 @@ export function librarySqlRows(
   }
 }
 
-/** A short fingerprint of a record's rows: a record whose rows are unchanged is not rewritten. */
+/** Computes a content hash of an entity's SQL rows to skip rewriting unchanged records. */
 export function librarySqlFingerprint(rows: LibrarySqlRows): string {
   return fingerprint(JSON.stringify(rows));
 }

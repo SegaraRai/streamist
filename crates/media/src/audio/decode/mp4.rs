@@ -7,16 +7,16 @@ use std::{
     path::Path,
 };
 
-/// Which of a track's decoded samples are the recording.
+/// Range of decoded samples belonging to the actual recording (excluding encoder delay/padding).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Gapless {
-    /// Samples before it, which the encoder added.
+    /// Leading encoder delay samples to skip.
     pub delay: u64,
-    /// Its length in samples.
+    /// Recording length in samples.
     pub samples: u64,
 }
 
-/// More than the index of any real recording.
+/// Upper bound on `moov` box size to guard against malformed inputs.
 const MAX_MOOV_BYTES: u64 = 256 * 1024 * 1024;
 
 /// The boxes directly inside `data`, as (type, body).
@@ -147,8 +147,8 @@ fn parse_edit_list(
     let delay = rescale(start as u64, media_scale)?;
     let samples = rescale(duration, movie_scale)?;
     let rest = decoded.and_then(|decoded| decoded.checked_sub(delay));
-    // The edit counts in the movie's often coarse timescale. When it ends where the track does, the
-    // track knows the exact end.
+    // Edit durations use the movie's often coarse timescale. When the edit ends within one tick
+    // of the track's decoded end, prefer the exact decoded sample count.
     let tick = u64::from(sample_rate).div_ceil(movie_scale);
     match rest {
         Some(rest) if samples == 0 || rest.abs_diff(samples) <= tick => Some(Gapless {

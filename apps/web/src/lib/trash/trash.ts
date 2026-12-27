@@ -25,8 +25,8 @@ export async function getTrash(client: ClientContext): Promise<TrashEntry[]> {
 }
 
 /**
- * Restores a deletion. A deletion whose album or artist was deleted after it waits for those: the
- * answer names the deletions to restore first, none when they were purged.
+ * Restores a trash entry. If a dependent parent (album or artist) is also in the trash, returns
+ * `{ restored: false, requires }` listing the parent trash IDs to restore first (empty if purged).
  */
 export async function restoreTrash(
   client: ClientContext,
@@ -61,7 +61,7 @@ export async function restoreTrash(
   };
 }
 
-/** Purges one deletion, or the whole trash with no id. Nothing brings it back. */
+/** Permanently purges a single trash entry, or empties the entire trash when `trashId` is omitted. */
 export async function purgeTrash(client: ClientContext, trashId?: string): Promise<number> {
   const path =
     trashId === undefined
@@ -75,8 +75,8 @@ export async function purgeTrash(client: ClientContext, trashId?: string): Promi
 }
 
 /**
- * Downloads a ZIP of the originals a deletion still holds, streamed by the server straight to the
- * browser's download manager. Returns how many files it holds.
+ * Triggers a server-streamed ZIP download of original files still held by a trash entry, returning
+ * the number of files in the archive.
  */
 export async function downloadTrashOriginals(
   client: ClientContext,

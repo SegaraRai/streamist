@@ -5,8 +5,8 @@ import type { AgentConfirmations } from "./agent-confirmations.svelte.ts";
 import { pageModelContext, registerWebMcpTools } from "./webmcp.ts";
 
 /**
- * Offers the agent tools through WebMCP while someone is signed in, for the account and profile
- * the page shows. Call it while a component initialises.
+ * Registers WebMCP agent tools for the signed-in account and active profile while mounted.
+ * Must be called during component initialization.
  */
 export function offerAgentTools(app: AppState, confirmations: AgentConfirmations): void {
   $effect(() => {
@@ -19,7 +19,7 @@ export function offerAgentTools(app: AppState, confirmations: AgentConfirmations
       registerWebMcpTools(
         context,
         {
-          // Each request names the profile selected when it is made.
+          // Each request uses the profile currently selected in the client context.
           fetch: (path, init) => app.client.api.request(path, init),
           userId: user.id,
           newId: uuidV7,

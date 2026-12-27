@@ -42,7 +42,7 @@ const library20 = library(20);
 const resolve = resolverFor(library20);
 const fixed = () => 0.42;
 
-/** What another device builds from the same wire. */
+/** Reconstructs a `SharedQueue` from a JSON round-tripped wire payload as another device would. */
 const elsewhere = (shared: SharedQueue, by: ContextResolver = resolve) =>
   sharedQueueFromWire(JSON.parse(JSON.stringify(shared.wire)) as SharedQueue["wire"], by);
 
@@ -247,8 +247,8 @@ describe("replaying edits", () => {
   });
 });
 
-describe("what comes next", () => {
-  it("finds the first few as it lists them all", () => {
+describe("upcomingEntries", () => {
+  it("returns the same prefix with limit as slicing the full upcoming list", () => {
     const missing = new Set(["t00004", "t00005", "t00019"]);
     const has = (trackId: string) => !missing.has(trackId);
     for (const shuffle of [false, true]) {
@@ -297,7 +297,7 @@ describe("what comes next", () => {
     }
   });
 
-  it("does not go through a long queue for a few", () => {
+  it("stops scanning early when limit is satisfied in a large queue", () => {
     const items = library(20_000);
     const by = resolverFor(items);
     const shared = startSharedQueue(

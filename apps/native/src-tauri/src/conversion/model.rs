@@ -8,19 +8,19 @@ use serde_json::Value;
 
 use super::Problem;
 
-/// A claim that ends sooner is not worth starting on.
+/// Minimum remaining lease duration required to start or resume a claimed item.
 const LEAST_LEASE: Duration = Duration::from_secs(5 * 60);
 
-/// An import of `account` to convert here.
+/// Local conversion job for an account's import.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct Job {
     pub(super) account: String,
     pub(super) id: String,
-    /// The items begun here. The server gives an item to nobody else for hours, so a restarted
-    /// app must go on with the claim it had.
+    /// Active item claims held by this device. Because server leases last for hours, a restarted
+    /// app must resume its existing claims.
     #[serde(default)]
     pub(super) claims: BTreeMap<String, Claim>,
-    /// The source files whose originals are kept for it.
+    /// Source file IDs whose original files are staged locally for this job.
     #[serde(default)]
     pub(super) files: BTreeSet<String>,
 }
@@ -30,9 +30,9 @@ pub(super) struct Job {
 pub(super) struct Claim {
     pub(super) owner: String,
     pub(super) fence: i64,
-    /// In milliseconds since 1970.
+    /// Lease expiration timestamp in milliseconds since Unix epoch.
     pub(super) lease_expires_at: u64,
-    /// What the transcoder is to do, with signed URLs that last as long as the claim.
+    /// Transcoder request payload, containing signed URLs valid for the duration of the lease.
     pub(super) request: Value,
 }
 
@@ -53,7 +53,7 @@ pub(super) struct Item {
     pub(super) status: String,
 }
 
-/// Where a piece of an original belongs.
+/// Metadata locating a chunk of a staged original upload file.
 pub(super) struct Piece {
     pub(super) account: String,
     pub(super) file: String,

@@ -37,10 +37,10 @@ import {
   type SnapshotParts,
 } from "./types.ts";
 
-/** A part is sent, and rewritten for a native app, on its own, so it stays small. */
+/** Target chunk size (characters) for streaming and native-URL rewriting of library snapshots. */
 const PART_CHARACTERS = 512 * 1024;
 
-/** A library of fewer entities is always sent whole: little more than one page of a larger one. */
+/** Entity count threshold below which the full library is returned even when `view` is specified. */
 const WHOLE_LIBRARY_ENTITIES = 300;
 
 const NEWLINE = "\n".charCodeAt(0);
@@ -59,8 +59,8 @@ export function currentSnapshotState(lib: LibraryDurableObject): {
 }
 
 /**
- * The library as JSON. For a page that renders on the server, `view` names what it shows, and a
- * large library is then answered with that part alone.
+ * Streams the library snapshot as JSON. When `view` is provided for SSR and the library exceeds
+ * `WHOLE_LIBRARY_ENTITIES`, returns only the partial slice needed for that view.
  */
 export async function serveSnapshot(
   lib: LibraryDurableObject,
@@ -90,7 +90,7 @@ export async function serveSnapshot(
         player: undefined as PlayerView | null | undefined,
       }
     : null;
-  /** Adds what the player shows, as far as this library has it; without a hub, it is not known. */
+  /** Populates `metadata.player` from playback hub state when available. */
   const addPlayer = (
     index: LibraryIndex,
     entitiesOf: ((ids: ReadonlySet<string>) => PublicLibraryEntity[]) | null,
@@ -104,7 +104,7 @@ export async function serveSnapshot(
     if (!player) {
       return;
     }
-    // Beside the whole library the tracks need not be sent twice.
+    // Omit redundant player entities when returning the full library snapshot.
     if (entitiesOf) {
       player.entities = entitiesOf(selectTracks(index, playerViewTrackIds(player)));
     }
@@ -164,7 +164,7 @@ export async function serveSnapshot(
   } else if (metadata && bootstrap?.overview) {
     metadata.player = null;
   }
-  // The stored JSON is sent unparsed, so only the release that wrote it may read it back.
+  // Cached JSON is streamed unparsed, so scope the KV key to `RELEASE_ID`.
   const release = lib.env.RELEASE_ID?.trim() || "local";
   const key = `user:${userId}:library-snapshot:${release}:${revision}-${state.updatedAt}`;
   if (lib.deliveredSnapshotCache?.key === key) {
@@ -190,7 +190,7 @@ async function loadDeliveredSnapshot(
   key: string,
   revision: number,
 ): Promise<SnapshotLoadResult> {
-  // The old revision's is of no use any more, and two would not fit beside each other.
+  // Release the previous cached snapshot before loading the new one to stay within DO memory limits.
   lib.deliveredSnapshotCache = null;
   const delivered = await lib.env.LIBRARY_CACHE.get(key, {
     type: "arrayBuffer",
@@ -221,7 +221,7 @@ function isLarge(lib: LibraryDurableObject): boolean {
   return count > WHOLE_LIBRARY_ENTITIES;
 }
 
-/** The library as JSON, one entity a line, without ever holding all of it as one string. */
+/** Serializes the library as newline-delimited JSON chunks without allocating one full string. */
 function snapshotParts(
   revision: number,
   entities: readonly PublicLibraryEntity[],
@@ -241,7 +241,7 @@ function snapshotParts(
   return parts;
 }
 
-/** Parts of a stored library, split at line ends as `snapshotParts` makes them. */
+/** Splits a cached snapshot buffer at newline boundaries matching `snapshotParts` chunking. */
 function splitParts(bytes: Uint8Array): SnapshotParts {
   const parts: Uint8Array[] = [];
   for (let start = 0; start < bytes.length;) {
@@ -263,7 +263,7 @@ function joinParts(parts: SnapshotParts, byteLength: number): ArrayBuffer {
   return joined.buffer;
 }
 
-/** Sends the parts one by one, with media paths made absolute for a native app. */
+/** Streams snapshot chunks, rewriting relative `/media/` paths to absolute URLs when `origin` is set. */
 function partsBody(
   parts: SnapshotParts,
   origin: string | null,
@@ -295,7 +295,7 @@ function partsBody(
       if (metadata && next === 1) {
         part = part.subarray(SNAPSHOT_PREFIX.length);
       }
-      // The cache keeps the part, so what is sent is a copy.
+      // Copy the chunk before enqueueing so the cached buffer is not detached or mutated.
       controller.enqueue(
         origin ? encoder.encode(nativeMediaJson(decoder.decode(part), origin)) : part.slice(),
       );

@@ -1,4 +1,4 @@
-/** Hands a URL that downloads as an attachment to the browser's download manager. */
+/** Triggers a browser file download for an attachment URL with the given filename. */
 export function startDownload(url: string, filename: string) {
   const anchor = document.createElement("a");
   anchor.href = url;

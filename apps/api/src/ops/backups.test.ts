@@ -6,7 +6,7 @@ import { expect, it } from "vite-plus/test";
 import type { Env } from "../env.ts";
 import { backupStatus, exportD1Backup, nextBackupAt, runScheduledBackups } from "./backups.ts";
 
-/** D1 over in-memory SQLite, refusing to read its own tables as D1 does. */
+/** In-memory SQLite mock of D1 that blocks reads from internal `_cf_` tables like production D1. */
 function fakeD1(db: DatabaseSync, refuse = /FROM\s+"_cf_/iu): D1Database {
   type Statement = {
     run(): Promise<unknown>;
@@ -50,7 +50,7 @@ function fakeD1(db: DatabaseSync, refuse = /FROM\s+"_cf_/iu): D1Database {
   } as unknown as D1Database;
 }
 
-/** The accounts database as the migrations leave it. */
+/** Creates an in-memory accounts database with all migrations applied. */
 function accounts() {
   const folder = new URL("../../migrations/", import.meta.url);
   const db = new DatabaseSync(":memory:");
@@ -62,7 +62,7 @@ function accounts() {
   return db;
 }
 
-/** An instance with two members; the library of `broken` cannot be read. */
+/** Seeds an instance with two members where the library of `broken` throws on backup. */
 function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
   db.exec(`INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
     VALUES ('a','a','A','lib-a',1,1,1), ('b','b','B','lib-b',1,1,0)`);
@@ -118,7 +118,7 @@ it("backs up the accounts database without D1's own tables, so that it restores"
   ]);
 });
 
-it("records a backup that missed a library, and tells the owner", async () => {
+it("records a partial backup when one library fails and reports the failure to the owner", async () => {
   const db = accounts();
   const { env, written } = instance(db);
   await expect(runScheduledBackups(env, Date.parse("2026-12-18T03:15:00Z"))).rejects.toThrow(
@@ -138,7 +138,7 @@ it("records a backup that missed a library, and tells the owner", async () => {
   expect(status.latest?.finishedAt).not.toBeNull();
 });
 
-it("records a backup that stopped, and keeps when the last one succeeded", async () => {
+it("records a failed backup while preserving the previous lastSucceededAt timestamp", async () => {
   const db = accounts();
   const { env } = instance(db, /FROM\s+"_cf_|FROM\s+"users"/iu, "none");
   const yesterday = Date.now() - 24 * 60 * 60 * 1000;
@@ -152,7 +152,7 @@ it("records a backup that stopped, and keeps when the last one succeeded", async
   });
 });
 
-it("tells a backup that is running from one that was stopped without a word", async () => {
+it("distinguishes an in-progress backup from one interrupted without updating status", async () => {
   const db = accounts();
   const env = { ACCOUNTS: fakeD1(db) } as unknown as Env;
   const now = Date.now();
@@ -163,7 +163,7 @@ it("tells a backup that is running from one that was stopped without a word", as
   );
 });
 
-it("backs up every library and forgets runs older than the backups", async () => {
+it("backs up all libraries and prunes run records older than the backup retention window", async () => {
   const db = accounts();
   const { env, written } = instance(db, undefined, "none");
   db.exec(`INSERT INTO backup_runs(generation, started_at, finished_at) VALUES ('ancient', 1, 2)`);
@@ -177,7 +177,7 @@ it("backs up every library and forgets runs older than the backups", async () =>
   });
 });
 
-it("tells when the next daily backup is due, in UTC", () => {
+it("computes the next scheduled daily backup time in UTC", () => {
   expect(new Date(nextBackupAt(Date.parse("2026-12-18T01:00:00Z"))).toISOString()).toBe(
     "2026-12-18T03:15:00.000Z",
   );

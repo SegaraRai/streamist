@@ -165,7 +165,7 @@ it.each<[items: string[], job: JobStatus, finished: boolean]>([
   }
 });
 
-it("finishes an import in part when a file fails, and whole once its retry succeeds", async () => {
+it("marks a job partially_succeeded when one file fails, then succeeded after retry", async () => {
   const { db, library, jobId, job, complete, fail } = await importJob(2);
   try {
     expect(job()).toMatchObject({
@@ -183,7 +183,7 @@ it("finishes an import in part when a file fails, and whole once its retry succe
     const { startedAt } = job();
     expect(startedAt).not.toBeNull();
 
-    // A failure worth another attempt leaves the file waiting, and the job unfinished.
+    // A retryable failure returns the item to pending and keeps the job running.
     fail(1, true);
     expect(job()).toMatchObject({
       status: "running",

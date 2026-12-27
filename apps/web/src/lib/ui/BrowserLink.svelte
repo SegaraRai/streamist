@@ -8,7 +8,7 @@
     path,
     children,
   }: {
-    /** The page of the website, without the account and profile that an app's own paths name. */
+    /** Web route path relative to the instance origin (without native account/profile prefixes). */
     path: string;
     children: Snippet;
   } = $props();
@@ -19,8 +19,8 @@
 </script>
 
 <!--
-  Opens a page of the server's website in the system browser, from an app that signs in with a token
-  and so cannot do everything itself. The native host sends every web link there.
+  Opens a page on the instance's web UI in the system browser for actions not permitted with a
+  native app OAuth token. The native host intercepts `_blank` web links and opens them externally.
 -->
 {#if origin}
   <a

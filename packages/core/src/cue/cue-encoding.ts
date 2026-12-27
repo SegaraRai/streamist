@@ -8,14 +8,14 @@ import {
 } from "../text/text-encoding.ts";
 import { parseCueSheet } from "./cue.ts";
 
-/** Text encodings a CUE sheet may be written in, in the order a tie is settled. */
+/** Supported CUE sheet text encodings, ordered by tie-breaking priority. */
 export const CUE_TEXT_ENCODINGS = TEXT_ENCODINGS;
 
 export const CueTextEncodingSchema = z.enum(CUE_TEXT_ENCODINGS);
 
 export type CueTextEncoding = z.infer<typeof CueTextEncodingSchema>;
 
-/** How a CUE sheet reads. Ask before trusting one that is not confident. */
+/** CUE sheet decoding result; callers should confirm with the user when `confident` is false. */
 export type CueSheetDecoding = TextDecoding;
 
 function parses(text: string): boolean {
@@ -27,14 +27,14 @@ function parses(text: string): boolean {
   }
 }
 
-/** Reads a CUE sheet whose encoding is not known. */
+/** Detects the encoding of a CUE sheet from raw bytes and returns candidate decodings. */
 export function detectCueSheetEncoding(bytes: ArrayBuffer | ArrayBufferView): CueSheetDecoding {
   return detectTextEncoding(bytes, parses);
 }
 
 /**
- * The text of a CUE sheet: in the given encoding, or in the one detection picks. A given encoding
- * that cannot read the bytes throws.
+ * Decodes a CUE sheet using the specified encoding, or the detected encoding if omitted.
+ * Throws if an explicit encoding cannot decode the bytes.
  */
 export function decodeCueSheet(
   bytes: ArrayBuffer | ArrayBufferView,

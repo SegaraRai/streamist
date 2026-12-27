@@ -1,4 +1,5 @@
-//! What the system's own controls do: the media controls, the media keys and the taskbar.
+//! Coordinates Windows system playback controls: SMTC, media keys, taskbar buttons, tray menu,
+//! and window title.
 
 use std::sync::Mutex;
 
@@ -21,9 +22,9 @@ pub(super) enum SystemControl {
     Seek(f64),
 }
 
-/// Does what the system's controls ask for: at once with this device's player, or by asking the
-/// page while another device plays. It leaves the calling thread first, as the events of the
-/// player may come while it is locked.
+/// Dispatches a system media control action either locally to the native player or forwarded to
+/// the playback session when another device is active. Spawns on the async runtime to avoid
+/// re-entrancy deadlocks while the player mutex may be held.
 pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -39,7 +40,7 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
                 SystemControl::Seek(seconds) if manager.shows_remote() => {
                     session::tell("playback://seek", seconds);
                 }
-                // It is a position in the track that the system shows, not in the one that plays.
+                // Ignore seeks when forwarding controls without remote timeline metadata displayed.
                 SystemControl::Seek(_) => {}
             }
             return;
@@ -70,14 +71,14 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     });
 }
 
-/// What plays, here and on the device that the controls show in place of this one. Both are told
-/// of from several threads, so neither may stand for the other.
+/// Tracks currently displayed local and remote playback state across threads so neither overwrites
+/// the other.
 struct Shown {
-    /// The name of the track that plays here, if one does.
+    /// Display name of the locally playing track, if playing.
     here: Option<String>,
-    /// The same of the other device, if the controls show it.
+    /// Display name of the remote track when SMTC is showing remote playback.
     elsewhere: Option<Option<String>>,
-    /// The track that the title of the window has.
+    /// Track display name currently shown in the window title.
     titled: Option<String>,
 }
 
@@ -87,21 +88,19 @@ static SHOWN: Mutex<Shown> = Mutex::new(Shown {
     titled: None,
 });
 
-/// Takes whether this device's player plays, and what it has loaded. To be called while the player
-/// is locked, so that the last to tell is right.
+/// Updates local playback display state; call while holding the player lock to preserve ordering.
 pub(super) fn show_playing(app: &AppHandle, playing: bool, media: Option<&PlaybackMedia>) {
     let track = playing.then(|| media.map(track_name).unwrap_or_default());
     show(app, |shown| shown.here = track);
 }
 
-/// Takes what another device plays or stands at, or that the controls show this one.
+/// Updates remote playback display state, or clears it (`None`) when controls return to this device.
 pub(super) fn show_playing_elsewhere(app: &AppHandle, remote: Option<&Remote>) {
     let track = remote.map(|remote| remote.playing.then(|| track_name(&remote.media)));
     show(app, |shown| shown.elsewhere = track);
 }
 
-/// Has the taskbar and the notification area offer to pause while music plays, and otherwise to
-/// play, and the title of the window say what plays.
+/// Synchronizes taskbar buttons, tray play/pause item, and window title with the active track.
 fn show(app: &AppHandle, change: impl FnOnce(&mut Shown)) {
     let mut shown = SHOWN.lock().expect("no holder panics");
     change(&mut shown);
@@ -140,8 +139,7 @@ fn track_name(media: &PlaybackMedia) -> String {
         .join(" · ")
 }
 
-/// The title of the window, which Windows shows in the taskbar and between the open windows. The
-/// track is in front, as there is room for the beginning only.
+/// Formats the window title with the track first so it remains visible in truncated taskbar labels.
 fn window_title(track: Option<&str>, app: &str) -> String {
     match track {
         Some(track) if !track.is_empty() => format!("{track} · {app}"),
@@ -149,7 +147,7 @@ fn window_title(track: Option<&str>, app: &str) -> String {
     }
 }
 
-/// Has them speak an account's language.
+/// Updates native UI controls (tray menu and taskbar tooltips) to match `language`.
 pub(super) fn speak(app: &AppHandle, language: &str) {
     if locale::set(language) {
         let translated = app.clone();
@@ -160,13 +158,13 @@ pub(super) fn speak(app: &AppHandle, language: &str) {
     }
 }
 
-/// The controls of the notification area.
+/// Playback control helpers used by the system tray menu.
 pub mod controls {
     use std::sync::atomic::Ordering;
 
     use super::{AppHandle, SystemControl, TASKBAR_PLAYING, obey, session};
 
-    /// Whether what the controls show plays, here or on another device.
+    /// Returns whether the currently displayed playback target (local or remote) is playing.
     pub fn playing() -> bool {
         TASKBAR_PLAYING.load(Ordering::Acquire)
     }
@@ -188,7 +186,7 @@ pub mod controls {
     }
 }
 
-/// Tells the page, and the taskbar, how the player stands now.
+/// Publishes the current player snapshot to the playback session and updates taskbar/tray state.
 pub(super) fn publish_state(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -204,12 +202,12 @@ pub(super) fn publish_state(app: &AppHandle) {
     });
 }
 
-/// Whether the player plays, as it was last told to. Windows gets there in steps: right after
-/// `Pause` it still says that it plays, and after `Play` it first opens the source and pauses.
+/// Tracks intended play/pause state across Windows `MediaPlayer`'s asynchronous state transitions
+/// (e.g., `Pause` briefly reports `Playing`, and `Play` transitions through `Opening`/`Paused`).
 #[derive(Default)]
 pub(super) struct Transport {
     playing: bool,
-    /// Whether Windows has yet to get there.
+    /// `true` while waiting for `MediaPlayer` to reach the requested `playing` state.
     pending: bool,
 }
 
@@ -219,7 +217,7 @@ impl Transport {
         self.pending = true;
     }
 
-    /// The source cannot be played, which Windows may go on opening forever.
+    /// Clears pending play state after a media failure so `Opening` does not stay stuck as playing.
     pub(super) fn give_up(&mut self) {
         self.playing = false;
         self.pending = false;
@@ -257,7 +255,7 @@ mod tests {
         for state in [State::None, State::Opening, State::Paused, State::Playing] {
             assert!(transport.playing(state), "{state:?}");
         }
-        // It stalls, then ends.
+        // Buffering keeps `playing == true`, then pausing ends it.
         assert!(transport.playing(State::Buffering));
         assert!(!transport.playing(State::Paused));
     }

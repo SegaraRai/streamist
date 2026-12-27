@@ -133,14 +133,14 @@ pub struct OutputObject {
 pub struct JobResult {
     pub job_id: String,
     pub status: JobStatus,
-    /// The source as it was read, which the service keeps with it.
+    /// Input file metadata recorded during processing and stored by the service.
     pub input: InputResult,
     pub outputs: Vec<OutputResult>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub discarded_outputs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_metadata: Option<SourceMetadata>,
-    /// The embedded pictures that outputs were made from.
+    /// Embedded pictures extracted from the source and used to generate image outputs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub embedded_pictures: Vec<EmbeddedPicture>,
     /// Pictures the file embeds beyond the last one the request asked for.

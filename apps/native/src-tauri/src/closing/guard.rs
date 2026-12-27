@@ -1,6 +1,6 @@
-//! Asks before the window closes, or the app for an update, while a page is uploading, which
-//! closing would break off. A browser asks by itself when a page wants it to; a window has to do
-//! it here.
+//! Prompts for confirmation before closing the window (or quitting for an update) while a page has
+//! an active upload. Browsers handle `beforeunload` prompts natively; the desktop host implements
+//! them here.
 
 use std::sync::{
     Mutex,
@@ -11,7 +11,7 @@ use serde::Deserialize;
 use tauri::{Manager, State, WebviewWindow, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-/// The question in the page's language.
+/// Localized confirmation prompt text provided by the page.
 #[derive(Clone, Deserialize)]
 pub struct Question {
     title: String,
@@ -32,20 +32,20 @@ impl CloseGuard {
     }
 }
 
-/// Makes the window ask `question` before it closes, or nothing again.
+/// Registers or clears the close-confirmation prompt for the window.
 #[tauri::command]
 pub fn close_guard(guard: State<'_, CloseGuard>, question: Option<Question>) {
     guard.set(question);
 }
 
-/// Android has no window to close; the app closes there only for an update.
+/// Handles window close requests on Windows (Android has no closeable window; it only exits for updates).
 #[cfg(target_os = "windows")]
 pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     let tauri::WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
     if super::tray::take(window) {
-        // Nothing is broken off.
+        // Hiding to the tray does not interrupt ongoing page work.
         api.prevent_close();
         return;
     }
@@ -63,14 +63,14 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     });
 }
 
-/// Ends the app from the notification area, after asking where a page wants it to.
+/// Quits the app from the system tray, showing the confirmation dialog first if registered.
 #[cfg(target_os = "windows")]
 pub fn quit(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
     if question(&window.as_ref().window()).is_some() {
-        // The question belongs to what the window shows.
+        // Show the window so the confirmation dialog has its parent context visible.
         super::tray::open(app);
     }
     tauri::async_runtime::spawn(async move {
@@ -82,7 +82,7 @@ pub fn quit(app: &tauri::AppHandle) {
     });
 }
 
-/// Whether the app may close now, after asking where a page wants it to.
+/// Returns whether the app may close now, showing the confirmation dialog if one is registered.
 pub async fn may_close(window: &Window) -> bool {
     let Some(question) = question(window) else {
         return true;
@@ -91,7 +91,7 @@ pub async fn may_close(window: &Window) -> bool {
     ask(window, question, move |close| {
         let _ = answer.send(close);
     });
-    // Another question that is still open drops this one unanswered.
+    // If a confirmation dialog is already open, this request is dropped unanswered.
     answered.await.unwrap_or(false)
 }
 
@@ -104,7 +104,7 @@ fn question(window: &Window) -> Option<Question> {
         .clone()
 }
 
-/// Asks `question` unless one is open already.
+/// Displays the confirmation dialog if one is not already open.
 fn ask(window: &Window, question: Question, answer: impl FnOnce(bool) + Send + 'static) {
     if window
         .state::<CloseGuard>()
@@ -134,7 +134,7 @@ fn ask(window: &Window, question: Question, answer: impl FnOnce(bool) + Send + '
     });
 }
 
-/// Another document has nothing of what the one before it was doing.
+/// Clears any registered close guard when navigating to a new document.
 pub fn on_page_load(window: &WebviewWindow) {
     window.state::<CloseGuard>().set(None);
 }

@@ -11,7 +11,7 @@
   }: {
     id: string;
     scopes: readonly string[];
-    /** Opens the choice of permissions; absent where they cannot be changed. */
+    /** Callback to open the permission editor dialog; omitted when scopes are read-only. */
     onedit?: (() => void) | undefined;
   } = $props();
 
@@ -23,8 +23,8 @@
 </script>
 
 <!--
-  How far an app reaches, in a word and a color: the warning color for every permission, the info color for some,
-  gray for reading only. The areas it reaches open over the page, so that rows keep their height.
+  Displays a grant's permission breadth as a color-coded chip (warning for full access, info for
+  partial, neutral for read-only) that opens a popover listing granted areas without changing row height.
 -->
 <div {...style(grant, style.anchorScope([chip]), "relative w-fit")}>
   <button
@@ -37,7 +37,7 @@
         partial: "chip-info",
         read: "hover:text-ink",
       }[level],
-      // The open list keeps the chip it belongs to marked.
+      // Keep the trigger chip highlighted while its permissions popover is open.
       {
         [grant("has-[>[popover]:popover-open]")]:
           level === "read" ? "text-ink brightness-125" : "brightness-125",

@@ -5,10 +5,10 @@ import { timeLines } from "./lyrics-timing.ts";
 import type { PlaybackPresentationModel } from "./player/playback-presentation.ts";
 
 /**
- * Follows the line of the current lyrics that is sung. Call it while a component is set up.
+ * Tracks the active timed lyric line for the current track. Must be called during component initialization.
  */
 export function currentLyricsLine<TTrack>(playback: PlaybackPresentationModel<TTrack>): {
-  /** The index among the lines, or -1 before the first and for lyrics that are not timed. */
+  /** Zero-based index of the active lyric line, or -1 before the first line or for untimed lyrics. */
   readonly index: number;
 } {
   let aheadMs = $state(0);
@@ -25,7 +25,7 @@ export function currentLyricsLine<TTrack>(playback: PlaybackPresentationModel<TT
       reportedMs = positionMs;
       aheadMs = 0;
     }
-    // Pausing keeps the line that was reached, as it may report no new position.
+    // Preserve the current line while paused since no new position updates arrive.
     if (!playing || !lines) {
       return undefined;
     }

@@ -4,8 +4,8 @@
   import { style } from "stillwind/svelte";
 
   /**
-   * A release date typed as precisely as it is known: `2001`, `2001-02` or `2001-02-03`. The form
-   * cannot be sent while the text is not a date.
+   * Release date input supporting year (`2001`), year-month (`2001-02`), or full date
+   * (`2001-02-03`). Sets custom validity to prevent form submission on invalid dates.
    */
   let {
     value = $bindable(""),

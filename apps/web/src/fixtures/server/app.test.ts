@@ -44,7 +44,7 @@ describe("fixture Hono server", () => {
     }
   });
 
-  it("comes with only what the page shows of a large library", async () => {
+  it("returns only the subset of a large library required by the current page", async () => {
     const response = await fixtureApp.request("/api/bootstrap?view=search&q=zzz", {
       headers: cookie("alone", "large"),
     });
@@ -136,13 +136,13 @@ describe("fixture Hono server", () => {
       error: { code: string; requires: string[] };
     };
     expect(blockedBody.error.code).toBe(TRASH_RESTORE_REQUIRES);
-    // By ID, so that the page can name what to restore first.
+    // Returned as IDs so the UI can identify which parent item must be restored first.
     const ids = busyTrash.entries.map(({ id }) => id);
     expect(ids).toEqual(expect.arrayContaining(blockedBody.error.requires));
     expect(blockedBody.error.requires).toHaveLength(1);
   });
 
-  it("restores a deletion as the API answers it, once", async () => {
+  it("restores a deleted item once and returns 404 on repeat", async () => {
     const restore = () =>
       fixtureApp.request("/api/manage/library/trash/trash-track/restore", {
         method: "POST",

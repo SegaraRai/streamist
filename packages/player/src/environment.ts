@@ -15,24 +15,24 @@ import type { PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";
 import type { RepeatMode } from "./queue.ts";
 import type { PlayerSettings } from "./settings.ts";
 
-/** The tracks to play. Lists only need what orders them; `track` has all there is to one. */
+/** Read-only library view for playback. `tracks` provides sort metadata; `track()` fetches full data. */
 export interface PlayerLibrary {
   readonly tracks: readonly ContextTrack[];
   track(id: string): Track | null;
-  /** Whether `track` has it, for looking through long queues. */
+  /** Fast existence check for filtering long queues without materializing full tracks. */
   has(id: string): boolean;
 }
 
-/** Why playback did not do what the user asked for. */
+/** Reason a user-initiated playback action failed. */
 export type PlaybackFailure =
   /** The track could not be played. */
   | "unplayable"
-  /** The device that plays could not be reached. */
+  /** The active remote device could not be reached. */
   | "unreachable"
-  /** No device plays that could have done it. */
+  /** No active device was available to handle the command. */
   | "inactive";
 
-/** What the player needs from the app it belongs to. */
+/** Application-level dependencies required by `PlayerCore`. */
 export interface PlayerCoreHost {
   readonly user: {
     readonly id: string;
@@ -40,13 +40,13 @@ export interface PlayerCoreHost {
   } | null;
   readonly library: PlayerLibrary;
   readonly device: PlayerSettings;
-  /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
+  /** Called when the library changes; see `PlaybackConnectHandlers.onLibrary`. */
   libraryChanged(revision: number | null): void;
-  /** The account's imports moved on; see `PlaybackConnectHandlers.onJobs`. */
+  /** Called when import jobs update; see `PlaybackConnectHandlers.onJobs`. */
   jobsChanged(): void;
 }
 
-/** What the system's controls may ask for while they show a track. */
+/** Action handlers exposed to system media controls while displaying a track. */
 export interface MediaSessionControls {
   readonly isPlaying: () => boolean;
   readonly toggle: () => void;
@@ -55,7 +55,7 @@ export interface MediaSessionControls {
   readonly seek: (seconds: number) => void;
 }
 
-/** What a device keeps of its player, for when the hub cannot be reached. */
+/** Serializable playback snapshot persisted locally for offline fallback. */
 export interface SavedPlayerSnapshot {
   readonly queue: PlaybackQueueWire;
   readonly repeat: RepeatMode;
@@ -64,7 +64,7 @@ export interface SavedPlayerSnapshot {
   readonly volume: number;
 }
 
-/** The same, read back. */
+/** Deserialized playback snapshot loaded from local persistence. */
 export interface RestoredPlayerState {
   readonly volume: number;
   readonly position: number;
@@ -74,49 +74,49 @@ export interface RestoredPlayerState {
 }
 
 /**
- * Where the player runs: what it cannot do by itself, and what differs from one place to another.
- * The player asks for nothing else, so that it does not depend on a page.
+ * Platform and runtime adapter for `PlayerCore`. Encapsulates I/O, storage, audio backend, and
+ * reactive state primitives so `PlayerCore` stays independent of any UI or host environment.
  */
 export interface PlayerEnvironment {
-  /** Makes what holds the player's state. */
+  /** Factory for reactive state cells. */
   readonly cell: NewCell;
-  /** Tells the user that playback failed. */
+  /** Surfaces a playback failure to the user. */
   failed(failure: PlaybackFailure): void;
 
-  /** The device as the account's other devices know it. */
+  /** Device metadata reported to the playback hub. */
   readonly deviceKind: PlaybackDeviceKind;
   deviceId(userId: string): DeviceId;
   isOnline(): boolean;
 
   openBackend(): Promise<PlaybackBackend>;
-  /** Whether tracks have no audio, so that one that cannot play waits instead of being skipped. */
+  /** When true, tracks have no audio and unplayable tracks stay paused instead of skipping. */
   readonly silent: boolean;
-  /** The address of media as the backend answers with it. */
+  /** Normalizes a media URL to the form returned by `PlaybackBackend.source`. */
   resolveSource(source: string): string;
-  /** The track's file on this device, if the backend is to play it from there. */
+  /** Returns the local offline file URL for `trackId`, if downloaded. */
   offlineUrl(trackId: string): string | undefined;
-  /** Artwork made ready for the system's controls, where they cannot show the library's. */
+  /** Returns pre-converted artwork URL for system media controls when needed. */
   readyArtwork(track: Track): string | undefined;
-  /** How many tracks to fetch ahead. */
+  /** Returns how many upcoming tracks to prefetch. */
   prefetchCount(): number;
   showInSystemControls(track: Track | null, controls: MediaSessionControls): void;
 
-  /** Opens a connection to the account's playback hub. */
+  /** Opens a link to the account's playback hub (or native host proxy). */
   openLink(
     userId: string,
     handlers: PlaybackConnectHandlers,
     resolve: ContextResolver,
   ): PlaybackLink | Promise<PlaybackLink>;
 
-  /** The queue this device had last, for when the hub cannot be reached. */
+  /** Loads the last persisted local queue for offline fallback. */
   loadPlayer(userId: string, resolve: ContextResolver): Promise<RestoredPlayerState | null>;
   savePlayer(userId: string, snapshot: SavedPlayerSnapshot): Promise<void>;
 
-  /** Keeps a play for this player until the returned function is called. */
+  /** Registers an active play ID to prevent premature finalization; returns a release callback. */
   holdPlay(id: string): () => void;
   savePlay(userId: string, play: Play, open: boolean): Promise<void>;
-  /** Sends the plays that ended; what cannot be sent now waits. */
+  /** Uploads completed play history records, leaving unsent records queued for retry. */
   sendPlays(userId: string): Promise<void>;
-  /** Ends the play under way of a player that runs elsewhere, so that `sendPlays` has it. */
+  /** Finalizes any in-progress play owned by a remote host player before calling `sendPlays`. */
   finishPlay?(): Promise<void>;
 }

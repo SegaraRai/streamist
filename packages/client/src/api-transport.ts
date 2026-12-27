@@ -1,20 +1,18 @@
 import { retryAfter, type RetryReason } from "@streamist/core/request-retry";
 
 /**
- * The account and profile a page belongs to. Every API request, storage key and native call is
- * made for a scope that the caller passes in; nothing here holds a current account or profile.
+ * Account and profile scope passed into API requests, storage keys, and native calls.
  *
- * A browser page belongs to the account of its origin's session: `account` is null, `prefix` is
- * empty, and the page chooses the profile itself (`profile` is undefined). A native page names
- * both in its path, `/a/{account}/p/{profile}`, and the Tauri host answers each request for the
- * account and profile its path names.
+ * In the browser, the origin session identifies the account (`account` is null, `prefix` is empty)
+ * and the page selects the profile (`profile` is undefined). In the native app, both are encoded
+ * in the path `/a/{account}/p/{profile}`, and the Tauri host handles requests for that scope.
  */
 export interface ClientScope {
-  /** The storage namespace of the account, or null where the origin already isolates it. */
+  /** Account storage namespace, or null when the browser origin already isolates it. */
   readonly account: string | null;
-  /** The profile the URL names (null for the owner), or undefined when the page chooses it. */
+  /** Profile encoded in the URL (null for owner), or undefined when chosen by the browser page. */
   readonly profile: string | null | undefined;
-  /** The path prefix of every page and API path in this scope. */
+  /** URL path prefix for all pages and API requests in this scope. */
   readonly prefix: string;
 }
 
@@ -23,10 +21,10 @@ export interface ApiTransport {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
-/** The native host sets it on the answers it gives because the server could not be reached. */
+/** Header set by the native host on synthetic responses when the server is unreachable. */
 const OFFLINE_HEADER = "x-streamist-offline";
 
-/** A request waiting to be sent again, and why. */
+/** Pending retry delay and reason for an API request. */
 export type RetryWait = {
   seconds: number;
   reason: RetryReason;
@@ -46,16 +44,15 @@ function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<
   });
 }
 
-/** The profile header of a browser page that views the library as its owner. */
+/** Profile header value used when a browser page views the library as the owner. */
 export const OWNER_PROFILE_HEADER = "owner";
 
 /**
- * Sends requests to the API of `scope`. Browsers authenticate with the session cookie and send the
- * selected profile as a header; in the native app the host behind the app's URI scheme attaches
- * the access token and the profile that the path names. A request the API refuses for now, rate
- * limited or while the server is updated, waits as `retryAfter` says, telling `onWaiting`, and is
- * sent again. Without a connection it throws a `TypeError`, as `fetch` does, also where the native
- * host is there to answer.
+ * Sends API requests for `scope`. Browsers authenticate via the session cookie and send the
+ * selected profile in `x-streamist-profile`; in the native app, the URI-scheme host attaches the
+ * access token and path-encoded profile. Retryable responses (rate limits or server updates)
+ * wait according to `retryAfter`, notify `onWaiting`, and retry. Offline responses throw
+ * `TypeError` to match `fetch`.
  */
 export function createApiTransport(
   scope: ClientScope,
@@ -66,8 +63,8 @@ export function createApiTransport(
     scope,
     async request(path, init = {}) {
       const headers = new Headers(init.headers);
-      // A browser page names its own profile, the owner's too: the profile cookie is shared by
-      // every tab, and a switch in one must not move another's requests, such as its uploads.
+      // Always send the profile header in the browser (including for owner) because the profile
+      // cookie is shared across tabs and switching profiles in one tab must not affect another's requests.
       if (scope.profile === undefined) {
         headers.set("x-streamist-profile", selectedProfile() ?? OWNER_PROFILE_HEADER);
       }
@@ -104,12 +101,12 @@ export function createApiTransport(
   };
 }
 
-/** A storage key of `scope`: unchanged in the browser, suffixed with the native account. */
+/** Returns a storage key scoped to `scope` (unchanged in the browser, suffixed with native account). */
 export function scopedStorageKey(scope: ClientScope, key: string): string {
   return scope.account ? `${key}:${scope.account}` : key;
 }
 
-/** An application path of `scope`. */
+/** Prefixes a relative application path with `scope.prefix`. */
 export function scopedHref(scope: ClientScope, path: string): string {
   if (!path.startsWith("/") || path.startsWith("//")) {
     return path;

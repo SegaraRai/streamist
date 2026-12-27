@@ -40,8 +40,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("kept metadata documents", () => {
-  it("serves a fresh document without fetching, and a stale one only while fetching fails", async () => {
+describe("cached metadata documents", () => {
+  it("serves a fresh cached document without fetching and falls back to stale cache only on transient failures", async () => {
     const { db, env } = accounts();
     try {
       vi.useFakeTimers({ now: 1_000_000 });
@@ -60,12 +60,12 @@ describe("kept metadata documents", () => {
         expires_at: 1_600_000,
       });
 
-      // Expired and unreachable: the kept document still serves.
+      // Expired and unreachable: serve the cached document as fallback.
       vi.setSystemTime(2_000_000);
       expect(await resolveClientMetadata(env, clientId, fetcher)).toMatchObject({ ok: true });
       expect(calls).toHaveLength(2);
 
-      // Expired and now invalid: it is dropped and the client refused.
+      // Expired and now invalid: evict cache and reject the client.
       const invalid = serve([
         () => Response.json({ ...document, client_id: "https://x.example/c" }),
       ]);
@@ -79,7 +79,7 @@ describe("kept metadata documents", () => {
     }
   });
 
-  it("keeps a document that a grant still names, for its name", async () => {
+  it("retains an expired metadata document while an active grant still references it", async () => {
     const { db, env } = accounts();
     try {
       db.exec(`
@@ -181,7 +181,7 @@ describe("authorizing metadata clients", () => {
     }
   });
 
-  it("sends the person on only to a redirect URI the document registers", async () => {
+  it("allows authorization only for redirect URIs registered in the metadata document", async () => {
     const { db, env } = accounts();
     try {
       const cookie = await signedInCookie(db);
@@ -197,7 +197,7 @@ describe("authorizing metadata clients", () => {
     }
   });
 
-  it("says why when the document cannot be used", async () => {
+  it("redirects to the error page with the specific problem when the metadata document is invalid", async () => {
     const { db, env } = accounts();
     try {
       const cookie = await signedInCookie(db);
@@ -211,7 +211,7 @@ describe("authorizing metadata clients", () => {
     }
   });
 
-  it("shows a grant of a metadata client by its claimed name and its host", () => {
+  it("displays a metadata client grant with its claimed name and verified host", () => {
     expect(grantClient(clientId, "Example Agent", origin)).toEqual({
       id: clientId,
       name: "Example Agent",

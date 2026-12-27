@@ -37,7 +37,7 @@
     }
     return [...grouped.entries()].toSorted(([left], [right]) => left - right);
   });
-  // How long the album plays, once all its tracks are here.
+  // Total album duration in minutes, computed once all tracks are loaded.
   const minutes = $derived(
     data.complete
       ? Math.max(1, Math.round(tracks.reduce((sum, { duration }) => sum + duration, 0) / 60))

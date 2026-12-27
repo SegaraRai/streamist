@@ -13,10 +13,10 @@ use super::{Backend, Conversions, Problem, leash::Leash};
 
 const BINARY: &str = "streamist-transcoder.exe";
 
-/// A connection that brings nothing for this long is taken for lost.
+/// Maximum idle duration before a download stream is treated as stalled.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The transcoder that ships with the app, and the accounts it works for.
+/// Local conversion backend backed by the bundled transcoder binary.
 pub struct Transcoder {
     accounts: Accounts,
     client: reqwest::Client,
@@ -24,7 +24,7 @@ pub struct Transcoder {
     leash: Leash,
 }
 
-/// The transcoder next to the app; a development build also finds one built with `--release`.
+/// Locates the transcoder binary alongside the app executable (or in `target/release` for debug builds).
 fn locate() -> Option<PathBuf> {
     let app = std::env::current_exe().ok()?;
     let beside = app.parent()?;
@@ -73,7 +73,7 @@ impl Backend for Transcoder {
 
     async fn download(&self, url: &str, file: &Path) -> Result<(), Problem> {
         let network = |error: reqwest::Error| {
-            // The URL in the message is signed.
+            // Strip the signed URL from the error message to avoid leaking credentials.
             Problem::Interrupted(error.without_url().to_string())
         };
         let stalled = |_| Problem::Interrupted("the download stalled".into());
@@ -128,7 +128,7 @@ impl Backend for Transcoder {
     }
 }
 
-/// Begins to convert what waits, where the transcoder is there to do it.
+/// Starts the background conversion worker if the transcoder binary is available.
 pub fn start(data: &Path, accounts: Accounts) -> std::io::Result<Option<Conversions>> {
     let Some(binary) = locate() else {
         return Ok(None);

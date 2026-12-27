@@ -18,7 +18,7 @@ function library() {
   return { db, lib };
 }
 
-it("creates a library once, at the first release and with every later migration", () => {
+it("initializes a library idempotently from base schema through all migrations", () => {
   const { db, lib } = library();
   try {
     migrate(lib);
@@ -45,7 +45,7 @@ it("creates a library once, at the first release and with every later migration"
   }
 });
 
-it("lets a library of the first release hide jobs from the import history", () => {
+it("migrates a base-schema library through all subsequent schema additions", () => {
   const { db, lib } = library();
   try {
     migrate(lib, 16);
@@ -81,7 +81,7 @@ it("lets a library of the first release hide jobs from the import history", () =
   }
 });
 
-it("leaves a library that ran every earlier migration as it is", () => {
+it("preserves a library that already ran all earlier migrations", () => {
   const { db, lib } = library();
   try {
     migrate(lib);
@@ -92,7 +92,7 @@ it("leaves a library that ran every earlier migration as it is", () => {
   }
 });
 
-it("refuses a library from before the first release instead of using it half-migrated", () => {
+it("rejects pre-release schema versions instead of partially migrating them", () => {
   const { db, lib } = library();
   try {
     db.exec(`

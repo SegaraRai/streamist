@@ -7,7 +7,7 @@ import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.
 
 import { deviceStub } from "./device-stub.ts";
 
-/** Audio that says what a browser's says: `play` and `pause` when they happen, on its own. */
+/** Mock browser audio backend that dispatches `play` and `pause` events when state changes. */
 class FakeAudio extends EventTarget {
   kind = "browser" as const;
   paused = true;
@@ -124,7 +124,7 @@ async function setup(ids: string[]) {
   return { player, tracks, listen, finish, history };
 }
 
-it("records why each track started and ended, and how long it sounded", async () => {
+it("records startReason, endReason, and listenedMs for each played track", async () => {
   const { player, tracks, listen, finish, history } = await setup(["a", "b", "c", "d"]);
   await player.play(tracks[0]!, tracks);
   await finish();
@@ -151,7 +151,7 @@ it("records why each track started and ended, and how long it sounded", async ()
   expect(new Set(saved.map(({ playId }) => playId)).size).toBe(5);
 });
 
-it("records every pass of repeat one, and a queue that starts over as a play of its own", async () => {
+it("records each repeat-one loop and a restarted queue as separate play events", async () => {
   const { player, tracks, finish, listen, history } = await setup(["a"]);
   await player.play(tracks[0]!, tracks);
   const cycleRepeat = async () => {
@@ -164,7 +164,7 @@ it("records every pass of repeat one, and a queue that starts over as a play of 
   await finish();
   await cycleRepeat();
   await finish();
-  // The queue ended and waits at its first track.
+  // Queue finished and reset to paused at the first track.
   expect(player.playing).toBe(false);
   await player.toggle();
   listen(5);
@@ -177,7 +177,7 @@ it("records every pass of repeat one, and a queue that starts over as a play of 
   expect(new Set(saved.map(({ playId }) => playId)).size).toBe(3);
 });
 
-it("leaves a track that cannot play out of the history", async () => {
+it("omits tracks that fail to load from play history", async () => {
   const { player, tracks, listen, history } = await setup(["a", "broken", "c"]);
   await player.play(tracks[0]!, tracks);
   listen(3);

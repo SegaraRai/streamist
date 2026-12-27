@@ -70,7 +70,7 @@ export function registerMaintenance(program: Command) {
           "No rows.",
         );
       });
-      // On standard error, so that a script reading --json is told too.
+      // Write to stderr so callers parsing --json on stdout still see the warning.
       if (answer.truncated) {
         ctx.out.warn(
           `Only the first ${String(answer.rows.length)} rows came back; narrow the query, or page with LIMIT and OFFSET.`,
@@ -82,7 +82,7 @@ export function registerMaintenance(program: Command) {
       .filter(([, value]) => typeof value === "number" && value > 0)
       .map(([key, value]) => `${key}: ${String(value)}`)
       .join(", ") || label;
-  // On standard error, so that a script reading --json is told too.
+  // Write to stderr so callers parsing --json on stdout still see the warning.
   const warnPartial = (ctx: ReturnType<typeof contextOf>, found: { jobScanTruncated: boolean }) => {
     if (found.jobScanTruncated) {
       ctx.out.warn(

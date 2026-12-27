@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { askForCode, browserIsElsewhere, offerLink } from "./browser.ts";
 
-/** An access token counts as expired this long before it does, so a request never races it. */
+/** Buffer subtracted from access token expiry so requests do not race token expiration. */
 const EXPIRY_MARGIN_MS = 30_000;
 
 const clientId = "streamist-cli";
@@ -28,10 +28,10 @@ export interface StoredAccess {
 }
 
 /**
- * Where a saved account keeps its tokens, shared by every streamist process that uses it.
+ * Token store for a saved account, shared across CLI processes.
  *
- * The server rotates refresh tokens and revokes the whole sign-in when one is used twice, so a
- * refresh token is read and replaced only inside `exclusive`, which other processes wait for.
+ * Because the server rotates refresh tokens and revokes the session if a refresh token is reused,
+ * refresh tokens must only be read and replaced inside `exclusive`.
  */
 export interface TokenStore {
   exclusive<T>(task: () => Promise<T>): Promise<T>;
@@ -52,7 +52,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     const response = await transport(new URL("/oauth/token", origin), {
       method: "POST",
       redirect: "error",
-      // Bounded well below the lock's stale age, so a refresh never outlives the lock it holds.
+      // Keep well below the lock's stale timeout so a refresh cannot outlive its lock.
       signal: AbortSignal.timeout(20_000),
       body: new URLSearchParams({
         client_id: clientId,
@@ -60,7 +60,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       }),
     });
     if (response.status >= 500) {
-      // The server failed, not the sign-in, which is kept.
+      // Transient server error; preserve the stored session.
       throw new Error(`The server could not answer: HTTP ${String(response.status)}. Try again.`);
     }
     if (!response.ok) {
@@ -87,7 +87,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       state,
       // The account holder picks on the consent page which of these to grant.
       scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
-      // What the consent page suggests to call this sign-in.
+      // Default device label shown on the OAuth consent page.
       device_name: hostname().replace(/\.local$/u, ""),
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
@@ -162,7 +162,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     return authorizationLink(redirect, state, verifier);
   }
 
-  /** The stored access token while it lasts, else one from the latest stored refresh token. */
+  /** Returns the cached access token if still valid, or refreshes using the latest stored refresh token. */
   function renew(saved: TokenStore) {
     return saved.exclusive(async (): Promise<StoredAccess> => {
       const cached = await saved.access();
@@ -188,7 +188,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
 
   let stored: StoredAccess | undefined;
   return {
-    /** Signs in with the tokens in the store, refreshing them only when no process has. */
+    /** Resumes a stored session, refreshing tokens only if no other process already did. */
     async resume() {
       if (!store) {
         throw new Error("Nothing to resume without a token store.");
@@ -210,7 +210,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       }
       return pair;
     },
-    /** Signs in with a code that the person copies from a page of the server. */
+    /** Signs in using an authorization code copied from the server's code page. */
     async authorizeWithCode(ask: (url: string) => Promise<string> = askForCode) {
       const redirect = new URL("/oauth/code", origin).href;
       const verifier = randomBytes(32).toString("base64url");
@@ -223,7 +223,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       });
       return pair;
     },
-    /** Signs in the way that reaches this computer; `code` asks for a code wherever it runs. */
+    /** Signs in via local browser callback or manual code entry; `code` forces code entry. */
     signIn({ code = browserIsElsewhere() }: { code?: boolean | undefined } = {}) {
       return code ? this.authorizeWithCode() : this.authorize();
     },

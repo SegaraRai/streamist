@@ -3,7 +3,7 @@ import type { Track } from "@streamist/client";
 import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
 import { ambientPaletteStyle, type VisualPaletteOptions } from "#lib/theme/visual-palette.ts";
 
-/** The glow of a track's artwork, on its way to another track's while a swipe is between them. */
+/** Computes ambient CSS custom properties for `track`, optionally interpolating toward `toward` during a swipe. */
 export function trackAmbienceStyle(
   track: Track,
   toward?: { track: Track; amount: number } | null,

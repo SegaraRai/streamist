@@ -1,9 +1,9 @@
 import type { Attachment } from "svelte/attachments";
 
-/** The items of a menu, without those of its submenus. */
+/** Returns direct interactive items of `menu`, excluding items inside nested submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>("button:enabled, a[href]")].filter(
-    // The way back out of a submenu is there for touch only.
+    // Exclude touch-only submenu back buttons (`popovertargetaction`).
     (item) => item.closest("[popover]") === menu && !item.hasAttribute("popovertargetaction"),
   );
 }
@@ -13,14 +13,13 @@ function focusFirstItem(menu: HTMLElement) {
 }
 
 /**
- * Makes a popover act as a menu: choosing something closes it, arrow keys walk its items, and
- * right and left go into a submenu and back. Opened from the keyboard, it takes the focus. While
- * it is open, the key an item names in `aria-keyshortcuts` chooses it, however the menu opened,
- * and a right click elsewhere closes it.
+ * Adds menu behavior to a popover: closes on item activation, supports arrow-key and submenu
+ * navigation, moves focus into the menu when opened via keyboard, dispatches `aria-keyshortcuts`
+ * mnemonics while open, and closes on outside right-click.
  */
 export const menuPopover: Attachment<HTMLElement> = (node) => {
-  // Closes before the item acts, which hands the focus back: a dialog that the item opens then
-  // returns it to where the menu was opened rather than to an item that is gone.
+  // Hide the popover in capture phase before the item's click handler runs so focus returns to the
+  // trigger first; any dialog opened by the item will then restore focus to the trigger.
   const closeOnAction = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) {
       return;
@@ -41,7 +40,7 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
       event.metaKey ||
       event.altKey ||
       (target instanceof HTMLElement && target.matches("input, select, textarea")) ||
-      // With a submenu open and focused, its keys are its own, not those of the menu behind it.
+      // Ignore mnemonics while focus is inside an open nested submenu popover.
       (target instanceof Element && node.contains(target) && target.closest("[popover]") !== node)
     ) {
       return;
@@ -55,7 +54,7 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
     );
     if (item) {
       event.preventDefault();
-      // A submenu's key opens it with the focus on its first item, as the right arrow does.
+      // For submenu triggers, open the submenu and focus its first item (matching ArrowRight).
       const submenu = document.getElementById(item.getAttribute("popovertarget") ?? "");
       if (submenu) {
         if (!submenu.matches(":popover-open")) {
@@ -70,10 +69,10 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
     }
   };
 
-  // A right click does not dismiss a popover by itself, so another menu would open over this one.
-  // It listens before the page, where the same click may open this menu anew.
+  // Dismiss the open popover on outside right-click in capture phase so the new context menu does
+  // not stack on top of this one.
   const makeWayForContextMenu = (event: MouseEvent) => {
-    // Touch sends it for the long press that has just opened the menu.
+    // Ignore touch contextmenu events fired by the long-press that just opened this menu.
     const touch = event instanceof PointerEvent && event.pointerType === "touch";
     if (touch || (event.target instanceof Node && node.contains(event.target))) {
       event.preventDefault();
@@ -86,7 +85,7 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
     if (event.target !== node) {
       return;
     }
-    // A submenu goes with the menu it belongs to.
+    // Only the outermost menu registers the global contextmenu dismissal listener.
     const outermost = !node.parentElement?.closest("[popover]");
     if (event.newState === "open") {
       document.addEventListener("keydown", chooseByKey);
@@ -105,7 +104,7 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
       event.target === node &&
       event.newState === "open" &&
       focused?.matches(":focus-visible") &&
-      // A submenu that opened under the mouse leaves the focus in the menu it belongs to.
+      // Do not steal focus when a submenu opens via mouse hover while the parent menu is focused.
       (focused.getAttribute("popovertarget") === node.id || !focused.closest("[popover]"))
     ) {
       focusFirstItem(node);
@@ -181,7 +180,7 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
   };
 };
 
-/** Closes the menu that is open, the submenu first. Answers whether there was one. */
+/** Closes the topmost open auto-popover menu (submenu first) and returns whether one was open. */
 export function closeOpenMenu(): boolean {
   const menu = [...document.querySelectorAll<HTMLElement>('[popover="auto"]:popover-open')].at(-1);
   menu?.hidePopover();

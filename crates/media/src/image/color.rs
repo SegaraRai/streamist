@@ -6,9 +6,9 @@
 
 use lcms2::{CIExyY, CIExyYTRIPLE, Profile, ToneCurve};
 
-/// What the decoder knows about the color of its pixels.
+/// Color space metadata reported by the decoder.
 pub(super) enum Color {
-    /// Nothing: the pixels are taken as sRGB.
+    /// No color metadata present; pixels are interpreted as sRGB.
     Unspecified,
     Icc(Vec<u8>),
     /// ITU-T H.273 colour primaries and transfer characteristics.
@@ -22,11 +22,11 @@ pub(super) const TRANSFER_LINEAR: u16 = 8;
 pub(super) const TRANSFER_PQ: u16 = 16;
 pub(super) const TRANSFER_HLG: u16 = 18;
 
-/// ITU-R BT.2408 reference white, which SDR white stands for.
+/// ITU-R BT.2408 reference white (target level for SDR white).
 const REFERENCE_WHITE_NITS: f32 = 203.0;
 /// BT.2100's nominal peak of an HLG display.
 const HLG_PEAK_NITS: f32 = 1_000.0;
-/// Linear SDR level above which highlights are compressed into what remains below white.
+/// Linear SDR threshold above which highlights are soft-clipped toward 1.0.
 const KNEE: f32 = 0.8;
 
 fn xy(x: f64, y: f64) -> CIExyY {
@@ -127,8 +127,7 @@ fn roll_off(level: f32) -> f32 {
 
 /// Tone maps HDR samples, normalized to 0–1 and interleaved with `channels` channels (alpha
 /// last when there are four), to linear SDR light in the same primaries: reference white
-/// becomes 1.0 and highlights roll off towards it. Each pixel is scaled as a whole, so hues
-/// stay as they were.
+/// becomes 1.0 and highlights roll off towards it. Each pixel is scaled uniformly to preserve hue.
 pub(super) fn tone_map(samples: &mut [f32], channels: usize, transfer: u16) {
     for pixel in samples.chunks_exact_mut(channels) {
         let rgb = &mut pixel[..3];
@@ -185,7 +184,7 @@ mod tests {
     fn tone_mapping_keeps_shadows_and_hue_and_bounds_highlights() {
         let mut pixels = [0.3, 0.3, 0.3, 1.0, 1.0, 0.0, 0.9, 0.5];
         tone_map(&mut pixels, 4, TRANSFER_PQ);
-        // 0.3 PQ is about 10 nits: left as it was.
+        // 0.3 PQ (~10 nits) is below the knee and remains unchanged.
         assert!((pixels[0] - pq_to_nits(0.3) / REFERENCE_WHITE_NITS).abs() < 1e-6);
         assert_eq!(pixels[3], 1.0);
         // The brightest highlight stays within SDR white, with its channels in proportion.

@@ -18,30 +18,30 @@ import {
 } from "./playback.ts";
 import type { PlayPurgeRange } from "./plays.ts";
 
-/** How long a playing device may reconnect before playback pauses. */
+/** Grace period in milliseconds for a disconnected active player to reconnect before pausing. */
 export const RECONNECT_GRACE_MILLIS = 15_000;
 
 /**
- * How long a paused player keeps playback: until then, other devices show it and starting playback
- * on one resumes it where it paused. Afterwards the session is `dormant`.
+ * Duration in milliseconds before a paused player becomes `dormant` and stops appearing as the
+ * active player on other devices.
  */
 export const PAUSED_PLAYER_MILLIS = 15 * 60_000;
 
-/** A client message as the hub reads it, with its defaults applied. */
+/** Validated client WebSocket message with schema defaults applied. */
 export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
 
-/** One client connection, as the hub sees it. */
+/** Abstract client connection interface managed by the hub host. */
 export interface HubConnection {
   readonly id: string;
-  /** Null until the connection says hello. */
+  /** Associated device ID, or null until the client sends `hello`. */
   readonly deviceId: DeviceId | null;
-  /** When the connection last came to the foreground. */
+  /** Timestamp when this connection last received focus. */
   readonly focusedAt: number;
   send(message: PlaybackServerMessage): void;
   remember(deviceId: DeviceId | null, focusedAt: number): void;
 }
 
-/** Where the hub keeps what must outlive its memory. */
+/** Persistence adapter for hub state that must survive hibernation or restarts. */
 export interface HubStore {
   session(): PlaybackSession;
   saveSession(session: PlaybackSession): void;
@@ -72,7 +72,7 @@ export const EMPTY_SESSION: PlaybackSession = {
   state: null,
 };
 
-/** The same state, told from where it stands now. */
+/** Returns `state` with `positionMs` projected to `now` and `anchorAt` updated to `now`. */
 function reanchored(state: AnchoredPlaybackState, now: number): AnchoredPlaybackState {
   return {
     ...state,
@@ -81,7 +81,7 @@ function reanchored(state: AnchoredPlaybackState, now: number): AnchoredPlayback
   };
 }
 
-/** The session with `state`, remembering since when playback has been stopped. */
+/** Updates `session.state` and maintains `pausedAt` while playback is paused. */
 function withState(
   session: PlaybackSession,
   state: AnchoredPlaybackState | null,
@@ -102,32 +102,32 @@ function withState(
   };
 }
 
-/** When a paused session becomes dormant, or null while it plays. */
+/** Returns the timestamp when a paused session becomes dormant, or null if playing or empty. */
 function dormantAt({ state, pausedAt }: PlaybackSession): number | null {
   return state && !state.playing ? (pausedAt ?? state.anchorAt) + PAUSED_PLAYER_MILLIS : null;
 }
 
-/** The session with `dormant` as of now. */
+/** Evaluates and sets `session.dormant` relative to `now`. */
 function withDormancy(session: PlaybackSession, now: number): PlaybackSession {
   const { dormant: _, ...rest } = session;
   const at = dormantAt(rest);
   return at !== null && now >= at ? { ...rest, dormant: true } : rest;
 }
 
-/** The device that others see as the player. */
+/** Returns `activeDeviceId`, or null if the session is dormant. */
 function shownDeviceId(session: PlaybackSession): DeviceId | null {
   return session.dormant ? null : session.activeDeviceId;
 }
 
-/** When the hub has to tell that the player is dormant, or null if it need not. */
+/** Returns the dormancy alarm timestamp if not yet dormant, or null otherwise. */
 function dormancyAlarm(session: PlaybackSession): number | null {
   return session.dormant ? null : dormantAt(session);
 }
 
 /**
- * The playback state machine of one account. It owns no connection: its host hands it the open
- * connections on every event, so it works the same after the API's Durable Object hibernates and
- * in the web app's fixtures, which run it in memory.
+ * Per-account playback coordination state machine. Connection ownership stays in the host,
+ * which supplies active connections on each event so the same code runs in hibernating Durable
+ * Objects and in-memory test/web fixtures.
  */
 export class PlaybackHub {
   readonly #connections: () => readonly HubConnection[];
@@ -140,7 +140,7 @@ export class PlaybackHub {
     this.#now = now;
   }
 
-  /** The connected devices; connections of one device count once. */
+  /** Returns deduplicated connected devices with their active-player status. */
   devices(): PlaybackDevice[] {
     const session = this.#session();
     const ids = new Set(this.#identified().map(({ deviceId }) => deviceId));
@@ -188,7 +188,7 @@ export class PlaybackHub {
         return;
       }
       case "transfer":
-        // The session that replaced the one it was decided on is on its way to the sender.
+        // Ignore stale conditional transfers; the newer session update is already in flight.
         if (message.revision === undefined || message.revision === this.#session().revision) {
           this.transfer(message.deviceId, message.play, connection);
         }
@@ -196,7 +196,7 @@ export class PlaybackHub {
     }
   }
 
-  /** A command or transfer from outside a connection: the CLI or an agent. */
+  /** Executes an out-of-band command or transfer from the CLI or an agent tool. */
   control(request: PlaybackControlRequest): PlaybackCommandError | null {
     if (request.type === "transfer") {
       return this.transfer(request.deviceId, request.play, null);
@@ -207,14 +207,14 @@ export class PlaybackHub {
   close(connection: HubConnection): void {
     const session = this.#session();
     if (session.activeConnectionId === connection.id) {
-      // A reload or a dropped network reconnects; pause only when the device does not return.
+      // Allow brief reconnects (e.g., page reload or network drop) before pausing via alarm.
       const now = this.#now();
       this.#save(
         {
           ...session,
           activeConnectionId: null,
           generation: session.generation + 1,
-          // Anchored to when it was lost, which is where `alarm` pauses it.
+          // Anchor position to disconnect time so `alarm()` pauses at the exact drop point.
           state: session.state && reanchored(session.state, now),
         },
         connection,
@@ -226,7 +226,7 @@ export class PlaybackHub {
     }
   }
 
-  /** Forgets the recent tracks that the listener erased from the history. */
+  /** Removes purged play history entries from `session.history` and broadcasts if changed. */
   forgetHistory(erased: { playIds: readonly string[]; range: PlayPurgeRange | null }): void {
     const session = this.#session();
     const history = session.history.filter(
@@ -242,7 +242,7 @@ export class PlaybackHub {
     }
   }
 
-  /** The reconnect grace ended, or the player has been paused for long. */
+  /** Handles scheduled alarm expiration (reconnect grace timeout or pause dormancy). */
   alarm(): void {
     const session = this.#session();
     if (!session.activeDeviceId) {
@@ -257,7 +257,7 @@ export class PlaybackHub {
     const now = this.#now();
     const { state } = session;
     this.#save({
-      // Where the device was lost: what would have played since, nobody has heard.
+      // Keep position at disconnect time rather than advancing through the silent grace window.
       ...withState(session, state && { ...state, playing: false, anchorAt: now }, now),
       activeDeviceId: null,
     });
@@ -281,7 +281,7 @@ export class PlaybackHub {
     const session = this.#session();
     if (session.activeConnectionId === target.id) {
       if (session.dormant) {
-        // Chosen again, it is the player that the other devices show.
+        // Explicit transfer wakes the dormant player and resets its pause timer.
         this.#save({
           ...session,
           pausedAt: this.#now(),
@@ -305,7 +305,7 @@ export class PlaybackHub {
     previousConnectionId: string | undefined,
   ): void {
     const known = this.#store.device(device.deviceId);
-    // A device keeps the volume it last reported; a new connection may not know it yet.
+    // Preserve the device's previously reported volume if the new connection omits it.
     this.#store.saveDevice({ ...device, volume: device.volume ?? known?.volume ?? null });
     connection.remember(device.deviceId, this.#now());
     const session = this.#session();
@@ -321,7 +321,7 @@ export class PlaybackHub {
       session.activeConnectionId === null ||
       (previousConnectionId !== undefined && session.activeConnectionId === previousConnectionId);
     if (session.activeDeviceId === device.deviceId && resumes && device.canPlay) {
-      // The playing device came back: it plays on, and its old connection, if still open, stops.
+      // Active player reconnected; resume ownership on the new connection and deactivate the old one.
       this.#activate(connection, null, true);
     }
   }
@@ -371,7 +371,7 @@ export class PlaybackHub {
       this.#save(report);
       return;
     }
-    // Otherwise only a claim counts; a stale player that lost a transfer is ignored.
+    // Non-active connections can only take over via `claim: true` when no other connection is playing.
     const device = connection.deviceId ? this.#store.device(connection.deviceId) : null;
     if (!claim || !device?.canPlay || (session.activeConnectionId && session.state?.playing)) {
       return;
@@ -411,7 +411,7 @@ export class PlaybackHub {
     const session = this.#session();
     const playing = this.#connection(session.activeConnectionId);
     const local = from?.deviceId && this.#store.device(from.deviceId)?.canPlay ? from : null;
-    // A device does not show a dormant player, so what the user does there is meant for the device.
+    // Treat a dormant player as inactive for commands originating from other playable devices.
     const vacant = !playing || session.dormant || !session.state;
     if (local && vacant && playing?.id !== local.id) {
       if (command.type === "pause") {
@@ -427,7 +427,7 @@ export class PlaybackHub {
       });
       return null;
     }
-    // With no player, only starting playback means anything: it starts on a device.
+    // Without an active player, only playback-starting commands can auto-activate a device.
     if (
       command.type !== "play" &&
       command.type !== "playTracks" &&
@@ -448,15 +448,14 @@ export class PlaybackHub {
   }
 
   /**
-   * Makes a connection the player, stopping the one that played. `returns` says that it is the
-   * player already and has only reconnected.
+   * Assigns playback ownership to `target` and deactivates the previous connection.
+   * Set `returns = true` when the same player is reconnecting rather than taking over.
    */
   #activate(target: HubConnection, command: PlaybackCommand | null, returns = false): void {
     const session = this.#session();
     const now = this.#now();
     const previous = this.#connection(session.activeConnectionId);
-    // The new player starts where the old one stands; it reports its own state once loaded.
-    // A device that takes over paused counts as paused from now; a reconnect changes nothing.
+    // Re-anchor position to `now` for the new player; reset `pausedAt` on transfer, not on reconnect.
     const paused = !returns && session.state?.playing === false;
     const next = this.#save(
       {
@@ -480,16 +479,13 @@ export class PlaybackHub {
     return withDormancy(this.#store.session(), this.#now());
   }
 
-  /**
-   * Stores a session with the next revision and sends it to every device, with the devices if
-   * another one shows as the player.
-   */
+  /** Persists the updated session with an incremented revision and broadcasts it (plus devices if active player changed). */
   #save(session: PlaybackSession, except?: HubConnection): PlaybackSession {
-    // As it was last sent, which may be from before it became dormant.
+    // Compare against the previously stored session to detect dormancy transitions.
     const previous = this.#store.session();
     const next = withDormancy({ ...session, revision: session.revision + 1 }, this.#now());
     this.#store.saveSession(next);
-    // While the player is away, the alarm is for its return.
+    // Only update the dormancy alarm while an active connection exists; otherwise keep the reconnect alarm.
     if (next.activeConnectionId) {
       const alarm = dormancyAlarm(next);
       if (!previous.activeConnectionId || alarm !== dormancyAlarm(previous)) {
@@ -510,7 +506,7 @@ export class PlaybackHub {
     return next;
   }
 
-  /** Every connected page hears that the library reached `revision`. */
+  /** Broadcasts a library revision update to all identified connections. */
   libraryChanged(revision: number): void {
     for (const connection of this.#identified()) {
       connection.send({
@@ -520,7 +516,7 @@ export class PlaybackHub {
     }
   }
 
-  /** Every connected page hears that the account's imports moved on. */
+  /** Broadcasts a job status change notification to all identified connections. */
   jobsChanged(): void {
     for (const connection of this.#identified()) {
       connection.send({
@@ -552,7 +548,7 @@ export class PlaybackHub {
     return id ? (this.#connections().find((connection) => connection.id === id) ?? null) : null;
   }
 
-  /** The connection of a device that should play: the one last in the foreground. */
+  /** Returns the most recently focused connection for `deviceId`, or null if none. */
   #preferredConnection(deviceId: DeviceId): HubConnection | null {
     return (
       this.#identified()

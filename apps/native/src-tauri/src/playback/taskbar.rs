@@ -13,7 +13,8 @@ pub(super) const TASKBAR_PLAY_ID: u32 = 0x5350;
 pub(super) const TASKBAR_PREVIOUS_ID: u32 = 0x5351;
 pub(super) const TASKBAR_NEXT_ID: u32 = 0x5352;
 pub(super) const TASKBAR_PAUSE_ID: u32 = 0x5353;
-/// One of the two in the middle is hidden: the taskbar takes no other buttons later.
+/// Both Play and Pause buttons are registered up front (with one hidden) because Windows taskbar
+/// thumbnail toolbars do not allow adding buttons after initial creation.
 pub(super) const TASKBAR_BUTTON_IDS: [u32; 4] = [
     TASKBAR_PREVIOUS_ID,
     TASKBAR_PLAY_ID,

@@ -21,7 +21,7 @@ export function planLibraryCommand(
   command: LibraryCommand,
   userId: UserId,
   occurredAt: string,
-  /** Makes the IDs of new playlist entries. */
+  /** ID generator for newly created playlist entries. */
   createId: () => string = createUuidV7,
 ): LibraryCommandPlan {
   const draft = createPlanDraft(sourceEntities, userId, occurredAt, createId);

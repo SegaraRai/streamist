@@ -23,7 +23,7 @@ import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
-/** The entities an entity names, which must exist before it does. */
+/** Returns the entity keys referenced by `entity` that must exist before it is persisted. */
 function references(entity: LibraryImportEntity): EntityKey[] {
   const credits = (list: readonly { artistId: string }[]) =>
     list.map(({ artistId }) => entityKey("artist", artistId));
@@ -63,7 +63,7 @@ function references(entity: LibraryImportEntity): EntityKey[] {
   }
 }
 
-/** Stored media objects an entity names, with the size it says they have. */
+/** Returns R2 media object references and declared byte sizes for `entity`. */
 function mediaObjects(entity: LibraryImportEntity): { objectKey: string; byteSize: number }[] {
   if (
     (entity.entityType === "sourceFile" && entity.objectKey) ||
@@ -80,7 +80,7 @@ function mediaObjects(entity: LibraryImportEntity): { objectKey: string; byteSiz
   return [];
 }
 
-/** The batch's entities after everything they name in the batch, or the keys in a cycle. */
+/** Topologically sorts batch entities so dependencies precede dependents, or returns any dependency cycle. */
 function dependencyOrder(
   entities: readonly LibraryImportEntity[],
 ): { ordered: LibraryImportEntity[] } | { cycle: EntityKey[] } {
@@ -122,7 +122,7 @@ function dependencyOrder(
   return { ordered };
 }
 
-/** What would leave the library inconsistent, one sentence each. */
+/** Validates referential integrity, ownership, and limits for an import batch; returns one error string per violation. */
 function problems(
   lib: LibraryDurableObject,
   userId: string,
@@ -188,7 +188,7 @@ function problems(
   return found;
 }
 
-/** Tag names must stay unique, and images and attachments within their limits, as edits keep them. */
+/** Verifies tag name uniqueness and per-owner image/attachment limits for an import batch. */
 function limitProblems(
   lib: LibraryDurableObject,
   entities: readonly LibraryImportEntity[],
@@ -241,7 +241,7 @@ function limitProblems(
     attachments.set(albumId, (attachments.get(albumId) ?? 0) + 1);
   }
   for (const [albumId, count] of attachments) {
-    // An album may have more already, from an import that brought them.
+    // Allow existing albums that already exceeded the manual cap via an earlier import, as long as count does not grow.
     if (
       count > LIMITS.albumAttachments &&
       count > attached.filter(({ album_id }) => album_id === albumId).length
@@ -260,7 +260,7 @@ function limitProblems(
   return found;
 }
 
-/** Media objects that are not stored, or not with the size the batch gives. */
+/** Verifies that every media object referenced by `entities` exists in R2 with the declared byte size. */
 async function missingObjects(
   lib: LibraryDurableObject,
   entities: readonly LibraryImportEntity[],
@@ -285,9 +285,8 @@ async function missingObjects(
 }
 
 /**
- * Applies one batch of an import as a single library revision. Nothing is written unless the
- * whole batch fits the library. The revision has no sync events, so every client loads the
- * library afresh instead of replaying the import entity by entity.
+ * Applies an import batch atomically as a single library revision without emitting sync events,
+ * causing clients to perform a full snapshot reload instead of replaying per-entity events.
  */
 export async function importLibraryBatch(
   lib: LibraryDurableObject,
@@ -332,7 +331,7 @@ export async function importLibraryBatch(
       count: raced.entity_count,
     });
   }
-  // Nor may what the batch names have been deleted meanwhile.
+  // Re-check referential integrity in case referenced entities were deleted during the R2 HEAD checks.
   const outdated = problems(lib, request.userId, batch);
   if (outdated.length > 0) {
     return fail(400, "Import batch was refused", {
@@ -361,7 +360,7 @@ export async function importLibraryBatch(
       });
     });
   } catch (error) {
-    // A rule only the database knows, such as one artwork per album.
+    // Database-level constraint violation (e.g., duplicate artwork role on an album).
     return fail(409, `Import batch conflicts with the library: ${String(error)}`);
   }
   return ok({

@@ -22,7 +22,7 @@
     direction?: 1 | -1;
     label: string;
     onvalue: (value: number, commit: boolean) => void;
-    /** Whether the panel it resizes is open, for a handle that moves with its panel. */
+    /** Whether the target panel is open, for handles that slide with their panel. */
     open?: boolean;
   } = $props();
 
@@ -80,10 +80,9 @@
   }
 </script>
 
-<!-- Centered on the edge of its panel, whose border is the line at rest. In use, a line of its own
-     covers that border exactly, and is twice as wide while the keyboard has it, which has no pointer
-     to show the place. It goes from the top to the bottom of the window, which leaves no place for a
-     tooltip. -->
+<!-- Centered over the panel border. On hover/focus, the pseudo-element highlights the border
+     (2px wide on keyboard focus for visibility). Suppresses global tooltips because the handle
+     spans the full viewport height. -->
 <button
   bind:this={element}
   {...style(

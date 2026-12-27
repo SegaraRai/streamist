@@ -25,7 +25,7 @@
   let locale = $state<string>(untrack(() => (app.user ? settingOf(app.user) : AUTO_LOCALE)));
   let loadedUserId = $state<string | null>(null);
 
-  // The form shows the account as the app knows it, once it does.
+  // Sync form inputs once the user object loads or changes.
   $effect(() => {
     if (app.user && loadedUserId !== app.user.id) {
       loadedUserId = app.user.id;

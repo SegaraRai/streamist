@@ -3,15 +3,15 @@
 
   import WindowButtons from "./WindowButtons.svelte";
 
-  /** How long after the page last moved its title bar drags the window again. */
+  /** Delay in milliseconds after scroll/resize ends before re-enabling title-bar window dragging. */
   const REST_MILLIS = 250;
 
   let rest: ReturnType<typeof setTimeout> | undefined;
 
-  // WebView2 places the areas that drag in the page rather than in the window. Each frame of a
-  // scroll moves them, and the host moves windows of its own after them, on the thread that the
-  // wheel comes through: with a fast wheel it falls behind, and the page stops and jumps. So there
-  // are none while the page scrolls, nor while the window is resized, which moves them too.
+  // WebView2 tracks drag regions in page coordinates rather than window coordinates. Every scroll
+  // frame shifts them and forces the host to reposition its overlay windows on the input thread,
+  // causing scroll stalls and jumps during fast wheel scrolling. Disable drag regions while
+  // scrolling or resizing.
   function liftDragAreas() {
     const { dataset } = document.documentElement;
     if (dataset.titleBar === undefined) {
@@ -30,8 +30,8 @@
 
 <svelte:window onscroll={liftDragAreas} onresize={liftDragAreas} />
 
-<!-- Drags the window. Whatever lies over it and can be used takes its own area away again, for which
-     it has to come later in the document (see title-bar.css). -->
+<!-- Window drag region. Interactive elements overlapping this bar must appear later in DOM order
+     to opt out of dragging (see title-bar.css). -->
 <div
   {...style("fixed inset-x-0 top-0 hidden h-(--app-header-height) title-bar-drag title-bar:block")}
 ></div>

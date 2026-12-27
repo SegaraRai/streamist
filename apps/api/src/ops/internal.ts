@@ -21,8 +21,8 @@ import { mediaTransformReadiness } from "./readiness.ts";
 const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
 
 /**
- * Admits a request that presents the named deployment secret as its bearer token. Without the
- * secret the routes do not exist.
+ * Middleware requiring the named deployment secret as a bearer token. Returns 404 when the secret
+ * is not configured so the routes remain hidden.
  */
 export function requireSecret(
   name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN" | "RESTORE_TOKEN",
@@ -32,8 +32,8 @@ export function requireSecret(
     if (!secret) {
       return jsonError("Not found", 404);
     }
-    // Only failed attempts count. Past the limit, the address is refused even with the right
-    // secret for a minute, so guessing cannot continue between refusals.
+    // Count only failed attempts. Once rate-limited, block the IP for 60 s even with a valid
+    // secret to prevent brute-forcing between rate-limit windows.
     const address = clientAddress(context.req.raw);
     const blocked = `rate-limit:internal:${address}`;
     if (await context.env.LIBRARY_CACHE.get(blocked)) {
@@ -204,7 +204,7 @@ internal.get("/deployment/releases", deployment, async (context) => {
 
 const importer = requireSecret("MIGRATION_IMPORT_TOKEN");
 
-/** The ID of an account, which every entity of an import into its library names. */
+/** Resolves an account ID by username for migration imports. */
 internal.get(
   "/import/users/:username",
   importer,

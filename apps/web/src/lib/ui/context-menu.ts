@@ -4,19 +4,19 @@ import { platform } from "#platform/client";
 
 import { onLongPress, type LongPress } from "./long-press.ts";
 
-/** Where an action menu opens instead of at its button, in viewport coordinates. */
+/** Viewport coordinates and optional anchor/pointer metadata for opening a context action menu. */
 export interface MenuPoint {
   x: number;
   y: number;
-  /** The control the menu belongs to, which takes the focus back when it closes. */
+  /** Trigger element to restore focus to when the menu closes. */
   source?: HTMLElement;
-  /** The finger that opens it and is still down. */
+  /** Active touch pointer ID for pointer capture during long-press opening. */
   pointerId?: number;
 }
 
 const openEvent = "actionmenuopen";
 
-/** Listens for the request that `actionMenuOnContextMenu` sends to the menu inside its node. */
+/** Subscribes a menu host element to programmatic open requests dispatched by context-menu helpers. */
 export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<HTMLElement> {
   return (node) => {
     const listener = (event: Event) => {
@@ -29,16 +29,16 @@ export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<H
   };
 }
 
-/** What a long press leaves to the browser, or to its own menu. */
+/** Elements where long-press should preserve default browser or control behavior. */
 const ownPressMenu = "input, textarea, select, [popover], dialog";
 
-/** What a right click leaves to them. */
+/** Elements where right-click should preserve the native browser context menu. */
 const ownMenu = [
   ...(platform === "native" ? [] : ["a[href]:not([data-action-menu-link])"]),
   ownPressMenu,
 ].join(", ");
 
-/** Whether the pointer is over text that is selected, which a right click then offers to copy. */
+/** Returns whether the pointer coordinates fall inside the current text selection. */
 function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
   const selection = getSelection();
   if (!selection || selection.isCollapsed || !selection.rangeCount) {
@@ -51,10 +51,9 @@ function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
 }
 
 /**
- * Opens the action menu inside the node at the pointer on a right click or the menu key, and on a
- * long press. Fields and selected text keep the browser's own menu. Links keep it in a browser,
- * which opens them in a new tab; an app has no tabs. A link that covers most of the node gives it
- * up with `data-action-menu-link`, and all do for a long press: a finger does not aim between them.
+ * Opens the descendant `[data-action-menu]` on right-click, context-menu key, or touch long-press.
+ * Preserves native menus on form inputs, selected text, and browser links (except links marked
+ * `data-action-menu-link` or on native platforms without tabs). Long-press ignores links.
  */
 export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
   const listener = (event: MouseEvent) => {
@@ -89,12 +88,11 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
 };
 
 /**
- * Calls `open` on a long press where an action menu is to open. A handle keeps it for dragging, and
- * text that can be selected for its selection.
+ * Triggers `open` on touch long-press, skipping form controls, draggable handles, and selectable text.
  */
 export function actionMenuOnLongPress(open: (press: LongPress) => void): Attachment<HTMLElement> {
   return onLongPress((target) => {
-    // Safari knows only the prefixed property.
+    // Safari requires the prefixed webkitUserSelect property.
     // oxlint-disable-next-line typescript/no-deprecated
     const { userSelect, webkitUserSelect } = getComputedStyle(target);
     return (
@@ -105,7 +103,7 @@ export function actionMenuOnLongPress(open: (press: LongPress) => void): Attachm
   }, open);
 }
 
-/** Opens an action menu where a finger rests. */
+/** Dispatches an open request for `menu` at the long-press touch coordinates. */
 export function openActionMenuOnPress(menu: Element, { x, y, pointerId }: LongPress) {
   const detail: MenuPoint = {
     x,
@@ -119,26 +117,26 @@ export function openActionMenuOnPress(menu: Element, { x, y, pointerId }: LongPr
   );
 }
 
-/** Whether a context menu event comes from a pointer or key: `onLongPress` takes those of touch. */
+/** Returns true for mouse/keyboard contextmenu events (touch long-press is handled by `onLongPress`). */
 export function isPointerContextMenu(event: MouseEvent) {
   return !(event instanceof PointerEvent && event.pointerType === "touch");
 }
 
-/** Opens an action menu below a control, as a menu button does. */
+/** Dispatches an open request anchoring `menu` below `source`. */
 export function openActionMenuFrom(menu: Element, source: HTMLElement) {
   const { left, bottom } = source.getBoundingClientRect();
   const detail: MenuPoint = { x: left, y: bottom + 4, source };
   menu.dispatchEvent(new CustomEvent(openEvent, { detail }));
 }
 
-/** Opens an action menu at the pointer of a context menu event, once the button is released. */
+/** Dispatches an open request for `menu` at the context-menu event coordinates after button release. */
 export function openActionMenuAt(menu: Element, event: MouseEvent) {
   const detail: MenuPoint = { x: event.clientX, y: event.clientY };
   const open = () => {
     menu.dispatchEvent(new CustomEvent(openEvent, { detail }));
   };
   if (event.buttons) {
-    // macOS and Linux send this while the button is down; its release would close the menu again.
+    // macOS and Linux fire `contextmenu` on button down; defer until `pointerup` so release does not close it.
     addEventListener(
       "pointerup",
       () => {

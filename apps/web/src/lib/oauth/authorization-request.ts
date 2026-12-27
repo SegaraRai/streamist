@@ -1,28 +1,28 @@
 import { z } from "zod";
 
-/** What an app asks for, as `GET /oauth/request/:token` answers it to the signed-in account. */
+/** OAuth authorization request payload returned by `GET /oauth/request/:token`. */
 export const AuthorizationRequestSchema = z.object({
   client: z.object({
     id: z.string(),
     name: z.string(),
     platform: z.string(),
     /**
-     * The host of the URL a third-party MCP client named itself by. Streamist fetched its
-     * metadata from there; the name is only what the client says about itself.
+     * Hostname from which Streamist fetched a third-party MCP client's metadata.
+     * The display name itself is self-asserted by the client.
      */
     host: z.string().nullable(),
   }),
-  /** Where the code goes; `local` when only a program on this computer receives it. */
+  /** Redirect destination for the authorization code; `local` is true for loopback/local receivers. */
   redirect: z.object({
     host: z.string(),
     local: z.boolean(),
   }),
-  /** What the app calls the device it runs on, if it said so: a name to start from. */
+  /** Optional device name reported by the client, used as the initial input value. */
   deviceName: z.string().nullable(),
   scope: z.string(),
-  /** Granted with any acceptance: what the app cannot work without. */
+  /** Scopes required by the client and always granted on acceptance. */
   required: z.array(z.string()),
-  /** What the account holder chooses whether to grant, and which start checked. */
+  /** Optional scopes the user may toggle, and the subset checked by default. */
   optional: z.array(z.string()),
   suggested: z.array(z.string()),
 });

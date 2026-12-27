@@ -67,7 +67,7 @@ async function openFixture() {
 
 type Fixture = Awaited<ReturnType<typeof openFixture>>;
 
-/** Every command that looks beyond the entities it names, for whatever it could be about. */
+/** Generates all commands that read related entities beyond the IDs named in the command. */
 function commandsOf({ entities, idsOf }: Fixture): LibraryCommand[] {
   const missing = randomUUIDv7();
   const withMissing = (type: Entity["entityType"]) => [...idsOf(type), missing];
@@ -127,7 +127,7 @@ function commandsOf({ entities, idsOf }: Fixture): LibraryCommand[] {
   ] as LibraryCommand[];
 }
 
-/** What a command would write to a library that holds `entities`, or why it is refused. */
+/** Plans `command` against `entities`, returning the resulting write map or the rejection error code. */
 function planOf(entities: readonly Entity[], command: LibraryCommand, userId: string) {
   try {
     const { writes } = planLibraryCommand(
@@ -154,33 +154,36 @@ function planOf(entities: readonly Entity[], command: LibraryCommand, userId: st
 
 it.each([
   ["", {}],
-  // Whatever then grows is refused, so what counts towards a ceiling has to be read.
-  [" when nothing may grow", { albumImages: 1, otherImages: 1, albumAttachments: 1, tags: 1 }],
-])("plans a command from what it reads as from the whole library%s", async (_, ceilings) => {
-  const fixture = await openFixture();
-  const { db, library, userId, entities } = fixture;
-  Object.assign(LIMITS, ceilings);
-  const outcomes = new Set<string>();
-  for (const command of commandsOf(fixture)) {
-    const plan = planOf(entitiesForCommand(library, command), command, userId);
-    expect(plan, JSON.stringify(command)).toEqual(planOf(entities, command, userId));
-    outcomes.add(typeof plan === "string" ? plan : command.type);
-  }
-  expect([...outcomes]).toEqual(
-    expect.arrayContaining([
-      "album.delete",
-      "artist.merge",
-      "tag.delete",
-      "artist_referenced",
-      "image_role_conflict",
-      "tag_name_conflict",
-      ...("tags" in ceilings ? ["limit_exceeded"] : ["album.merge", "attachment.move"]),
-    ]),
-  );
-  db.close();
-});
+  // Enforce tight ceilings so any growth fails, verifying that entitiesForCommand reads limit counters.
+  [" under limit ceilings", { albumImages: 1, otherImages: 1, albumAttachments: 1, tags: 1 }],
+])(
+  "plans every command identically from entitiesForCommand and from the full library%s",
+  async (_, ceilings) => {
+    const fixture = await openFixture();
+    const { db, library, userId, entities } = fixture;
+    Object.assign(LIMITS, ceilings);
+    const outcomes = new Set<string>();
+    for (const command of commandsOf(fixture)) {
+      const plan = planOf(entitiesForCommand(library, command), command, userId);
+      expect(plan, JSON.stringify(command)).toEqual(planOf(entities, command, userId));
+      outcomes.add(typeof plan === "string" ? plan : command.type);
+    }
+    expect([...outcomes]).toEqual(
+      expect.arrayContaining([
+        "album.delete",
+        "artist.merge",
+        "tag.delete",
+        "artist_referenced",
+        "image_role_conflict",
+        "tag_name_conflict",
+        ...("tags" in ceilings ? ["limit_exceeded"] : ["album.merge", "attachment.move"]),
+      ]),
+    );
+    db.close();
+  },
+);
 
-it("reads nothing for a delete but what it deletes or changes", async () => {
+it("reads only deleted or modified rows during a delete command", async () => {
   const fixture = await openFixture();
   const { db, library, userId, entities } = fixture;
   for (const command of commandsOf(fixture)) {

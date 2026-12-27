@@ -1,6 +1,6 @@
 export const LIBRARY_QUERY_MAX_LENGTH = 10_000;
 
-/** Words outside quotes and comments that only a statement that writes or changes the schema uses. */
+/** SQL keywords outside literals and comments that indicate write or DDL operations. */
 const WRITING_WORDS = new Set([
   "INSERT",
   "UPDATE",
@@ -18,10 +18,10 @@ const WRITING_WORDS = new Set([
 ]);
 
 /**
- * Why a query cannot run, or null: it must be one SELECT or WITH statement that only reads.
- * A WITH statement can end in INSERT, UPDATE or DELETE, so words that write are refused too.
- * Anything that still writes is rolled back; the platform refuses PRAGMA query_only, so this check
- * and that rollback are the two guards.
+ * Validates that `sql` is a single read-only `SELECT` or `WITH` statement, returning an error
+ * message or null if valid. Rejects write keywords (since `WITH` can precede `INSERT`/`UPDATE`/`DELETE`).
+ * Because Durable Object SQLite disallows `PRAGMA query_only`, this check plus transaction rollback
+ * enforce read-only execution.
  */
 export function libraryQueryError(sql: string): string | null {
   if (sql.length > LIBRARY_QUERY_MAX_LENGTH) {
@@ -68,7 +68,7 @@ export function libraryQueryError(sql: string): string | null {
         if (end === -1) {
           return "A quoted string or name is not closed.";
         }
-        // A doubled quote stands for itself inside the quotes.
+        // Escaped doubled quote inside a quoted string or identifier.
         if (closing !== "]" && sql[end + 1] === closing) {
           end += 2;
           continue;

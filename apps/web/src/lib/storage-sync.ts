@@ -1,7 +1,7 @@
 /**
- * Calls `changed` when another tab of this browser changes one of these localStorage keys, so that
- * a setting chosen in one tab applies in all of them. A tab's own writes are not reported back to
- * it, as the `storage` event never fires in the tab that wrote. Returns the function that stops.
+ * Invokes `changed` whenever another browser tab modifies any of the watched localStorage keys.
+ * Writes from the current tab are ignored (the `storage` event only fires in other tabs).
+ * Returns an unsubscribe function.
  */
 export function watchStorage(
   keys: string | readonly string[],
@@ -12,7 +12,7 @@ export function watchStorage(
   }
   const watched = new Set(typeof keys === "string" ? [keys] : keys);
   const listener = (event: StorageEvent) => {
-    // A null key is `localStorage.clear()`, which changes every key.
+    // A null event key indicates `localStorage.clear()`, affecting all keys.
     if (event.storageArea === localStorage && (event.key === null || watched.has(event.key))) {
       changed(event.key);
     }

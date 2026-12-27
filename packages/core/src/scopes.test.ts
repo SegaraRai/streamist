@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { heldScopes, SCOPES, TOKEN_SCOPES, withImplied, type TokenScope } from "./scopes.ts";
 
 describe("scope policies", () => {
-  it("keeps passkeys, permissions and purging the trash or the history out of every token", () => {
+  it("excludes passkey, grant, trash-purge, and history-purge scopes from OAuth tokens", () => {
     expect(TOKEN_SCOPES).not.toContain("grants:write");
     expect(TOKEN_SCOPES).not.toContain("passkeys:write");
     expect(TOKEN_SCOPES).not.toContain("library:purge");
@@ -15,7 +15,7 @@ describe("scope policies", () => {
     expectTypeOf<"history:purge">().not.toExtend<TokenScope>();
   });
 
-  it("gives the owner's scopes to the owner only, and the rest to browsers only", () => {
+  it("restricts owner scopes to the owner and non-token scopes to browser sessions", () => {
     expect([...heldScopes({ owner: true, browser: true })]).toEqual(SCOPES);
     expect([...heldScopes({ owner: true, browser: false })]).toEqual(TOKEN_SCOPES);
     const member = heldScopes({ owner: false, browser: true });
@@ -24,7 +24,7 @@ describe("scope policies", () => {
     expect(member.has("members:write")).toBe(false);
   });
 
-  it("brings along what a scope implies, transitively and in order", () => {
+  it("expands implied scopes transitively in canonical order", () => {
     expect(withImplied(["members:write", "library:write"])).toEqual([
       "library:read",
       "library:write",

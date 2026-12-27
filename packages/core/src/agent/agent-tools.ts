@@ -15,9 +15,9 @@ import { profileTools } from "./tools/profiles.ts";
 export type { AgentTool } from "./tool.ts";
 
 /**
- * The tools that agents use on a library, shared by the MCP endpoint and WebMCP in the web app so
- * both offer the same names, descriptions and inputs. Each surface runs them its own way, with
- * the same validation and authorization as the UI. Listed in the order agents see them.
+ * Agent tools shared by the MCP endpoint and WebMCP in the web app so both expose identical names,
+ * descriptions, and input schemas. Each surface executes them with the same validation and
+ * authorization as the UI. Ordered as presented to agents.
  */
 export const AGENT_TOOLS = {
   ...browseTools,
@@ -39,7 +39,7 @@ export type AgentToolName = keyof typeof AGENT_TOOLS;
 /** The parsed input of a tool. */
 export type AgentToolInput<Name extends AgentToolName> = ToolInput<(typeof AGENT_TOOLS)[Name]>;
 
-/** The tools a caller holding `scopes` can use, in the order agents see them. */
+/** Returns the tool names permitted by `scopes`, in display order. */
 export function agentToolsFor(scopes: ReadonlySet<string>): AgentToolName[] {
   return (Object.keys(AGENT_TOOLS) as AgentToolName[]).filter((name) =>
     (AGENT_TOOLS[name] as AgentTool).scopes.every((scope) => scopes.has(scope)),

@@ -1,14 +1,15 @@
-/** How long after the user last scrolled the scroller is theirs. */
+/** Hold duration (ms) after user scroll input while auto-following is active. */
 const READING_MS = 4_000;
 
-/** The same for a scroll that only brings what follows by itself into view. */
+/** Shorter hold duration (ms) when user scrolls while auto-following is inactive. */
 const ARRIVING_MS = 600;
 
 const SCROLL_KEYS = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
 
 /**
- * Tells when the user scrolls something that otherwise scrolls by itself, so that it holds still
- * for them. Scroll events alone do not say who scrolls, so this goes by what a user does.
+ * Detects user-initiated scrolling on an auto-scrolling container so programmatic scrolling pauses
+ * until the user finishes. Because DOM `scroll` events do not distinguish user vs. script scrolls,
+ * this tracks wheel, touch, keyboard, and scrollbar-drag inputs.
  */
 export class ScrollHold {
   readonly #onrelease: () => void;
@@ -23,7 +24,7 @@ export class ScrollHold {
     return this.#timer !== null;
   }
 
-  /** Gives the scroller back at once, without calling `onrelease`. */
+  /** Cancels the hold immediately without invoking `onrelease`. */
   release(): void {
     if (this.#timer !== null) {
       clearTimeout(this.#timer);
@@ -31,7 +32,7 @@ export class ScrollHold {
     }
   }
 
-  /** Watches a scroller, whose content follows by itself only while `following` says so. */
+  /** Attaches input listeners to `scroller` and returns a cleanup function. */
   watch(scroller: HTMLElement, following: () => boolean): () => void {
     const hold = () => {
       if (!this.held) {
@@ -50,7 +51,7 @@ export class ScrollHold {
     scroller.addEventListener(
       "keydown",
       (event) => {
-        // Space on a button presses it instead.
+        // Let Space activate focused buttons or links instead of triggering scroll hold.
         const presses = event.key === " " && (event.target as Element).closest("button, a");
         if (SCROLL_KEYS.has(event.key) && !presses) {
           hold();
@@ -67,7 +68,7 @@ export class ScrollHold {
       },
       options,
     );
-    // Momentum, and dragging the scrollbar, go on without any of the above.
+    // Extend an active hold during inertial scrolling or scrollbar drags.
     scroller.addEventListener(
       "scroll",
       () => {

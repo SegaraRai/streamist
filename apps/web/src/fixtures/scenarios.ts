@@ -7,19 +7,19 @@ import type { DeviceId, TrackId } from "@streamist/core/primitives";
 
 import type { PreviewAccount } from "./account.ts";
 
-/** A device a scenario connects to the preview hub besides this page. */
+/** Remote device connected to the preview hub alongside the current page. */
 export interface PreviewDevice {
   deviceId: DeviceId;
   name: string;
   kind: PlaybackDeviceKind;
   canPlay?: boolean;
   volume?: number | null;
-  /** Another tab of this page's device: it takes this page's device ID and name. */
+  /** Simulates another tab on the same device by reusing this page's device ID and name. */
   sameDevice?: boolean;
 }
 
 export interface PreviewPlayback {
-  /** Which of the scenario's devices plays. */
+  /** Index into `devices` identifying the currently playing device. */
   deviceIndex: number;
   state: PlaybackState;
 }
@@ -54,26 +54,26 @@ export interface PreviewScenario {
   density?: PreviewDensity;
   title: string;
   description: string;
-  /** Where the scenario opens. */
+  /** Initial route path for the scenario. */
   href: string;
-  /** Whether the page reaches the preview hub at all. */
+  /** Whether the page can connect to the preview hub. */
   online: boolean;
   devices: readonly PreviewDevice[];
-  /** What plays when the scenario starts, from the fixture library's track IDs. */
+  /** Initial playback state derived from the fixture library's track IDs. */
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
-  /** How full the account's lists in Settings are; typical when left out. */
+  /** Density of account sessions, grants, and passkeys in Settings; defaults to `"typical"`. */
   account?: PreviewAccount;
   /** Library check / repair state shown in Settings → Library. */
   repair?: "clean" | "issues" | "large-backfill" | "running";
   /** Whether this fixture scenario simulates native local conversion availability. */
   localConversion?: boolean;
-  /** What the app finds when it looks for updates; the browser cannot when left out. */
+  /** Simulated app update check result; omit when update checks are unavailable (browser). */
   appUpdate?: {
     version: string;
     installs: boolean;
     reopens: boolean;
   } | null;
-  /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
+  /** Trash list density, or `"restore-blocked"` to simulate a deleted parent blocking restore. */
   trash?: PreviewDensity | "restore-blocked";
   /** Profile management density, or viewing the app as a managed profile. */
   profiles?: PreviewDensity | "managed";
@@ -81,7 +81,7 @@ export interface PreviewScenario {
   instance?: PreviewDensity | "backup-failed" | "backup-running" | "backup-ok" | "non-owner";
   /** Upload queue, import jobs, interrupted uploads, and mediaTransform readiness. */
   uploads?: PreviewDensity | "degraded" | "deploying" | "embedded-cue";
-  /** Whether files are being added to the item whose images are shown, one in every state. */
+  /** Whether to seed in-progress file uploads (one per status) on the viewed item. */
   addsFiles?: boolean;
   /** Whether the fixture server acts as signed out (401 on session/bootstrap) for `/login`. */
   signedOut?: boolean;
@@ -143,7 +143,7 @@ function playing(deviceIndex: number, trackIds: readonly TrackId[]): PreviewPlay
   };
 }
 
-/** The states worth seeing, each one URL away. */
+/** Predefined UI preview scenarios addressable by URL. */
 export const previewScenarios: readonly PreviewScenario[] = [
   // Playback
   {
@@ -587,7 +587,7 @@ export const previewScenarios: readonly PreviewScenario[] = [
     density: "typical",
     title: "Files being added to an album",
     description: "Images and attachments waiting, uploading, processing and failed.",
-    // The first album, whose pages have images and attachments.
+    // First fixture album, which includes gallery images and attachments.
     href: "/albums/f8213918-61e6-7aa4-b875-d21edec57268/files",
     online: true,
     devices: [],
@@ -856,7 +856,7 @@ export const previewScenarios: readonly PreviewScenario[] = [
 
 export const defaultPreviewScenarioId = "alone";
 
-/** An authorization request as `GET /oauth/request/:token` answers. */
+/** Authorization request payload returned by `GET /oauth/request/:token`. */
 export interface FixtureAuthorizationRequest {
   client: {
     id: string;

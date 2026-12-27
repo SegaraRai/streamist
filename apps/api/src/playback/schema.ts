@@ -14,7 +14,7 @@ export const PLAYBACK_SCHEMA = `
   );
 `;
 
-/** Makes the tables, rebuilding those from before their keys had to have a value. */
+/** Initializes playback tables, rebuilding legacy tables whose primary keys lacked `NOT NULL`. */
 export function preparePlayback(sql: SqlStorage): void {
   const key = sql
     .exec<{ name: string; notnull: number }>("PRAGMA table_info(playback_devices)")
@@ -24,7 +24,7 @@ export function preparePlayback(sql: SqlStorage): void {
     sql.exec(PLAYBACK_SCHEMA);
     return;
   }
-  // Tickets last seconds, and a page that finds its own gone asks for another.
+  // Tickets are short-lived; clients whose ticket is dropped simply request a new one.
   sql.exec(`
     DROP TABLE playback_tickets;
     ALTER TABLE playback_devices RENAME TO old_playback_devices;

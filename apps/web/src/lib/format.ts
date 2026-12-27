@@ -1,4 +1,4 @@
-/** A size as people read it, such as "1.2 GB". A small file shows its kilobytes, never none. */
+/** Formats a byte count in human-readable units (e.g. "1.2 GB"), clamping small non-zero sizes to 1 kB. */
 export function formatBytes(value: number, locale: string | undefined): string {
   const [unit, size, maximumFractionDigits] =
     value >= 1_000_000_000

@@ -8,11 +8,10 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * The player as the system's controls have it: the notification, the lock screen, headsets and
- * watches. They act on this device's player at once, so that they work without a connection and
- * before the host has started, and leave to the host what only it knows: which track comes before
- * this one, what follows when nothing is reserved, and, while it forwards them, the device that
- * plays.
+ * Player adapter exposed to OS media controls (notifications, lock screen, headsets, and
+ * wearables). Commands act on the local ExoPlayer immediately so controls work offline and before
+ * the Rust host starts, while delegating queue navigation (previous, unqueued next) and remote
+ * device control to the host.
  */
 @OptIn(UnstableApi::class)
 internal class SystemControlsPlayer(
@@ -21,19 +20,19 @@ internal class SystemControlsPlayer(
 ) : ForwardingSimpleBasePlayer(local) {
     private val forward get() = PlaybackHost.forward
 
-    /** What the controls show in place of the local track. */
+    /** Remote track state shown in system media controls instead of the local player. */
     private var remote: RemoteTrack? = null
 
     fun changed(remote: RemoteTrack?) {
         this.remote = remote
         if (forward) {
-            // Also when it only waits for a call to end, which looks paused to the host.
+            // Also applies while paused during a phone call, which appears as paused to the host.
             local.pause()
         }
         invalidateState()
     }
 
-    /** The system knows the device that plays now, or not any more. */
+    /** Invalidates Media3 state when the MediaRouter2 remote routing session changes. */
     fun deviceChanged() {
         if (remote != null) {
             invalidateState()
@@ -62,7 +61,7 @@ internal class SystemControlsPlayer(
             super.handleSetPlayWhenReady(playWhenReady)
         }
 
-    /** Comes before playing what failed or was stopped, which is not what plays while forwarding. */
+    /** Suppress local re-preparation when commands are being forwarded to a remote device. */
     override fun handlePrepare(): ListenableFuture<*> =
         if (forward) Futures.immediateVoidFuture() else super.handlePrepare()
 
@@ -84,7 +83,7 @@ internal class SystemControlsPlayer(
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
                 ask("previous")
             else -> if (forward) {
-                // Without it, the system shows a track that is not the one that plays.
+                // Ignore seeks when no remote track is displayed, as controls would reflect a stale item.
                 if (remote != null) {
                     PlaybackHost.seekTo(positionMs)
                 }
@@ -110,7 +109,7 @@ internal class SystemControlsPlayer(
         remote?.volume?.let { handleSetDeviceVolume((it - 1).coerceAtLeast(0), flags) }
             ?: super.handleDecreaseDeviceVolume(flags)
 
-    /** Whether a track follows other than this one again, which Next would not mean. */
+    /** True when the queued next item has a different URI (excludes repeat-one of the same track). */
     private fun reservesAnother(): Boolean {
         val next = local.nextMediaItemIndex.takeIf { local.hasNextMediaItem() } ?: return false
         return local.getMediaItemAt(next).localConfiguration?.uri !=

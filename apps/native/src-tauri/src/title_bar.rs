@@ -1,12 +1,9 @@
-//! The title bar of the window. The pages draw it, over the full width of the window and with the
-//! buttons that minimize, maximize and close it, and mark with `app-region` where it drags the
-//! window; WebView2 has Windows do the rest there.
+//! Custom Windows title bar integration. Web pages render the title bar and mark drag regions
+//! with `app-region` (handled by WebView2/Windows).
 //!
-//! The buttons in the page are only pictures. An open dialog makes everything outside of it inert,
-//! a page may be loading or broken, and Windows offers its snap layouts only where a window of its
-//! own says that its maximize button is. So a window that paints nothing lies over each of them,
-//! and tells the page what the pointer does there. The page finds that, and how the window is, in
-//! attributes of its root element.
+//! Because HTML caption buttons are inactive under modal dialogs or during page loads—and Windows
+//! only shows Snap Layouts over native `HTMAXBUTTON` regions—invisible child windows overlay the
+//! minimize, maximize, and close buttons and mirror pointer/window state to `document.documentElement`:
 //!
 //! ```text
 //! data-window-maximized="true" | "false"
@@ -57,17 +54,17 @@ use windows::{
     core::{PCWSTR, w},
 };
 
-/// The size of a button in CSS pixels, as in `title-bar.css`.
+/// Caption button dimensions in CSS pixels (matching `title-bar.css`).
 const BUTTON_WIDTH: u32 = 46;
 const BUTTON_HEIGHT: u32 = 48;
 
 const BUTTON_CLASS: PCWSTR = w!("STREAMIST_WINDOW_BUTTON");
-/// Tauri's window over the top edge, which resizes the window and has to stay above the buttons.
+/// Tauri's top-edge resize border window, which must stay above the caption button overlays in z-order.
 const RESIZE_CLASS: PCWSTR = w!("TAURI_DRAG_RESIZE_BORDERS");
 const SUBCLASS_ID: usize = 0x5354_5442;
 
-/// What Windows shows its snap layouts in, below the button that maximizes. Other apps have menus of
-/// this class, so it only counts where the pointer goes to it straight from the button.
+/// Window class used by Windows Snap Layouts popup below the maximize button. Other apps also use
+/// this class, so it is only treated as Snap Layouts when the cursor moves directly from the button.
 const SNAP_LAYOUTS_CLASS: &str = "Xaml_WindowedPopupClass";
 const SNAP_LAYOUTS_TIMER: usize = 1;
 const SNAP_LAYOUTS_CHECK_MS: u32 = 50;
@@ -91,7 +88,7 @@ impl Button {
         }
     }
 
-    /// What Windows knows the button by. It shows the snap layouts over the one to maximize.
+    /// Win32 `WM_NCHITTEST` code for this button (`HTMAXBUTTON` enables Windows Snap Layouts).
     fn hit(self) -> u32 {
         match self {
             Self::Minimize => HTMINBUTTON,
@@ -100,7 +97,7 @@ impl Button {
         }
     }
 
-    /// Closing takes the same way as from the menu of the window, so the app may stay or ask first.
+    /// Corresponding `WM_SYSCOMMAND` value; using `SC_CLOSE` routes through normal close/tray guards.
     fn command(self, maximized: bool) -> u32 {
         match self {
             Self::Minimize => SC_MINIMIZE,
@@ -111,7 +108,7 @@ impl Button {
     }
 }
 
-/// Where the buttons begin and end in a window of `width` pixels.
+/// Computes left/right pixel bounds for the three caption buttons in a window of `width` pixels.
 fn button_edges(width: i32, dpi: u32) -> [(i32, i32); 3] {
     let from_right = |buttons: u32| width - scaled(buttons * BUTTON_WIDTH, dpi);
     [3, 2, 1].map(|buttons| (from_right(buttons), from_right(buttons - 1)))
@@ -121,19 +118,19 @@ fn scaled(pixels: u32, dpi: u32) -> i32 {
     ((pixels * dpi + 48) / 96) as i32
 }
 
-/// What the page shows of the window.
+/// Window chrome state mirrored to the web page's root element.
 #[derive(Clone, Debug, PartialEq)]
 struct Look {
     maximized: bool,
-    /// Whether the window covers the whole screen, where it has no buttons.
+    /// `true` when fullscreen (caption buttons are hidden).
     fullscreen: bool,
     active: bool,
-    /// The button under the pointer, and whether it is held down there.
+    /// Hovered caption button and whether the primary mouse button is pressed on it.
     pointed: Option<(Button, bool)>,
 }
 
 impl Look {
-    /// The script that gives the root element its attributes.
+    /// Generates the JS snippet that updates `document.documentElement.dataset`.
     fn script(&self) -> String {
         let button = match self.pointed {
             None => String::new(),
@@ -148,7 +145,7 @@ impl Look {
     }
 }
 
-/// The title bar of the app's window.
+/// Shared title-bar state managed on the Tauri app.
 pub struct TitleBar(Mutex<Look>);
 
 impl Default for TitleBar {
@@ -162,7 +159,7 @@ impl Default for TitleBar {
     }
 }
 
-/// Changes what the page shows, unless it shows that already.
+/// Updates `TitleBar` state and syncs it to the webview if anything changed.
 fn change(app: &AppHandle, change: impl FnOnce(&mut Look)) {
     let changed = {
         let mut look = app
@@ -180,11 +177,11 @@ fn change(app: &AppHandle, change: impl FnOnce(&mut Look)) {
     }
 }
 
-/// Tells the page how the window is. A new document knows nothing yet.
+/// Pushes current window state attributes to the web page (e.g. after a new document loads).
 pub fn show(app: &AppHandle) {
     let app = app.clone();
-    // Not from here: Windows may be asking in the middle of something that Tauri does with the
-    // window. Holding the look until the script is on its way keeps the last one last.
+    // Dispatch asynchronously to avoid re-entering Tauri during Win32 window callbacks; holding
+    // the lock until `eval` is queued preserves update ordering.
     tauri::async_runtime::spawn(async move {
         let look = app.state::<TitleBar>();
         let look = look.0.lock().expect("no holder panics");
@@ -194,7 +191,7 @@ pub fn show(app: &AppHandle) {
     });
 }
 
-/// Puts the buttons over those of the page, and follows the window.
+/// Creates invisible caption button overlay windows, subclasses the frame, and hooks window shortcuts.
 pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
     let parent = HWND(window.hwnd()?.0);
     let app = window.app_handle();
@@ -242,14 +239,14 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
     take_keys(window)
 }
 
-/// What a key does to the window.
+/// Window-level keyboard shortcut action.
 #[derive(Debug, PartialEq, Eq)]
 enum KeyAction {
     OpenMenu,
     ToggleFullscreen,
 }
 
-/// What a key that goes down does, with `system` if Alt is held.
+/// Maps a key-down virtual key code (with `system == true` when Alt is held) to a window action.
 fn key_action(code: u32, system: bool) -> Option<KeyAction> {
     let key = VIRTUAL_KEY(u16::try_from(code).ok()?);
     match (key, system) {
@@ -259,10 +256,10 @@ fn key_action(code: u32, system: bool) -> Option<KeyAction> {
     }
 }
 
-/// Has the window cover the whole screen, or no longer.
+/// Toggles window fullscreen mode asynchronously.
 fn toggle_fullscreen(app: &AppHandle) {
     let app = app.clone();
-    // Not from here: WebView2 waits for the key to be taken.
+    // Spawn asynchronously so WebView2's accelerator key callback can return immediately.
     tauri::async_runtime::spawn(async move {
         if let Some(window) = app.get_webview_window("main")
             && let Err(error) = window
@@ -274,9 +271,8 @@ fn toggle_fullscreen(app: &AppHandle) {
     });
 }
 
-/// Has Alt+Space open the menu of the window, and F11 and Alt+Enter have it cover the screen.
-/// WebView2 has the keyboard, and keeps these from the window. A page would not hear them while it
-/// loads.
+/// Intercepts Alt+Space (system menu), F11, and Alt+Enter (fullscreen) via WebView2 accelerator
+/// events, since WebView2 otherwise consumes keyboard focus even while pages are loading.
 fn take_keys(window: &WebviewWindow) -> tauri::Result<()> {
     let parent = window.hwnd()?.0 as isize;
     let app = window.app_handle().clone();
@@ -307,7 +303,7 @@ fn take_keys(window: &WebviewWindow) -> tauri::Result<()> {
                         WPARAM(SC_KEYMENU as usize),
                         LPARAM(' ' as isize),
                     )?,
-                    // One that is held down repeats.
+                    // Ignore auto-repeated key-down events while held.
                     KeyAction::ToggleFullscreen if !status.WasKeyDown.as_bool() => {
                         toggle_fullscreen(&app);
                     }
@@ -334,11 +330,11 @@ fn setup_error(error: windows::core::Error) -> tauri::Error {
 fn register_class() -> tauri::Result<HINSTANCE> {
     static REGISTERED: Once = Once::new();
 
-    // SAFETY: the module is this program, and the class names a procedure that lives as long.
+    // SAFETY: `GetModuleHandleW(None)` returns the current process module, and `button_procedure` has static lifetime.
     unsafe {
         let instance = HINSTANCE(GetModuleHandleW(None).map_err(setup_error)?.0);
         REGISTERED.call_once(|| {
-            // Without a brush nothing is painted, and the page shows through.
+            // Leaving the background brush null skips painting so the underlying webview remains visible.
             RegisterClassExW(&WNDCLASSEXW {
                 cbSize: size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(button_procedure),
@@ -351,15 +347,14 @@ fn register_class() -> tauri::Result<HINSTANCE> {
     }
 }
 
-/// What the app's window keeps for its title bar.
+/// Subclass state for the main window's caption button overlays.
 struct Frame {
     app: AppHandle,
     buttons: [HWND; 3],
 }
 
 impl Frame {
-    /// Puts the buttons at the right edge of the window, or away while it covers the whole screen,
-    /// and has the page and the window's menu follow.
+    /// Repositions or hides caption button overlays and updates the system menu and webview state.
     unsafe fn place(&self, parent: HWND) {
         // SAFETY: the caller has the window, whose children the buttons are.
         let (maximized, fullscreen) = unsafe {
@@ -367,10 +362,10 @@ impl Frame {
             if GetClientRect(parent, &mut area).is_err() {
                 return;
             }
-            // Tauri takes the frame away for the full screen alone.
+            // Tauri removes `WS_THICKFRAME` only when entering fullscreen.
             let fullscreen = GetWindowLongPtrW(parent, GWL_STYLE) as u32 & WS_THICKFRAME.0 == 0;
             let shown = if fullscreen { SW_HIDE } else { SW_SHOWNA };
-            // The edges would still resize the window.
+            // Hide resize borders in fullscreen so screen edges cannot resize the window.
             if let Ok(edges) = FindWindowExW(Some(parent), None, RESIZE_CLASS, PCWSTR::null()) {
                 let _ = ShowWindow(edges, shown);
             }
@@ -388,8 +383,7 @@ impl Frame {
                 );
             }
             let maximized = IsZoomed(parent).as_bool();
-            // WebView2 shows this menu as it is. Windows would only update it for a title bar that
-            // it draws.
+            // Manually sync system menu items because Windows only updates them for native title bars.
             let menu = GetSystemMenu(parent, false);
             for (command, offered) in menu_items(maximized, fullscreen) {
                 let state = if offered { MF_ENABLED } else { MF_GRAYED };
@@ -401,14 +395,14 @@ impl Frame {
             look.maximized = maximized;
             look.fullscreen = fullscreen;
             if fullscreen {
-                // The buttons go from under the pointer, which nothing tells then.
+                // Hiding the buttons does not emit `WM_NCMOUSELEAVE`, so clear hover state explicitly.
                 look.pointed = None;
             }
         });
     }
 }
 
-/// What the menu of the window offers.
+/// Returns which system menu commands should be enabled for the current window state.
 fn menu_items(maximized: bool, fullscreen: bool) -> [(u32, bool); 4] {
     [
         (SC_RESTORE, maximized && !fullscreen),
@@ -450,12 +444,12 @@ unsafe extern "system" fn frame_procedure(
     }
 }
 
-/// What the window over one button keeps.
+/// Per-window state for a single invisible caption button overlay.
 struct ButtonWindow {
     app: AppHandle,
     button: Button,
-    /// The snap layouts, while the pointer went on to them. The button looks pointed at until they
-    /// are gone, as the ones that Windows draws do.
+    /// Active Snap Layouts popup handle while hovered, keeping the maximize button highlighted
+    /// until the popup closes (matching native Windows behavior).
     snap_layouts: Cell<Option<HWND>>,
 }
 
@@ -474,7 +468,7 @@ impl ButtonWindow {
 
     fn leave(&self) {
         change(&self.app, |look| {
-            // The pointer may be on the next one already.
+            // Only clear if the cursor has not already moved to an adjacent caption button.
             if look
                 .pointed
                 .is_some_and(|(button, _)| button == self.button)
@@ -485,7 +479,7 @@ impl ButtonWindow {
     }
 }
 
-/// The snap layouts, if the pointer is on them.
+/// Returns the Windows Snap Layouts popup handle if the cursor is currently over it.
 unsafe fn snap_layouts_under_pointer() -> Option<HWND> {
     let mut pointer = POINT::default();
     let mut class = [0; 64];
@@ -551,14 +545,15 @@ unsafe extern "system" fn button_procedure(
                 let layouts = (*data).snap_layouts.get();
                 if !layouts.is_some_and(|layouts| IsWindowVisible(layouts).as_bool()) {
                     let _ = KillTimer(Some(window), SNAP_LAYOUTS_TIMER);
-                    // Back on the button, the pointer has it look so by itself.
+                    // Clear hover state if the cursor did not return to the maximize button.
                     if (*data).snap_layouts.take().is_some() {
                         (*data).leave();
                     }
                 }
                 return LRESULT(0);
             }
-            // Windows would follow the pointer by itself, and draw buttons of its own.
+            // Swallow default non-client press handling so Windows does not enter its own modal
+            // tracking loop or paint native caption buttons.
             WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK => {
                 (*data).point(true);
                 return LRESULT(0);
@@ -567,7 +562,8 @@ unsafe extern "system" fn button_procedure(
                 if (*data).is_pressed()
                     && let Ok(parent) = GetParent(window)
                 {
-                    // The window may go from under the pointer, which nothing tells then.
+                    // Clear hover state before dispatching, as minimize/maximize/close moves the
+                    // window out from under the cursor without sending `WM_NCMOUSELEAVE`.
                     (*data).leave();
                     let command = (*data).button.command(IsZoomed(parent).as_bool());
                     let _ = PostMessageW(
@@ -639,7 +635,7 @@ mod tests {
         assert_eq!(key_action(space, true), Some(KeyAction::OpenMenu));
         assert_eq!(key_action(enter, true), Some(KeyAction::ToggleFullscreen));
         assert_eq!(key_action(f11, false), Some(KeyAction::ToggleFullscreen));
-        // The page has these.
+        // Plain Space and Enter are handled by the web page.
         assert_eq!(key_action(space, false), None);
         assert_eq!(key_action(enter, false), None);
     }

@@ -254,7 +254,7 @@ export async function getGrants(client: ClientContext): Promise<AccountGrant[]> 
   return GrantSummarySchema.array().parse(body.grants);
 }
 
-/** Names a connected app; null gives it back the client's own name. */
+/** Renames a connected app grant, or resets to the client's default name when `name` is null. */
 export async function renameGrant(
   client: ClientContext,
   id: string,
@@ -269,7 +269,7 @@ export async function renameGrant(
   });
 }
 
-/** Sets which optional scopes a connected app holds; answers all that it holds then. */
+/** Replaces the optional scopes granted to a connected app and returns its full updated scope list. */
 export async function updateGrantScopes(
   client: ClientContext,
   id: string,

@@ -230,26 +230,26 @@ describe("selectProfile", () => {
     profile("4", "Guests"),
   ];
 
-  it("finds the owner by its word, any profile by ID, and a name exactly or else ignoring case", () => {
+  it("resolves owner by 'owner', any profile by ID, and names by exact then case-insensitive match", () => {
     expect(selectProfile(profiles, "owner")).toEqual({ profile: profiles[0] });
     expect(selectProfile(profiles, profiles[3]!.id)).toEqual({ profile: profiles[3] });
     expect(selectProfile(profiles, " Kids ")).toEqual({ profile: profiles[1] });
     expect(selectProfile(profiles, "GUESTS")).toEqual({ profile: profiles[3] });
   });
 
-  it("names no profile that is missing or that several share", () => {
+  it("returns not_found for unknown selectors and ambiguous for duplicate names", () => {
     expect(selectProfile(profiles, "KIDS")).toEqual({ error: "ambiguous" });
     expect(selectProfile(profiles, "Work")).toEqual({ error: "not_found" });
   });
 });
 
-it("reserves the word that names the owner's profile, in any case", () => {
+it("reserves 'owner' case-insensitively as a profile name", () => {
   expect(isReservedProfileName("owner")).toBe(true);
   expect(isReservedProfileName(" Owner ")).toBe(true);
   expect(isReservedProfileName("Owners")).toBe(false);
 });
 
-it("finds a name another profile has, ignoring case", () => {
+it("detects duplicate profile names case-insensitively while excluding the target ID", () => {
   const profiles = [
     { id: "a", name: "Kids" },
     { id: "b", name: "Guests" },

@@ -1,4 +1,4 @@
-/** By the characters alone, whatever the locale, so that every device agrees. */
+/** Locale-independent lexicographical string comparison for deterministic cross-device ordering. */
 export function compareIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }

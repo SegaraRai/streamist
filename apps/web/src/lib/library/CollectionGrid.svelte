@@ -39,19 +39,19 @@
   }: {
     collections: Collection[];
     context?: string;
-    /** Shows only the one row of collections that fits the grid's width. */
+    /** Restricts display to a single row fitting the grid's current column count. */
     rows?: 1;
   } = $props();
 
   const app = useApp();
   const client = app.client;
 
-  // One menu serves every card: a right click points it at the card it was made on.
+  // Shared menu instance reused across all cards, retargeted on context menu or button click.
   let menuHost = $state<HTMLElement>();
   let menuTarget = $state<Collection | null>(null);
-  // The card keeps its hover look while its menu is open, as a row does with its own menu.
+  // Keep the card's hover state active while its menu is open, matching track rows.
   let menuOpen = $state(false);
-  // Only a menu of the card's button keeps the card's buttons shown; a right click has its own place.
+  // Only keep the card's action buttons visible when opened from the card's menu button, not right-click.
   let menuFromButton = $state(false);
   let dialogOpen = $state(false);
   let container = $state<HTMLDivElement>();
@@ -60,12 +60,12 @@
   const grid = new MeasuredGrid({
     kind: () => "collections",
     keys: () => collections.map(({ id }) => id),
-    // Drawn before the scroll position is restored, for the transition back to it.
+    // Always render the view-transition target card before scroll restoration completes.
     include: () =>
       collections.findIndex((item) => app.collectionViewTransitionTarget === collectionKey(item)),
   });
   const columns = $derived(grid.columns ?? 1);
-  // Until the columns are known, the styles below hide what is beyond the rows asked for.
+  // Before column count is measured, CSS clips overflow beyond the requested row count.
   const clipped = $derived(rows !== undefined && grid.columns === null);
   const collections: Collection[] = $derived(
     rows ? allCollections.slice(0, (grid.columns ?? MAX_COLUMNS) * rows) : allCollections,
@@ -83,7 +83,7 @@
       return;
     }
     event.preventDefault();
-    // The menu key and Shift+F10 open the menu at the card's button instead of the pointer.
+    // Context menu key and Shift+F10 anchor the menu to the card's menu button rather than the pointer.
     const button =
       event.button === 2
         ? null
@@ -93,7 +93,7 @@
     });
   }
 
-  /** Opens the menu below the card's button, or without one as `open` does. */
+  /** Opens the shared action menu anchored to `button`, or delegates positioning to `open`. */
   async function showMenu(
     item: Collection,
     button: HTMLElement | null,
@@ -119,7 +119,7 @@
     };
   }
 
-  /** Focuses a card for a neighbouring list: the first one, or from below that of the last row. */
+  /** Focuses the entry card when navigating from an adjacent list (first card, or first card of the last row from below). */
   function enter({ key, place }: ListEntry) {
     const last = collections.length - 1;
     if (!container || last < 0) {
@@ -140,7 +140,7 @@
       count: collections.length,
       columns,
     });
-    // Home and End go to the ends of a group of lists first, and within the grid only without one.
+    // Home and End navigate to the ends of the enclosing list group first, falling back to this grid.
     if (groupKey && passToNeighbour(event, container, card)) {
       event.preventDefault();
     } else if (index !== undefined) {
@@ -163,7 +163,7 @@
     }
   }
 
-  /** Shift with Enter plays a card, which Enter opens; on a link, it would open a new window. */
+  /** Plays the collection on Shift+Enter (preventing the browser's default new-window link behavior). */
   function playByKey(event: KeyboardEvent, item: Collection) {
     if (
       event.key !== "Enter" ||
@@ -191,7 +191,7 @@
   {@attach onListEntry(enter)}
   bind:this={container}
   {...style("relative h-(--vv-total) min-h-px [overflow-anchor:none]", {
-    // Until it is measured, the grid is as high as the cards it draws.
+    // Use auto height until the grid is measured so rendered cards determine container height.
     "--vv-total": drawn.totalHeight === null ? "auto" : `${drawn.totalHeight}px`,
     "--vv-offset": `${drawn.offset}px`,
   })}
@@ -275,7 +275,7 @@
         </div>
         <div {...style("grid w-full pt-3 content-start gap-1 text-left")}>
           <div {...style("flex min-w-0 items-start gap-1")}>
-            <!-- The artwork above links to the same page, and is the one Tab stops at. -->
+            <!-- The artwork link above navigates to the same URL and serves as the single Tab stop. -->
             <a
               {...style("w-fit max-w-full flex-1 text-left bg-transparent")}
               href={client.href(collectionPath(item))}
@@ -292,8 +292,8 @@
                 {item.title}
               </strong>
             </a>
-            <!-- A touch screen has no room to spare beside the title: a long press opens the menu, and
-                 the button is there for screen readers and keyboards. -->
+            <!-- On touch screens, long-press opens the menu; keep the button visually hidden for
+                 screen readers and keyboard users to save space beside the title. -->
             <button
               {...style(
                 "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
@@ -349,7 +349,7 @@
   bind:this={menuHost}
   {...style("contents")}
   ontogglecapture={(event) => {
-    // A dialog the menu opened keeps its item marked, as the menu did.
+    // Keep the card highlighted while a dialog opened from its action menu remains open.
     if (event.target instanceof Element && event.target.matches("[data-action-popover]")) {
       menuOpen = event.newState === "open";
     } else if (event.target instanceof HTMLDialogElement) {

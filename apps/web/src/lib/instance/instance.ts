@@ -34,8 +34,8 @@ export async function getBackups(client: ClientContext): Promise<BackupStatus> {
 }
 
 /**
- * Whether the backups need the owner's attention: the latest run did not back up everything,
- * or nothing complete was written in the last two days.
+ * Returns whether backups require owner attention: either the latest run did not succeed,
+ * or no complete backup has succeeded within the last 48 hours.
  */
 export function backupsNeedAttention(status: BackupStatus, now: number): boolean {
   const { latest, lastSucceededAt } = status;
@@ -57,8 +57,8 @@ export async function getInvitations(client: ClientContext): Promise<Invitation[
 }
 
 /**
- * Makes a registration link. The two refusals the owner can act on get messages of their own:
- * too many open links, and a username a member already has.
+ * Creates a registration invitation link. Maps actionable API errors (`limit_exceeded` and
+ * `username_unavailable`) to specific localized messages.
  */
 export async function createInvitation(
   client: ClientContext,

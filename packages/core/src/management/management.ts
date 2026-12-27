@@ -37,7 +37,7 @@ import {
   textInput,
 } from "../text/text.ts";
 
-// What a command may change is tidied as it comes in; see `text.ts`.
+// Command text inputs are normalized on parse; see `text.ts`.
 
 const AliasesInputSchema = z.array(lineInput());
 

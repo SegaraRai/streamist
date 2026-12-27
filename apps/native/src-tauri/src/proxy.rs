@@ -1,13 +1,13 @@
-//! The proxy that is set in Windows. reqwest reads it, but takes `https=host:port`, the proxy for
-//! HTTPS, for one that is itself reached by TLS (hyper-util 0.1.22), so nothing would connect.
+//! Reads the Windows system HTTPS proxy setting. `reqwest` (via `hyper-util` 0.1.22) misinterprets
+//! per-protocol `https=host:port` entries as TLS-to-proxy URLs (`https://host:port`), causing
+//! connections to fail.
 
 use reqwest::{ClientBuilder, NoProxy, Proxy};
 use windows_registry::CURRENT_USER;
 
 const SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
 
-/// Names the proxy for HTTPS where Windows has one for each protocol. The environment variables
-/// go first, as they do in reqwest.
+/// Configures the Windows per-protocol HTTPS proxy unless `HTTPS_PROXY` or `ALL_PROXY` is set.
 pub fn with_https_proxy(client: ClientBuilder) -> ClientBuilder {
     let named = ["HTTPS_PROXY", "ALL_PROXY"]
         .iter()
@@ -29,7 +29,7 @@ fn https_proxy() -> Option<Proxy> {
     Some(proxy.no_proxy(NoProxy::from_string(&exceptions(&except))))
 }
 
-/// The address in `http=host:port;https=host:port`. The proxy speaks HTTP unless it says otherwise.
+/// Extracts the `https=` entry from `http=host:port;https=host:port`, defaulting to `http://`.
 fn https_address(servers: &str) -> Option<String> {
     let address = servers
         .split(';')
@@ -41,7 +41,8 @@ fn https_address(servers: &str) -> Option<String> {
     })
 }
 
-/// `192.168.*;*.example.com` as reqwest takes it: `192.168.0.0/16,example.com`.
+/// Converts Windows `ProxyOverride` entries (e.g. `192.168.*;*.example.com`) into `reqwest`
+/// `NoProxy` syntax (`192.168.0.0/16,example.com`).
 fn exceptions(except: &str) -> String {
     let entry = |entry: &str| {
         let fixed: Vec<_> = entry.split('.').take_while(|part| *part != "*").collect();
@@ -79,7 +80,7 @@ mod tests {
             address("https=https://proxy.example:8443").as_deref(),
             Some("https://proxy.example:8443")
         );
-        // reqwest reads these well.
+        // Handled directly by reqwest without this override.
         assert_eq!(address("10.0.0.1:8080"), None);
         assert_eq!(address("http=10.0.0.1:80"), None);
     }

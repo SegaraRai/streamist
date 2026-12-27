@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { handlers } from "../test-fixtures.ts";
 
-it("lists the query tables without asking the server", async () => {
+it("returns the SQL schema locally without calling the server", async () => {
   const { tools, requests } = handlers(() => Response.json({}));
   const { value } = await tools.get_library_schema({});
   expect(requests).toEqual([]);
@@ -12,7 +12,7 @@ it("lists the query tables without asking the server", async () => {
   expect((value as { notes: string[] }).notes.join(" ")).toContain("LIKE");
 });
 
-it("runs a query and lets the agent fix the one it got wrong", async () => {
+it("executes a query and returns structured errors for query failures", async () => {
   const answer = {
     revision: 3,
     columns: ["track_id"],
@@ -43,7 +43,7 @@ it("runs a query and lets the agent fix the one it got wrong", async () => {
     },
   ]);
 
-  // The agent reads why a query failed, and whether changing it would help.
+  // Return structured error codes so callers can distinguish query errors from server failures.
   for (const [status, code, message] of [
     [400, "invalid_query", "no such column: nope"],
     [422, "query_timeout", "The query took too long."],

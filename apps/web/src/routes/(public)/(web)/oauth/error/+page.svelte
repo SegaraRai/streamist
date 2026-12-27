@@ -1,6 +1,6 @@
 <!--
-  Where `/oauth/authorize` sends the browser when it cannot trust the app with the person. What it
-  shows comes from its address only in fixed forms: see `readAuthorizationFailure`.
+  Error page that `/oauth/authorize` redirects to when the client cannot be trusted. Displayed
+  details are restricted to fixed query parameter forms; see `readAuthorizationFailure`.
 -->
 <script lang="ts">
   import { page } from "$app/state";
@@ -17,7 +17,7 @@
 
   const failure = $derived(readAuthorizationFailure(page.url.searchParams));
 
-  // In English whatever the language of the page is, for whoever reads the report.
+  // Always in English regardless of page locale, for diagnostic bug reports.
   const details = $derived(
     failure
       ? [

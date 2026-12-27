@@ -8,36 +8,36 @@ import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-ges
 import type { PlayerState } from "./player/player-state.svelte.ts";
 import { queueNeighbors } from "./queue-neighbors.ts";
 
-/** How far a drag moves the tracks when there is none on that side. */
+/** Rubber-band drag multiplier when swiping past the first or last track. */
 const RESISTANCE = 0.22;
-/** How long to show the track swiped to while another device is still switching to it. */
+/** Timeout (ms) to hold the target track in view while waiting for a remote device to switch. */
 const REMOTE_WAIT_MILLIS = 2_500;
-/** How long a track that the buttons moved to takes to slide in. */
+/** Slide animation duration (ms) when tracks change via buttons or shortcuts. */
 const SLIDE_MILLIS = 320;
 
 /**
- * Swiping sideways between tracks. The tracks follow the finger, and letting go either moves on to
- * the neighbor or springs back. Create it while a component initializes.
+ * Horizontal touch-swipe controller for skipping between adjacent tracks. Tracks follow pointer
+ * movement and either settle onto the neighbor or spring back. Must be created during component init.
  */
 export class TrackSwipe {
-  /** How far the tracks are from their place, in pixels. */
+  /** Horizontal translation offset in pixels. */
   offset = $state(0);
-  /** How long they take to get to `offset`, in milliseconds; 0 while they follow the finger. */
+  /** CSS transition duration in milliseconds (0 while actively dragging). */
   duration = $state(0);
   readonly neighbors = $derived.by(() =>
     queueNeighbors(this.#player.queue, this.#player.currentIndex, this.#player.upcoming),
   );
-  /** The width from one track to the next. */
+  /** Distance in pixels between adjacent track panes. */
   distance: () => number = () => innerWidth;
 
   readonly #player: PlayerState;
   #currentId: string | undefined;
-  /** The tracks on either side of the current one, as they last were. */
+  /** Previous and next track IDs from the last render, used to infer slide direction on track changes. */
   #around: {
     previous?: string | undefined;
     next?: string | undefined;
   } = {};
-  /** Whether `#settling` is a slide the buttons started, which another press may follow. */
+  /** True when `#settling` is a button-triggered slide that can be interrupted by another skip. */
   #sliding = false;
   #touchId: number | null = null;
   #axis: "horizontal" | "vertical" | null = null;
@@ -54,14 +54,13 @@ export class TrackSwipe {
   constructor(player: PlayerState) {
     this.#player = player;
     this.#currentId = player.current?.id;
-    // Before the new current track renders in its place, so that nothing moves twice.
+    // Run before DOM updates so track-change animations start without an intermediate jump.
     $effect.pre(() => {
       const id = player.current?.id;
       const { previous, next } = this.neighbors;
       untrack(() => {
         if (id !== this.#currentId) {
-          // Moved by the buttons, a shortcut or the end of a track rather than by a swipe: the
-          // tracks slide as a swipe would have moved them.
+          // Animate non-swipe track changes (buttons, shortcuts, auto-advance) like a swipe.
           const direction =
             this.#settling && !this.#sliding
               ? 0
@@ -87,17 +86,17 @@ export class TrackSwipe {
     });
   }
 
-  /** Whether neighbors may be in sight. */
+  /** True while offset or transition is active and neighbor panes should be visible. */
   get moving(): boolean {
     return this.offset !== 0 || this.duration !== 0;
   }
 
-  /** Whether the tracks follow a finger right now, rather than move by themselves. */
+  /** True while actively dragging (non-zero offset with 0ms transition duration). */
   get following(): boolean {
     return this.offset !== 0 && this.duration === 0;
   }
 
-  /** The track coming into sight and how much of the way to it is done, from 0 to 1. */
+  /** Incoming neighbor track and normalized progress (0 to 1) during a swipe. */
   get toward(): { track: Track; amount: number } | null {
     const track = this.offset === 0 ? null : (this.#toward(this.offset)?.track ?? null);
     return (
@@ -108,7 +107,7 @@ export class TrackSwipe {
     );
   }
 
-  /** Listens on the element whose touches move the tracks. */
+  /** Svelte attachment that binds touch gesture listeners to the swipe container. */
   readonly gesture: Attachment<HTMLElement> = (node) => {
     const start = (event: TouchEvent) => this.#start(event);
     const move = (event: TouchEvent) => this.#move(event);
@@ -133,7 +132,7 @@ export class TrackSwipe {
   };
 
   #start(event: TouchEvent) {
-    // A second swipe right after the first starts from the track that one led to.
+    // Commit any in-progress settle immediately so a rapid second swipe starts from the new track.
     this.#finish();
     const touch = event.touches[0];
     if (
@@ -191,7 +190,7 @@ export class TrackSwipe {
     if (this.#axis !== "horizontal") {
       return;
     }
-    // A finger that rested before it left the screen throws nothing.
+    // Zero out velocity if the finger paused for >= 80ms before lifting.
     const velocity = event.timeStamp - this.#lastTime >= 80 ? 0 : this.#velocity;
     const delta = touch.clientX - this.#startX;
     const projected = delta + velocity * 160;
@@ -205,7 +204,7 @@ export class TrackSwipe {
     return Array.from(touches).find(({ identifier }) => identifier === this.#touchId);
   }
 
-  /** The track a drag in this direction uncovers. */
+  /** Returns the neighbor track revealed by a horizontal drag of `delta` pixels. */
   #toward(delta: number): PlaybackQueueItem<Track> | null {
     return delta > 0 ? this.neighbors.previous : this.neighbors.next;
   }
@@ -226,7 +225,7 @@ export class TrackSwipe {
     };
   }
 
-  /** Ends the move that is under way, and plays the track it led to. */
+  /** Completes the active settle transition and skips playback to the target track if any. */
   #finish() {
     if (!this.#settling) {
       return;
@@ -242,7 +241,7 @@ export class TrackSwipe {
       this.#currentId = target.track.id;
       this.#reset();
     } else {
-      // Another device plays: the change arrives once it has switched.
+      // Remote device playback: hold visual position until the hub confirms the track change.
       this.#settling = {
         target: null,
         timer: setTimeout(() => this.#settle(null, 0), REMOTE_WAIT_MILLIS),
@@ -251,8 +250,8 @@ export class TrackSwipe {
   }
 
   /**
-   * Shows the track that was current where it stood, then slides the new one in: from the right
-   * for the next track (`direction` 1), from the left for the previous one.
+   * Slides the new current track into view (`direction = 1` from the right for next, `-1` from
+   * the left for previous).
    */
   #slideIn(direction: 1 | -1) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -261,7 +260,7 @@ export class TrackSwipe {
     this.duration = 0;
     const start = direction * this.distance();
     this.offset = start;
-    // The start is laid out first, so that the move from it to the end is animated.
+    // Force layout at the start offset before enabling the transition to 0.
     void tick().then(() => {
       if (this.#sliding && this.offset === start) {
         document.body.getBoundingClientRect();

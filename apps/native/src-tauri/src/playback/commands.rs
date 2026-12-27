@@ -1,4 +1,4 @@
-//! Runs the session's requests on the player of this process.
+//! Dispatches playback session commands to the in-process native player.
 
 #[cfg(target_os = "windows")]
 use std::time::Duration;
@@ -44,7 +44,7 @@ struct SetVolume {
     volume: f64,
 }
 
-/// Runs a command of `NativePlaybackBackend`. All but two answer with how the player stands then.
+/// Executes a `NativePlaybackBackend` command. Most commands return the updated `PlaybackSnapshot`.
 pub(super) async fn run(
     app: &AppHandle,
     command: &str,
@@ -105,7 +105,7 @@ pub(super) async fn run(
             forward_controls(app, manager, accounts, forward, remote)?;
             return Ok(Value::Null);
         }
-        // The controls of Windows have no list of outputs that an app could add to.
+        // Windows system media controls do not expose an app-configurable output device list.
         "playback_offer_outputs" => return Ok(Value::Null),
         "playback_clear" => clear(app, manager, store),
         _ => Err(PlaybackError::Native(format!("unknown command {command}"))),
@@ -113,7 +113,7 @@ pub(super) async fn run(
     serde_json::to_value(snapshot).map_err(|error| PlaybackError::Native(error.to_string()))
 }
 
-/// Opens the file of a track, which begins to arrive if it is not on this device.
+/// Opens a track's media reader, starting an on-demand fetch if not cached locally.
 #[cfg(target_os = "windows")]
 async fn open_file(
     app: &AppHandle,
@@ -121,7 +121,7 @@ async fn open_file(
     profile: &str,
     media: &PlaybackMedia,
 ) -> Result<TrackFile, PlaybackError> {
-    /// How long to wait for the size of a file whose size the page does not know.
+    /// Timeout waiting to learn the byte size of a file when not provided by the page.
     const WAIT: Duration = Duration::from_secs(20);
 
     let native = |error: String| PlaybackError::Native(error);
@@ -169,14 +169,14 @@ async fn load(
         show_playing(app, snapshot.playing, player.media());
         Ok(snapshot)
     })?;
-    // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
+    // Inline `data:` artwork is applied immediately for the loaded track; remote URLs fetch asynchronously.
     #[cfg(target_os = "windows")]
     show_artwork_later(app, auth, &media);
     let _ = app;
     Ok(snapshot)
 }
 
-/// Has media follow the loaded one without a gap, or nothing.
+/// Queues or clears the next track for gapless transition after the current track.
 async fn set_next(
     app: &AppHandle,
     manager: &PlaybackManager,
@@ -258,7 +258,7 @@ fn seek(
     })
 }
 
-/// Takes new metadata or gain for the loaded or the reserved track, without loading it again.
+/// Updates metadata or replay gain for the loaded or reserved track without reloading media.
 fn update_metadata(
     app: &AppHandle,
     manager: &PlaybackManager,
@@ -278,8 +278,8 @@ fn update_metadata(
     })
 }
 
-/// Has the system's controls ask the session, because another device plays, and show what plays
-/// there; or has them act on the player.
+/// Configures whether system media controls forward actions to the session (for remote device
+/// playback) and display remote track metadata, or control the local player directly.
 fn forward_controls(
     app: &AppHandle,
     manager: &PlaybackManager,

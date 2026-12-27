@@ -59,7 +59,7 @@ export function drawerSettleDuration(
   return Math.round(Math.min(260, Math.max(90, duration)));
 }
 
-/** Whether a touch starts in something that takes sideways swipes itself. */
+/** Returns whether the touch started inside an element that handles its own horizontal swipes. */
 function startsInOwnSwipe(target: EventTarget | null): boolean {
   return (
     typeof Element !== "undefined" &&

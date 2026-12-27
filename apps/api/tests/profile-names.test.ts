@@ -96,7 +96,7 @@ it("keeps profile names unique and the owner's word out of managed ones", async 
   }
 });
 
-it("names new profiles by UUIDv7, and keeps those with a random UUID", async () => {
+it("assigns UUIDv7 IDs to new profiles while preserving existing random UUIDs", async () => {
   const { db, library } = await openLibrary();
   try {
     const caller = {

@@ -4,8 +4,8 @@ import { UNMEASURED_VIEWPORT } from "./first-draw.ts";
 import { FixedRows } from "./fixed-rows.svelte.ts";
 import { fixedRowWindow } from "./rows.ts";
 
-describe("a list whose scroller is not bound yet", () => {
-  it("measures nothing and draws no more than an unmeasured screen shows", () => {
+describe("FixedRows before scroll container is bound", () => {
+  it("skips measurement and bounds rendered rows to UNMEASURED_VIEWPORT", () => {
     const rows = new FixedRows({
       count: () => 4_260,
       rowHeight: 64,

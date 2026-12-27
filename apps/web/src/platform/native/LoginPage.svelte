@@ -36,8 +36,8 @@
   }
 
   /**
-   * Opens the scope the host named. Each account starts in a document of its own, which takes the
-   * place of this page: going back does not ask for an account again.
+   * Navigates to the host-assigned account scope path. Each account runs in its own document and
+   * replaces this page in history so navigating back does not return to account selection.
    */
   function open(path: string) {
     if (transitioning) {
@@ -128,8 +128,8 @@
       {$t`Connect to your server`}
     </h2>
     {#if saved.length > 0}
-      <!-- Many accounts scroll here, so that the form below stays in view. The height is whole rows
-           and a half, which shows that there are more. -->
+      <!-- Scroll when many accounts are saved so the form below stays visible. The max-height snaps
+           to whole rows plus half a row to signal additional scrollable items. -->
       <div
         {@attach scrollbar()}
         {...style(

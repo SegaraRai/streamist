@@ -10,17 +10,17 @@ import { fail, ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
 /**
- * Restoring a library never touches the one in use: a backup is loaded into a new Durable Object,
- * and the account is then pointed at it. The library it had stays as it was, to go back to.
+ * Library restore never mutates the active Durable Object: backups are loaded into a new Durable
+ * Object and then activated by switching the account's pointer, leaving the previous library intact
+ * for rollback.
  */
 
-/** Kept beside the SQL tables, so that no backup carries it into another library. */
+/** KV key stored outside SQL tables so backups do not copy restore metadata into other libraries. */
 const STATE_KEY = "restore";
 
 /**
- * How far a library jumps ahead when it takes over. Devices and caches know a library by its
- * revision, so one that was already used must never name other contents. The jump also covers a
- * library in use that can no longer be asked for its revision.
+ * Revision increment applied on activation so clients and caches never collide with revisions
+ * previously served by the old library (including when the old library is unreachable).
  */
 const REVISION_JUMP = 1_000_000;
 
@@ -28,13 +28,13 @@ const STAGED = "restore:";
 
 export interface RestoreState {
   /**
-   * Whether the library's background work waits: a library that is not in use must not delete
-   * objects that the one in use still needs, nor start transcoding.
+   * When true, pauses background work (object deletion and cloud dispatch) so an inactive library
+   * cannot delete R2 media still referenced by the active library or start transcoding.
    */
   held: boolean;
-  /** The backup the library was loaded from; null for the library an account had before. */
+  /** Source backup metadata for a restored library, or null for an account's original library. */
   backup: { key: string; createdAt: string; revision: number } | null;
-  /** Whether the library is complete; a load that was interrupted leaves it false. */
+  /** False while a backup load is in progress or was interrupted before completion. */
   ready: boolean;
 }
 
@@ -57,19 +57,19 @@ function setHeld(lib: LibraryDurableObject, held: boolean): void {
   } satisfies RestoreState);
 }
 
-/** Stops the library's background work, and answers with its revision. */
+/** Pauses background work on this library and returns its current revision. */
 export function holdLibrary(lib: LibraryDurableObject): number {
   setHeld(lib, true);
   return currentRevision(lib);
 }
 
-/** Lets the library's background work go on. */
+/** Resumes background work and reschedules the deletion alarm. */
 export async function releaseLibrary(lib: LibraryDurableObject): Promise<void> {
   setHeld(lib, false);
   await scheduleDeletionAlarm(lib);
 }
 
-/** Moves the library past every revision that the account's devices may have seen. */
+/** Advances the library revision past `seen` by `REVISION_JUMP` and invalidates snapshot caches. */
 export function raiseRevision(lib: LibraryDurableObject, seen: number): number {
   const revision = Math.max(currentRevision(lib), seen) + REVISION_JUMP;
   setLibraryRevision(lib, revision);
@@ -116,7 +116,7 @@ export async function loadLibraryBackup(lib: LibraryDurableObject, key: string) 
   }
 }
 
-/** Deletes everything, and leaves the library as new, since the object may stay in memory. */
+/** Clears all storage and alarms, then reinitializes an empty schema (in case the DO stays in memory). */
 export async function emptyLibrary(lib: LibraryDurableObject): Promise<void> {
   await lib.ctx.storage.deleteAlarm();
   await lib.ctx.storage.deleteAll();
@@ -126,8 +126,8 @@ export async function emptyLibrary(lib: LibraryDurableObject): Promise<void> {
 type StagedRows = Map<string, { columns: string[]; count: number }>;
 
 /**
- * Copies the rows into tables without constraints: they arrive over many turns, in no order that
- * the foreign keys would allow.
+ * Streams backup rows into unconstrained staging tables because rows arrive across async turns
+ * and not in foreign-key dependency order.
  */
 async function stageBackup(lib: LibraryDurableObject, body: ReadableStream<Uint8Array>) {
   let head: BackupHead | undefined;
@@ -161,7 +161,7 @@ async function stageBackup(lib: LibraryDurableObject, body: ReadableStream<Uint8
   return { head, rows };
 }
 
-/** Puts the backup's own tables in place of the new library's, and brings them up to date. */
+/** Replaces this library's tables with the staged backup tables and runs any pending migrations. */
 function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: StagedRows): void {
   const { sql } = lib;
   const create = (type: string) => {
@@ -178,8 +178,7 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
     }
   }
   create("table");
-  // While keys are unresolved, SQLite looks for the children of every row it inserts. Without an
-  // index on each key that reads the whole table each time, too slow for a large library.
+  // Create temporary indexes on foreign-key columns so deferred FK checks avoid full table scans.
   const indexes: string[] = [];
   for (const table of rows.keys()) {
     const keys = new Map<number, string[]>();
@@ -198,8 +197,7 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
     const list = columns.map(quote).join(", ");
     sql.exec(`INSERT INTO ${quote(table)} (${list}) SELECT ${list} FROM ${quote(STAGED + table)}`);
   }
-  // A Durable Object finds a broken key only after the transaction, and then resets without
-  // telling the caller, so look for one here.
+  // Check foreign keys explicitly inside the transaction; DOs otherwise abort silently on commit.
   const [broken] = sql.exec<{ table: string }>("PRAGMA foreign_key_check").toArray();
   if (broken) {
     throw new Error(`a row of ${broken.table} refers to one that is missing`);
@@ -210,7 +208,7 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
   for (const table of rows.keys()) {
     sql.exec(`DROP TABLE ${quote(STAGED + table)}`);
   }
-  // Triggers come last: the backup already holds what they would record.
+  // Create indexes, triggers, and views last since the backup already contains trigger-derived rows.
   create("index");
   create("trigger");
   create("view");
@@ -221,7 +219,7 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
     throw new Error("it comes from a newer release of Streamist: update the instance first");
   }
   migrate(lib);
-  // The triggers that keep the tables consistent came after the rows.
+  // Verify trigger invariants retroactively since triggers were created after row insertion.
   for (const query of INCONSISTENCIES) {
     const [found] = sql.exec<{ id: string }>(query).toArray();
     if (found) {

@@ -14,7 +14,7 @@
 
   const app = useApp();
 
-  // An edit replaces the name until it is saved.
+  // Local draft overriding the saved device name while editing.
   let editedDeviceName = $state<string | null>(null);
 
   const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
@@ -277,7 +277,7 @@
         >
           {$t`View list`}
         </button>
-        <!-- As wide as the controls of the other settings. -->
+        <!-- Match the width of the other settings select controls. -->
         <span {...style("w-48 flex-none max-split:w-auto max-split:flex-1")}>
           <select
             {...style("form-control")}

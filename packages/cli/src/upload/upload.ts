@@ -54,8 +54,8 @@ export interface PlannedSource {
 }
 
 /**
- * The encoding to read a CUE sheet in: the one asked for, or the detected one when detection is
- * sure. When it is not, the choice is the caller's, so this fails with what each encoding reads.
+ * Resolves the text encoding for a CUE sheet: uses `requested` if given, or the detected encoding
+ * when confident. Throws with candidate decoded previews if detection is ambiguous.
  */
 function cueEncoding(
   name: string,
@@ -87,10 +87,10 @@ function cueEncoding(
 }
 
 /**
- * Group a CUE sheet, an audio file or a directory into import sources the same way the web
- * importer does: each CUE sheet claims the audio it references, and images in a directory with
- * a single source become its artwork, and its logs, notes and booklets the attachments of its
- * album. Lyrics files go along with the loose audio of their name.
+ * Groups a CUE sheet, audio file, or directory into import sources matching the web importer:
+ * each CUE sheet claims its referenced audio files; in a single-source directory, images become
+ * artwork and logs/notes/booklets become album attachments; lyrics files pair with matching
+ * loose audio files.
  */
 export async function planSources(
   input: string,
@@ -156,7 +156,7 @@ export async function planSources(
     const stems = new Set(audio.map(({ name }) => fileStem(name)));
     const lyrics: typeof siblings = [];
     for (const file of siblings) {
-      // An empty file cannot be uploaded, and would stop the import for nothing.
+      // Skip empty lyrics files, which cannot be uploaded and would abort the import.
       if (
         isLyricsFile(file.name) &&
         stems.has(fileStem(file.name)) &&
@@ -190,13 +190,13 @@ export async function planSources(
     );
     for (const { name, path } of siblings) {
       const kind = formatForFilename(name)?.kind;
-      // Those of its audio are taken already.
+      // Lyrics files matching loose audio were already added above.
       if (kind !== "supplemental" || isLyricsFile(name)) {
         continue;
       }
       const { size } = await stat(path);
       if (size > LIMITS.attachmentBytes) {
-        // Said before anything is sent, as the server would refuse it in the middle of the import.
+        // Fail before uploading anything, since the server would reject it mid-import.
         throw new Error(
           `${name} is larger than ${String(LIMITS.attachmentBytes / (1024 * 1024))} MiB, so the album cannot keep it. Move it elsewhere to import the rest.`,
         );
@@ -227,7 +227,7 @@ function data<T>(result: { ok: boolean; data?: T }): T {
   return result.data;
 }
 
-/** Uploads a file, in parts when it is large, as `request` says beyond its name, size and digest. */
+/** Uploads a file (using multipart upload when large) with metadata from `request` plus filename, size, and SHA-256. */
 export async function uploadFile(
   api: Api,
   path: string,
@@ -422,7 +422,7 @@ export async function uploadSource(
   };
 }
 
-/** Claim every pending item of a local job, transcode it here and report the result. */
+/** Claims every pending item in a local job, transcodes it locally, and reports the result. */
 export async function transcodeLocally(
   api: Api,
   jobId: string,

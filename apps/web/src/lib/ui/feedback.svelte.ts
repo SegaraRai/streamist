@@ -5,8 +5,8 @@ import { getContext, setContext } from "svelte";
 const KEY = Symbol("page-feedback");
 
 /**
- * What a page tells after an action, such as settings or the trash: one message at a time, shown
- * at the top of the page. A success goes on its own after a while; a failure stays until it is read.
+ * Page-level status banner state (e.g. for Settings or Trash): displays one message at a time at
+ * the top of the page. Success messages auto-dismiss; error messages persist until dismissed.
  */
 export class PageFeedback {
   message = $state<{
@@ -32,7 +32,7 @@ export class PageFeedback {
     this.message = null;
   }
 
-  /** Runs an action and says how it went. */
+  /** Executes `action`, showing `success` on completion or a generic failure message on error. */
   async run(action: () => Promise<void>, success: MessageDescriptor): Promise<void> {
     this.clear();
     try {

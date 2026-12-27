@@ -17,15 +17,15 @@ import { LibraryCommandSchema } from "../management/management.ts";
 import { PlaybackClientMessageSchema } from "../playback/playback.ts";
 import { clipLine, joinInput, lineInput, multiLine, oneLine, textInput } from "./text.ts";
 
-describe("tidy text", () => {
-  it("makes a name one line without what nobody sees", () => {
+describe("text normalization", () => {
+  it("collapses whitespace to a single line and strips invisible control/format characters", () => {
     expect(oneLine("  Track\r\nTitle\t (off  vocal)\u0000 ")).toBe("Track Title (off vocal)");
     expect(oneLine("\ufeffa\u200bb\u00ad\u202ec")).toBe("abc");
     expect(oneLine("\u200b \n")).toBe("");
     expect(oneLine("a\ud800b")).toBe("a\ufffdb");
   });
 
-  it("joins marks to their letters, and changes no other letter", () => {
+  it("normalizes combining marks to NFC while preserving kanji variants, full-width spaces, and emoji", () => {
     expect(oneLine("テ\u3099モソンク\u3099 Ame\u0301lie")).toBe(
       "デモソング Am\u00e9lie".normalize("NFC"),
     );
@@ -35,13 +35,13 @@ describe("tidy text", () => {
     }
   });
 
-  it("keeps the lines of a longer text", () => {
+  it("preserves line breaks and indentation in multi-line text while stripping control characters", () => {
     expect(multiLine("\r\n  [Verse]\r\n  a  b\t\r\n\r\nc\u0007\n\n")).toBe(
       "[Verse]\n  a  b\t\n\nc",
     );
   });
 
-  it("cuts what comes from a file, and refuses what somebody sends", () => {
+  it("truncates file-derived text with clipLine and rejects invalid or overlong user input", () => {
     expect(clipLine("a b c", 2)).toBe("a");
     expect(clipLine("🎵🎵🎵", 2)).toBe("🎵🎵");
     expect(lineInput(3).parse(" a\nb ")).toBe("a b");
@@ -55,7 +55,7 @@ describe("tidy text", () => {
 
 type Def = z.ZodType["def"] & Record<string, unknown>;
 
-/** Every string in a schema, with where it is. */
+/** Recursively collects all `z.string()` leaf schemas with their dotted field paths. */
 function strings(schema: z.ZodType, path: string, found: Map<string, z.ZodType>) {
   const def = schema.def as Def;
   const visit = (inner: unknown, at = path) => {
@@ -94,11 +94,11 @@ function strings(schema: z.ZodType, path: string, found: Map<string, z.ZodType>)
   return found;
 }
 
-/** Strings that only name something, or that a program reads. */
+/** Field path patterns for non-display identifiers and machine-parsed strings excluded from text tidying. */
 const NOT_KEPT_AS_TEXT =
   /\.(?:\w*[iI]d|ids|started|profile|query|sql|cursor|etag|filename|cueFileName|mediaType)$/u;
 
-it("tidies every text that a request may have kept", () => {
+it("normalizes every user-facing text field across all request and agent tool schemas", () => {
   const requests = new Map<string, z.ZodType>([
     ["command", LibraryCommandSchema],
     ["account", AccountUpdateRequestSchema],
@@ -119,11 +119,11 @@ it("tidies every text that a request may have kept", () => {
   }
   const untidy = [...texts].filter(([path, schema]) => {
     const { success, data } = z.safeParse(schema, "a\r\nb\u200b");
-    // One with a form of its own, such as a language, refuses this.
+    // Fields with dedicated format validation (e.g., language tags) reject the probe string.
     return success && !NOT_KEPT_AS_TEXT.test(path) && data !== "a b" && data !== "a\nb";
   });
   expect(untidy.map(([path]) => path)).toEqual([]);
-  // The walk finds what it is there for.
+  // Sanity check that the schema walker reaches nested fields.
   expect(texts.has("command.track.update.patch.lyrics")).toBe(true);
   expect(texts.has("command.album.create.credits.leadingJoin")).toBe(true);
   expect(texts.has("command.album.update.patch.discs.title")).toBe(true);

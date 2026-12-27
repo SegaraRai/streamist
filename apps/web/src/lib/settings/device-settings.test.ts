@@ -26,7 +26,7 @@ const chosen: DeviceSettings = {
   volume: 0.35,
 };
 
-it("has a default for whatever is absent or unknown", () => {
+it("falls back to defaults for missing or invalid values", () => {
   expect(DEFAULT_DEVICE_SETTINGS).toEqual({
     theme: "system",
     accentColor: null,
@@ -53,7 +53,7 @@ it("has a default for whatever is absent or unknown", () => {
   expect(deviceSettings.volume.parse("0")).toBe(0);
 });
 
-it("reads each setting from its own key, and an account's own from the account's", () => {
+it("reads global settings directly and account-scoped settings via keyOf", () => {
   const stored = new Map([
     ["streamist:color-scheme", "dark"],
     ["streamist:theme", "light"],
@@ -67,10 +67,10 @@ it("reads each setting from its own key, and an account's own from the account's
   expect(settings).toEqual({ ...DEFAULT_DEVICE_SETTINGS, theme: "dark", deviceName: "Desk" });
 });
 
-it("tells the server the settings that differ from the default", () => {
+it("serializes only non-default settings for the SSR cookie", () => {
   expect(formatDeviceSettings(DEFAULT_DEVICE_SETTINGS)).toBe("{}");
   expect(parseDeviceSettings(formatDeviceSettings(chosen))).toEqual(chosen);
-  // Well within the 4 KB a cookie can have, even with the longest name.
+  // Ensure serialized cookie stays well under the 4 KB limit even with maximum-length names.
   const longest = formatDeviceSettings({ ...chosen, deviceName: "音".repeat(80) });
   expect(encodeURIComponent(longest).length).toBeLessThan(2_000);
   for (const broken of [undefined, "", "{", "[]", "null", '{"theme":1}']) {
@@ -78,6 +78,6 @@ it("tells the server the settings that differ from the default", () => {
   }
 });
 
-it("has the defaults that the player goes by without a page", () => {
+it("matches DEFAULT_PLAYBACK_SETTINGS for shared playback defaults", () => {
   expect(DEFAULT_DEVICE_SETTINGS).toMatchObject(DEFAULT_PLAYBACK_SETTINGS);
 });

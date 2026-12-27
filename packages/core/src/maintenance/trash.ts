@@ -2,25 +2,25 @@ import { z } from "zod";
 
 import { RevisionSchema } from "../primitives.ts";
 
-/** How long a deletion stays in the trash, where it can be restored, before it is purged. */
+/** Retention period in days before trashed deletions are permanently purged. */
 export const TRASH_RETENTION_DAYS = 30;
 
 /**
- * A restore refused because what the deletion belonged to is gone: the deletions in the trash
- * that hold it, to restore first. Empty when it was purged.
+ * Error code returned when restoring a deletion requires restoring a deleted parent entity first.
+ * The `requires` list contains prerequisite trash IDs (empty if the parent was already purged).
  */
 export const TRASH_RESTORE_REQUIRES = "restore_requires";
 
-/** One deletion in the trash: what a delete command removed, restorable until `purgeAt`. */
+/** Trash entry representing a soft-deleted entity set, restorable until `purgeAt`. */
 const TrashEntrySchema = z.object({
   id: z.string().min(1),
-  /** What was deleted: the kind of entity the delete command named. */
+  /** Entity type targeted by the original delete command. */
   kind: z.enum(["track", "album", "artist", "playlist", "image", "attachment", "tag"]),
   name: z.string(),
-  /** Tracks it removed, the album's own included. */
+  /** Total tracks removed by this deletion (including tracks belonging to a deleted album). */
   trackCount: z.int().nonnegative(),
   imageCount: z.int().nonnegative(),
-  /** Stored bytes that go when it is purged. */
+  /** Stored object bytes that will be freed upon purge. */
   byteSize: z.int().nonnegative(),
   deletedAt: z.iso.datetime(),
   purgeAt: z.iso.datetime(),
@@ -34,7 +34,7 @@ export const TrashListSchema = z.object({
 
 export const TrashRestoreResultSchema = z.object({
   revision: RevisionSchema,
-  /** Entities put back. */
+  /** Number of entities restored. */
   restored: z.int().nonnegative(),
 });
 

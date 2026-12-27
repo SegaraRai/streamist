@@ -12,24 +12,24 @@ export type LibrarySnapshotData = {
   entities: PublicLibraryEntity[];
   revision: number;
   profileId?: string | null;
-  /** Present when a large library came with only what the page the server rendered shows. */
+  /** Present when SSR delivered only a partial slice of a large library. */
   part?: LibraryPart | undefined;
 };
 
-/** What the browser said about itself in its cookies. */
+/** Client environment hints read from browser cookies during SSR. */
 export type BrowserHints = {
-  /** Its ID as a playback device, once it has one. */
+  /** Playback device ID from the device cookie, if initialized. */
   deviceId?: string | null;
-  /** Whether its screen shows the wide layout of Now Playing. */
+  /** Whether the viewport uses the wide Now Playing layout. */
   wideScreen?: boolean;
   settings?: DeviceSettings;
-  /** The name the device has until it is given one. */
+  /** Fallback device display name before the user assigns a custom name. */
   defaultDeviceName?: string;
 };
 
 export type LayoutRouteData = BrowserHints & {
   playback?: PlaybackSummary | null | undefined;
-  /** What the player shows; null when nothing plays, undefined when the server could not tell. */
+  /** Initial player state: null when idle, undefined when unavailable during SSR. */
   player?: PlayerView | null | undefined;
   session: SessionData;
   activeAccount: {
@@ -43,9 +43,9 @@ export type LayoutRouteData = BrowserHints & {
     username: string;
   }[];
   librarySnapshot: LibrarySnapshotData | null;
-  /** The account's profiles and the one the page views, when the server could read them. */
+  /** Account profiles and active profile ID, when loaded during SSR. */
   profiles: ProfilesData | null;
-  /** The browser's time zone as its cookie names it, for dates the server renders. */
+  /** Browser IANA time zone from the time-zone cookie, used for SSR date formatting. */
   timeZone: string;
   renderedAt: string;
 };

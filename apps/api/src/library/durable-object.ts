@@ -101,12 +101,12 @@ import type {
 } from "./types.ts";
 import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 
-/** How long changes gather before the open pages hear of them. */
+/** Debounce window (ms) before broadcasting library revision updates to connected clients. */
 const ANNOUNCE_DELAY_MILLIS = 200;
 
 /**
- * How long changes of the imports gather before the open pages hear of them: an import changes
- * them many times a second, and each notice has every page read its imports again.
+ * Debounce window (ms) before broadcasting import job updates to connected clients.
+ * Longer than `ANNOUNCE_DELAY_MILLIS` because active imports update job state many times per second.
  */
 const ANNOUNCE_JOBS_DELAY_MILLIS = 5_000;
 
@@ -169,10 +169,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     }
   }
 
-  /**
-   * The playback hubs of the library's profiles: the owner's and each managed profile's. Every
-   * open page is connected to one of them.
-   */
+  /** Returns playback hub stubs for the owner and all managed profiles. */
   #playbackHubs() {
     const name = this.ctx.id.name;
     if (!name) {
@@ -186,8 +183,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * Tells the account's open pages, through its profiles' playback hubs, that the library
-   * changed, so that they pull the change. One notice covers the changes of a moment.
+   * Schedules a debounced library-revision notification to all profile playback hubs so connected
+   * clients pull incremental changes.
    */
   announceChange(): void {
     const name = this.ctx.id.name;
@@ -212,8 +209,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * Tells the account's open pages, through its profiles' playback hubs, that its imports moved
-   * on, so that they read them again instead of asking over and over.
+   * Schedules a debounced import-job notification to all profile playback hubs so connected
+   * clients refresh job status without polling.
    */
   announceJobs(): void {
     const name = this.ctx.id.name;
@@ -253,9 +250,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * The snapshot of a bootstrap, with the session and, when `playback` asks for it, what the
-   * playback hub of the caller's profile plays and played last, whose tracks the part of a large
-   * library then includes. Only the library knows which hub that is.
+   * Builds a bootstrap response combining the library snapshot, session metadata, and (when
+   * `playback` is true) playback hub state for the caller's profile so partial snapshots include
+   * currently/recently played tracks.
    */
   async bootstrap(
     caller: LibraryCaller,
@@ -287,8 +284,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * The managed profile whose playback hub the caller plays in, or null for the owner's. A page
-   * that names the owner's profile by its ID plays in the owner's hub, as one that names none.
+   * Returns the managed profile ID for the caller's playback hub, or null for the owner's hub
+   * (including when the caller explicitly passes the owner profile ID).
    */
   playbackProfile(caller: LibraryCaller): string | null {
     const profile = requestedProfile(this, caller);
@@ -305,8 +302,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * What decides the order of the caller's tracks in a playback context built from the library,
-   * such as all tracks: the server builds the queue the CLI and agents read from it.
+   * Returns track ordering metadata for server-side playback queue reconstruction (used by CLI and
+   * MCP agents for library-backed playback contexts).
    */
   contextTracks(caller: LibraryCaller): ContextTrack[] {
     const profile = requestedProfile(this, caller);
@@ -317,7 +314,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     );
   }
 
-  // What the caller's profile played.
+  // Play history for the caller's profile.
 
   recordPlays(caller: LibraryCaller, plays: readonly Play[]) {
     return recordPlays(this, caller, plays);
@@ -331,7 +328,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return playsAfter(this, caller, from);
   }
 
-  /** Erases plays, also from what the profile's playback hub shows as played last. */
+  /** Purges play history records and clears matching last-played state from the profile's playback hub. */
   async purgePlays(caller: LibraryCaller, request: PlayPurgeRequest) {
     const { purged, erased } = purgePlays(this, caller, request).data;
     const name = this.ctx.id.name;
@@ -355,7 +352,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(404, "Track not found");
   }
 
-  /** For the query sandbox, about tracks that {@link sync} answered it. */
+  /** Returns long text fields (comments, lyrics) for tracks synced into the query sandbox. */
   trackTexts(trackIds: readonly string[]) {
     return readTrackTexts(this, trackIds);
   }
@@ -435,8 +432,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return pushMutations(this, caller, request);
   }
 
-  // The trash. Only the owner's own view lists it: a managed profile must not see what is hidden
-  // from it by way of what was deleted.
+  // Trash operations. Restricted to the owner view so managed profiles cannot inspect hidden items.
 
   trash(caller: LibraryCaller) {
     return this.#ownerView(caller) ? listTrash(this) : fail(403, "Trash is the owner's");
@@ -448,14 +444,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(403, "Trash is the owner's");
   }
 
-  /** The originals a deletion in the trash holds, as an archive to download. */
+  /** Plans a downloadable ZIP archive of the original files retained by a trash entry. */
   trashOriginals(caller: LibraryCaller, trashId: string) {
     return this.#ownerView(caller)
       ? trashOriginals(this, trashId)
       : fail(403, "Trash is the owner's");
   }
 
-  /** Purges one deletion, or every one with no id. Nothing brings it back after this. */
+  /** Permanently purges one trash entry (or all entries if `trashId` is null). Irreversible. */
   async purgeTrash(caller: LibraryCaller, trashId: string | null) {
     if (!this.#ownerView(caller)) {
       return fail(403, "Trash is the owner's");
@@ -486,7 +482,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   // Maintenance.
 
-  /** Counts one request of the account on the UTC day, for the daily ceiling; returns the count. */
+  /** Increments and returns the account's request count for the given UTC date (`YYYY-MM-DD`). */
   countRequest(day: string): number {
     const key = `requests:${day}`;
     const kv = this.ctx.storage.kv;
@@ -502,18 +498,18 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return count;
   }
 
-  /** Images an owner has, for the ceiling an image upload checks. */
+  /** Returns the current image count for an owner entity to enforce upload limits. */
   imageCount(owner: { type: string; id: string }): number {
     const row = countOwnerImages.runSync(this.sql, { ownerId: owner.id });
     return row?.count ?? 0;
   }
 
-  /** How many more attachments an album takes, or null when there is no such album. */
+  /** Returns remaining attachment capacity for an album, or null if the album does not exist. */
   attachmentRoom(albumId: string): number | null {
     return attachmentRoom(this, albumId);
   }
 
-  /** Whether the library keeps a file as an attachment. */
+  /** Returns whether an attachment entity exists in the library. */
   hasAttachment(attachmentId: string): boolean {
     return entityExists(this, "attachment", attachmentId);
   }
@@ -535,7 +531,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return reconcileObjectDeletions(this);
   }
 
-  /** A Response, so a large library streams out instead of crossing RPC as one value. */
+  /** Streams a gzipped JSON backup as a Response to avoid single-value RPC size limits. */
   backup(): Promise<Response> {
     return backup(this);
   }
@@ -565,12 +561,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return raiseRevision(this, seen);
   }
 
-  /** Has the open pages connect again, and so to the library the account uses now. */
+  /** Disconnects all WebSocket clients so they reconnect to the account's newly active library. */
   async disconnectPages(): Promise<void> {
     await Promise.all(this.#playbackHubs().map((hub) => hub.disconnect()));
   }
 
-  /** Deletes the whole library. Its media stays in the bucket. */
+  /** Deletes all Durable Object state for this library while preserving its R2 media objects. */
   discard(): Promise<void> {
     return emptyLibrary(this);
   }

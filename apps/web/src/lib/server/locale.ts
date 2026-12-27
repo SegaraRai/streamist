@@ -14,12 +14,12 @@ const AccountSchema = z.object({
   }),
 });
 
-/** The language a request asks for in its `Accept-Language` header, before an account says otherwise. */
+/** Resolves the preferred locale from the request's `Accept-Language` header. */
 export function requestLocale(request: Request): Locale {
   return resolveLocale(null, acceptedLanguages(request.headers.get("accept-language")));
 }
 
-/** The language of the account that is signed in, or else the one the request asks for. */
+/** Returns the signed-in account's configured locale, falling back to the request's `Accept-Language` header. */
 export function accountLocale(event: Pick<RequestEvent, "request" | "locals">): Promise<Locale> {
   return (event.locals.accountLocale ??= readAccountLocale(event.request));
 }
@@ -32,7 +32,7 @@ async function readAccountLocale(request: Request): Promise<Locale> {
       return localeFrom(data.user.locale);
     }
   } catch {
-    // The page says itself what is wrong, in whichever language.
+    // Fall back to request locale on session lookup errors; the page renders its own error state.
   }
   return requestLocale(request);
 }

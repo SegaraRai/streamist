@@ -9,7 +9,7 @@ const PHONE = "phone" as DeviceId;
 
 const state = (playing: boolean) => ({ playing }) as PlaybackSession["state"];
 
-/** What may have become of the session while this device, its player, was away. */
+/** Possible hub session states that could occur while this device was disconnected. */
 const sessions = {
   "the hub has not noticed": {
     wasPlayer: true,
@@ -96,17 +96,17 @@ describe.each<{ situation: Situation; playing: boolean; paused: boolean }>([
   { situation: "another device is paused", playing: true, paused: false },
   { situation: "another device played and left", playing: true, paused: false },
 ])("when $situation", ({ situation, playing, paused }) => {
-  it(`${playing ? "goes on" : "stops"} if it plays`, () => {
+  it(`${playing ? "keeps" : "yields"} playback when playing locally`, () => {
     expect(keeps(situation, { playing: true, ahead: true })).toBe(playing);
-    // Also what was started without the hub, before this device ever lost it.
+    // Also applies to playback started offline before any prior hub connection.
     expect(keeps(situation, { playing: true, ahead: false })).toBe(playing);
   });
 
-  it(`${paused ? "hands in" : "gives up"} where it was paused since`, () => {
+  it(`${paused ? "keeps" : "yields"} playback when paused after advancing offline`, () => {
     expect(keeps(situation, { playing: false, ahead: true })).toBe(paused);
   });
 
-  it("takes what the hub has if it only stood paused", () => {
+  it("adopts hub state when paused without offline changes", () => {
     expect(keeps(situation, { playing: false, ahead: false })).toBe(false);
   });
 });

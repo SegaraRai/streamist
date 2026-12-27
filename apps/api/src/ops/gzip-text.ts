@@ -1,14 +1,14 @@
 import { constants, crc32, deflateRawSync } from "node:zlib";
 
-/** How much text is compressed at a time. */
+/** Number of UTF-16 characters buffered before flushing a compressed chunk. */
 const CHUNK_CHARACTERS = 1024 * 1024;
 
 const HEADER = new Uint8Array([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff]);
 
 /**
- * Compresses text as it is written, without waiting: `CompressionStream` would let other work run
- * in between. Each chunk is flushed to a byte boundary, so the chunks make up one ordinary gzip
- * member; some readers, the Workers runtime's among them, refuse a file of several.
+ * Synchronously compresses text incrementally without yielding to the event loop (unlike
+ * `CompressionStream`). Flushing each chunk to a byte boundary produces a single standard gzip
+ * member, avoiding multi-member files that some readers (including workerd) reject.
  */
 export class GzipText {
   readonly #parts: Uint8Array<ArrayBuffer>[] = [HEADER];

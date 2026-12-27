@@ -129,10 +129,10 @@ async function overviewOf(response: Response | Promise<Response>) {
   return body.data;
 }
 
-it("gives each profile of an account a playback hub of its own", async () => {
+it("assigns each profile of an account its own playback hub", async () => {
   const { hubs, request } = instance();
 
-  // The owner plays in the hub the account always had, however a client names the owner.
+  // The owner always routes to the account's default hub regardless of how the owner is specified.
   expect((await overviewOf(request("GET", "/api/playback"))).hub).toBe("library-1");
   expect((await overviewOf(request("GET", "/api/playback", "owner"))).hub).toBe("library-1");
   expect((await overviewOf(request("GET", "/api/playback", OWNER_PROFILE_ID))).hub).toBe(
@@ -142,7 +142,7 @@ it("gives each profile of an account a playback hub of its own", async () => {
     `library-1/${KIDS_PROFILE_ID}`,
   );
 
-  // A command from one profile reaches its own hub alone.
+  // Commands from one profile only reach that profile's hub.
   const controlled = await overviewOf(request("POST", "/api/playback/control", KIDS_PROFILE_ID));
   expect(controlled).toEqual({
     hub: `library-1/${KIDS_PROFILE_ID}`,
@@ -151,7 +151,7 @@ it("gives each profile of an account a playback hub of its own", async () => {
   expect(hubs.get("library-1")?.commands).toEqual([]);
 });
 
-it("connects a client to the hub of the profile its ticket was issued for", async () => {
+it("connects a client to the playback hub for the profile in its ticket", async () => {
   const { hubs, request, connect } = instance();
   const ticketOf = async (profile?: string) => {
     const response = await request("POST", "/api/playback/tickets", profile);
@@ -164,7 +164,7 @@ it("connects a client to the hub of the profile its ticket was issued for", asyn
   const kids = await ticketOf(KIDS_PROFILE_ID);
   expect(kids).toBe(`user.${KIDS_PROFILE_ID}.ticket0`);
 
-  // A ticket names a managed profile that exists, or none; no other name finds or makes a hub.
+  // A ticket must reference an existing managed profile (or none for the owner); invalid names are rejected without creating a hub.
   for (const forged of [
     `user.${OWNER_PROFILE_ID}.ticket0`,
     `user.019b2b6c-0000-7000-8000-000000000003.ticket0`,

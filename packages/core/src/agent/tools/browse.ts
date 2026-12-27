@@ -154,7 +154,7 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
         };
       } | null;
       if (!response.ok) {
-        // The agent reads why: a mistake in the query is its to fix, and the rest is not.
+        // Return structured tool errors for query-level failures; throw for unexpected HTTP errors.
         const error = body?.error;
         if (
           error?.code &&

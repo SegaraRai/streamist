@@ -15,16 +15,16 @@ use windows_future::{IAsyncOperation, IAsyncOperationWithProgress};
 
 use crate::media_store::{MediaReader, Read};
 
-/// How long a read waits before it looks again.
+/// Poll timeout per `MediaReader::read_at` iteration while waiting for network bytes.
 const WAIT: Duration = Duration::from_secs(5);
 
 const E_NOTIMPL: HRESULT = HRESULT(0x80004001u32 as i32);
 const E_FAIL: HRESULT = HRESULT(0x80004005u32 as i32);
 
-/// Hands a file of the media store to Windows. A read waits for as long as the file takes to
-/// arrive, which leaves the player responsive: it buffers, and can go on to another source.
-/// Closing the reader ends that. A read brings all that was asked for, 256 KB at the start of a
-/// track: Windows takes a shorter one for the end of the file, and then plays nothing.
+/// WinRT `IRandomAccessStream` adapter backed by `MediaReader`. Reads block until all requested
+/// bytes arrive (or EOF/close) so Windows MediaPlayer stays responsive while buffering and can
+/// switch tracks cleanly. Returning a short read (e.g., less than the initial 256 KiB probe)
+/// causes Windows MediaPlayer to treat it as EOF and abort playback.
 #[implement(IRandomAccessStream, IInputStream, IOutputStream, IClosable)]
 pub struct MediaStream {
     reader: MediaReader,

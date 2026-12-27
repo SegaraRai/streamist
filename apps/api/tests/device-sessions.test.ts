@@ -125,7 +125,7 @@ afterEach(() => {
 });
 
 describe("device-bound sessions", () => {
-  it("trades the long-lived cookie for a short-lived one bound to the key", async () => {
+  it("exchanges the long-lived session cookie for a short-lived key-bound cookie", async () => {
     const { db, env } = accounts();
     try {
       await signIn(db);
@@ -158,7 +158,7 @@ describe("device-bound sessions", () => {
     }
   });
 
-  it("refuses a proof of another challenge or without the long-lived cookie", async () => {
+  it("rejects binding with a wrong challenge or missing long-lived cookie", async () => {
     const { db, env } = accounts();
     try {
       await signIn(db);
@@ -173,7 +173,7 @@ describe("device-bound sessions", () => {
     }
   });
 
-  it("renews the cookie only for a proof of the open challenge, once", async () => {
+  it("renews the bound cookie once per valid proof of the open challenge", async () => {
     const { db, env } = accounts();
     try {
       await signIn(db);
@@ -182,7 +182,7 @@ describe("device-bound sessions", () => {
       const first = cookieToken(registered)!;
       const challenge = challengeOf(registered)!;
 
-      // Without a proof, the open challenge is named again rather than replaced.
+      // Without a proof, return the existing open challenge rather than rotating it.
       const asked = await refresh(env);
       expect(asked.status).toBe(403);
       expect(challengeOf(asked)).toBe(challenge);
@@ -207,7 +207,7 @@ describe("device-bound sessions", () => {
     }
   });
 
-  it("stops accepting a bound cookie once it expires", async () => {
+  it("rejects an expired bound session cookie", async () => {
     const { db, env } = accounts();
     try {
       await signIn(db);
@@ -220,7 +220,7 @@ describe("device-bound sessions", () => {
     }
   });
 
-  it("advertises ES384, ES256 and RS256 and refuses ML-DSA-65 for DBSC", async () => {
+  it("advertises ES384, ES256, and RS256 and rejects ML-DSA-65 for DBSC", async () => {
     expect(registrationHeader("c1")).toBe(
       '(ES384 ES256 RS256);path="/api/auth/device-session";challenge="c1"',
     );

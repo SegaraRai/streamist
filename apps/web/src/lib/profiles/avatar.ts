@@ -1,6 +1,6 @@
 /**
- * What a profile's avatar is drawn from. The owner profile is the account itself, so it shows the
- * account's avatar wherever it appears; a managed profile has its own.
+ * Returns the seed ID used to render a profile's avatar. Owner profiles reuse the account's
+ * user ID so they share the account avatar; managed profiles use their own profile ID.
  */
 export function profileAvatarId(
   profile: { id: string; kind: "owner" | "managed" },

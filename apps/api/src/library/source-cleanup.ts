@@ -17,7 +17,7 @@ import listTracksBySourceFile from "./queries/source-cleanup/list-tracks-by-sour
 
 export type SourceFileDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
 
-/** Entities that a write set deletes, which no longer keep a source file in use. */
+/** Entities being deleted by the current write set, excluded from active source-file references. */
 interface Gone {
   tracks: ReadonlySet<string>;
   images: ReadonlySet<string>;
@@ -30,7 +30,7 @@ const NOTHING_GONE: Gone = {
   attachments: new Set(),
 };
 
-/** Files to delete, by ID, with where each is stored and what it came with. */
+/** Map of source file IDs slated for deletion to their source ID, R2 key, and CUE sheet ID. */
 type DeletedFiles = Map<
   string,
   {
@@ -41,9 +41,9 @@ type DeletedFiles = Map<
 >;
 
 /**
- * Whether something still uses a source file: a track, an image or an attachment, or for a CUE
- * sheet a file it cuts. A picture embedded in an audio file is a source file of its own, derived
- * from the audio file, so its image never keeps the audio file.
+ * Returns whether `sourceFileId` is still referenced by a live track, image, attachment, or
+ * CUE-split audio file. Embedded pictures have their own derived sourceFile row, so an embedded
+ * image does not keep the parent audio file alive.
  */
 function inUse(
   lib: LibraryDurableObject,
@@ -75,7 +75,7 @@ function inUse(
   return cut.some(({ id }) => !deleted.has(id));
 }
 
-/** Those of `candidates` that nothing uses once `gone` is deleted, and the CUE sheets only they used. */
+/** Returns candidate source files with no remaining references after `gone` is deleted, plus their orphaned CUE sheets. */
 function unusedFiles(
   lib: LibraryDurableObject,
   candidates: Iterable<string>,
@@ -106,8 +106,8 @@ const deletesOf = (files: DeletedFiles) =>
   }));
 
 /**
- * Deletes for the files of an import that is given up. Once none of its audio is left, what came
- * with it goes too: no album was made that could have taken it.
+ * Builds source-file deletes for an abandoned import. Once no audio files remain in the source,
+ * any unreferenced companion files from that source are deleted as well.
  */
 export function discardedSourceFileDeletes(
   lib: LibraryDurableObject,
@@ -133,10 +133,9 @@ export function discardedSourceFileDeletes(
 }
 
 /**
- * The source files that `writes` leave unused: those of the tracks, uploaded images and
- * attachments they delete, and the CUE sheets of those. Whatever uses a file decides how long it
- * stays, never what it was imported with. An original can no longer be listed or downloaded once
- * nothing uses it.
+ * Returns delete writes for source files (and their CUE sheets) left unreferenced by `writes`
+ * after deleting tracks, images, or attachments. Source file lifetime follows referencing
+ * entities, not import grouping.
  */
 export function sourceFilesLeftUnused(
   lib: LibraryDurableObject,
@@ -202,9 +201,8 @@ export function applySourceFileDeletes(
 }
 
 /**
- * Discards the files of a source that was uploaded but never committed. Returns whether the
- * source was committed after all, or holds an attachment, which needs no commit; nothing is
- * discarded then.
+ * Discards files of an uploaded source that was never committed. Returns `committed: true`
+ * (without discarding) if the source was already committed or contains an attachment.
  */
 export function discardUncommittedSource(
   lib: LibraryDurableObject,

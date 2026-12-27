@@ -42,8 +42,8 @@ app.use("*", async (context, next) => {
   context.set("operation", operation);
   if (
     (context.req.path.startsWith("/api/") || context.req.path.startsWith("/oauth/request/")) &&
-    // The browser itself binds and renews device-bound sessions, and a key's signature over a
-    // challenge, not the request's origin, is what lets them through.
+    // DBSC binding and renewal requests are issued by the browser itself and authenticated by a
+    // device key signature over a server challenge rather than by Origin header.
     !context.req.path.startsWith("/api/auth/device-session") &&
     !isTrustedWrite(
       context.req.raw,

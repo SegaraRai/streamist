@@ -15,7 +15,7 @@ import {
 import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
 import { collectionDetail, collectionsOf } from "./library-query.ts";
 
-// What each page shows is a pure projection of the library, which `LibraryState` holds.
+// Page data helpers are pure projections over the `LibraryContents` held by `LibraryState`.
 
 export function homePageData(library: LibraryContents) {
   const part = partOf(library);
@@ -24,7 +24,7 @@ export function homePageData(library: LibraryContents) {
     tracks: library.tracks,
     recentlyAdded: collectionsOf(library, "album")
       .toSorted((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""))
-      // As many as fill a row of the widest screen; the grid shows the ones that fit.
+      // Slice enough items to fill a single row on the widest viewport; the grid clips to fit.
       .slice(0, 16),
     trackCount: part?.counts.track ?? library.tracks.length,
   };
@@ -49,7 +49,7 @@ export function collectionDetailPageData(library: LibraryContents, id: string) {
     pending: shownOf(library, `collection:${id}`) === "pending",
     detail,
     total,
-    /** Whether `detail` has every track, so that all of them can be played. */
+    /** Whether all tracks in `detail` are loaded so the full collection can be played. */
     complete: total <= (detail?.tracks.length ?? 0),
   };
 }
@@ -66,7 +66,7 @@ export function tracksPageData(library: LibraryContents) {
 
 const searched = new WeakMap<LibraryContents, ReturnType<typeof searchedTexts>>();
 
-/** The texts of a library's items, prepared when a search first looks in them. */
+/** Lazily prepares and caches normalized search texts per library item. */
 function searchedTexts() {
   const prepare = textPreparer();
   const known = new WeakMap<object, SearchTexts>();
@@ -81,8 +81,8 @@ function searchedTexts() {
 }
 
 /**
- * What a search finds, the closest matches first, or null for a query that asks for nothing. The
- * readings are passed in, so that only the pages that search load them.
+ * Searches the library for `query`, returning results ranked by match quality or null for an empty
+ * query. `readings` is injected so only search pages load the reading lookup data.
  */
 export function searchPageData(library: LibraryContents, query: string, readings: SearchReadings) {
   const rankOf = libraryMatcher(query, readings);
@@ -90,7 +90,7 @@ export function searchPageData(library: LibraryContents, query: string, readings
     return null;
   }
   const part = partOf(library);
-  // The server searched the whole library for the query of the page it rendered.
+  // Use server-computed search counts/results when rendering a partial SSR slice for the same query.
   const answer = part?.search?.query === query ? part.search : null;
   if (library.extent !== "whole" && !answer) {
     return {
@@ -105,7 +105,7 @@ export function searchPageData(library: LibraryContents, query: string, readings
       },
     };
   }
-  // Kept for the next query, as while it is typed: preparing the texts is most of the work.
+  // Cache prepared search texts per library snapshot to avoid re-tokenizing on every keystroke.
   const texts = searched.get(library) ?? searchedTexts();
   searched.set(library, texts);
   const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
@@ -124,7 +124,7 @@ export function searchPageData(library: LibraryContents, query: string, readings
   );
   return {
     pending: false,
-    // What the first results name can match too, but comes later than those the part leaves out.
+    // Cap partial SSR results to PART_LIST_LENGTH so secondary matches from included relations do not exceed the slice.
     collections: answer ? collections.slice(0, PART_LIST_LENGTH) : collections,
     tracks: answer ? tracks.slice(0, PART_LIST_LENGTH) : tracks,
     counts: answer?.counts ?? {

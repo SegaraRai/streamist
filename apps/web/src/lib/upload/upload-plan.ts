@@ -3,7 +3,7 @@ import { uploadFormat, type SourceFileKind } from "@streamist/core/media";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
 
-/** A file chosen for an import, and its place in a CUE sheet of the same import. */
+/** File selected for an import bundle, with optional CUE sheet reference and encoding. */
 export interface PlannedFile {
   file: File;
   kind: SourceFileKind;
@@ -14,13 +14,13 @@ export interface PlannedFile {
   textEncoding?: CueTextEncoding;
 }
 
-/** Files that become one import, in the order they are uploaded. */
+/** Group of files forming a single import bundle, in upload order. */
 export interface PlannedImport {
   sourceId: string;
   files: PlannedFile[];
 }
 
-/** The records of a planned import. They are stored together, so that none of it is forgotten. */
+/** Builds `UploadIntent` records for a planned import so they can be persisted atomically. */
 export function plannedIntents(
   { sourceId, files }: PlannedImport,
   newId: () => string,
@@ -48,7 +48,7 @@ export function plannedIntents(
   }));
 }
 
-/** Imports as they were added, and the files of each in their order. */
+/** Comparator ordering imports chronologically and files within each import by `order`. */
 export function inUploadOrder(left: UploadIntent, right: UploadIntent): number {
   if (left.createdAt !== right.createdAt) {
     return left.createdAt < right.createdAt ? -1 : 1;
@@ -56,12 +56,12 @@ export function inUploadOrder(left: UploadIntent, right: UploadIntent): number {
   return left.order - right.order;
 }
 
-/** Whether an audio file waits for the CUE sheet it belongs to, which is uploaded first. */
+/** Returns true if an audio intent is waiting for its CUE sheet to finish uploading and bind an ID. */
 export function waitsForCueSheet(intent: UploadIntent): boolean {
   return Boolean(intent.cueReference) && !intent.cueBinding;
 }
 
-/** The next file to upload, leaving out those in `skipped`. */
+/** Returns the next uploadable queued intent in upload order, excluding `skipped` IDs. */
 export function nextUpload(
   intents: readonly UploadIntent[],
   skipped: ReadonlySet<string>,
@@ -75,8 +75,8 @@ export function nextUpload(
 }
 
 /**
- * The imports whose files are all uploaded and which are not committed yet. One that still lacks a
- * file waits, as it would become an album with gaps.
+ * Returns uncommitted import bundles whose files have all completed uploading. Bundles missing
+ * any file wait so partial albums are not committed.
  */
 export function uploadedImports(
   intents: readonly UploadIntent[],

@@ -9,7 +9,7 @@ export function currentRevision(lib: LibraryDurableObject): number {
   return getRevision.runSync(lib.sql)?.revision ?? 0;
 }
 
-/** Records the library's new revision; the account's open pages hear of it. */
+/** Updates the stored library revision and schedules a client change notification. */
 export function setLibraryRevision(lib: LibraryDurableObject, revision: number, now = Date.now()) {
   setRevision.runSync(lib.sql, {
     revision,
@@ -27,12 +27,12 @@ export function bumpLibraryRevision(lib: LibraryDurableObject, now = Date.now())
   lib.announceChange();
 }
 
-/** The account the library belongs to, or null while nothing was ever stored in it. */
+/** Returns the owning user ID for this library, or null if no entities have been stored yet. */
 export function libraryOwner(lib: LibraryDurableObject): string | null {
   return getOwner.runSync(lib.sql)?.owner_id ?? null;
 }
 
-/** Refuses what belongs to another account; the first entity stored tells whose the library is. */
+/** Verifies `userId` matches the library owner, binding ownership on the first persisted entity. */
 export function assertLibraryOwner(lib: LibraryDurableObject, userId: string): void {
   const owner = libraryOwner(lib);
   if (owner === null) {

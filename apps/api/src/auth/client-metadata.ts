@@ -1,7 +1,6 @@
-// Client ID Metadata Documents (draft-ietf-oauth-client-id-metadata-document): an MCP client
-// that has no client ID here names itself by an HTTPS URL, and that URL serves a JSON document
-// with its name and redirect URIs. Streamist fetches the document, keeps what it needs, and
-// treats the client like its own MCP client otherwise.
+// Client ID Metadata Documents (draft-ietf-oauth-client-id-metadata-document): an unregistered MCP
+// client identifies itself by an HTTPS URL serving a JSON document with its name and redirect URIs.
+// Streamist fetches and caches the required fields, then handles the client like its built-in MCP client.
 
 import { authorizationMaySucceedLater, type AuthorizationProblem } from "@streamist/core/api";
 
@@ -10,7 +9,7 @@ import forgetClientMetadata from "../accounts-db/auth/forget-client-metadata.sql
 import storeClientMetadata from "../accounts-db/auth/store-client-metadata.sql";
 import type { Env } from "../env.ts";
 
-/** The most of a document Streamist reads, as the draft recommends. */
+/** Maximum metadata document size Streamist will read, per the draft recommendation. */
 export const METADATA_MAX_BYTES = 5 * 1024;
 
 const FETCH_TIMEOUT_MILLIS = 5_000;
@@ -18,12 +17,12 @@ const MIN_CACHE_SECONDS = 5 * 60;
 const DEFAULT_CACHE_SECONDS = 60 * 60;
 const MAX_CACHE_SECONDS = 24 * 60 * 60;
 const MAX_CLIENT_NAME_LENGTH = 100;
-/** How long a document stays after it expires, for the name of a grant that still uses it. */
+/** Retention period for an expired document so existing grants can still display its client name. */
 const KEEP_EXPIRED_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
 export interface ClientMetadata {
   clientId: string;
-  /** The name the document claims; screens show the client ID's host beside it. */
+  /** Client name claimed by the document; UI screens display the client ID host alongside it. */
   clientName: string | null;
   redirectUris: string[];
 }
@@ -38,12 +37,12 @@ export type MetadataResult =
 export interface MetadataFailure {
   ok: false;
   problem: AuthorizationProblem;
-  /** The HTTP status that was not the document. */
+  /** Non-200 HTTP status returned when fetching the document. */
   status?: number;
   transient: boolean;
 }
 
-/** Why a client is refused, by the code that the error page and the log show. */
+/** Builds a rejection result using the error code displayed on the error page and in logs. */
 export function clientFailure(problem: AuthorizationProblem, status?: number): MetadataFailure {
   const reason = status === undefined ? { problem } : { problem, status };
   return {
@@ -56,9 +55,9 @@ export function clientFailure(problem: AuthorizationProblem, status?: number): M
 const loopbackHosts = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
 /**
- * Whether a client ID names a metadata document Streamist may fetch: an HTTPS URL with a path,
- * written as its own normalized form, on a public host name other than this instance's.
- * IP addresses and local names are refused, since the document is fetched from the server.
+ * Returns whether a client ID is a fetchable metadata document URL: a normalized HTTPS URL with a
+ * non-root path on a public hostname different from this instance's host. IP addresses and local
+ * hostnames are rejected because the server fetches the document directly.
  */
 export function isMetadataClientId(value: string | null | undefined, appOrigin: string): boolean {
   if (!value?.startsWith("https://") || value.length > 2_048 || !URL.canParse(value)) {
@@ -85,7 +84,7 @@ export function isMetadataClientId(value: string | null | undefined, appOrigin: 
   );
 }
 
-/** The host a metadata client ID names, which screens show as the client's identity. */
+/** Returns the host of a metadata client ID, shown in the UI as the client's verified identity. */
 export function metadataClientHost(clientId: string): string {
   return new URL(clientId).host;
 }
@@ -108,7 +107,7 @@ function usableRedirectUri(value: unknown): value is string {
   );
 }
 
-/** Whether a document's declarations exclude the one way Streamist serves clients. */
+/** Returns an authorization problem if the document requires capabilities Streamist does not support. */
 function unsupported(document: Record<string, unknown>): AuthorizationProblem | null {
   const includes = (name: string, value: string) => {
     const field = document[name];
@@ -120,9 +119,9 @@ function unsupported(document: Record<string, unknown>): AuthorizationProblem | 
   if ("jwks" in document && "jwks_uri" in document) {
     return "metadata_keys";
   }
-  // Streamist's clients are public: the token endpoint authenticates none of them. A client that
-  // lists the methods it supports may prefer another one, as ChatGPT does; it then uses the one
-  // that Streamist's own metadata names.
+  // Streamist only supports public clients (unauthenticated token endpoint). A client listing
+  // supported methods may prefer another method (as ChatGPT does) and fall back to `none` per
+  // Streamist's authorization server metadata.
   const method = document.token_endpoint_auth_method;
   const publicClient =
     document.token_endpoint_auth_methods_supported === undefined
@@ -175,9 +174,8 @@ export function parseClientMetadata(clientId: string, document: unknown): Metada
 }
 
 /**
- * Whether an authorization request may send its code to a redirect URI: one the document
- * registers, string for string, or a loopback one on another port, which native apps choose
- * when they start.
+ * Returns whether an authorization request may redirect to `value`: either an exact string match
+ * against a registered redirect URI, or a loopback URI differing only by port (for native apps).
  */
 export function redirectAllowed(metadata: ClientMetadata, value: string): boolean {
   if (metadata.redirectUris.includes(value)) {
@@ -201,12 +199,12 @@ export function redirectAllowed(metadata: ClientMetadata, value: string): boolea
   });
 }
 
-/** Whether the redirect URIs a client may use all stay on the computer it runs on. */
+/** Returns whether all registered redirect URIs for the client point to loopback addresses. */
 export function loopbackOnly(metadata: ClientMetadata): boolean {
   return metadata.redirectUris.every((uri) => loopback(new URL(uri)));
 }
 
-/** How long a fetched document is kept, from its Cache-Control header within fixed bounds. */
+/** Computes cache TTL in seconds from a Cache-Control header, clamped to configured bounds. */
 export function cacheSeconds(cacheControl: string | null): number {
   const directives = (cacheControl ?? "").toLowerCase();
   if (/(?:^|,)\s*(?:no-store|no-cache)\b/u.test(directives)) {
@@ -248,9 +246,9 @@ async function readLimited(response: Response): Promise<string | null> {
 }
 
 /**
- * Fetches and validates a document. Redirects are not followed, and no cookie or credential is
- * sent. Network failures, timeouts and server errors are transient: a document kept from an
- * earlier fetch still serves while they last.
+ * Fetches and validates a metadata document without following redirects or sending credentials.
+ * Network failures, timeouts, and 5xx responses are transient, allowing a previously cached
+ * document to remain usable.
  */
 export async function fetchClientMetadata(
   clientId: string,
@@ -314,8 +312,8 @@ function storedMetadata(row: StoredMetadataRow): ClientMetadata {
 }
 
 /**
- * The document of a metadata client ID: the kept one while it is fresh, otherwise a new fetch,
- * falling back to the kept one while fetching fails transiently.
+ * Resolves metadata for a client ID: returns the cached document if fresh, otherwise fetches a new
+ * one and falls back to the cached copy on transient fetch failures.
  */
 export async function resolveClientMetadata(
   env: Env,

@@ -22,7 +22,7 @@ import {
   type UploadProgress,
 } from "./upload.ts";
 
-/** What the queue needs from the app it belongs to. */
+/** Host dependencies required by `UploadQueue` from `AppState`. */
 export interface UploadQueueHost {
   readonly client: ClientContext;
   readonly user: { id: string } | null;
@@ -37,30 +37,30 @@ type PendingUpload = Awaited<ReturnType<typeof listPendingUploads>>[number];
 const cloneCheckpoint = (checkpoint: UploadCheckpoint): UploadCheckpoint =>
   JSON.parse(JSON.stringify(checkpoint));
 
-/** How long an import that the server refused waits before it is committed again. */
+/** Cooldown (ms) before retrying a bundle commit that the server rejected. */
 const REFUSED_FOR = 5 * 60_000;
 
-/** Part of the free storage stays free. */
+/** Fraction of available browser storage quota that queued uploads may consume. */
 const STORAGE_SHARE = 0.8;
 
 /**
- * The music chosen for import. Every file is stored on this device before the first is uploaded,
- * so that an import goes on when the app opens again, and is committed only when it is whole.
+ * Persistent music import queue backed by IndexedDB. Persists all selected files before uploading
+ * so imports resume across app restarts and only commit once every file in a bundle is uploaded.
  */
 export class UploadQueue {
-  /** In no particular order. */
+  /** All persisted upload intents (unsorted). */
   intents = $state.raw<UploadIntent[]>([]);
-  /** Uploads that another device or a cleared browser began, which only their files can finish. */
+  /** Server-side pending uploads started on another device or cleared browser. */
   elsewhere = $state.raw<PendingUpload[]>([]);
   progress = $state<Record<string, UploadProgress>>({});
   failures = $state<Record<string, UiMessage>>({});
-  /** Whether chosen files are still being stored, which closing the page would lose. */
+  /** True while selected files are being written to IndexedDB (closing now would drop unsaved files). */
   isStoring = $state(false);
   readonly #host: UploadQueueHost;
   readonly #controllers = new Map<string, AbortController>();
   readonly #runs = new Coalesced(() => this.#host.imports.uploading(() => this.#drain()));
   readonly #commits = new Coalesced(() => this.#commit());
-  /** When the server last refused each import, which is asked again only now and then. */
+  /** Timestamp of the last failed commit per sourceId, used to throttle commit retries. */
   readonly #refused = new Map<string, number>();
 
   constructor(host: UploadQueueHost) {
@@ -75,16 +75,16 @@ export class UploadQueue {
     return databaseFor(this.#host.client, user.id).uploads;
   }
 
-  /** Reads what is stored and goes on with it. */
+  /** Loads persisted upload intents, reconciles server checkpoints, and resumes uploading. */
   async start(): Promise<void> {
-    // Completed entries only tell what was uploaded.
+    // Release blobs and checkpoints from completed entries, keeping metadata-only history.
     await this.#uploads.where("status").equals("completed").modify({
       file: null,
       checkpoint: null,
     });
     this.intents = await this.#uploads.toArray();
     for (const intent of this.intents.filter(({ status }) => status === "uploading")) {
-      // The page that uploaded it is gone, unless it is open in another tab.
+      // Reset orphaned "uploading" intents to "queued" unless another tab holds their Web Lock.
       await this.#holding(intent, () => this.#update(intent.id, { status: "queued" }));
     }
     try {
@@ -97,7 +97,7 @@ export class UploadQueue {
     void this.run();
   }
 
-  /** Forgets what the server no longer has, so that those files are uploaded from the start. */
+  /** Reconciles local checkpoints against server pending uploads, resetting expired checkpoints. */
   async #reconcile(): Promise<void> {
     const pending = await listPendingUploads(this.#host.client);
     const known = new Set<string>();
@@ -120,7 +120,7 @@ export class UploadQueue {
     this.elsewhere = pending.filter(({ sourceFileId }) => !known.has(sourceFileId));
   }
 
-  /** Stores the files of imports and uploads them. */
+  /** Persists planned import bundles to IndexedDB and starts uploading them. */
   async add(imports: readonly PlannedImport[]): Promise<void> {
     await this.#host.imports.uploading(async () => {
       this.isStoring = true;
@@ -128,7 +128,7 @@ export class UploadQueue {
         for (const [index, planned] of imports.entries()) {
           const size = planned.files.reduce((sum, { file }) => sum + file.size, 0);
           if (!(await hasRoomFor(size))) {
-            // What is stored already makes room as it is uploaded.
+            // Flush existing uploads first to free IndexedDB quota before checking space again.
             await this.run();
             if (!(await hasRoomFor(size))) {
               throw new LocalizedError(
@@ -136,7 +136,7 @@ export class UploadQueue {
               );
             }
           }
-          // The index keeps imports in order that are added within one millisecond.
+          // Offset timestamp by index to preserve bundle order when added within the same millisecond.
           const createdAt = new Date(Date.now() + index).toISOString();
           const intents = plannedIntents(planned, uuidV7, createdAt);
           await this.#uploads.bulkPut(intents);
@@ -150,7 +150,7 @@ export class UploadQueue {
     });
   }
 
-  /** Uploads one waiting file after another until none is left. */
+  /** Sequentially uploads queued files until none remain. */
   run(): Promise<void> {
     return nextUpload(this.intents, new Set()) ? this.#runs.run() : this.#runs.current;
   }
@@ -162,7 +162,7 @@ export class UploadQueue {
       if (!intent) {
         return;
       }
-      // Another tab may be at it.
+      // Skip intents currently locked by another browser tab.
       if (!(await this.#holding(intent, () => this.#upload(intent)))) {
         skipped.add(intent.id);
       }
@@ -170,7 +170,7 @@ export class UploadQueue {
     }
   }
 
-  /** Runs `work` unless another tab works on the file. It tells whether it did. */
+  /** Runs `work` under an exclusive per-intent Web Lock; returns false if another tab holds it. */
   async #holding(intent: UploadIntent, work: () => Promise<void>): Promise<boolean> {
     if (!navigator.locks) {
       await work();
@@ -189,7 +189,7 @@ export class UploadQueue {
   }
 
   async #upload({ id }: UploadIntent): Promise<void> {
-    // Another tab may have uploaded or removed it since this one read the list.
+    // Re-read from IndexedDB in case another tab already uploaded or removed this intent.
     const intent = await this.#uploads.get(id);
     if (intent?.status !== "queued") {
       this.intents = this.intents.flatMap((known) =>
@@ -243,7 +243,7 @@ export class UploadQueue {
       const loaded = this.progress[id]?.phase === "uploading" ? this.progress[id].loaded : 0;
       await this.#update(id, {
         loaded,
-        // Without a connection it waits for one.
+        // Re-queue on network errors while offline so upload resumes automatically when online.
         ...(controller.signal.aborted
           ? { status: "paused" }
           : navigator.onLine
@@ -256,7 +256,7 @@ export class UploadQueue {
     }
   }
 
-  /** Lets the audio files of a CUE sheet follow it, now that the server has given it an ID. */
+  /** Populates `cueBinding` on waiting audio intents once their CUE sheet receives a `sourceFileId`. */
   async #bindAudio(
     cue: UploadIntent,
     cueSheetSourceFileId: NonNullable<UploadIntent["cueBinding"]>["cueSheetSourceFileId"],
@@ -268,12 +268,12 @@ export class UploadQueue {
     }
   }
 
-  /** Whether an import is uploaded whole and waits to become a job. */
+  /** True when at least one fully uploaded import bundle is waiting to be committed. */
   get awaitingCommit(): boolean {
     return uploadedImports(this.intents).length > 0;
   }
 
-  /** Turns every import that is uploaded whole into a job, once it can be converted. */
+  /** Commits all fully uploaded import bundles into jobs once conversion is available. */
   commitUploaded(): Promise<void> {
     return uploadedImports(this.intents).length ? this.#commits.run() : this.#commits.current;
   }
@@ -287,7 +287,7 @@ export class UploadQueue {
     for (const { sourceId, sourceFileIds } of uploadedImports(this.intents)) {
       const files = this.intents.filter((intent) => intent.sourceId === sourceId);
       const [first] = files;
-      // It may be removed while the ones before it become jobs.
+      // Skip if the bundle was removed while an earlier bundle was committing.
       if (!first) {
         continue;
       }
@@ -331,7 +331,7 @@ export class UploadQueue {
     await this.run();
   }
 
-  /** Uploads a file from the start. */
+  /** Aborts any server checkpoint and restarts uploading the file from byte 0. */
   async restart(id: string): Promise<void> {
     const intent = this.intents.find((known) => known.id === id);
     if (!intent) {
@@ -351,8 +351,8 @@ export class UploadQueue {
   }
 
   /**
-   * Whether a file can be taken out. An uploaded one belongs to its import until that is committed,
-   * and the server expects it.
+   * Returns true if `intent` can be removed. Completed files in an uncommitted bundle remain
+   * locked until the bundle commits, since the server expects them.
    */
   isRemovable(intent: UploadIntent): boolean {
     return (
@@ -361,7 +361,7 @@ export class UploadQueue {
     );
   }
 
-  /** Takes a file out of its import, with the audio that waits for it if it is a CUE sheet. */
+  /** Removes an upload intent (and any waiting audio files if removing an uncommitted CUE sheet). */
   async remove(id: string): Promise<void> {
     const intent = this.intents.find((known) => known.id === id);
     if (!intent) {
@@ -411,7 +411,7 @@ export class UploadQueue {
   }
 }
 
-/** Runs one piece of work at a time, and once more for all calls made meanwhile. */
+/** Serializes async executions and coalesces concurrent triggers into at most one trailing run. */
 class Coalesced {
   readonly #work: () => Promise<void>;
   #current: Promise<void> | null = null;
@@ -421,7 +421,7 @@ class Coalesced {
     this.#work = work;
   }
 
-  /** Settles when what runs now is done. */
+  /** Resolves when the currently active run finishes (or immediately if idle). */
   get current(): Promise<void> {
     return this.#current ?? Promise.resolve();
   }

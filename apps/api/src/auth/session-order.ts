@@ -1,4 +1,4 @@
-/** Orders sessions for a list: the caller's own first, then the others by when they were used. */
+/** Comparator placing the caller's current session first, followed by others by most recent activity. */
 export function currentSessionFirst(currentHash: string | null) {
   return (
     left: { token_hash: string | null; last_seen_at: number },

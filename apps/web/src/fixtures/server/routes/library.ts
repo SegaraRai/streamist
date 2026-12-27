@@ -62,7 +62,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       playback: overview ? playbackSummary(overview.session) : null,
       player,
       library: {
-        // Of a large library, a page comes with what it shows, as the API answers it.
+        // For large libraries, return only the subset required by the requested page view, matching the API.
         ...(partial
           ? partOfLibrary(entities, view.data, { query: c.req.query("q") })
           : { entities }),

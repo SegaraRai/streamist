@@ -1,7 +1,7 @@
 import { compareIds } from "../ordering.ts";
 import { isPerformingCredit, type CreditRole } from "./credits.ts";
 
-/** The fields of a track that decide which contexts it is in and where. */
+/** Minimal track fields required to determine playback context membership and sort order. */
 export interface ContextTrack {
   readonly id: string;
   readonly albumId?: string | undefined;
@@ -18,7 +18,7 @@ export interface ContextTrack {
   readonly albumPrimaryArtistIds?: readonly string[] | undefined;
 }
 
-/** Whether playing an artist includes `track`: they are a primary album artist or perform on it. */
+/** Returns true if playing `artistId` includes `track` (as a primary album artist or performing credit). */
 export function isArtistPlayableTrack(track: ContextTrack, artistId: string): boolean {
   return (
     (track.albumPrimaryArtistIds ?? []).includes(artistId) ||

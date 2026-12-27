@@ -8,7 +8,7 @@ import { createMediaArchive, createMediaLinks } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { startDownload } from "#lib/download.ts";
 
-/** Saves the original or encoded file of a track or an image through a temporary signed URL. */
+/** Downloads the original or encoded file of tracks or images via temporary signed URLs. */
 export async function saveMedia(
   client: ClientContext,
   entities: readonly PublicLibraryEntity[],
@@ -41,7 +41,7 @@ export async function saveMedia(
   };
 }
 
-/** Saves one stored file, such as a CUE sheet, by its media path. */
+/** Downloads a single stored file (e.g. a CUE sheet) by its media path. */
 export async function saveMediaPath(client: ClientContext, path: string): Promise<void> {
   const [link] = await createMediaLinks(client, [path]);
   if (link) {
@@ -50,9 +50,8 @@ export async function saveMediaPath(client: ClientContext, path: string): Promis
 }
 
 /**
- * Saves tracks and collections as one ZIP archive, which the server streams straight to the
- * browser's download manager: albums and playlists in folders with their artwork, artists by
- * album.
+ * Downloads tracks and collections as a server-streamed ZIP archive (albums and playlists in
+ * folders with their artwork, artists grouped by album).
  */
 export async function exportArchive(
   client: ClientContext,

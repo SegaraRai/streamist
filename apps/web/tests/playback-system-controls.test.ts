@@ -12,7 +12,7 @@ import { deviceStub } from "./device-stub.ts";
 const HERE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const ELSEWHERE = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
 
-/** A native app's player, which the system's controls reach before the page does. */
+/** Mock native audio backend where OS media controls arrive before reaching the page. */
 class NativeAudio extends EventTarget {
   kind = "native" as const;
   paused = true;
@@ -65,7 +65,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A player joined to a hub where the given device plays, or none. */
+/** Connects a `PlayerState` to a mock hub with `active` as the active device (or null). */
 async function join(active: DeviceId | null, playing: boolean, positionMs = 0) {
   const ids = ["a", "b"] as TrackId[];
   const tracks = ids.map((id) => ({ id, duration: 200 }) as unknown as Track);
@@ -144,7 +144,7 @@ it.each([
   { event: "nexttrack", playing: true, sent: ["next"] },
   { event: "previoustrack", playing: true, sent: ["previous"] },
 ])(
-  "sends $sent to the device that plays on $event (playing: $playing)",
+  "forwards $sent to the active remote device on $event (playing: $playing)",
   async ({ event, playing, sent }) => {
     const { command } = await join(ELSEWHERE, playing);
     audio.say(event);
@@ -153,13 +153,13 @@ it.each([
   },
 );
 
-it("asks the hub to play here when no device is the player", async () => {
+it("sends a play command to the hub when no device is active", async () => {
   const { command } = await join(null, false);
   audio.say("playrequest");
   expect(command.mock.calls).toEqual([[{ type: "play" }]]);
 });
 
-it("reports a seek by the system at once, also while paused", async () => {
+it("reports OS-initiated seeks immediately, even while paused", async () => {
   const { reportState } = await join(HERE, false);
   audio.positionSeconds = 120;
   audio.say("seeked");
@@ -167,14 +167,14 @@ it("reports a seek by the system at once, also while paused", async () => {
   expect(reportState.mock.calls[0]?.[0]).toMatchObject({ positionMs: 120_000, playing: false });
 });
 
-/** What a headset resumed before the app was open. */
+/** Simulates audio already resumed by a headset button before the app opened. */
 function resume(track: string) {
   audio.source = `https://music.example/${track}`;
   audio.paused = false;
   audio.positionSeconds = 42;
 }
 
-it("goes on with the track that was resumed before the app was open", async () => {
+it("claims playback for a track resumed by the OS before the app opened", async () => {
   resume("a");
   const { transfer, reportState, player, session, handlers } = await join(null, false, 10_000);
   expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE, undefined, 1);
@@ -198,7 +198,7 @@ it("goes on with the track that was resumed before the app was open", async () =
   expect(audio.positionSeconds).toBe(42);
 });
 
-it("asks again for a resumed track when the session changed otherwise", async () => {
+it("retries claiming a resumed track when the session revision advances without a new owner", async () => {
   resume("a");
   const { transfer, session, handlers } = await join(null, false);
   handlers.onSession({
@@ -209,7 +209,7 @@ it("asks again for a resumed track when the session changed otherwise", async ()
   expect(audio.paused).toBe(false);
 });
 
-it("leaves a resumed track when another device was faster to play", async () => {
+it("pauses a resumed track when another device claims playback first", async () => {
   resume("a");
   const { player, session, handlers } = await join(null, false);
   handlers.onSession({

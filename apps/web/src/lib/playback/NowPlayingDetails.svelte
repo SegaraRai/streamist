@@ -13,7 +13,7 @@
     class: className,
     style: inline,
   }: StyleProps & {
-    /** Which part to show: who made the track, or the file it comes from. */
+    /** Detail tab to render: track credits or source file metadata. */
     view: "credits" | "file";
   } = $props();
 

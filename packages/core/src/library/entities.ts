@@ -41,15 +41,15 @@ import {
 } from "../text/text.ts";
 import { PrimaryArtistCreditsSchema } from "./credits.ts";
 
-/** Which FILE line of a CUE sheet, counted from 0. The database checks the same. */
+/** Maximum zero-based CUE `FILE` index; matches the database check constraint. */
 export const MAX_CUE_FILE_INDEX = 999;
 
 export const MAX_TAGS_PER_ITEM = 64;
 
-/** The colors that the transcoder picks from an image at most. */
+/** Maximum number of palette swatches extracted from an image by the transcoder. */
 export const MAX_PALETTE_SWATCHES = 12;
 
-/** The key two tag names collide on: NFKC-normalized and lowercased. */
+/** Normalizes a tag name (NFKC, trimmed, lowercased) for case- and width-insensitive uniqueness checks. */
 export function tagNameKey(name: string): string {
   return name.normalize("NFKC").trim().toLowerCase();
 }
@@ -69,9 +69,9 @@ export const UserSchema = z.object({
   id: UserIdSchema,
   username: z.string().trim().min(1).max(USERNAME_MAX_LENGTH),
   displayName: NonEmptyTextSchema,
-  /** The language to show this device, resolved from the account's setting. */
+  /** Resolved UI language tag for the current device. */
   locale: z.string().min(2).max(32).default(DEFAULT_LOCALE),
-  /** The account's setting: a language, or `auto`. */
+  /** Account locale preference: a language tag or `"auto"`. */
   localeSetting: z.string().min(2).max(32),
   ...recordMetadata,
 });
@@ -83,7 +83,7 @@ export const ArtistSchema = z.object({
   id: ArtistIdSchema,
   name: NonEmptyTextSchema,
   sortName: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
-  /** The language its names are written in, where the user says; else it is guessed. */
+  /** Explicit BCP 47 language tag for the artist's names, or null for automatic detection. */
   language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   ...ownedRecordMetadata,
@@ -107,7 +107,7 @@ export const TagSchema = z.object({
 
 export type Tag = z.infer<typeof TagSchema>;
 
-/** A date known to the year, month or day; the parts beyond its precision are the first. */
+/** Partial date with year, month, or day precision; unspecified components are stored as `01`. */
 export const ReleaseDateSchema = z.object({
   value: z.iso
     .date()
@@ -125,7 +125,7 @@ export const AlbumDiscSchema = z.object({
   catalog: NonEmptyTextSchema.nullable().default(null),
 });
 
-/** The discs of an album, no two of them with one number. */
+/** Creates a schema for album disc arrays enforcing unique `discNumber` values. */
 export const discsOf = <Disc extends z.ZodType<{ discNumber: number }>>(disc: Disc) =>
   z
     .array(disc)
@@ -140,7 +140,7 @@ export const AlbumSchema = z.object({
   id: AlbumIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
-  /** The language its titles are written in, where the user says; else it is guessed. */
+  /** Explicit BCP 47 language tag for the album's titles, or null for automatic detection. */
   language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   credits: PrimaryArtistCreditsSchema,
@@ -172,8 +172,8 @@ const SourceTagNamesSchema = z
   .optional();
 
 /**
- * The tags a source file carried: a key is present only when the file had that tag. A plural key
- * is present only when the file gave several names; its singular key then holds the first.
+ * Structured metadata tags extracted from a source file; keys are omitted when absent.
+ * Plural keys appear only when the file contained multiple values, with the singular key holding the first.
  */
 export const SourceTagsSchema = z.object({
   title: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
@@ -201,7 +201,7 @@ export const TrackSchema = z.object({
   id: TrackIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
-  /** The language of its title where it differs from the album's, as on a compilation. */
+  /** Track-level language override when it differs from the album's language (e.g., compilations). */
   language: LanguageTagSchema.nullable().default(null),
   albumId: AlbumIdSchema,
   credits: PrimaryArtistCreditsSchema,
@@ -211,7 +211,7 @@ export const TrackSchema = z.object({
   durationMs: z.int().nonnegative(),
   comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
   lyrics: z.string().max(LYRICS_MAX_LENGTH).nullable().default(null),
-  /** Only when it differs from the album's, as on a compilation; without one, it has the album's. */
+  /** Track-level release date override when it differs from the album's; inherits the album's when null. */
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),
@@ -316,10 +316,10 @@ export const ImageSchema = z
 
 export type Image = z.infer<typeof ImageSchema>;
 
-/** A file kept with an album as it is, such as a rip log or a booklet in PDF. */
+/** Supplemental file attached unmodified to an album (e.g., rip log or PDF booklet). */
 export const AttachmentSchema = z.object({
   id: AttachmentIdSchema,
-  /** The name it is shown and downloaded under, extension included. */
+  /** Display and download filename, including extension. */
   name: NonEmptyTextSchema,
   albumId: AlbumIdSchema,
   sourceFileId: SourceFileIdSchema,
@@ -370,7 +370,7 @@ export const SourceFileSchema = z.object({
   mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   sha256: Sha256Schema.nullable().default(null),
-  /** Present whenever the file has an object. */
+  /** CRC-32 checksum; present whenever the source file has a stored object. */
   crc32: Crc32Schema.nullable().default(null),
   objectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH).nullable().default(null),
   parentSourceFileId: SourceFileIdSchema.nullable().default(null),

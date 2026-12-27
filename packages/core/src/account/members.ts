@@ -3,21 +3,21 @@ import { z } from "zod";
 import { NonEmptyTextSchema, TimestampSchema } from "../primitives.ts";
 import { USERNAME_MAX_LENGTH, optionalLineInput } from "../text/text.ts";
 
-/** A member of the instance, as its owner sees them. */
+/** Member summary returned to the instance owner. */
 export const MemberSummarySchema = z.object({
   id: z.string().min(1),
   username: z.string().min(1).max(USERNAME_MAX_LENGTH),
   displayName: NonEmptyTextSchema,
   owner: z.boolean(),
   createdAt: TimestampSchema,
-  /** When a browser session or connected app of theirs was last in use; null when never. */
+  /** Timestamp of the member's last browser session or connected app activity, or null if never active. */
   lastActiveAt: TimestampSchema.nullable(),
 });
 
 /** An unused registration link. */
 export const InvitationSummarySchema = z.object({
   id: z.string().min(1),
-  /** The username it registers; null lets the invitee choose one. */
+  /** Pre-assigned username for the invitation, or null if the invitee may choose one. */
   username: z.string().min(1).max(USERNAME_MAX_LENGTH).nullable(),
   createdAt: TimestampSchema,
   expiresAt: TimestampSchema,
@@ -37,6 +37,6 @@ export const InvitationCreateRequestSchema = z.object({
 export const InvitationCreatedSchema = z.object({
   invitation: InvitationSummarySchema,
   url: z.url(),
-  /** Whether it took the place of an unused link for the same username. */
+  /** True if this invitation replaced an existing unused link for the same username. */
   replaced: z.boolean(),
 });

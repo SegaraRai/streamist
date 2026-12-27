@@ -18,19 +18,19 @@
     onclear,
     onempty,
   }: {
-    /** The latest first. */
+    /** Recent search queries, most recent first. */
     searches: string[];
-    /** Also says whether a key chose it, rather than a pointer. */
+    /** Called when a query is selected; `byKey` is true when activated via keyboard. */
     onchoose: (search: string, byKey: boolean) => void;
     onremove: (search: string) => void;
     onclear: () => void;
-    /** Takes the focus once the last search is gone. */
+    /** Called to restore focus after the last search entry is removed or history is cleared. */
     onempty: () => void;
   } = $props();
 
   let list = $state<HTMLUListElement>();
 
-  /** Focuses the text of a row, or with `control` 1 the button that removes it. */
+  /** Focuses the query button (`control = 0`) or remove button (`control = 1`) of the row at `index`. */
   function focusRow(index: number, control = 0) {
     list?.children[index]?.querySelectorAll("button")[control]?.focus();
   }
@@ -62,7 +62,7 @@
   async function remove(index: number) {
     onremove(searches[index]!);
     await tick();
-    // The button that had the focus is gone with its row; the next one takes its place.
+    // Restore focus to the adjacent row's remove button after the removed row unmounts.
     if (searches.length) {
       focusRow(Math.min(index, searches.length - 1), 1);
     } else {
@@ -70,8 +70,8 @@
     }
   }
 
-  // The rows below have space of their own above their text. As the base, the shared style yields
-  // to what is set here; in one string its own margin would win.
+  // Override bottom margin since rows have built-in vertical padding; keeping headingRow as a base
+  // style allows `"mb-2"` to take precedence over the shared class margin.
   const headingRow = style("section-heading-row");
 </script>
 
@@ -80,7 +80,7 @@
     <h2 id="recent-searches-title">
       {$t`Recent searches`}
     </h2>
-    <!-- A little past the crosses below, whose round buttons and rows reach further out. -->
+    <!-- Align the clear button slightly right to match the outer edge of the row remove buttons. -->
     <button
       {...style("-mr-1 p-0 text-xs bg-transparent link-muted")}
       type="button"
@@ -92,7 +92,7 @@
       {$t`Clear history`}
     </button>
   </header>
-  <!-- The rows reach out to both sides, so that their icons line up with the header's text. -->
+  <!-- Extend rows horizontally with negative margins so row icons align with the header text. -->
   <ul
     {@attach onListEntry(enter)}
     bind:this={list}

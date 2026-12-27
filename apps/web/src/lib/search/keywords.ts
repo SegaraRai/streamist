@@ -1,6 +1,6 @@
 import type { Collection } from "@streamist/client";
 
-/** The names a collection is found by besides its title. */
+/** Returns alternate search keywords (aliases and sort names) for a collection. */
 export function collectionKeywords({
   aliases,
   sortName,

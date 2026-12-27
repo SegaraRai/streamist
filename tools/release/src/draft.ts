@@ -1,7 +1,7 @@
 // Renders the body of the draft GitHub Release for the fixed version group: src/bin/draft.ts
 // writes it.
 
-/** The package whose changelog comes first. Its version names the release. */
+/** Primary package whose changelog appears first and determines the release version. */
 export const mainPackage = "@streamist/cli";
 
 /**

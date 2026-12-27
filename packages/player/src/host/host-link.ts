@@ -14,28 +14,28 @@ import {
 
 export type { HostSettings } from "./protocol.ts";
 
-/** How the page reaches the player in the app's host. */
+/** IPC bridge from a webview page to the native host player. */
 export interface PlaybackHostBridge {
   send(message: PageMessage): Promise<void>;
-  /** Resolves with the function that stops, once nothing is missed any more. */
+  /** Subscribes to host messages and resolves with an unsubscribe function once listening. */
   listen(handler: (message: HostMessage | RestartedMessage) => void): Promise<() => void>;
 }
 
-/** What the page has to tell and to take over. */
+/** Callbacks and initial state supplied by the page to `HostLink`. */
 export interface HostLinkPage {
-  /** What the page opens the host's player with, as it stands now. */
+  /** Builds the current `OpenMessage` describing the page's scope, settings, and network. */
   opening(): OpenMessage;
   handlers: PlaybackConnectHandlers;
   onVolume(volume: number): void;
   onFailure(failure: PlaybackFailure): void;
 }
 
-/** How long to wait for the host to send the history: the user may be signing out. */
+/** Timeout (ms) when waiting for the host to flush play history (e.g. during sign-out). */
 const HISTORY_TIMEOUT_MILLIS = 15_000;
 
 /**
- * The page's link to the player in the app's host. To the page it is a hub like the account's,
- * where the host is the device that plays, or passes on what another one does.
+ * Page-side `PlaybackLink` backed by the native host player. Presents the host as a hub-like
+ * link where the host either plays audio locally or proxies a remote device.
  */
 export class HostLink implements PlaybackLink {
   readonly connectionId = "page";
@@ -45,7 +45,7 @@ export class HostLink implements PlaybackLink {
   readonly #page: HostLinkPage;
   readonly #wakeups: PlaybackWakeups;
   #scope: Pick<OpenMessage, "account" | "profile"> | null = null;
-  /** The queue that the host sent last, which it does not repeat. */
+  /** Last queue wire payload received from the host (omitted in subsequent unchanged updates). */
   #queue: PlaybackQueueWire | null = null;
   #stop: (() => void)[] = [];
   #stopped = false;
@@ -58,7 +58,7 @@ export class HostLink implements PlaybackLink {
     this.#wakeups = wakeups;
   }
 
-  /** The host tells all times on this device's clock. */
+  /** All timestamps from the host are already adjusted to this device's local clock. */
   serverNow(): number {
     return Date.now();
   }
@@ -103,10 +103,10 @@ export class HostLink implements PlaybackLink {
     this.#page.handlers.onConnection("disconnected");
   }
 
-  // The page never plays.
+  // No-op: the page never owns audio playback directly.
   reportState(_state: PlaybackState, _started?: string): void {}
 
-  /** The host says itself what went wrong. */
+  /** Forwards a command to the host; failures are reported asynchronously via `failure` messages. */
   command(command: PlaybackCommand): Promise<null> {
     this.#send({
       type: "command",
@@ -123,7 +123,7 @@ export class HostLink implements PlaybackLink {
     });
   }
 
-  /** The volume went there already; see `setVolume`. */
+  /** Forwards device renames; volume changes are sent directly via `setVolume`. */
   updateDevice({ name }: { name?: string; volume?: number }): void {
     if (name !== undefined) {
       this.#send({
@@ -168,7 +168,7 @@ export class HostLink implements PlaybackLink {
     });
   }
 
-  /** Has the host send what it played, once it ended the play under way with `finish`. */
+  /** Requests the host to upload play history, optionally ending the active play first. */
   sendHistory(finish: boolean): Promise<void> {
     if (!this.#scope) {
       return Promise.resolve();
@@ -190,7 +190,7 @@ export class HostLink implements PlaybackLink {
     });
   }
 
-  /** What was not said before the host knew of this page is in the opening. */
+  /** Sends a message once `#scope` is open; earlier state is carried in the `open` message. */
   #send(message: PageMessage): void {
     if (this.#scope) {
       void this.#bridge.send(message).catch((error: unknown) => {
@@ -243,7 +243,7 @@ export class HostLink implements PlaybackLink {
   }
 }
 
-/** The audio of a page whose player runs in the app's host: it only has a volume. */
+/** Stub `PlaybackBackend` for a page delegated to the host player; only forwards volume changes. */
 export function hostedBackend(setVolume: (volume: number) => void): PlaybackBackend {
   const nothing = () => Promise.resolve();
   return {

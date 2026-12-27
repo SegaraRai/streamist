@@ -17,21 +17,21 @@ export const LibraryUsageSchema = z.object({
     protected: z.int().nonnegative(),
   }),
   jobs: z.record(z.string(), z.int().nonnegative()),
-  /** What the trash holds. */
+  /** Soft-deleted entries currently held in trash. */
   trash: z.object({
     entries: z.int().nonnegative(),
     bytes: z.int().nonnegative(),
   }),
-  /** The size of the history the library keeps beside its music, for finding what grows. */
+  /** Auxiliary table row counts and byte sizes tracked for storage diagnostics. */
   records: z.object({
-    /** Files of every import, and what was made of them. */
+    /** Total job items and produced artifacts across all imports. */
     jobItems: z.int().nonnegative(),
     artifacts: z.int().nonnegative(),
-    /** The stored instructions of every import file, in bytes. */
+    /** Total stored bytes of serialized transform commands across all import items. */
     commandBytes: z.int().nonnegative(),
-    /** Changes kept for apps that sync. */
+    /** Number of retained sync event log entries. */
     syncEvents: z.int().nonnegative(),
-    /** What was played, one record for each stretch on a device. */
+    /** Number of stored play-session records. */
     plays: z.int().nonnegative().default(0),
   }),
   /** Most recent check or repair summary stored by the library. */

@@ -67,7 +67,7 @@ const REPORT = {
   issues: [],
 };
 
-describe("requests whose body may be left out", () => {
+describe("endpoints with optional JSON bodies", () => {
   const itemId = randomUUIDv7();
   const retry = `/library/jobs/${randomUUIDv7()}/retry`;
   const repair = "/manage/library/repair";
@@ -109,11 +109,11 @@ describe("requests whose body may be left out", () => {
   }
 
   it.each([
-    ["without a type", { contentType: null }],
-    ["named JSON", {}],
-    ["of spaces", { body: " \n" }],
-    ["of an empty string", { body: "" }],
-  ])("takes no body %s for no options", async (_name, request) => {
+    ["with no Content-Type", { contentType: null }],
+    ["with application/json", {}],
+    ["containing only whitespace", { body: " \n" }],
+    ["as an empty string", { body: "" }],
+  ])("treats an empty body %s as default options", async (_name, request) => {
     const retried = await send(retry, request);
     expect(retried.status).toBe(409);
     expect(retried.calls.map((options) => options ?? {})).toEqual([{}]);
@@ -126,7 +126,7 @@ describe("requests whose body may be left out", () => {
     ["nothing", null],
     ["text", "text/plain"],
     ["a form, as curl does", "application/x-www-form-urlencoded"],
-  ])("reads the options of a body that says it is %s", async (_name, contentType) => {
+  ])("parses JSON options when Content-Type is %s", async (_name, contentType) => {
     expect(await send(retry, { body: JSON.stringify({ itemId }), contentType })).toEqual({
       status: 409,
       calls: [{ itemId }],
@@ -153,7 +153,7 @@ describe("GET /library/sync", () => {
     return answer ? [status, answer.mode, answer.entities.length] : [status];
   };
 
-  it("reads after which revision to answer", async () => {
+  it("validates the `after` revision query parameter", async () => {
     const opened = await account(3);
     expect(await sync(opened, "?after=1")).toEqual([200, "delta", 2]);
     expect(await sync(opened, "?after=3")).toEqual([200, "delta", 0]);
@@ -164,7 +164,7 @@ describe("GET /library/sync", () => {
     }
   });
 
-  it("takes a limit it cannot use for the default one", async () => {
+  it("falls back to the default limit for missing or invalid `limit` values", async () => {
     // One more change than the default takes, so that the default answers the whole library.
     const opened = await account(251);
     expect(await sync(opened, "?after=0&limit=251")).toEqual([200, "delta", 251]);
@@ -180,7 +180,7 @@ describe("GET /library/sync", () => {
   });
 });
 
-it("GET /library/jobs refuses a page it cannot read", async () => {
+it("GET /library/jobs rejects invalid limit or cursor parameters", async () => {
   const opened = await account(0);
   const status = async (query: string) =>
     (await browserRequest(opened, "GET", `/library/jobs${query}`)).status;
@@ -200,7 +200,7 @@ it("GET /library/jobs refuses a page it cannot read", async () => {
   }
 });
 
-it("GET /manage/library/artist-merge-preview reads the artists and what to keep", async () => {
+it("GET /manage/library/artist-merge-preview validates artist IDs and preserveCreditedAs", async () => {
   const opened = await account(2);
   const [source, target] = opened.ids as [string, string];
   const preview = (query: Record<string, string>) =>
@@ -239,7 +239,7 @@ it("GET /manage/library/artist-merge-preview reads the artists and what to keep"
   ).toBe(422);
 });
 
-describe("requests that are too large", () => {
+describe("oversized request bodies", () => {
   const accounts = fakeD1(openAccountsDb());
   const anybody = async (path: string, contentType: string, body: string) =>
     app.request(
@@ -252,7 +252,7 @@ describe("requests that are too large", () => {
       { APP_ORIGIN: "https://streamist.example", ACCOUNTS: accounts },
     );
 
-  it("refuses them before sign-in, where little is ever sent", async () => {
+  it("rejects oversized unauthenticated bodies before authentication", async () => {
     const code = (length: number) => JSON.stringify({ code: "a".repeat(length) });
     const invitation = "/api/auth/register/invitation";
     expect((await anybody(invitation, "application/json", code(60_000))).status).toBe(404);
@@ -266,7 +266,7 @@ describe("requests that are too large", () => {
     }
   });
 
-  it("refuses larger ones of an account, once it knows whose they are", async () => {
+  it("rejects oversized authenticated bodies after authentication", async () => {
     const body = JSON.stringify({ transcode: "local", padding: "a".repeat(17 * 1024 * 1024) });
     const path = "/manage/library/repair";
     const signedIn = await browserRequest({ userId, library: {} }, "POST", path, { body });
@@ -275,7 +275,7 @@ describe("requests that are too large", () => {
   });
 });
 
-it("lists the signed-in browsers although one kept more than is shown of what it is", async () => {
+it("truncates oversized legacy user-agent strings when listing browser sessions", async () => {
   const db = openAccountsDb();
   try {
     const later = Date.now() + 60_000;

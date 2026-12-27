@@ -1,4 +1,4 @@
-/// Ends the transcoder with the app, however the app ends.
+/// Windows Job Object that terminates child transcoder processes when the app exits.
 pub(super) struct Leash(Option<windows::Win32::Foundation::HANDLE>);
 
 // A handle to a job object may be used from any thread.

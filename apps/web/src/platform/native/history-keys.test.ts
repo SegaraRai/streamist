@@ -12,14 +12,14 @@ const press = (key: string, held: Partial<Record<"altKey" | "ctrlKey" | "shiftKe
     ...held,
   });
 
-it("goes back and forward with Alt and the arrow keys, or the keyboard's own keys", () => {
+it("navigates back and forward on Alt+Arrow and BrowserBack/BrowserForward keys", () => {
   expect(press("ArrowLeft", { altKey: true })).toBe(-1);
   expect(press("ArrowRight", { altKey: true })).toBe(1);
   expect(press("BrowserBack", {})).toBe(-1);
   expect(press("BrowserForward", {})).toBe(1);
 });
 
-it("leaves the arrow keys to the page otherwise", () => {
+it("ignores arrow keys without Alt or with extra modifiers", () => {
   expect(press("ArrowLeft", {})).toBeNull();
   expect(press("ArrowLeft", { shiftKey: true })).toBeNull();
   expect(press("ArrowRight", { altKey: true, ctrlKey: true })).toBeNull();

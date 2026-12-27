@@ -20,27 +20,26 @@ use windows::{
     core::Result,
 };
 
-/// How long an output that stood still takes until it can be heard, with some 100 ms for Windows
-/// to open it.
+/// Lead time for an idle audio output device to wake up (including ~100 ms WASAPI open overhead).
 const WAKE: Duration = Duration::from_millis(400);
 
-/// How long the output stays awake after the music stopped. It must end: Windows does not let the
-/// computer sleep while a stream is open.
+/// Duration to keep playing silence after playback pauses/stops before closing the stream so
+/// Windows can enter sleep mode.
 const LINGER: Duration = Duration::from_secs(30);
 
-/// How much silence is handed over at once, in units of 100 ns, and how often it is refilled.
+/// WASAPI silence buffer duration (in 100 ns units) and refill interval.
 const BUFFER: i64 = 10_000_000;
 const REFILL: Duration = Duration::from_millis(250);
 
-/// Keeps the audio output awake by playing silence. The media player closes its stream with every
-/// load and pause, upon which some outputs, such as USB DACs, fall asleep: they then swallow the
-/// start of what plays next.
+/// Keeps the default WASAPI audio output active by streaming silence. Windows `MediaPlayer` closes
+/// its audio stream on every track load and pause, causing some devices (such as USB DACs) to
+/// sleep and clip the beginning of the next track.
 #[derive(Default)]
 pub(super) struct AwakeOutput(Arc<Shared>);
 
 #[derive(Default)]
 struct Shared {
-    /// Nothing while there is no stream.
+    /// `None` when no background silence stream is running.
     hold: Mutex<Option<Hold>>,
     changed: Condvar,
 }
@@ -53,7 +52,7 @@ impl Shared {
 
 struct Hold {
     awake_at: Instant,
-    /// When the stream closes, once nothing plays.
+    /// Deadline to close the silence stream once playback has stopped.
     ends_at: Option<Instant>,
 }
 
@@ -65,13 +64,13 @@ impl Hold {
         }
     }
 
-    /// Music plays, or is about to. Answers how long it has to wait for the output.
+    /// Cancels any pending shutdown and returns remaining wait time until the output is awake.
     fn keep(&mut self, now: Instant) -> Duration {
         self.ends_at = None;
         self.awake_at.saturating_duration_since(now)
     }
 
-    /// Nothing plays. Saying so again does not put off the end.
+    /// Schedules shutdown after `LINGER` if not already scheduled.
     fn release(&mut self, now: Instant) {
         self.ends_at.get_or_insert(now + LINGER);
     }
@@ -82,7 +81,7 @@ impl Hold {
 }
 
 impl AwakeOutput {
-    /// Wakes the output, or keeps it awake. Answers how long to wait before music starts.
+    /// Starts or retains the silence stream and returns how long to wait before starting audio.
     pub(super) fn keep(&self) -> Duration {
         let now = Instant::now();
         let mut hold = self.0.hold();
@@ -98,7 +97,7 @@ impl AwakeOutput {
         hold.insert(Hold::new(now)).keep(now)
     }
 
-    /// Lets the output sleep after a while, unless music plays again.
+    /// Allows the silence stream to close after `LINGER` unless `keep` is called again.
     pub(super) fn release(&self) {
         if let Some(hold) = &mut *self.0.hold() {
             hold.release(Instant::now());
@@ -115,12 +114,12 @@ impl Drop for AwakeOutput {
     }
 }
 
-/// Plays silence until the hold is over, on whatever is the default output then.
+/// Background thread loop that feeds silence to the current default output until the hold expires.
 fn play_silence(shared: &Shared) {
     let _com = Com::enter();
     let mut silence = None;
     loop {
-        // Without an output there is nothing to keep awake, but one may be plugged in.
+        // Ignore missing audio endpoints; retry each tick in case a device is connected later.
         silence = Silence::refilled(silence.take()).ok();
         let mut hold = shared.hold();
         if hold.as_ref().is_none_or(|hold| hold.over(Instant::now())) {
@@ -134,7 +133,7 @@ fn play_silence(shared: &Shared) {
     }
 }
 
-/// COM on this thread, for as long as this lives.
+/// RAII guard for COM initialization on the current thread.
 struct Com(bool);
 
 impl Com {
@@ -153,7 +152,7 @@ impl Drop for Com {
     }
 }
 
-/// A stream of silence.
+/// Active WASAPI silent audio render stream.
 struct Silence {
     device: String,
     client: IAudioClient,
@@ -162,7 +161,7 @@ struct Silence {
 }
 
 impl Silence {
-    /// The stream with its buffer full again, or a new one if the default output is another now.
+    /// Refills the existing silence buffer, or opens a new stream if the default output device changed.
     fn refilled(silence: Option<Self>) -> Result<Self> {
         let (device, id) = default_output()?;
         if let Some(silence) = silence.filter(|silence| silence.device == id)
@@ -211,7 +210,7 @@ impl Silence {
     }
 }
 
-/// The output that the media player uses, and its ID.
+/// Returns the default console audio render endpoint and its device ID.
 fn default_output() -> Result<(IMMDevice, String)> {
     // SAFETY: the ID is a string that `GetId` allocated, and is freed once.
     unsafe {
@@ -235,7 +234,7 @@ mod tests {
         assert_eq!(hold.keep(start), WAKE);
         assert_eq!(hold.keep(start + WAKE / 4), WAKE * 3 / 4);
         assert_eq!(hold.keep(start + WAKE), Duration::ZERO);
-        // It is still awake a moment after a pause.
+        // Resuming within the linger window requires no additional wake delay.
         hold.release(start + WAKE * 2);
         assert_eq!(hold.keep(start + WAKE * 3), Duration::ZERO);
         assert!(!hold.over(start + WAKE * 3 + LINGER * 2));

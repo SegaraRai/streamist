@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 
-/** The player in the app's host, which goes on while the window shows another page. */
+/** Bridge to the native host's background playback engine, which persists across page navigations. */
 export function playbackHost(_client: ClientContext): PlaybackHostBridge | null {
   return {
     send: (message) =>

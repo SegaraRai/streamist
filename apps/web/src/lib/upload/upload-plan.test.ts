@@ -31,7 +31,7 @@ const complete = (intent: UploadIntent): UploadIntent => ({
 const none = new Set<string>();
 
 describe("upload plan", () => {
-  it("uploads the files of an import in order, and imports as they were added", () => {
+  it("orders files within each import and orders imports chronologically", () => {
     const later = plan("b", "2026-01-02", ["3.flac"]);
     const first = plan("a", "2026-01-01", ["1.flac", "2.flac"]);
     const intents = [...later, ...first.toReversed()];
@@ -44,7 +44,7 @@ describe("upload plan", () => {
     expect(nextUpload(intents, new Set([first[0]!.id]))?.filename).toBe("2.flac");
   });
 
-  it("holds audio back until its CUE sheet is uploaded, and goes on with other imports", () => {
+  it("blocks CUE-bound audio until its CUE sheet uploads while continuing other imports", () => {
     const [cue, audio] = plan("a", "2026-01-01", ["disc.cue", "disc.flac"], true) as [
       UploadIntent,
       UploadIntent,
@@ -55,7 +55,7 @@ describe("upload plan", () => {
     expect(nextUpload([paused, audio, ...other], none)?.filename).toBe("other.flac");
   });
 
-  it("commits an import only once every file of it is there", () => {
+  it("commits an import only after all its files have uploaded", () => {
     const [one, two] = plan("a", "2026-01-01", ["1.flac", "2.flac"]) as [
       UploadIntent,
       UploadIntent,

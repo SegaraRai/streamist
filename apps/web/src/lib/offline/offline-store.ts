@@ -1,20 +1,20 @@
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 
-/** A track of the library as it is saved offline. */
+/** Track audio and artwork metadata prepared for offline download. */
 export interface OfflineTrack {
   id: string;
-  /** The playback file. */
+  /** Playback audio URL. */
   url: string;
-  /** The size of the playback file, or 0 when the library does not tell. */
+  /** Playback audio byte size, or 0 if unknown. */
   bytes: number;
-  /** The artwork shown with the track: of its album, its artists and its playlists. */
+  /** Artwork URLs associated with the track (album, artist, and playlist covers). */
   images: string[];
 }
 
 export interface SavedTrack {
   id: string;
-  /** What a player opens to play the saved file. */
+  /** Local playback URL opened by the audio backend. */
   url: string;
   /** The canonical `/media/audio/...` path of the saved playback file. */
   mediaPath: string;
@@ -25,36 +25,36 @@ export interface SavedTrack {
 
 export interface OfflineSnapshot {
   saved: SavedTrack[];
-  /** Tracks that are chosen but not stored yet. */
+  /** Track IDs queued for download but not yet stored. */
   waiting: string[];
 }
 
 export interface OfflineStoreListener {
   changed(snapshot: OfflineSnapshot): void;
-  /** Reports what went wrong after `save` returned. */
+  /** Reports asynchronous download errors occurring after `save` resolves. */
   failed(message: UiMessage): void;
 }
 
 /**
- * The music one profile keeps on this device. The store owns the files, the record of them, the
- * order of downloads and the space they take; the app only asks and shows what `changed` reports.
- * Every platform has its own, created by `createOfflineStore` of `#platform/offline-store`.
+ * Platform-specific offline media store for a single profile. Manages stored files, metadata,
+ * download ordering, and quota enforcement; the app drives it through methods and observes
+ * updates via `changed`. Instantiated by `createOfflineStore` in `#platform/offline-store`.
  */
 export interface OfflineStore {
-  /** Reads what is saved and begins to report changes. Downloads may wait for `update`. */
+  /** Loads persisted offline state and starts emitting updates. Pending downloads may wait for `update`. */
   start(listener: OfflineStoreListener): Promise<void>;
   stop(): void;
   /**
-   * Chooses tracks to save. It returns once they are accepted, and refuses all of them when they
-   * do not fit; nothing saved earlier gives way to them.
+   * Queues tracks for offline storage. Resolves once accepted, or rejects the entire batch if
+   * insufficient space is available without evicting previously saved tracks.
    */
   save(tracks: readonly OfflineTrack[]): Promise<void>;
   remove(ids: readonly string[]): Promise<void>;
-  /** Gives up the tracks that are still waiting. */
+  /** Cancels all queued tracks that have not finished downloading. */
   cancel(): Promise<void>;
   clear(): Promise<void>;
   /**
-   * Follows the library after a sync by removing tracks that are no longer in the library.
+   * Prunes offline records for tracks no longer present in the library after a sync.
    * Never queues or starts downloads.
    */
   update(hasTrack: (id: string) => boolean): Promise<void>;

@@ -12,12 +12,12 @@ import androidx.media3.common.SimpleBasePlayer.State
 import androidx.media3.common.util.UnstableApi
 import org.json.JSONObject
 
-/** What another device plays, as the system's controls of this one show and steer it. */
+/** Snapshot of a track playing on another device, rendered and controlled via system media controls. */
 @OptIn(UnstableApi::class)
 internal class RemoteTrack(json: JSONObject) {
     private val item: MediaItem
 
-    /** The device, its name, and what it is: "web", "windows", "android" or "cli". */
+    /** Remote device ID, display name, and client kind ("web", "windows", "android", or "cli"). */
     val id: String = json.getString("deviceId")
     val device: String = json.getString("device")
     val kind: String = json.getString("kind")
@@ -25,11 +25,11 @@ internal class RemoteTrack(json: JSONObject) {
     private val durationMs: Long
     private val positionMs = json.getLong("positionMs")
 
-    /** When it stood there, on this device's clock. */
+    /** Local wall-clock timestamp (ms) when `positionMs` was recorded. */
     private val anchorAt = json.getLong("anchorAt")
     private val playing = json.getBoolean("playing")
 
-    /** The volume of that device in steps, as the volume keys go through them. */
+    /** Remote device volume quantized to hardware volume steps (0..[STEPS]), or null if fixed. */
     var volume: Int? = if (json.isNull("volume")) null else steps(json.getDouble("volume"))
 
     init {
@@ -40,7 +40,7 @@ internal class RemoteTrack(json: JSONObject) {
 
     val output get() = Output(id, device, kind, volume)
 
-    /** With the device beside the artist, where the system does not know it. */
+    /** Appends the remote device name to the artist field when MediaRouter2 has no active session. */
     private fun metadata(known: Boolean): MediaMetadata {
         val metadata = item.mediaMetadata
         if (known) {
@@ -57,7 +57,7 @@ internal class RemoteTrack(json: JSONObject) {
         return (positionMs + gone.coerceAtLeast(0L)).coerceIn(0L, durationMs.coerceAtLeast(0L))
     }
 
-    /** `session` is what the system calls the use of the device; see [OutputDevices]. */
+    /** Builds a Media3 player state; `session` is the MediaRouter2 routing controller ID (see [OutputDevices]). */
     fun state(session: String?): State {
         val metadata = metadata(known = session != null)
         val item = item.buildUpon().setMediaMetadata(metadata).build()

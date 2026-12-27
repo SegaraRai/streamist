@@ -19,13 +19,13 @@ import type {
   OfflineTrack,
 } from "#lib/offline/offline-store.ts";
 
-/** The service worker deletes the caches of this name when the user signs out. */
+/** Cache name prefix deleted by the service worker on sign-out. */
 const cachePrefix = "streamist-media-";
-/** Left free for the app itself and the library. */
+/** Storage headroom reserved for the app shell and IndexedDB library data. */
 const reservedBytes = 100_000_000;
 const retryDelay = 30_000;
 
-/** The server or the connection is not there now, and the download is to go on later. */
+/** Raised on transient network or server errors so the download retries later. */
 class Interrupted extends Error {}
 
 async function fetchFile(url: string, signal: AbortSignal): Promise<Response> {
@@ -61,9 +61,8 @@ function snapshotOf(records: readonly OfflineRecord[]): OfflineSnapshot {
 }
 
 /**
- * Keeps the files in Cache Storage, where the service worker finds them, and the record of them
- * in the profile's database. Downloads run only when explicitly requested via `save`. One tab at
- * a time downloads, under a lock.
+ * Browser offline store backed by Cache Storage (served by the service worker) and the profile's
+ * IndexedDB database. Downloads run only when requested via `save`, serialized across tabs with a Web Lock.
  */
 class WebOfflineStore implements OfflineStore {
   readonly #db: UserDatabase;
@@ -75,7 +74,7 @@ class WebOfflineStore implements OfflineStore {
   #runAgain = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #download: { id: string; abort: AbortController } | null = null;
-  /** Artwork the server did not give, which is not asked for again until the page reloads. */
+  /** Artwork URLs that returned non-OK responses, skipped until the next page reload. */
   readonly #missingImages = new Set<string>();
 
   constructor(client: ClientContext, userId: string) {
@@ -105,7 +104,7 @@ class WebOfflineStore implements OfflineStore {
   }
 
   async save(tracks: readonly OfflineTrack[]): Promise<void> {
-    // Asks the browser not to clear this site's storage when the device runs short of it.
+    // Request persistent storage so the browser avoids evicting offline media under storage pressure.
     void navigator.storage.persist().catch(() => false);
     const { quota, usage } = await navigator.storage.estimate();
     const queued = await this.#db.transaction("rw", this.#db.offline, async () => {
@@ -244,7 +243,7 @@ class WebOfflineStore implements OfflineStore {
         }, retryDelay);
         return;
       }
-      // Whatever it is, going on with the rest would only repeat it.
+      // Cancel remaining queued downloads because a non-transient error will repeat for subsequent tracks.
       await this.cancel();
       this.#listener?.failed(
         named(error, "QuotaExceededError")
@@ -284,7 +283,7 @@ class WebOfflineStore implements OfflineStore {
     }
   }
 
-  /** Stores the files of a track, and tells whether its playback file was there to store. */
+  /** Caches a track's audio and artwork files; returns false if the audio file is unavailable. */
   async #downloadTrack(record: OfflineRecord, signal: AbortSignal): Promise<boolean> {
     const cache = await caches.open(this.#cacheName);
     for (const image of record.images) {
@@ -303,13 +302,13 @@ class WebOfflineStore implements OfflineStore {
       .filter(({ url }) => url === record.url)
       .modify({ bytes: stored?.size ?? record.bytes, waitingSince: null });
     if (kept === 0) {
-      // Removed or replaced meanwhile, perhaps in another tab.
+      // Track record was removed or replaced concurrently (e.g. from another tab).
       await this.#removeUnneeded();
     }
     return true;
   }
 
-  /** A track is saved even if one of its images is not there. */
+  /** Caches an artwork image if available; missing images do not fail the track download. */
   async #storeImage(cache: Cache, image: string, signal: AbortSignal): Promise<void> {
     if (this.#missingImages.has(image) || (await cache.match(image))) {
       return;
@@ -324,22 +323,22 @@ class WebOfflineStore implements OfflineStore {
 
   async #put(cache: Cache, url: string, response: Response): Promise<void> {
     try {
-      // A copy, because a response that was redirected cannot answer every request.
+      // Clone into a fresh Response because redirected responses cannot satisfy all fetch modes.
       await cache.put(url, new Response(response.body, { headers: response.headers }));
     } catch (error) {
-      // The connection ended within the file.
+      // Connection dropped mid-stream while reading the response body.
       throw error instanceof TypeError || named(error, "NetworkError") ? new Interrupted() : error;
     }
   }
 }
 
-/** Cache Storage, and so saving offline, exists only on secure origins. */
+/** Offline storage requires Cache Storage, Web Locks, and StorageManager (secure contexts only). */
 export const createOfflineStore: CreateOfflineStore = (client, userId) =>
   "caches" in globalThis && "locks" in navigator && "storage" in navigator
     ? new WebOfflineStore(client, userId)
     : null;
 
-/** Removes the files of every profile; the record of them goes with the user's databases. */
+/** Deletes offline media caches for all profiles; IndexedDB records are deleted with user databases. */
 export async function purgeOfflineFiles(_client: ClientContext, _userId: string): Promise<void> {
   if (!("caches" in globalThis)) {
     return;

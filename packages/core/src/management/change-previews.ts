@@ -16,13 +16,13 @@ import type { AlbumMergeCommandSchema } from "./management.ts";
 import { LibraryCommandPlanError, type PlannedEntityWrite } from "./plan/draft.ts";
 
 /*
- * What a change of many things would do, for someone to look over first. A preview is read off the
- * writes that the change itself would make, so that the two cannot differ.
+ * Dry-run preview schemas and builders for bulk mutations. Previews are derived directly from the
+ * planned entity writes so they always match actual execution.
  */
 
 const BATCH_FIELDS = ["tagIds", "genre", "releaseDate", "credits"] as const;
 
-/** Artists that the change leaves without a credit, and that go with it. */
+/** Unreferenced artists automatically deleted by the operation. */
 const deletedArtists = z.array(
   ArtistSchema.pick({
     id: true,
@@ -30,7 +30,7 @@ const deletedArtists = z.array(
   }),
 );
 
-/** The fields of a track that an edit of many can change; only those that do change are there. */
+/** Track fields editable by batch update; only modified fields are populated in previews. */
 const TrackBatchFieldsSchema = z.object({
   tagIds: TagIdsSchema.optional(),
   genre: z.string().nullable().optional(),
@@ -40,7 +40,7 @@ const TrackBatchFieldsSchema = z.object({
 
 export const TrackBatchPreviewSchema = z.object({
   revision: RevisionSchema,
-  /** Every track chosen, in the order they were given; one that stays as it is has no fields. */
+  /** Targeted tracks in input order; unchanged tracks have empty `before` and `after` objects. */
   tracks: z.array(
     TrackSchema.pick({
       id: true,
@@ -64,7 +64,7 @@ const mergedAlbumFields = AlbumSchema.pick({
 
 export const AlbumMergePreviewSchema = z.object({
   revision: RevisionSchema,
-  /** The source, with what the target does not take from it, such as its title and credits. */
+  /** Source album being removed, including fields not copied to the target (title, credits, etc.). */
   removedAlbum: mergedAlbumFields.extend(
     AlbumSchema.pick({
       id: true,
@@ -75,14 +75,14 @@ export const AlbumMergePreviewSchema = z.object({
     }).shape,
   ),
   retainedAlbum: AlbumSchema.pick({ id: true, title: true }).extend({
-    /** The tracks it has already, which get the tags of the source too. */
+    /** Existing tracks on the target album, which will inherit the merged album's tags. */
     trackCount: z.int().nonnegative(),
     before: mergedAlbumFields,
     after: mergedAlbumFields,
   }),
-  /** Discs of the source that are lost, as the target has one with the same number. */
+  /** Source album disc metadata dropped because the target already defines the same disc numbers. */
   lostDiscs: AlbumSchema.shape.discs.unwrap(),
-  /** The tracks that move. One that went by the source's release date may have to hold it itself. */
+  /** Tracks moved from source to target, showing release dates materialized onto tracks when the source album's date differed. */
   tracks: z.array(
     TrackSchema.pick({
       id: true,
@@ -94,7 +94,7 @@ export const AlbumMergePreviewSchema = z.object({
       previousReleaseDate: ReleaseDateSchema.nullable(),
     }),
   ),
-  /** The images that move. One whose role the target has filled loses it. */
+  /** Images moved from source to target, showing roles cleared when the target already had an image in that role. */
   images: z.array(
     z.object({
       id: ImageIdSchema,
@@ -108,7 +108,7 @@ export const AlbumMergePreviewSchema = z.object({
 
 export type AlbumMergePreview = z.infer<typeof AlbumMergePreviewSchema>;
 
-/** Pairs what is written with what there was, for the entities of one type. */
+/** Pairs each updated entity write of `entityType` with its pre-change entity state. */
 function changesOf<T extends Entity["entityType"]>(
   before: ReadonlyMap<string, Entity>,
   writes: readonly PlannedEntityWrite[],
@@ -156,7 +156,7 @@ function artistsDeletedBy(
   });
 }
 
-/** What `writes`, those of a `track.batchUpdate`, change in `entities`. */
+/** Builds a `TrackBatchPreview` by diffing `track.batchUpdate` planned writes against `entities`. */
 export function previewTrackBatch(
   entities: readonly Entity[],
   writes: readonly PlannedEntityWrite[],
@@ -180,7 +180,7 @@ export function previewTrackBatch(
   };
 }
 
-/** What `writes`, those of `merge`, change in `entities`. */
+/** Builds an `AlbumMergePreview` by diffing `album.merge` planned writes against `entities`. */
 export function previewAlbumMerge(
   entities: readonly Entity[],
   merge: z.infer<typeof AlbumMergeCommandSchema>,

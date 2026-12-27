@@ -3,14 +3,14 @@ import type { PlaybackQueueEntry } from "@streamist/core/playback";
 import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
 
 /**
- * The queue as a page lists it: the entries whose tracks it knows, and what comes next for Up next
- * and swipe previews. It belongs to the page, as the lists are long and the player itself needs
- * none: in the app's host, where nothing is reactive, every look would make them anew.
+ * Reactive UI projection of `PlayerQueue`: resolves queue entries against loaded library tracks
+ * and derives the upcoming list for Up Next and swipe previews. Kept in the web layer because
+ * the non-reactive native host does not need materialized queue arrays.
  */
 export class QueueList {
   readonly #queue: PlayerQueue;
 
-  /** Entries whose tracks are in the library, along with where the current entry stands. */
+  /** Queue entries resolved to loaded library tracks, paired with the active item index. */
   readonly #items = $derived.by(() => {
     const { playQueue, rendered } = this.#queue;
     if (rendered) {
@@ -70,7 +70,7 @@ export class QueueList {
     return this.#items.currentIndex;
   }
 
-  /** How many entries follow, also where `upcoming` has only the first of them. */
+  /** Total count of upcoming entries, including entries omitted from partial SSR snapshots. */
   get upcomingCount(): number {
     return this.#queue.rendered?.upcomingCount ?? this.upcoming.length;
   }

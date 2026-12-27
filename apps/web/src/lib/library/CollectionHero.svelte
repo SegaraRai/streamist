@@ -39,14 +39,14 @@
     collection: Collection;
     eyebrow: string;
     subtitle?: string | undefined;
-    /** The subtitle names the collection's artists, each linking to its own page. */
+    /** When true, renders the subtitle as clickable artist links using structured credits. */
     subtitleArtists?: boolean;
-    /** When an album came out, as precisely as it is known. */
+    /** Formatted album release date at its available precision. */
     released?: string | null | undefined;
-    /** Facts beside the subtitle, such as how many tracks and how long. */
+    /** Secondary metadata displayed next to the subtitle (e.g. track count and duration). */
     details?: string;
     description?: string | undefined;
-    /** Its buttons, with the action menu that a right click on the hero opens too. */
+    /** Action buttons and context menu rendered in the hero. */
     actions: Snippet;
   } = $props();
 
@@ -54,7 +54,7 @@
 
   const showsArtwork = $derived(showsHeaderArtwork(collection));
 
-  // The artwork opens in the viewer among the collection's other images, in their usual order.
+  // Include all collection images in canonical sort order when opening the artwork in ImageViewer.
   const viewerImages = $derived.by((): ViewerImage[] => {
     const artwork = collection.artwork;
     if (!artwork) {

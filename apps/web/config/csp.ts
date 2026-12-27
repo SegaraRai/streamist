@@ -4,9 +4,9 @@ type CspDirectives = NonNullable<NonNullable<Config["csp"]>["directives"]>;
 type CspSource = NonNullable<CspDirectives["script-src"]>[number];
 
 /**
- * Svelte's server rendering gives an `<img>` with spread attributes `onload` and `onerror`
- * attributes with exactly this source, which keep a load or error that happens before hydration.
- * `'unsafe-hashes'` admits an inline handler only when its source has one of the listed hashes.
+ * Svelte SSR emits inline `onload` and `onerror` handlers with this exact source on `<img>`
+ * elements with spread attributes to capture events fired before hydration.
+ * `'unsafe-hashes'` permits only inline event handlers matching the listed hashes.
  */
 const svelteEventReplay: CspSource[] = [
   "unsafe-hashes",
@@ -14,22 +14,22 @@ const svelteEventReplay: CspSource[] = [
 ];
 
 /**
- * What an import needs: files are uploaded straight to the instance's bucket, whose account no
- * build knows, and hashed with WebAssembly before.
+ * Required for imports: files are hashed in WebAssembly and uploaded directly to the instance's
+ * R2 bucket (whose account subdomain is not known at build time).
  */
 const uploadTarget = "https://*.r2.cloudflarestorage.com";
 /**
- * The image viewer shows an image's original file, which only the bucket holds: the instance
- * links to it with a presigned URL, as it does for exports, rather than serving the bytes itself.
+ * The image viewer loads original image files directly from the R2 bucket via presigned URLs
+ * (same pattern as exports) rather than proxying the bytes through the API.
  */
 const originalImages = uploadTarget;
 const uploadHashing = "wasm-unsafe-eval";
 
 export function streamistCspDirectives(target: "web" | "native"): CspDirectives {
   if (target === "native") {
-    // The Tauri window loads pages from the app's own URI scheme. Tauri IPC and the
-    // privileged image protocol are the only other origins the page may reach: the host makes
-    // every request to the account's server, and has the connection to its playback hub.
+    // The Tauri window loads pages from the app's custom URI scheme. Tauri IPC and the
+    // privileged image protocol are the only other origins the page may reach; the native host
+    // proxies all API requests and owns the playback hub connection.
     return {
       "default-src": ["self"],
       "base-uri": ["none"],

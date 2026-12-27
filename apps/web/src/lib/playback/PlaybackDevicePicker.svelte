@@ -15,7 +15,7 @@
   }: {
     id?: string;
     placement?: "below" | "above";
-    /** Says on the button where it plays, unless that is here. */
+    /** When true, displays the active remote device name inside the trigger button. */
     named?: boolean;
     triggerStyle?: StyleProps;
   } = $props();

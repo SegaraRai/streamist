@@ -15,7 +15,7 @@ const bgm = { id: "bgm", name: "BGM" };
 const live = { id: "live", name: "Live" };
 const vocal = { id: "vocal", name: "Vocal" };
 
-it("puts the album's tags before the track's own, and names a shared one once", () => {
+it("orders album tags before track tags and deduplicates shared tags", () => {
   expect(effectiveTags({ ...track, albumTags: [bgm, live], tags: [vocal, live] })).toEqual([
     bgm,
     live,

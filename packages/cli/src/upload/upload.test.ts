@@ -85,7 +85,7 @@ describe("planning import sources", () => {
     await expect(planSources(join(broken, "disc.cue"))).rejects.toThrow("missing audio");
   });
 
-  it("takes the lyrics files of loose audio along, but no others", async () => {
+  it("includes matching lyrics files for loose audio and excludes unmatched or empty ones", async () => {
     const directory = await folder({
       "1.flac": "a",
       "2.flac": "b",
@@ -108,7 +108,7 @@ describe("planning import sources", () => {
     expect(await planned(join(directory, "1.flac"))).toHaveLength(2);
   });
 
-  it("leaves out empty notes and unknown files, and stops at one the album cannot keep", async () => {
+  it("skips empty notes and unknown files, and rejects oversized attachments", async () => {
     const directory = await folder({
       "1.flac": "a",
       "empty.log": "",

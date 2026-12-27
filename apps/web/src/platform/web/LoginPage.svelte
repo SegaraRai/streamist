@@ -22,8 +22,7 @@
     error = null;
     try {
       await loginWithPasskey(client);
-      // The return path can be a server route the client router does not know, such as an
-      // OAuth authorization, so the browser loads it.
+      // Use a full navigation because `returnTo` may target a server-only route (e.g. OAuth authorize).
       window.location.replace(safeReturnTo(returnTo));
     } catch (reason) {
       error = errorMessage(reason, msg`Authentication failed`);
@@ -43,7 +42,7 @@
     }}
   >
     {#if returnTo !== null}
-      <!-- Submitted before the page's scripts run, the form loads this page again: it keeps the way back. -->
+      <!-- Preserves `returnTo` if the form is submitted before client scripts hydrate. -->
       <input name="returnTo" type="hidden" value={returnTo} />
     {/if}
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>

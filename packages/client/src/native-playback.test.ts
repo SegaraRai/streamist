@@ -21,7 +21,7 @@ let state: PlaybackSnapshot;
 let backend: NativePlaybackBackend;
 let heard: string[];
 
-/** What the host says after something changed there. */
+/** Builds the next synthetic playback snapshot emitted by the native host. */
 function change(changes: Partial<PlaybackSnapshot>): PlaybackSnapshot {
   state = {
     ...state,
@@ -58,7 +58,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("follows the system's controls without waiting for a poll", () => {
+it("applies system control events immediately without waiting for a poll", () => {
   say("playback://state", change({ playing: true }));
   expect(backend.paused).toBe(false);
   say("playback://seeked", change({ positionSeconds: 120 }));
@@ -76,7 +76,7 @@ it("ignores a snapshot that arrives after a newer one", () => {
   expect(heard).toEqual([]);
 });
 
-it("starts with controls that act here, and forwards them when told to", async () => {
+it("starts with local control handling and enables forwarding when requested", async () => {
   expect(host.invoke).toHaveBeenCalledWith("playback_forward_controls", {
     forward: false,
     remote: null,
@@ -91,7 +91,7 @@ it("starts with controls that act here, and forwards them when told to", async (
   expect(heard).toEqual(["playrequest", "pauserequest"]);
 });
 
-it("names the files to fetch ahead, unless their size is unknown", async () => {
+it("forwards prefetch candidates with known byteSize and omits unknown sizes", async () => {
   const media = {
     title: "",
     artist: "",
@@ -109,14 +109,14 @@ it("names the files to fetch ahead, unless their size is unknown", async () => {
   });
 });
 
-it("reads the position while it plays, and lets the host rest once it stands still", async () => {
+it("polls position while playing and stops polling after playback becomes idle", async () => {
   const polls = () =>
     host.invoke.mock.calls.filter(([command]) => command === "playback_state").length;
   say("playback://state", change({ playing: true }));
   await vi.advanceTimersByTimeAsync(5_000);
   expect(polls()).toBe(10);
 
-  // It may have ended just now, which only the position tells.
+  // Continue polling briefly after pause in case playback ended at the track boundary.
   say("playback://state", change({ playing: false }));
   await vi.advanceTimersByTimeAsync(60_000);
   expect(polls()).toBe(14);
@@ -126,7 +126,7 @@ it("reads the position while it plays, and lets the host rest once it stands sti
   expect(polls()).toBe(16);
 });
 
-it("shows what plays elsewhere once it has played, and says what is asked of it", async () => {
+it("exposes remote playback once active and emits incoming control requests", async () => {
   const remote = (playing: boolean) => ({
     item: "elsewhere-1",
     media: {
@@ -175,7 +175,7 @@ it("shows what plays elsewhere once it has played, and says what is asked of it"
   ]);
 });
 
-it("offers the other devices, and shows the one it was sent to even paused", async () => {
+it("lists remote output devices and shows a transfer target even when paused", async () => {
   const outputs = [{ id: "desk", name: "Desk", kind: "windows", volume: 0.5 }];
   await backend.offerOutputs(outputs);
   expect(host.invoke).toHaveBeenLastCalledWith("playback_offer_outputs", { outputs });

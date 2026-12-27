@@ -11,7 +11,7 @@ import { tagNameKey } from "./entities.ts";
 import { effectiveTrackTagIds } from "./profiles.ts";
 import type { PublicAlbum, PublicLibraryEntity, PublicTrack } from "./public-library.ts";
 
-/** The longest query that the server searches for, for a page it renders or for an agent. */
+/** Maximum character length for search queries accepted by the server and agent tools. */
 export const SEARCH_QUERY_MAX_LENGTH = 512;
 
 export type LibrarySearchKind = "artist" | "album" | "playlist" | "track";
@@ -69,7 +69,7 @@ function matchesTagFilters(
   );
 }
 
-/** A credit as the search page looks in it, with the names of its artist. */
+/** Denormalized artist credit fields indexed for library search. */
 export interface SearchedCredit {
   artistName: string;
   aliases?: readonly string[] | undefined;
@@ -87,12 +87,12 @@ const creditNames = (credits: readonly SearchedCredit[]) =>
     ...(aliases ?? []),
   ]);
 
-/** The texts there are, each once. */
+/** Deduplicates non-empty values and converts them to strings. */
 const present = (texts: readonly (string | number | null | undefined)[]): string[] => [
   ...new Set(texts.flatMap((text) => (text ? [String(text)] : []))),
 ];
 
-/** The texts of a track that the search page looks in. */
+/** Returns the deduplicated searchable text fields for a track. */
 export function trackSearchTexts(track: {
   title: string;
   sortTitle?: string | null | undefined;
@@ -109,7 +109,7 @@ export function trackSearchTexts(track: {
   ]);
 }
 
-/** The texts of an album, an artist or a playlist that the search page looks in. */
+/** Returns the deduplicated searchable text fields for an album, artist, or playlist. */
 export function collectionSearchTexts(collection: {
   title: string;
   sortTitle?: string | null | undefined;
@@ -131,8 +131,8 @@ export function collectionSearchTexts(collection: {
 }
 
 /**
- * How closely something matches a query: by its texts, as {@link textMatcher} ranks them, and, for
- * what can carry tags, by the `tag:` filters. Null when the query asks for nothing.
+ * Builds a ranker combining {@link textMatcher} and `tag:` filters.
+ * Returns null when the query contains neither search text nor tag filters.
  */
 export function libraryMatcher(
   query: string,
@@ -150,7 +150,7 @@ export function libraryMatcher(
       : 0;
 }
 
-/** The normalized names of the tags of an album or a track, those a track has by its album too. */
+/** Builds a lookup returning normalized effective tag names for an album or track (including inherited album tags). */
 function effectiveTagNames(entities: readonly PublicLibraryEntity[]) {
   const tagNames = new Map<string, string>();
   const albums = new Map<string, { tagIds: readonly string[] }>();
@@ -171,10 +171,10 @@ function effectiveTagNames(entities: readonly PublicLibraryEntity[]) {
 }
 
 /**
- * Searches titles, artist names, aliases and sort names, narrowed by the `tag:` filters of
- * {@link parseLibraryQuery}, with the closest matches first. Albums match on their own tags and
- * tracks on their effective tags; artists and playlists never match a query with tag filters.
- * To choose what to change, use {@link tracksToEdit}.
+ * Searches titles, artist names, aliases, and sort names with optional `tag:` filters
+ * ({@link parseLibraryQuery}), ordered by match rank. Albums match direct tags and tracks match
+ * effective tags; artists and playlists are excluded when tag filters are present.
+ * For bulk mutations, use {@link tracksToEdit} instead.
  */
 export function searchLibrary(
   entities: readonly PublicLibraryEntity[],
@@ -232,9 +232,9 @@ export function searchLibrary(
 }
 
 /**
- * The tracks that a query chooses to change, in the library's order. Nobody looks over them before
- * they change, so this does not follow what search takes for the same: only width and case do not
- * matter, as between the names of tags, and the text must be within one title or artist name.
+ * Returns track IDs selected for bulk editing, in library order. Uses stricter matching than
+ * search (only NFKC width and case are folded, and the query must match within a single title
+ * or artist name) to avoid unintended edits from fuzzy or phonetic matches.
  */
 export function tracksToEdit(entities: readonly PublicLibraryEntity[], query: string): string[] {
   const { text, ...filters } = parseLibraryQuery(query);
@@ -264,7 +264,7 @@ export function tracksToEdit(entities: readonly PublicLibraryEntity[], query: st
   );
 }
 
-/** The tracks of an album, or an artist's by album, in disc and track order. */
+/** Returns track IDs for an album or artist, sorted by album (for artists), disc, and track number. */
 export function collectionTrackIds(
   entities: readonly PublicLibraryEntity[],
   kind: "album" | "artist",

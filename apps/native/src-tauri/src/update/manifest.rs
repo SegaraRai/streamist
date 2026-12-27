@@ -1,5 +1,5 @@
-//! The part of a release's `latest.json` that the Android app reads. The rest is for Tauri's
-//! updater, which has no Android support (tools/release/src/updater-manifest.ts).
+//! Parses the `android` section of a release's `latest.json` manifest. The remaining fields are
+//! consumed by Tauri's desktop updater, which lacks Android support (`tools/release/src/updater-manifest.ts`).
 
 use semver::Version;
 use serde::Deserialize;
@@ -21,7 +21,7 @@ pub struct Update {
     pub url: Url,
 }
 
-/// The release that `manifest` describes, if it is newer than `current` and has an Android app.
+/// Parses `manifest` and returns an `Update` if its version is newer than `current` and includes an Android package.
 pub fn newer(manifest: &[u8], current: &Version) -> Result<Option<Update>, String> {
     let Manifest { version, android } =
         serde_json::from_slice(manifest).map_err(|error| error.to_string())?;
@@ -66,7 +66,7 @@ mod tests {
         );
     }
 
-    /// Tauri's updater reads the same file and must not trip over the Android part.
+    /// Ensures Tauri's desktop updater ignores the extra `android` field in `latest.json`.
     #[cfg(target_os = "windows")]
     #[test]
     fn the_windows_updater_reads_the_same_manifest() {

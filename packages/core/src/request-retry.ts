@@ -1,22 +1,21 @@
-// When a client sends a refused API request again. The server refuses before it does any work,
-// so sending the same request again changes nothing that the first one did.
+// Client retry policy for rejected API requests (429/503). Because the server rejects these
+// before mutating state, retrying the same request is safe.
 
-/** A rate-limited request asks to wait at most this long; longer is the daily ceiling. */
+/** Maximum Retry-After delay (seconds) accepted for 429 retries; longer delays indicate daily limits. */
 const MAX_RATE_LIMIT_WAIT_SECONDS = 60;
 
 const MAX_RATE_LIMIT_RETRIES = 2;
 
-/** An update of the server takes minutes; a request waits for it this long in all. */
+/** Maximum cumulative wait time (seconds) across 503 retries during server updates. */
 export const MAX_UNAVAILABLE_WAIT_SECONDS = 600;
 
-/** Why a request waits before it is sent again. */
+/** Reason a request is scheduled for retry. */
 export type RetryReason = "rate_limited" | "unavailable";
 
 /**
- * How long to wait before sending a refused request again, or null to give up. `waited` is how
- * many seconds this request has already waited for the same reason, `attempt` how many times it
- * was sent before. A 429 is waited for as long as it asks, up to a minute, twice. A 503 that says
- * when to come back is the server being updated, and is waited for up to ten minutes in all.
+ * Computes the retry delay in seconds for a rejected HTTP response, or null to stop retrying.
+ * `attempt` is the prior retry count and `waited` is cumulative seconds waited.
+ * Retries 429 up to 2 times for delays <= 60s, and 503 (with numeric Retry-After) up to 600s total.
  */
 export function retryAfter(
   status: number,

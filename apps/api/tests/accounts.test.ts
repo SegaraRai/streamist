@@ -44,7 +44,7 @@ it("creates the owner only through the setup link while the instance is empty", 
     expect(await issue("setup")).toBe(1);
     add.run("2", "owner", "setup");
     add.run("3", "racer", "setup");
-    // One for signing in registers nobody.
+    // A login challenge (without an invitation) cannot register an account.
     db.exec("INSERT INTO auth_challenges(id,challenge,expires_at) VALUES ('4','v',100)");
     expect(await findInvitation.run(d1, { tokenHash: "setup", now: 2 })).toMatchObject({
       username: null,

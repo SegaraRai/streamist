@@ -73,7 +73,7 @@ const ids = (db: DatabaseSync, table: string) =>
     .all()
     .map(({ id }) => id);
 
-it("brings back what a track cannot do without, and leaves out what names nothing", () => {
+it("restores required deleted parent records and drops dangling references during migration", () => {
   const { db, lib, put } = openOldLibrary();
   put("playlist", "playlist", {
     title: "Mix",

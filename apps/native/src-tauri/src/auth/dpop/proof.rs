@@ -1,4 +1,4 @@
-//! Building the compact JWS a DPoP proof is.
+//! Compact JWS construction for DPoP proofs.
 
 use serde::Serialize;
 use url::Url;

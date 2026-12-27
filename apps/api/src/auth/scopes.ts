@@ -4,8 +4,8 @@ import { heldScopes, isScope, isTokenScope, withImplied, type Scope } from "@str
 export const OFFLINE_ACCESS = "offline_access";
 
 /**
- * Reads a stored scope string: what a token holds of what it was granted, now that its account
- * may hold less. Values no route checks are ignored.
+ * Parses a stored scope string into the subset of scopes still permitted for the account
+ * (filtering out browser-only or unrecognized scopes).
  */
 export function grantedScopes(value: string, owner: boolean): ReadonlySet<Scope> {
   const held = heldScopes({ owner, browser: false });
@@ -18,8 +18,8 @@ export function grantedScopes(value: string, owner: boolean): ReadonlySet<Scope>
 }
 
 /**
- * Validates a requested scope string and returns its canonical form, or null when it asks for a
- * scope no token carries or for no scope at all.
+ * Validates and canonicalizes a requested scope string, or returns null if empty or containing
+ * any scope not allowed on tokens.
  */
 export function normalizedScope(value: string): string | null {
   const scopes = new Set(value.split(/\s+/u).filter(Boolean));
@@ -31,8 +31,8 @@ export function normalizedScope(value: string): string | null {
 }
 
 /**
- * The scopes the account holder chose from a request, with what they imply, as a canonical scope
- * string, or null when the choice grants nothing.
+ * Returns the canonical scope string for the user's selected scopes plus their implied scopes,
+ * or null if no valid scopes remain.
  */
 export function chosenScope(requested: string, chosen: readonly string[]): string | null {
   const offered = new Set(requested.split(/\s+/u).filter(isTokenScope));

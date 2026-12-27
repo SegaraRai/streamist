@@ -22,7 +22,7 @@ import { profileHandlers } from "./tools/profiles.ts";
 
 export type { AgentToolResult, AgentToolRuntime } from "./client.ts";
 
-/** The header that names the profile a request is made as. */
+/** HTTP header specifying the target profile ID for a request. */
 const PROFILE_HEADER = "x-streamist-profile";
 
 type AgentToolHandlers = {
@@ -30,10 +30,10 @@ type AgentToolHandlers = {
 };
 
 /**
- * Runs the agent tools through the HTTP API, so they pass the same validation and authorization as
- * any other client. A tool fails with an error when the API refuses or cannot be reached. A tool
- * given a profile runs as that profile, with the caller's own authorization: its requests name the
- * profile, and its answer says which one it was.
+ * Builds agent tool handlers backed by the HTTP API so they enforce the same validation and
+ * authorization as other clients. Tools throw on unexpected API errors or network failures.
+ * When a `profile` argument is provided, requests include the profile header under the caller's
+ * authorization and the response includes the resolved profile.
  */
 export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
   const handlers = profileBlindHandlers(runtime);
@@ -45,7 +45,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       const response = await runtime.fetch("/manage/profiles", {
         method: "GET",
       });
-      // A token for playback alone cannot list the profiles to choose from.
+      // A playback-only token lacks permission to list profiles.
       if (response.status === 403) {
         return {
           value: {
@@ -77,7 +77,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         fetch: (path, init) =>
           runtime.fetch(path, {
             ...init,
-            // A plain object: some surfaces spread the headers they are given.
+            // Use a plain object because some runtimes spread the headers object.
             headers: {
               ...Object.fromEntries(new Headers(init.headers)),
               [PROFILE_HEADER]: id,
@@ -111,7 +111,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
   ) as AgentToolHandlers;
 }
 
-/** The tools as the caller's default profile, which a profile given to a tool replaces. */
+/** Tool handlers bound to the caller's default profile (overridden when a tool specifies `profile`). */
 function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
   const client = agentClient(runtime);
   return {

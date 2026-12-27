@@ -1,18 +1,18 @@
 import type { LyricsLine } from "@streamist/core/media";
 
-/** How long a reported position is trusted to run on: longer than any device takes to report. */
+/** Maximum extrapolation window past the last reported position (longer than typical player update intervals). */
 const MAX_AHEAD_MS = 1_000;
 
 /**
- * Times the lines that start soon after a reported position, while it plays on. Players report
- * their position two to four times a second, which the lines would visibly trail.
+ * Schedules timers for lyric lines starting shortly after `positionMs`. Because audio backends
+ * report position only 2-4 times per second, extrapolating prevents lyric highlights from lagging.
  */
 export function timeLines(
   lines: readonly LyricsLine[],
   positionMs: number,
-  /** How far past the position it was before, when it plays on from there. */
+  /** Elapsed milliseconds already extrapolated past `positionMs`. */
   aheadMs: number,
-  /** Called with how far past the position a line starts, when it does. */
+  /** Invoked with the new offset past `positionMs` when a lyric line starts. */
   onstart: (aheadMs: number) => void,
 ): () => void {
   const since = performance.now() - aheadMs;

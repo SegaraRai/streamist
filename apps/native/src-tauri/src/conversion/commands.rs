@@ -9,7 +9,7 @@ pub fn conversion_available(conversions: State<'_, Option<Conversions>>) -> bool
     conversions.is_some()
 }
 
-/// Such a name becomes part of a path.
+/// Validates that `id` is safe to use as a single filesystem path segment.
 fn safe_id(id: &str) -> Result<(), AuthError> {
     if !id.is_empty()
         && id
@@ -22,7 +22,7 @@ fn safe_id(id: &str) -> Result<(), AuthError> {
     }
 }
 
-/// Takes a piece of an original as the body, and where it belongs in the headers.
+/// Receives a chunk of an original upload file in the request body, with metadata in headers.
 #[tauri::command]
 pub async fn conversion_receive(
     conversions: State<'_, Option<Conversions>>,
@@ -58,8 +58,8 @@ pub async fn conversion_receive(
         .map_err(|error| AuthError::InvalidResponse(error.to_string()))
 }
 
-/// Converts the import `job` here, as it was committed or retried to be. `files` are the source
-/// files whose originals were handed over for it.
+/// Enqueues local conversion for import `job`, with `files` listing the source file IDs whose
+/// originals were staged locally.
 #[tauri::command]
 pub fn conversion_start(
     conversions: State<'_, Option<Conversions>>,

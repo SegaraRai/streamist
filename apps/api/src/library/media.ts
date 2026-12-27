@@ -28,8 +28,8 @@ import { fail, ok } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
 
 /**
- * A part of the library's JSON with the media paths a native app needs, made absolute. A path is
- * a whole string that starts with `/media/`, and JSON escapes any quote inside another string.
+ * Rewrites relative `"/media/..."` JSON string values to absolute URLs for native apps.
+ * Relies on JSON escaping quotes inside string literals so `"/media/` only matches string starts.
  */
 export function nativeMediaJson(json: string, origin: string): string {
   return json.replaceAll(/(?<!\\)"\/media\//gu, `"${origin}/media/`);
@@ -118,7 +118,7 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
   return ok({ links });
 }
 
-/** The stored object behind `/media/{resource}/{id}`, named as a download of it is. */
+/** Resolves `/media/{resource}/{id}` to its R2 object metadata and download filename. */
 function storedMediaObject(
   lib: LibraryDurableObject,
   entities: ReadonlyMap<string, PublicLibraryEntity>,
@@ -153,8 +153,8 @@ function storedMediaObject(
 }
 
 /**
- * Lays out a ZIP archive of tracks and collections the caller can see. The Worker streams it;
- * this only names its files and finds their objects.
+ * Plans a ZIP archive of tracks and collections visible to the caller's profile.
+ * Returns file paths and R2 object metadata; the Worker streams the ZIP bytes.
  */
 export function resolveMediaArchive(
   lib: LibraryDurableObject,
@@ -227,14 +227,14 @@ export function profileCanAccessMedia(
       if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
         return true;
       }
-      // A CUE sheet opens with any visible track cut from the audio file it describes.
+      // Allow access to a CUE sheet if any track cut from its audio file is visible.
       const cueTracks = listCueTracks.runSync(lib.sql, {
         sourceFileId: mediaId,
       });
       if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
         return true;
       }
-      // An attachment opens with its album.
+      // Allow access to an attachment source file if its parent album is visible.
       if (
         projected.some(
           (entity) =>
@@ -244,8 +244,8 @@ export function profileCanAccessMedia(
       ) {
         return true;
       }
-      // Artwork embedded in an audio file names that file as its source; seeing the artwork
-      // does not open the audio, which only its tracks do.
+      // Embedded artwork references its parent audio file; visibility of the artwork alone must
+      // not grant access to the audio file (which is checked via visible tracks above).
       const images = listSourceImages.runSync(lib.sql, {
         sourceFileId: mediaId,
       });

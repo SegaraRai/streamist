@@ -14,9 +14,9 @@ import { requireSecret } from "./internal.ts";
 import { structuredLog } from "./observability.ts";
 
 const LoadRequestSchema = z.object({
-  /** The key of a library backup in the backups bucket. */
+  /** R2 object key of the library backup in the backups bucket. */
   backup: z.string().min(1).max(1024),
-  /** Goes on although the library in use does not answer. */
+  /** Proceed even if the currently active library Durable Object is unreachable. */
   ignoreCurrent: z.boolean().default(false),
 });
 
@@ -25,8 +25,8 @@ const ActivateRequestSchema = z.object({
 });
 
 /**
- * Restores library backups, for whoever operates the instance; see deploy/RESTORE.md. The routes
- * exist only while the deployment sets a restore token.
+ * Operator routes for restoring library backups (see deploy/RESTORE.md).
+ * Exposed only when `RESTORE_TOKEN` is configured.
  */
 export const restore = new Hono<AppEnv>();
 
@@ -35,11 +35,11 @@ restore.use("*", requireSecret("RESTORE_TOKEN"));
 const backupsOf = (env: Env, userId: string) =>
   `${BACKUP_PREFIX}${env.STAGE}/users/${userId}/library/`;
 
-/** Names a library made by a restore, after the account it belongs to. */
+/** Validates that `name` is a restored library name (`<userId>:<label>`) for the account. */
 const isRestoredName = (userId: string, name: string) =>
   name.startsWith(`${userId}:`) && /^[a-z0-9-]{1,40}$/u.test(name.slice(userId.length + 1));
 
-/** The library a path names, if it is one the account has or had. */
+/** Resolves the library Durable Object specified by path params if it belongs to the account. */
 async function namedLibrary(context: Context<AppEnv>) {
   const userId = context.req.param("userId")!;
   const name = context.req.param("name")!;
@@ -66,12 +66,12 @@ async function namedLibrary(context: Context<AppEnv>) {
   };
 }
 
-/** What a library answers, or null when it cannot. */
+/** Awaits a library RPC call, returning null if the call fails. */
 const answerOf = <T>(ask: () => Promise<T>): Promise<T | null> => ask().catch(() => null);
 
 /**
- * Stops the background work of the library in use, and answers with its revision: 0 when it does
- * not answer and `ignore` allows that.
+ * Pauses background work on the active library and returns its revision (or 0 if unreachable
+ * and `ignore` is true).
  */
 async function holdCurrent(env: Env, name: string, ignore: boolean): Promise<number | Response> {
   try {
@@ -87,7 +87,7 @@ async function holdCurrent(env: Env, name: string, ignore: boolean): Promise<num
   }
 }
 
-/** An account, the library it uses and the backups there are of it, the newest first. */
+/** Lists an account's active library status and available backups (newest first). */
 restore.get("/users/:username", async (context) => {
   const user = await findUserByUsername.run(context.env.ACCOUNTS, {
     username: context.req.param("username"),
@@ -124,7 +124,7 @@ restore.get("/users/:username", async (context) => {
   });
 });
 
-/** Loads a backup into a new library. The account goes on with the one it has. */
+/** Loads a backup into a new library Durable Object without switching the account's active library. */
 restore.put(
   "/users/:userId/libraries/:name",
   defineAppHandler({ json: LoadRequestSchema })(async (context, { json }) => {
@@ -143,7 +143,7 @@ restore.put(
     if (!json.backup.startsWith(backupsOf(context.env, userId))) {
       return jsonError("This is not a backup of the account's library", 400);
     }
-    // From here on nothing that the backup may name disappears from the media bucket.
+    // Pause the active library so no media referenced by the backup is deleted during restore.
     const held = await holdCurrent(context.env, current, json.ignoreCurrent);
     if (held instanceof Response) {
       return held;
@@ -158,7 +158,7 @@ restore.put(
   }),
 );
 
-/** What a library holds, and what a check of it finds. Changes nothing. */
+/** Inspects a library's usage and dry-run integrity check without modifying state. */
 restore.get("/users/:userId/libraries/:name", async (context) => {
   const named = await namedLibrary(context);
   if (named instanceof Response) {
@@ -182,8 +182,8 @@ restore.get("/users/:userId/libraries/:name", async (context) => {
 });
 
 /**
- * Makes a library the one the account uses: one just restored, or the one it had before. For the
- * library in use, only lets its background work go on. Safe to repeat after a failure.
+ * Activates a restored (or previous) library for the account, or resumes background work if the
+ * target library is already active. Safe to retry after a partial failure.
  */
 restore.post(
   "/users/:userId/libraries/:name/activate",
@@ -204,7 +204,7 @@ restore.post(
     if (seen instanceof Response) {
       return seen;
     }
-    // Before the switch, so that no device ever sees the lower revision.
+    // Advance revision before switching so clients never observe a lower revision number.
     const revision = await library.raiseRevision(seen);
     const switched = await switchLibrary.run(context.env.ACCOUNTS, {
       library: name,
@@ -215,7 +215,7 @@ restore.post(
       return jsonError("The account changed its library meanwhile", 409);
     }
     await library.release();
-    // A page that misses this follows when it connects again or is reloaded.
+    // Clients that miss this disconnect will switch on reconnect or page reload.
     await answerOf(async () => context.env.LIBRARIES.getByName(current).disconnectPages());
     console.info(structuredLog("info", "restore.activated"));
     return context.json({
@@ -229,7 +229,7 @@ restore.post(
   }),
 );
 
-/** Deletes a library the account does not use. Its media stays in the bucket. */
+/** Deletes an inactive library Durable Object while preserving its media objects in R2. */
 restore.delete("/users/:userId/libraries/:name", async (context) => {
   const named = await namedLibrary(context);
   if (named instanceof Response) {

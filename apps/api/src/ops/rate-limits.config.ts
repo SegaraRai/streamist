@@ -2,28 +2,27 @@
 export const RATE_LIMIT_PERIOD_SECONDS = 60;
 
 /**
- * Requests a minute that each rate limiting namespace allows a key. The Worker config reads this;
- * a change takes effect on the next deploy.
+ * Per-minute request limits for each rate-limiting namespace. Read by `cloudflare.config.ts`;
+ * changes take effect on the next deploy.
  */
 export const RATE_LIMITS = {
-  /** Sign-in, registration and invitation checks, per address. */
+  /** Sign-in, registration and invitation checks, per IP address. */
   auth: 20,
-  /** OAuth, playback connections and MCP without a token, per address. */
+  /** OAuth, playback connections and unauthenticated MCP requests, per IP address. */
   public: 30,
-  /** Failed attempts at the deployment endpoints, per address. */
+  /** Failed attempts at deployment endpoints, per IP address. */
   internal: 10,
-  /** Signed-in browsers and apps, and upload or link signing apart, per credential. */
+  /** Authenticated browsers/apps and (separately) upload/link signing, per credential. */
   api: 300,
   /** MCP and CLI tokens, per credential. */
   agent: 120,
-  /** Media, which players read in many Range requests, per credential. */
+  /** Media Range requests from players, per credential. */
   media: 3_000,
 } as const;
 
 /**
- * Requests one account may make in a UTC day, counted in its library. Past it, a runaway
- * client or leaked credential is refused until the next day, and with it the whole account, its
- * playback too. So it is far above a day of importing with several pages open, which takes tens of
- * thousands.
+ * Maximum requests per account per UTC day, tracked in the account's library Durable Object.
+ * Exceeding this blocks the entire account (including playback) until the next UTC day to contain
+ * runaway clients or leaked credentials, so it is set well above heavy daily import usage.
  */
 export const DAILY_REQUESTS = 500_000;

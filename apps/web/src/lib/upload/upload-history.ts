@@ -13,10 +13,10 @@ export function completedUploadHistoryUpdate(total: number) {
   };
 }
 
-/** Waiting files that are listed; a whole library may wait. */
+/** Maximum number of queued upload intents rendered in the queue UI at once. */
 export const WAITING_UPLOAD_LIMIT = 10;
 
-/** The uploads to list: the newest imports first, and the files of each in their order. */
+/** Returns upload intents to display: newest imports first, with files in upload order. */
 export function visibleUploadIntents(
   intents: readonly UploadIntent[],
   showAllCompleted: boolean,
@@ -25,7 +25,7 @@ export function visibleUploadIntents(
   const listed = intents.toSorted(
     (left, right) => right.createdAt.localeCompare(left.createdAt) || left.order - right.order,
   );
-  // Of those that wait, the ones that come next are listed.
+  // Select only the next WAITING_UPLOAD_LIMIT queued files in actual upload order.
   const waiting = new Set(
     listed
       .filter(({ status }) => status === "queued")

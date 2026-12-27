@@ -6,7 +6,7 @@
 
   const feedback = usePageFeedback();
 
-  // A success says its part and goes; a failure stays until it is read.
+  // Auto-dismiss success banners after 5s; keep error banners visible until manually dismissed.
   $effect(() => {
     if (feedback.message && !feedback.message.failed) {
       const timer = setTimeout(() => {

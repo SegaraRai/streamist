@@ -17,13 +17,13 @@ it.each([
 });
 
 it.each(["が", "ぱ", "й", "हिन्दी", "ไทย", "한국어", "עִבְרִית"])(
-  "keeps the marks of %s, which make another letter",
+  "preserves diacritics and marks on %s that change letter identity",
   (text) => {
     expect(foldText(text)).toBe(text.normalize("NFKC"));
   },
 );
 
-it("tells が from か in either normal form", () => {
+it("distinguishes が from か in both composed and decomposed forms", () => {
   expect(foldText("か\u3099")).toBe("が");
   expect(foldText("が")).not.toBe(foldText("か"));
 });

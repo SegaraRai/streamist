@@ -13,10 +13,10 @@ use super::{
     windows_output::AwakeOutput,
 };
 
-/// The file of a track, and its size.
+/// Opened media reader paired with its total byte size.
 pub(super) type TrackFile = (MediaReader, u64);
 
-/// A track in the player's list.
+/// Entry in the active `MediaPlaybackList`.
 struct Listed {
     media: PlaybackMedia,
     reader: MediaReader,
@@ -25,30 +25,30 @@ struct Listed {
 }
 
 impl Drop for Listed {
-    /// Windows may still wait for bytes of a track that it left.
+    /// Explicitly close the reader because Windows MediaPlayer may keep reading after track removal.
     fn drop(&mut self) {
         self.reader.close();
     }
 }
 
-/// Plays a list that holds the loaded track and, once reserved, the one to follow it: Windows
-/// prepares that ahead and goes on into it without a gap. Every load starts a new list.
+/// Windows `MediaPlayer` wrapper managing a `MediaPlaybackList` containing the loaded track and
+/// an optional reserved next track for gapless transitions. Each `load` creates a new list.
 pub(super) struct PlatformPlayer {
     player: MediaPlayer,
     list: Option<windows::Media::Playback::MediaPlaybackList>,
     loaded: Option<Listed>,
     next: Option<Listed>,
-    /// The listener's volume; the player's own also counts the gain of what plays.
+    /// User volume `[0.0, 1.0]`; actual player volume also multiplies by track replay gain.
     volume: f64,
     transport: Transport,
     output: AwakeOutput,
-    /// Counts what was asked of the player, to tell whether a start that waits still holds.
+    /// Monotonic play/pause request counter used to cancel stale delayed starts after output wake.
     requests: u64,
     sequence: u64,
     app: Option<AppHandle>,
-    /// The controls while they show what another device plays.
+    /// Active SMTC override while displaying playback from another device.
     remote: Option<RemoteControls>,
-    /// Kept, as its events end with it.
+    /// Retained to keep `MediaPlaybackCommandManager` event handlers alive.
     _command_manager: Option<MediaPlaybackCommandManager>,
 }
 
@@ -101,7 +101,7 @@ impl PlatformPlayer {
         manager
             .NextReceived(&TypedEventHandler::new(
                 move |_, args: Ref<MediaPlaybackCommandManagerNextReceivedEventArgs>| {
-                    // The page decides what comes next, not the list.
+                    // Delegate track skipping to the playback session rather than `MediaPlaybackList`.
                     args.ok()?.SetHandled(true)?;
                     session::tell("playback://next", ());
                     Ok(())
@@ -150,7 +150,7 @@ impl PlatformPlayer {
             ))
             .map_err(native_error)?;
         self._command_manager = Some(manager);
-        // The page hears of changes at once: it polls only now and then while it is not shown.
+        // Push state transitions immediately because backgrounded pages poll infrequently.
         let state_app = app.clone();
         self.player
             .PlaybackSession()
@@ -161,7 +161,7 @@ impl PlatformPlayer {
                 }))
             })
             .map_err(native_error)?;
-        // A source the player cannot open never starts: the page must stop showing it as playing.
+        // Clear pending play state on open failure so the UI stops showing the track as playing.
         let failed_app = app.clone();
         self.player
             .MediaFailed(&TypedEventHandler::new(move |_, _| {
@@ -188,7 +188,7 @@ impl PlatformPlayer {
     ) -> Result<(), PlaybackError> {
         use windows::Media::Playback::MediaPlaybackList;
 
-        // Going from one track to another is no pause, which the page would report.
+        // Preserve playing state across track loads so track changes do not emit a spurious pause.
         let playing = self.snapshot()?.playing;
         let item = playback_item(&media, reader.clone(), size)?;
         let list = MediaPlaybackList::new().map_err(native_error)?;
@@ -213,7 +213,7 @@ impl PlatformPlayer {
         Ok(())
     }
 
-    /// Puts a track after the loaded one, or nothing.
+    /// Appends or clears the reserved next track for gapless playback.
     pub(super) fn set_next(
         &mut self,
         next: Option<(PlaybackMedia, TrackFile)>,
@@ -239,7 +239,7 @@ impl PlatformPlayer {
         Ok(())
     }
 
-    /// Notes when the list went on into the reserved track.
+    /// Advances `self.loaded` when `MediaPlaybackList` transitions into the reserved track.
     fn follow(&mut self) -> Result<(), PlaybackError> {
         let (Some(list), Some(next)) = (&self.list, &self.next) else {
             return Ok(());
@@ -251,7 +251,7 @@ impl PlatformPlayer {
         Ok(())
     }
 
-    /// Tells the page at once when the list goes on, or cannot play a track.
+    /// Subscribes to `MediaPlaybackList` item transition and failure events.
     fn watch(
         &self,
         list: &windows::Media::Playback::MediaPlaybackList,
@@ -275,7 +275,7 @@ impl PlatformPlayer {
             >| {
                 let item = args.ok()?.Item()?;
                 let app = failed_app.clone();
-                // It leaves the thread of the event first, which may come while the player is locked.
+                // Dispatch off the WinRT callback thread to avoid deadlocking if the player lock is held.
                 tauri::async_runtime::spawn(async move {
                     let manager = app.state::<PlaybackManager>();
                     if let Ok(Some(event)) = manager.with_player(|player| player.failed(&item)) {
@@ -289,13 +289,14 @@ impl PlatformPlayer {
         Ok(())
     }
 
-    /// Takes out a reserved track that cannot play. Answers the event that tells the page.
+    /// Removes a failed reserved item or clears play state for a failed loaded item, returning the
+    /// event name to notify the session.
     fn failed(
         &mut self,
         item: &windows::Media::Playback::MediaPlaybackItem,
     ) -> Result<Option<&'static str>, PlaybackError> {
         if self.next.as_ref().is_some_and(|next| next.item == *item) {
-            // The list may already have tried to go on into it, so it is not asked where it is.
+            // Remove directly by stored index because the list may already have tried advancing to it.
             if let (Some(list), Some(next)) = (&self.list, self.next.take()) {
                 list.Items()
                     .and_then(|items| items.RemoveAt(next.index))
@@ -335,7 +336,7 @@ impl PlatformPlayer {
         self.player.Play().map_err(native_error)
     }
 
-    /// Starts once the output is awake, unless something else was asked for since.
+    /// Starts playback after the audio output wake delay if no newer play/pause request superseded it.
     fn start(&mut self, request: u64) -> Result<(), PlaybackError> {
         if self.requests != request {
             return Ok(());
@@ -359,12 +360,12 @@ impl PlatformPlayer {
             .map_err(native_error)
     }
 
-    /// The loaded track, as it was last told.
+    /// Returns metadata for the currently loaded track.
     pub(super) fn media(&self) -> Option<&PlaybackMedia> {
         self.loaded.as_ref().map(|loaded| &loaded.media)
     }
 
-    /// The loaded or the reserved track, by the name its load or reservation gave it.
+    /// Looks up the loaded or reserved track by its `item` identifier.
     fn listed(&mut self, item: &str) -> Option<&mut Listed> {
         [self.loaded.as_mut(), self.next.as_mut()]
             .into_iter()
@@ -372,7 +373,7 @@ impl PlatformPlayer {
             .find(|listed| listed.media.item == item)
     }
 
-    /// Takes new metadata for the system media controls, and the gain, of a track in the list.
+    /// Updates SMTC metadata and replay gain for a loaded or reserved track.
     pub(super) fn update_metadata(&mut self, media: &PlaybackMedia) -> Result<(), PlaybackError> {
         let Some(listed) = self.listed(&media.item) else {
             return Ok(());
@@ -382,7 +383,7 @@ impl PlatformPlayer {
         self.apply_volume()
     }
 
-    /// Shows artwork for a track in the list, or none, if it is still there.
+    /// Applies artwork thumbnail bytes to the matching remote, loaded, or reserved track.
     pub(super) fn show_artwork(
         &mut self,
         item: &str,
@@ -403,7 +404,7 @@ impl PlatformPlayer {
         item.ApplyDisplayProperties(&display).map_err(native_error)
     }
 
-    /// Shows what another device plays in the controls, or what this one has loaded again.
+    /// Displays remote device playback in SMTC, or restores local player metadata when `None`.
     pub(super) fn show_remote(&mut self, remote: Option<&Remote>) -> Result<(), PlaybackError> {
         let Some(remote) = remote else {
             if let Some(shown) = self.remote.take() {
@@ -412,7 +413,7 @@ impl PlatformPlayer {
                     .CommandManager()
                     .and_then(|manager| manager.SetIsEnabled(true))
                     .map_err(native_error)?;
-                // The player only fills in a track when it comes to it, not one it stands at.
+                // Re-apply metadata because MediaPlayer only populates SMTC on track transitions.
                 if let Some(loaded) = &self.loaded {
                     show_metadata(&loaded.item, &loaded.media)?;
                 }
@@ -420,7 +421,7 @@ impl PlatformPlayer {
             return Ok(());
         };
         if self.remote.is_none() {
-            // The player fills the controls in by itself as long as this is on.
+            // Disable CommandManager so MediaPlayer stops overwriting SMTC with local state.
             self.player
                 .CommandManager()
                 .and_then(|manager| manager.SetIsEnabled(false))
@@ -470,7 +471,7 @@ impl PlatformPlayer {
         let playing = self
             .transport
             .playing(session.PlaybackState().map_err(native_error)?);
-        // Windows says when it stops and goes on by itself, and each time this is asked.
+        // Keep WASAPI awake while playing and release on pause/stop (triggered on state changes and polls).
         if playing {
             self.output.keep();
         } else {
@@ -516,8 +517,8 @@ fn playback_item(
     Ok(item)
 }
 
-/// Puts a track's title, artist and album in the system media controls; the artwork follows
-/// once it has arrived (see `show_artwork_later`).
+/// Populates SMTC title, artist, and album properties for `item`; artwork is applied separately
+/// once fetched (see `show_artwork_later`).
 fn show_metadata(
     item: &windows::Media::Playback::MediaPlaybackItem,
     media: &PlaybackMedia,

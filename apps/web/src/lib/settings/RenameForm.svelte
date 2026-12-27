@@ -17,7 +17,7 @@
     maxlength: number;
     placeholder?: string;
     required?: boolean;
-    /** Gets the trimmed name. */
+    /** Invoked with the trimmed input value on submit. */
     onsave: (name: string) => void | Promise<void>;
     oncancel: () => void;
   } = $props();

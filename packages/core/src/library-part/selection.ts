@@ -2,18 +2,18 @@ import { creditedArtistIds, isPerformingCredit } from "../library/credits.ts";
 import { albumPrimaryArtistIds, type Credited, type LibraryIndex } from "./library-index.ts";
 import type { LibraryPart, LibraryView } from "./schema.ts";
 
-/** IDs of the entities in a part, and the collection whose images and attachments belong to it. */
+/** Selected entity IDs for a partial library response, plus the collection ID whose images and attachments to include. */
 export interface LibrarySelection {
   ids: ReadonlySet<string>;
   imageOwnerId: string | null;
 }
 
-/** What an album or a track names, itself included. */
+/** Returns an album or track ID along with all artist and tag IDs it references. */
 function named({ id, credits, tagIds }: Credited): string[] {
   return [id, ...credits.map(({ artistId }) => artistId), ...tagIds];
 }
 
-/** These tracks and everything that showing them takes. */
+/** Returns the given track IDs together with their albums, credited artists, and tags. */
 export function selectTracks(library: LibraryIndex, trackIds: Iterable<string>): Set<string> {
   const wanted = new Set(trackIds);
   const tracks = library.tracks.filter(({ id }) => wanted.has(id));
@@ -22,7 +22,7 @@ export function selectTracks(library: LibraryIndex, trackIds: Iterable<string>):
   return new Set([...tracks, ...albums].flatMap(named));
 }
 
-/** A part of a library while a view puts it together. */
+/** Mutable accumulator used by view selectors to build a `LibraryPart` and `LibrarySelection`. */
 export class PartSelection {
   readonly library: LibraryIndex;
   readonly ids = new Set<string>();
@@ -42,7 +42,7 @@ export class PartSelection {
     return this.#albums.get(id);
   }
 
-  /** Adds an album or a track with everything it names. */
+  /** Adds an album or track along with its referenced artists and tags. */
   add(item: Credited): void {
     for (const id of named(item)) {
       this.ids.add(id);
@@ -68,7 +68,7 @@ export class PartSelection {
     }
   }
 
-  /** Adds artists, and counts the tracks that playing each of them plays and that credit them. */
+  /** Adds artists and computes both their playable track counts and total credited track counts. */
   addArtists(artists: LibraryIndex["artists"]): void {
     for (const { id } of artists) {
       this.ids.add(id);
@@ -117,7 +117,7 @@ export class PartSelection {
     }
   }
 
-  /** Counts a track for those of these collections that are being counted. */
+  /** Increments `trackCounts` for each collection ID currently being tracked. */
   #count(ids: Iterable<string>): void {
     for (const id of ids) {
       if (id in this.trackCounts) {

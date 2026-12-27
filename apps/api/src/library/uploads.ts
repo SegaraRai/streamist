@@ -21,23 +21,23 @@ export interface UploadedFile {
   filename: string;
   mediaType: string;
   byteSize: number;
-  /** Measured or declared; the transcoder fills in what is missing for what it reads. */
+  /** Measured or client-declared digest; the transcoder populates missing digests on ingest. */
   sha256: string | null;
   crc32: number | null;
   objectKey: string;
   cueBinding: CueAudioBinding | null;
-  /** The album that keeps the file as it is, for one uploaded as an attachment. */
+  /** Target album attachment metadata when uploaded directly as an attachment. */
   attachment?: UploadedAttachment | null;
 }
 
-/** The attachment that an upload declared: its ID is minted once, so a retry makes no second. */
+/** Attachment metadata declared at upload staging; ID is minted once for retry idempotency. */
 export interface UploadedAttachment {
   id: string;
   albumId: string;
   name: string;
 }
 
-/** True when every mutation of a batch applied, or had applied before. */
+/** Returns true when every mutation in a batch was applied or deduplicated. */
 export function mutationsApplied(
   receipts: readonly Pick<MutationReceipt, "outcome">[],
   expected: number,
@@ -49,8 +49,8 @@ export function mutationsApplied(
 }
 
 /**
- * Records an uploaded file and its source. The library reads its revision and writes in one
- * turn, so a concurrent change cannot slip between them.
+ * Persists an uploaded source file (and its parent source) synchronously in a single turn so no
+ * concurrent revision bump can interleave between reading revision and writing.
  */
 export function storeUploadedFile(
   lib: LibraryDurableObject,

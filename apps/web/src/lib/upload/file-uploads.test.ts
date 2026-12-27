@@ -21,12 +21,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Lets everything that waits for nothing but promises go on. */
+/** Flushes pending microtasks without advancing fake timers. */
 const settled = () => vi.advanceTimersByTimeAsync(0);
 
 /**
- * Uploads over a server that answers when a test says so. `images` and `attachments` are what the
- * library has after its next sync.
+ * Creates a `FileUploads` instance backed by controllable mock upload/job endpoints.
+ * `images` and `attachments` simulate entities visible in the library after sync.
  */
 function open({ stored = 0, transforms = true } = {}) {
   const images = new Map<string, { id: string }>();
@@ -98,7 +98,7 @@ function open({ stored = 0, transforms = true } = {}) {
   return { files, host, server, images, attachments, jobs, uploading, states };
 }
 
-it("uploads two at a time, and does not wait for a conversion to go on", async () => {
+it("limits concurrent uploads to two without waiting for conversion to finish", async () => {
   const { files, uploading, states } = open();
   files.add(album, [picture("1.png"), picture("2.png"), picture("3.png")]);
   await settled();
@@ -118,7 +118,7 @@ it("uploads two at a time, and does not wait for a conversion to go on", async (
   expect(files.isUploading).toBe(true);
 });
 
-it("finds each image by the file it was made from, in whichever order they are done", async () => {
+it("matches completed images by sourceFileId regardless of completion order", async () => {
   const { files, uploading, images, jobs, states } = open();
   files.add(album, [picture("1.png"), picture("2.png")]);
   await settled();
@@ -138,7 +138,7 @@ it("finds each image by the file it was made from, in whichever order they are d
   expect(states()).toEqual([["1.png", "processing"]]);
 });
 
-it("waits for a conversion however long it takes, with one request for all", async () => {
+it("polls long-running conversions using batched job list requests", async () => {
   const { files, uploading, server, states } = open();
   files.add(album, [picture("1.png"), picture("2.png")]);
   await settled();
@@ -150,7 +150,7 @@ it("waits for a conversion however long it takes, with one request for all", asy
   expect(server.getJob).not.toHaveBeenCalled();
 });
 
-it("keeps the rest going when one fails, and goes on with it from where it was", async () => {
+it("continues other uploads after a failure and resumes the failed upload from its checkpoint", async () => {
   const { files, uploading, server, states } = open();
   files.add(album, [picture("1.png"), picture("2.png")]);
   await settled();
@@ -176,7 +176,7 @@ it("keeps the rest going when one fails, and goes on with it from where it was",
   await files.retry(id);
   await settled();
   expect(uploading.get("1.png")!.options.resume).toEqual(checkpoint);
-  // Going on with it does not work either, as when the server forgot it: next it starts over.
+  // If resuming from the checkpoint fails (e.g. server expired it), clear checkpoint and restart.
   uploading.get("1.png")!.fail(new Error("not found"));
   await settled();
   await files.retry(id);
@@ -185,7 +185,7 @@ it("keeps the rest going when one fails, and goes on with it from where it was",
   expect(server.uploadFile).toHaveBeenCalledTimes(4);
 });
 
-it("converts again what is uploaded, without sending it again", async () => {
+it("retries conversion for an already-uploaded file without re-uploading", async () => {
   const { files, host, uploading, jobs, server, states } = open();
   vi.mocked(host.imports.commit).mockRejectedValueOnce(new Error("busy"));
   files.add(album, [picture("1.png")]);
@@ -208,7 +208,7 @@ it("converts again what is uploaded, without sending it again", async () => {
   expect(server.uploadFile).toHaveBeenCalledTimes(1);
 });
 
-it("does not convert an image that is called off before its conversion starts again", async () => {
+it("does not commit conversion if the upload is cancelled before retry starts", async () => {
   const { files, host, uploading } = open();
   vi.mocked(host.imports.commit).mockRejectedValueOnce(new Error("busy"));
   files.add(album, [picture("1.png")]);
@@ -224,7 +224,7 @@ it("does not convert an image that is called off before its conversion starts ag
   expect(host.imports.commit).toHaveBeenCalledTimes(1);
 });
 
-it("says so when the server already has the same image", async () => {
+it("reports a non-retryable duplicate error when the server already has the image", async () => {
   const { files, uploading, jobs } = open();
   files.add(album, [picture("1.png")]);
   await settled();
@@ -239,7 +239,7 @@ it("says so when the server already has the same image", async () => {
   });
 });
 
-it("attaches other files to an album, and lists what it does not take as failed", async () => {
+it("uploads non-image album attachments and marks invalid files as failed", async () => {
   const { files, uploading, server, states } = open();
   files.add(album, [picture("rip.log"), picture("song.flac"), new File([], "empty.txt")]);
   await settled();
@@ -261,7 +261,7 @@ it("attaches other files to an album, and lists what it does not take as failed"
   ]);
 });
 
-it("counts what is on its way against the limit", async () => {
+it("counts in-flight uploads against the per-item file limit", async () => {
   const { files } = open({ stored: LIMITS.albumImages - 2 });
   expect(files.add(album, [picture("1.png")]).leftOut).toBe(0);
   const { added, leftOut } = files.add(album, [
@@ -273,7 +273,7 @@ it("counts what is on its way against the limit", async () => {
   expect(leftOut).toBe(1);
 });
 
-it("calls off an upload, there and on the server, but not one that is sent", async () => {
+it("cancels in-progress uploads locally and on the server, but ignores already-sent uploads", async () => {
   const { files, uploading, server, states } = open();
   files.add(album, [picture("1.png"), picture("2.png"), picture("3.png")]);
   await settled();
@@ -295,7 +295,7 @@ it("calls off an upload, there and on the server, but not one that is sent", asy
   expect(states()[0]).toEqual(["2.png", "processing"]);
 });
 
-it("does not upload an image that nothing can convert now", async () => {
+it("fails immediately without uploading when media conversion is unavailable", async () => {
   const { files, server } = open({ transforms: false });
   files.add(album, [picture("1.png")]);
   await settled();

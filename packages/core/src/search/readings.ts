@@ -2,7 +2,7 @@ import { japaneseReading } from "./ja/reading.ts";
 import type { SearchReadings } from "./language-reading.ts";
 
 /**
- * The readings of every language that has them. Their data is large for a page to load, so what
- * searches is given them instead of importing them.
+ * All registered language reading tables. Passed explicitly to search functions rather than
+ * imported directly so callers that do not need them avoid bundling the reading data.
  */
 export const searchReadings: SearchReadings = [japaneseReading];

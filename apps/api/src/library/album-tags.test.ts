@@ -25,12 +25,12 @@ const album = (...tags: Array<z.input<typeof SourceTagsSchema> | null>) =>
     planned,
   );
 
-it("keeps what was planned where the tags say nothing", () => {
+it("falls back to planned album metadata when track tags omit fields", () => {
   expect(album()).toEqual({ ...planned, releaseDate: null });
   expect(album(null, { title: "Song" })).toEqual({ ...planned, releaseDate: null });
 });
 
-it("takes what most tracks say, whatever order they come in", () => {
+it("selects the majority tag value regardless of track order", () => {
   expect(
     album(
       { album: "Typo", albumArtist: "Other" },
@@ -40,7 +40,7 @@ it("takes what most tracks say, whatever order they come in", () => {
   ).toMatchObject({ title: "Album", artistNames: ["Band"] });
 });
 
-it("credits the artists every track shares, or Various Artists", () => {
+it("credits artists shared by all tracks, falling back to Various Artists", () => {
   expect(album({ artist: "Band" }, { artists: ["Guest", "BAND"] }).artistNames).toEqual(["Band"]);
   expect(album({ artist: "One" }, { artist: "Two" }).artistNames).toEqual(["Various Artists"]);
 });

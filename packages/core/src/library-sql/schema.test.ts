@@ -12,7 +12,7 @@ describe("library SQL schema", () => {
     expect(librarySqlSchema().at(-1)).toMatch(/^CREATE VIEW track_tags/u);
   });
 
-  it("names the version of the tables by the statements that create them", () => {
+  it("derives the schema version hash from the DDL statements", () => {
     const version = librarySqlVersion();
     expect(librarySqlVersion()).toBe(version);
     const [artists] = LIBRARY_SQL_TABLES;

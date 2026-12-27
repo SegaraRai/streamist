@@ -47,8 +47,8 @@ export function isProtectedRoute(routeId: string | null): boolean {
 export const handleApplication: Handle = async ({ event, resolve }) => {
   prepareFixtureRequest(event);
   event.locals.pageUrl = pageUrlOf(event);
-  // A remote query has no route, and so reads nothing of a large library: the page that asks for
-  // the app data itself, such as after registration, is already running and loads all of it.
+  // Remote queries have no route and omit partial library data for large libraries; the calling
+  // page (e.g. after registration) is already running and loads the full library client-side.
   event.locals.bootstrapQuery = bootstrapQuery(event, event.url.searchParams).toString();
   const early = await platformResponse(event);
   if (early) {
@@ -61,7 +61,7 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
     error(404, "Not found");
   }
 
-  // A native page outside any account opens the last one instead; the host answers `/`.
+  // Unscoped native requests redirect to `/` so the native host can route to the last active account.
   const protectedRoute = isProtectedRoute(event.route.id);
   if (protectedRoute && !scopeFromPath(event.url.pathname)) {
     redirect(303, "/");
@@ -80,7 +80,7 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
     }
   }
 
-  // Pages before the sign-in speak the language the browser asks for.
+  // Pre-sign-in pages use the locale negotiated from the request headers.
   const language = bootstrap
     ? localeFrom(bootstrap.session.user.locale)
     : isForAccount(event.route.id)
@@ -106,7 +106,7 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-// In development, adds the styles of the rendered modules to server-rendered pages.
+// In development, inject styles for rendered modules into server-rendered HTML.
 export const handle = import.meta.env.DEV
   ? sequence(handleApplication, stillwind)
   : handleApplication;

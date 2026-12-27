@@ -10,7 +10,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 
-/** What a page with its player in the app's host has to give it, and to take over from it. */
+/** Page dependencies passed to `HostedPlayer` when playback runs in the native host. */
 export interface HostedPage {
   readonly client: ClientContext;
   readonly user: {
@@ -21,11 +21,11 @@ export interface HostedPage {
 }
 
 /**
- * The environment of a page whose player runs in the app's host. The page's own player never
- * plays: it mirrors the host's, as it would another device's, and sends it what the user does.
+ * Adapts `PlayerEnvironment` for pages whose audio engine runs in the native app host.
+ * The page never plays audio directly; it mirrors host playback state and forwards user commands.
  */
 export class HostedPlayer {
-  /** Called when another device set the volume of this one. */
+  /** Called when another device updates this device's volume. */
   onVolume: () => void = () => {};
 
   readonly #bridge: PlaybackHostBridge;
@@ -40,11 +40,11 @@ export class HostedPlayer {
   environment(page: PlayerEnvironment): PlayerEnvironment {
     return {
       ...page,
-      // `deviceKind` is read when it is needed: the server has no user agent.
+      // Defer reading `deviceKind` until needed, since SSR has no user agent.
       get deviceKind() {
         return page.deviceKind;
       },
-      // The host knows what to do without a connection, so everything goes there.
+      // Always forward commands to the native host, which handles offline playback itself.
       isOnline: () => true,
       openBackend: () => Promise.resolve(hostedBackend((volume) => this.#link?.setVolume(volume))),
       offlineUrl: () => undefined,
@@ -82,20 +82,20 @@ export class HostedPlayer {
         );
         return this.#link;
       },
-      // The host keeps the queue, and what it played.
+      // Queue persistence and play tracking are managed by the native host.
       loadPlayer: () => Promise.resolve(null),
       savePlayer: () => Promise.resolve(),
       holdPlay: () => () => {},
       savePlay: () => Promise.resolve(),
       finishPlay: () => this.#link?.sendHistory(true) ?? Promise.resolve(),
       sendPlays: async (userId) => {
-        // Earlier versions kept the history in the page: what is left of it goes from there.
+        // Also flush any legacy play records still stored in the page's IndexedDB.
         await Promise.all([page.sendPlays(userId), this.#link?.sendHistory(false)]);
       },
     };
   }
 
-  /** Tells the host the settings it goes by. To be called when one of them changed. */
+  /** Notifies the native host that playback settings changed. */
   settingsChanged(): void {
     this.#link?.settingsChanged();
   }
@@ -116,7 +116,7 @@ export class HostedPlayer {
     };
   }
 
-  /** The settings that the host goes by, to compare. */
+  /** Serializes host-relevant settings (excluding volume) for change detection. */
   settingsKey(): string {
     return JSON.stringify({ ...this.#settings, volume: null });
   }

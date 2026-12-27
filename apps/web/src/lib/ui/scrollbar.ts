@@ -1,13 +1,12 @@
 import type { Attachment } from "svelte/attachments";
 
 /**
- * Streamist draws its own scrollbars: thin thumbs that lie over the content instead of taking a
- * strip of the layout away. Each is moved by a scroll-driven animation where the browser has
- * them, so it never trails the content by a frame; a mouse sees them always, a touch screen only
- * while something scrolls (see theme.css).
+ * Custom overlay scrollbars that do not consume layout width. Uses CSS scroll-driven animations
+ * where supported so thumbs stay frame-accurate without JS scroll lag; always visible for mice
+ * and shown transiently while scrolling on touch devices (see theme.css).
  *
- * - `scrollbar` gives a scroll container its thumbs, for either axis that overflows.
- * - `pageScrollbar` gives the document its thumb, in a track beside the page's content.
+ * - `scrollbar`: attaches overlay thumbs to any overflowing axis of a scroll container.
+ * - `pageScrollbar`: attaches a document-level vertical thumb aligned to the page container edge.
  */
 
 const MIN_LENGTH = 32;
@@ -22,7 +21,7 @@ function pixels(value: string) {
   return Number.isFinite(number) ? number : 0;
 }
 
-/** One thumb along one axis of a scroller, over a track of a given length. */
+/** Overlay scrollbar thumb for a single scroll axis. */
 class Thumb {
   readonly element = document.createElement("div");
 
@@ -69,7 +68,7 @@ class Thumb {
     return total > visible + 1;
   }
 
-  /** Lays the thumb along a track of `length` pixels; hidden when nothing scrolls. */
+  /** Sizes and positions the thumb along a track of `length` pixels, hiding it when not scrollable. */
   place(length: number) {
     const { total, visible, at } = this.#metrics();
     const shown = total > visible + 1 && length > MIN_LENGTH;
@@ -89,7 +88,7 @@ class Thumb {
     }
   }
 
-  /** Shows the thumb for a moment on touch screens, where it hides at rest. */
+  /** Temporarily reveals the thumb on touch devices, fading out after `SETTLE_MS`. */
   flash() {
     this.element.dataset.scrolling = "true";
     clearTimeout(this.#settle);
@@ -117,7 +116,7 @@ class Thumb {
     const { total, visible } = this.#metrics();
     const ratio = (total - visible) / Math.max(1, this.#length - this.#size);
     const moved = (this.axis === "y" ? event.clientY : event.clientX) - this.#drag.pointer;
-    // Dragging scrolls straight to where the thumb points, without smoothing or snapping.
+    // Disable smooth scrolling during thumb drags so scrolling tracks the pointer immediately.
     this.scroller.style.scrollBehavior = "auto";
     if (this.axis === "y") {
       this.scroller.scrollTop = this.#drag.start + moved * ratio;
@@ -139,8 +138,8 @@ class Thumb {
 }
 
 /**
- * The rail is a zero-size sticky box at the start of the container: it stays at the scrollport's
- * corner, so the thumbs in it move and clip with the container but not with its content.
+ * Attaches custom overlay scrollbars to a scroll container using a zero-size sticky rail so thumbs
+ * stay pinned to the scrollport edges and clip with the container without affecting content layout.
  */
 export function scrollbar(enabled = true): Attachment<HTMLElement> {
   return (node) => {
@@ -160,18 +159,17 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
       const style = getComputedStyle(node);
       const thickness = pixels(style.getPropertyValue("--scrollbar-thickness"));
       const inset = pixels(style.getPropertyValue("--scrollbar-inset"));
-      // The rail sits where the content starts, inside the padding, and sticks there: a sticky box
-      // keeps clear of its scroll container's padding. The thumbs reach back over the padding to
-      // the scrollport's edges. Nothing about it takes room, so the content lays out as without it.
+      // Position thumbs relative to the scrollport edges by offsetting the container's padding;
+      // negative margins cancel flex/grid gaps so the zero-size rail does not shift content.
       const top = pixels(style.paddingTop);
       const left = pixels(style.paddingLeft);
       rail.style.marginBottom = style.rowGap === "normal" ? "" : `-${style.rowGap}`;
       rail.style.marginRight = style.columnGap === "normal" ? "" : `-${style.columnGap}`;
-      // Content clipped along an axis overflows it too, but only an axis that scrolls gets a thumb.
+      // Only render thumbs for axes with `overflow: auto | scroll` (ignore `overflow: hidden` clipping).
       const vertical = /auto|scroll/.test(style.overflowY) && y.scrollable;
       const horizontal = /auto|scroll/.test(style.overflowX) && x.scrollable;
       const corner = vertical && horizontal ? thickness + inset : 0;
-      // Scroll padding marks what sticky bars cover, such as a panel's tabs; the track stays clear.
+      // Respect `scroll-padding-top/bottom` so the vertical track stays clear of sticky bars.
       const start = pixels(style.scrollPaddingTop);
       const end = pixels(style.scrollPaddingBottom);
       y.element.style.top = `${String(start + inset - top)}px`;
@@ -184,8 +182,8 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
 
     const resize = new ResizeObserver(place);
 
-    // Everything observed anew is reported once it is laid out, which places the thumbs before they
-    // show. Reading the sizes here would lay out the page at once, for each of many scrollers.
+    // Rely on ResizeObserver's initial callback after layout rather than reading geometry eagerly,
+    // avoiding forced synchronous layouts across multiple scroll containers.
     function observe() {
       resize.disconnect();
       resize.observe(node);
@@ -231,16 +229,15 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
 }
 
 export interface PageScrollbarOptions {
-  /** The player bar is showing, so the track ends above it. */
+  /** True when the bottom player bar is visible so the track stops above it. */
   player: boolean;
 }
 
 /**
- * The document keeps scrolling itself, so that the browser keeps its scroll restoration, find,
- * and keys. Its thumb runs in a track on a zero-height rail that sticks below the header at the
- * top of the page's own box: the track sits at the page's right edge wherever the page is, beside
- * a side panel that makes room or under one that lies over it, with no position of its own to keep
- * in step. CSS ends it above the bars at the bottom.
+ * Attaches an overlay scrollbar for document scrolling without replacing native `window` scroll
+ * (preserving browser scroll restoration, find-in-page, and keyboard scrolling). Uses a sticky
+ * zero-height rail inside the page container so the track stays aligned with the page's right edge
+ * whether side panels are docked or overlaid.
  */
 export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLElement> {
   return (node) => {
@@ -259,7 +256,7 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
     thumb.element.dataset.page = "";
     track.append(thumb.element);
 
-    // First in the page, so that it sticks from the top of the page's box; it takes no room.
+    // Prepend the zero-height rail so it sticks to the top of the page container without taking space.
     node.prepend(rail);
 
     let seen = window.scrollY;
@@ -268,8 +265,7 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
       thumb.place(track.clientHeight);
     }
 
-    // Locking the page scrolls it to its top, and unlocking it back to where it was (see
-    // scroll-lock.ts). Nobody scrolled then, so neither shows the thumb.
+    // Ignore synthetic scroll events caused by `scroll-lock.ts` toggling fixed body positioning.
     function onScroll() {
       place();
       if (!thumb.scrollable || Math.abs(window.scrollY - seen) < 1) {

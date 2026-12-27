@@ -7,15 +7,15 @@ import { PlayPageRequestSchema } from "./plays.ts";
 import { resultResponse } from "./result.ts";
 
 /**
- * What the caller's profile played. Each profile has a history of its own, a managed one too: it
- * is no part of the library, so a page that only views the library still records and erases it.
+ * Per-profile play history routes. Play history is independent of library content, so managed
+ * profiles can record and purge their own history even though they have read-only library access.
  */
 export const plays = new Hono<AppEnv>();
 
 plays.use("*", authenticate);
 
-// Any app that plays sends what it played; reading that back takes a scope of its own. A device
-// drops a record only when it is refused with 400, as the validation answers.
+// Any client with `playback` scope can record plays; reading history requires `history:read`.
+// Clients drop a buffered play only on HTTP 400 validation errors.
 plays.post(
   "/",
   requireScope("playback"),

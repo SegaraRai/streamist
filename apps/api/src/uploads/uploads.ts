@@ -71,12 +71,12 @@ import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
 
 /**
- * How long finished uploads wait to be committed. An interrupted import resumes from the
- * browser's upload queue, so its files are kept for a week before they are discarded.
+ * Retention period for completed but uncommitted uploads (7 days) so interrupted browser imports
+ * can resume before cleanup discards them.
  */
 const UNCOMMITTED_UPLOAD_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
-/** How long a committed source is remembered, for a client that did not get the answer to ask again. */
+/** Retention period for committed source records so clients can retry commit idempotently. */
 const COMMITTED_SOURCE_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
 interface PendingUploadRow {
@@ -94,7 +94,7 @@ interface PendingUploadRow {
   cue_binding: string | null;
 }
 
-/** The owner an image upload declared, as `image_owner` stores it. */
+/** Schema for the target owner metadata stored in `image_owner`. */
 const ImageOwnerSchema = z.object({
   type: z.enum(["album", "artist", "playlist"]),
   id: z.string(),
@@ -102,7 +102,7 @@ const ImageOwnerSchema = z.object({
   role: z.enum(["artwork", "heroBackground"]).nullable(),
 });
 
-/** The attachment an upload becomes, as `attachment` stores it. */
+/** Schema for the attachment metadata stored in `attachment`. */
 const UploadedAttachmentSchema = z.object({
   id: z.string(),
   albumId: z.string(),
@@ -113,7 +113,7 @@ function parseStoredAttachment(value: string | null) {
   return value === null ? null : UploadedAttachmentSchema.parse(JSON.parse(value));
 }
 
-/** Refuses an upload that would take an account past one of the instance's ceilings. */
+/** Rejects an upload if it would exceed any per-account or per-entity limit. */
 async function refuseUploadPastLimits(
   env: Env,
   user: AppEnv["Variables"]["principal"]["user"],
@@ -224,7 +224,7 @@ async function abortPendingUpload(
   }
 }
 
-/** Records that a file is there. An attachment takes no commit: its album has it already. */
+/** Marks an upload complete in D1; attachments are also marked committed since they skip transcoding. */
 async function recordCompletion(
   env: Env,
   row: Pick<PendingUploadRow, "source_file_id" | "source_id" | "user_id">,
@@ -263,7 +263,7 @@ export async function cleanupStaleUploads(
         attachment &&
         (await env.LIBRARIES.getByName(row.durable_object_name).hasAttachment(attachment.id))
       ) {
-        // The library took it, but the answer that would have completed the upload was lost.
+        // The library already persisted the attachment, but the prior completion response was lost.
         await recordCompletion(env, row, attachment);
         continue;
       }
@@ -290,7 +290,7 @@ export async function cleanupStaleUploads(
   };
 }
 
-/** Discards the sources whose files finished uploading a week ago but were never committed. */
+/** Discards uploaded sources that completed more than `UNCOMMITTED_UPLOAD_AGE_MS` ago without being committed. */
 async function discardUncommittedUploads(
   env: Env,
   completedBefore = Date.now() - UNCOMMITTED_UPLOAD_AGE_MS,
@@ -304,7 +304,7 @@ async function discardUncommittedUploads(
         discarded += 1;
       }
     } catch (error) {
-      // A library that does not answer keeps its files until the next run, and holds up no other.
+      // If a library DO is unreachable, retain its files for the next run without blocking other accounts.
       failed += 1;
       console.warn(
         structuredLog("warn", "upload.uncommitted_discard_failed", {
@@ -318,7 +318,7 @@ async function discardUncommittedUploads(
   return { discarded, failed };
 }
 
-/** Returns whether the source was discarded; one that was committed after all is kept. */
+/** Discards an uncommitted source in its library DO; returns false if it was already committed. */
 async function discardUncommittedUpload(
   env: Env,
   source: { user_id: string; source_id: string; durable_object_name: string },
@@ -401,7 +401,7 @@ uploads.post(
   "/",
   limitSigning,
   defineAppHandler({ json: CreateUploadRequestSchema })(async (context, { json }) => {
-    // An attachment is kept as it is, so it needs no transcoder.
+    // Attachments are stored verbatim and do not require the media transcoder.
     const unavailable = json.attachmentAlbumId ? null : await requireMediaTransform(context.env);
     if (unavailable) {
       return unavailable;
@@ -409,7 +409,7 @@ uploads.post(
     if (json.byteSize > LIMITS.uploadBytes) {
       return context.json({ error: "files larger than 2 GiB are not supported" }, 413);
     }
-    // Media is served from the app's origin, so its type comes from the known formats only.
+    // Media is served from the app's origin, so restrict content types to known safe formats.
     const mediaType = uploadMediaType(json.kind, json.filename, json.mediaType);
     const user = context.var.principal.user;
     const refused = await refuseUploadPastLimits(context.env, user, json);
@@ -729,7 +729,7 @@ uploads.post(
     ) {
       return context.json({ error: "checksum does not match upload declaration" }, 409);
     }
-    // The transcoder measures what it reads; it never sees these files, so the Worker does.
+    // CUE sheets and supplemental files bypass the transcoder, so compute their digests in the Worker.
     let digests: { sha256: string | null; crc32: number | null } = {
       sha256: declaredSha256,
       crc32: null,
@@ -774,7 +774,7 @@ uploads.post(
         : context.json({ error: "file metadata update failed" }, 409);
     }
     if (json.sha256 && !uploadRecord.expected_sha256) {
-      // A digest first declared here is what the transcoder checks the file it reads against.
+      // Persist a SHA-256 first supplied on completion so the transcoder verifies it on read.
       await declareUploadSha256.run(context.env.ACCOUNTS, {
         expectedSha256: json.sha256,
         sourceFileId,

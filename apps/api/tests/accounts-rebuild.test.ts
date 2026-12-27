@@ -82,7 +82,7 @@ INSERT INTO oauth_grants(family_id, user_id, client_id, name, created_at, dpop_j
 
 const rows = (db: DatabaseSync, sql: string) => db.prepare(sql).all();
 
-it("keeps every account, passkey, invitation and record", async () => {
+it("preserves all accounts, passkeys, invitations, and operational records", async () => {
   const { db } = await rebuilt();
   expect(rows(db, "PRAGMA foreign_key_check")).toEqual([]);
   expect(rows(db, "SELECT name FROM sqlite_schema WHERE name LIKE 'old%'")).toEqual([]);
@@ -135,7 +135,7 @@ it("keeps every account, passkey, invitation and record", async () => {
   db.close();
 });
 
-it("keeps uploads under way and those waiting for a commit, but none given up", async () => {
+it("preserves in-progress and pending-commit uploads while excluding abandoned ones", async () => {
   const { db } = await rebuilt();
   expect(rows(db, "SELECT * FROM upload_sources ORDER BY id")).toEqual([
     { user_id: "u1", id: "s1", committed_at: 9 },
@@ -156,7 +156,7 @@ it("keeps uploads under way and those waiting for a commit, but none given up", 
   db.close();
 });
 
-it("leaves browsers and apps signed in, and those signed out as they were", async () => {
+it("preserves active browser sessions and OAuth grants while keeping revoked ones invalid", async () => {
   const { db, env } = await rebuilt();
   const principal = (headers: Record<string, string>) =>
     requestPrincipal(new Request(origin, { headers }), env);
@@ -191,11 +191,11 @@ it("leaves browsers and apps signed in, and those signed out as they were", asyn
       )
     ).status;
   expect(await renew("ended")).toBe(400);
-  // Bound to a key that this request does not prove.
+  // Bound to a DPoP key not proven by this request.
   expect(await renew("bound", "streamist-windows")).toBe(400);
   expect(await renew("nameless")).toBe(200);
   expect(await renew("live")).toBe(200);
-  // A copy of a token used before the rebuild still ends the grant.
+  // Replaying a refresh token rotated before the rebuild still revokes the grant.
   expect(await renew("used")).toBe(400);
   expect(rows(db, "SELECT id FROM oauth_grants ORDER BY id")).toEqual([
     { id: "bound" },

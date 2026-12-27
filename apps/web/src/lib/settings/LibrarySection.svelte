@@ -200,7 +200,7 @@
   const repairGroup = style.ref("repair-group");
   const repairAnchor = style.ref("repair-anchor");
 
-  // As the base, the shared style yields to what an item sets for itself.
+  // Base style passed separately so per-item alignment overrides take precedence.
   const menuItem = style("action-menu-item");
 </script>
 

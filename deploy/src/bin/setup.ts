@@ -131,7 +131,7 @@ step("Set media CORS rules", () => {
       {
         id: "browser-media-access",
         allowed: {
-          // The second is where the pages of the native apps live, on every device.
+          // `http://streamist.localhost` is the origin served by the native Tauri apps.
           origins: [`https://${site.hostname}`, "http://streamist.localhost"],
           methods: ["GET", "HEAD", "PUT"],
           headers: ["cache-control", "content-type", "range", "x-amz-*"],

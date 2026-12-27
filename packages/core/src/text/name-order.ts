@@ -1,7 +1,7 @@
 /**
- * Orders names the same wherever the page renders: on Workers, in browsers, and in the native
- * app's QuickJS, which has no `Intl.Collator` and whose `localeCompare` ignores the locale. Width,
- * case and hiragana or katakana do not matter, and numbers compare by value.
+ * Deterministic cross-runtime name comparator for Workers, browsers, and QuickJS (which lacks
+ * `Intl.Collator` and locale-aware `localeCompare`). Folds width, case, and kana, and compares
+ * numeric runs by value.
  */
 export function compareNames(left: string, right: string): number {
   const a = nameKey(left);
@@ -28,12 +28,12 @@ export function compareNames(left: string, right: string): number {
   return a.length - b.length;
 }
 
-/** The name as runs of text and numbers, with the differences that do not count removed. */
+/** Splits a normalized name into alternating text and numeric runs for natural sorting. */
 function nameKey(name: string): (string | number)[] {
   const folded = name
     .normalize("NFKC")
     .toLowerCase()
-    // Hiragana sort with the katakana that sounds the same.
+    // Map hiragana to katakana so equivalent kana sort together.
     .replaceAll(/[ぁ-ゖ]/gu, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60))
     .trim();
   return [...folded.matchAll(/\d+|\D+/gu)].map(([part]) =>

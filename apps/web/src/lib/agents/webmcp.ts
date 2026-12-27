@@ -13,8 +13,8 @@ import { z } from "zod";
 import { loadSearchReadings } from "#lib/search/load-readings.ts";
 
 /**
- * The part of the WebMCP draft (https://webmachinelearning.github.io/webmcp/) that the app uses.
- * Browsers that do not offer it leave the page as it is.
+ * Subset of the WebMCP draft API (https://webmachinelearning.github.io/webmcp/) used by the app.
+ * Browsers without WebMCP support are unaffected.
  */
 interface ModelContextTool {
   name: string;
@@ -32,7 +32,7 @@ export interface ModelContext {
   registerTool(tool: ModelContextTool, options: { signal: AbortSignal }): Promise<void>;
 }
 
-/** The page's model context, where the browser offers one to agents. */
+/** Returns the browser's `document.modelContext` if available in a secure context. */
 export function pageModelContext(): ModelContext | null {
   if (!isSecureContext) {
     return null;
@@ -41,26 +41,26 @@ export function pageModelContext(): ModelContext | null {
   return context && typeof context.registerTool === "function" ? context : null;
 }
 
-/** What the tools need from the signed-in page. */
+/** Host callbacks and capabilities required to execute WebMCP tools in a signed-in page. */
 export interface WebMcpHost extends Pick<AgentToolRuntime, "fetch" | "userId" | "newId"> {
-  /** Whether the active profile may change the library; a managed profile only reads it. */
+  /** Whether the active profile can modify the library (managed profiles are read-only). */
   canManageLibrary: boolean;
-  /** Whether the account owns the instance and so manages its members. */
+  /** Whether the account is the instance owner and can manage instance members. */
   instanceOwner: boolean;
-  /** Asks the person in the page to allow a tool that must be confirmed. */
+  /** Prompts the user to approve a consequential tool call. */
   confirm(name: AgentToolName, input: unknown): Promise<boolean>;
-  /** Shows what a tool changed. */
+  /** Syncs local UI state after a tool mutates the library. */
   changed(): Promise<void>;
 }
 
-/** The tools the page offers: what its session may do, less what an agent in a page cannot. */
+/** Returns the tool names exposed by the page for the current session, excluding remote-only tools. */
 export function webMcpTools({
   canManageLibrary,
   instanceOwner,
 }: Pick<WebMcpHost, "canManageLibrary" | "instanceOwner">): AgentToolName[] {
   return agentToolsFor(heldScopes({ owner: instanceOwner, browser: true })).filter((name) => {
     const tool: AgentTool = AGENT_TOOLS[name];
-    // A preview is of a change, which a managed profile cannot make.
+    // Preview tools prepare write operations, which managed profiles cannot perform.
     const changes = tool.scopes.includes("library:write") || name.startsWith("preview_");
     return !tool.remoteOnly && (canManageLibrary || !changes);
   });
@@ -72,15 +72,15 @@ function randomSecret(): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** What WebMCP returns: the tool's answer, or the answer marked as reporting a refusal. */
+/** Formats a tool result for WebMCP, wrapping errors with `{ isError: true, result }`. */
 function answer({ value, isError }: AgentToolResult): unknown {
   return isError ? { isError: true, result: value } : value;
 }
 
 /**
- * Offers the agent tools to the browser's agent until `signal` aborts. They run as the page's own
- * session through the same API, validation and authorization as the UI; a tool that must be
- * confirmed waits for the person in the page to allow it.
+ * Registers agent tools with the browser's WebMCP context until `signal` aborts. Tools run under
+ * the current session using the same API, validation, and authorization as the UI; consequential
+ * tools require user confirmation before execution.
  */
 export async function registerWebMcpTools(
   context: ModelContext,
@@ -98,8 +98,8 @@ export async function registerWebMcpTools(
   await Promise.all(
     webMcpTools(host).map((name) => {
       const tool: AgentTool = AGENT_TOOLS[name];
-      // A page's tools act as the profile the page views; another one is a switch in the page.
-      // In the native app the page's path names its profile, which a request cannot replace.
+      // Page tools always operate on the active profile; switching profiles happens in the UI.
+      // In the native app, the page URL path determines the profile and cannot be overridden.
       const { profile: _, ...input } = tool.input;
       const schema = z.object(input);
       const handler = handlers[name] as (input: unknown) => Promise<AgentToolResult>;
@@ -110,7 +110,7 @@ export async function registerWebMcpTools(
           inputSchema: z.toJSONSchema(schema, { io: "input" }),
           annotations: {
             readOnlyHint: tool.effect === "read",
-            // Library text comes from file tags and other people's input.
+            // Library text originates from file tags and user input and must be treated as untrusted.
             untrustedContentHint: tool.effect === "read",
             consequentialHint: tool.confirm === true,
           },

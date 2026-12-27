@@ -3,8 +3,8 @@ import { defineConfig } from "lingui-for-svelte/config";
 
 import { NATIVE_WORDS, languages } from "./lingui.config.ts";
 
-// The catalog of what the host of the native apps shows by itself. It is compiled apart from the
-// others, into the JSON files that the host embeds, so that the pages do not carry it.
+// Separate catalog for strings displayed directly by the native app host. Compiled into JSON
+// files embedded in the native binary so web pages do not bundle them.
 export default defineConfig({
   ...languages,
   compileNamespace: "json",

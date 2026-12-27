@@ -154,7 +154,7 @@ async function openAlbums() {
   };
 }
 
-it("previews an album merge as it then happens, without writing anything", async () => {
+it("previews an album merge accurately without writing to the database", async () => {
   const opened = await openAlbums();
   const { db, library, caller, apply, source, target, guest, live, demo, find, changes } = opened;
   try {
@@ -219,7 +219,7 @@ it("previews an album merge as it then happens, without writing anything", async
   }
 });
 
-it("names the artists that only the merged album credited, which go with it", async () => {
+it("lists artists credited only by the merged album as deletedArtists", async () => {
   const { db, library, caller, apply, source, target, guest, main, find } = await openAlbums();
   try {
     apply({
@@ -242,7 +242,7 @@ it("names the artists that only the merged album credited, which go with it", as
   }
 });
 
-it("previews an edit of many tracks as it then happens, without writing anything", async () => {
+it("previews a track batch update accurately without writing to the database", async () => {
   const opened = await openAlbums();
   const { db, library, caller, apply, source, target, guest, main, live, find, changes } = opened;
   try {

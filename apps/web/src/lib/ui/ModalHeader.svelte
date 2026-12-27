@@ -8,16 +8,16 @@
     children,
     actions,
   }: {
-    /** The title's id, which the dialog names itself by. */
+    /** Heading element ID referenced by the dialog's `aria-labelledby`. */
     id: string;
     /** The title. */
     children: Snippet;
-    /** Controls before the close button, such as a mode switch. */
+    /** Optional controls rendered before the close button (e.g. a mode toggle). */
     actions?: Snippet;
   } = $props();
 </script>
 
-<!-- A band at the top of every dialog: the title, and a button that closes it however it opened. -->
+<!-- Standard dialog header bar with title, optional extra actions, and close button. -->
 <header {...style("modal-header")}>
   <h2 {...style("min-w-0 modal-title")} {id}>
     {@render children()}

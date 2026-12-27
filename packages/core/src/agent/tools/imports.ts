@@ -118,7 +118,7 @@ export function importHandlers(client: AgentClient): HandlersOf<typeof importToo
       return ok({
         mode: "multipart",
         uploadId: pending.uploadId,
-        // A pending upload does not say its part size, which is the same for every upload.
+        // Pending upload records omit partSize because it is always UPLOAD_PART_BYTES.
         parts: await signParts(
           sourceFileId,
           pending.uploadId,

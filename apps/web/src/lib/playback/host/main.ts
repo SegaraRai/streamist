@@ -2,7 +2,7 @@ import { createApiTransport } from "@streamist/client/api-transport";
 import { HostSession, type HostBridge, type HostEvent } from "@streamist/player/host";
 import { getBindings } from "fetchlet/runtime";
 
-/** Names the API forwarder of the app, which answers for the account and profile of a path. */
+/** Internal origin for the native host's API forwarder, routed by account and profile path. */
 const HOST_API_ORIGIN = "https://streamist.internal";
 
 interface Events {
@@ -13,8 +13,8 @@ interface Events {
 }
 
 /**
- * Runs the player of the app until the host closes `events`. It is a single call that never
- * returns, so that its timers and its connection to the hub live as long as the app.
+ * Runs the native host playback session until `events` closes. Intentionally stays pending for
+ * the lifetime of the app so timers and hub connections remain alive.
  */
 export function run(events: Events): Promise<void> {
   const { HOST } = getBindings() as unknown as { HOST: HostBridge };

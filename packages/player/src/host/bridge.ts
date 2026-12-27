@@ -1,27 +1,27 @@
 /**
- * What the app's host does for its player, as functions it gives the script. All but `invoke`
- * answer at once; larger values cross as JSON.
+ * Synchronous and asynchronous bridge exposed by the native app host to the embedded player script.
+ * All methods except `invoke` return synchronously; structured payloads are serialized as JSON.
  */
 export interface HostBridge {
-  /** Runs a command of the native player. */
+  /** Invokes a native playback command. */
   invoke(command: string, args: Record<string, unknown>): Promise<unknown>;
-  /** Tells the pages, and answers whether there is one. */
+  /** Broadcasts a message to open webview pages; returns true if at least one page received it. */
   publish(message: string): boolean;
 
-  /** Whether music plays on after the user closed the app. */
+  /** Returns whether playback should continue after the user closes the app window. */
   playsWhenClosed(): boolean;
 
-  /** The tracks of the library kept on this device, as `LibraryLines`; null without one. */
+  /** Returns compact local library metadata as serialized `LibraryLines`, or null if unavailable. */
   libraryLines(account: string, profile: string): string | null;
-  /** A track with the album, the artists and the tags it names, as public entities. */
+  /** Returns serialized public entities for a track along with its album, artists, and tags. */
   trackEntities(account: string, profile: string, id: string): string;
-  /** The address of the file that is saved for a track, which the player then reads here. */
+  /** Returns the local file URL for a downloaded track, or null if not cached. */
   savedTrack(account: string, profile: string, id: string): string | null;
 
-  /** The revision of that library; null without one. */
+  /** Returns the local library revision, or null if no library is cached. */
   libraryRevision(account: string, profile: string): number | null;
 
-  /** What the last page opened the player with, as JSON, while its account is signed in. */
+  /** Returns the serialized `OpenMessage` from the last active page while signed in, or null. */
   loadOpening(): string | null;
   saveOpening(account: string, profile: string, opening: string): void;
   forgetOpening(): void;
@@ -30,30 +30,30 @@ export interface HostBridge {
   savePlayer(account: string, profile: string, player: string): void;
 
   savePlay(account: string, profile: string, id: string, play: string, open: boolean): void;
-  /** Plays that ended and wait to be sent, the oldest first, as a list. */
+  /** Returns serialized completed play records awaiting upload, oldest first. */
   waitingPlays(account: string, profile: string, limit: number): string;
   removePlays(account: string, profile: string, ids: readonly string[]): void;
 }
 
-/** How the device is connected. `type` is as browsers name it; see `prefetchCount`. */
+/** Network connectivity state; `type` follows browser Network Information API values (see `prefetchCount`). */
 export interface ConnectionInfo {
   readonly online: boolean;
   readonly type: string;
 }
 
-/** What the host tells its player. */
+/** Events pushed from the native host into `HostSession`. */
 export type HostEvent =
   | {
       readonly from: "page";
       readonly message: import("./protocol.ts").PageMessage;
     }
-  /** An event of the native player, such as `playback://state`. */
+  /** Native player event such as `playback://state`. */
   | {
       readonly from: "player";
       readonly event: string;
       readonly payload: unknown;
     }
-  /** The library kept on this device changed. */
+  /** Local cached library for the given scope was updated. */
   | {
       readonly from: "library";
       readonly account: string;
@@ -63,11 +63,11 @@ export type HostEvent =
       readonly from: "network";
       readonly network: ConnectionInfo;
     }
-  /** No page will open the player, which is to go on with what the last one had. */
+  /** Headless resume trigger when no page opens the player (e.g. headset resume). */
   | {
       readonly from: "resume";
     }
-  /** The user closed the app. */
+  /** App window closed by the user. */
   | {
       readonly from: "closed";
     };

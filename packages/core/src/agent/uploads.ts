@@ -10,7 +10,7 @@ export const sha256Input = Sha256Schema.optional().describe(
   "Optional: the server measures the file itself, and checks it against this when given.",
 );
 
-/** What finishing a file staged in parts takes: the parts sent and the ETag each PUT answered. */
+/** Schema fields for completing a multipart upload (upload ID and uploaded part ETags). */
 export const multipartCompletion = {
   uploadId: z.string().min(1).optional().describe("uploadId from the prepare answer, for parts."),
   parts: z
@@ -25,9 +25,9 @@ export const multipartCompletion = {
     .describe("Every part sent, for a file staged in parts."),
 };
 
-/** What staging a file takes, for music and images alike. */
+/** Shared upload staging helpers for audio and image files. */
 export function uploadSteps({ request }: AgentClient) {
-  /** Signs a PUT URL for each part of a multipart upload, or for the parts named. */
+  /** Signs PUT URLs for all parts of a multipart upload, or only the specified part numbers. */
   async function signParts(
     sourceFileId: string,
     uploadId: string,
@@ -57,7 +57,7 @@ export function uploadSteps({ request }: AgentClient) {
     }));
   }
 
-  /** What a prepare tool answers: the upload, with every part's URL when it goes in parts. */
+  /** Formats a prepare-upload response, signing part URLs when the upload uses multipart mode. */
   async function staged(created: CreateUploadResponse, byteSize: number) {
     if (created.mode !== "multipart") {
       return ok(created);
@@ -74,7 +74,7 @@ export function uploadSteps({ request }: AgentClient) {
   };
 }
 
-/** The request that finishes an upload, with the parts of a multipart one. */
+/** Builds the request payload to complete a single-part or multipart upload. */
 export function completion(
   sourceFileId: string,
   sha256: string | undefined,

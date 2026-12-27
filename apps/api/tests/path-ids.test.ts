@@ -101,17 +101,17 @@ it.each([
   expect(bound).toContain(NO_ID);
 });
 
-it("finds nothing before it says what else is wrong, and only then", async () => {
+it("returns 404 for invalid path IDs before validating the request body", async () => {
   const body = '{"rules":1}';
   expect((await send("PUT", "/manage/profiles/:id/rules", { id: NO_ID, body })).status).toBe(404);
   expect((await send("PUT", "/manage/profiles/:id/rules", { body })).status).toBe(400);
 });
 
-it("finds no redirect of what has none", async () => {
+it("returns 404 for entity types that do not support redirects", async () => {
   expect((await send("GET", "/library/redirects/track/:id")).status).toBe(404);
 });
 
-it("answers an archive link of another form as any unknown path", async () => {
+it("returns 404 for malformed archive tokens without querying D1", async () => {
   const { status, bound } = await send("GET", "/media/archives/:id", { id: NO_ID });
   expect(status).toBe(404);
   expect(bound).toEqual([]);

@@ -1,16 +1,16 @@
 /*
- * The pages of the website that a sign-in with an app ends on when it does not end in the app.
+ * Web landing pages for app sign-in flows that terminate in the browser.
  *
- * Anyone can write a link to them, so they never show words from their address: a problem is one of
- * the codes below, and the rest of what helps a report is shown only in the form it always has.
+ * Because anyone can craft URLs to these pages, free-form query text is never rendered:
+ * error codes must match the enum below and diagnostic fields must match strict formats.
  */
 
-/** How a sign-in ended that an app received on a loopback address. */
+/** Outcome of a loopback OAuth sign-in flow. */
 export const SIGN_IN_RESULTS = ["connected", "declined", "failed"] as const;
 
 export type SignInResult = (typeof SIGN_IN_RESULTS)[number];
 
-/** Why an app's authorization request is not answered, in the words of a report. */
+/** Human-readable descriptions for each OAuth authorization failure code. */
 const PROBLEMS = {
   unknown_client: "The client ID is not known, nor the URL of a metadata document",
   redirect_uri: "The client did not register the redirect URI",
@@ -33,13 +33,13 @@ export type AuthorizationProblem = keyof typeof PROBLEMS;
 
 export interface AuthorizationFailure {
   problem: AuthorizationProblem;
-  /** The HTTP status that the metadata document answered with. */
+  /** HTTP status returned when fetching the client metadata document. */
   status?: number | undefined;
-  /** The client's host, or its ID when it is one of Streamist's own. */
+  /** Client hostname, or client ID for built-in Streamist clients. */
   client?: string | undefined;
-  /** The host the request wanted the person sent back to. */
+  /** Hostname of the requested redirect URI. */
   redirect?: string | undefined;
-  /** Finds the request in the server's logs. */
+  /** Server request correlation ID for log lookup. */
   request?: string | undefined;
 }
 
@@ -57,7 +57,7 @@ export function describeAuthorizationProblem({
   return status === undefined ? PROBLEMS[problem] : `${PROBLEMS[problem]} (HTTP ${String(status)})`;
 }
 
-/** Whether the same request may succeed a little later. */
+/** Returns true if the failure is transient and retrying the same request may succeed. */
 export function authorizationMaySucceedLater({
   problem,
   status = 0,
@@ -69,7 +69,7 @@ export function authorizationMaySucceedLater({
   );
 }
 
-/** The page that says why an app cannot be connected. */
+/** Builds the `/oauth/error` path with validated diagnostic query parameters. */
 export function authorizationFailurePath(failure: AuthorizationFailure): string {
   const query = new URLSearchParams({ problem: failure.problem });
   for (const [name, form] of Object.entries(forms)) {
@@ -81,7 +81,7 @@ export function authorizationFailurePath(failure: AuthorizationFailure): string 
   return `/oauth/error?${query.toString()}`;
 }
 
-/** Reads what `authorizationFailurePath` wrote, leaving out whatever it would not have written. */
+/** Parses validated failure parameters produced by `authorizationFailurePath`, ignoring invalid fields. */
 export function readAuthorizationFailure(
   query: Pick<URLSearchParams, "get">,
 ): AuthorizationFailure | null {
@@ -104,8 +104,8 @@ export function readAuthorizationFailure(
 }
 
 /**
- * The page an app sends the browser to once it has its tokens, or knows that it gets none. The
- * Windows app writes the same path in Rust.
+ * Builds the `/oauth/done` path that an app redirects the browser to after sign-in completes.
+ * The Windows app constructs the same path in Rust.
  */
 export function signInResultPath(result: SignInResult): string {
   return `/oauth/done?result=${result}`;

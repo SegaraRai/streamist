@@ -1,10 +1,10 @@
 /**
- * Answers a media request from a whole saved file. Players seek with Range requests, and Safari
- * plays nothing without a partial response to them.
+ * Serves an HTTP `Range` response from a cached full media `Response`. Audio players rely on
+ * byte-range requests for seeking, and Safari requires 206 Partial Content responses for playback.
  */
 export async function rangeResponse(range: string | null, saved: Response): Promise<Response> {
   const match = /^bytes=(\d*)-(\d*)$/u.exec(range?.trim() ?? "");
-  // Anything but one plain range may be ignored, which answers with the whole file.
+  // Ignore multi-range or invalid headers and fall back to returning the full response.
   if (!match || (!match[1] && !match[2])) {
     return saved;
   }

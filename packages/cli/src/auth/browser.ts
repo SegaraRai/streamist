@@ -20,9 +20,9 @@ async function launchBrowser(url: string) {
 }
 
 /**
- * Prints the sign-in link and, where someone is at a terminal, opens it when they press Enter.
- * Returns at once: the link may also be opened by hand, and `signal` ends the offer when the
- * sign-in is over.
+ * Prints the sign-in URL and, when attached to an interactive terminal, opens it on Enter.
+ * Returns immediately so the user can also open the URL manually; `signal` cancels the prompt
+ * once sign-in finishes.
  */
 export function offerLink(
   url: string,
@@ -61,9 +61,9 @@ export function offerLink(
 }
 
 /**
- * Whether someone at a terminal reached this computer over SSH. Their browser runs elsewhere, so
- * it cannot return to a loopback address here. Without a terminal nobody could paste a code, and
- * the loopback address may still be reached through a forwarded port.
+ * Returns whether the current session is an interactive terminal over SSH. In that case the user's
+ * browser runs on a remote host and cannot reach the local loopback callback. Without a TTY the
+ * user cannot paste a code, and a script may still reach loopback via port forwarding.
  */
 export function browserIsElsewhere(
   env: NodeJS.ProcessEnv = process.env,
@@ -72,7 +72,7 @@ export function browserIsElsewhere(
   return Boolean(input.isTTY && (env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY));
 }
 
-/** Prints the sign-in link and reads the code that its last page shows. */
+/** Prints the sign-in URL and reads the authorization code displayed after approval. */
 export async function askForCode(
   url: string,
   { input = process.stdin, output = process.stderr }: Partial<Terminal> = {},

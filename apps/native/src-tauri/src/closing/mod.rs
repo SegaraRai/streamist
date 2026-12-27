@@ -1,5 +1,5 @@
-//! What happens when the user closes the app: on Android by swiping it away from the recent apps, on
-//! Windows by closing the window. Music may play on, on Windows from the notification area.
+//! Controls app close behavior: swiping away from recents on Android or closing the window on
+//! Windows, including optional background playback (via the system tray on Windows).
 
 mod behavior;
 pub mod commands;

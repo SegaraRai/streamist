@@ -13,11 +13,11 @@ import {
 import { browserSession } from "./oauth.ts";
 import { accountTokens } from "./tokens.ts";
 
-/** How commands reach the API: JSON requests, and uploads to presigned URLs. */
+/** Client interface for authenticated JSON API requests and presigned URL uploads. */
 export interface Api {
   json(path: string, init?: { method?: string; body?: unknown }): Promise<unknown>;
   put(url: string, body: Uint8Array<ArrayBuffer>): Promise<{ etag: string }>;
-  /** The same API, with requests made as a profile of the account. */
+  /** Returns a derived API client scoped to a specific account profile. */
   asProfile(profileId: string): Api;
 }
 
@@ -36,8 +36,9 @@ export class HttpError extends Error {
 }
 
 /**
- * Signs in with the named account, the selected one, or STREAMIST_ORIGIN/STREAMIST_ACCESS_TOKEN;
- * the saved account, if any, says which profile it uses by default.
+ * Connects using the named account, the default selected account, or
+ * STREAMIST_ORIGIN/STREAMIST_ACCESS_TOKEN. When a saved account is used, it provides the default
+ * profile if configured.
  */
 export async function connect(name: string | undefined): Promise<{
   origin: URL;
@@ -112,7 +113,7 @@ export function createApi(
           },
           ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
         });
-        // The server refused before doing anything: rate limited, or being updated.
+        // Retryable refusal (rate-limited or server updating) before the request was processed.
         const retry = retryAfter(response.status, response.headers.get("retry-after"), {
           attempt,
           waited,

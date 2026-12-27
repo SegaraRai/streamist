@@ -8,7 +8,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
 
-  // The few most recently changed; a playlist is not offered to itself. The rest are a search away.
+  // Show the 5 most recently modified playlists (excluding self); remaining playlists use the search dialog.
   const RECENT = 5;
 
   const app = useApp();
@@ -20,7 +20,7 @@
   }: {
     collection: Collection;
     menuId: string;
-    /** Opens the dialog for the playlists the menu leaves out, which the menu's owner holds. */
+    /** Callback to open the playlist picker dialog for playlists omitted from the submenu. */
     onotherplaylists: () => void;
   } = $props();
 

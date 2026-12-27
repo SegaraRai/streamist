@@ -45,7 +45,7 @@ interface Component {
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const VENDOR = join(ROOT, "crates/media-sys/vendor");
-/** Texts that the packages themselves leave out, from their repositories. */
+/** License texts omitted from published packages, fetched from their upstream repositories. */
 const TEXTS = join(import.meta.dirname, "../../licenses");
 const RULE = "=".repeat(80);
 const LICENSE_FILE = /^(?:licen[cs]e|copying|copyright|notice|unlicense)/iu;
@@ -56,7 +56,7 @@ const read = (path: string): string =>
     .replace(/[ \t]+$/gmu, "")
     .trim();
 
-/** Packages published without their license text, and another one or a file of `TEXTS` with it. */
+/** Packages published without a license file, mapped to a sibling package or a file in `TEXTS`. */
 const MISSING_TEXTS: Record<string, string> = {
   "alloc-stdlib": "alloc-no-stdlib",
   "rquickjs-core": "rquickjs",
@@ -67,7 +67,7 @@ const MISSING_TEXTS: Record<string, string> = {
   "@iconify-json/lucide": "lucide.txt",
 };
 
-/** The readings of kanji that search uses; see `tools/search`. */
+/** Kanji reading data used by Japanese search (see `tools/search`). */
 const mozc = (): Component => ({
   name: "Mozc (single kanji data)",
   license: "BSD-3-Clause",
@@ -129,7 +129,7 @@ const vendored = (): Component[] => [
   },
 ];
 
-/** The comments before the code, where pffft keeps its license. */
+/** Extracts the leading license comment block (used by pffft). */
 function leadingComments(path: string): string {
   const text = read(path);
   return text.slice(0, text.search(/^#/mu)).trim();
@@ -147,7 +147,7 @@ function licenseFiles(directory: string): string[] {
   );
 }
 
-/** The texts to ship. Where a package offers MIT as one choice, that is the one taken. */
+/** Selects license texts to ship, preferring MIT when dual-licensed. */
 function packageTexts(directory: string, license: string | null): string[] {
   const files = licenseFiles(directory);
   const choice = !/\bAND\b/u.test(license ?? "") && /\bOR\b|\//u.test(license ?? "");
@@ -229,8 +229,8 @@ interface NpmManifest {
 }
 
 /**
- * npm packages that end up in a program, as `owner` (a workspace package) installs them. One that
- * only others of them depend on is found beside its dependent, where pnpm links it.
+ * Collects npm packages installed for `owner` (a workspace package), resolving transitive
+ * dependencies from nested pnpm `node_modules` directories beside each dependent.
  */
 function npmPackages(owner: string, names: string[]): Component[] {
   const directories = new Map<string, string>();

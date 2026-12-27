@@ -1,9 +1,9 @@
-/** The search query that finds what carries a tag: `tag:name`, quoted when the name has spaces. */
+/** Formats a `tag:` search filter, quoting `name` if it contains whitespace. */
 export function tagQuery(name: string): string {
   return /\s/u.test(name) ? `tag:"${name}"` : `tag:${name}`;
 }
 
-/** The search page path for a query. */
+/** Builds the `/search` route path for a query string. */
 export function searchPath(query: string): string {
   return `/search?q=${encodeURIComponent(query)}`;
 }

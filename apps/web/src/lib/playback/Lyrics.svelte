@@ -14,11 +14,11 @@
     class: className,
     style: inline,
   }: StyleProps & {
-    /** Those of the current track. */
+    /** Parsed lyrics for the currently playing track. */
     lyrics: Lyrics;
-    /** What scrolls the lyrics, once it is bound. */
+    /** Scroll container element once bound. */
     scrollRoot: HTMLElement | undefined;
-    /** Keep the line that is sung in the middle, unless the user scrolls. */
+    /** Automatically centers the active lyric line unless the user manually scrolls. */
     follow?: boolean;
   } = $props();
 
@@ -43,7 +43,7 @@
     const start = scrollRoot.scrollTop - scrollRoot.getBoundingClientRect().top;
     const { clientHeight } = scrollRoot;
     let target = start + top - (clientHeight - height) / 2;
-    // A scroller of several pages stays on the one with the lyrics.
+    // Clamp scroll target within the enclosing `[data-page]` section in multi-page scrollers.
     const page = element.closest("[data-page]")?.getBoundingClientRect();
     if (page) {
       target = Math.max(start + page.top, Math.min(target, start + page.bottom - clientHeight));
@@ -71,7 +71,7 @@
   });
 
   function seek(startMs: number) {
-    // Selecting the words of a line ends in a click on it too.
+    // Ignore clicks resulting from text selection drags.
     if (getSelection()?.type === "Range") {
       return;
     }

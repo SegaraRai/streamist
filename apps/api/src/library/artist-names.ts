@@ -8,10 +8,7 @@ export interface ResolvedArtistName {
   creditedAs: string | null;
 }
 
-/**
- * What two artist names share when they name the same artist: width, case, and how wide the spaces
- * are do not count.
- */
+/** Normalizes an artist name for case-, width-, and whitespace-insensitive matching. */
 export function artistNameKey(name: string): string {
   return name.normalize("NFKC").replaceAll(/\s+/gu, " ").trim().toLocaleLowerCase("en-US");
 }
@@ -34,10 +31,9 @@ function parseAliases(raw: readonly string[] | string | null | undefined): reado
 }
 
 /**
- * Gives each artist name the ID of an existing artist with the same name or unique alias, or a new
- * ID. Matching by alias keeps the tag's own wording in `creditedAs` so releases retain how they
- * credited the artist while filing under the canonical artist. Releases are never inferred: only
- * artists are matched.
+ * Maps each artist name to an existing artist ID (matching by canonical name or unique alias) or
+ * allocates a new ID. Alias matches preserve the original tag wording in `creditedAs` so releases
+ * retain their credit text while linking to the canonical artist.
  */
 export function resolveArtistNames(
   existing: Iterable<{

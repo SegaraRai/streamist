@@ -21,14 +21,14 @@
   const client = app.client;
 
   const data = $derived(homePageData(app.library.contents));
-  /** The hub's history, or what the page came with until it hears from the hub. */
+  /** Track IDs from the live playback hub session, or from SSR data before the hub connects. */
   const playedIds = $derived.by(() => {
     const live = app.player.hub.session;
     if (live) {
       return playbackSummary(live).trackIds;
     }
-    // The server read the hub of the profile its page came for, which another tab may have
-    // switched away from this one's.
+    // SSR read the playback hub for the profile active during rendering, which another tab may
+    // have since switched.
     const page = app.renderedPlayback;
     return page &&
       (app.activeProfileId === null || !page.profileId || page.profileId === app.activeProfileId)
@@ -46,7 +46,7 @@
 
   const recentTrack = style.ref("item");
   const home = style.ref("home");
-  // Narrower than the feature's side-by-side layout.
+  // Breakpoint below which the featured item stacks vertically instead of side-by-side.
   const homeCompact = style.when(home.at("width < 36rem"));
 </script>
 

@@ -8,12 +8,12 @@ export interface LyricsCandidate {
   byteSize: number;
 }
 
-/** Files read from R2 at once; a Worker keeps no more connections open. */
+/** Maximum concurrent R2 reads (bounded by the Workers simultaneous connection limit). */
 const READS = 6;
 
 /**
- * Pairs each audio file with the lyrics file that has its name. A name that several audio files or
- * several lyrics files share tells nothing, so those stay without.
+ * Pairs each audio file with a matching lyrics file by normalized filename stem.
+ * Ambiguous stems shared by multiple audio or lyrics files are left unpaired.
  */
 export function pairLyrics<T extends LyricsCandidate>(files: readonly T[]): Map<T, T> {
   const byStem = (chosen: readonly T[]) =>
@@ -33,8 +33,8 @@ export function pairLyrics<T extends LyricsCandidate>(files: readonly T[]): Map<
 }
 
 /**
- * Reads the lyrics files of an import, by the audio file they belong to. The import goes on without
- * those that cannot be used: the files stay with it, and lyrics can be added later.
+ * Reads paired lyrics files for an import, keyed by audio file. Unusable files are skipped and
+ * reported so the import can still proceed.
  */
 export async function readLyrics<T extends LyricsCandidate>(
   media: Pick<R2Bucket, "get">,
@@ -63,7 +63,7 @@ async function readText(
   media: Pick<R2Bucket, "get">,
   { objectKey, byteSize }: LyricsCandidate,
 ): Promise<string | null> {
-  // Text takes at most twice the bytes it has in UTF-8, so a larger file need not be read.
+  // UTF-16/UTF-8 worst-case encoding cannot exceed 2x raw bytes, so skip obviously oversized files.
   if (byteSize > LIMITS.importedLyricsBytes * 2) {
     return null;
   }

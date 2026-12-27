@@ -89,8 +89,8 @@ impl AuthManager {
         parse_dpop_metadata(status, &body)
     }
 
-    /// The account's DPoP key. A sign-in saved without one, or whose key the keystore lost, can
-    /// never renew, so it is `Cancelled` and the app asks to sign in again.
+    /// Loads the account's DPoP key. If no key is recorded or the keystore no longer holds it,
+    /// token renewal is impossible; returns `AuthError::Cancelled` to require re-authentication.
     async fn dpop_key(&self) -> Result<Arc<DeviceKey>, AuthError> {
         self.dpop
             .get_or_try_init(|| async {
@@ -140,7 +140,7 @@ impl AuthManager {
                 return Err(AuthError::Cancelled);
             }
             if status.is_server_error() {
-                // The server is down, or what stands in front of it answers in its place.
+                // Server is unavailable or an upstream proxy returned a 5xx response.
                 return Err(AuthError::Network(format!(
                     "the server answered with status {status}"
                 )));
@@ -238,8 +238,8 @@ impl AuthManager {
         }
         .await;
         if let Err(error) = result {
-            // The flow may already name this key in its account, but a failed flow is never
-            // recorded (`Accounts::finish` runs only on success) and a new sign-in starts a new one.
+            // Delete the newly created key on failure: `Accounts::finish` only runs on success,
+            // and a subsequent sign-in will generate a new key.
             drop(key);
             DeviceKey::delete(&key_ref);
             return Err(error);
@@ -263,8 +263,8 @@ impl AuthManager {
                 .await
             }
             Err(AuthError::Cancelled) => {
-                // The token can no longer be renewed here; end it on the server too, rather than
-                // leave it until it expires unused.
+                // The refresh token cannot be renewed locally; revoke it on the server instead of
+                // leaving it active until expiration.
                 self.revoke_refresh_token(&refresh_token).await;
                 Err(AuthError::Cancelled)
             }
@@ -279,8 +279,8 @@ impl AuthManager {
             Err(error) => {
                 if matches!(error, AuthError::Cancelled) {
                     self.delete_refresh_token()?;
-                    // Without its refresh token the key proves nothing; signing in again makes
-                    // a new one.
+                    // Delete the DPoP key alongside the invalid refresh token; re-signing in
+                    // generates a new key.
                     if let Some(key_ref) = self.account.get().and_then(|a| a.dpop_key.as_ref()) {
                         DeviceKey::delete(key_ref);
                     }
@@ -309,8 +309,8 @@ impl AuthManager {
         let client = BasicClient::new(ClientId::new(self.profile.client_id().into()))
             .set_auth_uri(auth_url)
             .set_redirect_uri(redirect);
-        // Without a scope the instance grants every scope the app requires, so the app never names
-        // one that an older or newer instance does not know.
+        // Omit `scope` so the server grants all scopes required by this client, avoiding mismatches
+        // across server versions.
         let mut request = client
             .authorize_url(CsrfToken::new_random)
             .set_pkce_challenge(challenge);

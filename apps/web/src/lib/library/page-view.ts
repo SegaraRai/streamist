@@ -2,10 +2,10 @@ import type { RouteId } from "$app/types";
 import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
 import { LibraryViewSchema, type LibraryView } from "@streamist/core/library-part";
 
-/** The routes of signed-in pages. */
+/** Route IDs for authenticated app pages. */
 type AppRouteId = Extract<RouteId, "/(app)" | `/(app)/${string}`>;
 
-/** What a request says about its page; a remote query's has no route. */
+/** Minimal request metadata describing the current route; remote queries have `route.id === null`. */
 export interface PageRequest {
   route: {
     id: string | null;
@@ -14,8 +14,8 @@ export interface PageRequest {
 }
 
 /**
- * What each page shows of the library, which is all its server rendering reads. `collection` is
- * the album, artist or playlist that the page's `id` names.
+ * Maps each app route to the library view needed for SSR. `"collection"` resolves to
+ * `collection:<id>` using the route's `id` parameter.
  */
 const PAGE_VIEWS: Record<AppRouteId, LibraryView | "collection"> = {
   "/(app)": "home",
@@ -43,7 +43,7 @@ const PAGE_VIEWS: Record<AppRouteId, LibraryView | "collection"> = {
 const isAppRoute = (id: string | null): id is AppRouteId =>
   id !== null && Object.hasOwn(PAGE_VIEWS, id);
 
-/** What the page of a request shows of the library; `none` for an ID that cannot be one. */
+/** Resolves the `LibraryView` for a page request, returning `"none"` for invalid IDs or non-app routes. */
 export function viewOfPage({ route, params }: PageRequest): LibraryView {
   const view = isAppRoute(route.id) ? PAGE_VIEWS[route.id] : "none";
   return view === "collection"
@@ -51,12 +51,12 @@ export function viewOfPage({ route, params }: PageRequest): LibraryView {
     : view;
 }
 
-/** The query of the bootstrap that has what a page shows, from its request and its own query. */
+/** Builds the bootstrap endpoint query parameters (`view` and optional `q`) for a page request. */
 export function bootstrapQuery(page: PageRequest, search: URLSearchParams): URLSearchParams {
   const view = viewOfPage(page);
   const query = new URLSearchParams({ view });
   const searched = view === "search" ? search.get("q") : null;
-  // The page itself searches for more than the server does, once the whole library is there.
+  // Enforce the server query length limit for SSR; the client handles longer queries once loaded.
   if (searched && searched.length <= SEARCH_QUERY_MAX_LENGTH) {
     query.set("q", searched);
   }

@@ -15,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("tells of each line when it starts, between two reports of the position", () => {
+it("fires callbacks for upcoming lines between position updates", () => {
   const onstart = vi.fn();
   timeLines(lines, 900, 0, onstart);
   vi.advanceTimersByTime(99);
@@ -26,14 +26,14 @@ it("tells of each line when it starts, between two reports of the position", () 
   expect(onstart.mock.calls).toEqual([[100], [400], [600]]);
 });
 
-it("does not run on for long when no position is reported, as while buffering", () => {
+it("stops advancing past MAX_AHEAD_MS when no position updates arrive", () => {
   const onstart = vi.fn();
   timeLines(lines, 1500, 0, onstart);
   vi.advanceTimersByTime(10_000);
   expect(onstart).not.toHaveBeenCalled();
 });
 
-it("goes on from the line it had reached, and stops", () => {
+it("resumes from the current ahead offset and cancels timers on stop", () => {
   const onstart = vi.fn();
   const stop = timeLines(lines, 900, 100, onstart);
   vi.advanceTimersByTime(300);

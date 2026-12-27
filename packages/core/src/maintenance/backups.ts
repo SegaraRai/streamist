@@ -10,22 +10,22 @@ export const BackupRunSchema = z.object({
   startedAt: TimestampSchema,
   finishedAt: TimestampSchema.nullable(),
   /**
-   * running: not finished yet; succeeded: every library written; partial: some libraries were
-   * not; failed: stopped before it backed up everything; interrupted: stopped without saying why.
+   * Backup run outcome: `running` (in progress), `succeeded` (all libraries backed up),
+   * `partial` (some libraries failed), `failed` (aborted with error), or `interrupted` (stopped unexpectedly).
    */
   outcome: z.enum(["running", "succeeded", "partial", "failed", "interrupted"]),
-  /** Libraries written. */
+  /** Number of libraries backed up. */
   libraries: z.int().nonnegative(),
-  /** Why each library that was not written failed. */
+  /** Per-library error messages for libraries that failed to back up. */
   failures: z.array(z.string()),
-  /** Why the run stopped, when it failed. */
+  /** Top-level error message if the run failed. */
   error: z.string().nullable(),
 });
 
 export const BackupStatusSchema = z.object({
   /** The most recent run, or null before the first. */
   latest: BackupRunSchema.nullable(),
-  /** When the last run that wrote everything finished. */
+  /** Completion timestamp of the last fully succeeded backup run. */
   lastSucceededAt: TimestampSchema.nullable(),
   /** When the next run is due. */
   nextRunAt: TimestampSchema,

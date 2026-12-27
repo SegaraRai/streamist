@@ -63,7 +63,7 @@ function instance() {
   };
 }
 
-it("goes on when one library cannot discard its uncommitted uploads", async () => {
+it("continues scheduled maintenance when one library fails to discard uncommitted uploads", async () => {
   const { db, run, backups } = instance();
   try {
     await run();
@@ -80,7 +80,7 @@ it("goes on when one library cannot discard its uncommitted uploads", async () =
   }
 });
 
-it("backs up although a clean-up before it fails, and still counts as failed", async () => {
+it("runs backups even if prior cleanup fails and still rejects the scheduled run", async () => {
   const { db, env, run, backups } = instance();
   try {
     const accounts = {

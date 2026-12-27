@@ -28,7 +28,7 @@
   let retrying = $state<Record<string, boolean>>({});
   let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
   let loadingJobDetails = $state<Record<string, boolean>>({});
-  /** Why a job's details could not be read, shown under its row. */
+  /** Per-job error message displayed when fetching job details fails. */
   let detailErrors = $state<Record<string, UiMessage>>({});
   let loadingMoreJobs = $state(false);
 
@@ -54,8 +54,7 @@
 
   let loop: JobRefreshLoop | null = null;
 
-  // The jobs follow the server while something runs: as the hub says they move on, or by asking
-  // while it cannot.
+  // Keep job statuses in sync with the server via hub notifications, falling back to polling when disconnected.
   $effect(() => {
     if (!app.user) {
       return;
@@ -91,8 +90,7 @@
     }
   });
 
-  // The list is also read elsewhere, such as with a change of the library, and the details that are
-  // open must not fall behind it.
+  // Refresh expanded job details whenever the job list updates (e.g. from library sync).
   $effect(() => {
     void app.library.jobs;
     untrack(() => {
@@ -107,12 +105,12 @@
     }
   }
 
-  /** Whether removing a job deletes files that were not imported. */
+  /** Returns true if removing this job will delete unimported uploaded files from the server. */
   function losesFiles(job: Job) {
     return isUnfinished(job) || job.status === "failed" || job.status === "partially_succeeded";
   }
 
-  /** Removes a job from the history; one with files that were not imported asks first. */
+  /** Removes a job from history, prompting for confirmation first if unimported files would be deleted. */
   function askToRemove(job: Job) {
     if (losesFiles(job)) {
       pendingRemoveId = job.id;
@@ -202,7 +200,7 @@
     );
   }
 
-  /** Counts the reads of the open details, of which only the last one may be shown. */
+  /** Request sequence counter so only the latest concurrent detail refresh applies. */
   let detailReads = 0;
 
   async function refreshOpenJobDetails() {
@@ -236,7 +234,7 @@
       if (loadingJobDetails[jobId]) {
         jobDetails[jobId] = detail;
         if (app.library.jobs !== listed) {
-          // The list moved on meanwhile.
+          // Job list changed while fetching details; re-fetch so expanded details stay current.
           void refreshOpenJobDetails();
         }
       }
@@ -252,7 +250,7 @@
     try {
       await app.loadMoreJobs();
     } catch (error) {
-      // Listed among the failures under the name of the whole history.
+      // Record list-level load errors under the empty-string key in failures.
       failures[""] = errorMessage(error, msg`Unable to load jobs`);
     } finally {
       loadingMoreJobs = false;
@@ -269,8 +267,8 @@
   <div {...style("border-line border-t")} aria-live="polite">
     {#each app.library.jobs as job}
       {const jobDate = $derived(formatJobDate(job.createdAt))}
-      <!-- The row opens and closes its details for a pointer; the chevron does it for the
-           keyboard. Its text and buttons keep their own clicks, so text can be selected. -->
+      <!-- Clicking the row background toggles details; the chevron button handles keyboard toggle.
+           Clicks on buttons or `[data-row-text]` are ignored so text remains selectable. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <article
         {...style(
@@ -301,7 +299,7 @@
             <span {...style("icon-lucide--file-audio text-xl")}></span>
           {/if}
         </span>
-        <!-- Only the words keep their clicks; the space around them opens the row too. -->
+        <!-- Mark text spans with `data-row-text` so clicking empty row space still toggles details. -->
         <div {...style("justify-items-start upload-item-copy")}>
           <strong {...style("cursor-auto")} data-row-text>
             {job.filename}
@@ -340,7 +338,7 @@
         >
           {$t(jobStatusLabel(job))}
         </span>
-        <!-- Fixed places, as in the upload queue: Remove never moves under the pointer. -->
+        <!-- Reserve a fixed slot for the retry/cloud button so the Remove button never shifts position. -->
         {#if job.status === "failed" || job.status === "partially_succeeded"}
           <button
             {...style("button-icon")}
@@ -475,7 +473,7 @@
                   {/if}
                 {/if}
               </div>
-              <!-- Only what still differs from the job is said. -->
+              <!-- Omit redundant per-file "Succeeded" badges when the entire job succeeded. -->
               {#if job.status !== "succeeded" || file.status !== "succeeded"}
                 <span
                   {...style(

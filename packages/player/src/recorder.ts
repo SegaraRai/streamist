@@ -1,16 +1,16 @@
 import type { Play, PlayEndReason, PlayStartReason } from "@streamist/core/playback";
 import { createUuidV7 } from "@streamist/core/primitives";
 
-/** How often a play under way is saved, so that a crash loses no more than this. */
+/** Checkpoint interval (ms) for persisting an in-progress play against crashes. */
 const SAVE_MILLIS = 5_000;
 
-/** How far the position may run ahead of the clock and still have been listened to. */
+/** Max tolerance (ms) for position advancing faster than wall-clock time before treating as a seek. */
 const SLACK_MILLIS = 1_500;
 
-/** Playback taken up this close to the start of a track is a play of its own. */
+/** Position threshold (ms) below which resuming is treated as starting a new play. */
 const FRESH_MILLIS = 1_000;
 
-/** What the player says about the entry it plays. */
+/** Track and playback context metadata provided by the player for a play record. */
 export type PlaySubject = Omit<
   Play,
   | "id"
@@ -25,20 +25,20 @@ export type PlaySubject = Omit<
 >;
 
 export interface PlayRecorderCallbacks {
-  /** The current entry, or null when nothing of it can be recorded, as while signed out. */
+  /** Returns current track metadata, or null when recording is disabled (e.g. signed out). */
   readonly subject: () => PlaySubject | null;
-  /** The latest play the account's devices know of. */
+  /** Most recent play entry known to the hub session. */
   readonly latest: () => { id: string; trackId: string } | null;
-  /** Keeps the play for this page until the returned function is called. */
+  /** Acquires a hold on `id` until the returned release callback is invoked. */
   readonly hold: (id: string) => () => void;
   readonly save: (play: Play, open: boolean) => Promise<void>;
-  /** A play is ready to be sent. */
+  /** Called after a finalized play has been persisted and is ready to upload. */
   readonly onSaved: () => void;
 }
 
 interface OpenPlay {
   play: Play;
-  /** The position and the clock when it was last looked at. */
+  /** Last sampled playback position (ms) and `performance.now()` timestamp. */
   positionMs: number;
   at: number;
   savedAt: number;
@@ -46,14 +46,14 @@ interface OpenPlay {
 }
 
 /**
- * Records what this page plays. One record covers the time from when a track starts here until it
- * ends or another device takes over. How long it sounded adds up from the position, which stands
- * still while paused or loading; a jump further than the clock went is a seek, not listening.
+ * Tracks play history for local playback. Each record spans from track start until completion or
+ * handoff to another device. Listened time accumulates from position deltas bounded by elapsed
+ * wall-clock time so pauses, buffering, and seeks are excluded.
  */
 export class PlayRecorder {
   readonly #callbacks: PlayRecorderCallbacks;
   #open: OpenPlay | null = null;
-  /** The play that last ended here for good, which nothing continues. */
+  /** Play ID most recently finalized locally so it is not erroneously resumed. */
   #ended: string | null = null;
   #writes = Promise.resolve();
 
@@ -61,20 +61,19 @@ export class PlayRecorder {
     this.#callbacks = callbacks;
   }
 
-  /** The ID of the play under way, as the hub knows it. */
+  /** Active play ID reported to the hub, or null if no play is in progress. */
   get playId(): string | null {
     return this.#open?.play.playId ?? null;
   }
 
-  /** Begins a play of the current entry from its start, and names it. */
+  /** Starts a new play record for the current track from position 0 and returns its play ID. */
   begin(reason: PlayStartReason): string {
     return this.#begin(reason, createUuidV7(), 0);
   }
 
   /**
-   * Playback goes on from `positionSeconds`. When this page was not playing the track already, it
-   * takes up the play of another device, or of this one before a reload. Answers the ID of a
-   * play that is new to the account, or null.
+   * Resumes recording at `positionSeconds`. Continues an existing local or transferred play when
+   * applicable; otherwise starts a new play and returns its play ID (or null if continuing).
    */
   resume(positionSeconds: number): string | null {
     const positionMs = positionSeconds * 1000;
@@ -98,7 +97,7 @@ export class PlayRecorder {
     return this.#begin(fresh ? "selected" : "resumed", createUuidV7(), positionMs);
   }
 
-  /** The position moved, by playing or by a jump. */
+  /** Samples the current playback position, accumulating listened time when advancing normally. */
   sample(positionSeconds: number): void {
     const open = this.#open;
     if (!open) {
@@ -117,14 +116,14 @@ export class PlayRecorder {
     }
   }
 
-  /** The listener jumped to a position: what lies between was not heard. */
+  /** Records an explicit seek to `positionSeconds` without counting the skipped interval. */
   jump(positionSeconds: number): void {
     if (this.#open) {
       this.#mark(this.#open, positionSeconds * 1000);
     }
   }
 
-  /** Ends the play, if there is one. A track that never sounded leaves no record. */
+  /** Finalizes the active play record, or drops it if no audio was listened to. */
   end(reason: PlayEndReason): void {
     const open = this.#open;
     if (!open) {
@@ -146,13 +145,13 @@ export class PlayRecorder {
     });
   }
 
-  /** Forgets the play under way, as when the user signed out and nothing may be saved. */
+  /** Discards the active play record without persisting (e.g. on sign-out). */
   discard(): void {
     this.#open?.release();
     this.#open = null;
   }
 
-  /** Resolves once everything recorded so far is saved. */
+  /** Resolves once all queued play-record writes have completed. */
   settled(): Promise<void> {
     return this.#writes;
   }
@@ -177,7 +176,7 @@ export class PlayRecorder {
         listenedMs: 0,
         endPositionMs: Math.round(positionMs),
         startReason: reason,
-        // What it stays if the page goes away.
+        // Default end reason if the page closes before `end()` is called.
         endReason: "interrupted",
       },
       positionMs,

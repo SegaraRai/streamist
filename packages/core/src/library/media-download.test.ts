@@ -104,7 +104,7 @@ it("adds artwork on request and reports unknown IDs", () => {
   ]);
 });
 
-it("adds the attachments of an album on request, in any quality, and finds one by its ID", () => {
+it("includes album attachments when requested regardless of quality, and resolves attachments by ID", () => {
   const attachment = (id: string, name: string) =>
     ({
       entityType: "attachment",

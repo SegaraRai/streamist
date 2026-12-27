@@ -7,12 +7,12 @@ use crate::{
 
 use super::{MediaError, MediaRef};
 
-/// Where media files come from.
+/// Backing source for resolving local offline files and fetching remote byte ranges.
 pub trait Source: Send + Sync + 'static {
-    /// The file, if it is saved on this device.
+    /// Returns the local path if `media` is saved offline on this device.
     fn saved(&self, media: &MediaRef) -> Option<PathBuf>;
 
-    /// The file from a byte on, from the server. What fails as unreachable may work later.
+    /// Fetches `media` from the server starting at byte offset `from`. Transient errors return `MediaError::Unreachable`.
     fn fetch(
         &self,
         media: &MediaRef,
@@ -20,7 +20,7 @@ pub trait Source: Send + Sync + 'static {
     ) -> impl Future<Output = Result<reqwest::Response, MediaError>> + Send;
 }
 
-/// The accounts of this device and the music saved on it.
+/// Production `Source` backed by signed-in accounts and offline storage.
 pub struct Library {
     pub accounts: Accounts,
     pub offline: Offline,

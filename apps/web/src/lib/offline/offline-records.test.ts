@@ -54,7 +54,7 @@ describe("removedTracks", () => {
 });
 
 describe("unneededFiles", () => {
-  it("keeps artwork that another saved track shows", () => {
+  it("keeps artwork still referenced by another saved track", () => {
     expect(
       unneededFiles(
         ["/media/audio/a", "/media/audio/b", "/media/image/a", "/media/image/b"],

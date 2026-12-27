@@ -221,7 +221,7 @@ function registerTracks(program: Command) {
   });
 }
 
-/** Shows what an edit of many tracks would do, without doing it. */
+/** Previews the effects of a batch track edit without applying it. */
 async function previewBatch(
   ctx: Context,
   trackIds: readonly string[],
@@ -421,7 +421,7 @@ function registerAlbums(program: Command) {
           sourceAlbumId,
           targetAlbumId,
         },
-        // What was looked over: a change in the meantime is a conflict.
+        // Use the previewed revision so concurrent changes fail with a conflict.
         options.baseRevision ?? preview.revision,
       );
     });

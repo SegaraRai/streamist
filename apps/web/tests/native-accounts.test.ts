@@ -10,7 +10,7 @@ const B = "b".repeat(64);
 const PROFILE = "0198f4ec-7bb9-7000-8000-000000000021";
 
 describe("native page scopes", () => {
-  it("reads the account and profile from the path and routes the rest", () => {
+  it("parses account and profile scope from the path and strips the prefix for routing", () => {
     expect(scopeFromPath(`/a/${A}/p/owner/albums/1`)).toEqual({
       account: A,
       profile: null,
@@ -37,12 +37,12 @@ describe("native page scopes", () => {
     const owner = new ClientContext(scopeFromPath(`/a/${A}/p/owner/`)!);
     expect(keys(b).every((key) => !keys(a).includes(key))).toBe(true);
     expect(owner.profileKey("same-user")).not.toBe(a.profileKey("same-user"));
-    // A native page's profile is its URL's; choosing another one is a navigation.
+    // Native pages derive their profile from the URL; switching profiles requires navigation.
     a.chooseProfile(null);
     expect(a.profile).toBe(PROFILE);
   });
 
-  it("keeps browser keys and paths as they were", () => {
+  it("leaves browser storage keys and paths unscoped", () => {
     const client = new ClientContext(browserScope("/albums")!);
     expect(client.key("streamist:profiles")).toBe("streamist:profiles");
     expect(client.href("/albums")).toBe("/albums");

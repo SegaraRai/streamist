@@ -34,7 +34,7 @@
 
   const currentView = $derived(app.player.ui.panelView === "now-playing");
   const queueView = $derived(app.player.ui.panelView === "queue");
-  // The line before stays, so that the one that is sung is not lost when it moves up.
+  // Start one line before the active line so the currently sung line stays visible with context.
   const firstLine = $derived(
     Math.max(
       0,
@@ -73,7 +73,7 @@
 
 <svelte:window
   onkeydown={(event) => {
-    // Escape closes what lies over the panel first: Now Playing, a dialog, or a menu.
+    // Let Escape close overlays above the panel first (Now Playing sheet, modal dialogs, or popovers).
     if (
       event.key === "Escape" &&
       playback.mode === "desktop-panel" &&
@@ -137,7 +137,7 @@
       aria-label={$t`Close sidebar`}
       onclick={close}
     >
-      <!-- Beside the button that closes the window, a second cross would look like it. -->
+      <!-- Use a panel-close icon in title-bar mode to avoid showing a second X next to the window close button. -->
       <span {...style("icon-lucide--x text-xl title-bar:hidden")}></span>
       <span {...style("hidden title-bar:grid")}>
         <span {...style("icon-lucide--panel-right-close text-base")}></span>

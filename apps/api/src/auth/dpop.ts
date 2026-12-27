@@ -9,14 +9,13 @@ import {
 } from "./key-proof.ts";
 
 /**
- * DPoP proofs at the token endpoint (RFC 9449). A client that sends one binds its grant's refresh
- * tokens to the key: renewing then needs a proof from the same key, so a refresh token copied
- * from the device's credential store is no use without the key, which the native apps keep in
- * hardware. Access tokens stay bearer tokens: they last ten minutes, and the players that send
- * them cannot sign each media request.
+ * DPoP proofs at the token endpoint (RFC 9449). Sending a proof binds the grant's refresh tokens
+ * to the client's hardware-backed key so renewal requires a proof from the same key, rendering
+ * copied refresh tokens unusable without the key. Access tokens remain short-lived (10 min) bearer
+ * tokens because media players cannot sign every media request.
  */
 
-/** How old a proof may be, and how far ahead of the server's clock. */
+/** Maximum allowed age of a DPoP proof (`iat`) in seconds. */
 const PROOF_MAX_AGE_SECONDS = 5 * 60;
 
 const PROOF_MAX_SKEW_SECONDS = 60;
@@ -55,9 +54,9 @@ function withoutQuery(value: string): string | null {
 }
 
 /**
- * Checks a request's DPoP proof and names its key by thumbprint. A proof's `jti` is not
- * remembered: the token endpoint consumes a single-use code or refresh token with each one, so a
- * replayed proof gains nothing.
+ * Validates a request's DPoP proof and returns its JWK thumbprint. Proof `jti` values are not
+ * tracked because the token endpoint consumes a single-use authorization code or refresh token on
+ * each request, preventing replay.
  */
 export async function dpopProof(request: Request, now = Date.now()): Promise<DpopProof> {
   const value = request.headers.get("dpop");
@@ -110,7 +109,7 @@ export async function dpopProof(request: Request, now = Date.now()): Promise<Dpo
   };
 }
 
-/** The DPoP algorithms to advertise: those this runtime can verify. */
+/** Returns the subset of DPoP algorithms that the current runtime can verify. */
 export function advertisedDpopAlgorithms(): Promise<(typeof DPOP_ALGORITHMS)[number][]> {
   return availableAlgorithms(DPOP_ALGORITHMS);
 }

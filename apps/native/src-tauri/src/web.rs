@@ -43,33 +43,31 @@ use crate::{
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
 pub const SCHEME: WebviewScheme = WebviewScheme::new("streamist");
 
-/// The origin that names the API forwarder for server-side JavaScript. It resolves nowhere on the
-/// network; the fetch policy routes it to the forwarder in-process and admits no other origin.
+/// Synthetic origin for the in-process API forwarder used by server-side JS. Does not resolve on
+/// the network; fetchlet's `OriginRouter` routes it in-process and denies all other origins.
 pub const HOST_API_ORIGIN: &str = "https://streamist.internal";
 
-/// The largest response the window receives whole, such as a large library snapshot.
+/// Maximum buffered HTTP response body size delivered to the webview (e.g. large library snapshots).
 const RESPONSE_BODY_BYTES: usize = 64 * 1024 * 1024;
 
-/// The largest request body forwarded to the API.
+/// Maximum HTTP request body size forwarded to the API.
 const REQUEST_BODY_BYTES: usize = 16 * 1024 * 1024;
 
 static WEBVIEW: OnceLock<Webview> = OnceLock::new();
 
-/// Marks an answer the host gave because the server could not be reached. `createApiTransport`
-/// and the page renderer look for it.
+/// Response header marking an offline fallback response synthesized by the host (checked by
+/// `createApiTransport` and the SSR renderer).
 const OFFLINE_HEADER: HeaderName = HeaderName::from_static("x-streamist-offline");
 
-/// Tells the page renderer what this device is called, percent-encoded as UTF-8.
-/// `platform/native/server.ts` reads it.
+/// Request header passing the UTF-8 percent-encoded OS device name to SSR (`platform/native/server.ts`).
 const DEVICE_NAME_HEADER: HeaderName = HeaderName::from_static("x-streamist-device-name");
 
-/// Tells the page renderer that the page draws the title bar of the window.
-/// `platform/native/server.ts` reads it.
+/// Request header informing SSR that the page renders a custom title bar (`platform/native/server.ts`).
 #[cfg(target_os = "windows")]
 const TITLE_BAR_HEADER: HeaderName = HeaderName::from_static("x-streamist-title-bar");
 
-/// How long reads are answered as offline once a server could not be reached. A page makes
-/// several at once, and each would otherwise wait for its own connection to fail.
+/// Cooldown window during which GET requests serve offline fallbacks immediately after a network
+/// failure, avoiding repeated connection timeouts across concurrent page requests.
 const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
@@ -77,7 +75,7 @@ struct Host {
     accounts: Accounts,
     offline: Offline,
     media: MediaStore,
-    /// When the server of an account last could not be reached.
+    /// Timestamp of the most recent network failure per account.
     unreachable: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
@@ -109,8 +107,8 @@ impl Host {
     }
 }
 
-/// The API forwarder, shared by the window and by server rendering.
-/// Every page and API path names its account and profile; nothing answers for a current account.
+/// Builds the in-process API forwarder router shared by the webview and SSR.
+/// Every route carries its own account and profile scope; there is no global active account.
 fn api_router(host: Host) -> Router {
     Router::new()
         .route("/", any(open_last_account))
@@ -144,7 +142,7 @@ async fn forward_api(
         Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
     };
 
-    // Signing out also forgets the credentials that only this process holds.
+    // Intercept logout so local host credentials, offline data, and cached media are cleared too.
     if parts.method == http::Method::POST && path == "auth/logout" {
         return match sign_out(&host.accounts, &host.offline, &host.media, &account).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -178,7 +176,7 @@ async fn forward_api(
                 )
                 .await;
                 if !kept {
-                    // The page has the rest of the library and only asks for changes.
+                    // Cached library revision fell behind the page's sync delta; refresh full snapshot.
                     tauri::async_runtime::spawn(read_library(
                         host.offline,
                         scope,
@@ -210,7 +208,7 @@ async fn forward_api(
             );
             response
         }
-        // Without a usable credential the page sees the API's own unauthenticated answer.
+        // Return 401 when no valid local credential exists, matching the server's unauthenticated response.
         Err(AuthError::Credential(_) | AuthError::Cancelled) => {
             api_error(StatusCode::UNAUTHORIZED, "Authentication required")
         }
@@ -228,7 +226,7 @@ async fn forward_api(
     }
 }
 
-/// Answers without the server: with the library as it was last kept, or with an error.
+/// Synthesizes an offline response from the cached library when available, or returns HTTP 502.
 async fn offline_answer(
     offline: Offline,
     account: String,
@@ -251,12 +249,12 @@ async fn offline_answer(
 }
 
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
-/// The whole library, and as much of it as one page shows.
+/// Full and partial library bootstrap API paths.
 const LIBRARY_PATH: &str = "/api/bootstrap";
 const PAGE_LIBRARY_PREFIX: &str = "/api/bootstrap?";
 const SYNC_PREFIX: &str = "/api/library/sync?after=";
 
-/// Reads the whole library once more, to keep it.
+/// Fetches a full `/api/bootstrap` snapshot in the background to resync the offline cache.
 async fn read_library(offline: Offline, scope: Scope, account: String, profile: String) {
     let answer = scope
         .api_response(
@@ -281,8 +279,8 @@ async fn read_library(offline: Offline, scope: Scope, account: String, profile: 
     }
 }
 
-/// Keeps the library an answer brings, for a start without a connection. Returns the answer, and
-/// false if it has changes to a library that is not the one kept.
+/// Updates the offline library cache from a bootstrap or sync response. Returns the original body
+/// and `false` if a sync delta did not match the cached revision (signaling a full refetch).
 async fn keep_library(
     offline: Offline,
     account: String,
@@ -299,7 +297,7 @@ async fn keep_library(
     if !aggregate && after.is_none() {
         return (body, true);
     }
-    // Finished before the page sees the answer, so that its next one finds this one applied.
+    // Wait for the DB write before returning the response so subsequent sync requests see the new revision.
     let body = Bytes::from(body);
     let answer = body.clone();
     let kept = tauri::async_runtime::spawn_blocking(move || {
@@ -385,12 +383,12 @@ fn server() -> Server {
     server.dev_directory(env!("STREAMIST_WEB_ARTIFACT"))
 }
 
-/// The API of every account's server, for whatever JavaScript this process runs.
+/// Constructs the in-process API router for all signed-in accounts, shared with embedded JS runtimes.
 pub fn api(accounts: Accounts, offline: Offline, media: MediaStore) -> Router {
     api_router(Host::new(accounts, offline, media))
 }
 
-/// Starts the application. Requests that arrive before it is ready are refused.
+/// Starts the embedded SvelteKit webview server; requests arriving before startup finishes return 503.
 pub async fn start(forwarder: Router) -> Result<Webview, String> {
     let routes = forwarder.clone();
     let webview = server()
@@ -413,20 +411,20 @@ pub async fn start(forwarder: Router) -> Result<Webview, String> {
     Ok(webview)
 }
 
-/// Where a navigation of the window may go.
+/// Routing decision for a webview navigation request.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Navigation {
-    /// A page of the app itself.
+    /// Internal app page; allow navigation in the webview.
     Allow,
-    /// A web page, which opens in the system browser instead of the window.
+    /// External HTTP/HTTPS URL; open in the system browser instead of the webview.
     OpenExternally,
-    /// Anything else, which goes nowhere.
+    /// Disallowed scheme or URL; block navigation.
     Deny,
 }
 
-/// Decides a navigation of the window. Only the app's own pages load in it: another origin
-/// would run in the window that holds the app's IPC, so web links open in the system browser.
-/// Scheme and host are compared directly, since a custom scheme has an opaque origin.
+/// Classifies a webview navigation target. Only the app's own scheme/host may load in the
+/// IPC-privileged webview; external HTTP(S) links open in the system browser. Scheme and host are
+/// compared directly because custom URI schemes have opaque origins.
 pub fn navigation(url: &url::Url) -> Navigation {
     let start = url::Url::parse(&SCHEME.start_url()).expect("the start URL is valid");
     if url.scheme() == start.scheme()
@@ -482,7 +480,7 @@ fn with_device_name(
     name: Option<String>,
 ) -> http::Request<Vec<u8>> {
     let encoded = name.and_then(|name| {
-        // Forms write a space as a plus sign, which `decodeURIComponent` keeps.
+        // `form_urlencoded` encodes spaces as `+`, which `decodeURIComponent` does not decode.
         let name: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
         HeaderValue::from_str(&name.replace('+', "%20")).ok()
     });
@@ -494,7 +492,7 @@ fn with_device_name(
     request
 }
 
-/// Whether a request is for a page rather than data.
+/// Returns `true` if the request `Accept` header expects HTML (document navigation vs. data fetch).
 #[cfg(target_os = "android")]
 fn accepts_html(request: &http::Request<Vec<u8>>) -> bool {
     request
@@ -504,9 +502,9 @@ fn accepts_html(request: &http::Request<Vec<u8>>) -> bool {
         .is_some_and(|accept| accept.contains("text/html"))
 }
 
-/// Android's WebView takes no redirect from an intercepted response, and wry drops one, so the
-/// WebView would fetch the page from the network instead. A page that moves to the target replaces
-/// the redirect.
+/// Replaces HTTP redirect responses with a `<meta http-equiv="refresh">` HTML page on Android,
+/// because Android WebView ignores redirects from intercepted responses (and wry drops them,
+/// causing WebView to fall back to the network).
 #[cfg(target_os = "android")]
 fn follow_redirect_in_page(response: &mut http::Response<Vec<u8>>) {
     if !response.status().is_redirection() {
@@ -647,7 +645,7 @@ mod tests {
                 .await
             };
 
-            // Nothing is kept yet, so there is only the error.
+            // Before any library is cached, offline fallback returns HTTP 502.
             let response = get("bootstrap").await;
             assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
             assert!(response.headers().contains_key(OFFLINE_HEADER));
@@ -735,7 +733,7 @@ mod tests {
                         .split_whitespace()
                         .skip(2)
                         .all(|source| source == "'unsafe-hashes'"
-                            // Imports hash their files with WebAssembly, which is not script.
+                            // Audio imports hash files using WebAssembly, which requires `wasm-unsafe-eval`.
                             || source == "'wasm-unsafe-eval'"
                             || source.starts_with("'sha256-")),
                     "{path}: {script}"

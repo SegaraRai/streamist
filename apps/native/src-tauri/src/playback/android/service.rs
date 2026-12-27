@@ -1,5 +1,4 @@
-//! The media service as the host reaches it, and what it tells the host: the native methods of
-//! `PlaybackHost.kt`.
+//! JNI bridge between the Rust host and `PlaybackHost.kt` for commands and playback events.
 
 use std::{
     collections::HashMap,
@@ -25,7 +24,7 @@ use super::{super::session, host};
 
 type Answer = Result<String, String>;
 
-/// The commands that the service has yet to answer.
+/// Pending command invocations awaiting responses from the Kotlin service.
 static CALLS: LazyLock<Mutex<HashMap<i64, oneshot::Sender<Answer>>>> =
     LazyLock::new(Mutex::default);
 static LAST: AtomicI64 = AtomicI64::new(0);
@@ -34,8 +33,8 @@ fn take(call: i64) -> Option<oneshot::Sender<Answer>> {
     CALLS.lock().expect("no holder panics").remove(&call)
 }
 
-/// Has the service run a command, starting it if it does not run. `account` is the one whose track
-/// it has, or had when it last ran.
+/// Sends `command` to the Kotlin media service (starting it if needed) and awaits its JSON response.
+/// `account` identifies the account owning the loaded track.
 pub(super) async fn run(
     command: &str,
     account: Option<&str>,
@@ -52,7 +51,7 @@ pub(super) async fn run(
     serde_json::from_str(&answer).map_err(|error| error.to_string())
 }
 
-/// Leaves a command to the main thread, where the player lives.
+/// Dispatches a command to `PlaybackHost.run` on the Android main thread.
 fn post(
     call: i64,
     command: &str,
@@ -91,8 +90,8 @@ fn post(
     })
 }
 
-/// Starts the host for a service that Android started by itself; with a window, it runs already.
-/// It answers whether the host is there.
+/// Initializes the Rust host when Android starts the media service without a window (no-op if
+/// already running). Returns `true` if the host is ready.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_PlaybackHost_begin<'local>(
     mut env: EnvUnowned<'local>,
@@ -117,7 +116,7 @@ extern "system" fn Java_app_streamist_playback_PlaybackHost_begin<'local>(
     env.with_env(begin).resolve::<ThrowRuntimeExAndDefault>()
 }
 
-/// Takes an event of the service, with its JSON.
+/// Receives an asynchronous JSON event from the Kotlin media service.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_PlaybackHost_tell<'local>(
     mut env: EnvUnowned<'local>,
@@ -138,7 +137,7 @@ extern "system" fn Java_app_streamist_playback_PlaybackHost_tell<'local>(
     env.with_env(tell).resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// Takes the answer to a command: its JSON, or why it failed.
+/// Resolves a pending command call with its JSON result or error message.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_PlaybackHost_answer<'local>(
     mut env: EnvUnowned<'local>,

@@ -280,14 +280,14 @@ export class StreamistClient {
     ).data;
   }
 
-  /** Lets the server transcode what remains of a job that waits for local transcoding. */
+  /** Moves remaining items of a local-transcoding job to server-side cloud transcoding. */
   async transcodeJobInCloud(jobId: string): Promise<void> {
     await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId) + "/cloud", {
       method: "POST",
     });
   }
 
-  /** Removes a finished or locally waiting job from the history, with files it did not import. */
+  /** Removes a completed or locally pending job and its unimported files from history. */
   async removeJob(jobId: string): Promise<void> {
     await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId), {
       method: "DELETE",
@@ -345,7 +345,7 @@ export class StreamistClient {
     return links;
   }
 
-  /** The instance's members; only its owner may read them. */
+  /** Lists instance members; requires instance owner privileges. */
   async members() {
     return z
       .object({
@@ -355,7 +355,7 @@ export class StreamistClient {
       .parse(await this.api.json("/api/manage/instance/members")).data.members;
   }
 
-  /** How the daily backups went; only the instance owner may read it. */
+  /** Returns daily backup status; requires instance owner privileges. */
   async backups() {
     return z
       .object({
@@ -365,7 +365,7 @@ export class StreamistClient {
       .parse(await this.api.json("/api/manage/instance/backups")).data;
   }
 
-  /** The open invitation links, without their URLs; only the instance owner may read them. */
+  /** Lists pending invitation records (excluding their URLs); requires instance owner privileges. */
   async invitations() {
     return z
       .object({
@@ -377,7 +377,7 @@ export class StreamistClient {
       .parse(await this.api.json("/api/manage/instance/invitations")).data.invitations;
   }
 
-  /** Makes a link that registers one member; without a username the invitee chooses one. */
+  /** Creates a single-use member invitation link; if username is null, the invitee chooses one. */
   async invite(username: string | null) {
     return z.object({ ok: z.literal(true), data: InvitationCreatedSchema }).parse(
       await this.api.json("/api/manage/instance/invitations", {
@@ -395,7 +395,7 @@ export class StreamistClient {
     });
   }
 
-  /** Where the account is signed in: browsers, connected apps and passkeys. */
+  /** Returns active browser sessions, connected OAuth apps, and registered passkeys. */
   async signins() {
     const [sessions, grants, passkeys] = await Promise.all([
       this.api.json("/api/manage/account/sessions"),
@@ -427,7 +427,7 @@ export class StreamistClient {
     });
   }
 
-  /** Disconnects an app; true when it was this CLI's own sign-in. */
+  /** Revokes an OAuth app grant; returns true if it revoked the current CLI session. */
   async disconnectApp(appId: string): Promise<boolean> {
     const value = await this.api.json("/api/manage/account/grants/" + encodeURIComponent(appId), {
       method: "DELETE",
@@ -453,12 +453,12 @@ export class StreamistClient {
     }).parse(value);
   }
 
-  /** The account's connected devices and what plays. */
+  /** Returns connected playback devices and the current playback session state. */
   async playback(): Promise<PlaybackOverview> {
     return data(PlaybackOverviewSchema.parse(await this.api.json("/api/playback")));
   }
 
-  /** A page of the queue in playing order; without an offset, from the current track on. */
+  /** Returns a page of the playback queue in play order, starting from the current track if offset is omitted. */
   async playbackQueue(page: { offset?: number; limit?: number }): Promise<PlaybackQueuePage> {
     const query = new URLSearchParams();
     if (page.offset !== undefined) {
@@ -478,7 +478,7 @@ export class StreamistClient {
     );
   }
 
-  /** Controls the playing device, or moves playback; answers with the state after. */
+  /** Sends a playback control or transfer request and returns the updated playback overview. */
   async controlPlayback(request: PlaybackControlRequest): Promise<PlaybackOverview> {
     return data(
       PlaybackOverviewSchema.parse(

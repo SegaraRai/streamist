@@ -10,7 +10,7 @@
   } = $props();
 </script>
 
-<!-- Only says that there is nothing. What takes files is a band with a dashed border (`drop-band`). -->
+<!-- Read-only empty state. Interactive file drop zones use a dashed border (`drop-band`). -->
 <div
   {...style(
     "grid min-h-24 px-5 py-4 place-content-center gap-1.5 text-center text-muted rounded-ui-lg border border-line",

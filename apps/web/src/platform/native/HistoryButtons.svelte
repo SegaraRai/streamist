@@ -19,7 +19,7 @@
   });
 </script>
 
-<!-- Android goes back by the gesture or the button of the system. -->
+<!-- Hidden on Android, where system back gestures and buttons handle navigation. -->
 <div {...style("hidden -ml-2 flex-none title-bar:flex")}>
   <button
     {...style("button-icon")}

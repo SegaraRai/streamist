@@ -1,4 +1,4 @@
-//! Fetches a file from the server for as long as someone reads it.
+//! Streams media files from the server in blocks on demand while active readers exist.
 
 use std::{
     collections::BTreeMap,
@@ -17,46 +17,44 @@ use tokio::{
 
 use super::{MediaError, MediaRef, Read, cache::Cache, source::Source};
 
-/// Bytes can be read once the block they are in has arrived.
+/// Block size for streaming and caching; readers unblock once the requested block arrives.
 pub const BLOCK: u64 = 64 * 1024;
 
-/// A file up to this size is fetched whole and then kept. Of a larger one, only what is near the
-/// reader is held.
+/// Maximum file size fetched completely and cached on disk. Larger files use a sliding in-memory window.
 pub const WHOLE: u64 = 32 * 1024 * 1024;
 
-/// How far ahead of the reader a larger file is fetched, in blocks. Once there, it goes on when
-/// half of it has been read.
+/// Read-ahead distance in blocks for large files; resumes fetching once half of the window is consumed.
 const AHEAD: u64 = 16 * 1024 * 1024 / BLOCK;
 
-/// How many blocks of a larger file are held, those ahead of the reader included.
+/// Maximum number of blocks retained in memory for large files, including read-ahead blocks.
 const HELD: usize = 24 * 1024 * 1024 / BLOCK as usize;
 
-/// A block this many after the one that arrives next is waited for rather than asked for anew.
+/// Maximum block gap to wait for on the active stream instead of issuing a new range request.
 const NEAR: u64 = 16;
 
-/// A connection that brings nothing for this long is taken for lost.
+/// Idle timeout before a stalled HTTP stream is treated as disconnected.
 const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// Seconds before a lost connection is tried again, longer each time.
+/// Exponential backoff delays (in seconds) before retrying a lost connection.
 const RETRY_DELAYS: [u64; 5] = [1, 2, 5, 10, 30];
 
-/// The longest such delay while the player has nothing left to play.
+/// Maximum retry delay (in seconds) while a reader is actively blocked waiting for data.
 const RETRY_DELAY_WAITING: u64 = 3;
 
-/// Whom a file is fetched for.
+/// Priority class for a media fetch.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     Player,
-    /// To be kept for later. It gives way to whatever the player needs.
+    /// Background prefetch; yields bandwidth to active player fetches.
     Later,
 }
 
-/// Shares the connection out. The files of the player take turns, so that the next track does not
-/// take it from the current one, and the others wait for a time when none needs it.
+/// Coordinates network bandwidth across fetches: player audio streams serialize so the current track
+/// is not starved by the next track, and background prefetches wait until no player fetch is active.
 #[derive(Default)]
 pub struct Turns {
     player: AsyncMutex<()>,
-    /// How many files of the player need the connection.
+    /// Count of active player fetches waiting on or using the connection.
     needed: watch::Sender<usize>,
 }
 
@@ -83,10 +81,10 @@ impl Turns {
         }
     }
 
-    /// Waits until the player needs the connection, or no longer does.
+    /// Waits until player fetches are active (`needed == true`) or all idle (`needed == false`).
     async fn until(&self, needed: bool) {
         let mut changes = self.needed.subscribe();
-        // The sender is `self`, so it cannot be gone.
+        // `self` owns the sender, so the watch channel cannot close here.
         let _ = changes.wait_for(|count| (*count > 0) == needed).await;
     }
 }
@@ -95,15 +93,16 @@ impl Turns {
 struct State {
     size: Option<u64>,
     blocks: BTreeMap<u64, Arc<Vec<u8>>>,
-    /// The block read last.
+    /// Most recently read block index.
     at: u64,
-    /// The blocks that reads wait for.
+    /// Block indices that readers are currently blocked waiting for.
     waiting: Vec<u64>,
     error: Option<MediaError>,
 }
 
 impl State {
-    /// The block to fetch next, if one is needed now. `resting` is when none was before.
+    /// Selects the next missing block to fetch, or `None` if caught up. When `resting` is `true`,
+    /// uses a smaller threshold (`AHEAD / 2`) before resuming read-ahead.
     fn next(&self, resting: bool) -> Option<u64> {
         let missing = |block: &u64| !self.blocks.contains_key(block);
         let Some(size) = self.size else {
@@ -138,11 +137,11 @@ impl State {
 #[derive(Default)]
 struct Shared {
     state: Mutex<State>,
-    /// Something arrived, or nothing more will.
+    /// Notified when a block arrives, size is learned, or the fetch fails/closes.
     changed: Condvar,
-    /// Another block may be needed.
+    /// Notified when a reader advances or blocks on a missing block.
     wanted: Notify,
-    /// Whether it is kept, or failed.
+    /// Signals `true` once the file is cached on disk or permanently fails.
     finished: watch::Sender<bool>,
 }
 
@@ -157,7 +156,7 @@ impl Shared {
         self.finished.send_replace(true);
     }
 
-    /// Takes in what the server sends from a block on, for as long as that is what is needed.
+    /// Streams blocks from the server starting at block `from` while consecutive blocks remain needed.
     async fn receive(
         &self,
         source: &impl Source,
@@ -210,7 +209,7 @@ impl Shared {
         Err(MediaError::Unreachable)
     }
 
-    /// Fetches what is needed until the file is whole, or fails for good.
+    /// Fetch loop that downloads needed blocks until the file is complete (for `<= WHOLE`) or fails permanently.
     async fn run(
         &self,
         source: &impl Source,
@@ -234,7 +233,7 @@ impl Shared {
                 self.wanted.notified().await;
                 continue;
             };
-            // An image is small and does not wait.
+            // Images are small and bypass the audio turn lock.
             let waits = purpose == Purpose::Player && media.path.starts_with("/media/audio/");
             if waits && turn.is_none() {
                 turn = Some(turns.take().await);
@@ -252,8 +251,8 @@ impl Shared {
             };
             match received {
                 Ok(()) => {}
-                // A track that has begun goes on once the connection is back. One that has not
-                // makes way for another, which may be on this device.
+                // Retry transient network errors if playback already started; if no blocks arrived
+                // yet, fail fast so the player can fall back to another (possibly offline) track.
                 Err(MediaError::Unreachable) if !self.state().blocks.is_empty() => {
                     let mut delay = RETRY_DELAYS[failures.min(RETRY_DELAYS.len() - 1)];
                     if !self.state().waiting.is_empty() {
@@ -268,7 +267,7 @@ impl Shared {
     }
 }
 
-/// The size of the whole file, if the response begins at `start`.
+/// Extracts total file size from `Content-Range` (or `Content-Length` when `start == 0`).
 fn total(response: &reqwest::Response, start: u64) -> Option<u64> {
     let Some(range) = response.headers().get(reqwest::header::CONTENT_RANGE) else {
         return response.content_length().filter(|_| start == 0);
@@ -306,7 +305,7 @@ fn spawn<S: Source>(
     })
 }
 
-/// A file being fetched. It stops when the last reader lets go of it.
+/// Active network fetch for a single media file; aborted automatically when dropped by its last reader.
 pub struct Fetch {
     shared: Arc<Shared>,
     task: Mutex<(JoinHandle<()>, Purpose)>,
@@ -334,8 +333,8 @@ impl Fetch {
         }
     }
 
-    /// Goes on for `purpose` as well: at once if the player needs it now, and once more if it
-    /// failed, for its earlier readers too.
+    /// Attaches an additional caller with `purpose`, promoting a background prefetch to player
+    /// priority or restarting a previously failed fetch for all readers.
     pub fn join<S: Source>(
         &self,
         source: Arc<S>,
@@ -356,7 +355,7 @@ impl Fetch {
         }
     }
 
-    /// Waits until the file is kept, or failed.
+    /// Waits until the fetch finishes caching on disk or fails.
     pub async fn finished(&self) {
         let mut changes = self.shared.finished.subscribe();
         let _ = changes.wait_for(|finished| *finished).await;
@@ -366,15 +365,15 @@ impl Fetch {
         self.task.lock().expect("no holder panics").0.abort();
     }
 
-    /// Ends it for every reader; what has arrived is not kept.
+    /// Aborts the fetch and reports `error` to all readers without caching partial data.
     pub fn fail(&self, error: MediaError) {
         self.stop();
         self.shared.fail(error);
     }
 
-    /// Has the reads that wait look again whether they were closed.
+    /// Wakes blocked readers so they can observe that their handle was closed.
     pub fn wake(&self) {
-        // Holding the state, none is between looking and waiting.
+        // Acquire the state lock so no reader misses the notification between checking `closed` and waiting.
         let _state = self.shared.state();
         self.shared.changed.notify_all();
     }

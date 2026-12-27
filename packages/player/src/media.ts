@@ -6,19 +6,19 @@ import { isStreamingMediaType } from "@streamist/core/media";
 import type { PlaybackQuality } from "./settings.ts";
 
 export interface PlaybackMediaOptions {
-  /** The track's file saved on this device, which wins over every stream. */
+  /** Local offline file URL for the track; takes precedence over all streams. */
   offlineUrl?: string | undefined;
   /** Pre-converted artwork (e.g. a JPEG data URL for Windows SMTC). */
   artworkOverride?: string | undefined;
-  /** A variant the listener picked; it wins over the quality setting while the track has it. */
+  /** Explicitly selected variant ID; takes precedence over `quality` if present on the track. */
   selectedVariantId: string | null;
   quality: PlaybackQuality;
-  /** The factor that evens out the track's loudness; see `playbackGain`. */
+  /** Linear loudness normalization gain multiplier; see `playbackGain`. */
   gain: number;
   locale: string | undefined;
 }
 
-/** The URL this device plays a track from. */
+/** Resolves the audio URL to play for `track` given offline, variant, and quality preferences. */
 export function playbackSource(track: Track, options: PlaybackMediaOptions): string | undefined {
   if (options.offlineUrl) {
     return options.offlineUrl;
@@ -35,7 +35,7 @@ export function playbackSource(track: Track, options: PlaybackMediaOptions): str
   return pickAudioVariant(variants, options.quality)?.audioUrl;
 }
 
-/** What the playback backend loads for a track, or nothing when the track has no audio. */
+/** Builds the `PlaybackMedia` descriptor for `track`, or returns undefined if it has no playable audio. */
 export function playbackMedia(
   track: Track,
   options: PlaybackMediaOptions,

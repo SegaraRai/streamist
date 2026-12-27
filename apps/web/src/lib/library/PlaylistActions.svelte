@@ -29,9 +29,9 @@
     contextMenu = false,
   }: {
     collection: Collection;
-    /** Tells apart menus of the same playlist on one page. */
+    /** Optional prefix to disambiguate menu IDs when the same playlist appears multiple times on one page. */
     context?: string;
-    /** Opens only at the pointer, from a right click on the playlist, without a button. */
+    /** When true, omits the trigger button and opens only as a context menu at the pointer. */
     contextMenu?: boolean;
   } = $props();
 

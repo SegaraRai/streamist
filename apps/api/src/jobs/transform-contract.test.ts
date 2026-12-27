@@ -400,7 +400,7 @@ describe("container batch contract", () => {
     expect(() => mapContainerResult(command, result)).toThrow(/media type/u);
   });
 
-  it("leaves out track and disc numbers that no library keeps", () => {
+  it("omits out-of-range track and disc numbers", () => {
     const numbers = (track_number: number, disc_number: number) =>
       mapContainerSourceMetadata({
         job_id: "metadata",
@@ -414,7 +414,7 @@ describe("container batch contract", () => {
     expect(numbers(1_000, 2_024)).toEqual({ title: "Track" });
   });
 
-  it("tidies names without changing how they are set", () => {
+  it("normalizes whitespace and control characters in text tags without altering width or punctuation", () => {
     expect(
       mapContainerSourceMetadata({
         job_id: "metadata",
@@ -437,7 +437,7 @@ describe("container batch contract", () => {
     });
   });
 
-  it("leaves out a tempo that no track has", () => {
+  it("omits out-of-range BPM values", () => {
     const tempo = (bpm: number) =>
       mapContainerSourceMetadata({
         job_id: "metadata",
@@ -499,7 +499,7 @@ describe("container batch contract", () => {
     ).toEqual({});
   });
 
-  it("keeps repeated names, line breaks and the tempo", () => {
+  it("deduplicates credit names, preserves line breaks in comments/lyrics, and retains valid BPM", () => {
     expect(
       mapContainerSourceMetadata({
         job_id: "metadata",

@@ -56,7 +56,7 @@ export function resolveTheme(
   return theme === "system" ? (prefersLight ? "light" : "dark") : theme;
 }
 
-/** Shows a theme with an accent color, or the default one for null. */
+/** Applies the resolved color scheme and optional accent color (or default when null) to `root`. */
 export function applyTheme(
   theme: Theme,
   accent: string | null,

@@ -1,12 +1,12 @@
 import type { Env, TransformQueueMessage } from "../env.ts";
 
-/** A queue accepts at most this many messages in one batch. */
+/** Maximum messages allowed in a single Cloudflare Queue batch. */
 const BATCH_MESSAGES = 100;
-/** And 256 KB in total, of which each message's own metadata takes about 100 bytes. */
+/** Conservative batch byte ceiling (256 KB queue limit minus ~100 bytes metadata per message). */
 const BATCH_BYTES = 240_000;
 const MESSAGE_OVERHEAD = 200;
 
-/** Queues transform commands, in as many batches as the queue's limits take. */
+/** Enqueues transform commands, splitting them into batches within Cloudflare Queue limits. */
 export async function sendTransforms(
   env: Pick<Env, "TRANSFORM_QUEUE">,
   commands: readonly TransformQueueMessage[],

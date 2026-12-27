@@ -93,7 +93,7 @@ it("keeps one shared file under its own name and numbers discs", () => {
   expect(plan.files.map(({ name }) => name)).toEqual(["Disc_ Two_Three/Whole Disc.FLAC"]);
 });
 
-it("files an artist's tracks by album, and a playlist in its order", () => {
+it("groups artist tracks by album and orders playlist tracks by playlist order", () => {
   expect(planArchive(entities, ["r1"], "encoded", resolve).files.map(({ name }) => name)).toEqual([
     "Nacre/Soft Circuits/01 Signal Bloom.flac",
     "Nacre/Soft Circuits/02 Half-light.flac",
@@ -108,14 +108,14 @@ it("files an artist's tracks by album, and a playlist in its order", () => {
   ]);
 });
 
-it("names several selections Streamist and reports what had no file", () => {
+it("names multi-item selections Streamist.zip and reports missing items", () => {
   const plan = planArchive(entities, ["t1", "t5", "missing"], "original", resolve);
   expect(plan.filename).toBe("Streamist.zip");
   expect(plan.files.map(({ name }) => name)).toEqual(["Signal Bloom.flac"]);
   expect(plan.missing).toEqual(["t5", "missing"]);
 });
 
-it("stands the largest variant in for artwork that has no file of its own", () => {
+it("falls back to the largest variant for embedded artwork without an original file", () => {
   const embedded = entities.map((entity) =>
     entity.entityType === "image" ? { ...entity, downloadPath: null } : entity,
   );
@@ -126,13 +126,13 @@ it("stands the largest variant in for artwork that has no file of its own", () =
   });
 });
 
-it("refuses a file without a recorded CRC-32", () => {
+it("rejects files without a recorded CRC-32", () => {
   expect(() =>
     planArchive(entities, ["t1"], "original", (path) => ({ ...resolve(path)!, crc32: null })),
   ).toThrow("CRC-32");
 });
 
-it("makes names every file system accepts", () => {
+it("sanitizes filenames for cross-platform filesystem compatibility", () => {
   expect(safeName('a/b\\c:d*e?f"g<h>i|j')).toBe("a_b_c_d_e_f_g_h_i_j");
   expect(safeName("  trailing dots... ")).toBe("trailing dots");
   expect(safeName("CON.flac")).toBe("_CON.flac");

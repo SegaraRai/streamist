@@ -20,30 +20,30 @@ import {
   type PlaybackQueueEntry,
 } from "./shared-queue.ts";
 
-/** Upcoming entries that a page comes with: more than its queue shows before it is scrolled. */
+/** Number of upcoming queue entries included in the initial SSR player view. */
 const PLAYER_VIEW_UPCOMING = 24;
 
 /**
- * What a page shows of the playback before it has joined the hub: the entries around the current
- * one rather than the whole queue, which can be the whole library.
+ * Compact player state included in bootstrap responses before WebSocket connection:
+ * contains only entries around `current` rather than the full queue.
  */
 export const PlayerViewSchema = z.object({
   playing: z.boolean(),
-  /** Where the track stood when the server answered. */
+  /** Playback position in milliseconds at the time of the server response. */
   positionMs: z.int().nonnegative(),
   repeat: RepeatModeSchema,
   shuffled: z.boolean(),
-  /** The device that plays, if one does and it is not dormant. */
+  /** Currently active non-dormant device, or null. */
   device: PlaybackDeviceSchema.nullable(),
-  /** The entry that Previous leads to, if there is one. */
+  /** Preceding playable queue entry, or null. */
   previous: PlaybackQueueEntrySchema.nullable(),
   current: PlaybackQueueEntrySchema,
-  /** The first of the entries that follow. */
+  /** Up to `PLAYER_VIEW_UPCOMING` following queue entries. */
   upcoming: z.array(PlaybackQueueEntrySchema),
   upcomingCount: z.int().nonnegative(),
-  /** The tracks above and what they name, where the library that comes along is only a part. */
+  /** Entities needed to render the player entries when the bootstrap library is partial. */
   entities: z.array(PublicLibraryEntitySchema).optional(),
-  /** The words of the current track, on the page that shows them. */
+  /** Comment and lyrics for the current track (included on the now-playing view). */
   text: z
     .object({
       comment: z.string().nullable(),
@@ -55,8 +55,8 @@ export const PlayerViewSchema = z.object({
 export type PlayerView = z.infer<typeof PlayerViewSchema>;
 
 /**
- * The playback of a profile's hub as its library shows it, or null when there is nothing to show:
- * nothing was played yet, or the library does not have the current track.
+ * Builds a `PlayerView` from a hub overview and profile-scoped `library`, or returns null if
+ * no session exists or the current track is not visible in `library`.
  */
 export function playerView(
   overview: {
@@ -72,7 +72,7 @@ export function playerView(
     return null;
   }
   const tracks = new Set<string>(library.tracks.map(({ id }) => id));
-  // Only a context made from the library needs its tracks in order; a listed one carries its own.
+  // Lazily build `ContextTrack[]` only when resolving a referenced context.
   let contextTracks: ContextTrack[] | undefined;
   const resolve: ContextResolver = (context, startedAt) =>
     referencedContextTrackIds((contextTracks ??= contextTracksOf(library)), context, startedAt);
@@ -112,7 +112,7 @@ export function playerView(
   };
 }
 
-/** The tracks that a player view shows. */
+/** Returns all track IDs referenced by `previous`, `current`, and `upcoming` in `player`. */
 export function playerViewTrackIds(player: PlayerView): string[] {
   return [player.previous, player.current, ...player.upcoming].flatMap((entry) =>
     entry ? [entry.trackId] : [],

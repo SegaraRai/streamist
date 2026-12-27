@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { isBeforeSignIn, isForAccount } from "./locale.ts";
 
-it("tells the pages for an account from those before the sign-in", () => {
+it("distinguishes authenticated public routes from pre-sign-in routes", () => {
   expect(isForAccount("/(public)/(web)/oauth/consent")).toBe(true);
   expect(isForAccount("/(public)/(web)/oauth/code")).toBe(true);
   expect(isForAccount("/(public)/login")).toBe(false);

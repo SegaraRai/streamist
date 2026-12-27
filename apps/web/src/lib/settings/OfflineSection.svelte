@@ -23,13 +23,13 @@
   let clearDialog = $state<HTMLDialogElement>();
   let reloadingLibrary = $state(false);
   /**
-   * What this browser may still store, as it estimates it; the apps keep music in a folder whose
-   * free space the page does not read, so they show none.
+   * Estimated remaining browser storage quota in bytes. Always null in native apps because
+   * offline files live in a host-managed directory whose free space is not queried here.
    */
   let deviceFree = $state<number | null>(null);
 
   $effect(() => {
-    // Saving or removing music changes it.
+    // Re-query storage estimate whenever offline byte usage changes.
     void app.offline.bytes;
     if (platform !== "web" || !("storage" in navigator) || !navigator.storage.estimate) {
       return;
@@ -76,7 +76,7 @@
           {/if}
         </p>
         {#if deviceFree !== null}
-          <!-- The share of what this device could still hold that saved music takes. -->
+          <!-- Progress bar showing offline music usage as a fraction of remaining + used storage. -->
           <div
             {...style("overflow-hidden mt-2 h-1.5 max-w-meter bg-line rounded-full")}
             aria-hidden="true"

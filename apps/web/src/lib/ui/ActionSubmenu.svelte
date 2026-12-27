@@ -17,26 +17,26 @@
     id: string;
     label: string;
     icon: StyleProps;
-    /** The key that opens the submenu while the parent menu is open. */
+    /** Single-key shortcut that opens this submenu while the parent menu is open. */
     shortcut?: string;
-    /** Set when there is nothing in it to choose. */
+    /** True when the submenu has no selectable options. */
     disabled?: boolean;
     children: Snippet;
   } = $props();
 
   let button = $state<HTMLButtonElement>();
   let popover = $state<HTMLElement>();
-  // The parent item stays highlighted while its submenu is open, to show where it came from.
+  // Keep the parent menu item highlighted while its submenu is open.
   let open = $state(false);
   let sheet = $state(false);
-  // Set from the first time it opens, as in ActionMenu.
+  // Lazily mount submenu contents on first open, matching ActionMenu.
   let drawn = $state(false);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let openedByHover = false;
 
-  // A mouse opens the submenu by resting on it. Leaving waits a moment, so that the pointer can
-  // cross the gap between the two menus.
+  // Open on mouse hover after a brief delay; delay closing on leave so the pointer can cross the
+  // gap between the parent menu and submenu.
   function hover(event: PointerEvent, entering: boolean) {
     if (event.pointerType !== "mouse" || disabled) {
       return;
@@ -84,7 +84,7 @@
     aria-keyshortcuts={shortcut}
     data-submenu-trigger
     onclick={(event) => {
-      // A click on what hovering just opened must not toggle it shut.
+      // Prevent clicking a hover-opened submenu trigger from immediately toggling it closed.
       if (openedByHover && popover?.matches(":popover-open")) {
         event.preventDefault();
       }
@@ -137,7 +137,7 @@
         data-menu-panel
       >
         {#if sheet}
-          <!-- It takes the place of the menu's own sheet, and leads back to it. -->
+          <!-- Back button header in bottom-sheet mode to return to the parent menu sheet. -->
           <button
             {...style("mb-2 font-semibold border-line border-b action-menu-item")}
             type="button"

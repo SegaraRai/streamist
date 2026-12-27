@@ -10,7 +10,7 @@ import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 
 import { deviceStub } from "./device-stub.ts";
 
-/** Where media is, as a backend answers with the address it resolved. */
+/** Base URL prepended by the mock backend to resolved media sources. */
 const MEDIA = "https://music.example/";
 
 class FakeAudio extends EventTarget {
@@ -63,7 +63,7 @@ class FakeAudio extends EventTarget {
     this.next = media?.source ?? null;
   }
 
-  /** Goes on into the reserved track, as a backend does without a gap. */
+  /** Simulates a gapless transition into the preloaded next track. */
   advance() {
     this.source = MEDIA + this.next;
     this.next = null;
@@ -370,7 +370,7 @@ it("cancels a pending audio load when the grant moves to another tab", async () 
   }
 });
 
-it("reserves what plays next, and follows the audio into it without loading it", async () => {
+it("preloads the next track for gapless playback and advances without reloading", async () => {
   const { owner, mirror, tracks, audio, order, cleanup } = await setup();
   try {
     owner.enqueue([tracks[3]!, tracks[0]!], true);
@@ -393,7 +393,7 @@ it("reserves what plays next, and follows the audio into it without loading it",
   }
 });
 
-it("reserves nothing where the queue ends, its start on repeat, and the track on repeat one", async () => {
+it("preloads null at queue end, track 0 on repeat-all, and the current track on repeat-one", async () => {
   const { owner, audio, cleanup } = await setup(3);
   try {
     expect(audio.next).toBeNull();
@@ -424,7 +424,7 @@ it("reserves nothing where the queue ends, its start on repeat, and the track on
   }
 });
 
-it("does not skip a track when the listener skips just as the audio goes on", async () => {
+it("does not double-skip when playNext races with a gapless track advance", async () => {
   const { owner, audio, cleanup } = await setup();
   try {
     await owner.toggle();
@@ -439,7 +439,7 @@ it("does not skip a track when the listener skips just as the audio goes on", as
   }
 });
 
-it("reserves nothing with gapless playback off, and loads the next track at the end", async () => {
+it("does not preload the next track when gapless playback is off, loading on ended instead", async () => {
   const { owner, audio, cleanup } = await setup(1, { gapless: false });
   try {
     await owner.toggle();
@@ -452,11 +452,11 @@ it("reserves nothing with gapless playback off, and loads the next track at the 
   }
 });
 
-it("has what comes next fetched ahead, also with gapless playback off", async () => {
+it("prefetches upcoming tracks even when gapless playback is disabled", async () => {
   const { owner, ownerHandlers, cleanup } = await setup(0, { gapless: false });
   const coming = () => owner.coming?.map(({ source }) => source) ?? null;
   try {
-    // A track that only waits, as after the app has opened, has nothing more fetched.
+    // Do not prefetch while paused before playback starts (e.g. initial app load).
     expect(coming()).toBeNull();
     await owner.toggle();
     await vi.waitFor(() => expect(coming()).toEqual(["b", "c", "d"]));
@@ -468,7 +468,7 @@ it("has what comes next fetched ahead, also with gapless playback off", async ()
     owner.cycleRepeat();
     await vi.waitFor(() => expect(coming()).toEqual([]));
 
-    // Another device plays: this one needs nothing.
+    // Stop prefetching when another device becomes the active player.
     ownerHandlers.onDeactivate();
     ownerHandlers.onSession({
       ...owner.hub.session!,

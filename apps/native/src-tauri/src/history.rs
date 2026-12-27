@@ -1,10 +1,10 @@
-//! The pages the window can go back and forward to. A page can replace itself there, but not remove
-//! the ones around it.
+//! Manages the webview's navigation history. Web pages can replace their own history entry, but
+//! cannot clear surrounding entries.
 
 use tauri::WebviewWindow;
 
-/// Forgets every page but the one that is open, and returns once that is done. After a sign-out the
-/// others belong to an account that is no longer there, and would only lead to the sign-in.
+/// Clears all navigation history entries except the current page. Called after sign-out so
+/// back/forward navigation cannot return to pages belonging to the signed-out account.
 #[cfg(any(target_os = "windows", target_os = "android"))]
 #[tauri::command]
 pub async fn history_forget(window: WebviewWindow) -> Result<(), String> {
@@ -27,7 +27,7 @@ pub async fn history_forget(_window: WebviewWindow) -> Result<(), String> {
     Err("not supported on this platform".to_owned())
 }
 
-/// WebView2 has no method of its own for this, only the one of its developer tools.
+/// Clears navigation history via the WebView2 DevTools protocol, as WebView2 lacks a native API.
 #[cfg(target_os = "windows")]
 fn forget(
     webview: &tauri::webview::PlatformWebview,

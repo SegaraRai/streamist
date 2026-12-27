@@ -19,7 +19,7 @@
   let shown = $state.raw<AgentConfirmation | null>(null);
   const current = $derived(confirmations.pending[0] ?? null);
 
-  // One call at a time: the dialog opens for the oldest and reopens for the next.
+  // Process one confirmation at a time: open for the oldest pending call, then reopen for the next.
   $effect(() => {
     if (current && current !== shown && element && !element.open) {
       shown = current;
@@ -27,7 +27,7 @@
     }
   });
 
-  // Closing the dialog any way but confirming declines the call; a settled call stays settled.
+  // Dismissing the dialog without confirming declines the call; already-settled calls are ignored.
   $effect(() => {
     const dialog = element;
     if (!dialog) {
@@ -60,7 +60,7 @@
 
   const artistName = (id: string) => collectionName("artist", id);
 
-  /** What a deletion removes, named as the library shows it. */
+  /** Details of the item to be deleted, using its display name from the library. */
   const deletions = $derived.by(() => {
     const call = shown;
     switch (call?.name) {
@@ -115,7 +115,7 @@
     }
   });
 
-  // A sign-in is named by what Settings shows for it, read when the dialog opens.
+  // Resolve display names for sessions, connected apps, and invitations when the dialog opens.
   let signinName = $state<string | null>(null);
   let invitationName = $state<string | null>(null);
   $effect(() => {

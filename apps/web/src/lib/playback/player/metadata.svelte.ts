@@ -43,10 +43,10 @@ export class PlayerMetadata {
     const lyrics = parseLyrics(this.#currentText?.lyrics ?? "");
     return lyrics.text ? lyrics : null;
   });
-  /** The track whose metadata the system controls show, as last sent. */
+  /** Track ID and serialized metadata key last sent to system media controls. */
   #shownMetadata: { trackId: string; key: string } | null = null;
   #stopWatching: (() => void) | null = null;
-  /** Called with artwork that was converted for the system's controls. */
+  /** Callback invoked with the converted artwork data URL for system media controls. */
   onArtworkReady: (id: string, url: string) => void = () => {};
 
   constructor(host: MetadataHost) {
@@ -64,7 +64,7 @@ export class PlayerMetadata {
     return this.#host.offline.urlFor(trackId);
   }
 
-  /** The track's artwork as the Windows controls can show it, once it was converted. */
+  /** Returns the converted JPEG data URL for Windows SMTC if already cached. */
   readyArtwork(track: Track): string | undefined {
     return this.#artworkPrefetcher.convertedFor(track);
   }
@@ -81,7 +81,7 @@ export class PlayerMetadata {
     return text;
   }
 
-  /** Takes the words of the current track that came with the page. */
+  /** Seeds comment and lyrics for the active track from SSR route data. */
   seedText(trackId: string, text: TrackText) {
     this.#currentText = {
       trackId,

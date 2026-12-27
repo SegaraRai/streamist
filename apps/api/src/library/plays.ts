@@ -25,15 +25,15 @@ import { ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** The records one step of a copy reads, a few megabytes at most. */
+/** Maximum play records read per incremental sandbox sync step. */
 const COPY_STEP = 2_000;
 
-/** How far ahead the clock of a device may be before its times are taken for a mistake. */
+/** Maximum allowed forward clock skew (ms) before clamping a device's play timestamps. */
 const CLOCK_AHEAD_MILLIS = 24 * 60 * 60 * 1_000;
 
 /**
- * A play at times that can be. A device whose clock is far ahead has the play end when it arrives:
- * refused, it would drop the record for good.
+ * Clamps future play timestamps from devices with skewed clocks so valid plays are preserved
+ * instead of being rejected with 400 and permanently dropped by the client.
  */
 function atPossibleTime(play: Play, receivedAt: number): Play {
   const latest = receivedAt + CLOCK_AHEAD_MILLIS;
@@ -52,10 +52,9 @@ function atPossibleTime(play: Play, receivedAt: number): Play {
 }
 
 /**
- * Keeps what a device of the caller's profile played. A record that is known already, or that
- * began within an erased part of the history, is dropped: the device need not send it again.
- * Recording leaves the library's revision alone, or every track played would have every device
- * sync.
+ * Records plays for the caller's profile, silently ignoring duplicates and plays falling within
+ * a previously purged range. Does not bump the library revision so playback does not trigger
+ * library syncs across devices.
  */
 export function recordPlays(
   lib: LibraryDurableObject,
@@ -92,9 +91,8 @@ export function recordPlays(
 }
 
 /**
- * The tracks whose plays the caller's profile may see, or null for all of them. A managed profile
- * sees none of a track that is hidden from it now, whatever it played before; that a deleted track
- * was once visible is not known any more, so those are left out as well.
+ * Returns the set of track IDs visible to a managed profile, or null for the owner (all tracks).
+ * Managed profiles cannot see plays for currently hidden or deleted tracks.
  */
 function visibleTracks(lib: LibraryDurableObject, caller: LibraryCaller): Set<string> | null {
   const profile = requestedProfile(lib, caller);
@@ -108,9 +106,8 @@ function visibleTracks(lib: LibraryDurableObject, caller: LibraryCaller): Set<st
 }
 
 /**
- * Names what a copy of the history was made from. It changes when records may have to leave the
- * copy: with every purge and, for a managed profile, with the library, which decides what is
- * hidden.
+ * Computes the history version token for a sandbox copy. Changes on every purge (and on library
+ * revision changes for managed profiles, since visibility rules may hide previously visible tracks).
  */
 function historyVersion(lib: LibraryDurableObject, caller: LibraryCaller): string {
   const profile = requestedProfile(lib, caller);
@@ -123,15 +120,15 @@ function historyVersion(lib: LibraryDurableObject, caller: LibraryCaller): strin
     : `${String(purge)}:${String(currentRevision(lib))}`;
 }
 
-/** Where a copy of the history stands. */
+/** Incremental sync cursor for a query sandbox's play history copy. */
 export interface HistoryCursor {
   version: string;
   seq: number;
 }
 
 /**
- * The records that arrived after a copy's cursor. A copy of another version starts over: it drops
- * what it holds before it takes these.
+ * Returns plays recorded after `from`. Sets `restart: true` when `from.version` is stale so the
+ * sandbox truncates and rebuilds its history copy.
  */
 export function playsAfter(lib: LibraryDurableObject, caller: LibraryCaller, from: HistoryCursor) {
   const version = historyVersion(lib, caller);
@@ -180,19 +177,19 @@ export function playsAfter(lib: LibraryDurableObject, caller: LibraryCaller, fro
   };
 }
 
-/** The place in the history that a page follows: when a play began, and its place among those. */
+/** Keyset pagination cursor for play history (`startedAt` and tie-breaking `seq`). */
 export interface PlayPosition {
   startedAt: number;
   seq: number;
 }
 
-/** Before the first page: later than any play. */
+/** Sentinel cursor preceding the most recent play. */
 const LATEST: PlayPosition = {
   startedAt: Number.MAX_SAFE_INTEGER,
   seq: 0,
 };
 
-/** The query of a page; `cursor` is the `nextCursor` of the page before it. */
+/** Query schema for paginated play history (`cursor` is the previous page's `nextCursor`). */
 export const PlayPageRequestSchema = z.object({
   cursor: z
     .string()
@@ -225,7 +222,7 @@ export function listPlays(
     });
     found.push(...rows.filter((row) => visible?.has(row.track_id) ?? true));
     const last = rows.at(-1);
-    // What a managed profile may not see is left out, so its page may take several reads.
+    // Managed profiles filter out hidden tracks, which may require multiple DB reads to fill a page.
     if (!last || rows.length <= PLAY_PAGE || found.length > PLAY_PAGE) {
       break;
     }
@@ -254,13 +251,13 @@ export function listPlays(
   );
 }
 
-/** What a purge erased, as the profile's playback hub forgets it too. */
+/** Summary of purged plays passed to the profile's playback hub to clear last-played state. */
 export interface ErasedPlays {
   playIds: string[];
   range: PlayPurgeRange | null;
 }
 
-/** Erases plays of the caller's profile for good, and says which. */
+/** Permanently deletes matching plays for the caller's profile and records a purge tombstone. */
 export function purgePlays(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -299,8 +296,7 @@ export function purgePlays(
         profileId,
         since,
       })?.count ?? 0;
-    // A device whose clock is ahead may have sent times still to come: those go too, but what is
-    // played from now on stays.
+    // Also removes future-dated plays from clock-skewed devices while keeping subsequent plays.
     deletePlaysSince.runSync(lib.sql, {
       profileId,
       since,
@@ -321,7 +317,7 @@ export function purgePlays(
   });
 }
 
-/** Forgets what a deleted profile played. */
+/** Deletes all play history and purge records for a deleted profile. */
 export function deletePlaysOfProfile(lib: LibraryDurableObject, profileId: string): void {
   deleteProfilePlays.runSync(lib.sql, {
     profileId,

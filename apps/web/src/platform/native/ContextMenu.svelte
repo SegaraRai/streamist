@@ -14,13 +14,13 @@
   }>();
   let menu = $state<HTMLElement>();
 
-  // Listens on the window, so the app's own menus, which cancel the event, come first.
+  // Listen on `window` so component-level context menus run first and can call `preventDefault()`.
   async function oncontextmenu(event: MouseEvent) {
     if (event.defaultPrevented) {
       return;
     }
     const shown = contextMenuFor(event.target, getSelection());
-    // On a touch screen the system's toolbar over the selection copies it.
+    // On touch devices, let the OS selection toolbar handle copying.
     if (shown.kind === "system" || (shown.kind === "copy" && !isPointerContextMenu(event))) {
       return;
     }
@@ -32,7 +32,7 @@
     ) {
       return;
     }
-    // An open dialog makes everything outside it inert, so the menu opens inside.
+    // An open modal dialog makes elements outside it inert, so mount the menu inside the dialog.
     const host = event.target.closest("dialog, [role=dialog]") ?? document.body;
     copying = { text: shown.text, host };
     await tick();

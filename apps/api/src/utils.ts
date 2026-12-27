@@ -28,7 +28,7 @@ export function uuidV7(now = Date.now()): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** The lowercase hexadecimal SHA-256 of bytes, as uploads declare it. */
+/** Computes the lowercase hex SHA-256 digest of `bytes`, matching the upload digest format. */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(
     await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
@@ -54,7 +54,7 @@ export async function secretsMatch(left: string, right: string): Promise<boolean
   return difference === 0;
 }
 
-/** An API error. `code` names the refusals a client acts on, such as `limit_exceeded`. */
+/** Builds a JSON API error response; `code` identifies machine-readable errors such as `limit_exceeded`. */
 export function jsonError(message: string, status: number, code?: string): Response {
   return Response.json(
     {

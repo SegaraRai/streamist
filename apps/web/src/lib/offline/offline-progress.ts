@@ -4,8 +4,8 @@ export interface OfflineProgress {
 }
 
 /**
- * The progress of the current batch, which grows with each track chosen while it runs and is over
- * when nothing waits.
+ * Updates batch download progress as tracks complete or additional tracks are queued, returning
+ * null once no tracks remain in the queue.
  */
 export function nextProgress(
   previous: OfflineProgress | null,

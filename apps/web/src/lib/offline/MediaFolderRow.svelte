@@ -18,7 +18,7 @@
   let changing = $state(false);
   let error = $state<UiMessage | null>(null);
 
-  // A move goes on when the page is left, so it may have been started by an earlier one.
+  // Folder migrations continue in the background after navigating away, so check `folder.moving`.
   const busy = $derived(changing || Boolean(folder?.moving));
 
   async function refresh() {

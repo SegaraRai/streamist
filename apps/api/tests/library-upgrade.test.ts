@@ -79,23 +79,22 @@ async function expectContents(restored: Restored, file: string, only = /^/u) {
 }
 
 /**
- * A backup of a library at schema 26, with every kind of entity: imports with tags, embedded
- * pictures, a CUE sheet, scans and logs; edits, merges and reordered playlists; managed profiles;
- * and a trash. The files beside it hold what the server of that schema told of it. They stay as
- * they are when the schema changes: rewrite them only for a change to what the library tells.
+ * Schema-26 library backup covering all entity types (tags, embedded pictures, CUE sheet, scans,
+ * logs, edits, merges, reordered playlists, managed profiles, and trash). Sibling JSON files hold
+ * the expected API output from schema 26; update them only for intentional API output changes.
  */
 const LIBRARY_26 = new Uint8Array(
   readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url)),
 );
 
-it("tells the same of a library of an earlier schema", async () => {
+it("produces identical API output after migrating a schema-26 library", async () => {
   const restored = await restore(LIBRARY_26);
   await expectContents(restored, "library-26.contents.json");
   expect(restored.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   restored.db.close();
 });
 
-it("restores what an earlier schema put in the trash", async () => {
+it("restores trash entries created under an earlier schema", async () => {
   const restored = await restore(LIBRARY_26);
   const { db, library, owner } = restored;
   const { entries } = data(library.trash(owner));
@@ -110,7 +109,7 @@ it("restores what an earlier schema put in the trash", async () => {
   db.close();
 });
 
-it("keeps the IDs that an earlier schema deleted from being used again", async () => {
+it("prevents reusing entity IDs deleted under an earlier schema", async () => {
   const { db, library, owner } = await restore(LIBRARY_26);
   const create = (command: LibraryCommand) =>
     data(
@@ -149,7 +148,7 @@ const { LIBRARY_BACKUP, LIBRARY_CONTENTS } = process.env;
  * files hold someone's library: keep them outside the repository.
  */
 it.runIf(LIBRARY_BACKUP && LIBRARY_CONTENTS)(
-  "tells the same of the library in LIBRARY_BACKUP as LIBRARY_CONTENTS holds",
+  "produces identical API output for LIBRARY_BACKUP compared to LIBRARY_CONTENTS",
   async () => {
     const started = performance.now();
     const { db, library, owner } = await restore(new Uint8Array(readFileSync(LIBRARY_BACKUP!)));

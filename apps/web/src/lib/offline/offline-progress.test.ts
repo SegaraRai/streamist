@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { nextProgress } from "./offline-progress.ts";
 
-it("counts a batch that grows while it runs, and ends with it", () => {
+it("tracks progress as a download batch grows and clears when empty", () => {
   const start = nextProgress(null, 3);
   expect(start).toEqual({ done: 0, total: 3 });
   const one = nextProgress(start, 2);

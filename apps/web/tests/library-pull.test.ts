@@ -48,7 +48,7 @@ const tag = (revision: number) => ({
   updatedAt: now,
 });
 
-/** A server at `latest` whose every revision added a tag. `meanwhile` runs before each answer. */
+/** Stubs a sync server at `latest` where each revision adds one tag; runs `meanwhile` before each response. */
 function serve(latest: number, meanwhile: () => void = () => {}): number[] {
   const asked: number[] = [];
   vi.stubGlobal(
@@ -86,7 +86,7 @@ beforeEach(() => {
   save(5);
 });
 
-it("applies the changes after the saved library", async () => {
+it("applies delta changes newer than the stored library revision", async () => {
   const asked = serve(7);
   await expect(pullChanges(client, "user")).resolves.toBe(true);
   expect(asked).toEqual([5]);
@@ -95,7 +95,7 @@ it("applies the changes after the saved library", async () => {
   await expect(pullChanges(client, "user")).resolves.toBe(false);
 });
 
-it("loses no change when an older library is saved while the server answers", async () => {
+it("re-fetches missing revisions if an older snapshot is saved while a sync request is in flight", async () => {
   let saved = false;
   const asked = serve(7, () => {
     if (!saved) {
@@ -109,7 +109,7 @@ it("loses no change when an older library is saved while the server answers", as
   expect(state?.revision).toBe(7);
 });
 
-it("tells of a change when another tab applied it first", async () => {
+it("reports changes when another tab applies the same revisions first", async () => {
   let saved = false;
   const asked = serve(7, () => {
     if (!saved) {

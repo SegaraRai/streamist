@@ -10,7 +10,7 @@ import {
 import { searchReadings, textPreparer, type MatchRank } from "../search/index.ts";
 import type { Credited, LibraryIndex } from "./library-index.ts";
 
-/** Something a query found, and how closely it matches. */
+/** Matched item paired with its search match rank. */
 export interface Found<T> {
   item: T;
   rank: MatchRank;
@@ -23,7 +23,7 @@ function found<T>(items: readonly T[], rankOf: (item: T) => MatchRank): Found<T>
   });
 }
 
-/** Everything in the library that a query matches, or null for a query that asks for nothing. */
+/** Returns all matching library entities grouped by type, or null if the query is empty. */
 export function searchIndex(library: LibraryIndex, query: string) {
   const rankOf = libraryMatcher(query, searchReadings);
   if (!rankOf) {

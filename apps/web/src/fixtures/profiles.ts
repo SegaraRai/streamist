@@ -463,7 +463,7 @@ const fixtureTrack = ({
   title,
   artist,
   primaryArtistId: artistId,
-  // As the server's tracks always do: at least one primary artist.
+  // Matches server invariant: every track has at least one primary artist credit.
   credits: [{ artistId, artistName: artist, role: "primary" }],
   album,
   albumId,
@@ -515,7 +515,7 @@ const multiDiscTracks = Array.from({ length: 42 }, (_, index) => {
   index === 0
     ? {
         ...track,
-        // One track with everything the full player can show: many credits and a CUE-cut source.
+        // Fixture track exercising full player metadata: multiple credits and a CUE-split source.
         credits: [
           ...(track.credits ?? []),
           { artistId: "r6", artistName: "Paper Harbor", role: "featured" as const },
@@ -639,7 +639,7 @@ const largeTracksPerAlbum = 18;
 const largePlaylistCount = 140;
 const largeArtistTitle = (index: number) =>
   index === 0 ? longTitleArtist : `Archive Artist ${String(index + 1).padStart(3, "0")}`;
-/** Some titles take two lines on a card, so that the rows of a grid differ in height. */
+/** Produces a mix of single-line and two-line card titles to exercise variable grid row heights. */
 const largeAlbumTitle = (index: number) => {
   const title = `Archive Volume ${String(index + 1).padStart(3, "0")}`;
   if (index === 0) {
@@ -733,7 +733,7 @@ const largeFixtureLibrary: LibrarySnapshot = {
   updatedAt: "2026-07-31T12:00:00.000Z",
 };
 
-/** Gives each fixture playlist the entries a real one has, one per listed track. */
+/** Populates each fixture playlist with entry records matching its track list. */
 const withPlaylistEntries = (library: LibrarySnapshot): LibrarySnapshot => ({
   ...library,
   collections: library.collections.map((collection) =>
@@ -781,9 +781,9 @@ export const fixtureProfileCounts = Object.fromEntries(
 export const fixtureLibrary = fixtureLibraryFor("standard");
 
 /**
- * Images each fixture collection holds besides its artwork and header background: a booklet,
- * artist photos, and in the large library one album filled to the image limit, which exercises
- * lazy loading and the full state of the image manager.
+ * Gallery images attached to fixture collections beyond cover artwork and header backgrounds:
+ * booklet scans, artist photos, and in the large library one album at `LIMITS.albumImages` to
+ * exercise lazy loading and the full image manager state.
  */
 const fixtureGalleries: Record<string, { total: number; name: string }> = {
   a1: { total: 13, name: "Booklet page" },
@@ -792,7 +792,7 @@ const fixtureGalleries: Record<string, { total: number; name: string }> = {
   "large-album-001": { total: LIMITS.albumImages, name: "Scan" },
 };
 
-/** Files kept with fixture albums: the usual ones, and names that are long or have no extension. */
+/** Fixture album attachments, including standard files, long filenames, and extensionless names. */
 export const fixtureAttachments: Record<
   string,
   {
@@ -1138,7 +1138,7 @@ export const fixtureJobDetails: Record<string, PublicJobDetail> = {
       },
     ],
   }),
-  // Waits for the computer that imported it to convert it.
+  // Queued for local transcoding on the importing device.
   "019fb700-0000-7000-8000-000000000007": fixtureJob({
     id: "019fb700-0000-7000-8000-000000000007",
     label: "live-recording.wav",
@@ -1240,7 +1240,7 @@ export const fixtureUploadIntents: UploadIntent[] = [
 
 export const fixtureStorageKey = "streamist:fixture-profile";
 
-/** A day whose backup missed a library, two days after the last complete one. */
+/** Partial backup status missing one library, two days after the last complete backup. */
 export const fixtureBackups: BackupStatus = {
   latest: {
     startedAt: new Date(Date.now() - 6 * 60 * 60 * 1_000).toISOString(),

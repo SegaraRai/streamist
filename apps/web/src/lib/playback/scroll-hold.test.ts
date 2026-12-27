@@ -23,7 +23,7 @@ function watched(following: boolean) {
   };
 }
 
-it("holds from what the user does until the scrolling it caused is over", () => {
+it("holds auto-scroll during user input and releases after scrolling settles", () => {
   const { hold, onrelease, does } = watched(true);
   does("scroll");
   expect(hold.held).toBe(false);
@@ -38,14 +38,14 @@ it("holds from what the user does until the scrolling it caused is over", () => 
   expect(onrelease).toHaveBeenCalledOnce();
 });
 
-it("holds only briefly for a scroll that brings it into view", () => {
+it("uses the shorter hold duration when auto-follow is inactive", () => {
   const { onrelease, does } = watched(false);
   does("wheel");
   vi.advanceTimersByTime(600);
   expect(onrelease).toHaveBeenCalledOnce();
 });
 
-it("does not call back once it is released or no longer watched", () => {
+it("does not invoke onrelease after manual release or cleanup", () => {
   const { hold, onrelease, stop, does } = watched(true);
   does("wheel");
   hold.release();

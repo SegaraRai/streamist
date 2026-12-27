@@ -5,7 +5,7 @@ import type { Job } from "@streamist/client";
 import type { FileUpload } from "./file-uploads.svelte.ts";
 import { uploadProgressMessage } from "./upload.ts";
 
-/** What an upload, a job or one of its files is doing, as the import screen says it. */
+/** Maps an upload, job, or job-file status string to its localized display label. */
 export function uploadStatusLabel(status: string): MessageDescriptor {
   switch (status) {
     case "queued":
@@ -37,7 +37,7 @@ export function uploadStatusLabel(status: string): MessageDescriptor {
   }
 }
 
-/** What a file being added to an item is doing, with how far it is where that is known. */
+/** Returns the localized status label for an item file upload, including percentage when known. */
 export function fileUploadLabel({
   status,
   progress,
@@ -51,7 +51,7 @@ export function fileUploadLabel({
     : uploadStatusLabel(status === "processing" ? "running" : status);
 }
 
-/** What a job waits for, where that is not the server. */
+/** Returns the localized status label for an import job, distinguishing locally-converted jobs. */
 export function jobStatusLabel(job: Job): MessageDescriptor {
   if (job.convertsLocally && job.status === "queued") {
     return msg`Waiting for its computer`;
@@ -62,7 +62,7 @@ export function jobStatusLabel(job: Job): MessageDescriptor {
   return uploadStatusLabel(job.status);
 }
 
-/** Whether a job still runs, or waits to. */
+/** Returns true if a job is still `"queued"` or `"running"`. */
 export function isUnfinished(job: Job): boolean {
   return job.status === "queued" || job.status === "running";
 }

@@ -9,17 +9,17 @@ use crate::{
 
 use super::super::PlaybackError;
 
-/// The app around the script, apart from what it keeps.
+/// Host application interface exposed to the playback session script.
 pub trait App: Clone + Send + Sync + 'static {
-    /// Runs a command of the native player.
+    /// Executes a native player command.
     fn invoke(
         &self,
         command: String,
         args: Value,
     ) -> impl Future<Output = Result<Value, PlaybackError>> + Send;
-    /// Tells the pages, and answers whether there is one.
+    /// Broadcasts a serialized session message to open web pages; returns `true` if any page is open.
     fn publish(&self, message: String) -> bool;
-    /// Whether the session is to go on by itself, as no page will open it.
+    /// Returns `true` if the session should resume playback headlessly because no page is open.
     fn resumes(&self) -> bool {
         false
     }
@@ -29,7 +29,7 @@ fn failed(error: impl ToString) -> FunctionError {
     FunctionError::new(error.to_string())
 }
 
-/// What the script may ask of the app: `HostBridge` in `runtime/bridge.ts`.
+/// Registers host bridge functions (`HostBridge` in `runtime/bridge.ts`) callable by the session script.
 pub(super) fn functions(
     app: impl App,
     accounts: Accounts,
@@ -55,7 +55,7 @@ pub(super) fn functions(
         .typed("invoke", move |(command, args): (String, Value)| {
             let app = app.clone();
             async move {
-                // The script goes on meanwhile: the player may take a while.
+                // Spawn on the Tokio runtime so slow player operations do not block the JS worker.
                 tauri::async_runtime::spawn(async move { app.invoke(command, args).await })
                     .await
                     .map_err(failed)?
@@ -80,7 +80,7 @@ pub(super) fn functions(
         .sync_typed(
             "savedTrack",
             move |(account, profile, id): (String, String, String)| {
-                // The media store reads the saved file for it.
+                // Return the canonical server URL; `MediaStore` resolves the offline file transparently.
                 Ok(offline
                     .saved(&account, &profile, &id)
                     .zip(accounts.scope(&account, &profile).ok())
@@ -106,7 +106,7 @@ pub(super) fn functions(
             let (offline, accounts) = (database(), openings);
             move |(): ()| {
                 let opening = offline.database.opening().map_err(failed)?;
-                // An account may be gone that this was not told of.
+                // Drop persisted opening state if its account has since been signed out.
                 Ok(opening
                     .filter(|opening| accounts.scope(&opening.account, &opening.profile).is_ok())
                     .map(|opening| opening.message))

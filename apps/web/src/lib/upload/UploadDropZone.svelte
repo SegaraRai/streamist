@@ -50,7 +50,7 @@
   <span {...style("icon-lucide--cloud-upload flex-none text-3xl text-accent-text")}></span>
   <span {...style("grid min-w-0 flex-1 gap-0.5")}>
     <strong {...style("text-base text-ink")}>
-      <!-- Nothing can be dropped on a touch screen. -->
+      <!-- Hide drag-and-drop wording on touch devices. -->
       <span {...style("touch:hidden")}>
         {$t`Drop music to add it`}
       </span>

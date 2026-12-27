@@ -24,8 +24,8 @@ fn is_safe_image_path(path: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// The type an image response is served as: the server's, when it names an image, else opaque
-/// bytes, so that no response of this privileged scheme can render as a document.
+/// Validates the server's `Content-Type` header, allowing only non-SVG `image/*` types and
+/// falling back to `application/octet-stream` so this privileged scheme never renders documents.
 fn image_content_type(server: Option<&str>) -> &str {
     match server {
         Some(value)
@@ -55,8 +55,8 @@ fn error_response(status: http::StatusCode) -> http::Response<Vec<u8>> {
         .expect("static media error response must be valid")
 }
 
-/// Images come from another origin than the pages, which may read their pixels: the player turns
-/// artwork into a JPEG for the Windows media controls, and those show no AVIF.
+/// Builds an image response with CORS allowed for the app origin so the web player can read pixels
+/// (e.g., to convert AVIF artwork to JPEG for Windows media controls, which do not support AVIF).
 fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
     http::Response::builder()
         .status(status)
@@ -103,7 +103,7 @@ pub fn handle<R: Runtime>(
         return;
     };
     let path = path.to_owned();
-    // The image behind a path never changes, so a saved one is as good as the server's.
+    // Image paths are content-addressed/immutable, so cached offline files can be served directly.
     let saved = context.app_handle().state::<Offline>().file(account, &path);
     tauri::async_runtime::spawn(async move {
         if let Some((file, content_type)) = saved

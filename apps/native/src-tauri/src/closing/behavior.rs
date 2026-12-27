@@ -5,19 +5,19 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// Android plays on unless told otherwise, as its players do; a closed window ends the app.
+/// Default close behavior: Android keeps running in the background; desktop exits when the window closes.
 const STAYS: bool = cfg!(target_os = "android");
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 struct Saved {
     stays: Option<bool>,
-    /// Whether the user was told where the app went.
+    /// Whether the user has already been notified that the app minimizes to the tray.
     #[serde(default)]
     told: bool,
 }
 
-/// Whether the app stays when the user closes it. The host keeps the choice, as it needs it when no
-/// page is there.
+/// Persisted preference controlling whether the app stays running when closed. Stored by the host
+/// so it is accessible even when no web page is open.
 #[derive(Clone)]
 pub struct Closing(Arc<Inner>);
 
@@ -27,7 +27,7 @@ struct Inner {
 }
 
 impl Closing {
-    /// Reads the choice; without one, or an unreadable one, it is the platform's default.
+    /// Loads the saved close behavior preference, falling back to the platform default if missing or invalid.
     pub fn open(data: &Path) -> Self {
         let path = data.join("closing.json");
         let saved = std::fs::read(&path)
@@ -49,7 +49,7 @@ impl Closing {
         self.change(|saved| saved.stays = Some(stays))
     }
 
-    /// Whether the user has yet to be told where the app goes; from now on they have been.
+    /// Returns `true` on the first call and marks the tray notification as shown for future calls.
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub fn first_time(&self) -> bool {
         let told = self.0.saved.lock().expect("no holder panics").told;

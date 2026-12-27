@@ -70,7 +70,7 @@ media.get("/media/*", authenticate, requireScope("library:read"), (context) =>
   ),
 );
 
-/** The archive's files as ZIP entries, each read from R2 only when the stream reaches it. */
+/** Maps planned archive files to lazy ZIP entries that read from R2 on demand. */
 function archiveEntries(bucket: R2Bucket, files: readonly ArchiveFile[]): ZipEntry[] {
   return files.map((file) => ({
     name: file.name,
@@ -91,8 +91,8 @@ function archiveEntries(bucket: R2Bucket, files: readonly ArchiveFile[]): ZipEnt
 }
 
 /**
- * Lays out a ZIP archive of tracks and collections and returns a short-lived link to it. The
- * link goes to the browser's download manager, so the archive never has to fit in memory.
+ * Plans a ZIP archive of tracks and collections and returns a short-lived download link.
+ * Streaming via the browser's download manager avoids buffering the archive in memory.
  */
 media.post(
   "/api/media/archives",
@@ -109,7 +109,7 @@ media.post(
   }),
 );
 
-/** What an archive link was made for: library media, or the originals a deletion in the trash holds. */
+/** Target of an archive download link: library media or originals from a trash deletion. */
 type ArchiveRequest =
   | {
       ids: string[];
@@ -120,8 +120,8 @@ type ArchiveRequest =
     };
 
 /**
- * Stores a link to an archive, keeping only a hash of its token, and answers with it. The link
- * lays out the archive again when it is opened, so it serves what is there by then.
+ * Persists a short-lived archive download link (storing only the token hash) and returns its
+ * metadata. Opening the link re-plans the archive against current library state.
  */
 export async function archiveLink(
   context: Context<AppEnv>,
@@ -152,8 +152,8 @@ export async function archiveLink(
 }
 
 /**
- * Streams an archive a link was made for. The library is read again, so the archive holds what
- * the profile can see now; every file's CRC-32 is known, so nothing is held back to compute it.
+ * Streams the ZIP archive for a download token. Re-reads the library to enforce current profile
+ * visibility; every file's CRC-32 is pre-recorded, so streaming starts immediately.
  */
 media.get(
   "/api/media/archives/:token",
@@ -181,7 +181,7 @@ media.get(
     };
     const request = JSON.parse(link.request) as ArchiveRequest;
     const library = context.env.LIBRARIES.getByName(link.durable_object_name);
-    // Originals in the trash are served only while it still holds them: a purge ends the link.
+    // Trash originals remain downloadable only until the trash entry is purged.
     const planned =
       "trashId" in request
         ? await library.trashOriginals(caller, request.trashId)

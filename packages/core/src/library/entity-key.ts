@@ -1,11 +1,11 @@
-/** One string for any entity of a library, whatever its type. */
+/** Composite string key uniquely identifying any library entity across types. */
 export type EntityKey = `${string}:${string}`;
 
 /**
- * The key of an entity, to look it up by among entities of every type.
+ * Formats a composite entity lookup key (`<entityType>:<id>`).
  *
- * Do not change its form: devices keep their copy of the library under these keys, and the query
- * sandbox its fingerprints, so entities stored under others would be neither replaced nor deleted.
+ * Do not change this format: client local stores and SQL query sandbox fingerprints key records
+ * by this string, so changing it would prevent existing records from being updated or deleted.
  */
 export function entityKey(entityType: string, id: string): EntityKey {
   return `${entityType}:${id}`;

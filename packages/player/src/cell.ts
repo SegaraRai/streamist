@@ -1,13 +1,13 @@
-/** Holds one value of the player's state, which is replaced and never changed in place. */
+/** Reactive state container whose value is replaced rather than mutated in place. */
 export interface Cell<Value> {
   value: Value;
 }
 
 /**
- * Makes the cells of a player. Where its state is shown, they are what the page's framework
- * follows; the player itself does not know of any.
+ * Factory for player state cells. UI layers supply framework-reactive cells; the player core
+ * remains framework-agnostic.
  */
 export type NewCell = <Value>(initial: Value) => Cell<Value>;
 
-/** Cells that nothing follows. */
+/** Non-reactive cell factory for headless environments and tests. */
 export const plainCell: NewCell = (value) => ({ value });

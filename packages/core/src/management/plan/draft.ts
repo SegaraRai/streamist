@@ -29,7 +29,7 @@ interface PlannedEntityReorder {
 
 export type PlannedEntityWrite = PlannedEntityPut | PlannedEntityDelete | PlannedEntityReorder;
 
-/** The commands about one kind of thing, such as `artist`. */
+/** Extracts all `LibraryCommand` variants whose `type` starts with `${Subject}.`. */
 export type CommandOf<Subject extends string> = Extract<
   LibraryCommand,
   { type: `${Subject}.${string}` }
@@ -58,12 +58,12 @@ export function mergeDefined<T extends object>(value: T, patch: object): T {
   };
 }
 
-/** A library while a command changes it: its entities as they now are, and the writes so far. */
+/** Creates a mutable planning workspace tracking current entity state and accumulated writes for a command. */
 export function createPlanDraft(
   sourceEntities: readonly Entity[],
   userId: UserId,
   occurredAt: string,
-  /** Makes the IDs of new playlist entries. */
+  /** ID generator for newly created playlist entries. */
   createId: () => string,
 ) {
   const entities = new Map(

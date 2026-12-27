@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AlbumIdSchema, PlaylistIdSchema, TagIdSchema, TrackIdSchema } from "../primitives.ts";
 import { lineInput, PROFILE_NAME_MAX_LENGTH } from "../text/text.ts";
 
-/** Any UUID: profiles were given random ones before they got UUIDv7 as entities have. */
+/** Any UUID version (legacy profiles used UUIDv4 before adopting UUIDv7). */
 export const ProfileIdSchema = z.uuid();
 
 const ProfileKindSchema = z.enum(["owner", "managed"]);
@@ -87,20 +87,17 @@ export const ProfilesResponseSchema = z.object({
 
 export type Profile = z.infer<typeof ProfileSchema>;
 
-/** The word that names the owner's profile wherever a profile is chosen by name. */
+/** Reserved selector string referring to the owner profile. */
 export const OWNER_PROFILE_SELECTOR = "owner";
 
-/**
- * Whether a managed profile may not take `name`: the word that names the owner's profile, in any
- * case, would name two profiles at once.
- */
+/** Returns true if `name` conflicts with the reserved `"owner"` selector (case-insensitive). */
 export function isReservedProfileName(name: string): boolean {
   return name.trim().toLocaleLowerCase() === OWNER_PROFILE_SELECTOR;
 }
 
 /**
- * Whether another profile than `exceptId` has `name`, ignoring case: a name chooses a profile in
- * the CLI and the agent tools, so no two may share one.
+ * Returns true if another profile (excluding `exceptId`) already uses `name` (case-insensitive).
+ * Profile names must be unique because CLI and agent tools select profiles by name.
  */
 export function isProfileNameTaken(
   profiles: readonly Pick<Profile, "id" | "name">[],
@@ -114,8 +111,8 @@ export function isProfileNameTaken(
 }
 
 /**
- * The profile that `selector` names: `owner`, a profile ID, or a name, matched exactly or else
- * ignoring case. A name that several profiles share names none of them.
+ * Resolves `selector` to a profile: `"owner"`, a profile ID, or a unique name (exact match first,
+ * then case-insensitive). Returns `"ambiguous"` if multiple profiles match.
  */
 export function selectProfile(
   profiles: readonly Profile[],
@@ -198,7 +195,7 @@ export function effectiveTagRuleEffect(
   return effect;
 }
 
-/** The tags that apply to a track: its album's tags followed by its own. */
+/** Returns deduplicated effective tag IDs for a track (album tags followed by track tags). */
 export function effectiveTrackTagIds(
   track: { tagIds?: readonly string[] | undefined },
   album: { tagIds?: readonly string[] | undefined } | undefined,

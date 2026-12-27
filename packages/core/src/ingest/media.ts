@@ -56,10 +56,10 @@ import {
   lineInput,
 } from "../text/text.ts";
 
-/** Files this large or larger upload in parts; smaller ones in one request. */
+/** Minimum file size in bytes for multipart upload; smaller files upload in a single request. */
 export const UPLOAD_MULTIPART_THRESHOLD_BYTES = 64 * 1024 * 1024;
 
-/** The size of every part of a multipart upload but the last. */
+/** Byte size of each multipart upload chunk except the final part. */
 export const UPLOAD_PART_BYTES = 64 * 1024 * 1024;
 
 const ETAG_MAX_LENGTH = 1_024;
@@ -112,8 +112,8 @@ export const CueAudioBindingSchema = z.object({
 export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;
 
 /**
- * How large a file that comes with the music may be: a CUE sheet and lyrics are read as text, the
- * others are kept as they are. Null for music and images, which have the limit of any upload.
+ * Returns the byte size limit for companion files (CUE sheets and lyrics use the text limit;
+ * other attachments use the attachment limit). Returns null for audio and image uploads.
  */
 export function companionFileLimit(file: {
   kind: SourceFileKind;
@@ -138,7 +138,7 @@ function requestedKind(request: {
     ...(request.mediaType ? { type: request.mediaType } : {}),
   });
   if (request.attachmentAlbumId) {
-    // Music and images have a place of their own; a CUE sheet kept with an album splits nothing.
+    // Audio and images use their own entity types; a CUE sheet attached to an album is stored as a supplemental file.
     return named === "cueSheet" ? "supplemental" : named;
   }
   return request.kind ?? named;
@@ -148,22 +148,20 @@ export const CreateUploadRequestSchema = z
   .object({
     sourceId: SourceIdSchema.optional(),
     filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
-    /** Only consulted when the filename's extension names no known format. */
+    /** Fallback MIME type used only when the filename extension is unrecognized. */
     mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH).optional(),
     byteSize: ByteSizeSchema.positive(),
-    /**
-     * Optional: the server measures every file itself. When given, the file must match it.
-     */
+    /** Optional SHA-256 checksum verified against the server-computed hash. */
     sha256: Sha256Schema.optional(),
-    /** Taken from the filename, or else the media type, when absent. */
+    /** Inferred from filename extension or mediaType when omitted. */
     kind: SourceFileKindSchema.optional(),
     cueBinding: CueAudioBindingSchema.optional(),
-    /** The encoding a CUE sheet is read in; detected from its bytes when absent. */
+    /** Explicit text encoding for CUE sheet uploads; auto-detected when omitted. */
     textEncoding: CueTextEncodingSchema.optional(),
     imageOwner: ImageOwnerSchema.optional(),
     imageName: lineInput().optional(),
     imageRole: ImageRoleSchema.nullable().optional(),
-    /** Keeps the file with this album as it is, once uploaded. It takes no commit and makes no job. */
+    /** Attaches the uploaded file directly to the specified album without committing an import job. */
     attachmentAlbumId: AlbumIdSchema.optional(),
   })
   .transform((request) => ({
@@ -224,7 +222,7 @@ export const CreateUploadRequestSchema = z
         message: "cueBinding requires an explicit sourceId",
       });
     }
-    // The Worker reads these to measure them, as the transcoder never sees them.
+    // Companion files are read in the Worker rather than the transcoder, so enforce tighter size limits.
     const limit = companionFileLimit(request);
     if (limit !== null && request.byteSize > limit) {
       context.addIssue({
@@ -351,7 +349,7 @@ export const ImageTransformSpecSchema = z.object({
   kind: z.literal("image"),
   format: z.enum(ENCODED_IMAGE_FORMATS),
   source: z.enum(["input", "embedded_artwork"]).default("input"),
-  /** The embedded picture an `embedded_artwork` output renders, counting from 0. */
+  /** Zero-based index of the embedded picture rendered by an `embedded_artwork` output. */
   picture: z
     .int()
     .nonnegative()
@@ -363,7 +361,7 @@ export const ImageTransformSpecSchema = z.object({
   quality: z.int().min(1).max(100).optional(),
 });
 
-/** An embedded picture, stored as the audio file holds it. */
+/** Extracts an embedded picture without re-encoding. */
 const PictureTransformSpecSchema = z.object({
   kind: z.literal("picture"),
   picture: z
@@ -387,12 +385,12 @@ const IngestContributorSchema = z.object({
   roleLabel: z.string().trim().min(1).max(ROLE_LABEL_MAX_LENGTH).optional(),
 });
 
-/** One tag as a source file wrote it; a tag with several values appears once per value. */
+/** Single raw metadata tag entry from a source file (multi-value tags emit one entry per value). */
 export const RawSourceTagSchema = z.object({
   /** The tag format, such as `id3v2` or `vorbis`. */
   format: z.string().min(1),
   key: z.string(),
-  /** What tells apart tags that share a key, such as an ID3v2 `TXXX` description. */
+  /** Disambiguator for tags sharing a key, such as an ID3v2 `TXXX` description. */
   description: z.string().optional(),
   language: z.string().optional(),
   value: z.string(),
@@ -409,7 +407,7 @@ export const TransformCommandSchema = z
     itemId: JobItemIdSchema,
     sourceFileId: SourceFileIdSchema,
     sourceObjectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH),
-    /** What the upload declared, if anything; the transcoder measures the source either way. */
+    /** Optional client-declared SHA-256; the transcoder always computes the actual hash. */
     expectedSourceSha256: Sha256Schema.optional(),
     // Local commands are claimed by a client-side transcoder and must never reach Containers.
     executor: z.enum(["cloud", "local"]).default("cloud"),
@@ -429,15 +427,14 @@ export const TransformCommandSchema = z
         useSourceMetadata: z.boolean().default(false),
         targetAlbumId: AlbumIdSchema.optional(),
         discNumber: z.int().positive().optional(),
-        // Artists are named, not identified: the library matches each name to an artist when it
-        // imports the result, so ingests planned side by side cannot create one name twice.
+        // Artists are referenced by name rather than ID so concurrent ingests resolve to the same artist without duplicates.
         album: z.object({
           id: AlbumIdSchema,
           title: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
           // The first artist is the primary one.
           artistNames: z.array(IngestArtistNameSchema).min(1),
         }),
-        // The catalog number of the disc the tracks land on: a CUE sheet's CATALOG.
+        // Disc catalog number from a CUE sheet's CATALOG command.
         discCatalog: z.string().trim().min(1).max(CATALOG_MAX_LENGTH).nullable().default(null),
         tracks: z.array(
           z.object({
@@ -451,7 +448,7 @@ export const TransformCommandSchema = z
             genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
             releaseDate: ReleaseDateSchema.nullable().default(null),
             comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
-            /** From a file beside the audio, which goes before those its tags have. */
+            /** Lyrics from a sidecar file, which take precedence over embedded tags. */
             lyrics: z.string().max(LYRICS_MAX_LENGTH).optional(),
             isrc: z.string().trim().max(ISRC_MAX_LENGTH).nullable().default(null),
             contributors: z.array(IngestContributorSchema).max(LIMITS.credits).default([]),
@@ -463,8 +460,8 @@ export const TransformCommandSchema = z
       })
       .optional(),
     /**
-     * Room for the pictures an audio file embeds, and how they are rendered. Each one the file has
-     * becomes an image, stored as a source file of its own; see `embeddedPicturePlan`.
+     * Configuration for extracting and rendering embedded pictures from an audio file.
+     * Each extracted picture is stored as its own image and source file; see `embeddedPicturePlan`.
      */
     embeddedPictures: z
       .object({
@@ -483,7 +480,7 @@ export const TransformCommandSchema = z
         role: ImageRoleSchema.nullable().default(null),
       })
       .optional(),
-    /** Renders an image the library has again from its original; the new variants replace its old ones. */
+    /** Re-renders an existing library image from its original source, replacing previous variants. */
     imageRefreshPlan: z
       .object({
         imageId: ImageIdSchema,
@@ -527,12 +524,12 @@ export const TransformResultSchema = z.object({
   idempotencyKey: z.string().min(16).max(256),
   jobId: JobIdSchema,
   itemId: JobItemIdSchema,
-  // Lyrics go to the track alone: its `sourceTags` would only repeat them.
+  // Lyrics are stored on the track directly rather than duplicated in `sourceTags`.
   sourceMetadata: SourceTagsSchema.extend({
     lyrics: z.string().max(LYRICS_MAX_LENGTH).optional(),
   }).optional(),
   rawSourceTags: z.array(RawSourceTagSchema).optional(),
-  /** The source file as the transcoder read it; stored with it once its ingest succeeds. */
+  /** Measured source file properties recorded once ingest succeeds. */
   source: z.object({
     byteSize: ByteSizeSchema,
     sha256: Sha256Schema,
@@ -540,7 +537,7 @@ export const TransformResultSchema = z.object({
     audio: SourceAudioInfoSchema.optional(),
     image: SourceImageInfoSchema.optional(),
   }),
-  /** The embedded pictures outputs were made from. */
+  /** Metadata for each embedded picture extracted by the transcoder. */
   pictures: z
     .array(
       z.object({
@@ -556,7 +553,7 @@ export const TransformResultSchema = z.object({
     )
     .max(LIMITS.embeddedPictures)
     .optional(),
-  /** Pictures the file embeds beyond those it was planned for. */
+  /** Count of embedded pictures in the file exceeding the configured extraction limit. */
   skippedPictures: z.int().nonnegative().optional(),
   artifacts: z.array(
     z.discriminatedUnion("outcome", [
@@ -611,8 +608,8 @@ export const RetryJobRequestSchema = z.object({
 export type RetryJobRequest = z.infer<typeof RetryJobRequestSchema>;
 
 /**
- * The widths an image `sourceWidth` wide is rendered at: each preset width, never enlarged, once.
- * An image whose variants have other widths was rendered by an older preset.
+ * Returns deduplicated target rendition widths for `sourceWidth` from `DEFAULT_IMAGE_PRESET`,
+ * capped at `sourceWidth` (no upscaling). Variants with other widths indicate an older preset.
  */
 export function imageRenditionWidths(sourceWidth: number): number[] {
   return [
@@ -620,7 +617,7 @@ export function imageRenditionWidths(sourceWidth: number): number[] {
   ].toSorted((left, right) => left - right);
 }
 
-/** One part of a multipart upload: where it starts in the file and how long it is. */
+/** Byte range descriptor for a single multipart upload part. */
 export interface UploadPart {
   partNumber: number;
   offset: number;
@@ -649,8 +646,8 @@ export function planUploadParts(byteSize: number, partSize: number): UploadPart[
 type IngestContributor = z.infer<typeof IngestContributorSchema>;
 
 /**
- * The contributors a source names. A songwriter wrote both words and music, so it is credited as
- * a composer that says so, and only when the source names no composer or lyricist of its own.
+ * Extracts composer and lyricist credits from source metadata. Falls back to `songwriter`
+ * (credited as `composer` with `roleLabel: "Songwriter"`) only when neither composer nor lyricist is set.
  */
 export function ingestContributors(source: {
   songwriter?: string | readonly string[] | null | undefined;

@@ -3,14 +3,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { arrowTarget, scrollDistance } from "./arrow-focus.ts";
 
 describe("arrowTarget", () => {
-  it("walks a list and stops at its ends", () => {
+  it("navigates sequentially through a list and stops at bounds", () => {
     expect(arrowTarget("ArrowDown", 0, { count: 3 })).toBe(1);
     expect(arrowTarget("ArrowUp", 0, { count: 3 })).toBeUndefined();
     expect(arrowTarget("ArrowDown", 2, { count: 3 })).toBeUndefined();
     expect(arrowTarget("ArrowRight", 0, { count: 3 })).toBeUndefined();
   });
 
-  it("jumps by pages without passing the ends", () => {
+  it("jumps by page size and clamps at list boundaries", () => {
     expect(arrowTarget("PageDown", 1, { count: 10, page: 5 })).toBe(6);
     expect(arrowTarget("PageDown", 8, { count: 10, page: 5 })).toBe(9);
     expect(arrowTarget("PageUp", 2, { count: 10, page: 5 })).toBe(0);
@@ -18,7 +18,7 @@ describe("arrowTarget", () => {
     expect(arrowTarget("End", 1, { count: 10 })).toBe(9);
   });
 
-  it("walks a grid, also from above its short last row", () => {
+  it("navigates a 2D grid, clamping into a partial last row", () => {
     const grid = { count: 7, columns: 3 };
     expect(arrowTarget("ArrowRight", 2, grid)).toBe(3);
     expect(arrowTarget("ArrowLeft", 0, grid)).toBeUndefined();
@@ -30,7 +30,7 @@ describe("arrowTarget", () => {
 });
 
 describe("scrollDistance", () => {
-  it("moves only what does not show already", () => {
+  it("returns zero when already visible and scrolls minimally otherwise", () => {
     expect(scrollDistance(200, 260, 100, 600)).toBe(0);
     expect(scrollDistance(40, 100, 100, 600)).toBe(-60);
     expect(scrollDistance(580, 640, 100, 600)).toBe(40);

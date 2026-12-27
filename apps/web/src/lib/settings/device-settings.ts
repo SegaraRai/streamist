@@ -9,7 +9,7 @@ import type { Theme } from "#lib/theme/theme.ts";
 /** Maximum artwork width (px) cached offline on this device. */
 export const OFFLINE_IMAGE_WIDTHS = [640, 960, 1600] as const;
 
-/** Where this device has its imports converted. */
+/** Target environment for media import conversion (`"cloud"` or `"local"`). */
 export type ConversionPlace = "cloud" | "local";
 
 /** Audio quality saved on this device for offline listening. */
@@ -17,12 +17,12 @@ export type OfflineAudioQuality = "low" | "high";
 
 export type OfflineImageMaxWidth = (typeof OFFLINE_IMAGE_WIDTHS)[number];
 
-/** What this device remembers for itself, whoever is signed in. */
+/** Device-local preferences persisted independently of the signed-in account (unless scoped). */
 export interface DeviceSettings extends PlaybackSettings {
   theme: Theme;
-  /** Null for the default color. */
+  /** Custom hex accent color, or null for the default accent. */
   accentColor: string | null;
-  /** Shortcuts are single keys, which get in the way of speech input, so they can be turned off. */
+  /** Enables single-key keyboard shortcuts (can be disabled to avoid conflicts with speech input). */
   shortcuts: boolean;
   conversion: ConversionPlace;
   offlineAudioQuality: OfflineAudioQuality;
@@ -32,13 +32,13 @@ export interface DeviceSettings extends PlaybackSettings {
 }
 
 interface Setting<T> {
-  /** Its localStorage key. */
+  /** Storage key in localStorage. */
   key: string;
-  /** Reads what is stored; anything absent or unknown is the default. */
+  /** Parses the stored string, returning the default for null or invalid values. */
   parse: (stored: string | null) => T;
-  /** What to store, or null to store nothing. */
+  /** Serializes a value for storage, or returns null to remove the key. */
   format: (value: T) => string | null;
-  /** Kept per account, where a page can belong to one of several. */
+  /** When true, namespaces the storage key per account. */
   scoped?: true;
 }
 
@@ -49,7 +49,7 @@ function oneOf<const T extends string>(values: readonly T[], fallback: T) {
   };
 }
 
-/** Every device setting: where it is stored and how it reads. */
+/** Schema definitions for all device settings (storage keys, parsers, and formatters). */
 export const deviceSettings: {
   readonly [Name in keyof DeviceSettings]: Setting<DeviceSettings[Name]>;
 } = {
@@ -122,7 +122,7 @@ function settingsFrom(stored: (name: keyof DeviceSettings) => string | null): De
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = settingsFrom(() => null);
 
-/** Reads the settings from storage; `keyOf` gives the key of an account's own setting. */
+/** Reads all device settings from `storage`, using `keyOf` to namespace account-scoped keys. */
 export function readDeviceSettings(
   storage: Pick<Storage, "getItem">,
   keyOf: (key: string) => string,
@@ -139,7 +139,7 @@ function formatted<Name extends keyof DeviceSettings>(settings: DeviceSettings, 
   return deviceSettings[name].format(settings[name]);
 }
 
-/** The settings as their cookie tells them to the server: those that differ from the default. */
+/** Serializes non-default settings to JSON for the SSR cookie. */
 export function formatDeviceSettings(settings: DeviceSettings): string {
   return JSON.stringify(
     Object.fromEntries(
@@ -153,7 +153,7 @@ export function formatDeviceSettings(settings: DeviceSettings): string {
   );
 }
 
-/** Reads that cookie, which a browser may have changed or cut off. */
+/** Parses the SSR settings cookie, tolerating malformed or truncated values. */
 export function parseDeviceSettings(cookie: string | null | undefined): DeviceSettings {
   let stored: Record<string, unknown> = {};
   try {
@@ -162,7 +162,7 @@ export function parseDeviceSettings(cookie: string | null | undefined): DeviceSe
       stored = value as Record<string, unknown>;
     }
   } catch {
-    // The page then renders with the defaults and corrects itself once it runs.
+    // Fall back to defaults during SSR; the client will re-read localStorage on hydration.
   }
   return settingsFrom((name) => {
     const value = stored[name];

@@ -1,15 +1,15 @@
 /**
- * What the browser tells the server about itself, so that a page renders there as it will once it
- * runs here. The app state writes them; a first visit has none yet.
+ * Cookies written by the browser so SSR can render with the same client preferences and context.
+ * Absent on a first visit.
  */
 export const pageCookies = {
-  /** Its time zone, for dates. */
+  /** Browser IANA time zone for SSR date formatting. */
   timeZone: "streamist_tz",
-  /** Its ID as a playback device, to tell what it plays itself from what another device plays. */
+  /** Playback device ID used to distinguish local playback from remote devices. */
   device: "streamist_device",
-  /** The settings of the device; see `DeviceSettingsState`. */
+  /** Non-default device settings; see `DeviceSettingsState`. */
   settings: "streamist_device_settings",
-  /** Whether its screen shows the wide layout of Now Playing. */
+  /** Whether the viewport matches the wide Now Playing layout. */
   wide: "streamist_wide",
 } as const;
 

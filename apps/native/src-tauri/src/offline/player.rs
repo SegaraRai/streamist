@@ -1,5 +1,5 @@
-//! What the player of the app keeps on this device: the queue it had last, the plays that wait to
-//! be sent, and the library as far as playing it goes.
+//! Local SQLite persistence for the native playback session: last queue state, unsent play
+//! history entries, and compact library queries for playback ordering.
 
 use std::{
     borrow::Cow,
@@ -13,7 +13,7 @@ use super::{database::Database, library::LibraryError};
 
 type Result<T> = std::result::Result<T, LibraryError>;
 
-/// What the last page opened the player with: an `OpenMessage` of `host/protocol.ts` in `packages/player`.
+/// Persisted `OpenMessage` (from `packages/player/src/host/protocol.ts`) from the last active page.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Opening {
     pub account: String,
@@ -30,7 +30,7 @@ struct Credit<'a> {
     role: Cow<'a, str>,
 }
 
-/// What a track or an album names, and what orders tracks.
+/// Subset of track/album entity fields used for sorting and resolving related artists/tags.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Described<'a> {
@@ -50,7 +50,7 @@ struct Described<'a> {
     tag_ids: Option<Vec<Cow<'a, str>>>,
 }
 
-/// A track as `HostLibrary` reads it: a list, as a library has very many.
+/// Compact array-encoded track tuple consumed by `HostLibrary` for large libraries.
 #[derive(Serialize)]
 struct Line(
     String,
@@ -82,8 +82,8 @@ fn entity(
 }
 
 impl Database {
-    /// What orders the tracks of the saved library and finds an artist's, as JSON, or nothing
-    /// without a library.
+    /// Returns compact JSON track ordering and album-artist index for the cached library, or `None`
+    /// if no library is cached.
     pub fn library_lines(&self, account: &str, profile: &str) -> Result<Option<String>> {
         let connection = self.lock();
         let present = connection
@@ -92,7 +92,7 @@ impl Database {
         if !present {
             return Ok(None);
         }
-        // `;` follows `:`: these are all keys with the prefix.
+        // ASCII `;` immediately follows `:`, matching all keys with the `{prefix}:` prefix.
         let mut entities = connection.prepare_cached(
             "SELECT value FROM entity WHERE account = ?1 AND profile = ?2
              AND key > ?3 || ':' AND key < ?3 || ';'",
@@ -135,7 +135,7 @@ impl Database {
         Ok(Some(serde_json::to_string(&lines)?))
     }
 
-    /// A track of the saved library with the album, artists and tags it names, as a JSON list.
+    /// Returns a JSON array containing the cached track entity and its referenced album, artists, and tags.
     pub fn track_entities(&self, account: &str, profile: &str, id: &str) -> Result<String> {
         let connection = self.lock();
         let find = |key: &str| entity(&connection, account, profile, key);
@@ -209,7 +209,7 @@ impl Database {
         Ok(())
     }
 
-    /// The revision of the saved library, or nothing without one.
+    /// Returns the cached library revision, or `None` if no library is stored.
     pub fn library_revision(&self, account: &str, profile: &str) -> Result<Option<i64>> {
         Ok(self
             .lock()
@@ -235,10 +235,10 @@ impl Database {
         Ok(())
     }
 
-    /// The plays that ended and wait to be sent, the oldest first, as a JSON list.
+    /// Returns up to `limit` completed unsent plays ordered oldest-first as a JSON array.
     pub fn waiting_plays(&self, account: &str, profile: &str, limit: u32) -> Result<String> {
         let connection = self.lock();
-        // The IDs are UUIDs that begin with the time.
+        // Play IDs are time-ordered UUIDv7 strings.
         let plays = connection
             .prepare_cached(
                 "SELECT play FROM play WHERE account = ?1 AND profile = ?2 AND NOT open
@@ -262,7 +262,7 @@ impl Database {
         Ok(transaction.commit()?)
     }
 
-    /// Ends the plays that were cut off with the player, where they stood.
+    /// Marks any open plays left over from a previous run as closed so they can be uploaded.
     pub fn end_open_plays(&self) -> Result<()> {
         self.lock()
             .execute("UPDATE play SET open = 0 WHERE open", [])?;
@@ -338,7 +338,7 @@ mod tests {
         database.save_play("a", "other", "3", "3", false).unwrap();
         assert_eq!(waiting(10), "[1]");
 
-        // The app was closed while the second one lasted.
+        // Simulate the app closing while the second play was still open.
         database.end_open_plays().unwrap();
         assert_eq!(waiting(10), "[1,2]");
         assert_eq!(waiting(1), "[1]");

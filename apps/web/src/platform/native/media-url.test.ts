@@ -16,7 +16,7 @@ describe("native media URL resolution", () => {
     expect(resolved).not.toMatch(/%2f|%252f/i);
   });
 
-  it("names a file by the same path in either URL", () => {
+  it("extracts the same canonical media path from both HTTPS and native-protocol URLs", () => {
     const source = "https://music.example.com/media/image/cover";
     expect(mediaPath(source)).toBe("/media/image/cover");
     expect(mediaPath(resolveNativeMediaUrl(source, "image", PREFIX))).toBe("/media/image/cover");

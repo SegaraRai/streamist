@@ -41,11 +41,11 @@
     preview = false,
     sheet,
   }: {
-    /** What it opens on. */
+    /** Initial section displayed when the full player opens. */
     initialView?: FullPlayerView;
-    /** Shown while the player bar is pulled up, before it opens: looks only. */
+    /** True while rendered as a non-interactive preview during the swipe-up gesture. */
     preview?: boolean;
-    /** Set when this lies over a page as a sheet, which a pull down puts away under the finger. */
+    /** Provided when rendered as a bottom sheet overlay that can be dismissed by swiping down. */
     sheet?: NowPlayingSheetControl;
   } = $props();
 
@@ -69,7 +69,7 @@
   let showcaseView = $state(untrack(() => initialView));
   let detailView = $state<"lyrics" | "credits" | "file">("lyrics");
 
-  // Chosen by width alone, so a sheet that opens on a wide screen is never the narrow layout first.
+  // Select showcase layout by viewport width alone so wide sheets never flash the narrow layout.
   const showcase = $derived(wide.current);
   const pages = $derived([
     { id: "now-playing", label: $t`Now Playing` },
@@ -81,8 +81,8 @@
     { id: "credits", label: $t`Credits` },
     { id: "file", label: $t`File` },
   ] as const);
-  // Where closing goes, which the close button points to: a sheet always goes down, back over the
-  // page it lies on; the page of its own goes back into the sidebar when it came from there.
+  // Determine close button orientation: a sheet always slides down, whereas a standalone route
+  // returns to the desktop sidebar if opened from there.
   const returnToSidebar = $derived(
     !sheet && previousMode === "desktop-panel" && app.player.ui.panelView === "now-playing",
   );
@@ -105,7 +105,7 @@
     if (!scroller?.clientHeight) {
       return;
     }
-    // The lyrics page grows with its words, so pages are found by where they start.
+    // The lyrics section has variable height, so find the active page by comparing offsetTop.
     const middle = scroller.scrollTop + scroller.clientHeight / 2;
     activePage = Math.max(
       0,
@@ -231,7 +231,7 @@
           first && last ? (last.y - first.y) / Math.max(1, last.time - first.time) : 0;
         const travelled = (swipeLastY - swipeStartY) / innerHeight;
         sheetPull = null;
-        // A flick puts it away from anywhere, and so does a pull past a quarter of the way.
+        // Dismiss on a fast downward flick or a drag past 25% of the viewport height.
         sheet.release(velocity > 0.4 || (velocity > -0.3 && travelled > 0.25));
       } else if (
         isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "down", SWIPE_THRESHOLD)
@@ -249,8 +249,8 @@
     requestAnimationFrame(updateActivePage);
   });
 
-  // As a page of its own, this takes the place of the bar and the sidebar. As a sheet it lies
-  // over them and leaves them as they are, since they show again while it is pulled away.
+  // As a standalone route, switch playback presentation mode to "expanded". As a sheet overlay,
+  // leave the underlying bar and sidebar intact so they remain visible during swipe-down dismissal.
   $effect(() => {
     if (preview || sheet) {
       return;
@@ -274,13 +274,13 @@
     };
   });
 
-  // The title sizes itself in container units of this box (see text-fit.ts).
+  // Container query reference used to size the title in container units (see text-fit.ts).
   const titleBox = style.ref("title");
 </script>
 
 <svelte:window
   onkeydown={(event) => {
-    // Escape on an open menu or dialog closes only that.
+    // Let Escape close any open popover or modal dialog first.
     if (
       event.key === "Escape" &&
       !preview &&
@@ -301,8 +301,8 @@
     }}
   />
 {:else}
-  <!-- The lip is on a box around what scrolls: Chromium on Android adds a scroller's own border to
-       where it snaps, so the first page would rest 16px down. -->
+  <!-- Apply the sheet lip on a wrapper outside the scroll container: Chromium on Android includes
+       a scroller's own border in scroll-snap offsets, which would shift the first page down by 16px. -->
   <div
     {...style(
       "bg-canvas now-playing-lip ambient-stage",
@@ -320,7 +320,7 @@
       {@attach touchMove(trackDismissSwipe)}
       {...style(
         "absolute inset-0 overflow-x-hidden overflow-y-auto snap-y snap-mandatory scroll-smooth now-playing-safe",
-        // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
+        // Lock vertical scrolling while a horizontal cover swipe is active.
         "data-[following=true]:overflow-y-hidden",
       )}
       inert={preview}
@@ -335,8 +335,8 @@
       ontouchcancel={resetDismissSwipe}
       onscroll={updateActivePage}
     >
-      <!-- Pulling down on the band along the top puts the player away from any page, like the handle
-    of a sheet; elsewhere only the first page does, so the pages under it can scroll back up. -->
+      <!-- Swiping down on the top action band dismisses the sheet from any page; elsewhere, only
+           the top page supports swipe-down dismissal so lower pages can scroll back up normally. -->
       <div
         {...style(
           "fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions title-bar:items-center",
@@ -410,7 +410,7 @@
           data-page
           data-playback-transition-active={activePage === 0}
         >
-          <!-- Only the cover and its words change tracks sideways; the controls below keep their taps. -->
+          <!-- Attach horizontal track-swipe gesture only to the artwork/metadata area so playback controls remain tappable. -->
           <div {@attach swipe.gesture} {...style("w-full touch-pan-y")}>
             <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
               {#snippet pane(track, current)}
@@ -443,7 +443,7 @@
                       "mt-7 w-full min-w-0 text-center select-text max-split:short:mt-3",
                     )}
                   >
-                    <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
+                    <!-- Reserve two lines for the title so short titles do not shift elements below. -->
                     <div {...style("flex items-end justify-center now-playing-title-slot")}>
                       <h1
                         {...style(
@@ -680,7 +680,7 @@
           <PlaybackQueue mode="player" />
         </section>
 
-        <!-- One player for the pages under the first, which has its own controls. -->
+        <!-- Compact mini-player shown on the lyrics and queue pages (hidden on the main controls page). -->
         <div
           {...style(
             "fixed inset-x-0 bottom-0 z-10 transition-[opacity,translate] duration-300 now-playing-dock",

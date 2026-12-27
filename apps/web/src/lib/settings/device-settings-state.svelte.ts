@@ -11,21 +11,21 @@ import {
   type DeviceSettings,
 } from "./device-settings.ts";
 
-/** What the settings need to know of the scope of their page. */
+/** Scope helpers required by `DeviceSettingsState` for storage keys and cookie paths. */
 export interface DeviceSettingsScope {
   key(name: string): string;
   href(path: string): string;
 }
 
-/** The name a device has until it is given one, unless its system has one for it. */
+/** Returns the default device name derived from platform and user agent. */
 export function defaultDeviceName(userAgent: string): string {
   return defaultPlaybackDeviceName(playbackDeviceKind(platform, userAgent), userAgent);
 }
 
 /**
- * The settings of this device, as every screen reads and changes them. localStorage holds them;
- * a cookie repeats them, so that the server renders a page with the same ones. The first render
- * takes the server's, and `start` then reads the device's own.
+ * Reactive store for device-local preferences. Persists values in localStorage and mirrors
+ * non-default settings to a cookie so SSR matches client rendering. Initial render uses SSR
+ * values until `start()` loads from localStorage.
  */
 export class DeviceSettingsState {
   values = $state.raw<DeviceSettings>(DEFAULT_DEVICE_SETTINGS);
@@ -38,12 +38,12 @@ export class DeviceSettingsState {
     this.#scope = scope;
   }
 
-  /** This device's name, as other devices list it. */
+  /** Effective device display name reported to other devices. */
   get deviceName(): string {
     return this.values.deviceName ?? this.#defaultName;
   }
 
-  /** Takes what the server rendered with. Only the server learns what the system calls a device. */
+  /** Seeds initial values from SSR cookies and the server-detected default device name. */
   seed(values: DeviceSettings, defaultName: string): void {
     if (defaultName) {
       this.#defaultName = defaultName;
@@ -53,7 +53,7 @@ export class DeviceSettingsState {
     }
   }
 
-  /** Reads the settings stored here, and follows the other tabs of this browser from then on. */
+  /** Loads settings from localStorage and subscribes to cross-tab storage changes. */
   start(): void {
     if (this.#started) {
       return;
@@ -64,7 +64,7 @@ export class DeviceSettingsState {
     const keys = Object.values(deviceSettings).map(({ key, scoped }) =>
       scoped ? this.#scope.key(key) : key,
     );
-    // Lives as long as the page, as the app state that holds it does.
+    // Listener lives for the lifetime of the page, matching AppState.
     watchStorage(keys, () => {
       const previous = this.values;
       this.#read();
@@ -87,7 +87,7 @@ export class DeviceSettingsState {
     this.#tellServer();
   }
 
-  /** Calls `changed` when another tab changed a setting; returns the function that stops. */
+  /** Registers a listener invoked when another tab updates a setting; returns an unsubscribe function. */
   watch(changed: (previous: DeviceSettings) => void): () => void {
     this.#listeners.add(changed);
     return () => {

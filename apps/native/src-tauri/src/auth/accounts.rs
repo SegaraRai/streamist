@@ -37,15 +37,15 @@ pub fn account_id(origin: &str, user_id: &str) -> String {
     key
 }
 
-/// The accounts this device has signed in to. Nothing here says which account is in use: each
-/// page names its account in its URL, and every request is answered for that account alone.
+/// Registry of accounts signed in on this device. There is no global active account: each page
+/// specifies its account in the URL, and every request is scoped to that account.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Registry {
     accounts: Vec<Account>,
-    /// The account the app opens at launch.
+    /// Account opened automatically at launch.
     last_opened: Option<String>,
-    /// The server of a sign-in that has not completed, kept across an Android process restart.
+    /// Server URL of an in-progress sign-in, persisted across Android process restarts.
     #[serde(default)]
     pending: Option<String>,
 }
@@ -79,13 +79,13 @@ fn safe_account_id(id: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The path that opens an account's library as `profile`.
+/// Returns the URL path that opens an account's library for `profile`.
 pub fn scope_path(account: &str, profile: Option<&str>) -> String {
     format!("/a/{account}/p/{}/", profile.unwrap_or(OWNER_PROFILE))
 }
 
-/// One account's session viewed as one of its profiles: everything a request needs to be
-/// answered for that account. A request carries its scope; nothing reads a current account.
+/// Request-scoped authentication context for a specific account and profile. Every request carries
+/// its own scope rather than reading a global current account.
 #[derive(Clone)]
 pub struct Scope {
     pub auth: AuthManager,
@@ -134,11 +134,11 @@ struct Inner {
     path: PathBuf,
     base: NativeProfile,
     registry: Registry,
-    /// Sessions by account id, made when a request first names the account.
+    /// Lazily initialized sessions keyed by account ID.
     sessions: HashMap<String, AuthManager>,
-    /// The sign-in in progress. It is no account's session until it completes.
+    /// In-progress sign-in flow; not associated with any account until completed.
     login: Option<AuthManager>,
-    /// The path of a sign-in the Android callback completed while the page was away.
+    /// Target path of an Android sign-in completed by a deep-link callback while the page was inactive.
     completed: Option<String>,
 }
 
@@ -201,7 +201,7 @@ impl Accounts {
         self.0.write().map_err(storage)
     }
 
-    /// The session of the account `id`. Unknown accounts are refused.
+    /// Returns the session for account `id`, rejecting unknown or invalid account IDs.
     pub fn session(&self, id: &str) -> Result<AuthManager, AuthError> {
         if !safe_account_id(id) {
             return Err(AuthError::Cancelled);
@@ -230,7 +230,7 @@ impl Accounts {
         Ok(session)
     }
 
-    /// The scope a request names with its account id and profile segment.
+    /// Resolves a request's account ID and profile path segment into a `Scope`.
     pub fn scope(&self, account: &str, profile: &str) -> Result<Scope, AuthError> {
         let profile = parse_profile(profile)?;
         Ok(Scope {
@@ -239,7 +239,7 @@ impl Accounts {
         })
     }
 
-    /// Whether a WebSocket address is on the server of an account.
+    /// Returns `true` if `socket` points to the server origin of any registered account.
     pub fn serves(&self, socket: &url::Url) -> bool {
         let mut address = socket.clone();
         let scheme = if socket.scheme() == "wss" {
@@ -256,13 +256,13 @@ impl Accounts {
             })
     }
 
-    /// The path the window opens at launch.
+    /// Returns the initial URL path to open at launch.
     pub fn start_path(&self) -> String {
         self.read()
             .map_or_else(|_| "/login".to_owned(), |inner| inner.start_path())
     }
 
-    /// Starts a sign-in to `server`. Sessions in use are not touched.
+    /// Starts a sign-in flow for `server` without affecting existing sessions.
     pub(super) fn begin(&self, server: String) -> Result<AuthManager, AuthError> {
         let mut inner = self.write()?;
         let profile = inner
@@ -278,7 +278,7 @@ impl Accounts {
         Ok(flow)
     }
 
-    /// The sign-in in progress, restored from the registry after a process restart.
+    /// Returns the in-progress sign-in flow, restoring it from disk after a process restart.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(super) fn login(&self) -> Result<Option<AuthManager>, AuthError> {
         let mut inner = self.write()?;
@@ -297,8 +297,8 @@ impl Accounts {
         Ok(Some(flow))
     }
 
-    /// Records the account a completed sign-in produced, makes it the session of that account,
-    /// and returns the path that opens it.
+    /// Registers the account from a completed sign-in flow, installs it as the active session for
+    /// that account, and returns its initial URL path.
     pub(super) fn finish(&self, flow: &AuthManager) -> Result<String, AuthError> {
         let mut inner = self.write()?;
         if !inner
@@ -348,7 +348,7 @@ impl Accounts {
         self.write().ok()?.completed.take()
     }
 
-    /// Remembers that `account` was opened as `profile`, for the next launch.
+    /// Persists `account` and `profile` as the last-opened target for the next launch.
     pub fn opened(&self, account: &str, profile: Option<String>) -> Result<String, AuthError> {
         let mut inner = self.write()?;
         inner.account(account)?;
@@ -364,7 +364,7 @@ impl Accounts {
         Ok(scope_path(account, profile.as_deref()))
     }
 
-    /// Signs `account` out and forgets it. Other accounts are not affected.
+    /// Signs `account` out and removes it from the registry without affecting other accounts.
     pub async fn logout(&self, account: &str) -> Result<(), AuthError> {
         let session = self.session(account)?;
         let dpop_key = session.account.get().and_then(|a| a.dpop_key.clone());
@@ -401,7 +401,7 @@ pub fn native_accounts(accounts: State<'_, Accounts>) -> Result<AccountList, Aut
     })
 }
 
-/// Records that the page opens `account` as `profile` and returns the path to navigate to.
+/// Records `account` and `profile` as the last-opened target and returns the URL path to navigate to.
 #[tauri::command]
 pub fn native_account_open(
     accounts: State<'_, Accounts>,

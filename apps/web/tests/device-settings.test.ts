@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A browser that stores these values; `otherTab` changes one as another tab would. */
+/** Mocks browser storage and cookies; `otherTab` simulates a `storage` event from another tab. */
 function browser(stored: Record<string, string>) {
   const values = new Map(Object.entries(stored));
   const page = { cookie: "" };
@@ -25,7 +25,7 @@ function browser(stored: Record<string, string>) {
   vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0" });
   return {
     values,
-    /** What the server would read from the cookie the page wrote last. */
+    /** Parses the device settings cookie most recently written by the page. */
     told: () =>
       parseDeviceSettings(
         decodeURIComponent(/^streamist_device_settings=([^;]*)/u.exec(page.cookie)?.[1] ?? ""),
@@ -42,7 +42,7 @@ function browser(stored: Record<string, string>) {
   };
 }
 
-it("renders with what the server knew, and then with what the device stores", () => {
+it("renders with SSR-seeded settings, then switches to localStorage values on start", () => {
   const { told } = browser({ "streamist:color-scheme": "dark", "streamist:device:volume": "0.4" });
   const device = deviceStub();
   const known = {
@@ -58,13 +58,13 @@ it("renders with what the server knew, and then with what the device stores", ()
     theme: "dark",
     volume: 0.4,
   });
-  // The next page renders right from the start.
+  // Cookie is updated so subsequent SSR requests render with the stored settings immediately.
   expect(told()).toEqual(device.values);
   device.seed(known, "");
   expect(device.values.theme).toBe("dark");
 });
 
-it("goes by the name its system gave it until it is given one", () => {
+it("falls back to the OS device name until a custom device name is set", () => {
   browser({});
   const device = deviceStub();
   device.seed(DEFAULT_DEVICE_SETTINGS, "居間のPC");
@@ -73,7 +73,7 @@ it("goes by the name its system gave it until it is given one", () => {
   device.set("deviceName", "Desk");
   expect(device.deviceName).toBe("Desk");
 
-  // The page to sign in on starts without what the server knows; the one after it brings it.
+  // Sign-in pages start without SSR-seeded settings; the next page seeds them after hydration.
   browser({});
   const later = deviceStub();
   later.start();
@@ -82,7 +82,7 @@ it("goes by the name its system gave it until it is given one", () => {
   expect(later.deviceName).toBe("居間のPC");
 });
 
-it("stores a change, tells the server, and follows another tab", () => {
+it("persists setting changes to localStorage and cookies, and syncs updates from other tabs", () => {
   const { values, told, otherTab } = browser({});
   const device = deviceStub();
   device.start();

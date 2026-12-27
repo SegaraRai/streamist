@@ -58,8 +58,8 @@ fn main() {
     tauri_build::build()
 }
 
-/// Lists the words that the host shows by itself, in every language they are translated into. The
-/// catalogs are compiled with those of the pages, and in the repository as those are.
+/// Generates a static table of compiled native host locale catalogs for all supported languages.
+/// These catalogs are compiled alongside the web page catalogs and checked into the repository.
 fn list_languages() {
     let manifest_directory = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let catalogs = std::path::Path::new(&manifest_directory)
@@ -94,7 +94,7 @@ fn list_languages() {
     std::fs::write(output, code).expect("the list of languages must be writable");
 }
 
-/// The pages, and the player that runs without them.
+/// Web frontend bundle files and the standalone playback runtime bundle.
 const WEB_FILES: [&str; 5] = [
     "fetchlet.json",
     "server.js",
@@ -103,11 +103,11 @@ const WEB_FILES: [&str; 5] = [
     "playback/server.js",
 ];
 
-/// The SvelteKit build for the fetchlet runtime, embedded with `include_artifact!`.
+/// Embeds the SvelteKit build for the fetchlet runtime via `include_artifact!`.
 ///
-/// With `STREAMIST_NATIVE_WEB_STUB=1`, empty files stand in for it, so checks, lints and unit
-/// tests of the host need no web build and do not rerun whenever one changes. Tests that serve
-/// the real pages are then ignored; `test:native-web` runs them against a web build.
+/// When `STREAMIST_NATIVE_WEB_STUB=1`, empty placeholder files are generated so host checks,
+/// lints, and unit tests do not require a web build or re-run when it changes. Tests requiring
+/// real pages are ignored under the stub; `test:native-web` runs them against a real web build.
 fn embed_web_artifact() {
     println!("cargo::rerun-if-env-changed=STREAMIST_NATIVE_WEB_STUB");
     println!("cargo::rustc-check-cfg=cfg(streamist_web_stub)");

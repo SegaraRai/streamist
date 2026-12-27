@@ -1,6 +1,6 @@
 import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 
-/** The settings of a device that has none stored, of the only account of its origin. */
+/** Creates a `DeviceSettingsState` stub with unscoped browser storage keys and paths. */
 export const deviceStub = () =>
   new DeviceSettingsState({
     key: (name) => name,

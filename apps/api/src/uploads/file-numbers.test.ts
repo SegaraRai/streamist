@@ -5,7 +5,7 @@ import { numberAudioFiles } from "./file-numbers.ts";
 const numbers = (...filenames: string[]) =>
   numberAudioFiles(filenames).map(({ discNumber, trackNumber }) => [discNumber, trackNumber]);
 
-it("numbers files by what their names start with", () => {
+it("infers disc and track numbers from leading filename prefixes", () => {
   expect(numbers("02 Song.flac", "01 Song.flac", "10.flac")).toEqual([
     [1, 2],
     [1, 1],
@@ -17,7 +17,7 @@ it("numbers files by what their names start with", () => {
   ]);
 });
 
-it("falls back to the order of the names when some have no number or share one", () => {
+it("falls back to natural filename order when numbers are missing or duplicated", () => {
   expect(numbers("b.flac", "99 Balloons.flac", "a10.flac", "a9.flac")).toEqual([
     [1, 4],
     [1, 1],
@@ -34,7 +34,7 @@ it("falls back to the order of the names when some have no number or share one",
   ]);
 });
 
-it("takes the number of a lone file only when it has a leading zero", () => {
+it("numbers a single file only when its prefix has a leading zero", () => {
   expect(numbers("take.flac")).toEqual([[1, 0]]);
   expect(numbers("99 Balloons.flac")).toEqual([[1, 0]]);
   expect(numbers("07 Song.flac")).toEqual([[1, 7]]);

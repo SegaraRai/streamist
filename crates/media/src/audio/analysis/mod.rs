@@ -22,7 +22,7 @@ pub use waveform::Waveform;
 
 pub(crate) use base64::base64;
 
-/// Names the measurements; a change to any of them that alters results takes a new name.
+/// Schema version for audio analysis; bump whenever a change alters output values.
 pub const ALGORITHM: &str = "streamist-audio-analysis/2";
 
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ pub struct Signal {
     pub stereo_correlation: Option<f64>,
 }
 
-/// Two decimals: finer than any of these measurements is meaningful.
+/// Rounds to two decimal places (beyond the precision needed for these measurements).
 fn round(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }

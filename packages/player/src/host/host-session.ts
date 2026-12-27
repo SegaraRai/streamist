@@ -24,17 +24,17 @@ import { HostPlayer } from "./host-player.ts";
 import { HostSettingsState } from "./host-settings.ts";
 import type { HostMessage, HostNetwork, HostScope, OpenMessage, PageMessage } from "./protocol.ts";
 
-/** Converted artwork is named in the media, and only put in where the native player takes it. */
+/** Prefix for placeholder artwork IDs resolved to data URLs before native player calls. */
 const READY_ARTWORK = "ready:";
 const KEPT_ARTWORK = 16;
 
-/** How long a command waits for the library that the host reads after a sign-in. */
+/** Max time (ms) a command waits for the host library cache to populate after sign-in. */
 const LIBRARY_WAIT_MILLIS = 20_000;
 
 export interface HostSessionOptions {
-  /** The API as the scope reaches it through the host. */
+  /** Creates an `ApiTransport` for the given host scope. */
   api(scope: HostScope): ApiTransport;
-  /** Opens the connection to the account's hub. */
+  /** Optional custom `PlaybackLink` factory (defaults to `PlaybackConnect`). */
   connect?: (
     api: ApiTransport,
     handlers: PlaybackConnectHandlers,
@@ -42,7 +42,7 @@ export interface HostSessionOptions {
   ) => PlaybackLink;
 }
 
-/** The playback of the account and profile that is open: the player and what it runs in. */
+/** Active playback session state for the currently open account and profile. */
 interface Open {
   readonly scope: HostScope;
   readonly opening: OpenMessage;
@@ -50,7 +50,7 @@ interface Open {
   readonly library: HostLibrary;
   readonly settings: HostSettingsState;
   network: HostNetwork;
-  /** The connection to the hub, to try again at once. */
+  /** Wakeup callbacks for the active hub connection. */
   link: {
     reconnect: () => void;
     focus: () => void;
@@ -58,8 +58,8 @@ interface Open {
 }
 
 /**
- * The player of the app, which lives as long as the app does. It belongs to the account and
- * profile opened last: opening another stops it and starts one for that.
+ * Long-lived host playback controller. Manages one active account/profile scope at a time;
+ * opening a different scope stops the previous `HostPlayer` and starts a new one.
  */
 export class HostSession {
   readonly #bridge: HostBridge;
@@ -69,14 +69,14 @@ export class HostSession {
   readonly #libraryWaits = new Set<() => void>();
   readonly #sending = new Map<string, Promise<void>>();
   #open: Open | null = null;
-  /** What the pages said, in turn: what comes after an opening is for the player it opens. */
+  /** Serialized queue of incoming host/page operations so commands run in arrival order. */
   #work = Promise.resolve();
-  /** Whether the native player and the pages are about to be told what changed. */
+  /** Whether a deferred `#changed()` notification flush is already scheduled. */
   #telling = false;
   #tellAgain = false;
   #remembered: string | null = null;
   #pulling: Promise<void> = Promise.resolve();
-  /** The queue's JSON, which is large and seldom changes, as it is saved every few seconds. */
+  /** Cached JSON serialization of the last saved queue to avoid re-stringifying unchanged queues. */
   #queueJson: {
     queue: PlaybackQueueWire;
     json: string;
@@ -144,8 +144,8 @@ export class HostSession {
   }
 
   /**
-   * Opens what the last page had open. The hub is only asked afterwards: music that sounds
-   * already goes on at once, as while the hub cannot be reached.
+   * Reopens the last active scope without a page. Starts offline first so already-playing audio
+   * (e.g. from a headset) is adopted immediately before contacting the hub.
    */
   async #resume(): Promise<void> {
     const json = this.#open ? null : this.#bridge.loadOpening();
@@ -169,7 +169,7 @@ export class HostSession {
     }
   }
 
-  /** Stops with the app, if the user wants that. What was open is remembered for a headset. */
+  /** Stops playback when the app closes unless background playback is enabled; keeps opening for headset resume. */
   async #closed(): Promise<void> {
     const open = this.#open;
     if (!open || this.#bridge.playsWhenClosed()) {
@@ -180,7 +180,7 @@ export class HostSession {
     await this.#bridge.invoke("playback_end", {});
   }
 
-  /** Remembers what is open, for `#resume`. */
+  /** Persists the current scope opening so `#resume` can restore it without a page. */
   #remember({ opening, settings, network }: Open): void {
     const json = JSON.stringify({
       ...opening,
@@ -224,7 +224,7 @@ export class HostSession {
         return;
       case "command":
         await this.#libraryPresent(open);
-        // Not awaited: a track that loads slowly must not hold up the next command.
+        // Do not await: a slow track load must not block subsequent commands.
         void player.command(message.command);
         return;
       case "transfer":
@@ -270,7 +270,7 @@ export class HostSession {
       now.opening.user.id === user.id &&
       now.opening.deviceId === deviceId
     ) {
-      // Another page of the same: the music plays on.
+      // Another page opened for the same scope; keep playback running.
       now.settings.opened(settings);
       now.network = network;
       this.#remember(now);
@@ -329,8 +329,8 @@ export class HostSession {
   }
 
   /**
-   * Has the host keep up with the library while no page does: the forwarder of the API keeps what
-   * passes. Notices that come meanwhile find the library new enough once it is their turn.
+   * Syncs the host's local library cache when no page is open to do so. Requests are serialized
+   * so queued notifications skip redundant syncs once the revision is already up to date.
    */
   #pullLibrary(scope: HostScope, revision: number | null): Promise<void> {
     this.#pulling = this.#pulling
@@ -344,7 +344,7 @@ export class HostSession {
     return this.#pulling;
   }
 
-  /** After a sign-in, the page may ask for a track before the host has the library. */
+  /** Waits for the host library cache to become available if a command arrives right after sign-in. */
   #libraryPresent({ library }: Open): Promise<void> | void {
     if (library.present) {
       return;
@@ -396,7 +396,7 @@ export class HostSession {
       readyArtwork: ({ artwork }) =>
         artwork && this.#artwork.has(artwork.id) ? `${READY_ARTWORK}${artwork.id}` : undefined,
       prefetchCount: () => open().network.prefetch,
-      // The native player shows what it has loaded.
+      // No-op: the native player manages system media controls directly from loaded media.
       showInSystemControls: () => {},
 
       openLink: (_userId, handlers) => {
@@ -412,7 +412,7 @@ export class HostSession {
 
       loadPlayer: async (_userId, resolve) => {
         if (this.#open !== open()) {
-          // Leaving the hub looks like losing it, but nothing is to be restored for this one.
+          // Scope is closing; do not restore offline state during teardown.
           return null;
         }
         const json = bridge.loadPlayer(account, profile);
@@ -430,7 +430,7 @@ export class HostSession {
         bridge.savePlayer(account, profile, this.#playerJson(snapshot));
       },
 
-      // Only this player keeps plays here, and the host ends those that a crash left open.
+      // No-op: only this host process writes play records, and the native host finalizes crashed ones.
       holdPlay: () => () => {},
       savePlay: async (_userId, play, isOpen) => {
         bridge.savePlay(account, profile, play.id, JSON.stringify(play), isOpen);
@@ -449,7 +449,7 @@ export class HostSession {
     return `{"queue":${this.#queueJson.json},${JSON.stringify(rest).slice(1)}`;
   }
 
-  /** Sends the plays that wait, one round at a time; a call meanwhile starts another after it. */
+  /** Uploads pending play records sequentially per scope, chaining concurrent calls. */
   #sendPlays(scope: HostScope, api: ApiTransport): Promise<void> {
     const key = `${scope.account}/${scope.profile}`;
     const sending = (this.#sending.get(key) ?? Promise.resolve())
@@ -492,7 +492,7 @@ export class HostSession {
     },
   };
 
-  /** Puts the artwork that `readyArtwork` named into the media a command has. */
+  /** Replaces `ready:<id>` artwork placeholders in native player args with cached data URLs. */
   #withArtwork(args: Record<string, unknown>): Record<string, unknown> {
     interface Media {
       artwork?: string | undefined;
@@ -539,7 +539,7 @@ export class HostSession {
     };
   }
 
-  /** The handlers of a connection to the hub, after which the pages may have to hear of it. */
+  /** Wraps hub connection handlers so state changes schedule a `#changed()` flush to pages. */
   #watched(handlers: PlaybackConnectHandlers): PlaybackConnectHandlers {
     const then =
       <Args extends unknown[]>(handler: (...args: Args) => void) =>
@@ -552,7 +552,7 @@ export class HostSession {
       onConnection: then((state) => {
         handlers.onConnection(state);
         if (state === "connected") {
-          // What could not be sent before can be now.
+          // Retry uploading any play history queued while offline.
           void this.#open?.player.sendHistory();
         }
       }),
@@ -567,8 +567,8 @@ export class HostSession {
   }
 
   /**
-   * Something may have changed. Everything that changes the player passes here, as nothing runs
-   * effects in the host: the backend and the pages are told once what follows from it is done.
+   * Schedules a deferred sync of backend followers and page view updates. Because the host has no
+   * reactive effects, all state mutations funnel through here.
    */
   #changed(): void {
     if (this.#telling) {
@@ -591,7 +591,7 @@ export class HostSession {
     }, 0);
   }
 
-  /** Tells the pages, and answers whether there is one. */
+  /** Publishes a scoped message to open pages; returns true if any page received it. */
   #publish({ account, profile }: HostScope, message: DistributiveOmit<HostMessage>): boolean {
     return this.#bridge.publish(
       JSON.stringify({

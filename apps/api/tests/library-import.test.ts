@@ -205,7 +205,7 @@ async function importer() {
   return { db, lib, objects, userId, caller, send, revision };
 }
 
-it("imports a whole library in any order and keeps its dates", async () => {
+it("imports a full library regardless of entity order and preserves timestamps", async () => {
   const { db, lib, objects, userId, caller, send } = await importer();
   try {
     const data0 = library(userId);
@@ -239,7 +239,7 @@ it("imports a whole library in any order and keeps its dates", async () => {
     if (!synced.ok || !before.ok) {
       throw new Error("sync failed");
     }
-    // The import leaves no history to replay: clients load the library afresh.
+    // Bulk import emits no sync events, forcing clients to load a full snapshot.
     expect(synced.data.mode).toBe("snapshot");
     const track = synced.data.entities.find((entity) => entity.id === data0.track.id);
     expect(track).toMatchObject({
@@ -247,7 +247,7 @@ it("imports a whole library in any order and keeps its dates", async () => {
       updatedAt: data0.record.updatedAt,
       revision: 1,
       analysis: { integratedLufs: -9 },
-      // The track names the CUE sheet that cut it from its audio file, ready to download.
+      // The track references the CUE sheet that split it from its source audio file, with a download path.
       sourceFile: {
         filename: "album.flac",
         cueSheet: {
@@ -285,7 +285,7 @@ it("imports a whole library in any order and keeps its dates", async () => {
       outcome: "duplicate",
     });
 
-    // A later batch may name what an earlier one brought.
+    // Subsequent batches may reference entities created by earlier batches.
     const second = data(
       await send("batch-2", {
         entities: [{ ...data0.artist, entityType: "artist", id: randomUUIDv7(), name: "Other" }],
@@ -297,7 +297,7 @@ it("imports a whole library in any order and keeps its dates", async () => {
   }
 });
 
-it("refuses a batch that would leave the library inconsistent, writing nothing", async () => {
+it("rejects an inconsistent import batch without writing any changes", async () => {
   const { db, objects, userId, send, revision } = await importer();
   try {
     const data0 = library(userId);
@@ -343,7 +343,7 @@ it("refuses a batch that would leave the library inconsistent, writing nothing",
   }
 });
 
-it("refuses a batch whose album is deleted while its objects are checked", async () => {
+it("rejects an import batch if its referenced album is deleted during R2 verification", async () => {
   const { db, lib, objects, userId, caller, send, revision } = await importer();
   try {
     const { entities, album, track, objects: stored } = library(userId);

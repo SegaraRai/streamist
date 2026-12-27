@@ -32,7 +32,7 @@ function matchesCurrent(saved: SavedTrack, current: OfflineTrack): boolean {
   return saved.images.every((image, index) => image === currentImages[index]);
 }
 
-/** What saving offline needs from the app it belongs to. */
+/** Host interface required by `OfflineState` from `AppState`. */
 export interface OfflineHost {
   readonly client: ClientContext;
   readonly library: LibraryState;
@@ -40,16 +40,16 @@ export interface OfflineHost {
   error: UiMessage | null;
 }
 
-/** The music saved on this device, as the pages show it and change it. */
+/** Reactive state and actions for tracks saved offline on this device. */
 export class OfflineState {
-  /** Set while the music being saved is not all there yet. */
+  /** Active batch download progress, or null when no tracks are queued. */
   progress = $state.raw<OfflineProgress | null>(null);
 
   #store = $state.raw<OfflineStore | null>(null);
   #saved = $state.raw<ReadonlyMap<string, SavedTrack>>(new Map());
   #waiting = $state.raw<ReadonlySet<string>>(new Set());
   readonly #host: OfflineHost;
-  /** The saved files for the player, which must not start over when another track is saved. */
+  /** Non-reactive map of saved track URLs for the player so saving another track does not re-trigger playback effects. */
   #urls: ReadonlyMap<string, string> = new Map();
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
@@ -89,7 +89,7 @@ export class OfflineState {
     this.#host = host;
   }
 
-  /** Whether this device can save music at all. */
+  /** Whether offline storage is supported and initialized on this device. */
   get available(): boolean {
     return this.#store !== null;
   }
@@ -110,7 +110,7 @@ export class OfflineState {
     return this.#urls.get(trackId);
   }
 
-  /** Reads what is saved for the user's current profile. */
+  /** Initializes the offline store for the current profile and subscribes to updates. */
   async start(userId: string): Promise<void> {
     const store = createOfflineStore(this.#host.client, userId);
     if (!store) {
@@ -127,7 +127,7 @@ export class OfflineState {
       });
       this.#store = store;
     } catch (error) {
-      // The library works without its offline copies.
+      // Offline storage is optional; the library remains usable without cached copies.
       console.error("Music saved offline is unavailable", error);
     }
   }

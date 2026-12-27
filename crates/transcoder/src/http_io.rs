@@ -12,14 +12,14 @@ use url::{Host, Url};
 
 use crate::error::AppError;
 
-/// How what is stored is cached, as `MEDIA_CACHE_CONTROL` in `@streamist/core` has it.
+/// Cache-Control header for stored objects, matching `MEDIA_CACHE_CONTROL` in `@streamist/core`.
 const CACHE_CONTROL: &str = "private, max-age=14400, immutable";
 
 #[derive(Debug)]
 pub struct TransferResult {
     pub bytes: u64,
     pub sha256: String,
-    /// What ZIP archives record for the file.
+    /// CRC-32 checksum used by ZIP archives.
     pub crc32: u32,
 }
 

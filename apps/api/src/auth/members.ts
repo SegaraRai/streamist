@@ -1,5 +1,5 @@
-// The instance's members, the registration links that add them, and how its daily backups
-// went. The routes require the `members` scopes, which only the instance owner holds.
+// Instance member management, registration invitations, and daily backup status.
+// All routes require `members` scopes, which are restricted to the instance owner.
 
 import {
   INVITATION_EXPIRY_DAYS,

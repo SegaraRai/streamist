@@ -1,4 +1,4 @@
-/** Encodings that text files come in, in the order a tie is settled. */
+/** Supported text encodings, ordered by tie-breaking priority. */
 export const TEXT_ENCODINGS = [
   "utf-8",
   "utf-16le",
@@ -19,13 +19,13 @@ export interface TextReading {
 }
 
 export interface TextDecoding extends TextReading {
-  /** False when another encoding reads the file nearly as well. */
+  /** False when another encoding produces a comparably high-scoring decoding. */
   confident: boolean;
-  /** Every distinct text an encoding reads the file as, best first. */
+  /** Distinct candidate decodings across supported encodings, ordered best first. */
   readings: TextReading[];
 }
 
-/** The legacy encodings tried when a file is neither Unicode with a BOM nor valid UTF-8. */
+/** Legacy encodings attempted when input is neither BOM-marked UTF-16 nor valid UTF-8. */
 const LEGACY_ENCODINGS = [
   "shift_jis",
   "euc-jp",
@@ -35,7 +35,7 @@ const LEGACY_ENCODINGS = [
   "windows-1252",
 ] as const satisfies readonly TextEncoding[];
 
-/** How much better per non-ASCII character the best reading must be to need no question. */
+/** Minimum per-character score margin over the runner-up required for `confident: true`. */
 const CONFIDENT_MARGIN = 0.5;
 
 export function byteView(bytes: ArrayBuffer | ArrayBufferView): Uint8Array {
@@ -52,7 +52,7 @@ function decode(view: Uint8Array, encoding: TextEncoding): string | null {
   }
 }
 
-/** The byte order of UTF-16 without a BOM: ASCII commands leave every other byte zero. */
+/** Detects BOM-less UTF-16 endianness by checking for alternating zero bytes from ASCII characters. */
 function unmarkedUtf16(view: Uint8Array): "utf-16le" | "utf-16be" | null {
   const length = Math.min(view.length, 4096) & ~1;
   if (length < 8) {
@@ -75,9 +75,8 @@ function unmarkedUtf16(view: Uint8Array): "utf-16le" | "utf-16be" | null {
 }
 
 /**
- * How natural a character is in a title or a filename. Kana, hangul, ideographs and Latin
- * letters are what they hold; controls, private use and halfwidth katakana are what a wrong
- * encoding makes of them.
+ * Heuristic character plausibility score for titles and filenames: rewards kana, hangul, CJK
+ * ideographs, and accented Latin; penalizes control chars, private-use code points, and halfwidth katakana.
  */
 function characterScore(code: number): number {
   if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) {
@@ -123,7 +122,7 @@ function characterScore(code: number): number {
   return -1;
 }
 
-/** The mean score of the characters outside ASCII; a text without any scores 0. */
+/** Mean plausibility score across non-ASCII and control characters (0 for plain ASCII). */
 function textScore(text: string): number {
   let total = 0;
   let count = 0;
@@ -138,13 +137,13 @@ function textScore(text: string): number {
 }
 
 /**
- * Reads a text file whose encoding is not known. A BOM, unmarked UTF-16 and valid UTF-8 settle it;
- * otherwise each legacy encoding that reads the file is scored by how natural its text is, and
- * the reading is confident only when no other comes close.
+ * Detects the encoding of raw bytes. Checks UTF-16 BOM, BOM-less UTF-16, and strict UTF-8 first;
+ * otherwise scores each decodable legacy encoding and sets `confident: true` only if the top score
+ * beats the runner-up by `CONFIDENT_MARGIN`.
  */
 export function detectTextEncoding(
   bytes: ArrayBuffer | ArrayBufferView,
-  /** Whether a text is of the format that the file should have, which a wrong reading may break. */
+  /** Format validator used to prefer encodings that produce valid file syntax. */
   parses: (text: string) => boolean,
 ): TextDecoding {
   const view = byteView(bytes);
@@ -179,13 +178,13 @@ export function detectTextEncoding(
       right.score - left.score ||
       TEXT_ENCODINGS.indexOf(left.encoding) - TEXT_ENCODINGS.indexOf(right.encoding),
   );
-  // Encodings that agree on the text are one reading, named by the encoding preferred.
+  // Deduplicate encodings that produce identical decoded text, keeping the highest-priority name.
   const distinct = ranked.filter(
     (reading, index) => ranked.findIndex(({ text }) => text === reading.text) === index,
   );
   const [best, second] = distinct;
   if (!best) {
-    // windows-1252 reads any byte, so a file always has a reading; this keeps the type honest.
+    // Fallback for type safety: windows-1252 decodes any byte sequence.
     return settled("windows-1252", new TextDecoder("windows-1252").decode(view));
   }
   return {

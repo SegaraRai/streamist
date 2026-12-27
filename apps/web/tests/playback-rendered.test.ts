@@ -66,7 +66,7 @@ const session: PlaybackSession = {
 const view = (): PlayerView =>
   playerView({ serverTime: 3_000, devices: [livingRoom], session }, libraryIndexOf(entities))!;
 
-/** A player of a page whose library holds `held` of the tracks. */
+/** Creates a `PlayerState` backed by a library containing only the `held` tracks. */
 function pagePlayer(held = tracks) {
   const byId = new Map(held.map((track) => [track.id, track]));
   return new PlayerState({
@@ -113,7 +113,7 @@ const shown = (player: PlayerState) => ({
   previous: player.queue[player.currentIndex - 1]?.track.id,
 });
 
-it("names no device while the player is dormant", () => {
+it("omits the active device when the playback session is dormant", () => {
   const overview = {
     serverTime: 3_000,
     devices: [livingRoom],
@@ -154,9 +154,9 @@ it("names no device while the player is dormant", () => {
   });
 });
 
-it("shows from the page what it shows once it has joined the hub", async () => {
+it("renders the same player state from SSR seed data as after connecting to the hub", async () => {
   vi.stubGlobal("navigator", { onLine: true });
-  // The page of a large library has none of the tracks: they come with the player.
+  // On a large library page, tracks are not in the page payload; they arrive with the player seed.
   const player = pagePlayer([]);
   player.seed({ ...view(), entities }, HERE);
   const before = shown(player);
@@ -188,7 +188,7 @@ it("shows from the page what it shows once it has joined the hub", async () => {
   }
 });
 
-it("holds what the user does until the hub answers, and then does it in order", async () => {
+it("queues user commands until the hub connects and replays them in order", async () => {
   vi.stubGlobal("navigator", { onLine: true });
   const player = pagePlayer();
   player.seed(view(), HERE);

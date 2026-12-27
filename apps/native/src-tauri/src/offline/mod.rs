@@ -1,6 +1,5 @@
-//! The music saved on this device, which the host owns: it keeps the record of it in SQLite and
-//! its files in the app's data directory or a folder the user chose, and downloads what waits
-//! whether or not a page shows it. Pages choose tracks and show what the host reports.
+//! Host-owned offline storage: SQLite metadata and downloaded media files in the app data
+//! directory or a user-selected folder, with a background downloader independent of open pages.
 
 pub mod commands;
 mod database;
@@ -18,5 +17,5 @@ pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
 pub use player::Opening;
 pub use service::{Offline, file_name, start, tell_pages_of};
 
-/// Left free on the device.
+/// Minimum free disk space reserved on the storage volume (in bytes).
 pub const RESERVED_BYTES: u64 = 500_000_000;

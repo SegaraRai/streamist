@@ -4,12 +4,12 @@ import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
 
 /**
- * Asks the API Worker for `path` with the credentials of the page being rendered, or posts `body`
- * to it as JSON. Null outside an account's pages.
+ * Sends a GET (or JSON POST when `body` is provided) request to the API Worker using the current
+ * page's credentials. Returns null outside scoped account routes.
  */
 export async function pageRequest(path: string, body?: unknown): Promise<Response | null> {
   const event = getRequestEvent();
-  // Remote queries may not read `event.url`; the server hook records the page instead.
+  // Remote queries cannot read `event.url`; use the URL captured by the server hook.
   const pageUrl = event.locals.pageUrl ?? event.url;
   const scope = scopeFromPath(pageUrl.pathname);
   if (!scope) {
@@ -17,7 +17,7 @@ export async function pageRequest(path: string, body?: unknown): Promise<Respons
   }
   const headers = new Headers(event.request.headers);
   if (body !== undefined) {
-    // The page's own request describes the form it sent, not this body.
+    // Remove original request content-length since we are sending a new JSON payload.
     headers.delete("content-length");
     headers.set("content-type", "application/json");
   }
@@ -34,9 +34,8 @@ export async function pageRequest(path: string, body?: unknown): Promise<Respons
 }
 
 /**
- * Reads the API as the page being rendered, for remote queries that let a first render show what
- * the browser would otherwise read after hydrating. Null outside an account's pages. A path
- * answers null when it fails.
+ * Returns a JSON GET helper bound to the current page's credentials for SSR remote queries, or
+ * null outside scoped account routes. Individual failed requests resolve to null.
  */
 export function pageApi(): ((path: string) => Promise<unknown>) | null {
   const event = getRequestEvent();

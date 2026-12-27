@@ -33,7 +33,7 @@ describe("scoped API transport", () => {
     return fetch;
   }
 
-  it("fails like fetch when the native host answers without a connection", async () => {
+  it("throws TypeError like fetch when the native host reports offline", async () => {
     vi.stubGlobal("fetch", async () => {
       return new Response("{}", { status: 502, headers: { "x-streamist-offline": "1" } });
     });
@@ -51,7 +51,7 @@ describe("scoped API transport", () => {
     expect(new Headers(init?.headers).get("x-streamist-profile")).toBe(profileId);
   });
 
-  it("names the owner's view too, so another tab's profile cookie does not apply", async () => {
+  it("sends the owner profile header explicitly so another tab's cookie does not apply", async () => {
     const fetch = stubFetch();
     await createApiTransport(browserScope, () => null).request("/uploads", {
       method: "POST",
@@ -61,7 +61,7 @@ describe("scoped API transport", () => {
     expect(new Headers(init?.headers).get("x-streamist-profile")).toBe("owner");
   });
 
-  it("answers native requests for the scope in their path, not a selected profile", async () => {
+  it("uses the scope in native request paths rather than the selected profile header", async () => {
     const fetch = stubFetch();
     const a = createApiTransport(nativeScope("a".repeat(64), null), () => "ignored");
     const b = createApiTransport(nativeScope("b".repeat(64), "p-1"), () => "ignored");
@@ -87,7 +87,7 @@ describe("scoped API transport", () => {
     expect(scopedHref(scope, "https://example.org/")).toBe("https://example.org/");
   });
 
-  it("waits as long as a rate-limited request asks and tries it again", async () => {
+  it("retries a rate-limited request after the Retry-After delay", async () => {
     vi.useFakeTimers();
     const responses = [
       new Response("{}", { status: 429, headers: { "retry-after": "2" } }),
@@ -122,7 +122,7 @@ describe("scoped API transport", () => {
     vi.useRealTimers();
   });
 
-  it("waits through an update of the server, and gives up after ten minutes", async () => {
+  it("retries during a server update and gives up after ten minutes", async () => {
     vi.useFakeTimers();
     const updating = () =>
       new Response("{}", {
@@ -154,7 +154,7 @@ describe("scoped API transport", () => {
     vi.useRealTimers();
   });
 
-  it("returns a refusal that asks to wait past a minute, such as the daily ceiling", async () => {
+  it("does not retry a 429 response with Retry-After over one minute", async () => {
     const fetch = vi.fn(
       async () =>
         new Response("{}", {

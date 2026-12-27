@@ -12,25 +12,25 @@ import { PlaybackContextKindSchema } from "./play-queue.ts";
 import { PlaybackDeviceKindSchema } from "./playback.ts";
 
 /*
- * What was played. A device writes one record for each stretch in which it played a track, and
- * sends it once that ends. A record says what happened, never what it means: whether a play
- * counts or was a skip is worked out by whoever reads it, so that the rule can change.
+ * Play-history recording schemas. Clients emit one record per continuous playback segment when
+ * it ends. Records store raw facts without pre-classifying plays vs. skips so aggregation rules
+ * can evolve independently.
  */
 
 export const PLAY_PAGE = 50;
 
-/** A play counts once it sounded for this long, or for half of the track. */
+/** Minimum listened duration (ms) for a play to count, alongside the 50%-of-track rule. */
 export const PLAY_COUNTED_MILLIS = 4 * 60_000;
 
-/** The records one request carries at most. */
+/** Maximum play records accepted in a single batch upload request. */
 export const PLAY_BATCH = 100;
 
-/** Why a stretch began. `resumed`: after another device, or this one before a reload, played it. */
+/** Reason a playback segment started (`resumed` covers device transfers and page reloads). */
 const PlayStartReasonSchema = z.enum(["selected", "auto", "next", "previous", "repeat", "resumed"]);
 
 export type PlayStartReason = z.infer<typeof PlayStartReasonSchema>;
 
-/** Why it ended. `interrupted`: the page went away; `replaced`: something else was chosen. */
+/** Reason a playback segment ended (`interrupted`: page unload/crash; `replaced`: another track selected). */
 const PlayEndReasonSchema = z.enum([
   "finished",
   "next",
@@ -45,20 +45,20 @@ export type PlayEndReason = z.infer<typeof PlayEndReasonSchema>;
 
 const MillisSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
-/** Milliseconds since the epoch, within what ISO 8601 writes with a four-digit year. */
+/** Epoch milliseconds bounded to four-digit ISO 8601 years. */
 const MomentSchema = z
   .int()
   .nonnegative()
   .max(Date.UTC(9999, 0, 1));
 
 export const PlaySchema = z.object({
-  /** Minted by the device, so that a record sent twice is kept once. */
+  /** Client-generated UUIDv7 for idempotent deduplication on retries. */
   id: z.uuidv7(),
-  /** The same for every stretch of one play, which may move between devices. */
+  /** Shared identifier grouping segments of the same logical play across device transfers. */
   playId: z.string().min(1).max(CLIENT_ID_MAX_LENGTH),
   trackId: TrackIdSchema,
   albumId: AlbumIdSchema.nullable(),
-  /** The names as they were, which outlive the track. */
+  /** Denormalized metadata snapshot preserved even if the track is later renamed or deleted. */
   trackTitle: NonEmptyTextSchema,
   artistName: z.string().trim().max(TEXT_MAX_LENGTH),
   albumTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable(),
@@ -66,13 +66,13 @@ export const PlaySchema = z.object({
   startedAt: MomentSchema,
   utcOffsetMinutes: z.int().min(-1_440).max(1_440),
   endedAt: MomentSchema,
-  /** How long it sounded, without pauses and what was skipped over. */
+  /** Actual audible playback duration in milliseconds, excluding pauses and seeks. */
   listenedMs: MillisSchema,
   endPositionMs: MillisSchema,
   durationMs: MillisSchema,
   startReason: PlayStartReasonSchema,
   endReason: PlayEndReasonSchema,
-  /** The listener queued it, rather than it being part of what was playing. */
+  /** True if the track was manually queued by the user rather than part of the context. */
   userQueued: z.boolean(),
   shuffled: z.boolean(),
   contextKind: PlaybackContextKindSchema.nullable(),
@@ -87,7 +87,7 @@ export const RecordPlaysRequestSchema = z.object({
   plays: z.array(PlaySchema).min(1).max(PLAY_BATCH),
 });
 
-/** A play as the history lists it, however many devices it moved across. */
+/** Aggregated play summary returned by the history list endpoint (grouped by `playId`). */
 const PlaySummarySchema = z.object({
   playId: z.string(),
   trackId: TrackIdSchema,
@@ -106,12 +106,12 @@ export const PlayPageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-/** What to erase from the history: one play, or everything that began since a time. */
+/** Request payload to purge either a single play by `playId` or all plays starting at or after `since`. */
 export const PlayPurgeRequestSchema = z.union([
   z.strictObject({
     playId: z.string().min(1).max(CLIENT_ID_MAX_LENGTH),
   }),
-  /** Milliseconds since the epoch; null erases it all. */
+  /** Epoch milliseconds cutoff; null purges all play history. */
   z.strictObject({
     since: MomentSchema.nullable(),
   }),
@@ -119,13 +119,13 @@ export const PlayPurgeRequestSchema = z.union([
 
 export type PlayPurgeRequest = z.infer<typeof PlayPurgeRequestSchema>;
 
-/** Which plays a purge covers, by when they began: from `from` until before `until`. */
+/** Half-open `[from, until)` timestamp range of purged plays. */
 export interface PlayPurgeRange {
   from: number;
   until: number;
 }
 
 export const PlayPurgeResultSchema = z.object({
-  /** How many records are gone. */
+  /** Number of play records deleted. */
   purged: z.int().nonnegative(),
 });

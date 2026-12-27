@@ -19,24 +19,23 @@ import {
 import { readCookie, type AppEnv } from "./principal.ts";
 
 /**
- * Device Bound Session Credentials (https://w3c.github.io/webappsec-dbsc/). A browser that holds
- * a key it cannot export binds its session to it: the session's cookie then lasts minutes, and the
- * browser renews it by signing a challenge. A copied cookie stops working when it expires; the
- * session itself still lasts as long as one that is not bound. Browsers without DBSC never ask,
- * and keep the long-lived cookie.
+ * Device Bound Session Credentials (https://w3c.github.io/webappsec-dbsc/). A browser with a
+ * non-exportable device key binds its session to that key: the session cookie becomes short-lived
+ * and is renewed by signing server challenges. A stolen cookie stops working once expired, while
+ * the underlying session keeps its full lifetime. Browsers without DBSC keep the long-lived cookie.
  */
 
 export const SESSION_COOKIE = "streamist_session";
 
-/** How long a bound session's cookie lasts in the browser. */
+/** Browser Max-Age in seconds for a device-bound session cookie. */
 export const DEVICE_TOKEN_SECONDS = 10 * 60;
 
 export const DBSC_ALGORITHMS = ["ES384", "ES256", "RS256"] as const;
 
-/** The server accepts a bound cookie a little past the browser's expiry, for clock skew. */
+/** Server-side grace window past cookie expiry to tolerate clock skew. */
 const DEVICE_TOKEN_GRACE_MILLIS = 60 * 1_000;
 
-/** Challenges come with each cookie, so the next renewal needs one request. */
+/** Lifetime of a renewal challenge; issued alongside each cookie so renewal takes one request. */
 const RENEWAL_CHALLENGE_MILLIS = 60 * 60 * 1_000;
 
 const PROOF_TYPE = "dbsc+jwt";
@@ -57,7 +56,7 @@ export function sessionCookie(token: string, secure: boolean, maxAgeSeconds: num
   return `${SESSION_COOKIE}=${token}; ${sessionCookieAttributes(secure)}; Max-Age=${maxAgeSeconds}`;
 }
 
-/** The header that asks a browser to bind the session it was just given. */
+/** Builds the `Secure-Session-Registration` header prompting the browser to bind the new session. */
 export function registrationHeader(
   challenge: string,
   algorithms: readonly string[] = DBSC_ALGORITHMS,
@@ -65,7 +64,7 @@ export function registrationHeader(
   return `(${algorithms.join(" ")});path="${REGISTRATION_PATH}";challenge="${challenge}"`;
 }
 
-/** Checks a DBSC proof's signature, logging why it was refused. */
+/** Verifies a DBSC proof signature and logs the rejection reason on failure. */
 async function signedBy(proof: KeyProof, key: PublicKey): Promise<boolean> {
   const checked = await checkProof(proof, key);
   if (!checked.ok) {
@@ -85,7 +84,7 @@ function secureCookies(context: DeviceContext): boolean {
   return context.env.STAGE !== "local";
 }
 
-/** Gives the browser its next cookie and challenge, and tells it how the session is renewed. */
+/** Issues the next bound cookie and challenge, and returns the DBSC session configuration. */
 function boundResponse(
   context: DeviceContext,
   sessionId: string,
@@ -116,8 +115,7 @@ function nextToken(now: number) {
 
 export const deviceSession = new Hono<AppEnv>();
 
-// The browser binds right after signing in, with the session's long-lived cookie and the
-// challenge that came with it.
+// The browser binds immediately after sign-in using the long-lived cookie and initial challenge.
 deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (context) => {
   const token = readCookie(context.req.raw, SESSION_COOKIE);
   const proof = parseProof(context.req.header("secure-session-response"), PROOF_TYPE);
@@ -153,7 +151,7 @@ deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (contex
   return boundResponse(context, bound.id, next.token, next.challenge);
 });
 
-/** Refuses a renewal and names the challenge to sign; an open challenge is kept, not replaced. */
+/** Rejects a renewal and returns the challenge to sign, preserving any open challenge. */
 async function challengeResponse(
   context: DeviceContext,
   sessionId: string,
@@ -187,7 +185,7 @@ deviceSession.post(
     const session = await findBoundSession.run(context.env.ACCOUNTS, { id: sessionId, now });
     const key = storedPublicKey(session?.device_key ?? null, DBSC_ALGORITHMS);
     if (!session || !key) {
-      // Signed out, expired or ended elsewhere: the browser forgets the session and its key.
+      // Signed out, expired, or revoked elsewhere: instruct the browser to terminate the bound session.
       return context.json({ continue: false });
     }
     const open =
@@ -209,7 +207,7 @@ deviceSession.post(
       usedChallenge: open,
     });
     if (!renewed) {
-      // Another renewal used the challenge first; name the one it left open.
+      // Another concurrent renewal consumed the challenge first; return the new open challenge.
       const current = await findBoundSession.run(context.env.ACCOUNTS, { id: sessionId, now });
       return current
         ? challengeResponse(context, sessionId, current.device_challenge, now)

@@ -1,7 +1,6 @@
 <!--
-  The tooltips of the whole page. Icon buttons and icons name themselves with `aria-label` for
-  assistive technology; this shows that name to a mouse or keyboard user who rests on them, so that
-  no control has to ask for a tooltip. Touch shows none.
+  Global tooltip host. Displays `aria-label` or `data-tooltip` text for icon buttons and truncated
+  labels on mouse hover or keyboard focus-visible. Disabled for touch pointers.
 -->
 <script lang="ts">
   import { style } from "stillwind/svelte";
@@ -10,7 +9,7 @@
   import { tooltipTarget } from "./tooltip-target.ts";
 
   const DELAY = 600;
-  /** Moving on from one tooltip to the next shows it at once, as a menu bar does. */
+  /** Grace period (ms) after hiding a tooltip during which the next tooltip opens immediately. */
   const WARM_FOR = 400;
   const MARGIN = 8;
 
@@ -31,7 +30,7 @@
           return;
         }
         text = label;
-        // Measured with its new text.
+        // Wait for DOM update so tooltip dimensions reflect the new text before positioning.
         await tick();
         if (target !== element) {
           return;
@@ -52,7 +51,7 @@
     target = null;
   }
 
-  /** Above the element, or below it where the top of the screen is too near. */
+  /** Positions the tooltip above `element`, flipping below if insufficient space at the top edge. */
   function place(element: Element) {
     if (!tip) {
       return;

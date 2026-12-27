@@ -5,8 +5,8 @@ import { z } from "zod";
 import { pageApi } from "#lib/server/page-api.ts";
 
 /**
- * What is in the trash, read with the page's own credentials so that the first render already
- * lists it. Null where it cannot be read; the page then reads it itself.
+ * Fetches trash entries during SSR using the page's credentials. Returns null on failure so the
+ * client can fetch them after hydration.
  */
 export const getTrashOverview = query(async () => {
   const read = pageApi();
@@ -19,7 +19,7 @@ export const getTrashOverview = query(async () => {
       .parse(await read("/manage/library/trash"));
     return {
       entries: answer.data.entries,
-      /** The time that days left are counted from, the same on the server and in the browser. */
+      /** Timestamp used to compute remaining retention days consistently between SSR and hydration. */
       readAt: Date.now(),
     };
   } catch {

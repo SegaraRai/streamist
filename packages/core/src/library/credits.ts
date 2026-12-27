@@ -10,8 +10,8 @@ import {
 } from "../text/text.ts";
 
 /**
- * What a credited artist did. The role classifies; `roleLabel` says it in the user's words
- * ("Strings arrangement", "Vocals"), so free wording never needs a role of its own.
+ * Structured credit role classification. Use `roleLabel` for free-form descriptions
+ * (e.g., "Strings arrangement", "Vocals") instead of adding custom enum values.
  */
 export const CREDIT_ROLES = [
   "primary",
@@ -68,7 +68,7 @@ export type ArtistCredit = z.infer<typeof ArtistCreditSchema>;
 const hasPrimaryArtist = (credits: readonly { role: string }[]) =>
   credits.some((credit) => credit.role === "primary");
 
-/** Credits a new or edited album or track must have: at least one primary artist. */
+/** Credit array schema for albums and tracks; requires at least one primary artist. */
 export const PrimaryArtistCreditsSchema = ArtistCreditsSchema.refine(
   hasPrimaryArtist,
   "A primary artist is required",
@@ -76,7 +76,7 @@ export const PrimaryArtistCreditsSchema = ArtistCreditsSchema.refine(
 
 const { creditedAs, leadingJoin, roleLabel } = ArtistCreditSchema.shape;
 
-/** Credits as somebody sends them. */
+/** Request input schema for artist credits with text normalization applied. */
 export const ArtistCreditsInputSchema = z
   .array(
     ArtistCreditSchema.extend({
@@ -94,7 +94,7 @@ export const ArtistCreditsInputSchema = z
   .max(LIMITS.credits)
   .refine(hasPrimaryArtist, "A primary artist is required");
 
-/** The artist an album or track is filed under: its first primary credit. */
+/** Returns the first primary artist ID from `credits`, falling back to the first credit or null. */
 export function primaryArtistId(
   credits: readonly {
     artistId: string;
@@ -108,7 +108,7 @@ export function isPerformingCredit(credit: Pick<ArtistCredit, "role">): boolean 
   return (PERFORMING_CREDIT_ROLES as readonly string[]).includes(credit.role);
 }
 
-/** Every artist credited on each track, in any role, on the track itself or on its album. */
+/** Maps each track ID to the set of all artist IDs credited in any role on the track or its album. */
 export function creditedArtistIds(library: {
   albums: readonly { id: string; credits: readonly { artistId: string }[] }[];
   tracks: readonly { id: string; albumId: string; credits: readonly { artistId: string }[] }[];
@@ -122,7 +122,7 @@ export function creditedArtistIds(library: {
   );
 }
 
-/** The join shown before a performer when its own is absent: " feat. " opens the featured artists. */
+/** Default join string before a performer when `leadingJoin` is null (`" feat. "` before the first featured artist, `", "` otherwise). */
 export function defaultLeadingJoin(
   credit: Pick<ArtistCredit, "role">,
   previous: Pick<ArtistCredit, "role">,
@@ -130,7 +130,7 @@ export function defaultLeadingJoin(
   return credit.role === "featured" && previous.role !== "featured" ? " feat. " : ", ";
 }
 
-/** One performer of an artist line, with the join shown before it ("" for the first). */
+/** Single performing credit segment for an artist display line, with its leading join string (`""` for the first). */
 interface ArtistLinePart<T> {
   credit: T;
   join: string;
@@ -138,8 +138,8 @@ interface ArtistLinePart<T> {
 }
 
 /**
- * The performers of an artist line in order, each with the join before it, so that a page can
- * link each name on its own. The first credit's join is never shown.
+ * Returns ordered performing credit segments with their leading join strings so UI components
+ * can render each artist name as a separate link. The first performer's join is always empty.
  */
 export function artistLineParts<
   T extends {
@@ -159,7 +159,7 @@ export function artistLineParts<
   });
 }
 
-/** The artist line of an album or track, from its performing credits in order: "A & B feat. C". */
+/** Formats performing credits into a display string such as `"A & B feat. C"`. */
 export function formatArtistCredits(
   credits: readonly {
     artistName: string;

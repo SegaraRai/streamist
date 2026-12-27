@@ -12,7 +12,7 @@
   let {
     onsave,
   }: {
-    /** Gets the optional scopes that the app is to hold. */
+    /** Called with the selected optional scopes to persist for `grant`. */
     onsave: (grant: AccountGrant, scopes: string[]) => Promise<void>;
   } = $props();
 

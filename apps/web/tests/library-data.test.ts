@@ -15,7 +15,7 @@ import { fixtureLibraryFor } from "../src/fixtures/profiles.ts";
 
 const whole = () => libraryContents(fixtureEntitiesFor("standard"));
 
-/** What the page showing `view` of the large fixture library comes with. */
+/** Builds partial `LibraryContents` for a given `view` of the large fixture library. */
 function rendered(view: LibraryView, query?: string) {
   const { entities, part } = partOfLibrary(fixtureEntitiesFor("large"), view, { query });
   return libraryContents(entities, part);
@@ -41,7 +41,7 @@ describe("library page data", () => {
     expect(collectionDetail(library, "missing")).toBeNull();
   });
 
-  it("tells what is not here yet from what the library lacks", () => {
+  it("distinguishes pending, partial, and complete library views", () => {
     expect(shownOf(NO_LIBRARY, "settings")).toBe("pending");
     expect(shownOf(whole(), "settings")).toBe("all");
     const albums = rendered("albums");
@@ -52,7 +52,7 @@ describe("library page data", () => {
     );
   });
 
-  it("lists the closest matches first, on the server as in the whole library", () => {
+  it("ranks closest search matches first identically in partial SSR and full library search", () => {
     const entities = fixtureEntitiesFor("large").map((entity, index) => {
       const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4]!;
       return entity.entityType === "artist"
@@ -80,7 +80,7 @@ describe("library page data", () => {
     expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
   });
 
-  it("finds on the server what the whole library finds, in the same order", () => {
+  it("returns the same search results and order for partial SSR and full library search", () => {
     const library = libraryContents(fixtureEntitiesFor("large"));
     const title = library.tracks.at(-1)!.title;
     const artist = collectionsOf(library, "artist").at(-1)!.title;

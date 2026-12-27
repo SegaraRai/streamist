@@ -1,13 +1,12 @@
 import type { Range } from "@tanstack/virtual-core";
 
 /**
- * How far beyond the screen lists are drawn, in pixels. The browser scrolls without waiting for
- * scripts, so this is what shows until they catch up: Android's fastest fling, 8000 pixels a
- * second (`ViewConfiguration`), covers 400 in three frames of a 60 Hz screen.
+ * Overscan buffer in pixels beyond each viewport edge so native compositor scrolling stays ahead
+ * of JS updates (Android's max fling of 8000 px/s covers ~400 px in 3 frames at 60 Hz).
  */
 export const OVERSCAN = 400;
 
-/** The rows that cover `OVERSCAN`. */
+/** Returns the number of rows needed to cover `OVERSCAN` pixels. */
 export function overscanRows(rowHeight: number): number {
   return rowHeight > 0 ? Math.ceil(OVERSCAN / rowHeight) : 1;
 }
@@ -17,7 +16,7 @@ export interface RowWindow {
   end: number;
 }
 
-/** The rows of one height that a scroll offset shows, and the overscan on either side. */
+/** Computes the `[start, end)` row window for uniform-height rows including overscan. */
 export function fixedRowWindow(
   count: number,
   scrollTop: number,
@@ -40,7 +39,7 @@ export function fixedRowWindow(
   };
 }
 
-/** How far a list is scrolled past its own top, when it or an element around it scrolls. */
+/** Computes how many pixels a list is scrolled past its top for either self or ancestor scrolling. */
 export function listScrollOffset(
   rootScrollTop: number,
   rootTop: number,
@@ -55,8 +54,8 @@ export function listScrollOffset(
 }
 
 /**
- * The rows to draw for a range, without a break between them: the ones it shows and its overscan,
- * or as many around `include` when that row is not among them.
+ * Returns a contiguous array of row indices covering `range` plus overscan, or shifted around
+ * `include` if that row falls outside the current window.
  */
 export function contiguousRows(range: Range, include = -1): number[] {
   const span = range.endIndex - range.startIndex;
@@ -71,17 +70,17 @@ export function contiguousRows(range: Range, include = -1): number[] {
 
 export interface GridMetrics {
   columns: number;
-  /** The height of every row, without the gap. */
+  /** Height of each rendered row in pixels, excluding row gap. */
   rowHeights: number[];
   rowGap: number;
 }
 
-/** Reads a laid out grid from its computed style; null while it has no rows. */
+/** Parses column count, row heights, and row gap from a grid's computed style, or null if empty. */
 export function gridMetrics(
   styles: Pick<CSSStyleDeclaration, "gridTemplateColumns" | "gridTemplateRows" | "rowGap">,
 ): GridMetrics | null {
   const columns = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
-  // Not a number without any rows, where the value is `none`.
+  // `gridTemplateRows` is `"none"` when no rows are rendered.
   const rowHeights = styles.gridTemplateRows
     .split(" ")
     .map((height) => Number.parseFloat(height))

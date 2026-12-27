@@ -8,27 +8,27 @@ const mixed = false;
 const decibels = (gain: number) => 20 * Math.log10(gain);
 
 describe("playback gain", () => {
-  it("turns a track down to the target", () => {
+  it("attenuates loud tracks to the target loudness", () => {
     expect(decibels(playbackGain(loudness, "track", inAlbum))).toBeCloseTo(-6);
     expect(decibels(playbackGain(loudness, "album", mixed))).toBeCloseTo(-3);
   });
 
-  it("follows the album only while it plays in order, on auto", () => {
+  it("uses album loudness only when playing in album order under auto mode", () => {
     expect(decibels(playbackGain(loudness, "auto", inAlbum))).toBeCloseTo(-3);
     expect(decibels(playbackGain(loudness, "auto", mixed))).toBeCloseTo(-6);
   });
 
-  it("never turns a quiet track up", () => {
+  it("never amplifies a quiet track above unity gain", () => {
     expect(playbackGain({ trackLufs: -20, albumLufs: -20 }, "auto", inAlbum)).toBe(1);
   });
 
-  it("leaves the volume alone when off or not measured", () => {
+  it("returns unity gain when normalization is off or loudness is unmeasured", () => {
     expect(playbackGain(loudness, "off", inAlbum)).toBe(1);
     expect(playbackGain(undefined, "auto", inAlbum)).toBe(1);
     expect(playbackGain({ trackLufs: null, albumLufs: null }, "auto", inAlbum)).toBe(1);
   });
 
-  it("takes the track's loudness where the album has none", () => {
+  it("falls back to track loudness when album loudness is missing", () => {
     expect(
       decibels(playbackGain({ trackLufs: -8, albumLufs: null }, "album", inAlbum)),
     ).toBeCloseTo(-6);
@@ -39,14 +39,14 @@ describe("album order", () => {
   const album = { kind: "album", id: "a" } as const;
   const inOrder = { shuffled: false, userQueued: false };
 
-  it("holds for contexts that go through albums", () => {
+  it("returns true for album-ordered contexts", () => {
     expect(playsInAlbumOrder(album, inOrder)).toBe(true);
     expect(playsInAlbumOrder({ kind: "library", id: null }, inOrder)).toBe(true);
     expect(playsInAlbumOrder({ kind: "playlist", id: "p" }, inOrder)).toBe(false);
     expect(playsInAlbumOrder(null, inOrder)).toBe(false);
   });
 
-  it("ends with shuffle and for tracks the listener queued", () => {
+  it("returns false when shuffled or user-queued", () => {
     expect(playsInAlbumOrder(album, { ...inOrder, shuffled: true })).toBe(false);
     expect(playsInAlbumOrder(album, { ...inOrder, userQueued: true })).toBe(false);
   });

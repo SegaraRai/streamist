@@ -131,7 +131,7 @@ describe("device key proofs", () => {
     expect(await verifyProof(proof!, key!)).toBe(true);
   });
 
-  it("refuses a proof from another key, a tampered payload, wrong signature length, or another algorithm", async () => {
+  it("rejects proofs from another key, tampered payloads, wrong signature lengths, or mismatched algorithms", async () => {
     for (const alg of ["ML-DSA-65", "ES384", "ES256"] as const) {
       const { pair, jwk } = await generateTestKey(alg);
       const other = await generateTestKey(alg);
@@ -166,7 +166,7 @@ describe("device key proofs", () => {
     }
   });
 
-  it("names why a proof was refused, telling a runtime failure from a bad proof", async () => {
+  it("reports the rejection reason, distinguishing runtime failures from invalid proofs", async () => {
     const { pair, jwk } = await generateTestKey("ES256");
     const other = await generateTestKey("ES256");
     const header = {
@@ -194,7 +194,7 @@ describe("device key proofs", () => {
       await checkProof({ ...proof, header: { ...proof.header, alg: "ES384" } }, key),
     ).toMatchObject({ ok: false, reason: "algorithm-mismatch" });
 
-    // A point off the curve cannot be imported: the server could not check the proof at all.
+    // An off-curve point cannot be imported, so the server cannot verify the proof.
     const offCurve = {
       alg: "ES256" as const,
       jwk: { ...key.jwk, x: base64Url(new Uint8Array(32)), y: base64Url(new Uint8Array(32)) },
@@ -205,7 +205,7 @@ describe("device key proofs", () => {
     });
   });
 
-  it("offers only the algorithms the runtime can verify, in the protocol's order", async () => {
+  it("advertises only the algorithms the runtime can verify, in protocol order", async () => {
     // Node verifies every algorithm Streamist accepts.
     expect(await availableAlgorithms(DPOP_ALGORITHMS)).toEqual([...DPOP_ALGORITHMS]);
     expect(await availableAlgorithms(DBSC_ALGORITHMS)).toEqual([...DBSC_ALGORITHMS]);

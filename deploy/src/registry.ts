@@ -13,7 +13,7 @@ const MANIFEST_TYPES = [
 ];
 
 export interface Repository {
-  /** Where the registry's API is, such as `https://registry.cloudflare.com`. */
+  /** Base URL of the registry API (e.g., `https://registry.cloudflare.com`). */
   origin: string;
   name: string;
   /** The `Authorization` header. */
@@ -46,7 +46,7 @@ async function request(
 ): Promise<Response> {
   const url = new URL(path, `${repository.origin}/v2/${repository.name}/`);
   const headers = new Headers(init.headers);
-  // A registry may hand uploads to another host, which must not get its credentials.
+  // A registry may redirect blob uploads to another host; do not forward registry credentials to it.
   if (url.origin === new URL(repository.origin).origin) {
     headers.set("authorization", repository.authorization);
   }
@@ -77,7 +77,7 @@ async function fetchManifest(repository: Repository, reference: string) {
   return { bytes, manifest, mediaType };
 }
 
-/** The digest a tag names, or null when the repository does not have it. */
+/** Returns the digest for `tag`, or null if the tag does not exist in the repository. */
 export async function taggedDigest(repository: Repository, tag: string): Promise<string | null> {
   const response = await request(
     repository,

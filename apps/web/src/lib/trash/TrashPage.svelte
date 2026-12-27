@@ -20,7 +20,7 @@
   import { downloadTrashOriginals, getTrash, purgeTrash, restoreTrash } from "./trash.ts";
 
   const DAY = 24 * 60 * 60_000;
-  /** A deletion this close to its purge is shown as urgent. */
+  /** Threshold in days before permanent purge at which the countdown is highlighted as urgent. */
   const URGENT_DAYS = 3;
 
   type Order = "newest" | "purgeSoonest" | "largest" | "name";
@@ -33,21 +33,20 @@
 
   const app = useApp();
   const client = app.client;
-  // A token cannot purge, and the app signs in with one: the website purges.
+  // OAuth tokens cannot purge trash, so native apps link to the web UI for permanent deletion.
   const nativeClient = platform === "native";
 
-  // Restoring and purging say how they went at the top of the page, as settings do. Context must
-  // be set before the component awaits anything.
+  // Register page feedback context before any `await` in the component script.
   const feedback = setPageFeedback(new PageFeedback());
 
-  // The first render lists what the server read with the page.
+  // Initial SSR render uses the trash list fetched by the remote query.
   const overview = $derived(await getTrashOverview());
   const now = untrack(() => overview?.readAt ?? Date.now());
 
   let entries = $state<TrashEntry[] | null>(untrack(() => overview?.entries ?? null));
   let failed = $state(false);
   let purgeDialog = $state<HTMLDialogElement>();
-  /** The entry to purge, or null for the whole trash. */
+  /** Trash entry targeted for permanent deletion, or null when emptying the entire trash. */
   let purging = $state<TrashEntry | null>(null);
 
   let order = $state<Order>("newest");
@@ -76,7 +75,7 @@
     }
   }
 
-  // A deletion here or on another device changes the trash: read it again once changes settle.
+  // Refresh trash after debounced library changes (e.g. deletions on this or another device).
   let readWith = untrack(() => (overview ? app.library.contents : null));
   $effect(() => {
     if (app.library.contents === readWith) {
@@ -89,7 +88,7 @@
     };
   });
 
-  /** Whole days left before the purge, counting a part of a day as a day. */
+  /** Remaining days until permanent purge, rounded up to whole days. */
   function daysLeft(entry: TrashEntry): number {
     return Math.max(0, Math.ceil((Date.parse(entry.purgeAt) - now) / DAY));
   }
@@ -114,8 +113,8 @@
   }
 
   /**
-   * What a deletion holds, as one message per kind. A playlist, artist or tag takes only small
-   * images, if anything, so their size says nothing.
+   * Formats the summary subtitle for a trash entry. Omits byte sizes for playlists, artists, and
+   * tags since they store at most small image metadata.
    */
   function details(entry: TrashEntry): string {
     const size = formatBytes(entry.byteSize, app.user?.locale);
@@ -281,7 +280,7 @@
                 <span {...style("icon-lucide--download")}></span>
               </button>
             {:else}
-              <!-- Keeps the other actions in line with the rows that have a download. -->
+              <!-- Spacer aligning action buttons with rows that include a download button. -->
               <span {...style("button-icon-shape")} aria-hidden="true"></span>
             {/if}
             {#if !nativeClient}

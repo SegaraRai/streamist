@@ -1,5 +1,5 @@
-//! What the app keeps and does whether or not it has a window: the accounts, the saved music and
-//! the media store.
+//! Headless application backend shared across windowed and background execution: accounts,
+//! offline storage, and the media store.
 
 use std::{path::Path, sync::Mutex};
 
@@ -20,13 +20,13 @@ pub struct Backend {
     pub offline: Offline,
     pub media: MediaStore,
     pub closing: Closing,
-    /// The API of every account's server, for the JavaScript that this process runs.
+    /// In-process API router for all signed-in accounts, used by embedded JavaScript runtimes.
     pub api: Router,
 }
 
-/// Opens the backend, unless the process has it already. On Android the media service may need it
-/// before the window, or without one. There is only ever one: a refresh token works once, so two
-/// that renew it on their own would end the sign-in.
+/// Initializes or returns the singleton backend for this process. On Android, the media service
+/// may start before or without a window. A single instance is required because refresh tokens are
+/// single-use; concurrent independent renewals would invalidate the session.
 pub fn open(config: &tauri::Config, data: &Path, cache: &Path) -> Result<Backend, String> {
     static BACKEND: Mutex<Option<Backend>> = Mutex::new(None);
 

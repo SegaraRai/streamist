@@ -79,14 +79,14 @@ describe("upload formats", () => {
     }
   });
 
-  it("names what a file holds after the file, as long as a name may be", () => {
+  it("derives entity names from filenames without extension, truncated to the length limit", () => {
     expect(nameFromFilename("cover.front.jpg")).toBe("cover.front");
     expect(nameFromFilename(".flac")).toBe(".flac");
     expect(nameFromFilename(`${"a".repeat(600)}.flac`)).toBe("a".repeat(512));
     expect(nameFromFilename("🎵🎵🎵.flac", 2)).toBe("🎵🎵");
   });
 
-  it("stores an upload's type only from the formats of its kind", () => {
+  it("restricts resolved upload media types to known formats matching the upload kind", () => {
     expect(uploadMediaType("image", "cover.JPG", "text/html")).toBe("image/jpeg");
     expect(uploadMediaType("supplemental", "notes", "text/plain; charset=utf-8")).toBe(
       "text/plain",
@@ -94,7 +94,7 @@ describe("upload formats", () => {
     expect(uploadMediaType("supplemental", "page.html", "text/html")).toBe(
       "application/octet-stream",
     );
-    // A name of another kind does not lend its type.
+    // Extensions belonging to another upload kind do not supply their media type.
     expect(uploadMediaType("supplemental", "cover.png", "image/svg+xml")).toBe(
       "application/octet-stream",
     );

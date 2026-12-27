@@ -31,7 +31,7 @@ test("the previous release is the highest release tag below the version", () => 
   assert.equal(previousReleaseTag(tags, "0.1.0"), undefined);
 });
 
-test("ledger entries give the sections after the previous release, the CLI first", () => {
+test("selects ledger sections after the previous release with the CLI first", () => {
   const ledger = [
     '"@streamist/web@0.3.0":',
     "  dir: apps/web",
@@ -54,11 +54,11 @@ test("ledger entries give the sections after the previous release, the CLI first
   assert.throws(() => parseLedger('"@streamist/cli@0.1.0":\n  intents: []\n'), /has no dir/u);
 });
 
-test("changelog anchors drop the dots of the version", () => {
+test("strips dots from version numbers in changelog anchors", () => {
   assert.equal(changelogAnchor("1.0.0-RC.1"), "100-rc1");
 });
 
-test("the draft holds the agent request, the instructions, and the changelog links", () => {
+test("renders the draft with agent prompt, instructions, and changelog links", () => {
   const body = renderDraft({
     repository: "owner/streamist",
     commit: "abc123",
@@ -79,7 +79,7 @@ test("the draft holds the agent request, the instructions, and the changelog lin
   );
 });
 
-test("publishing a prerelease leaves the stable branch alone", () => {
+test("does not update the stable branch for prereleases", () => {
   const body = renderDraft({
     repository: "owner/streamist",
     commit: "abc123",
@@ -92,7 +92,7 @@ test("publishing a prerelease leaves the stable branch alone", () => {
   assert.doesNotMatch(body, /refs\/heads\/stable/u);
 });
 
-test("instructions with a double hyphen are refused", () => {
+test("rejects instruction templates containing a double hyphen", () => {
   assert.throws(
     () =>
       renderDraft({

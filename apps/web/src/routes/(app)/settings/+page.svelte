@@ -39,7 +39,7 @@
 
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
-  // The account's lists, rendered with the page and read again once it runs.
+  // Account sessions, usage, passkeys, and grants loaded on SSR and refreshed on the client.
   const signins = $derived(await getSignins());
   let sessions = $state<AccountSession[] | null>(untrack(() => signins?.sessions ?? null));
   let usage = $state<AccountUsage | null>(untrack(() => signins?.usage ?? null));
@@ -74,8 +74,8 @@
     }
   }
 
-  // What the library stores changes with it, here or on another device: read it again then.
-  // Changes in a burst, such as an import, are read once they settle.
+  // Refresh storage usage when library contents change locally or from another device,
+  // debounced so bursts of updates (such as imports) trigger a single request.
   let usageShownFor: unknown = null;
   $effect(() => {
     const shown = app.library.contents;
@@ -83,7 +83,7 @@
       return;
     }
     if (usageShownFor === null || usageShownFor === shown) {
-      // The library the page opened with: its usage came with the page.
+      // Skip the initial library snapshot because its usage was already loaded with the page.
       usageShownFor = shown;
       return;
     }
@@ -94,7 +94,7 @@
           usage = value;
         },
         () => {
-          // The next change reads it again.
+          // Ignore transient failures; the next library change will retry.
         },
       );
     }, 1000);

@@ -41,8 +41,8 @@ vi.mock("../auth/session.ts", () => {
 
 const { Context } = await import("./context.ts");
 
-describe("the profile a command acts as", () => {
-  it("is the option, else STREAMIST_PROFILE, else the account's saved one, else the owner's", async () => {
+describe("command profile resolution", () => {
+  it("resolves --profile, then STREAMIST_PROFILE, then the saved account profile, then owner", async () => {
     saved = kids.id;
     expect(
       await new Context({ profile: "owner" }, { STREAMIST_PROFILE: "Kids" }).profileSelection(),
@@ -60,7 +60,7 @@ describe("the profile a command acts as", () => {
     expect(await new Context({}, {}).profile()).toBeNull();
   });
 
-  it("names the profile in every request of the command", async () => {
+  it("sends the selected profile header on every command request", async () => {
     saved = undefined;
     requests.length = 0;
     const client = await new Context({ profile: "kids" }, {}).client();
@@ -71,7 +71,7 @@ describe("the profile a command acts as", () => {
     ]);
   });
 
-  it("explains a profile it cannot find", async () => {
+  it("throws a descriptive error when a profile cannot be found", async () => {
     await expect(new Context({ profile: "Work" }, {}).profile()).rejects.toThrow("No profile Work");
     saved = "019b2b6c-0000-7000-8000-000000000009";
     await expect(new Context({}, {}).profile()).rejects.toThrow("profile use owner");

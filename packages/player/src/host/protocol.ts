@@ -11,31 +11,31 @@ import type { PlaybackConnectionState } from "../connect.ts";
 import type { PlaybackFailure } from "../environment.ts";
 import type { PlaybackSettings } from "../settings.ts";
 
-// In the native apps, the player runs in the app's host, whether or not a page shows it. A page
-// tells it what the user does and shows what it answers. These are the messages between them.
+// In native apps, the player runs in the app host independently of any webview page.
+// Pages send user actions and display state updates over these IPC message types.
 
-/** The connection that plays when it is the host itself. */
+/** Connection ID representing the native host itself as the active player. */
 export const HOST_CONNECTION_ID = "host";
 
-/** Whose playback it is, as the host names scopes: a profile is `owner` or an ID. */
+/** Account and profile scope identifier (`profile` is `"owner"` or a profile ID). */
 export interface HostScope {
   readonly account: string;
   readonly profile: string;
 }
 
-/** The settings of this device that the player goes by. The page keeps them. */
+/** Device playback settings owned by the page and mirrored to the host. */
 export type HostSettings = PlaybackSettings & {
   readonly deviceName: string;
 };
 
-/** What the page knows of the connection. */
+/** Network connectivity and prefetch policy reported by the page. */
 export interface HostNetwork {
   readonly online: boolean;
-  /** How many tracks to fetch ahead; see `prefetchCount`. */
+  /** Number of upcoming tracks to prefetch; see `prefetchCount`. */
   readonly prefetch: number;
 }
 
-/** A page of an account and profile is here: its playback is what the host is to have. */
+/** Sent when a page attaches to the host player for an account and profile scope. */
 export interface OpenMessage extends HostScope {
   readonly type: "open";
   readonly user: {
@@ -50,7 +50,7 @@ export interface OpenMessage extends HostScope {
 
 export type PageMessage =
   | OpenMessage
-  /** The user signed out: playback stops. */
+  /** Sent on sign-out to stop host playback and clear the active scope. */
   | {
       readonly type: "close";
     }
@@ -71,7 +71,7 @@ export type PageMessage =
       readonly deviceId: DeviceId;
       readonly play?: boolean;
     }
-  /** The volume of this device, at once for every step of the slider. */
+  /** Immediate local device volume update from the page's volume slider. */
   | {
       readonly type: "volume";
       readonly volume: number;
@@ -80,24 +80,24 @@ export type PageMessage =
       readonly type: "rename";
       readonly name: string;
     }
-  /** The user came back to the page. */
+  /** Sent when the page regains focus. */
   | {
       readonly type: "focus";
     }
-  /** Artwork the page converted for the system's controls. */
+  /** Pre-converted artwork data URL sent by the page for native system media controls. */
   | {
       readonly type: "artwork";
       readonly id: string;
       readonly url: string;
     }
-  /** Sends the history, after it ends the play under way with `finish`; answered with `done`. */
+  /** Flushes play history (ending the active play first when `finish` is true); acknowledged with `done`. */
   | {
       readonly type: "history";
       readonly id: number;
       readonly finish: boolean;
     };
 
-/** A session as the host tells it: without a queue that the page has already. */
+/** Session snapshot sent by the host; `queue` is null when unchanged since the last view. */
 export type HostSession = Omit<PlaybackSession, "state"> & {
   readonly state:
     | (Omit<NonNullable<PlaybackSession["state"]>, "queue"> & {
@@ -106,20 +106,20 @@ export type HostSession = Omit<PlaybackSession, "state"> & {
     | null;
 };
 
-/** How playback stands, with times on this device's clock. */
+/** Current playback view pushed to pages, with timestamps on this device's local clock. */
 export interface ViewMessage {
   readonly type: "view";
-  /** The host's connection to the account's hub. */
+  /** State of the host's upstream connection to the account's playback hub. */
   readonly connection: PlaybackConnectionState;
   readonly devices: PlaybackDevice[];
-  /** Absent until the host knows what plays. */
+  /** Omitted until the host has received or initialized session state. */
   readonly session?: HostSession;
 }
 
 export type HostMessage = HostScope &
   (
     | ViewMessage
-    /** The volume of this device, changed by another one. */
+    /** Local device volume updated remotely by another device. */
     | {
         readonly type: "volume";
         readonly volume: number;
@@ -141,7 +141,7 @@ export type HostMessage = HostScope &
       }
   );
 
-/** The host had to start its player over, which knows of no page now. */
+/** Sent when the host player restarts and pages must re-send their `open` message. */
 export interface RestartedMessage {
   readonly type: "restarted";
 }

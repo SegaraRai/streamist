@@ -1,6 +1,6 @@
-//! Where the media files are: in the app's data directory, or in a folder that the user chose,
-//! which may be on a drive that is not always there. The record of them stays in the data
-//! directory and names files without their folder, so moving them does not change it.
+//! Manages the offline media storage directory: either the default app data directory or a
+//! user-selected folder (potentially on removable storage). The SQLite database stays in the app
+//! data directory and stores relative media paths, so relocating files does not alter DB records.
 
 use std::{
     ffi::OsStr,
@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{OfflineError, RESERVED_BYTES};
 
-/// The folder made inside the one the user picks, so that nothing else is ever in it.
+/// Dedicated subdirectory created inside a user-selected folder to isolate app-managed files.
 const NAME: &str = "Streamist Offline";
 
-/// Marks that folder, and says which installation it belongs to: another one would take the files
-/// for its own leftovers. Without it the folder is not used, as when its drive is missing.
+/// Ownership marker file containing this installation's data directory path, preventing collisions
+/// with other installations and detecting when a removable drive is disconnected.
 const MARKER: &str = ".streamist";
 
 const CONFIG: &str = "offline-folder.json";
@@ -26,11 +26,11 @@ const CONFIG: &str = "offline-folder.json";
 #[serde(default)]
 struct Config {
     chosen: Option<PathBuf>,
-    /// Folders the files were moved out of that could not be emptied yet.
+    /// Previous storage folders pending cleanup after a relocation.
     left: Vec<PathBuf>,
 }
 
-/// Bytes of the files being moved.
+/// Byte progress of an active folder relocation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Progress {
     pub done: u64,
@@ -43,7 +43,7 @@ pub struct Folder {
     pub moving: Mutex<Option<Progress>>,
 }
 
-/// Whether the app itself gave a file this name.
+/// Returns `true` if `file` has an app-managed offline media extension.
 pub fn is_media(file: &Path) -> bool {
     let extension = file.extension().and_then(OsStr::to_str);
     matches!(extension, Some("media" | "image" | "download"))
@@ -52,7 +52,7 @@ pub fn is_media(file: &Path) -> bool {
 impl Folder {
     pub fn open(data: &Path) -> std::io::Result<Self> {
         let config = match std::fs::read(data.join(CONFIG)) {
-            // Without the choice the music is fetched again, which beats an app that will not start.
+            // Fall back to default config on corruption so the app can still start.
             Ok(config) => serde_json::from_slice(&config).unwrap_or_else(|error| {
                 eprintln!("could not read {CONFIG}: {error}");
                 Config::default()
@@ -88,7 +88,7 @@ impl Folder {
         config.chosen.clone().unwrap_or_else(|| self.default())
     }
 
-    /// Whether the files can be reached now.
+    /// Returns `true` if the configured storage folder is currently accessible and owned by this install.
     pub fn is_available(&self) -> bool {
         let config = self.config.read().expect("no change panics");
         config.chosen.as_ref().is_none_or(|path| self.owns(path))
@@ -102,7 +102,7 @@ impl Folder {
         std::fs::read(path.join(MARKER)).is_ok_and(|marker| marker == self.marker())
     }
 
-    /// Makes the folder for the files in `parent`, or in the data directory without one.
+    /// Creates and marks the target offline folder inside `parent`, or prepares the default folder if `None`.
     pub fn prepare(&self, parent: Option<&Path>) -> Result<PathBuf, OfflineError> {
         let Some(parent) = parent else {
             let path = self.default();
@@ -123,7 +123,7 @@ impl Folder {
         Ok(path)
     }
 
-    /// Records `path` as the folder in use. The one before it remains to be emptied.
+    /// Switches the active storage folder to `path`, queuing the previous folder for cleanup.
     pub fn switch(&self, path: &Path) -> std::io::Result<()> {
         let before = self.path();
         self.change(|config| {
@@ -133,7 +133,7 @@ impl Folder {
         })
     }
 
-    /// Empties the folders the files were moved out of, as far as that is possible now.
+    /// Attempts to clean up previously abandoned storage folders.
     pub fn clear_left(&self) {
         let left = self.config.read().expect("no change panics").left.clone();
         if left.is_empty() {
@@ -142,7 +142,7 @@ impl Folder {
         let remaining: Vec<_> = left
             .into_iter()
             .filter(|path| {
-                // A folder whose drive is missing waits for it.
+                // Keep entries on disconnected drives queued until the drive reconnects.
                 !(*path == self.default() || self.owns(path)) || !self.clear(path)
             })
             .collect();
@@ -151,8 +151,8 @@ impl Folder {
         }
     }
 
-    /// Removes the media files of a folder, and the folder once it is empty. It tells whether
-    /// none remain; one that plays cannot be removed yet.
+    /// Deletes app-managed media files in `path` and removes empty directories. Returns `true` if
+    /// all managed files were removed (in-use files playing on Windows cannot be deleted yet).
     pub fn clear(&self, path: &Path) -> bool {
         let mut cleared = true;
         for account in std::fs::read_dir(path).into_iter().flatten().flatten() {
@@ -166,7 +166,7 @@ impl Folder {
                     cleared = false;
                 }
             }
-            // Only an empty folder goes.
+            // Remove account subdirectory only if empty.
             let _ = std::fs::remove_dir(account);
         }
         if cleared {
@@ -180,7 +180,7 @@ impl Folder {
         let mut config = self.config.write().expect("no change panics");
         let mut changed = config.clone();
         change(&mut changed);
-        // The file is replaced whole: half of it would lose track of the music.
+        // Write atomically via temp file + rename so a crash never leaves a truncated config.
         let path = self.data.join(CONFIG);
         let unfinished = path.with_added_extension("new");
         let mut file = std::fs::File::create(&unfinished)?;
@@ -192,8 +192,7 @@ impl Folder {
         Ok(())
     }
 
-    /// Puts `files`, named from either folder, into `target` as well. Where both are on one drive
-    /// nothing is copied. Files that are gone are left out.
+    /// Hard-links (on the same volume) or copies `files` into `target`, skipping missing files.
     pub fn copy(&self, files: &[PathBuf], target: &Path) -> Result<(), OfflineError> {
         let source = self.path();
         let files: Vec<_> = files
@@ -228,7 +227,7 @@ impl Folder {
                     space_checked = true;
                 }
                 match std::fs::copy(&from, &to) {
-                    // Its track was removed meanwhile.
+                    // Source track was removed concurrently.
                     Err(error) if error.kind() == ErrorKind::NotFound && !from.exists() => {}
                     Err(error) => return Err(error.into()),
                     Ok(_) => std::fs::File::options().write(true).open(&to)?.sync_all()?,

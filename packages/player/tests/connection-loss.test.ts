@@ -32,7 +32,7 @@ class Backend extends EventTarget {
   source: string | null = null;
   paused = true;
   positionSeconds = 0;
-  /** What was asked of it that can be heard. */
+  /** Log of audible backend transport operations (load, play, pause, seek). */
   heard: string[] = [];
   async load(media: PlaybackMedia, positionSeconds = 0) {
     this.source = media.source;
@@ -71,7 +71,7 @@ class Backend extends EventTarget {
   async dispose() {}
 }
 
-/** The account's hub, as the API runs it. */
+/** In-memory playback hub harness backed by the core `PlaybackHub` state machine. */
 class Hub {
   readonly connections: HubConnection[] = [];
   session: PlaybackSession = EMPTY_SESSION;
@@ -110,7 +110,7 @@ class Hub {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** A device at its hub, whose connection can be cut. */
+/** Sets up a `PlayerCore` connected to an in-memory hub whose link can be dropped. */
 async function setup({ reachable = true } = {}) {
   const tracks = TRACKS.map(
     (id) =>
@@ -165,7 +165,7 @@ async function setup({ reachable = true } = {}) {
       return;
     }
     const opened = hub.connect((message) => {
-      // What the hub still sends to a connection that was lost reaches nobody.
+      // Drop messages sent by the hub to a disconnected socket.
       if (connection === opened) {
         receive(message);
       }
@@ -181,7 +181,7 @@ async function setup({ reachable = true } = {}) {
   };
   const say = (message: Parameters<PlaybackHub["message"]>[1]) => {
     const from = connection;
-    // As over a network, it arrives once the hub is done with what it is sending.
+    // Deliver on a microtask to simulate asynchronous network delivery after hub sends.
     queueMicrotask(() => {
       if (from && from === connection) {
         hub.machine.message(from, message);
@@ -279,7 +279,7 @@ async function setup({ reachable = true } = {}) {
       await player.command(command);
       await settle();
     },
-    /** The connection is lost; the hub may not have noticed yet. */
+    /** Simulates connection loss; `noticed: false` leaves the hub unaware of the drop. */
     lose: async ({ noticed = true } = {}) => {
       const lost = connection;
       connection = null;
@@ -290,12 +290,12 @@ async function setup({ reachable = true } = {}) {
       handlers.onConnection("disconnected");
       await settle();
     },
-    /** Another attempt to connect, which fails unless the hub is reachable. */
+    /** Triggers a reconnect attempt that succeeds only if `works` is true. */
     retry: async (works: boolean) => {
       reachable = works;
       await connect();
     },
-    /** Another device takes over with a command. */
+    /** Simulates a second device (Phone) taking over playback with `command`. */
     onPhone: (command: PlaybackCommand) => {
       if (!phone) {
         phone = hub.connect((message) => {
@@ -327,9 +327,9 @@ const play: PlaybackCommand = { type: "playTracks", trackIds: TRACKS, index: 0, 
 const current = (hub: Hub) => hub.session.state?.queue.currentTrackId;
 
 it.each([
-  { noticed: true, name: "that the hub noticed" },
-  { noticed: false, name: "before the hub notices" },
-])("plays through a short loss of the connection $name", async ({ noticed }) => {
+  { noticed: true, name: "when the hub detects the drop" },
+  { noticed: false, name: "before the hub detects the drop" },
+])("continues playback through a brief disconnect $name", async ({ noticed }) => {
   const { hub, backend, player, command, lose, retry } = await setup();
   await command(play);
   const heard = [...backend.heard];
@@ -345,18 +345,18 @@ it.each([
   expect(backend.heard).toEqual(heard);
   expect(player.playing).toBe(true);
   expect(player.hub.isPlayer).toBe(true);
-  // The hub hears where the music is, not where it thought it was.
+  // Hub receives the updated local playback position rather than keeping the stale pre-disconnect position.
   expect(hub.session.state).toMatchObject({
     playing: true,
     positionMs: 20_000,
   });
 });
 
-it("goes on for as long as the hub is away, and tells it then what plays", async () => {
+it("continues playback offline and syncs local state to the hub on reconnect", async () => {
   const { hub, backend, player, command, lose, retry } = await setup();
   await command(play);
   await lose();
-  // The hub gave up waiting for this device.
+  // Hub grace timer expires and clears this device as active.
   hub.machine.alarm();
   expect(hub.session).toMatchObject({
     activeDeviceId: null,
@@ -391,7 +391,7 @@ it("goes on for as long as the hub is away, and tells it then what plays", async
   expect(current(hub)).toBe("d");
 });
 
-it("keeps what was started without the hub through failed attempts to reach it", async () => {
+it("preserves playback started offline across failed reconnect attempts", async () => {
   const { hub, backend, player, command, retry } = await setup({ reachable: false });
   await command(play);
   await retry(false);
@@ -409,7 +409,7 @@ it("keeps what was started without the hub through failed attempts to reach it",
   });
 });
 
-it("stops when another device plays by the time the hub is back", async () => {
+it("stops local playback if another device is playing when reconnecting", async () => {
   const { backend, player, command, lose, retry, onPhone } = await setup();
   await command(play);
   await lose();
@@ -423,7 +423,7 @@ it("stops when another device plays by the time the hub is back", async () => {
   expect(player.hub.target).toBe("remote");
 });
 
-it("plays on when the other device only has the music paused", async () => {
+it("keeps local playback if another device is only paused when reconnecting", async () => {
   const { hub, backend, command, lose, retry, onPhone } = await setup();
   await command(play);
   await lose();
@@ -443,33 +443,36 @@ it("plays on when the other device only has the music paused", async () => {
 
 it.each([
   { name: "takes over", before: null },
-  { name: "goes on from its pause", before: { type: "pause" } as const },
-])("leaves playback to a device that $name while this one asks for it", async ({ before }) => {
-  const { hub, backend, player, command, lose, retry, onPhone } = await setup();
-  await command(play);
-  await lose();
-  hub.machine.alarm();
-  if (before) {
-    onPhone(before);
-  }
-  const back = retry(true);
-  // The hub has said that nobody plays, but not heard yet what this device makes of it.
-  onPhone({
-    type: "play",
-  });
-  await back;
+  { name: "resumes from pause", before: { type: "pause" } as const },
+])(
+  "yields playback when another device $name while this device is claiming",
+  async ({ before }) => {
+    const { hub, backend, player, command, lose, retry, onPhone } = await setup();
+    await command(play);
+    await lose();
+    hub.machine.alarm();
+    if (before) {
+      onPhone(before);
+    }
+    const back = retry(true);
+    // Phone starts playing after the hub sent an idle session but before this device's claim arrives.
+    onPhone({
+      type: "play",
+    });
+    await back;
 
-  expect(hub.session).toMatchObject({
-    activeDeviceId: PHONE,
-    state: {
-      playing: true,
-    },
-  });
-  expect(backend.paused).toBe(true);
-  expect(player.hub.target).toBe("remote");
-});
+    expect(hub.session).toMatchObject({
+      activeDeviceId: PHONE,
+      state: {
+        playing: true,
+      },
+    });
+    expect(backend.paused).toBe(true);
+    expect(player.hub.target).toBe("remote");
+  },
+);
 
-it("asks again when the session changed in a way that does not matter", async () => {
+it("retries ownership claim when an unrelated session revision change interrupts it", async () => {
   const { hub, backend, command, lose, retry } = await setup();
   await command(play);
   await lose();
@@ -491,7 +494,7 @@ it("asks again when the session changed in a way that does not matter", async ()
   });
 });
 
-it("hands in where it was paused meanwhile, unless somebody else played since", async () => {
+it("syncs offline paused state on reconnect unless another device took over", async () => {
   const alone = await setup();
   await alone.command(play);
   await alone.lose();
@@ -524,7 +527,7 @@ it("hands in where it was paused meanwhile, unless somebody else played since", 
   expect(followed.hub.session.activeDeviceId).toBe(PHONE);
 });
 
-it("does not take playback back when it only stood paused", async () => {
+it("does not reclaim playback on reconnect if paused without offline changes", async () => {
   const { hub, command, lose, retry } = await setup();
   await command(play);
   await command({
@@ -537,7 +540,7 @@ it("does not take playback back when it only stood paused", async () => {
   expect(current(hub)).toBe("a");
 });
 
-it("stops showing another device as playing while the hub is away", async () => {
+it("clears mirrored remote playing state while disconnected from the hub", async () => {
   const { player, command, lose, retry, onPhone } = await setup();
   await command(play);
   onPhone({
@@ -552,7 +555,7 @@ it("stops showing another device as playing while the hub is away", async () => 
   expect(player.hub.target).toBe("remote");
 });
 
-it("obeys at once while it plays, also on a connection that has silently died", async () => {
+it("executes local commands immediately even when the hub socket silently stalls", async () => {
   const { hub, backend, player, command } = await setup();
   await command(play);
   const machine = vi.spyOn(hub.machine, "message").mockImplementation(() => {});
@@ -564,7 +567,7 @@ it("obeys at once while it plays, also on a connection that has silently died", 
   machine.mockRestore();
 });
 
-it("gives the system's controls what another device plays, and passes on what they ask", async () => {
+it("exposes remote playback to system controls and forwards incoming control requests", async () => {
   const { backend, player, command, onPhone, asked, lose } = await setup();
   await command(play);
   player.follow();
@@ -593,7 +596,7 @@ it("gives the system's controls what another device plays, and passes on what th
   await ask("seekrequest", 42);
   await ask("volumerequest", 0.4);
   await ask("nexttrack");
-  // It plays already, so only the other button means anything.
+  // Already playing, so playrequest is ignored while pauserequest is forwarded.
   await ask("playrequest");
   await ask("pauserequest");
   expect(asked).toEqual([
@@ -608,7 +611,7 @@ it("gives the system's controls what another device plays, and passes on what th
   expect(backend.remote).toBeNull();
 });
 
-it("brings playback here when the system's controls ask for it", async () => {
+it("transfers playback locally on system transferrequest and ignores duplicate requests", async () => {
   const { backend, hub, player, command, onPhone } = await setup();
   await command(play);
   onPhone({ type: "play" });
@@ -619,20 +622,20 @@ it("brings playback here when the system's controls ask for it", async () => {
   expect(hub.session.activeConnectionId).not.toBe(elsewhere);
   expect(player.playing).toBe(true);
 
-  // It is here already, as after a request that came twice.
+  // Duplicate transferrequest while already active locally should be a no-op.
   const here = hub.session.generation;
   backend.dispatchEvent(new Event("transferrequest"));
   await settle();
   expect(hub.session.generation).toBe(here);
 });
 
-it("offers the other devices, and plays on the one that the system's controls ask for", async () => {
+it("publishes other devices as outputs and transfers playback to the requested device", async () => {
   const { backend, hub, player, command, onPhone } = await setup();
   await command(play);
   player.follow();
   expect(backend.outputs).toEqual([]);
 
-  // It has only been there so far.
+  // Connect Phone to the hub so it appears in the device list.
   onPhone({
     type: "play",
   });
@@ -660,7 +663,7 @@ it("offers the other devices, and plays on the one that the system's controls as
   expect(hub.session.activeDeviceId).toBe(PHONE);
 });
 
-it("comes here paused when the system's controls stop the other device", async () => {
+it("transfers playback locally in a paused state on system stoprequest", async () => {
   const { backend, hub, player, command, onPhone } = await setup();
   await command(play);
   onPhone({ type: "play" });
@@ -677,7 +680,7 @@ it("comes here paused when the system's controls stop the other device", async (
   expect(backend.heard.slice(heard)).not.toContain("play");
 });
 
-it("shows another device while it is paused, and acts here once that one is dormant", async () => {
+it("mirrors a paused remote device and reverts to local control once it becomes dormant", async () => {
   const { asked, hub, backend, player, command, onPhone } = await setup();
   await command(play);
   onPhone({

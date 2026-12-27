@@ -9,11 +9,11 @@ declare global {
     interface Locals {
       /** Resolved lazily by `bootstrapFor`, at most once per request. */
       bootstrap?: Promise<Bootstrap | null>;
-      /** The signed-in account's language, on pages that have no bootstrap; see `accountLocale`. */
+      /** Signed-in account locale for pages without a bootstrap payload; see `accountLocale`. */
       accountLocale?: Promise<import("@streamist/core/locale").Locale>;
-      /** The page the request renders or serves; set by the server hook (see `pageUrlOf`). */
+      /** Effective page URL for this request, set by the server hook (see `pageUrlOf`). */
       pageUrl?: URL;
-      /** The query that asks the bootstrap for what that page shows; set by the server hook. */
+      /** Query string requesting the page-specific bootstrap subset, set by the server hook. */
       bootstrapQuery?: string;
     }
   }

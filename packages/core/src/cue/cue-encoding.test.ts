@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { decodeCueSheet, detectCueSheetEncoding } from "./cue-encoding.ts";
 
-/** A CUE sheet whose title is the given bytes, in an otherwise ASCII sheet. */
+/** Builds an ASCII CUE sheet whose TITLE value contains the given raw bytes. */
 function sheet(title: number[]): Uint8Array {
   const ascii = (text: string) => text.split("").map((character) => character.charCodeAt(0));
   return new Uint8Array([
@@ -23,7 +23,7 @@ function utf16(text: string, littleEndian: boolean, bom: boolean): Uint8Array {
 const text = 'TITLE "テスト"\nFILE "a.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n';
 
 describe("CUE sheet encoding detection", () => {
-  it("reads UTF-16 by its BOM and without one", () => {
+  it("detects UTF-16 with or without a BOM", () => {
     for (const littleEndian of [true, false]) {
       const encoding = littleEndian ? "utf-16le" : "utf-16be";
       for (const bom of [true, false]) {
@@ -36,7 +36,7 @@ describe("CUE sheet encoding detection", () => {
     }
   });
 
-  it("trusts valid UTF-8", () => {
+  it("detects valid UTF-8 with confidence", () => {
     expect(detectCueSheetEncoding(new TextEncoder().encode(text))).toMatchObject({
       encoding: "utf-8",
       text,
@@ -44,12 +44,12 @@ describe("CUE sheet encoding detection", () => {
     });
   });
 
-  it("tells Shift_JIS kana, EUC-JP kana and Windows-1252 Latin apart", () => {
+  it("distinguishes Shift_JIS kana, EUC-JP kana, and Windows-1252 Latin", () => {
     expect(detectCueSheetEncoding(sheet([0x83, 0x65, 0x83, 0x58, 0x83, 0x67]))).toMatchObject({
       encoding: "shift_jis",
       confident: true,
     });
-    // GBK reads EUC-JP kana as the same kana: one reading, so nothing to ask.
+    // GBK decodes EUC-JP kana to the same characters, so there is only one unique reading.
     const eucJp = detectCueSheetEncoding(sheet([0xa5, 0xc6, 0xa5, 0xb9, 0xa5, 0xc8]));
     expect(eucJp).toMatchObject({ encoding: "euc-jp", confident: true });
     expect(eucJp.text).toContain("テスト");
@@ -58,7 +58,7 @@ describe("CUE sheet encoding detection", () => {
     expect(latin.text).toContain("Café");
   });
 
-  it("asks when kanji alone read as well in another encoding, preferring Shift_JIS", () => {
+  it("marks kanji-only ambiguous bytes as low-confidence while preferring Shift_JIS", () => {
     const decoding = detectCueSheetEncoding(sheet([0x8a, 0xbf, 0x8e, 0x9a]));
     expect(decoding).toMatchObject({ encoding: "shift_jis", confident: false });
     expect(decoding.text).toContain("漢字");
@@ -67,7 +67,7 @@ describe("CUE sheet encoding detection", () => {
 });
 
 describe("decoding a CUE sheet", () => {
-  it("reads the encoding given and refuses bytes it cannot read", () => {
+  it("decodes using an explicit encoding and throws on invalid byte sequences", () => {
     const kanji = sheet([0x8a, 0xbf, 0x8e, 0x9a]);
     expect(decodeCueSheet(kanji, "gbk")).toContain("娍帤");
     expect(decodeCueSheet(kanji)).toContain("漢字");

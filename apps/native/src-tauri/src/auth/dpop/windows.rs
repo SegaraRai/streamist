@@ -309,15 +309,15 @@ pub(super) fn delete_key(name: &str) {
 }
 
 impl Key {
-    /// Opens a persisted key, or `None` when neither provider holds it any more. A key that may
-    /// still exist but cannot be opened now is an error, so a passing failure never signs out.
+    /// Opens a persisted key, returning `None` if neither provider contains it. Transient errors
+    /// when a key may still exist are returned as `Err` so temporary failures do not trigger sign-out.
     pub(super) fn open_existing(
         name: &str,
         algorithm: DpopAlgorithm,
     ) -> Result<Option<Self>, AuthError> {
         let key_name = HSTRING::from(name);
-        // A TPM key is out of reach once the TPM is cleared or turned off; the software provider
-        // is always there, so its answer settles whether the key is gone.
+        // A TPM key becomes inaccessible if the TPM is cleared or disabled; the software provider
+        // is always available, so its response determines whether the key is absent.
         let mut gone = true;
         let mut software_answered = false;
         let mut last_error = None;
@@ -494,7 +494,7 @@ mod tests {
             drop(reopened);
             drop(key);
             delete_key(&name);
-            // A deleted key reads as gone, which signs the account in again.
+            // A deleted key returns `Ok(None)`, prompting the user to sign in again.
             assert!(matches!(Key::open_existing(&name, alg), Ok(None)));
         }
     }
@@ -530,7 +530,7 @@ mod tests {
             drop(reopened);
             drop(key);
             delete_key(&name);
-            // A deleted key reads as gone, which signs the account in again.
+            // A deleted key returns `Ok(None)`, prompting the user to sign in again.
             assert!(matches!(Key::open_existing(&name, alg), Ok(None)));
         }
     }

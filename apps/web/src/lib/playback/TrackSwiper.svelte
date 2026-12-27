@@ -15,9 +15,9 @@
   }: StyleProps & {
     swipe: TrackSwipe;
     track: Track;
-    /** Moves tracks by the width of the screen instead of clipping them at this element. */
+    /** When true, translates tracks by full viewport width instead of clipping to the container width. */
     wide?: boolean;
-    /** Draws a track; only the current one takes part in view transitions. */
+    /** Renders a track pane; `current` is true only for the active slot participating in view transitions. */
     pane: Snippet<[track: Track, current: boolean]>;
   } = $props();
 
@@ -27,7 +27,7 @@
   untrack(() => swipe).distance = () =>
     wide ? innerWidth : (viewport?.clientWidth ?? innerWidth) + gap;
 
-  // Keyed by track, so that a neighbor keeps its loaded artwork when it becomes the current one.
+  // Key panes by track ID so an adjacent track preserves its loaded artwork when it becomes active.
   const panes = $derived.by(() => {
     const { previous, next } = swipe.neighbors;
     return [
@@ -51,7 +51,7 @@
       ...(next
         ? [
             {
-              // The same track may be queued again right after itself.
+              // Disambiguate key when the same track is queued consecutively.
               key: next.track.id === track.id ? `next:${next.track.id}` : next.track.id,
               track: next.track,
               slot: 1,

@@ -121,29 +121,29 @@ export function uploadKind(file: UploadFile): SourceFileKind {
   return uploadFormat(file).kind;
 }
 
-/** Whether a file holds lyrics, which go to the track of the audio beside it with the same name. */
+/** Returns true if `name` is an `.lrc` sidecar lyrics file. */
 export function isLyricsFile(name: string): boolean {
   return /\.lrc$/iu.test(name);
 }
 
-/** What a file and its companions, such as its lyrics, have in common: its name without extension. */
+/** Returns the normalized filename stem (without directory path or extension) used to match companion files. */
 export function fileStem(name: string): string {
   const filename = leafName(name);
   const dot = filename.lastIndexOf(".");
   return dot > 0 ? filename.slice(0, dot) : filename;
 }
 
-/** A file name without folders, as it compares with others. */
+/** Returns the NFC-normalized, lowercased basename of a file path. */
 export function leafName(name: string): string {
   return (name.split(/[\\/]/u).at(-1) ?? name).normalize("NFC").toLocaleLowerCase("en-US");
 }
 
-/** Served for an upload whose name and declared type match no known format. */
+/** Fallback MIME type for uploads matching no known extension or declared format. */
 export const UNKNOWN_MEDIA_TYPE = "application/octet-stream";
 
 /**
- * The media type an upload is stored and served with: the type of the format its name or its
- * declared type names within its kind, never a type the client made up.
+ * Resolves the canonical MIME type for an upload from its extension or declared MIME type,
+ * restricted to formats registered for `kind` (never trusting arbitrary client MIME strings).
  */
 export function uploadMediaType(
   kind: SourceFileKind,
@@ -158,12 +158,12 @@ export function uploadMediaType(
   return claimed?.kind === kind ? claimed.mediaType : UNKNOWN_MEDIA_TYPE;
 }
 
-/** Whether a stored type is one an upload can have; older uploads kept the client's type. */
+/** Returns true if `mediaType` is a recognized upload MIME type or `UNKNOWN_MEDIA_TYPE`. */
 export function isUploadMediaType(mediaType: string): boolean {
   return mediaType === UNKNOWN_MEDIA_TYPE || byMediaType.has(mediaType);
 }
 
-/** The name an attachment takes from its file: without folders, and clipped before its extension. */
+/** Derives a display filename for an attachment (basename only, truncated before the extension to fit `TEXT_MAX_LENGTH`). */
 export function attachmentName(filename: string): string {
   const leaf = clipLine(filename.split(/[\\/]/u).at(-1) ?? "", FILENAME_MAX_LENGTH) || "_";
   const extension = /.\.([^.]{1,16})$/u.exec(leaf)?.[1];
@@ -173,10 +173,7 @@ export function attachmentName(filename: string): string {
   );
 }
 
-/**
- * The title or name that what a file holds takes from it when nothing else names it: the file name
- * without extension, of at most `limit` characters.
- */
+/** Derives a default entity title from `filename` (basename without extension, truncated to `limit` characters). */
 export function nameFromFilename(filename: string, limit: number = TEXT_MAX_LENGTH): string {
   const leaf = filename.split(/[\\/]/u).at(-1) ?? filename;
   const dot = leaf.lastIndexOf(".");

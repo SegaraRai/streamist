@@ -9,7 +9,7 @@ export function seedFixtureUploadIntents(apply: (intents: UploadIntent[]) => voi
   apply(mode === "empty" || mode === "embedded-cue" ? [] : fixtureUploadIntents);
 }
 
-/** Files being added to an item, one in every state. They stay as they are: nothing uploads them. */
+/** Seeds static fixture file uploads covering every upload status without performing real transfers. */
 export function seedFixtureFileUploads(
   owner: FileOwner,
   apply: (uploads: FileUpload[]) => void,
@@ -47,7 +47,7 @@ export function seedFixtureFileUploads(
   const images = [
     upload("image", "Back cover", "uploading", { progress: 0.42, preview: previews[1]! }),
     upload("image", "Obi", "processing", { preview: previews[2]! }),
-    // As a browser that cannot show the format has it.
+    // Simulates an image format the browser cannot decode for preview.
     upload("image", "Disc label (HEIC)", "processing", { preview: "data:image/heic;base64,AA==" }),
     upload("image", "Tray card", "failed", {
       error: "Failed to fetch",

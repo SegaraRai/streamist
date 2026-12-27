@@ -34,7 +34,7 @@ const MAX_CUE_BYTES: usize = 1024 * 1024;
 pub struct Picture {
     pub data: Vec<u8>,
     pub media_type: Option<String>,
-    /// What it shows, such as `front_cover`, when the tags say.
+    /// Picture role (e.g., `front_cover`), if specified by the tags.
     pub kind: Option<&'static str>,
 }
 
@@ -262,7 +262,8 @@ impl Fields {
         (!values.is_empty()).then(|| values.join(separator))
     }
 
-    /// All names when there are several; a single one is told by the singular field alone.
+    /// Returns all values when multiple exist; returns empty for a single value (covered by the
+    /// singular field).
     fn several(&self, fields: &[&'static str]) -> Vec<String> {
         match self.all(fields) {
             [] | [_] => Vec::new(),
@@ -773,7 +774,7 @@ fn pictures(visuals: &[&Visual]) -> Vec<Picture> {
     pictures
 }
 
-/// What a picture shows, as the ID3v2 and FLAC picture types name it.
+/// Maps an ID3v2/FLAC picture type to its canonical role string.
 fn picture_kind(key: StandardVisualKey) -> &'static str {
     match key {
         StandardVisualKey::FileIcon => "file_icon",

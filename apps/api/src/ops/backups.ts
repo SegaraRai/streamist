@@ -178,10 +178,10 @@ export async function writeBackupManifest(
   return backup;
 }
 
-/** How long the bucket keeps a backup; matches the lifecycle rule in `setup.ts`. */
+/** Backup retention window in milliseconds; matches the R2 lifecycle rule in `setup.ts`. */
 export const BACKUP_RETENTION_MILLIS = BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1_000;
 
-/** The next time the backup runs after `now`. */
+/** Returns the next scheduled backup timestamp (ms) after `now`. */
 export function nextBackupAt(now: number): number {
   const today = new Date(now);
   today.setUTCHours(BACKUP_TIME_UTC.hour, BACKUP_TIME_UTC.minute, 0, 0);
@@ -189,7 +189,7 @@ export function nextBackupAt(now: number): number {
   return at > now ? at : at + 24 * 60 * 60 * 1_000;
 }
 
-/** Backs up the accounts database and every library, and records how it went. */
+/** Backs up the accounts D1 database and every user library, recording run status in D1. */
 export async function runScheduledBackups(env: Env, scheduledTime: number): Promise<void> {
   const generation = backupGeneration(scheduledTime);
   const now = Date.now();
@@ -337,7 +337,7 @@ export function backupRunSummary(row: BackupRunRow, now: number): z.infer<typeof
   });
 }
 
-/** What the instance owner sees of the daily backups. */
+/** Returns the daily backup status summary shown to the instance owner. */
 export async function backupStatus(database: D1Database, now: number): Promise<BackupStatus> {
   const [row, succeeded] = await batch(database, [
     latestBackupRun.bindParams(),

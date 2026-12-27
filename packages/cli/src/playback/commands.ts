@@ -38,7 +38,7 @@ function seconds(value: string): number {
   return Math.round((Number(match[1] ?? 0) * 60 + Number(match[2])) * 1000);
 }
 
-/** What plays now, with the position as of the hub's answer. */
+/** Summarizes the current playback overview with position evaluated at `serverTime`. */
 function summary(overview: PlaybackOverview) {
   const { serverTime, devices, session } = overview;
   const state = session.state;
@@ -49,7 +49,7 @@ function summary(overview: PlaybackOverview) {
     state: state && {
       currentTrackId: state.queue.currentTrackId,
       context: state.queue.context,
-      /** A listed context's tracks; null for one devices build from the library. */
+      /** Track IDs for a listed context, or null for a library-derived context. */
       contextTrackIds: state.queue.trackIds,
       playing: state.playing,
       positionMs: playbackPositionMs(state, serverTime),
@@ -83,7 +83,7 @@ function report(ctx: Context, overview: PlaybackOverview) {
   });
 }
 
-/** Runs a control request, explaining the hub's refusals instead of dumping them. */
+/** Sends a playback control request and surfaces 409 conflict messages directly. */
 async function control(ctx: Context, request: PlaybackControlRequest) {
   try {
     report(ctx, await (await ctx.client()).controlPlayback(request));

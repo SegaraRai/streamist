@@ -43,8 +43,8 @@
     children: import("svelte").Snippet;
   } = $props();
 
-  // The document belongs to the scope its URL names: native pages name an account and profile,
-  // browser pages belong to the origin's session. Everything below receives it from context.
+  // Derive the client scope from the URL: native pages encode an account and profile in the path,
+  // while browser pages use the origin's session. Provide it to descendants via context.
   const client = setClientContext(untrack(() => clientContextFor(page.url)));
 
   const app = setAppState(new AppState(client));
@@ -62,7 +62,7 @@
 
   // Only signed-in pages share the app data query; public and error pages have no session.
   const data = $derived(page.route.id?.startsWith("/(app)") ? await getAppData() : null);
-  // Other pages render in the language of the account or the request, on the server too.
+  // Non-app pages resolve locale from the account or HTTP request, including during SSR.
   const forAccount = $derived(isForAccount(page.route.id));
   const requested = $derived(data ? null : await getPageLocale(forAccount));
 
@@ -78,7 +78,7 @@
       }
     };
     systemScheme.addEventListener("change", updateSystemTheme);
-    // The language chosen in another tab applies here too.
+    // Sync locale changes made in other tabs.
     const unwatchLocale = watchStorage(localeStorageKey, () => {
       const locale = storedLocale();
       activateLocale(locale);
@@ -92,7 +92,7 @@
   });
 
   onNavigate((navigation) => {
-    // A shallow one keeps the page: Now Playing opens over it, or only its address changes.
+    // Skip view transitions for shallow navigations (e.g. opening Now Playing or updating query params).
     if (
       !browser ||
       navigation.shallow ||
@@ -138,7 +138,7 @@
 
   $effect(() => {
     const account = app.user?.locale ?? data?.session?.user.locale;
-    // Pages before the sign-in speak the device's language, whoever used it last.
+    // Pre-sign-in pages use the device locale regardless of the previous account's preference.
     const locale =
       account ??
       (forAccount ? requested : null) ??
@@ -151,8 +151,7 @@
     }
   });
 
-  // After `onMount` above has read what this device stores: the page shows it already, and the
-  // server's idea of it must not replace it.
+  // Wait until `onMount` loads stored device preferences so SSR defaults do not overwrite them.
   $effect(() => {
     applyTheme(app.device.values.theme, app.device.values.accentColor);
   });

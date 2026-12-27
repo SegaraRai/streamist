@@ -40,14 +40,14 @@
     type: SubjectType;
     id: string;
     label: string;
-    /** Shown apart from each other, such as an artist and an album. */
+    /** Secondary metadata values displayed separately (e.g. artist and album). */
     details: string[];
     accent: string;
     artwork?: ArtworkSource | undefined;
   }
 
   let selectedId = $state<string | null>(null);
-  // The owner's profile is listed with the others but has nothing to set: it shows everything.
+  // The owner profile is selectable to explain that it always has full visibility, with no editable rules.
   let ownerShown = $state(false);
   let name = $state("");
   let defaultVisibility = $state<"visible" | "hidden">("hidden");
@@ -61,11 +61,11 @@
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
-  // The CLI and agents name the owner's profile "owner"; a profile that has the name keeps it.
+  // "owner" is reserved for the owner profile in the CLI and agents; allow keeping it if already set.
   const reservedName = $derived(
     isReservedProfileName(name) && (!selected || name.trim() !== selected.name),
   );
-  // Names choose profiles in the CLI and agents, so each one is unique; an old twin keeps its own.
+  // Profile names must be unique for CLI and agent selection; allow keeping a pre-existing duplicate unchanged.
   const takenName = $derived(
     !!name.trim() &&
       (!selected || name.trim() !== selected.name) &&
@@ -218,7 +218,7 @@
       return projection.visibleAlbumIds.has(subject.id);
     }
     if (subject.type === "tag") {
-      // A tag has no visibility of its own; show what its rule asks for.
+      // Tags do not have intrinsic visibility; reflect the effective rule for the tag itself.
       const effect = ruleFor(subject);
       return effect === "inherit" ? defaultVisibility === "visible" : effect === "include";
     }

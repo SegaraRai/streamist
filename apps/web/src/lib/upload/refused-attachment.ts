@@ -4,7 +4,7 @@ import { uploadKind } from "@streamist/core/media";
 
 import type { UiMessage } from "#lib/i18n.ts";
 
-/** Why the server would not keep a file with an album, or null when it would. */
+/** Validates a candidate album attachment file, returning a localized error message or null if valid. */
 export function refusedAttachment(file: File): UiMessage | null {
   if (uploadKind(file) === "audio") {
     return msg`This is music. Import it instead.`;

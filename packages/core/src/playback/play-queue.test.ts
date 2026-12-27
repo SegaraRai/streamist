@@ -107,19 +107,19 @@ describe("queueing", () => {
 });
 
 describe("removing and moving", () => {
-  it("continues with the successor when the current entry goes", () => {
+  it("advances to the next entry when the current entry is removed", () => {
     const queue = startQueue(ids("a", "b", "c"), 1, { shuffle: false });
     const result = removeEntries(queue, [1]);
     expect(result.currentRemoved).toBe(true);
     expect(now(result.queue)).toBe("c");
   });
 
-  it("keeps the current entry when an earlier one goes", () => {
+  it("preserves the current entry when an earlier entry is removed", () => {
     const queue = startQueue(ids("a", "b", "c"), 2, { shuffle: false });
     expect(now(removeEntries(queue, [0]).queue)).toBe("c");
   });
 
-  it("removes every entry of tracks that left the library", () => {
+  it("removes all entries for deleted track IDs", () => {
     const queue = startQueue(ids("a", "b", "a"), 1, { shuffle: false });
     const result = removeTracks(queue, new Set(["a"]));
     expect(tracks(result.queue)).toEqual(["b"]);
@@ -133,7 +133,7 @@ describe("removing and moving", () => {
     expect(now(moved)).toBe("a");
   });
 
-  it("clears what comes after the current track", () => {
+  it("clears all entries after the current track", () => {
     const queue = startQueue(ids("a", "b", "c"), 1, { shuffle: false });
     expect(tracks(clearUpcoming(queue))).toEqual(["a", "b"]);
   });

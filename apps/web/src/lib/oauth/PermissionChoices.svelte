@@ -12,17 +12,17 @@
     name,
     disabled = false,
   }: {
-    /** What the app cannot work without: listed, but not up for choice. */
+    /** Required scopes always granted on acceptance (displayed as read-only). */
     required: readonly string[];
     optional: readonly string[];
-    /** The optional scopes that are checked. */
+    /** Currently selected optional scopes. */
     chosen: string[];
-    /** The name a scope's checkbox is sent under, in a form that works without scripts. */
+    /** Returns the form field name for each scope checkbox (used for no-JS form submission). */
     name?: (scope: string) => string;
     disabled?: boolean;
   } = $props();
 
-  /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
+  /** Toggles a scope while keeping implied scopes checked and unchecking dependent scopes when unchecked. */
   function choose(scope: string, checked: boolean) {
     const current = chosen.filter(isScope);
     const next = new Set<string>(

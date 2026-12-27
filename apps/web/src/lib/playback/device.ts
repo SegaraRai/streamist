@@ -1,6 +1,6 @@
 import type { PlaybackDeviceKind } from "@streamist/core/playback";
 
-/** What kind of device a page runs on, as other devices list it. */
+/** Determines the playback device kind (`"web"`, `"android"`, or `"windows"`) from platform and user agent. */
 export function playbackDeviceKind(
   platform: "web" | "native",
   userAgent: string,
@@ -11,7 +11,7 @@ export function playbackDeviceKind(
   return /Android/u.test(userAgent) ? "android" : "windows";
 }
 
-/** A name other devices can tell this one by, until the account holder names it. */
+/** Generates a default device display name from its kind and user agent until the user renames it. */
 export function defaultPlaybackDeviceName(kind: PlaybackDeviceKind, userAgent: string): string {
   if (kind === "android") {
     return "Streamist for Android";

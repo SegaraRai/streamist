@@ -10,14 +10,14 @@ type PlaylistEntry = PublicPlaylist["entries"][number];
 
 const PENDING_ENTRY = "pending-";
 
-/** Whether the server has yet to name this playlist entry, so that no change can refer to it. */
+/** Returns whether `entryId` is a client-generated placeholder awaiting a server-assigned ID. */
 export function isPendingEntry(entryId: string): boolean {
   return entryId.startsWith(PENDING_ENTRY);
 }
 
 /**
- * The queued changes this version can show. One that an earlier version queued may have another
- * form; it stays queued, and the server decides about it when it is sent.
+ * Filters queued commands to those matching the current schema. Commands queued by older versions
+ * remain in the queue for the server to handle when flushed.
  */
 export function readableCommands(pending: readonly unknown[]): LibraryCommandEnvelope[] {
   return pending.flatMap((envelope) => {
@@ -27,8 +27,8 @@ export function readableCommands(pending: readonly unknown[]): LibraryCommandEnv
 }
 
 /**
- * The library as it will be once the queued changes are sent. Changes whose result only the
- * server works out, such as merges and images, show after the next sync.
+ * Applies pending offline commands optimistically to a library entity list. Server-resolved
+ * mutations (such as merges and image updates) take effect after the next sync.
  */
 export function applyPendingCommands(
   entities: readonly PublicLibraryEntity[],
@@ -96,7 +96,7 @@ function applyCommand(
       return entries(command.playlistId, (current) => {
         const byId = new Map(current.map((entry) => [entry.id, entry]));
         const { entryId, beforeId, afterId } = command;
-        // The playlist may have changed on another device since; the server decides then.
+        // Skip local reorder if the playlist was modified on another device; the server resolves it.
         if ([entryId, beforeId, afterId].some((id) => id !== undefined && !byId.has(id))) {
           return current;
         }
@@ -166,7 +166,7 @@ function applyCommand(
           ),
         ),
       );
-    // Made from an editor's field, which shows what it chose at once.
+    // Created inline from an editor combobox so the new entity is immediately selectable.
     case "artist.create":
       return [
         ...without(command.artistId),

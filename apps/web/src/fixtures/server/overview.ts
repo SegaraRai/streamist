@@ -5,8 +5,8 @@ import type { DeviceId } from "@streamist/core/primitives";
 import type { PreviewScenario } from "../scenarios.ts";
 
 /**
- * What the playback hub of a scenario says before the page connects, as the page's own preview
- * hub will say it then; null where the hub cannot be reached.
+ * Returns the initial playback hub overview for a preview scenario before the page connects,
+ * matching what the in-page preview hub will report; returns null when the scenario is offline.
  */
 export function fixtureOverview(
   scenario: PreviewScenario,

@@ -84,18 +84,18 @@ export function isTrashedCommand(command: LibraryCommand): command is DeleteComm
 }
 
 /**
- * What a restore needs beyond the deleted entities themselves: the rows the deletion removed
- * outside them, and what it took from entities that stayed.
+ * Metadata captured alongside deleted entities so restore can reconstruct removed relations
+ * (playlist entries, taggings, visibility rules, and raw source tags).
  */
 type PlaylistEntry = Extract<Entity, { entityType: "playlist" }>["entries"][number];
 type TagId = Extract<Entity, { entityType: "tag" }>["id"];
 
 interface TrashSnapshot {
-  /** The deleted entities as they were. */
+  /** Deleted entity snapshots at the time of deletion. */
   entities: Entity[];
-  /** Entries a track deletion took from playlists that stayed, at their former index. */
+  /** Playlist entries removed from surviving playlists, with their original indices. */
   playlistEntries: { playlistId: string; entry: PlaylistEntry; index: number }[];
-  /** Tags a tag deletion took from albums and tracks. */
+  /** Tag associations removed from surviving albums and tracks. */
   taggings: { entityType: "album" | "track"; entityId: string; tagId: TagId }[];
   rules: { profileId: string; subjectType: string; subjectId: string; effect: string }[];
   sourceFileTags: { sourceFileId: string; tags: string }[];
@@ -115,9 +115,8 @@ function entityName(entity: Entity | undefined): string {
 }
 
 /**
- * Records in the trash what a delete command is about to delete, so that it can be restored. Runs
- * in the command's transaction before its writes. The objects of the deleted entities stay until
- * the entry is purged; the command must not queue them for deletion.
+ * Snapshots entities about to be deleted into the trash so they can be restored until `purge_at`.
+ * Runs inside the delete command's transaction before writes; R2 objects are retained until purged.
  */
 export function recordTrash(
   lib: LibraryDurableObject,
@@ -252,7 +251,7 @@ export function recordTrash(
   }
 }
 
-/** The deletions that can still be restored, newest first. */
+/** Lists restorable trash entries, newest first. */
 export function listTrash(lib: LibraryDurableObject, now = Date.now()) {
   const entries = listActive
     .runSync(lib.sql, {
@@ -273,7 +272,7 @@ export function listTrash(lib: LibraryDurableObject, now = Date.now()) {
   });
 }
 
-/** How many deletions the trash holds and the bytes they keep. */
+/** Returns the total count and retained byte size of active trash entries. */
 export function trashUsage(lib: LibraryDurableObject): {
   entries: number;
   bytes: number;
@@ -285,7 +284,7 @@ export function trashUsage(lib: LibraryDurableObject): {
   };
 }
 
-/** Whether a deletion in the trash still keeps the object. */
+/** Returns whether any trash entry still references `objectKey`. */
 export function objectIsInTrash(lib: LibraryDurableObject, objectKey: string): boolean {
   return (
     hasTrashObject.runSync(lib.sql, {
@@ -294,14 +293,14 @@ export function objectIsInTrash(lib: LibraryDurableObject, objectKey: string): b
   );
 }
 
-/** When the next deletion in the trash is due to be purged. */
+/** Returns the earliest `purge_at` timestamp (ms) among active trash entries, or null if empty. */
 export function nextTrashPurge(lib: LibraryDurableObject): number | null {
   return getNextPurge.runSync(lib.sql)?.at ?? null;
 }
 
 /**
- * Purges deletions from the trash: their objects are queued for deletion, after which nothing can
- * bring them back. With no ids it purges those that are due. Returns how many it purged.
+ * Permanently purges matching trash entries and queues their R2 objects for deletion.
+ * Returns the number of entries purged.
  */
 export function purgeTrash(
   lib: LibraryDurableObject,
@@ -341,7 +340,7 @@ export function purgeTrash(
   return purged;
 }
 
-/** The order in which a restore puts entities back: what others name comes first. */
+/** Topological restoration priority ensuring parent entities are inserted before dependents. */
 const RESTORE_ORDER: Record<Entity["entityType"], number> = {
   user: 0,
   artist: 0,
@@ -366,7 +365,7 @@ function isLive(lib: LibraryDurableObject, entityType: string, entityId: string)
   );
 }
 
-/** The entities a deleted entity cannot be restored without. */
+/** Returns parent entities that must exist before `entity` can be restored. */
 function requiredEntities(entity: Entity): {
   entityType: string;
   entityId: string;
@@ -421,7 +420,7 @@ function requiredEntities(entity: Entity): {
   }
 }
 
-/** The file an entity comes from; for an audio file, the CUE sheet that cuts it. */
+/** Returns the sourceFile ID referenced by `entity` (or the CUE sheet ID for an audio sourceFile). */
 function originalOf(entity: Entity): string | null {
   switch (entity.entityType) {
     case "track":
@@ -436,8 +435,8 @@ function originalOf(entity: Entity): string | null {
 }
 
 /**
- * The originals that `restoring` uses which another deletion in the trash holds: one source file
- * can carry several tracks and one CUE sheet cut several files, and each goes with the last of them.
+ * Collects shared source files (and CUE sheets) needed by `restoring` that were snapshotted in
+ * other trash entries when the last referencing track was deleted.
  */
 function sharedSourceFiles(
   lib: LibraryDurableObject,
@@ -458,7 +457,7 @@ function sharedSourceFiles(
         return id && !held.has(id) && !isLive(lib, "sourceFile", id) ? [id] : [];
       }),
     );
-  // An audio file found in one deletion may name a CUE sheet that went with another.
+  // An audio file restored from one trash snapshot may reference a CUE sheet deleted in another snapshot.
   for (let wanted = wantedBy(restoring); wanted.size > 0;) {
     const added: Entity[] = [];
     for (const other of listOtherSnapshots.runSync(lib.sql, {
@@ -482,7 +481,7 @@ function sharedSourceFiles(
   return found;
 }
 
-/** The deletions in the trash that hold any of `keys`. */
+/** Returns IDs of other trash entries containing any entity key in `keys`. */
 function trashHolding(lib: LibraryDurableObject, keys: ReadonlySet<string>, except: string) {
   const holding: string[] = [];
   for (const row of listOtherSnapshots.runSync(lib.sql, {
@@ -498,10 +497,9 @@ function trashHolding(lib: LibraryDurableObject, keys: ReadonlySet<string>, exce
 }
 
 /**
- * Puts back what a deletion in the trash removed, as synced changes, and takes it out of the
- * trash. What it belonged to must still be there: a track needs its album, so an album deleted
- * after it is restored first. Tags and playlist entries whose tag or track is gone stay out, and
- * an image whose role another image took since comes back without it.
+ * Restores a trash entry's entities and relations as synced changes and removes the entry from
+ * trash. Fails with `restore_requires` if a required parent (e.g., a track's album) is missing.
+ * Omits references to deleted tags/tracks and clears image roles already claimed by another image.
  */
 export function restoreTrash(
   lib: LibraryDurableObject,
@@ -673,10 +671,9 @@ export function restoreTrash(
 }
 
 /**
- * The originals a deletion in the trash still holds, laid out as an archive: the files that were
- * uploaded, not the pictures taken out of them nor the converted copies. It lets what cannot be
- * restored, such as a track whose album was purged, still be rescued. `missing` names the files
- * whose CRC-32 was never recorded.
+ * Plans a downloadable ZIP archive of uploaded original files retained by a trash entry (excluding
+ * derived embedded pictures and transcoded variants) so users can rescue un-restorable items.
+ * `missing` lists files lacking a recorded CRC-32.
  */
 export function trashOriginals(
   lib: LibraryDurableObject,

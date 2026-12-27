@@ -5,7 +5,7 @@ import { heldScopes } from "../scopes.ts";
 import { searchReadings } from "../search/index.ts";
 import { agentToolHandlers } from "./agent-tool-runner.ts";
 
-it("runs a tool as the profile it names, and says which one answered", async () => {
+it("runs a tool under the specified profile and includes the resolved profile in the result", async () => {
   const kids = {
     id: "019b2b6c-0000-7000-8000-000000000002",
     name: "Kids",
@@ -58,7 +58,7 @@ it("runs a tool as the profile it names, and says which one answered", async () 
     previewSecret: "secret",
   });
 
-  // Without a profile the tool asks nothing more and names none: the caller's default answers.
+  // Without a profile parameter, use the caller's default profile without fetching profiles or adding a profile field.
   const plain = await tools.get_playback({});
   expect(plain.value).not.toHaveProperty("profile");
   expect(seen).toEqual([{ path: "/playback", profile: null }]);

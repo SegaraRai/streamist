@@ -17,22 +17,22 @@ const pairs = (...names: string[]) =>
     lyrics.filename,
   ]);
 
-it("pairs lyrics with the audio of their name, whatever its case or form", () => {
+it("pairs lyrics files with matching audio stems regardless of case or Unicode form", () => {
   expect(pairs("01 が.flac", "02.flac", "03.flac", "01 が.LRC", "02.lrc", "04.lrc")).toEqual([
     ["01 が.flac", "01 が.LRC"],
     ["02.flac", "02.lrc"],
   ]);
 });
 
-it("leaves out names that several files share, and other notes", () => {
+it("skips ambiguous duplicate stems and non-lyrics text files", () => {
   expect(pairs("a.flac", "A.FLAC", "a.lrc")).toEqual([]);
   expect(pairs("a.flac", "a.lrc", "A.LRC")).toEqual([]);
   expect(pairs("a.flac", "a.txt")).toEqual([]);
 });
 
-it("reads the lyrics of an import, and goes on without those it cannot use", async () => {
+it("reads paired lyrics files and skips unreadable or oversized ones", async () => {
   const line = "[00:01.00]One";
-  // Line breaks take two bytes in JSON, so that these are too long only as they are sent.
+  // Newlines expand to two bytes (`\n`) in JSON, pushing this string past the serialized byte limit.
   const long = "a\n".repeat(LIMITS.importedLyricsBytes / 2 - 10);
   const huge = "a".repeat(LIMITS.importedLyricsBytes * 2 + 1);
   const files = [

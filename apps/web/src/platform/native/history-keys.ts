@@ -1,6 +1,6 @@
 /**
- * The step in the history that a key asks for, or null. The Windows host turns the web view's
- * browser keys off, printing and reloading among them, and these go with them.
+ * Returns the history delta (-1 or 1) for a navigation shortcut, or null. Needed because the
+ * Windows host disables WebView2 browser shortcuts (including print, reload, and history keys).
  */
 export function historyStep(
   event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">,
@@ -22,7 +22,7 @@ export function historyStep(
   }
 }
 
-/** Goes back and forward by key, unless the page used the key itself. */
+/** Installs keydown listeners for back/forward navigation unless already handled by the page. */
 export function installHistoryKeys(): void {
   window.addEventListener("keydown", (event) => {
     const step = event.defaultPrevented ? null : historyStep(event);

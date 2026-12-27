@@ -28,9 +28,9 @@
     ondismiss,
   }: {
     view: FullPlayerView;
-    /** Shown while it opens, before it takes over: looks only. */
+    /** True while rendered as a non-interactive preview during the opening transition. */
     preview?: boolean;
-    /** Closing goes back into the sidebar rather than down into the bar. */
+    /** True when closing should animate back into the desktop sidebar rather than the bottom bar. */
     returnToSidebar: boolean;
     ondismiss: () => void;
   } = $props();
@@ -48,8 +48,7 @@
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // The controls stay out of the picture until the pointer or the keyboard asks for them, and
-  // stay while focus or the pointer is on them.
+  // Auto-hide playback chrome after IDLE_MS of inactivity, keeping it visible while hovered or focused.
   function wake() {
     idle = false;
     clearTimeout(idleTimer);
@@ -132,7 +131,7 @@
         role="toolbar"
         aria-label={$t`Now Playing views`}
       >
-        <!-- First, so that a name on it moves none of the others. -->
+        <!-- Place device picker first so displaying a remote device name does not shift the view buttons. -->
         <PlaybackDevicePicker
           id="showcase-playback-devices"
           named
@@ -197,7 +196,7 @@
         </div>
       </div>
     {:else}
-      <!-- The words take the stage: the cover and the controls step aside into a column. -->
+      <!-- Split layout: move artwork and controls into the left column beside the lyrics/details pane. -->
       <div
         {...style(
           "grid mx-auto min-h-0 w-full max-w-[150rem] ps-16 pe-8 grid-cols-[minmax(0,var(--full-player-column))_minmax(0,1fr)] items-center gap-16 full-player-columns",
@@ -208,7 +207,7 @@
           {@render meta("small")}
         </div>
         {#if emptyView}
-          <!-- Nothing to read: a quiet note in the middle of the stage, not a line at its top. -->
+          <!-- Center the empty-state message vertically in the right pane. -->
           <div {...style("grid h-svh place-items-center text-center text-muted")}>
             <div {...style("grid justify-items-center gap-4")}>
               <span

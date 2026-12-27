@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:164
+#: src/lib/trash/TrashPage.svelte:163
 msgid "“{0}” has no originals to download."
 msgstr "「{0}」にはダウンロードできる元ファイルがありません。"
 
 #. placeholder {0}: purging.name
-#: src/lib/trash/TrashPage.svelte:323
+#: src/lib/trash/TrashPage.svelte:322
 msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 msgstr "「<0>{0}</0>」とそのファイルを今すぐ削除します。この操作は取り消せません。"
 
@@ -62,7 +62,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
 #. placeholder {0}: entry.trackCount
-#: src/lib/trash/TrashPage.svelte:126
+#: src/lib/trash/TrashPage.svelte:125
 msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
 msgstr "{0, plural, other {アルバム · #曲 · {size}}}"
 
@@ -92,7 +92,7 @@ msgstr "{attachmentCount, plural, other {添付ファイル #件}}"
 msgid "{count, plural, one {# track} other {# tracks}}"
 msgstr "{count, plural, other {#曲}}"
 
-#: src/lib/trash/TrashPage.svelte:257
+#: src/lib/trash/TrashPage.svelte:256
 msgid "{days, plural, one {# day left} other {# days left}}"
 msgstr "{days, plural, other {あと#日}}"
 
@@ -195,7 +195,7 @@ msgstr "影響を受けるトラック（{0}）"
 #: src/lib/library/TrackActions.svelte:814
 #: src/lib/library/TrackActions.svelte:817
 #: src/lib/library/TrackActions.svelte:985
-#: src/lib/trash/TrashPage.svelte:102
+#: src/lib/trash/TrashPage.svelte:101
 #: src/routes/(app)/albums/[id]/+page.svelte:62
 #: src/routes/(app)/albums/[id]/+page.svelte:68
 msgid "Album"
@@ -240,7 +240,7 @@ msgstr "編曲"
 #: src/lib/library/CreditEditor.svelte:123
 #: src/lib/library/CreditEditor.svelte:126
 #: src/lib/library/TrackActions.svelte:547
-#: src/lib/trash/TrashPage.svelte:104
+#: src/lib/trash/TrashPage.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:50
 #: src/routes/(app)/artists/[id]/+page.svelte:54
 msgid "Artist"
@@ -270,11 +270,11 @@ msgstr "アートワーク"
 msgid "Artwork attached"
 msgstr "アートワークを設定しました"
 
-#: src/lib/trash/TrashPage.svelte:110
+#: src/lib/trash/TrashPage.svelte:109
 msgid "Attachment"
 msgstr "添付ファイル"
 
-#: src/lib/trash/TrashPage.svelte:133
+#: src/lib/trash/TrashPage.svelte:132
 msgid "Attachment · {size}"
 msgstr "添付ファイル · {size}"
 
@@ -296,7 +296,7 @@ msgstr "戻る"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/lib/trash/TrashPage.svelte:215
+#: src/lib/trash/TrashPage.svelte:214
 msgid "By name"
 msgstr "名前順"
 
@@ -362,7 +362,7 @@ msgstr "指揮"
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
 
-#: src/lib/library/delete-and-leave.ts:27
+#: src/lib/library/delete-and-leave.ts:28
 msgid "Could not complete this action."
 msgstr "操作を完了できませんでした。"
 
@@ -418,8 +418,8 @@ msgid "Could not rename the tag"
 msgstr "タグの名前を変更できませんでした"
 
 #: src/lib/library/TrackActions.svelte:340
-#: src/lib/library/TrackList.svelte:170
-#: src/lib/library/TrackList.svelte:190
+#: src/lib/library/TrackList.svelte:169
+#: src/lib/library/TrackList.svelte:189
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並べ替えられませんでした"
 
@@ -457,7 +457,7 @@ msgstr "CUEシート"
 #: src/lib/library/AttachmentSection.svelte:318
 #: src/lib/library/CollectionActions.svelte:493
 #: src/lib/library/FileManager.svelte:374
-#: src/lib/library/FileManager.svelte:662
+#: src/lib/library/FileManager.svelte:661
 #: src/lib/library/PlaylistActions.svelte:160
 #: src/lib/library/PlaylistActions.svelte:212
 msgid "Delete"
@@ -469,7 +469,7 @@ msgid "Delete {0}"
 msgstr "{0}を削除"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:291
+#: src/lib/trash/TrashPage.svelte:290
 msgid "Delete {0} now"
 msgstr "{0}を今すぐ削除"
 
@@ -485,7 +485,7 @@ msgstr "アーティストを削除しますか？"
 msgid "Delete attachment?"
 msgstr "添付ファイルを削除しますか？"
 
-#: src/lib/trash/TrashPage.svelte:316
+#: src/lib/trash/TrashPage.svelte:315
 msgid "Delete for good?"
 msgstr "完全に削除しますか？"
 
@@ -493,11 +493,11 @@ msgstr "完全に削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/FileManager.svelte:660
+#: src/lib/library/FileManager.svelte:659
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
-#: src/lib/trash/TrashPage.svelte:317
+#: src/lib/trash/TrashPage.svelte:316
 msgid "Delete now"
 msgstr "今すぐ削除"
 
@@ -514,24 +514,24 @@ msgid "Delete track?"
 msgstr "トラックを削除しますか？"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:171
+#: src/lib/trash/TrashPage.svelte:170
 msgid "Deleted “{0}” for good"
 msgstr "「{0}」を完全に削除しました"
 
-#: src/lib/trash/TrashPage.svelte:213
+#: src/lib/trash/TrashPage.svelte:212
 msgid "Deleted for good soonest"
 msgstr "残り日数が少ない順"
 
-#: src/lib/trash/TrashPage.svelte:212
+#: src/lib/trash/TrashPage.svelte:211
 msgid "Deleted most recently"
 msgstr "最近削除した順"
 
 #. placeholder {0}: formatMoment(entry.purgeAt, dates)
-#: src/lib/trash/TrashPage.svelte:253
+#: src/lib/trash/TrashPage.svelte:252
 msgid "Deletes for good on {0}"
 msgstr "{0}に完全に削除"
 
-#: src/lib/trash/TrashPage.svelte:256
+#: src/lib/trash/TrashPage.svelte:255
 msgid "Deletes for good today"
 msgstr "今日完全に削除"
 
@@ -557,15 +557,15 @@ msgid "Download"
 msgstr "ダウンロード"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:276
+#: src/lib/trash/TrashPage.svelte:275
 msgid "Download the originals of {0}"
 msgstr "{0}の元ファイルをダウンロード"
 
-#: src/lib/library/TrackList.svelte:206
+#: src/lib/library/TrackList.svelte:205
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "トラックをドラッグするか、Altキーと上下の矢印キーを押して並べ替えできます。"
 
-#: src/lib/library/FileManager.svelte:638
+#: src/lib/library/FileManager.svelte:637
 msgid "Drop files here, or choose them"
 msgstr "ここにドロップするか、クリックして選択"
 
@@ -608,20 +608,20 @@ msgstr "メタデータを編集"
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
 
-#: src/lib/trash/TrashPage.svelte:172
+#: src/lib/trash/TrashPage.svelte:171
 msgid "Emptied the trash"
 msgstr "ゴミ箱を空にしました"
 
-#: src/lib/trash/TrashPage.svelte:189
+#: src/lib/trash/TrashPage.svelte:188
 msgid "Empty in browser"
 msgstr "ブラウザで空にする"
 
-#: src/lib/trash/TrashPage.svelte:316
+#: src/lib/trash/TrashPage.svelte:315
 msgid "Empty the trash?"
 msgstr "ゴミ箱を空にしますか？"
 
-#: src/lib/trash/TrashPage.svelte:201
-#: src/lib/trash/TrashPage.svelte:317
+#: src/lib/trash/TrashPage.svelte:200
+#: src/lib/trash/TrashPage.svelte:316
 msgid "Empty trash"
 msgstr "ゴミ箱を空にする"
 
@@ -660,7 +660,7 @@ msgstr "年、年月、または日付を入力してください"
 msgid "Everything in the source will move into the target, and the source will be removed."
 msgstr "元のコレクションの内容を統合先へ移し、元のコレクションを削除します。"
 
-#: src/lib/trash/TrashPage.svelte:327
+#: src/lib/trash/TrashPage.svelte:326
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除します。この操作は取り消せません。"
 
@@ -739,11 +739,11 @@ msgstr "文字から推定"
 msgid "Header background"
 msgstr "ヘッダー背景"
 
-#: src/lib/trash/TrashPage.svelte:108
+#: src/lib/trash/TrashPage.svelte:107
 msgid "Image"
 msgstr "画像"
 
-#: src/lib/trash/TrashPage.svelte:131
+#: src/lib/trash/TrashPage.svelte:130
 msgid "Image · {size}"
 msgstr "画像 · {size}"
 
@@ -804,7 +804,7 @@ msgstr "結果の種類"
 msgid "Language"
 msgstr "言語"
 
-#: src/lib/trash/TrashPage.svelte:214
+#: src/lib/trash/TrashPage.svelte:213
 msgid "Largest"
 msgstr "サイズが大きい順"
 
@@ -880,8 +880,8 @@ msgid "Move track up"
 msgstr "トラックを上へ移動"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:168
-#: src/lib/library/TrackList.svelte:186
+#: src/lib/library/TrackList.svelte:167
+#: src/lib/library/TrackList.svelte:185
 msgid "Moved {0}"
 msgstr "{0}を移動しました"
 
@@ -910,11 +910,11 @@ msgstr "新しい別名"
 msgid "New playlist"
 msgstr "新しいプレイリスト"
 
-#: src/lib/images/ImageViewer.svelte:620
+#: src/lib/images/ImageViewer.svelte:619
 msgid "Next image"
 msgstr "次の画像"
 
-#: src/lib/images/ImageViewer.svelte:621
+#: src/lib/images/ImageViewer.svelte:620
 msgid "Next image (])"
 msgstr "次の画像 (])"
 
@@ -931,7 +931,7 @@ msgid "No images or attachments yet"
 msgstr "画像も添付ファイルもまだありません"
 
 #: src/lib/library/FileManager.svelte:157
-#: src/lib/library/FileManager.svelte:618
+#: src/lib/library/FileManager.svelte:617
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -1005,7 +1005,7 @@ msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:233
+#: src/lib/library/TrackList.svelte:232
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -1023,7 +1023,7 @@ msgstr "再生"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:268
-#: src/lib/library/TrackList.svelte:233
+#: src/lib/library/TrackList.svelte:232
 msgid "Play {0}"
 msgstr "{0}を再生"
 
@@ -1041,7 +1041,7 @@ msgid "Play next"
 msgstr "次に再生"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:128
-#: src/lib/trash/TrashPage.svelte:106
+#: src/lib/trash/TrashPage.svelte:105
 #: src/routes/(app)/playlists/[id]/+page.svelte:22
 #: src/routes/(app)/playlists/[id]/+page.svelte:28
 msgid "Playlist"
@@ -1062,11 +1062,11 @@ msgstr "プレイリストが見つかりません"
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/images/ImageViewer.svelte:604
+#: src/lib/images/ImageViewer.svelte:603
 msgid "Previous image"
 msgstr "前の画像"
 
-#: src/lib/images/ImageViewer.svelte:605
+#: src/lib/images/ImageViewer.svelte:604
 msgid "Previous image ([)"
 msgstr "前の画像 ([)"
 
@@ -1144,23 +1144,23 @@ msgid "Rename attachment"
 msgstr "添付ファイルの名前を変更"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:281
+#: src/lib/library/TrackList.svelte:280
 msgid "Reorder {0}"
 msgstr "{0}を並べ替え"
 
 #. placeholder {0}: first.name
 #. placeholder {1}: entry.name
-#: src/lib/trash/TrashPage.svelte:149
+#: src/lib/trash/TrashPage.svelte:148
 msgid "Restore “{0}” first: “{1}” belonged to it."
 msgstr "先に「{0}」を復元してください。「{1}」はその一部でした。"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:265
+#: src/lib/trash/TrashPage.svelte:264
 msgid "Restore {0}"
 msgstr "{0}を復元"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:144
+#: src/lib/trash/TrashPage.svelte:143
 msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
 
@@ -1182,7 +1182,7 @@ msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
 #: src/lib/library/CreditEditor.svelte:170
-#: src/lib/library/FileManager.svelte:571
+#: src/lib/library/FileManager.svelte:570
 msgid "Role"
 msgstr "役割"
 
@@ -1257,7 +1257,7 @@ msgstr "シャッフル再生"
 msgid "Small collections for particular moments."
 msgstr "特別な時間のための小さなコレクション。"
 
-#: src/lib/trash/TrashPage.svelte:210
+#: src/lib/trash/TrashPage.svelte:209
 msgid "Sort by"
 msgstr "並べ替え"
 
@@ -1289,7 +1289,7 @@ msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
 
 #: src/lib/tags/TagManager.svelte:154
-#: src/lib/trash/TrashPage.svelte:112
+#: src/lib/trash/TrashPage.svelte:111
 msgid "Tag"
 msgstr "タグ"
 
@@ -1304,7 +1304,7 @@ msgstr "タグ名"
 msgid "Tags"
 msgstr "タグ"
 
-#: src/lib/library/FileManager.svelte:641
+#: src/lib/library/FileManager.svelte:640
 msgid "Tap to choose files"
 msgstr "タップして選択"
 
@@ -1345,7 +1345,7 @@ msgstr "要求されたページを読み込めませんでした。"
 msgid "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "このタグをすべてのアルバムとトラックから外し、ゴミ箱に移します。このタグに対するプロファイルのルールも効かなくなります。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
-#: src/lib/trash/TrashPage.svelte:304
+#: src/lib/trash/TrashPage.svelte:303
 msgid "The trash is empty."
 msgstr "ゴミ箱は空です。"
 
@@ -1359,7 +1359,7 @@ msgstr "コレクションを彩る歌声と制作者。"
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
-#: src/lib/library/FileManager.svelte:661
+#: src/lib/library/FileManager.svelte:660
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
@@ -1385,11 +1385,11 @@ msgid "Title"
 msgstr "タイトル"
 
 #: src/lib/library/TrackActions.svelte:993
-#: src/lib/trash/TrashPage.svelte:100
+#: src/lib/trash/TrashPage.svelte:99
 msgid "Track"
 msgstr "トラック"
 
-#: src/lib/trash/TrashPage.svelte:124
+#: src/lib/trash/TrashPage.svelte:123
 msgid "Track · {size}"
 msgstr "トラック · {size}"
 
@@ -1419,7 +1419,7 @@ msgstr "オフライン中に追加した曲は、オンラインに戻ってか
 msgid "Tracks in {0}"
 msgstr "{0}のトラック"
 
-#: src/lib/trash/TrashPage.svelte:181
+#: src/lib/trash/TrashPage.svelte:180
 #: src/routes/(app)/trash/+page.svelte:23
 msgid "Trash"
 msgstr "ゴミ箱"
@@ -1463,11 +1463,11 @@ msgid "View artwork"
 msgstr "アートワークを表示"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:150
+#: src/lib/trash/TrashPage.svelte:149
 msgid "What “{0}” belonged to was deleted for good, so it cannot be restored."
 msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
 
-#: src/lib/trash/TrashPage.svelte:182
+#: src/lib/trash/TrashPage.svelte:181
 msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ここに残り、その後完全に削除されます。"
 

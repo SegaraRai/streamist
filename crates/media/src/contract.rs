@@ -4,8 +4,8 @@ pub use crate::audio::analysis::{
     Analysis as AudioAnalysis, Gap, Loudness, Signal, Silence, Spectrum, Waveform,
 };
 
-/// A file's tags by meaning. Names that a file gives more than once are listed in the plural
-/// fields, in file order; their singular field then holds the first.
+/// Normalized metadata tags. Multi-value fields appear in file order in the plural fields, with
+/// the first value also stored in the corresponding singular field.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SourceMetadata {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -59,7 +59,7 @@ pub struct RawTag {
     /// The tag format, such as `id3v2` or `vorbis`.
     pub format: String,
     pub key: String,
-    /// What tells apart tags that share a key, such as an ID3v2 `TXXX` description.
+    /// Disambiguator for tags that share a key, such as an ID3v2 `TXXX` description.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

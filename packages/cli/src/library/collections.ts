@@ -386,7 +386,7 @@ function registerAttachments(program: Command) {
       const ctx = contextOf(command);
       const client = await ctx.client();
       await client.entity("album", albumId);
-      // All are looked at first, so that a wrong one does not leave the job half done.
+      // Validate all files up front so an invalid file does not leave the upload partially applied.
       for (const file of files) {
         const { size } = await stat(file);
         if (size === 0) {

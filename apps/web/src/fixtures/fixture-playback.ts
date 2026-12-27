@@ -27,8 +27,8 @@ import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/co
 import type { PreviewDevice, PreviewPlayback } from "./scenarios.ts";
 
 /**
- * A device the preview hub simulates. It plays nothing: it keeps the state a real player would
- * report and answers commands the way one does, so the page's remote controls work.
+ * Simulated remote device connected to the preview hub. Produces no audio, but tracks playback
+ * state and responds to commands like a real player so remote controls work in previews.
  */
 class SimulatedDevice implements HubConnection {
   readonly id: string;
@@ -38,7 +38,7 @@ class SimulatedDevice implements HubConnection {
   readonly #hub: () => PlaybackHub;
   readonly #resolve: ContextResolver;
   #state: AnchoredPlaybackState | null = null;
-  /** The queue `#state` describes, so commands replay only what changed. */
+  /** Snapshot of the queue described by `#state`, used to replay only changed commands. */
   #shared: SharedQueue | undefined;
   #active = false;
   #generation = 0;
@@ -62,17 +62,17 @@ class SimulatedDevice implements HubConnection {
     });
   }
 
-  /** Starts playing by itself, as a player someone pressed play on. */
+  /** Initiates local playback on this simulated device. */
   play(state: PlaybackState): void {
     this.#active = true;
     this.#state = { ...state, anchorAt: Date.now() };
     this.#report(true);
-    // The hub does not tell a device of the generation that its own claim began.
+    // The hub does not echo back the generation incremented by a device's own claim.
     this.#generation++;
   }
 
   send(message: PlaybackServerMessage): void {
-    // A real device answers after the hub's message, never inside it.
+    // Deliver asynchronously to match a real device responding after the hub message completes.
     queueMicrotask(() => this.#receive(message));
   }
 
@@ -85,7 +85,7 @@ class SimulatedDevice implements HubConnection {
     switch (message.type) {
       case "welcome":
       case "session":
-        // The welcome was written before a claim that follows it at once.
+        // Guard against a welcome message arriving before an immediately following claim.
         this.#generation = Math.max(this.#generation, message.session.generation);
         return;
       case "activate":
@@ -297,7 +297,7 @@ class SimulatedDevice implements HubConnection {
   }
 }
 
-/** This page's connection to the preview hub: messages reach the app as a socket's would. */
+/** Current page's connection to the preview hub, delivering messages like a WebSocket. */
 class PageConnection implements HubConnection {
   readonly id = "preview-page";
   deviceId: DeviceId | null = null;
@@ -309,7 +309,7 @@ class PageConnection implements HubConnection {
   }
 
   send(message: PlaybackServerMessage): void {
-    // Through JSON, as over a socket, so no state is shared by reference.
+    // Round-trip through JSON like a WebSocket so no state is shared by reference.
     const copy = JSON.parse(JSON.stringify(message)) as PlaybackServerMessage;
     queueMicrotask(() => this.#receive(copy));
   }
@@ -321,8 +321,8 @@ class PageConnection implements HubConnection {
 }
 
 /**
- * A playback hub that runs in the page, with the devices a preview scenario names. It runs the
- * API's own hub state machine, so the page behaves as it would against an instance.
+ * In-page playback hub populated with the preview scenario's simulated devices. Runs the API's
+ * `PlaybackHub` state machine so the page behaves as it would against a real server.
  */
 export class FixturePlaybackLink implements PlaybackLink {
   readonly #handlers: PlaybackConnectHandlers;
@@ -379,7 +379,7 @@ export class FixturePlaybackLink implements PlaybackLink {
       saveDevice: (info) => {
         devices.set(info.deviceId, { info, focusedAt: Date.now() });
       },
-      // The preview never waits for a dropped device, nor for a paused one to become dormant.
+      // Preview mode does not schedule disconnect or dormancy timers.
       setAlarm: () => {},
     });
     this.#hub = hub;

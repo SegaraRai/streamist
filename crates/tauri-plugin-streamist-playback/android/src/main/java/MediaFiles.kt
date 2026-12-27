@@ -15,22 +15,22 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.Executors
 
-/** Whether this is the address of a file of the media store, with whom it is read for. */
+/** Whether this URI addresses a file in the host media store (carrying account/profile fragment). */
 internal val Uri.isMediaFile: Boolean
     get() = scheme == "https" && fragment != null
 
 /**
- * The media store of the host, which finds a file on this device or fetches it, and holds the
- * credentials for that. An address is the file's own on the server, followed by the account and
- * the profile that it is read for: `https://…/media/audio/{id}#{account}/{profile}`.
+ * JNI bridge to the Rust host's media store, which serves cached local files or downloads them
+ * using stored credentials. URIs use the server path with the account and profile in the fragment:
+ * `https://…/media/audio/{id}#{account}/{profile}`.
  */
 internal object MediaFiles {
-    /** What the native methods answer in place of a size or a length. */
+    /** Sentinel status codes returned by native methods instead of a byte count or size. */
     const val END = -1
     private const val WAITING = -2
     private const val MISSING = -3
 
-    /** How long a call waits before it returns to see whether the read is still wanted. */
+    /** Polling timeout per native call so thread interruption can cancel an unwanted read. */
     private const val WAIT_MILLIS = 200L
 
     init {
@@ -57,8 +57,9 @@ internal object MediaFiles {
     external fun close(file: Long)
 
     /**
-     * Opens a file, which begins to arrive if it is not on this device. Not for the main thread:
-     * where Android started only the service, and not the app, it has to open the store first.
+     * Opens a media store file, starting a download if it is not cached locally. Must not be called
+     * on the main thread: when Android starts only the background service without the app UI, this
+     * initializes the host media store first.
      */
     fun open(context: Context, address: Uri): Long {
         val (account, profile) = address.fragment.orEmpty().split('/').takeIf { it.size == 2 }
@@ -78,8 +79,8 @@ internal object MediaFiles {
         await { read(file, offset, buffer, start, length, WAIT_MILLIS).toLong() }.toInt()
 
     /**
-     * Calls until there is an answer. The player interrupts a read that it no longer wants, which
-     * native code does not notice.
+     * Retries the native call until data or an error is ready. ExoPlayer cancels reads via thread
+     * interruption, which JNI code does not observe directly.
      */
     private inline fun await(call: () -> Long): Long {
         while (true) {
@@ -95,7 +96,7 @@ internal object MediaFiles {
     }
 }
 
-/** Reads a file of the media store for the player and the notification's artwork. */
+/** Media3 DataSource reading files from the host media store for audio playback and artwork. */
 @OptIn(UnstableApi::class)
 internal class MediaFileDataSource(private val context: Context) :
     BaseDataSource(/* isNetwork= */ true) {
@@ -155,13 +156,13 @@ internal class MediaFileDataSource(private val context: Context) :
 }
 
 /**
- * Holds the files of the tracks in the player's list open. The player closes a file whenever it
- * jumps, and what has arrived of one that nobody reads is gone.
+ * Keeps media store handles open for tracks currently in the player's playlist. ExoPlayer closes
+ * its DataSource on seeks, and closing the last handle evicts an incomplete download.
  */
 internal class HeldMediaFiles(private val context: Context) {
     private val held = HashMap<Uri, Long>()
 
-    /** Opening one may read from storage, which the main thread must not wait for. */
+    /** Opening a handle may perform storage I/O, so run off the main thread. */
     private val executor = Executors.newSingleThreadExecutor()
 
     fun hold(addresses: Set<Uri>) = executor.execute {
@@ -169,7 +170,7 @@ internal class HeldMediaFiles(private val context: Context) {
             try {
                 held[address] = MediaFiles.open(context, address)
             } catch (_: IOException) {
-                // The player finds out when it reads the file.
+                // Defer open errors until ExoPlayer actually reads the file.
             }
         }
         for (address in held.keys - addresses) {

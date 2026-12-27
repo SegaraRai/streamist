@@ -23,12 +23,12 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const failure = (code: string) => Object.assign(new Error(code), { code });
 
-/** What @napi-rs/keyring does on Linux without a Secret Service. */
+/** Simulates @napi-rs/keyring behavior on Linux when no Secret Service is available. */
 const absent: OpenEntry = () => {
   throw failure("PlatformFailure");
 };
 
-/** What it does while the Secret Service is locked, or has no keyring to write to. */
+/** Simulates @napi-rs/keyring behavior when the Secret Service is locked or unwritable. */
 const locked: OpenEntry = () => {
   const refuse = () => Promise.reject(failure("NoStorageAccess"));
   return { getPassword: refuse, setPassword: refuse, deleteCredential: refuse };
@@ -48,18 +48,18 @@ function memory() {
 
 const files = () => readdir(credentialsDirectory(dir)).catch(() => []);
 
-it("chooses the keyring where it works, and a file only where there is none", async () => {
+it("selects the keyring when available and falls back to a file only when absent", async () => {
   const { entries, open } = memory();
   expect(await chooseTokenPlace({ dir, open, linux: true })).toBe("keyring");
   expect(entries.size).toBe(0);
   expect(await chooseTokenPlace({ dir, open: absent, linux: true })).toBe("file");
   expect(await files()).toEqual([]);
   await expect(chooseTokenPlace({ dir, open: locked, linux: true })).rejects.toThrow("locked");
-  // Other systems always have one, and report their own errors.
+  // Non-Linux platforms always use the system keyring and surface its errors directly.
   expect(await chooseTokenPlace({ dir, open: absent, linux: false })).toBe("keyring");
 });
 
-it("keeps, replaces and clears a sign-in in a file that only its user can read", async () => {
+it("stores, updates, and clears credentials in a user-only file", async () => {
   const storage = { dir, open: absent, linux: true };
   const signedIn = await accountTokens(account, { ...storage, place: "file" });
   expect(await signedIn.refreshToken()).toBeUndefined();
@@ -88,7 +88,7 @@ it("keeps, replaces and clears a sign-in in a file that only its user can read",
   expect(await later.refreshToken()).toBeUndefined();
 });
 
-it("reads a file before the keyring until a sign-in goes to the keyring", async () => {
+it("prefers an existing credentials file over the keyring until credentials are saved to the keyring", async () => {
   const { entries, open } = memory();
   await (
     await accountTokens(account, { dir, open: absent, linux: true, place: "file" })
@@ -107,14 +107,14 @@ it("reads a file before the keyring until a sign-in goes to the keyring", async 
   expect(entries.size).toBe(0);
 });
 
-it("reports a locked keyring instead of a missing sign-in", async () => {
+it("reports a locked keyring error instead of treating credentials as missing", async () => {
   const tokens = await accountTokens(account, { dir, open: locked, linux: true });
   await expect(tokens.refreshToken()).rejects.toThrow("locked");
   await expect(tokens.save("refresh", access)).rejects.toThrow("locked");
   expect(await files()).toEqual([]);
 });
 
-it("never uses a file on other systems", async () => {
+it("never falls back to file storage on non-Linux platforms", async () => {
   const { entries, open } = memory();
   const tokens = await accountTokens(account, { dir, open, linux: false });
   await tokens.save("refresh", access);

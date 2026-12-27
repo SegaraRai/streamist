@@ -1,13 +1,13 @@
 import type { FileUpload } from "./file-uploads.svelte.ts";
 
-/** An entry of a list: a stored item, or a file that is to become one. */
+/** List entry representing either a stored library item or an in-progress upload. */
 export type AddedItem<Item> =
   | { key: string; item: Item; upload?: undefined }
   | { key: string; upload: FileUpload; item?: undefined };
 
 /**
- * A list of items with the files being added to it in front. One that is done gives its place to
- * the item it became, which stays there until the upload is let go of, so that nothing jumps.
+ * Prepends active uploads ahead of stored `items`. Once an upload completes, its slot is replaced
+ * in place by the resulting library item until the upload is settled, preventing layout jumps.
  */
 export function withUploads<Item extends { id: string }>(
   items: readonly Item[],
@@ -25,7 +25,7 @@ export function withUploads<Item extends { id: string }>(
     } else if (upload.status !== "done") {
       front.push({ key: upload.id, upload });
     }
-    // One that is done without an item was deleted since.
+    // Completed uploads with no matching library item were deleted after creation.
   }
   return [
     ...front,

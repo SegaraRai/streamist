@@ -22,7 +22,7 @@ const index = JSON.stringify({
 const source: Repository = { origin: "https://source", name: "a/b", authorization: "Bearer s" };
 const target: Repository = { origin: "https://target", name: "c/d", authorization: "Basic t" };
 
-/** Both registries; the target hands uploads to another host. */
+/** Mock source and target registries where the target redirects blob uploads to another host. */
 function registries(tampered = false) {
   const stored = new Map<string, string>();
   const uploads: Array<{ host: string; authorization: string | null }> = [];
@@ -70,7 +70,7 @@ it("copies the linux/amd64 image with its digest", async () => {
   expect(stored.get("manifests/tag")).toBe(manifest);
   expect([...stored.keys()].filter((key) => key.startsWith("blobs/"))).toHaveLength(2);
   expect(await taggedDigest(target, "tag")).toBe(digest(manifest));
-  // The registry's credentials stay with the registry.
+  // Registry credentials must not be forwarded to the redirected upload host.
   expect(uploads.every(({ authorization }) => authorization === null)).toBe(true);
 });
 

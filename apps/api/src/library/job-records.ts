@@ -1,12 +1,12 @@
 import { TransformCommandSchema, type TransformCommand } from "@streamist/core/ingest";
 
-/** A command as its row holds it, with who runs its job. */
+/** Raw stored transform command row paired with its job's executor. */
 interface CommandRow {
   command: string;
   executor: string;
 }
 
-/** What a stored command says, before the schema has checked it. */
+/** Parses stored command JSON and merges the job-level executor before schema validation. */
 export const commandValue = ({ command, executor }: CommandRow): object => ({
   ...(JSON.parse(command) as object),
   executor,
@@ -15,7 +15,7 @@ export const commandValue = ({ command, executor }: CommandRow): object => ({
 export const storedCommand = (row: CommandRow): TransformCommand =>
   TransformCommandSchema.parse(commandValue(row));
 
-/** A command to store. Who runs it is left to its job, which can be handed to the server. */
+/** Serializes a transform command for storage, omitting `executor` (stored on the parent job row). */
 export function commandJson({ executor: _executor, ...command }: TransformCommand): string {
   return JSON.stringify(command);
 }

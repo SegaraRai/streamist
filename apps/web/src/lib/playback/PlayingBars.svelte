@@ -4,7 +4,7 @@
   let { class: className, style: inline }: StyleProps = $props();
 </script>
 
-<!-- Bars that rise and fall while a track plays; still where motion is reduced. -->
+<!-- Animated equalizer bars shown while playing; static under prefers-reduced-motion. -->
 <span
   {...style("playing-bars", style.forward({ class: className, style: inline }))}
   aria-hidden="true"

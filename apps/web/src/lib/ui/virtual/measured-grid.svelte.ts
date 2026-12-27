@@ -18,57 +18,52 @@ interface GridLayout {
   width: number;
   rowGap: number;
   /**
-   * Stands in for the rows of this width that have not been drawn yet. It is the lowest one seen,
-   * so that the page only grows as they are drawn: a page that shrinks while it is scrolled to its
-   * end jumps back.
+   * Fallback height estimate for unmeasured rows at this width. Uses the smallest observed row
+   * height so total height only grows as rows are measured, avoiding scroll jump-backs at the bottom.
    */
   estimate: number;
 }
 
 export interface MeasuredGridOptions {
-  /** Names grids whose cards look alike; they share what they learn about their rows. */
+  /** Cache key shared across grids with identical card layouts to reuse measured row heights. */
   kind: () => string;
-  /** The key of every item, in order. */
+  /** Ordered list of unique item keys. */
   keys: () => readonly string[];
-  /** The index of an item to draw wherever the page is scrolled to, or -1. */
+  /** Optional item index forced into the rendered window regardless of scroll position, or -1. */
   include?: () => number;
 }
 
 export interface GridWindow {
-  /** The items to draw. */
+  /** Inclusive start and exclusive end item indices to render. */
   start: number;
   end: number;
-  /** Where the first of their rows starts, and how high all rows are together. */
+  /** Vertical translation (px) for the first rendered row. */
   offset: number;
-  /** Null until the browser has laid out the grid: it is then as high as what is drawn. */
+  /** Total virtualized height (px), or null until initial browser layout measurement. */
   totalHeight: number | null;
 }
 
 /*
- * What this browser has learned outlives the grids: going back to a page restores its scroll
- * position before the rows above it are drawn, so their heights have to be known already.
+ * Module-level caches outlive individual grid instances so browser back-navigation can restore
+ * scroll position accurately before upper rows are re-rendered.
  */
 const layouts = new Map<string, GridLayout>();
 const rowHeights = new Map<string, number>();
 
-/** Layout works in 64ths of a pixel; computed styles are rounded a little differently. */
+/** Snaps pixel values to 1/64 px increments to normalize subpixel computed-style rounding. */
 const snap = (pixels: number) => Math.round(pixels * 64) / 64;
 
 /**
- * How far the page is scrolled. While a dialog locks the page, the body is shifted instead and
- * `scrollY` is zero (see scroll-lock.ts), but the same rows still show.
+ * Returns the document scroll offset, accounting for `scroll-lock.ts` shifting `document.body`
+ * while `window.scrollY` is 0.
  */
 const pageOffset = () => -document.body.getBoundingClientRect().top;
 
 /**
- * A virtual CSS grid in the page whose rows may each have another height, such as with titles of
- * one line or two. The rows drawn are one grid, moved to where the first of them belongs, so the
- * browser lays them out as it would without virtualization; the first card of a row, stretched
- * to the height of the row, tells that height.
- *
- * TanStack Virtual keeps the heights and corrects the scroll position when a row above the
- * screen turns out higher or lower than thought, which takes care on every browser that scrolls
- * with momentum. A list whose rows have one known height needs none of it: see `FixedRows`.
+ * Virtualized CSS grid for variable-height rows (e.g. multi-line titles). Renders a contiguous
+ * slice inside a translated CSS grid so native grid layout determines row heights, measuring the
+ * first card of each row via TanStack Virtual with scroll-position adjustment for momentum scrolls.
+ * Use `FixedRows` when all rows share a known fixed height.
  */
 export class MeasuredGrid {
   #options: MeasuredGridOptions;
@@ -100,8 +95,8 @@ export class MeasuredGrid {
       if (known !== undefined) {
         return known;
       }
-      // Never from where the card is on the screen: those numbers are rounded differently at
-      // each scroll offset, and a grid built on them does not come to rest.
+      // Avoid getBoundingClientRect() height: subpixel rounding varies by scroll offset and causes
+      // measurement oscillation.
       const height = snap(
         entry?.borderBoxSize[0]?.blockSize ?? Number.parseFloat(getComputedStyle(card).height),
       );
@@ -130,14 +125,14 @@ export class MeasuredGrid {
   readonly #view = $derived.by(() => {
     this.#virtualizer.setOptions(this.#resolveOptions());
     return {
-      // The virtualizer is not reactive; this counts its changes.
+      // Reactive counter bumped by onChange since TanStack Virtualizer is not Svelte-reactive.
       version: this.#version,
       rows: this.#virtualizer.getVirtualItems(),
       totalHeight: this.#virtualizer.getTotalSize(),
     };
   });
 
-  /** Before the grid is laid out, what `firstCardCount` says. */
+  /** Active rendered window; falls back to `firstCardCount()` before initial layout measurement. */
   readonly window = $derived.by((): GridWindow => {
     const layout = this.#layout;
     if (!layout) {
@@ -157,7 +152,7 @@ export class MeasuredGrid {
   constructor(options: MeasuredGridOptions) {
     this.#options = options;
     this.#layout = untrack(() => layouts.get(options.kind()) ?? null);
-    // Its items may be declared after the grid, so they are not read before something is drawn.
+    // Defer reading `options.keys()` until mount since callers may declare items after the grid.
     this.#virtualizer = new Virtualizer<Window, HTMLElement, string>({
       ...this.#fixedOptions,
       count: 0,
@@ -165,7 +160,7 @@ export class MeasuredGrid {
     });
   }
 
-  /** Null until the browser has laid out the grid. */
+  /** Measured column count, or null before initial layout. */
   get columns(): number | null {
     return this.#layout?.columns ?? null;
   }
@@ -188,7 +183,7 @@ export class MeasuredGrid {
     };
   }
 
-  /** Reads the columns, and where the grid starts in the page. */
+  /** Measures grid column count, row gap, and page top offset from computed styles. */
   #readLayout(grid: HTMLElement) {
     const metrics = gridMetrics(getComputedStyle(grid));
     if (!metrics) {
@@ -221,8 +216,8 @@ export class MeasuredGrid {
       layouts.set(kind, layout);
       this.#layout = layout;
       if (first) {
-        // Of what the server sent, every row is laid out now, and most are taken away next: with
-        // their heights known, the page stays as high as it is.
+        // Seed rowHeights from all initially rendered SSR rows before virtualization trims them,
+        // keeping document height stable.
         metrics.rowHeights.forEach((height, row) => {
           rowHeights.set(this.#rowKey(row), snap(height));
         });
@@ -230,12 +225,12 @@ export class MeasuredGrid {
     }
   }
 
-  /** Reads the scroll position now, rather than at the next scroll event. */
+  /** Synchronously re-reads scroll position without waiting for the next scroll event. */
   measure = () => {
     this.#report?.();
   };
 
-  /** Where the row of an item is in the grid, as far as is known. */
+  /** Returns the estimated offset and height of the row containing item `index`. */
   place(index: number) {
     const row = Math.floor(index / (this.#layout?.columns ?? 1));
     const place = this.#virtualizer.measurementsCache.at(row);
@@ -245,24 +240,24 @@ export class MeasuredGrid {
     };
   }
 
-  /** Goes on the grid itself, whose parent is as high as all rows. */
+  /** Svelte attachment placed on the inner grid element inside the full-height wrapper. */
   attach: Attachment<HTMLElement> = (grid) => {
     const read = () => {
       this.#readLayout(grid);
     };
     const observer = new ResizeObserver(read);
     observer.observe(grid);
-    // What is above the grid may grow and move it.
+    // Observe body because content above the grid can resize and shift its top offset.
     observer.observe(document.body);
 
     $effect(() => {
-      // Cards of another kind may be laid out in other columns at the same width.
+      // Re-measure when `kind` changes since different card layouts may have different column counts.
       this.#options.kind();
       untrack(read);
     });
 
     $effect(() => {
-      // The virtualizer names what its framework adapters call this way.
+      // Invoke TanStack Virtual's internal adapter lifecycle hook.
       // oxlint-disable-next-line no-underscore-dangle
       return this.#virtualizer._didMount();
     });

@@ -7,11 +7,10 @@ import type { SessionUser } from "../env.ts";
 import { jsonError } from "../utils.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** The profile a client views: its header, else the Web's profile cookie. */
+/** Resolves the requested profile ID from `x-streamist-profile`, falling back to the profile cookie. */
 export function requestedProfileId(request: Request): string | null {
   const header = request.headers.get("x-streamist-profile");
-  // A browser page that views the library as its owner says so: the cookie, which every tab
-  // shares, may name the profile another tab switched to.
+  // An explicit "owner" header overrides the shared profile cookie set by another browser tab.
   if (header === "owner") {
     return null;
   }
@@ -35,10 +34,7 @@ export function callerLibrary(context: Context<AppEnv>) {
   return context.env.LIBRARIES.getByName(context.var.principal.user.durableObjectName);
 }
 
-/**
- * Who the library serves: the account, its active profile, and for the native app the origin
- * its media links must use.
- */
+/** Builds the library caller context: account, active profile, and native-app media origin. */
 export function libraryCaller(context: Context<AppEnv>): LibraryCaller {
   const { user } = context.var.principal;
   return {
@@ -55,8 +51,8 @@ export function ownerCaller(user: SessionUser): LibraryCaller {
 }
 
 /**
- * Refuses a change made through a managed profile: it only views the library, and what it hides
- * must not be changed, uploaded to or restored through it.
+ * Middleware rejecting mutations from managed profiles, which have read-only access to their
+ * filtered view of the library.
  */
 export const requireOwnerView: MiddlewareHandler<AppEnv> = async (context, next) => {
   const caller = libraryCaller(context);

@@ -16,7 +16,7 @@
     scrollRoot,
   }: {
     mode: "player" | "sidebar";
-    /** What scrolls the queue in the sidebar, once it is bound. In the player it scrolls itself. */
+    /** External scroll container when rendered in the sidebar; in player mode the queue scrolls itself. */
     scrollRoot?: HTMLElement | undefined;
   } = $props();
 
@@ -24,7 +24,7 @@
   const playback = app.player.presentation;
 
   const allItems = $derived(app.player.upcoming);
-  // Counts what the page has not read yet too.
+  // Includes queued tracks not yet loaded into the current partial library snapshot.
   const total = $derived(app.player.upcomingCount);
   const currentIndex = $derived(playback.queue[playback.snapshot.currentIndex]?.index ?? -1);
 
@@ -135,7 +135,7 @@
                   onclick={() => {
                     const below = allItems[place + 1];
                     if (below) {
-                      // Without this entry, the one below stands one place earlier.
+                      // Moving past `below` uses `below.index` because removing the current entry shifts it up by one.
                       playback.moveInQueue(item.entryId, below.index);
                     }
                   }}

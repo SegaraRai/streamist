@@ -41,7 +41,7 @@ it("checks callback state, uses PKCE and serializes concurrent refreshes", async
   expect(grants.map((g) => g.get("grant_type"))).toEqual(["authorization_code", "refresh_token"]);
 });
 
-it("offers the sign-in link until the browser returns", async () => {
+it("aborts the sign-in link prompt once the browser callback arrives", async () => {
   const session = browserSession(new URL("https://streamist.example"), async () =>
     Response.json({
       access_token: "a".repeat(43),
@@ -65,7 +65,7 @@ it("offers the sign-in link until the browser returns", async () => {
   expect(offered?.aborted).toBe(true);
 });
 
-it("exchanges a pasted code for the server's own page", async () => {
+it("exchanges a pasted authorization code using the server's code redirect URI", async () => {
   const code = "c".repeat(43);
   const grants: URLSearchParams[] = [];
   const session = browserSession(new URL("https://streamist.example"), async (_input, init) => {
@@ -92,8 +92,8 @@ it("exchanges a pasted code for the server's own page", async () => {
   );
 });
 
-it("sends the browser to the server's page for how the sign-in ended", async () => {
-  /** Signs in and returns where the browser goes. */
+it("redirects the browser to the server's sign-in result page", async () => {
+  /** Runs the loopback callback flow and returns the redirect destination. */
   const end = async (answer: Record<string, string>, token = 200) => {
     const session = browserSession(new URL("https://streamist.example"), async () => {
       return token === 200

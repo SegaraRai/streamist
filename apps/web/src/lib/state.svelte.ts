@@ -39,7 +39,7 @@ import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";
 import { openProfile } from "#platform/client";
 
-/** The wait after a noticed change is pulled, doubled while more keep coming. */
+/** Initial delay before pulling after a hub change notice; doubles while notices continue arriving. */
 const NOTICE_PAUSE_MS = 2_000;
 
 const MAX_NOTICE_PAUSE_MS = 30_000;
@@ -59,11 +59,12 @@ export function useApp(): AppState {
 }
 
 /**
- * The signed-in app of one scope. The root layout creates it for the page's client context and
- * passes it down with `useApp()`; it never changes account or profile in place.
+ * Root application state for a single account/profile scope. Created by the root layout and
+ * provided via `useApp()`; switching accounts or profiles creates a new scope rather than mutating
+ * this instance in place.
  *
- * It holds the session, profiles and sync; the library, the music saved offline and the
- * player live in `library`, `offline` and `player`.
+ * Manages session, profiles, and sync, delegating library data, offline storage, and playback to
+ * `library`, `offline`, and `player`.
  */
 export class AppState {
   readonly client: ClientContext;
@@ -74,25 +75,25 @@ export class AppState {
   readonly shortcuts: ShortcutState;
   readonly imports: ImportState;
   readonly uploads: UploadQueue = new UploadQueue(this);
-  /** The images and attachments being added to items of the library. */
+  /** Active image and attachment uploads for library items. */
   readonly files: FileUploads = new FileUploads(this);
   readonly update: AppUpdate = new AppUpdate();
 
   user = $state<User | null>(null);
-  /** Whether the signed-in account owns the instance and so manages its members. */
+  /** Whether the signed-in account is the instance owner and can manage members. */
   instanceOwner = $state(false);
   profiles = $state<Profile[]>([]);
   activeProfileId = $state<string | null>(null);
-  /** The server's release, when it says. */
+  /** Server release version, when reported by the session endpoint. */
   serverVersion = $state<string>();
-  /** The time zone the server renders dates in; see `dateDisplay`. */
+  /** Time zone used by SSR for date formatting; see `dateDisplay`. */
   timeZone = $state("UTC");
-  /** Whether the server renders Now Playing for a wide screen, as this browser's was last. */
+  /** Whether SSR should render the wide Now Playing layout based on the viewport cookie. */
   wideScreen = false;
-  /** What the profile's playback hub said when the page was read, until this page joins it. */
+  /** Initial playback summary from the hub during SSR, used until the client connects. */
   renderedPlayback = $state.raw<{
     summary: PlaybackSummary;
-    /** The profile whose hub it was. */
+    /** Profile ID associated with `summary`. */
     profileId: string | null;
   } | null>(null);
   loaded = $state(false);
@@ -101,31 +102,31 @@ export class AppState {
   jobsHaveMore = $state(false);
   online = $state(true);
   mediaTransformAvailable = $state(false);
-  /** Why the server cannot convert media now, when it says. */
+  /** Server-provided reason when media conversion is unavailable. */
   mediaTransformMessage = $state<UiMessage | null>(null);
   collectionViewTransitionTarget = $state<string | null>(null);
-  /** What was searched last, which the search page shows again when it opens without a query. */
+  /** Most recent search query, restored when navigating back to the search page without a query. */
   lastSearch = $state("");
-  /** How many times the hub said the imports moved on; screens that show them read them again. */
+  /** Counter incremented on each hub job-change notification to trigger job list refreshes. */
   jobsNotices = $state(0);
 
   #initialising: Promise<void> | null = null;
   #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? DEFAULT_LOCALE));
-  /** Open screens that show whether the server converts media, such as the import screen. */
+  /** Count of mounted views that display media-conversion readiness (e.g. the import page). */
   #readinessWatchers = $state(0);
-  /** Whether the readiness or the jobs were read on this page, which a seed must not replace. */
+  /** Whether readiness has been fetched on the client, preventing stale SSR seeds from overwriting it. */
   #readinessKnown = false;
-  /** Readiness requests in a row that failed, which space out the next ones. */
+  /** Consecutive failed readiness requests, used for exponential backoff. */
   #readinessFailures = $state(0);
   #jobsLoaded = false;
   #visible = $state(true);
-  /** The highest library revision heard of and not yet pulled; Infinity when unknown. */
+  /** Highest library revision received via hub notice not yet pulled, or Infinity if unknown. */
   #libraryNotice: number | null = null;
   #libraryPull: Promise<void> | null = null;
 
   /**
-   * Whether the server's readiness is worth asking for again and again. Otherwise it is asked at
-   * start, when the page comes back and before media is uploaded.
+   * Whether readiness should be polled periodically. Otherwise it is checked on startup, on tab
+   * visibility restore, and before uploads.
    */
   get #readinessPolling(): boolean {
     return (
@@ -136,7 +137,7 @@ export class AppState {
     );
   }
 
-  /** Often while something waits for the server to convert media, and less often when it fails. */
+  /** Poll more frequently while waiting for media conversion, with exponential backoff on failures. */
   get #readinessInterval(): number {
     const waiting = !this.mediaTransformAvailable || !this.online || this.uploads.awaitingCommit;
     return Math.max(
@@ -170,8 +171,8 @@ export class AppState {
   }
 
   /**
-   * Takes what the page came with, on the server and in the browser alike, so that both render
-   * the same from this state. What this page has learned by itself since is kept.
+   * Hydrates state from SSR/route data so server and client render identically, while preserving
+   * newer client-side state.
    */
   seed(data: LayoutRouteData): void {
     const { session, profiles, librarySnapshot, playback } = data;
@@ -198,11 +199,11 @@ export class AppState {
     if (data.settings) {
       this.device.seed(data.settings, data.defaultDeviceName ?? "");
     }
-    // After the library, which has the tracks that play unless they came with the player.
+    // Seed player after library so it can resolve tracks unless the player payload included them.
     this.player.seed(data.player, data.deviceId ?? null);
   }
 
-  /** Starts what only a browser does, from the data the page was seeded with. */
+  /** Starts browser-only initialization using the initial route data. */
   initialise(data: LayoutRouteData): Promise<void> {
     return (this.#initialising ??= this.#start(data));
   }
@@ -229,7 +230,7 @@ export class AppState {
     window.addEventListener("offline", () => {
       this.online = false;
     });
-    // The server renders dates in this time zone, so that they read as they will once hydrated.
+    // Persist browser time zone in a cookie so SSR formats dates identically to hydration.
     writePageCookie(pageCookies.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
     const wide = matchMedia(WIDE_PLAYER_QUERY);
     const tellWide = () => {
@@ -264,7 +265,7 @@ export class AppState {
       this.instanceOwner = session.instanceOwner;
       rememberSession(this.client, session);
       if (!this.client.choosesProfile) {
-        // Where the URL names the profile, saved music plays before the server is asked anything.
+        // When the URL determines the profile, initialize offline playback before any network request.
         await this.offline.start(session.user.id);
       }
       const profileData =
@@ -279,7 +280,7 @@ export class AppState {
       this.activeProfileId = profileData.activeProfileId;
       this.client.chooseProfile(profileData.activeProfileId);
       if (this.client.choosesProfile) {
-        // Before the player, which plays the saved file of the track it restores.
+        // Initialize offline store before player restore so restored tracks can play from local files.
         await this.offline.start(session.user.id);
       }
       void this.refreshMediaReadiness();
@@ -299,7 +300,7 @@ export class AppState {
         void player.connect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary, policyRevision)
           .then(async () => {
-            // Changes that are still to be sent show at once, however long the server takes.
+            // Apply pending offline commands immediately rather than waiting for the server.
             await library.reload();
             await this.#trySync();
           })
@@ -308,13 +309,12 @@ export class AppState {
           });
         return;
       }
-      // The page came with what it shows of a large library. The rest is on this device already,
-      // and the changes since follow, or it is read whole.
+      // SSR delivered a partial snapshot of a large library; either sync the cached copy or fetch all.
       if (
         policyRevision !== null &&
         (await savedLibraryIsCurrent(this.client, session.user.id, policyRevision))
       ) {
-        // Not the older library first, where the page already shows what changed since.
+        // Pull changes before reloading if the local cache is behind the SSR snapshot revision.
         const saved = await savedLibraryRevision(this.client, session.user.id);
         if (saved < (initialLibrary?.revision ?? 0)) {
           await pullChanges(this.client, session.user.id);
@@ -338,8 +338,8 @@ export class AppState {
   }
 
   /**
-   * Sends the queued changes and shows the library as it is now. Without a connection it shows
-   * the library saved on this device, with those changes still queued.
+   * Flushes queued commands and syncs the library with the server. While offline, displays the
+   * locally cached library with pending commands applied.
    */
   async sync() {
     if (!this.user) {
@@ -351,7 +351,7 @@ export class AppState {
       this.online = navigator.onLine;
     } catch (error) {
       if (!(error instanceof TypeError)) {
-        // A refused change is no longer queued and must not stay on screen.
+        // A rejected command was dropped from the queue; reload to clear its optimistic UI state.
         await this.library.reload();
         throw error;
       }
@@ -391,11 +391,11 @@ export class AppState {
     }
     const profile = this.profiles.find(({ id }) => id === profileId)!;
     if (this.client.choosesProfile) {
-      // The browser keeps one profile per session: the server records it in the session cookie.
+      // In browser mode the server tracks the active profile in the session cookie.
       await selectProfile(this.client, profileId);
       this.client.chooseProfile(profileId);
     }
-    // Another profile is another scope: the page starts over in it.
+    // Switching profiles changes scope, so perform a full navigation to the new profile URL.
     location.assign(await openProfile(this.client, profile.kind === "owner" ? null : profileId));
   }
 
@@ -470,13 +470,13 @@ export class AppState {
       this.#readinessFailures = 0;
       void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
-        // The server answers again, which the browser's own event does not tell.
+        // The server is reachable again even if the browser did not fire an online event.
         await this.#trySync();
       }
     } catch (error) {
       this.#readinessFailures += 1;
       if (error instanceof ApiRequestError && error.status === 429) {
-        // The server refused to answer, which says nothing about the conversion.
+        // Rate-limit responses do not indicate that media conversion itself is unavailable.
         return this.mediaTransformAvailable;
       }
       this.mediaTransformAvailable = false;
@@ -485,20 +485,19 @@ export class AppState {
     return this.mediaTransformAvailable;
   }
 
-  /** The hub said the account's imports moved on. */
+  /** Records a hub notification that import jobs have changed. */
   jobsChanged(): void {
     this.jobsNotices += 1;
   }
 
-  /** Whether the hub tells this page when the imports move on, so it need not keep asking. */
+  /** Whether the account hub connection is active and delivering job-change push notifications. */
   get jobsNotified(): boolean {
     return this.player.hub.accountConnection === "connected";
   }
 
   /**
-   * Pulls a change that another device or page made. A notice of a revision this page already
-   * has, such as of its own change, needs nothing. Notices that keep coming, as an import on
-   * another device sends them, are pulled together, less and less often.
+   * Schedules a sync pull in response to a remote library change notice. Ignores revisions already
+   * present locally and coalesces rapid notices with exponential backoff.
    */
   libraryChanged(revision: number | null): void {
     this.#libraryNotice = Math.max(this.#libraryNotice ?? -1, revision ?? Infinity);
@@ -528,7 +527,7 @@ export class AppState {
           await this.refreshJobs();
         }
       } catch {
-        // The next notice, reconnection or sync pulls it.
+        // Ignore transient sync errors; the next notice, reconnection, or manual sync will retry.
       }
       const milliseconds = pause;
       await new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -537,8 +536,8 @@ export class AppState {
   }
 
   /**
-   * Shows the imports and readiness that the server read for the first render, unless this page
-   * has read its own since.
+   * Seeds initial import jobs and media readiness from SSR data unless the client has already
+   * fetched fresher values.
    */
   seedImports(
     overview: {
@@ -563,10 +562,9 @@ export class AppState {
     }
   }
 
-  /** Keeps the readiness current while a screen shows it. Returns the function that stops. */
+  /** Subscribes a view to media-readiness polling and returns an unsubscribe function. */
   watchReadiness(): () => void {
-    // Called from a screen's effect: reading the count or the readiness here must not make that
-    // effect depend on them, or each refresh would start it again.
+    // Called inside a reactive $effect; untrack to avoid re-triggering the effect on every refresh.
     untrack(() => {
       this.#readinessWatchers += 1;
       void this.refreshMediaReadiness();
@@ -599,7 +597,7 @@ function jobView(job: PublicJobSummary): Job {
     otherFiles: job.firstFilename ? Math.max(0, job.fileCount - 1) : 0,
     status: job.status,
     progress: job.progress.percent,
-    // Formatted where it is shown, in the viewer's time zone.
+    // Kept as ISO timestamp and formatted at render time in the viewer's time zone.
     createdAt: job.requestedAt,
     detail: job.status.replaceAll("_", " "),
   };

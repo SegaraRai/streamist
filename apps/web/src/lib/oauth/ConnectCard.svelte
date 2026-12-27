@@ -1,4 +1,4 @@
-<!-- What the pages that connect an app have around them. -->
+<!-- Card layout wrapper for OAuth app connection pages. -->
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";

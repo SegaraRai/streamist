@@ -8,13 +8,13 @@
     section,
     text,
   }: {
-    /** The id of the section of Settings to open there. */
+    /** Fragment ID of the Settings section to open in the browser. */
     section: string;
     text: string;
   } = $props();
 </script>
 
-<!-- Below a list that an app can only show: what a browser can change of it, and the way there. -->
+<!-- Hint below read-only native lists explaining what can be managed in the web UI. -->
 <div
   {...style(
     "flex mt-4 items-center justify-between gap-4 max-split:flex-col max-split:items-start",

@@ -7,8 +7,8 @@ import { checkBundledPackages } from "./bundled-packages.ts";
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /**
- * The player that the app's host runs without a page, as one module. `fetchlet build` makes the
- * artifact of it that the host embeds beside the pages; see `build:native`.
+ * Single-module bundle for the headless playback host run by the native app without a WebView.
+ * `fetchlet build` packages this artifact alongside the pages; see `build:native`.
  */
 export default defineConfig({
   root: at(".."),

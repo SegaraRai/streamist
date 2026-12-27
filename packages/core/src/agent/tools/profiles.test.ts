@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { handlers } from "../test-fixtures.ts";
 
-it("says when a profile is gone", async () => {
+it("returns not_found when deleting a missing profile", async () => {
   const { tools, requests } = handlers(() =>
     Response.json(
       {

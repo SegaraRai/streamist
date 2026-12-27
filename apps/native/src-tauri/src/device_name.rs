@@ -1,7 +1,7 @@
-//! What this device is called in the settings of its system. Other devices list the app by it until
-//! the user names it in Streamist, and the consent page suggests it for the sign-in.
+//! Reads the OS device name. Other devices display this name until the user renames it in
+//! Streamist, and the OAuth consent page suggests it during sign-in.
 
-/// The longest name the server takes, in UTF-16 units as JavaScript counts them.
+/// Maximum device name length accepted by the server, measured in UTF-16 code units (matching JS).
 const MAX_UNITS: usize = 80;
 
 pub fn get() -> Option<String> {
@@ -15,8 +15,7 @@ fn of_system() -> Option<String> {
     };
     use windows_core::PWSTR;
 
-    // Not the NetBIOS name, which is in capitals and ends after 15 characters. A name of a host has
-    // at most 63.
+    // Use the DNS hostname (up to 63 chars) rather than the NetBIOS name (uppercase, max 15 chars).
     let mut name = [0_u16; 256];
     let mut length = name.len() as u32;
     // SAFETY: the buffer holds as many units as `length` says, and both outlive the call.
@@ -41,7 +40,7 @@ fn of_system() -> Option<String> {
     None
 }
 
-/// The name as the server takes one, or nothing if that leaves none.
+/// Sanitizes and truncates `name` to server limits, returning `None` if empty.
 fn clean(name: &str) -> Option<String> {
     let name: String = name.chars().filter(|char| !char.is_control()).collect();
     let mut units = 0;
@@ -69,7 +68,7 @@ mod tests {
         );
         assert_eq!(clean(" \0 "), None);
         assert_eq!(clean(&"a".repeat(100)), Some("a".repeat(80)));
-        // Each of these takes two units, and none is cut in half.
+        // Each surrogate-pair emoji uses 2 UTF-16 code units and must not be split.
         assert_eq!(clean(&"🎵".repeat(50)), Some("🎵".repeat(40)));
         assert_eq!(clean(&format!("a{}", "🎵".repeat(50))), {
             Some(format!("a{}", "🎵".repeat(39)))

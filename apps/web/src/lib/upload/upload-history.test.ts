@@ -59,7 +59,7 @@ describe("upload history visibility", () => {
     expect(visibleUploadIntents(intents, true)).toEqual(intents.toReversed());
   });
 
-  it("lists only the next of many waiting files", () => {
+  it("caps displayed queued uploads to the next WAITING_UPLOAD_LIMIT files", () => {
     const waiting = Array.from({ length: 12 }, (_, order) => ({
       ...intent("0", "queued"),
       id: String(order),

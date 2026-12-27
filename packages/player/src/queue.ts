@@ -26,19 +26,19 @@ import type { TrackId } from "@streamist/core/primitives";
 import type { Cell, NewCell } from "./cell.ts";
 import type { PlayerLibrary } from "./environment.ts";
 
-/** One entry of the queue: the same track may be queued more than once. */
+/** Entry in the playback queue (the same track may appear more than once). */
 export interface PlaybackQueueItem<TTrack> {
   entryId: number;
   track: TTrack;
-  /** Queued by the user rather than part of the context. */
+  /** True when explicitly queued by the user rather than generated from the context. */
   user: boolean;
-  /** Where the entry stands in the player's whole queue, for moving it. */
+  /** Zero-based index of the entry in the full queue, used for reordering. */
   index: number;
 }
 
 export type RepeatMode = "off" | "all" | "one";
 
-/** The entries around the current one that a page came with, and the tracks it brought along. */
+/** SSR-seeded queue slice around the current entry along with its preloaded tracks. */
 export interface RenderedQueue extends Pick<
   PlayerView,
   "previous" | "current" | "upcoming" | "upcomingCount"
@@ -47,20 +47,20 @@ export interface RenderedQueue extends Pick<
 }
 
 /**
- * The play queue as the player plays and edits it: the shared queue and the repeat/shuffle modes.
- * What a page lists of it is in `QueueList`.
+ * Playback queue state including shared queue entries and repeat/shuffle modes.
+ * UI list projections live in `QueueList`.
  */
 export class PlayerQueue {
   readonly #built: Cell<SharedQueue>;
-  /** What shows until this page builds the queue itself; it is only looked at, never edited. */
+  /** Read-only SSR queue displayed until the client builds or receives a live queue. */
   readonly #rendered: Cell<RenderedQueue | null>;
   readonly #shuffle: Cell<boolean>;
   readonly #repeat: Cell<RepeatMode>;
   readonly #library: () => PlayerLibrary;
 
   /**
-   * Where the entries that play next stand, if the user skips forward: at most `limit` of them,
-   * and only those whose tracks are in the library.
+   * Returns indexes of upcoming entries in playback order (up to `limit`), filtered to tracks
+   * present in the library.
    */
   upcomingIndexes(limit?: number): number[] {
     const library = this.#library();
@@ -71,7 +71,7 @@ export class PlayerQueue {
     });
   }
 
-  /** The first of what plays next, without listing it all. */
+  /** Returns up to `count` upcoming queue items with resolved track objects. */
   coming(count: number): PlaybackQueueItem<Track>[] {
     return this.upcomingIndexes(count).flatMap((index) => {
       const entry = this.playQueue.entries[index];
@@ -113,19 +113,19 @@ export class PlayerQueue {
     this.#rendered.value = null;
   }
 
-  /** What the page came with, while this shows that rather than a queue to play. */
+  /** SSR-seeded queue slice while active, or null once replaced by a live queue. */
   get rendered(): RenderedQueue | null {
     return this.#rendered.value;
   }
 
-  /** Shows what the page came with; tracks that the library lacks come from `tracks`. */
+  /** Seeds a read-only SSR queue view; `tracks` provides fallback metadata before the library loads. */
   seed(player: PlayerView, tracks: readonly Track[]) {
     this.#rendered.value = { ...player, tracks: new Map(tracks.map((track) => [track.id, track])) };
     this.repeat = player.repeat;
     this.shuffle = player.shuffled;
   }
 
-  /** A track as the library has it now, or else as the page came with it. */
+  /** Resolves a track from the library, falling back to the SSR-seeded track map. */
   track(id: string): Track | null {
     return this.#library().track(id) ?? this.#rendered.value?.tracks.get(id) ?? null;
   }
@@ -142,13 +142,13 @@ export class PlayerQueue {
     return this.#shared.queue;
   }
 
-  /** The current track, as the library has it now. */
+  /** Current track resolved from the library or SSR seed. */
   get current(): Track | null {
     const trackId = this.#rendered.value?.current.trackId ?? currentEntry(this.playQueue)?.trackId;
     return trackId ? this.track(trackId) : null;
   }
 
-  /** Builds a referenced context (such as the whole library) from this device's library. */
+  /** Resolves a referenced context (such as the full library) against the local library. */
   readonly resolve: ContextResolver = (context, startedAt) =>
     referencedContextTrackIds(this.#library().tracks, context, startedAt);
 
@@ -209,7 +209,7 @@ export class PlayerQueue {
     );
   }
 
-  /** Applies an edit without changing what plays; returns false if the queue has no room for it. */
+  /** Applies a queue edit without changing the current track; returns false if the queue is full. */
   edit(edit: QueueEdit): boolean {
     const shared = editSharedQueue(this.#shared, edit);
     if (!shared) {

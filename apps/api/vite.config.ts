@@ -12,8 +12,8 @@ const isVitest = Boolean(process.env.VITEST);
 const LOCAL_ACCOUNTS_ID = "00000000-0000-4000-8000-000000000001";
 
 /**
- * The Cloudflare plugin denies Vite every file that `cloudflare.config.ts` imports, although the
- * Worker imports some of them too. Only the configuration itself stays denied.
+ * The Cloudflare Vite plugin adds every module imported by `cloudflare.config.ts` to `server.fs.deny`,
+ * even when the Worker imports those modules too. Allow them and keep only `cloudflare.config.ts` denied.
  */
 function allowConfigImports(): Plugin {
   const config = normalizePath(resolve(import.meta.dirname, "cloudflare.config.ts"));

@@ -16,8 +16,9 @@ const roleRank: Record<string, number> = {
 const ROLE_RANK_OTHER = 2;
 
 /**
- * Images with a role first, then by name, then oldest first. `nameOf` gives the name to sort by,
- * which may be an older one, so that a renamed image stays where it is until the page is reloaded.
+ * Sorts images with assigned roles first (`artwork`, then `heroBackground`), then by name,
+ * creation time, and ID. `nameOf` can supply a snapshotted name so renamed images stay in place
+ * until reload.
  */
 export function sortImages<T extends OrderedImage>(
   images: readonly T[],

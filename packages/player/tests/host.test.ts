@@ -30,7 +30,7 @@ const SETTINGS: HostSettings = {
 };
 const address = (id: string) => `https://music.example/media/audio/${id}`;
 
-/** The native player, as far as its commands and snapshots go. */
+/** In-memory mock of the native player commands and snapshots. */
 class NativePlayer {
   snapshot: PlaybackSnapshot = {
     source: null,
@@ -92,7 +92,7 @@ class NativePlayer {
   };
 }
 
-/** An account's hub with this device and another one. */
+/** In-memory mock of an account's playback hub. */
 class Hub {
   handlers!: PlaybackConnectHandlers;
   session: PlaybackSession = { ...EMPTY_SESSION, revision: 1 };
@@ -185,7 +185,7 @@ const entities = (id: string) =>
     },
   ]);
 
-/** The app's host with one page, joined as Tauri joins them. */
+/** Builds a `HostSession` and `HostLink` harness wired like the Tauri app. */
 function app() {
   const player = new NativePlayer();
   const hubs: Record<string, Hub> = {
@@ -280,7 +280,7 @@ function app() {
     network: { online: true, prefetch: 1 },
   });
 
-  /** Opens a page, with what it hears of the player. */
+  /** Opens a page-side `HostLink` subscribed to host updates. */
   const openPage = (account: string) => {
     const handlers = {
       onConnection: vi.fn(),
@@ -326,7 +326,7 @@ function app() {
     sent,
     messages,
     openPage,
-    /** The app starts anew, without its window: the player may sound already. */
+    /** Restarts `HostSession` with no open window while native playback state persists. */
     restart: () => {
       page = null;
       host = begin();
@@ -350,7 +350,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("plays in the host what a page asks for, and tells the page", async () => {
+it("executes page playback commands in the host and publishes state back", async () => {
   const { player, hubs, openPage } = app();
   const page = openPage("one");
   await settle();
@@ -363,7 +363,7 @@ it("plays in the host what a page asks for, and tells the page", async () => {
   expect(hubs.one.log.at(-1)).toBe("playing");
   expect(page.session().activeConnectionId).toBe(page.link.hostConnectionId);
   expect(page.state()).toMatchObject({ playing: true, queue: { context: null } });
-  // What follows without a gap is reserved, although nothing runs effects here.
+  // Next gapless track is queued via `follow()` even without UI reactive effects.
   expect(player.next?.source).toBe(address(B));
 
   void page.link.command({ type: "next" });
@@ -375,7 +375,7 @@ it("plays in the host what a page asks for, and tells the page", async () => {
   expect(player.snapshot.playing).toBe(false);
 });
 
-it("tells times on the clock of this device, and corrects a position that drifts", async () => {
+it("reports timestamps on the local clock and republishes when playback stalls", async () => {
   const { player, openPage } = app();
   const page = openPage("one");
   await settle();
@@ -383,7 +383,7 @@ it("tells times on the clock of this device, and corrects a position that drifts
   await settle(600);
   const calls = page.handlers.onSession.mock.calls.length;
 
-  // The position goes with the clock: nothing to tell.
+  // Position advances at real-time speed: no redundant view updates needed.
   for (let seconds = 0.5; seconds <= 3; seconds += 0.5) {
     player.snapshot = {
       ...player.snapshot,
@@ -394,7 +394,7 @@ it("tells times on the clock of this device, and corrects a position that drifts
   }
   expect(page.handlers.onSession.mock.calls.length - calls).toBeLessThanOrEqual(2);
 
-  // It stalls: the page would run ahead.
+  // Playback stalls: host re-anchors position so the page does not extrapolate ahead.
   await settle(3_000);
   const state = page.state();
   expect(
@@ -402,7 +402,7 @@ it("tells times on the clock of this device, and corrects a position that drifts
   ).toBeLessThan(1_100);
 });
 
-it("plays on while another page opens, and gives it all there is", async () => {
+it("keeps playing when another page opens for the same scope and sends full state", async () => {
   const { player, openPage } = app();
   const first = openPage("one");
   await settle();
@@ -419,7 +419,7 @@ it("plays on while another page opens, and gives it all there is", async () => {
   expect(second.state()?.queue).toEqual(first.state()?.queue);
 });
 
-it("stops for another account, after telling the hub of the first that it is paused", async () => {
+it("pauses and disconnects the first account before switching to another account", async () => {
   const { player, hubs, plays, sent, saved, openPage } = app();
   hubs.two.session = {
     ...EMPTY_SESSION,
@@ -454,11 +454,11 @@ it("stops for another account, after telling the hub of the first that it is pau
   expect(player.log.slice(-2)).toEqual(["pause", "clear"]);
   expect(hubs.one.log.slice(-2)).toEqual(["paused", "left"]);
   expect(JSON.parse(saved.get("one") ?? "null")).toMatchObject({ position: 1, volume: 0.5 });
-  // The history went as the account that played it.
+  // Play history was uploaded under account "one", not account "two".
   expect(sent).toContain("one /plays");
   expect(sent).not.toContain("two /plays");
   expect(plays.size).toBe(0);
-  // The other account's device plays on, and this one shows it.
+  // Account "two" mirrors its active remote device with timestamps adjusted to the local clock.
   expect(second.session().activeConnectionId).toBe("there");
   const state = second.state();
   expect(state?.playing).toBe(true);
@@ -470,7 +470,7 @@ it("stops for another account, after telling the hub of the first that it is pau
   expect(player.snapshot.playing).toBe(false);
 });
 
-it("plays what this device had last while the hub cannot be reached", async () => {
+it("restores and plays the last local queue when the hub is unreachable", async () => {
   const { player, hubs, openPage } = app();
   const first = openPage("one");
   await settle();
@@ -493,7 +493,7 @@ it("plays what this device had last while the hub cannot be reached", async () =
   expect(again.state()?.playing).toBe(true);
 });
 
-it("waits for a library that the host is still reading", async () => {
+it("waits for the host library cache to populate before executing a command", async () => {
   const { receive, player, openPage, setLibrary } = app();
   setLibrary(null);
   const page = openPage("one");
@@ -508,7 +508,7 @@ it("waits for a library that the host is still reading", async () => {
   expect(player.log).toEqual(["load one a", "play"]);
 });
 
-it("takes the volume from the slider at once, and tells the page of another device's", async () => {
+it("applies local slider volume immediately and forwards remote volume changes to the page", async () => {
   const { player, hubs, openPage } = app();
   const page = openPage("one");
   await settle();
@@ -527,7 +527,7 @@ it("takes the volume from the slider at once, and tells the page of another devi
   expect(page.volume).toHaveBeenCalledExactlyOnceWith(0.8);
 });
 
-it("ends and sends the history before the user signs out, and then stops", async () => {
+it("finalizes and uploads play history before stopping on sign-out", async () => {
   const { player, plays, sent, openPage } = app();
   const page = openPage("one");
   await settle();
@@ -552,7 +552,7 @@ it("ends and sends the history before the user signs out, and then stops", async
   expect(player.log.slice(-2)).toEqual(["pause", "clear"]);
 });
 
-it("shows that the music goes on when the hub is lost", async () => {
+it("continues playback and updates the page when the hub connection drops", async () => {
   const { player, hubs, openPage } = app();
   const page = openPage("one");
   await settle();
@@ -577,8 +577,8 @@ it("shows that the music goes on when the hub is lost", async () => {
   });
 });
 
-describe("without a page", () => {
-  /** The app plays the second track, and then its process ends while the music is paused. */
+describe("without an open page", () => {
+  /** Plays track B, sets volume, and simulates app process exit while paused. */
   async function ended() {
     const parts = app();
     const page = parts.openPage("one");
@@ -596,10 +596,10 @@ describe("without a page", () => {
     return parts;
   }
 
-  it("goes on with what a headset resumed, and tells the hub", async () => {
+  it("adopts headset-resumed playback and claims ownership on the hub", async () => {
     const { player, hubs, plays, restart } = await ended();
     hubs.one.session = { ...hubs.one.session, activeDeviceId: null, activeConnectionId: null };
-    // The service played it by itself, under a name that nobody here gave it.
+    // Native service resumed playback independently with its own item ID.
     player.snapshot = { ...player.snapshot, item: "saved", positionSeconds: 30, playing: true };
 
     const host = restart();
@@ -611,7 +611,7 @@ describe("without a page", () => {
     expect(player.next?.source).toBe(address(C));
     expect(hubs.one.log).toContain("transfer here");
 
-    // The next one follows by itself, as with a page.
+    // Gapless advance to the next track works headlessly just like with an open page.
     hubs.one.update({ activeDeviceId: DEVICE, activeConnectionId: "real", generation: 5 });
     hubs.one.handlers.onActivate(hubs.one.session, null);
     await settle();
@@ -628,7 +628,7 @@ describe("without a page", () => {
     expect([...plays.values()].some(({ open }) => open) || plays.size === 0).toBe(true);
   });
 
-  it("stops what a headset resumed if another device plays", async () => {
+  it("stops headset-resumed playback if another device is already playing", async () => {
     const { player, hubs, restart } = await ended();
     hubs.one.session = {
       ...hubs.one.session,
@@ -642,7 +642,7 @@ describe("without a page", () => {
     expect(hubs.one.log).not.toContain("transfer here");
   });
 
-  it("gives a page that opens then the volume it has now", async () => {
+  it("pushes headless volume changes to a page opened afterwards", async () => {
     const { hubs, player, restart, openPage } = await ended();
     restart().receive({ from: "resume" });
     await settle();
@@ -650,14 +650,14 @@ describe("without a page", () => {
     await settle(400);
     expect(player.snapshot.volume).toBe(0.9);
 
-    // The page has the volume of before, which it opens with.
+    // Newly opened page still has the older stored volume in its `open` message.
     const page = openPage("one");
     await settle();
     expect(page.volume).toHaveBeenCalledExactlyOnceWith(0.9);
     expect(player.snapshot.volume).toBe(0.9);
   });
 
-  it("keeps up with the library by itself, and only without a page", async () => {
+  it("syncs the library in the host only when no page is open", async () => {
     const { hubs, sent, restart, openPage } = await ended();
     restart().receive({ from: "resume" });
     await settle();
@@ -674,7 +674,7 @@ describe("without a page", () => {
     expect(sent.filter((path) => path.includes("library"))).toHaveLength(1);
   });
 
-  it("has nothing to go on with after the user signed out", async () => {
+  it("does not resume anything after sign-out clears the saved opening", async () => {
     const { opened, openPage, restart, player } = app();
     const page = openPage("one");
     await settle();
@@ -688,7 +688,7 @@ describe("without a page", () => {
     expect(player.log).toEqual([]);
   });
 
-  it("plays on when the user closes the app, unless that is to stop it", async () => {
+  it("continues or pauses playback on app close according to playsWhenClosed", async () => {
     const { player, hubs, opened, sent, receive, openPage } = app();
     const page = openPage("one");
     await settle();
@@ -703,13 +703,13 @@ describe("without a page", () => {
     opened.plays = false;
     receive({ from: "closed" });
     await settle();
-    // The track stays with the service, for a headset to resume it.
+    // Leave the track loaded in the native service (without clearing) for headset resume.
     expect(player.log.slice(-2)).toEqual(["pause", "end"]);
     expect(hubs.one.log.slice(-2)).toEqual(["paused", "left"]);
     expect(sent).toEqual(["one /plays"]);
     expect(opened.message).toContain('"account":"one"');
 
-    // A page that opens then starts over, with the music where it was.
+    // Reopening the page starts paused at the saved position.
     hubs.one.session = { ...hubs.one.session, activeDeviceId: null, activeConnectionId: null };
     const again = openPage("one");
     await settle();

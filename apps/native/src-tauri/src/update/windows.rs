@@ -1,4 +1,4 @@
-//! Runs the release's installer over the installed app. Its signature must match the key in
+//! Windows self-updater using Tauri's updater plugin, verified against the public key in
 //! `tauri.production.conf.json`.
 
 use std::{path::Path, time::Duration};
@@ -8,7 +8,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 pub use tauri_plugin_updater::Update;
 
-/// The installer opens the app.
+/// The NSIS installer automatically relaunches the app after updating.
 pub const REOPENS: bool = true;
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
@@ -17,17 +17,18 @@ pub fn init() -> TauriPlugin<Wry, tauri_plugin_updater::Config> {
     tauri_plugin_updater::Builder::new().build()
 }
 
-/// The portable app cannot update itself: the installer would put a second copy elsewhere.
+/// Returns `true` for installed builds; portable builds cannot self-update because the installer
+/// would install a separate copy elsewhere.
 pub fn installs() -> bool {
     std::env::current_exe().is_ok_and(|executable| is_installed(&executable))
 }
 
-/// The installer leaves its uninstaller next to the app.
+/// Detects an installed build by checking for `uninstall.exe` beside the executable.
 fn is_installed(executable: &Path) -> bool {
     executable.with_file_name("uninstall.exe").is_file()
 }
 
-/// Whether the app may install an update.
+/// Returns whether this build can perform an in-place update.
 pub async fn prepare(_app: &AppHandle) -> Result<bool, String> {
     Ok(installs())
 }

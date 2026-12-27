@@ -9,7 +9,7 @@ const unzipped = async (blob: Blob) => ({
   stream: await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text(),
 });
 
-it("makes one gzip member of text written in pieces", async () => {
+it("produces a single gzip member from incrementally written text", async () => {
   const gzip = new GzipText();
   const lines = Array.from(
     { length: 60_000 },
@@ -25,7 +25,7 @@ it("makes one gzip member of text written in pieces", async () => {
   });
 });
 
-it("makes an empty file of nothing", async () => {
+it("produces a valid empty gzip member when no text is written", async () => {
   expect(await unzipped(new GzipText().finish())).toEqual({
     node: "",
     stream: "",

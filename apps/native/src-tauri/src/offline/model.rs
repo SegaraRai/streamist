@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-/// A track of the library as it is saved, with paths such as `/media/audio/{id}`.
+/// Track descriptor for offline saving, using canonical media paths (e.g. `/media/audio/{id}`).
 #[derive(Clone, Debug, Deserialize)]
 pub struct OfflineTrack {
     pub id: String,
     pub path: String,
     pub bytes: u64,
-    /// In ascending order.
+    /// Sorted ascending.
     pub images: Vec<String>,
 }
 
@@ -26,14 +26,14 @@ pub struct Snapshot {
     pub waiting: Vec<String>,
 }
 
-/// What the host tells the pages about a profile.
+/// Offline storage event emitted from the host to web pages for a profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Notice {
-    /// Tracks were chosen, saved or removed.
+    /// Queued, saved, or removed tracks changed.
     Changed,
-    /// The device is out of storage, so the waiting tracks were given up.
+    /// Device storage is full; queued downloads were cancelled.
     Full,
-    /// The server does not have the files of some tracks, so they were given up.
+    /// One or more queued tracks were missing on the server and dropped.
     Missing,
 }
 

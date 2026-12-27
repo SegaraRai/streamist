@@ -1,11 +1,11 @@
 <script lang="ts" module>
   import type { SourceImageInfo } from "@streamist/core/library";
 
-  /** What the viewer needs of an image: its renditions, and its original when it is stored. */
+  /** Image data required by the viewer: encoded renditions and optional original file info. */
   export interface ViewerImage {
     id: string;
     name: string;
-    /** Encoded renditions, and the size of the image they were made from. */
+    /** Encoded renditions and the dimensions of the source image. */
     preview: {
       sources: readonly {
         src: string;
@@ -15,12 +15,12 @@
       width: number;
       height: number;
     };
-    /** What the image looks like from afar, shown until it is there. */
+    /** Low-resolution placeholder hash displayed while the image loads. */
     placeholder?: string | null | undefined;
-    /** The original file, when it is still stored. */
+    /** Download path for the original file, if still stored. */
     downloadPath?: string | null;
     sourceInfo?: SourceImageInfo | null | undefined;
-    /** The uploaded file the image comes from. */
+    /** Metadata for the uploaded source file. */
     sourceFile?:
       | {
           filename: string;
@@ -62,9 +62,9 @@
     index = $bindable(-1),
   }: {
     images: readonly ViewerImage[];
-    /** The page that manages these images, linked where the viewer opens from another one. */
+    /** Link to the image management page when the viewer is opened from another view. */
     manageHref?: string | undefined;
-    /** The image shown; -1 while the viewer is closed. */
+    /** Index of the currently displayed image, or -1 when closed. */
     index?: number;
   } = $props();
 
@@ -78,7 +78,7 @@
 
   const image = $derived(images[index]);
   const encoded = $derived(image ? largestArtworkSource(image.preview.sources) : undefined);
-  // The original shows when the browser can draw it and it has more pixels than the encoding.
+  // Load the original file only if the browser can decode it and it has higher resolution than the encoded rendition.
   const originalWanted = $derived(
     Boolean(
       image?.downloadPath &&
@@ -86,7 +86,7 @@
       (image.sourceInfo?.width ?? 0) > (encoded?.width ?? 0),
     ),
   );
-  /** The image's full size, which every scale is relative to. */
+  /** Full natural dimensions of the image, used as the baseline for all zoom scales. */
   const natural = $derived<Size>(
     image
       ? {
@@ -112,27 +112,27 @@
       y: 0,
     },
   });
-  /** The original once it is there, and the image it belongs to. */
+  /** Loaded original image URL paired with its image ID. */
   let original = $state.raw<{ id: string; src: string } | null>(null);
-  /** The image that has arrived in some quality, which needs its placeholder no longer. */
+  /** ID of the image that has finished loading any rendition, so its placeholder can be hidden. */
   let loadedId = $state<string | null>(null);
   let originalState = $state<"idle" | "loading" | "shown" | "failed">("idle");
   let dragging = $state(false);
-  // Set when an image opens, until the stage has a size to fit it to.
+  // Pending initial fit until the stage container has been measured.
   let needsFit = $state(true);
 
   let loadToken = 0;
 
   /**
-   * The stage less a margin, so that a fitted image does not touch its edges. A phone has no width
-   * to spare for one.
+   * Stage dimensions minus a padding margin so fitted images do not touch the edges.
+   * Omit horizontal margin on narrow phone viewports.
    */
   const fitArea = $derived<Size>({
     width: Math.max(1, stage.width - (stage.width < 640 ? 0 : 48)),
     height: Math.max(1, stage.height - 48),
   });
 
-  // The stage is measured as it lays out, which is only once the dialog is open.
+  // Measure the stage once the dialog is open and laid out.
   $effect(() => {
     const element = stageElement;
     if (!element) {
@@ -172,7 +172,7 @@
     }
   });
 
-  // A new image starts fitted, with its encoding, and fetches its original in the background.
+  // Reset to fitted view with the encoded rendition on image change, then fetch the original in the background.
   $effect(() => {
     const current = image;
     const wanted = originalWanted;
@@ -229,7 +229,7 @@
         };
   }
 
-  /** Where a client point lies relative to the stage centre. */
+  /** Converts viewport coordinates to a point relative to the stage center. */
   function focusOf(clientX: number, clientY: number): Point {
     const bounds = stageElement!.getBoundingClientRect();
     return {
@@ -254,7 +254,7 @@
     zoomTo(1, focus);
   }
 
-  /** Fitted to actual size and back; a small image doubles instead. */
+  /** Toggles between fitted view and 100% scale (or 200% for small images). */
   function toggleZoom(focus: Point) {
     if (!isFitted(natural, fitArea, view)) {
       fit();
@@ -285,7 +285,7 @@
     dialog?.close();
   }
 
-  // Dragging moves the image; two fingers pinch it.
+  // Single-pointer drag pans the image; two-pointer pinch zooms it.
   const pointers = new Map<number, Point>();
   let pinch: { distance: number; scale: number } | null = null;
 
@@ -341,7 +341,7 @@
       return;
     }
     const step = event.shiftKey ? 200 : 60;
-    // Left and right pan an image wider than the stage, and otherwise go to its neighbours.
+    // Left/Right arrows pan when the image overflows horizontally, otherwise navigate to adjacent images.
     const pansAcross = natural.width * view.scale > stage.width + 0.5;
     const handlers: Record<string, () => void> = {
       "+": () => zoomBy(1.25),
@@ -487,7 +487,7 @@
 <dialog
   bind:this={dialog}
   {...style(
-    // The column does not grow with a long file name, which would push the image and the buttons out.
+    // Prevent long filenames from expanding the grid column and pushing the image or controls off-screen.
     "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] text-white bg-black border-0",
     "[--viewer-inset-left:max(1rem,var(--safe-area-left))] [--viewer-inset-right:max(1rem,var(--safe-area-right))] [--viewer-inset-top:calc(0.75rem+var(--safe-area-top))]",
     "not-[[open]]:hidden",
@@ -500,19 +500,19 @@
   onkeydown={keyDown}
 >
   {#if image}
-    <!-- In the Windows app this is the title bar, as high as the window's buttons: it has only the
-         name, and the rest is below the image. -->
+    <!-- In the Windows app this header acts as the title bar (matching window button height) and
+         shows only the filename; metadata and tools move to the footer below the image. -->
     <header
       {...style(
         "flex pt-(--viewer-inset-top) pr-(--viewer-inset-right) pb-3 pl-(--viewer-inset-left) items-center gap-1 border-white/10 border-b title-bar-drag title-bar-end title-bar:h-12 title-bar:py-0 title-bar:pl-1.5",
       )}
       data-title-bar-content
     >
-      <!-- The page's own are behind this. -->
+      <!-- Render dialog window buttons above the page's own title bar controls. -->
       <div {...style("absolute top-0 right-0 pointer-events-none")}>
         <WindowButtons />
       </div>
-      <!-- Beside the button that closes the window, a second cross would look like it. -->
+      <!-- Use a back arrow in title-bar mode to avoid showing a second X next to the window close button. -->
       <div {...style("hidden flex-none title-bar:flex")}>
         <button
           {...style("text-white bg-transparent button-icon-shape hover:bg-white/10")}
@@ -569,8 +569,7 @@
       onpointercancel={pointerUp}
     >
       {#if shownSrc}
-        <!-- An element keeps the picture it has until the next one arrives, and would show it in the
-             next one's shape: each image has its own. -->
+        <!-- Key by image ID so the previous image is not stretched to the next image's dimensions while loading. -->
         {#key image.id}
           <img
             {...style(
@@ -630,7 +629,7 @@
         </button>
       {/if}
     </div>
-    <!-- On phones the tools are below the image, and in the Windows app the details too. -->
+    <!-- On mobile, tools render below the image; in the Windows app, metadata details also move here. -->
     <footer
       {...style(
         "hidden pr-(--viewer-inset-right) pb-(--safe-area-bottom) pl-(--viewer-inset-left) items-center border-white/10 border-t max-split:flex max-split:px-2 max-split:flex-col max-split:items-stretch title-bar:flex",

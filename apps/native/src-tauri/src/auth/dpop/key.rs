@@ -1,4 +1,4 @@
-//! The persisted DPoP key of one account, in the platform keystore.
+//! Persisted per-account DPoP signing key stored in the platform keystore.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,8 +23,8 @@ pub struct DpopKeyRef {
     pub algorithm: DpopAlgorithm,
 }
 
-/// The DPoP signing key bound to an account. Keystore calls block, on a TPM for hundreds of
-/// milliseconds: open, create and sign with it inside [`blocking`].
+/// DPoP signing key bound to an account. Keystore operations can block (up to hundreds of
+/// milliseconds on a TPM), so open, create, and sign inside [`blocking`].
 pub(in crate::auth) struct DeviceKey {
     key_ref: DpopKeyRef,
     #[cfg(target_os = "windows")]
@@ -45,8 +45,8 @@ pub(in crate::auth) async fn blocking<T: Send + 'static>(
 }
 
 impl DeviceKey {
-    /// Opens the persisted key a sign-in recorded, or `None` when the keystore no longer holds it,
-    /// as after a TPM is cleared. Never re-selects or silently generates a replacement key.
+    /// Opens a previously persisted key, returning `None` if it is no longer in the keystore (e.g.,
+    /// after a TPM reset). Never re-selects or silently generates a replacement key.
     pub(in crate::auth) fn open_existing(key_ref: &DpopKeyRef) -> Result<Option<Self>, AuthError> {
         #[cfg(target_os = "windows")]
         {
@@ -112,8 +112,8 @@ impl DeviceKey {
         }
     }
 
-    /// Deletes a key from the platform keystore in the background, best effort: nothing waits for
-    /// it, and a key that is already gone is not an error.
+    /// Deletes a key from the platform keystore in the background on a best-effort basis; a missing
+    /// key is ignored.
     pub(in crate::auth) fn delete(key_ref: &DpopKeyRef) {
         let name = key_ref.name.clone();
         drop(tauri::async_runtime::spawn_blocking(move || {

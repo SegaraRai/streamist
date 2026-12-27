@@ -6,12 +6,12 @@ export interface AgentConfirmation {
   settle(allowed: boolean): void;
 }
 
-/** Tool calls from an agent in the page that wait for the person to allow them, oldest first. */
+/** Queue of WebMCP tool calls waiting for user confirmation, oldest first. */
 export class AgentConfirmations {
-  // Raw: a settled call is found by identity, which a deep state proxy would hide.
+  // Use $state.raw so settled calls can be matched by object identity without deep proxy wrapping.
   pending = $state.raw<AgentConfirmation[]>([]);
 
-  /** Resolves with whether the person allowed the call. */
+  /** Enqueues a confirmation request and resolves with whether the user approved it. */
   request(name: AgentToolName, input: unknown): Promise<boolean> {
     return new Promise((resolve) => {
       const confirmation: AgentConfirmation = {
@@ -26,7 +26,7 @@ export class AgentConfirmations {
     });
   }
 
-  /** Declines every call still waiting, as when the page stops offering tools. */
+  /** Declines all pending confirmation requests, e.g. when tearing down agent tools. */
   declineAll(): void {
     for (const confirmation of this.pending) {
       confirmation.settle(false);

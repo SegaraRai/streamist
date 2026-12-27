@@ -50,7 +50,7 @@ it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async
   });
 });
 
-it("edits only tracks that have the query as it is, though a search finds more", async () => {
+it("updates only tracks matching the literal query, excluding phonetic and kana-variant matches", async () => {
   const record = {
     revision: 1,
     createdAt: "2026-07-31T00:00:00.000Z",
@@ -129,7 +129,7 @@ it("edits only tracks that have the query as it is, though a search finds more",
   ]);
 });
 
-describe("previews of changes", () => {
+describe("change previews", () => {
   const ids = Array.from(
     { length: 6 },
     (_, index) => `01934c3a-0000-7000-8000-0000000001${String(index)}0`,
@@ -236,7 +236,7 @@ describe("previews of changes", () => {
       }),
     );
 
-  it("merges albums only as they were previewed", async () => {
+  it("requires a matching preview key and revision before merging albums", async () => {
     const { tools, requests } = open();
     const pair = {
       sourceAlbumId: source,
@@ -302,7 +302,7 @@ describe("previews of changes", () => {
     });
   });
 
-  it("previews an edit of many tracks by page", async () => {
+  it("paginates track batch-update previews", async () => {
     const { tools, requests } = open();
     const input = {
       trackIds: [first, second],
@@ -343,7 +343,7 @@ describe("previews of changes", () => {
     ).toBe(true);
   });
 
-  it("answers what a query chooses at one revision only, and nothing for no tracks", async () => {
+  it("rejects query previews on revision mismatch and returns empty counts when no tracks match", async () => {
     const found = (revision: number) => ({
       revision,
       entities: [
@@ -416,7 +416,7 @@ describe("previews of changes", () => {
     });
   });
 
-  it("tells why the library would refuse the change", async () => {
+  it("returns the rejection error code when the server rejects a preview", async () => {
     const { tools } = handlers(() =>
       Response.json(
         {

@@ -1,7 +1,7 @@
 /**
- * Technical ceilings that keep one instance healthy: sync payloads, Durable Object storage and
- * the number of objects a page renders. They are not plans or quotas, and every account has the
- * same values. Clients read them to refuse early with the same numbers the API enforces.
+ * Operational safety limits for sync payloads, Durable Object storage, and page rendering.
+ * These apply uniformly to all accounts (not SaaS plans or quotas); clients import them to
+ * validate early against the same limits enforced by the API.
  */
 export const LIMITS = {
   /** One uploaded file. */
@@ -10,10 +10,7 @@ export const LIMITS = {
   filesPerImport: 2_000,
   /** A CUE sheet or a lyrics file, which the Worker reads whole. */
   textFileBytes: 1024 * 1024,
-  /**
-   * Lyrics that a file beside the audio brings, as JSON: they travel with the command that imports
-   * the track, and a queue takes messages of 128 KB.
-   */
+  /** Maximum JSON-encoded byte size for sidecar lyrics carried in an import queue message (queues cap messages at 128 KB). */
   importedLyricsBytes: 64 * 1024,
   /** Parts of one upload; R2 takes no more. */
   uploadParts: 10_000,
@@ -23,16 +20,13 @@ export const LIMITS = {
   pendingUploads: 1_000,
   /** Images of one album; booklets scan many pages. */
   albumImages: 200,
-  /** A file kept beside the music, such as a rip log or a booklet; the Worker reads it to measure it. */
+  /** Maximum byte size for album attachments (e.g., rip logs, booklets), which the Worker reads to compute hashes. */
   attachmentBytes: 200 * 1024 * 1024,
-  /**
-   * Attachments of one album, which may have a lyrics file for each track. An import may bring more,
-   * as nothing else would hold them.
-   */
+  /** Maximum attachments per album (imports may exceed this when bundling supplemental files). */
   albumAttachments: 500,
-  /** Pictures imported from one audio file's tags; more are left out and reported. */
+  /** Maximum embedded pictures imported per audio file; additional pictures are skipped and counted. */
   embeddedPictures: 48,
-  /** Outputs of one transcoder request, which the transcoder refuses beyond. */
+  /** Maximum output artifacts per transcoder request. */
   transformOutputs: 512,
   /** Ranges of one file that a transcoder request measures. */
   inspectRanges: 256,
@@ -54,9 +48,9 @@ export const LIMITS = {
   mediaLinks: 100,
   /** Jobs on one page. */
   jobPage: 100,
-  /** Devices one account's playback hub remembers; the least recently seen is forgotten. */
+  /** Maximum devices tracked per account playback hub (least recently seen is evicted). */
   playbackDevices: 100,
-  /** Browser sessions, and OAuth grants, of one account; the oldest is signed out. */
+  /** Maximum active browser sessions and OAuth grants per account (oldest is evicted). */
   signedInDevices: 200,
   /** Registration links that have not been used or expired yet. */
   openInvitations: 20,
@@ -66,7 +60,7 @@ export const LIMITS = {
   tags: 1_000,
   /** Other names of one artist. */
   artistAliases: 200,
-  /** The highest disc or track number; a higher one is a mistake, such as a year. */
+  /** Maximum disc or track number (rejects implausible values such as years). */
   trackNumber: 999,
   /** The fastest tempo of a track. */
   bpm: 9_999,
@@ -74,13 +68,13 @@ export const LIMITS = {
   playbackMessageBytes: 1_000_000,
 } as const;
 
-/** The images an owner may have. */
+/** Returns the maximum number of images allowed for an entity of `ownerType`. */
 export function imageLimit(ownerType: "album" | "artist" | "track" | "playlist"): number {
   return ownerType === "album" ? LIMITS.albumImages : LIMITS.otherImages;
 }
 
-/** The `code` of an error refused by one of the limits. */
+/** API error code returned when a request exceeds one of `LIMITS`. */
 export const LIMIT_EXCEEDED = "limit_exceeded";
 
-/** The `code` of an error refused by rate limiting; `Retry-After` says when to try again. */
+/** API error code returned on rate limiting; check `Retry-After` for the retry delay. */
 export const RATE_LIMITED = "rate_limited";

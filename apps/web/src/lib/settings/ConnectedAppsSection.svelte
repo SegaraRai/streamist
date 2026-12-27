@@ -190,7 +190,7 @@
     if (!grant) {
       return;
     }
-    // This app's own grant has no Disconnect button: Sign out ends it.
+    // The current app's own grant has no Disconnect button; signing out revokes it.
     await feedback.run(
       async () => {
         await revokeGrant(client, grant.id);

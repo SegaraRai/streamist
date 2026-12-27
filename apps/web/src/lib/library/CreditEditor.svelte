@@ -27,7 +27,7 @@
 
   let nextKey = 0;
 
-  // Artists as the library lists them, the same source as the album field.
+  // Populate artist options from library collections, matching the album editor.
   const artistOptions = $derived(
     app.library.collections
       .filter((collection) => collection.kind === "artist")
@@ -39,9 +39,9 @@
   );
 
   /*
-   * What each credit's separator follows. A performer follows the performer before it, as the
-   * artist line joins them ("A & B feat. C"); any other credit follows the one before it in the
-   * same role, as the credits list them ("Composer: A & B").
+   * Maps each credit to the preceding credit it joins after: performing credits follow the
+   * previous performer ("A & B feat. C"), while non-performing credits follow the previous
+   * credit with the same role ("Composer: A & B").
    */
   const previousCredits = $derived(
     new Map(
@@ -56,7 +56,7 @@
     ),
   );
 
-  /** Creates the artist that was typed and credits it here. */
+  /** Creates a new artist with `name` and assigns it to `credit`. */
   async function createArtist(credit: CreditDraft, name: string) {
     try {
       const artistId = await app.library.createArtist(name);
@@ -118,7 +118,7 @@
             />
           </label>
         {/if}
-        <!-- With nothing before it to join, the artist takes the join's place. -->
+        <!-- Span across the separator column when this is the first credit in its group. -->
         <label {...style("form-field", !showSeparator && "editor-split:col-span-2")}>
           <span>{$t`Artist`}</span>
           <Combobox

@@ -3,7 +3,8 @@ use tauri::{AppHandle, State};
 
 use super::Closing;
 
-/// The choice, for the settings: what is closed on this platform, and whether the app stays then.
+/// Close-behavior setting returned to the UI: the platform target (`"app"` or `"window"`) and
+/// whether the app stays running when closed.
 #[derive(Serialize)]
 pub struct Choice {
     what: &'static str,

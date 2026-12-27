@@ -24,7 +24,7 @@ export function clampPanelSize(value: number, min: number, max: number): number 
 
 export type PanelSizeKey = "sidebarWidth" | "playbackSidebarWidth";
 
-/** Reads stored sizes; what is absent, unreadable or out of range becomes a size that works. */
+/** Parses and clamps stored panel widths, falling back to defaults for missing or invalid values. */
 export function parsePanelSizes(value: string | null): PanelSizes {
   let candidate: Partial<PanelSizes> = {};
   try {

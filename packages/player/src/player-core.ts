@@ -37,7 +37,7 @@ import type { PlaybackQuality } from "./settings.ts";
 
 export type RestoreStatus = "idle" | "restoring" | "ready" | "error";
 
-/** The pieces of the player, for what is built on it. */
+/** Sub-controllers exposed to subclasses such as `HostPlayer`. */
 export interface PlayerParts {
   readonly queue: PlayerQueue;
   readonly device: PlayerDevice;
@@ -45,11 +45,11 @@ export interface PlayerParts {
   readonly session: PlayerSession;
 }
 
-/** Something that the player's state implies and the backend has to be told. */
+/** Derived backend synchronization hook polled by `follow()` or driven by UI effects. */
 export interface PlayerFollower {
-  /** What it is now. */
+  /** Computes the current derived value. */
   read(): unknown;
-  /** Tells the backend what `read` last answered. */
+  /** Pushes the most recently read value to the playback backend. */
   tell(): void;
 }
 
@@ -62,11 +62,10 @@ function follower<Value>(read: () => Value, tell: (value: Value) => void): Playe
 }
 
 /**
- * The account's playback on this device: it either plays audio itself, or mirrors and steers
- * whichever device is playing. It knows nothing of a page; see `PlayerEnvironment`.
+ * Core playback coordinator for an account on this device: either plays audio locally or mirrors
+ * and controls whichever remote device owns playback. Framework-agnostic; see `PlayerEnvironment`.
  *
- * Its state is in the cells of its environment, so that a page can follow it. What is only shown
- * belongs to the page.
+ * Reactive state lives in `environment.cell()` containers so UI layers can subscribe to it.
  */
 export class PlayerCore {
   protected readonly parts: PlayerParts;
@@ -126,8 +125,8 @@ export class PlayerCore {
       onNextTrack: () => void this.playNext(),
       onPreviousTrack: () => void this.playPrevious(),
       onPlayRequested: () => {
-        // Where the system cannot show what plays elsewhere, it knows only this device's player,
-        // which stands still, and always offers to play: the one button starts and stops then.
+        // When the OS cannot display remote playback, its media controls only see this device's
+        // paused player and always send play, so treat play as a toggle in that case.
         if (!this.playing || (!this.#session.ownsAudio && !this.elsewhere)) {
           void this.toggle();
         }
@@ -141,7 +140,7 @@ export class PlayerCore {
         const { hub } = this;
         const target = requested ?? hub.deviceId;
         const playing = this.#session.ownsAudio ? hub.deviceId : hub.remoteDevice?.deviceId;
-        // It may have gone, or play already, since the system listed it.
+        // The target device may have disconnected or already become active since it was listed.
         const device = hub.devices.find(({ deviceId }) => deviceId === target);
         if (device && device.deviceId !== playing) {
           void this.transfer(device.deviceId);
@@ -210,14 +209,14 @@ export class PlayerCore {
     return this.#queue.playQueue;
   }
 
-  /** The current track, as the library has it now. */
+  /** Current track resolved from the library. */
   get current(): Track | null {
     return this.#queue.current;
   }
 
   /**
-   * What to have on this device before its turn comes, whether or not tracks follow without a
-   * gap. Null leaves it as it is: a track that is paused fetches nothing more.
+   * Upcoming tracks to prefetch while playing locally. Returns null while paused so existing
+   * prefetch state is left unchanged.
    */
   get coming(): PlaybackMedia[] | null {
     if (!this.#session.ownsAudio || this.#queue.rendered || !this.current) {
@@ -226,7 +225,7 @@ export class PlayerCore {
     if (!this.playing) {
       return null;
     }
-    // Repeat one comes back to the track that is here already.
+    // Under repeat-one, the next track is the currently loaded track.
     const coming =
       this.repeat === "one" ? [] : this.#queue.coming(this.#environment.prefetchCount());
     return coming.flatMap(
@@ -234,7 +233,7 @@ export class PlayerCore {
     );
   }
 
-  /** The account's other devices that can play. */
+  /** Other connected devices on this account capable of playback. */
   get outputs(): PlaybackOutput[] {
     return this.hub.devices
       .filter(({ deviceId, canPlay }) => canPlay && deviceId !== this.hub.deviceId)
@@ -246,7 +245,7 @@ export class PlayerCore {
       }));
   }
 
-  /** What another device plays, as far as this one can show it. */
+  /** Remote playback metadata for system media controls when another device owns playback. */
   get elsewhere(): RemotePlayback | null {
     const { current, hub } = this;
     const state = hub.session?.state;
@@ -272,7 +271,7 @@ export class PlayerCore {
     };
   }
 
-  /** How far the hub's clock is ahead of this one, in steps that reading it twice cannot change. */
+  /** Estimated hub clock lead over local time (ms), quantized to 50 ms to avoid jitter. */
   #hubAhead(): number {
     return Math.round((this.hub.serverNow() - Date.now()) / 50) * 50;
   }
@@ -318,8 +317,8 @@ export class PlayerCore {
   }
 
   /**
-   * What the backend must follow: the queue, the modes, the settings and the library. A page runs
-   * each as an effect; where there are none, `follow` does it.
+   * Backend synchronization hooks driven by reactive effects in UI pages, or manually via
+   * `follow()` in headless hosts.
    */
   protected readonly followers: readonly PlayerFollower[] = [
     follower(
@@ -348,7 +347,7 @@ export class PlayerCore {
   ];
   readonly #followed: (string | undefined)[] = [];
 
-  /** Tells the backend what changed since the last call. To be called after every change. */
+  /** Pushes any changed follower outputs to the backend; call after state mutations in headless hosts. */
   follow(): void {
     for (const [index, each] of this.followers.entries()) {
       const value = JSON.stringify(each.read());
@@ -366,24 +365,24 @@ export class PlayerCore {
     void this.sendHistory();
   }
 
-  /** What the player needs could not be read, so there is nothing to restore. */
+  /** Marks restore as failed if initial library or player data could not be loaded. */
   restoreFailed(): void {
     if (this.restoreStatus !== "ready") {
       this.#restoreStatus.value = "error";
     }
   }
 
-  /** Sends what this device played and the server does not have yet. */
+  /** Uploads pending local play history records to the server. */
   async sendHistory(): Promise<void> {
     const user = this.#host.user;
     if (!user) {
       return;
     }
-    // What stays unsent waits on this device for the next time.
+    // Unsent records remain persisted locally for the next retry.
     await this.#environment.sendPlays(user.id).catch(() => {});
   }
 
-  /** Ends the play under way and sends it, before signing out removes it from this device. */
+  /** Finalizes the active play record and flushes play history (e.g. before sign-out). */
   async finishHistory(): Promise<void> {
     this.#audio.endPlay("interrupted");
     await this.#recorder.settled();
@@ -396,7 +395,7 @@ export class PlayerCore {
     return this.#session.connect(this.#queue.resolve);
   }
 
-  /** Stops playing and forgets the queue when the user signs out. */
+  /** Stops playback and clears the queue on sign-out. */
   clear(): void {
     this.#audio.clear();
     this.#session.clear();
@@ -436,7 +435,7 @@ export class PlayerCore {
     await this.toggle();
   }
 
-  /** Does what a command says, here or on the device that plays. */
+  /** Executes a playback command locally or forwards it to the active remote device. */
   command(command: PlaybackCommand): Promise<void> {
     return this.#dispatch(command);
   }
@@ -560,7 +559,7 @@ export class PlayerCore {
     if (!first) {
       return;
     }
-    // Shuffled before it starts, so that the queue it starts is a shuffled one.
+    // Enable shuffle before starting playback so the newly created queue is shuffled.
     if (!this.shuffle) {
       await this.#dispatch({
         type: "setShuffle",
@@ -615,8 +614,8 @@ export class PlayerCore {
     if (this.#session.whenReady(() => this.#dispatch(command), true)) {
       return;
     }
-    // The player obeys at once: the hub would only send the command back, or not at all on a
-    // connection that has silently died.
+    // Execute locally when this connection owns playback instead of round-tripping through the hub,
+    // which would also stall on a silently dropped socket.
     if (this.#session.controlled && !this.hub.isPlayer) {
       this.#session.remote(command);
       return;
@@ -624,7 +623,7 @@ export class PlayerCore {
     await this.#session.schedule(() => executePlaybackCommand(this.#commandContext, command));
   }
 
-  /** What the history keeps of the current entry; nothing while no one is signed in. */
+  /** Builds the play-history metadata for the current track, or null when signed out. */
   #playSubject(): PlaySubject | null {
     const { user } = this.#host;
     const track = this.current;
@@ -648,10 +647,10 @@ export class PlayerCore {
     };
   }
 
-  /** Another track may be current now. */
+  /** Hook called whenever the active queue entry changes. */
   protected trackChanged(): void {}
 
-  /** What to play for a track, as the given entry of the queue. */
+  /** Resolves the `PlaybackMedia` for `track` using the given queue entry's normalization context. */
   protected media(track: Track, entry: QueueEntry | null = currentEntry(this.playQueue)) {
     return playbackMedia(track, {
       offlineUrl: this.#environment.offlineUrl(track.id),
@@ -670,7 +669,7 @@ export class PlayerCore {
     });
   }
 
-  /** What to go straight on into when the current track ends, if anything. */
+  /** Returns the next track's `PlaybackMedia` for gapless preloading, or null if unavailable. */
   #nextMedia(): PlaybackMedia | null {
     const { current } = this;
     if (!this.#device.gapless || !current || this.#queue.rendered || !this.#session.ownsAudio) {
@@ -703,7 +702,7 @@ export class PlayerCore {
     const saved = await this.#environment.loadPlayer(user.id, this.#queue.resolve);
     const alone = !this.#session.waitingForSession && !this.#session.controlled;
     if (alone && this.#queue.rendered) {
-      // The hub cannot be reached: what the page came with plays elsewhere, if at all.
+      // Hub is unreachable; clear the SSR-seeded remote state before restoring local state.
       this.#queue.clear();
       this.#audio.playing = false;
       this.#audio.position = 0;

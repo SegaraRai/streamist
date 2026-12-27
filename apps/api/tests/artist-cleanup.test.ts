@@ -96,7 +96,7 @@ async function openCredits() {
   };
 }
 
-it("deletes an artist once an edit takes away the last credit", async () => {
+it("deletes an artist when an edit removes its last remaining credit", async () => {
   const { db, credit, has, main, guest, tracks } = await openCredits();
   try {
     credit(tracks[0], [main, "primary"], [guest, "composer"]);
@@ -114,7 +114,7 @@ it("deletes an artist once an edit takes away the last credit", async () => {
   }
 });
 
-it("keeps an artist someone described when their last credit goes", async () => {
+it("preserves an artist with user-authored metadata when its last credit is removed", async () => {
   const { db, apply, credit, has, main, guest, tracks } = await openCredits();
   try {
     apply({
@@ -130,7 +130,7 @@ it("keeps an artist someone described when their last credit goes", async () => 
   }
 });
 
-it("keeps an artist that a track in the trash needs to be restored", async () => {
+it("preserves an artist still referenced by a track in the trash", async () => {
   const { db, library, caller, apply, credit, has, main, guest, tracks } = await openCredits();
   try {
     credit(tracks[0], [main, "primary"], [guest, "composer"]);
@@ -149,10 +149,10 @@ it("keeps an artist that a track in the trash needs to be restored", async () =>
   }
 });
 
-it("reports artists left unused for long, and deletes them only when it repairs", async () => {
+it("reports long-unused artists during dry-run checks and deletes them only on repair", async () => {
   const { db, createArtist, has, repair, main, guest } = await openCredits();
   try {
-    // Someone may have just made it, to credit it next.
+    // Recently created artists are within the grace period.
     expect(await repair(true)).toMatchObject({ unusedArtists: 0 });
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 24 * 60 * 60 * 1000 });
     const recent = createArtist("Recent");

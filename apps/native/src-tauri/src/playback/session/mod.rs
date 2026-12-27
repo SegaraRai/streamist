@@ -1,7 +1,7 @@
-//! The player's session: which tracks play, on which device, and what the account's hub and
-//! history hear of it. It is the same TypeScript that plays in a browser
-//! (`packages/player/src/host`), run here so that it needs no page: pages tell it what the
-//! user does and show what it answers.
+//! Manages the playback session: active tracks, target device, and synchronization with the
+//! account's playback hub and play history. Runs the same TypeScript playback host used in the
+//! browser (`packages/player/src/host`) inside the native process so playback continues without an
+//! open page; pages send user commands and render its state updates.
 
 mod functions;
 mod runtime;
@@ -15,10 +15,10 @@ use tokio::sync::mpsc;
 pub use functions::App;
 pub use runtime::start;
 
-/// What the session hears, as JSON; there is one session, as there is one player.
+/// JSON event channel feeding the singleton playback session.
 static EVENTS: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
 
-/// One of `HostEvent` in `runtime/bridge.ts`.
+/// Serialized `HostEvent` variants matching `runtime/bridge.ts`.
 #[derive(Serialize)]
 #[serde(tag = "from", rename_all = "lowercase")]
 enum Event<'a, T: Serialize> {
@@ -51,41 +51,41 @@ fn send<T: Serialize>(event: &Event<'_, T>) {
     }
 }
 
-/// Tells an event of the native player.
+/// Sends a native player event to the playback session.
 pub(super) fn tell(event: &str, payload: impl Serialize) {
     send(&Event::Player { event, payload });
 }
 
-/// Tells that the library kept for a profile is a newer one.
+/// Notifies the playback session that the cached library for `(account, profile)` updated.
 pub fn library_changed(account: &str, profile: &str) {
     send(&Event::<()>::Library { account, profile });
 }
 
-/// Tells how the device is connected now, as `ConnectionInfo` in `runtime/bridge.ts`.
+/// Sends a network connectivity update (`ConnectionInfo` in `runtime/bridge.ts`) to the session.
 #[cfg(target_os = "android")]
 pub(super) fn network_changed(network: serde_json::Value) {
     send(&Event::Network { network });
 }
 
-/// Has the session go on with what the app played last, without a page.
+/// Prompts the playback session to resume the last active context without an open web page.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(super) fn resume() {
     send(&Event::<()>::Resume);
 }
 
-/// Tells that the user closed the app, which may be to stop the music too.
+/// Notifies the playback session that the user closed the app.
 #[cfg(target_os = "android")]
 pub(super) fn closed() {
     send(&Event::<()>::Closed);
 }
 
-/// The language of the page that an `OpenMessage` comes from.
+/// Extracts the user's locale tag from a serialized `OpenMessage`.
 #[cfg(target_os = "windows")]
 pub fn language_of(opening: &serde_json::Value) -> Option<&str> {
     opening["user"]["locale"].as_str()
 }
 
-/// Passes on what a page says; one of `PageMessage` in `host/protocol.ts` in `packages/player`.
+/// Forwards a `PageMessage` (from `packages/player/src/host/protocol.ts`) from a web page to the session.
 #[tauri::command]
 pub fn playback_session(app: tauri::AppHandle, message: serde_json::Value) {
     #[cfg(target_os = "windows")]

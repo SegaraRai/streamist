@@ -38,7 +38,7 @@ pub struct AuthManager {
     pub(super) callback_lock: Arc<Mutex<()>>,
 }
 
-/// How the app connects to the servers of accounts. On Windows it takes the proxy of the system.
+/// Creates the HTTP client builder for server requests, using the system proxy on Windows.
 pub(crate) fn server_client() -> Result<ClientBuilder, reqwest::Error> {
     let client = Client::builder()
         .https_only(true)
@@ -108,7 +108,8 @@ impl AuthManager {
         self.refresh().await
     }
 
-    /// Has the next request renew the access token, unless one did since `token` was refused.
+    /// Invalidates the cached access token if it still matches `token`, forcing the next request to
+    /// refresh it.
     pub(super) async fn discard_access_token(&self, token: &str) {
         let mut state = self.state.lock().await;
         if state.access_token.as_deref() == Some(token) {
@@ -116,8 +117,8 @@ impl AuthManager {
         }
     }
 
-    /// Asks the server to end a sign-in, best effort: a device that cannot reach it forgets the
-    /// sign-in anyway.
+    /// Sends a best-effort token revocation request to the server; local sign-out proceeds even if
+    /// the server is unreachable.
     pub(super) async fn revoke_refresh_token(&self, token: &str) {
         let _ = self
             .client

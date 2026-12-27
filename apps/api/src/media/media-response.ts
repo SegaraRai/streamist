@@ -1,9 +1,9 @@
 import { attachmentDisposition } from "./storage.ts";
 
 /**
- * Media shares the app's origin, so a response must never run as a page: browsers keep to its
- * declared type, and a document opened from it is sandboxed without scripts. An `attachment`
- * names an uploaded original, which is saved rather than shown.
+ * Builds a hardened media response. Because media shares the app's origin, responses enforce
+ * `nosniff` and a sandboxed CSP without scripts. Setting `attachment` serves an uploaded original
+ * as a download rather than inline.
  */
 export function mediaObjectResponse(
   /** The Range header the object was read with, if any. */

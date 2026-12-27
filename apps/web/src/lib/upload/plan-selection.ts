@@ -17,7 +17,7 @@ import { LocalizedError } from "#lib/i18n.ts";
 import type { PlannedFile, PlannedImport } from "./upload-plan.ts";
 import { createUploadSourceId } from "./upload.ts";
 
-/** Splits files that were chosen together into imports: one for each CUE sheet, and the rest. */
+/** Partitions selected files into upload bundles: one per CUE sheet plus one for remaining files. */
 export async function planSelection(
   files: readonly File[],
   chooseCueEncoding: (
@@ -76,7 +76,7 @@ export async function planSelection(
     });
   }
   const rest: PlannedFile[] = files
-    // An empty file cannot be uploaded, and lyrics without words are not worth stopping for.
+    // Skip empty lyrics files rather than failing the import on a zero-byte companion file.
     .filter((file) => !claimed.has(file) && !(isLyricsFile(file.name) && file.size === 0))
     .map((file) => ({
       file,
@@ -84,7 +84,7 @@ export async function planSelection(
     }));
   const [only] = imports;
   if (only && imports.length === 1) {
-    // What lies beside a single CUE sheet belongs to it, and goes between it and its audio.
+    // Attach non-audio companion files to a single CUE sheet import, placed before its audio files.
     const companions = rest.filter(({ kind }) => kind !== "audio");
     only.files.splice(1, 0, ...companions.toSorted(byPriority));
     rest.splice(0, rest.length, ...rest.filter(({ kind }) => kind === "audio"));

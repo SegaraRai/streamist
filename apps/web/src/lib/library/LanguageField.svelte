@@ -6,7 +6,7 @@
 
   import { useApp } from "#lib/state.svelte.ts";
 
-  // The languages a library is most likely in; any other tag can be typed.
+  // Common library languages suggested in the datalist; users may type any BCP 47 tag.
   const SUGGESTED = ["ja", "en", "zh-Hans", "zh-Hant", "ko"] as const;
 
   const app = useApp();
@@ -17,9 +17,9 @@
     inherited,
   }: {
     id: string;
-    /** A BCP 47 tag, or empty to leave it to `inherited` or to the guess. */
+    /** BCP 47 language tag, or empty string to inherit from parent or auto-detect. */
     value: string;
-    /** What an empty value means, such as the album's language for one of its tracks. */
+    /** Inherited language tag used when `value` is empty (e.g. an album's language for a track). */
     inherited?: string | null | undefined;
   } = $props();
 

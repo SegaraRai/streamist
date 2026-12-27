@@ -2,33 +2,32 @@ import { foldText, lettersOf } from "./fold.ts";
 import type { SearchReadings } from "./language-reading.ts";
 
 /**
- * How closely texts match a query: 1 as it is written, 2 but for spaces and punctuation, 3 by each
- * of its words, in any order and wherever they are, 4 by how it or its words may be read, which
- * also finds texts that are read otherwise; 0 when they do not.
+ * Search match quality rank (0 = no match):
+ * 1 = folded substring match, 2 = punctuation-stripped match,
+ * 3 = all query words matched in any order, 4 = phonetic/reading match.
  */
 export type MatchRank = 0 | 1 | 2 | 3 | 4;
 
-/** The ranks of what matches, the closest first. */
+/** Non-zero match ranks ordered from highest to lowest relevance. */
 export const MATCH_RANKS = [1, 2, 3, 4] as const satisfies readonly MatchRank[];
 
-/** A text as search compares it. */
+/** Pre-folded representation of a single searchable string. */
 interface SearchText {
   folded: string;
   /** Without spaces and punctuation. */
   letters: string;
 }
 
-/** The texts an item is found by, such as its title and the names of its artists. */
+/** Prepared searchable fields for a single item (e.g., title and artist names). */
 export interface SearchTexts {
   readonly each: readonly SearchText[];
-  /** One after the other, folded. */
+  /** Space-joined concatenation of all folded fields for cross-field phrase matching. */
   readonly together: string;
 }
 
 /**
- * Prepares texts for {@link textMatcher}, which takes most of the time of a search: keep what it
- * returns to search the same items again. One of these folds a text once however many items have
- * it, since the tracks of an artist repeat their name.
+ * Creates a memoizing text preparer for {@link textMatcher}. Caches folded strings across items
+ * (e.g., repeated artist names across tracks); retain the returned `SearchTexts` across queries.
  */
 export function textPreparer(): (texts: readonly string[]) => SearchTexts {
   const known = new Map<string, SearchText>();
@@ -55,7 +54,7 @@ export function textPreparer(): (texts: readonly string[]) => SearchTexts {
 
 export type TextMatcher = (texts: SearchTexts) => MatchRank;
 
-/** Matches texts with a folded query as a whole. */
+/** Matches a folded query string as a contiguous phrase (ranks 1, 2, or 4). */
 function phraseMatcher(needle: string, readings: SearchReadings) {
   const letters = lettersOf(needle);
   const readingMatchers = readings.flatMap((language) => language.matcher(letters) ?? []);
@@ -75,7 +74,7 @@ function phraseMatcher(needle: string, readings: SearchReadings) {
     return rank;
   };
   return ({ each, together }: SearchTexts): MatchRank => {
-    // Also finds a query that names several of the texts at once, such as a title and its artist.
+    // Check concatenated fields to match queries spanning multiple fields (e.g., title + artist).
     if (together.includes(needle)) {
       return 1;
     }
@@ -90,13 +89,13 @@ function phraseMatcher(needle: string, readings: SearchReadings) {
   };
 }
 
-/** What a word may not start after, in the scripts that put spaces between words. */
+/** Character class defining word-internal characters for space-delimited scripts. */
 const SPACED = "[\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{N}]";
 const STARTS_SPACED = new RegExp(`^${SPACED}`, "u");
 
 /**
- * Matches texts with the letters of one word of a query, as 3 or by its reading as 4. In a script
- * with spaces it has to start a word: anywhere else, short ones such as "7" are in nearly anything.
+ * Matches a single query word at rank 3 (literal) or rank 4 (reading). In space-delimited scripts,
+ * requires a word-start boundary so short tokens like "7" do not match mid-word.
  */
 function wordMatcher(letters: string, readings: SearchReadings) {
   const word = new RegExp(
@@ -132,15 +131,12 @@ function wordMatcher(letters: string, readings: SearchReadings) {
   };
 }
 
-/**
- * Matches texts with a query, whatever the differences that {@link foldText} ignores, and by the
- * readings given.
- */
+/** Builds a `TextMatcher` for `query` using {@link foldText} normalization and `readings`. */
 export function textMatcher(query: string, readings: SearchReadings): TextMatcher {
   const needle = foldText(query).trim();
   const matchPhrase = phraseMatcher(needle, readings);
   const words = needle.split(/\s+/u);
-  // Without what only separates the others, such as the dash between an artist and a title.
+  // Drop punctuation-only tokens (e.g., a separating dash between artist and title).
   const matchWords =
     words.length > 1
       ? [...new Set(words.map(lettersOf))]
@@ -166,7 +162,7 @@ export function textMatcher(query: string, readings: SearchReadings): TextMatche
   };
 }
 
-/** The items that match, the closest first and otherwise in the order they came in. */
+/** Filters and stably sorts `items` by ascending non-zero `MatchRank`. */
 export function matchingItems<T>(items: readonly T[], rankOf: (item: T) => MatchRank): T[] {
   const ranked = items.map((item) => ({
     item,

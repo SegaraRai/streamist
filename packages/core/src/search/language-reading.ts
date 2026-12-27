@@ -1,12 +1,11 @@
 /**
- * How one language finds text by its reading, where the reading is written unlike the text. What
- * is typed decides whether a language applies, not the language of the page.
+ * Language-specific phonetic/reading matcher for scripts whose readings differ from written text.
+ * Activation is determined by the query script rather than the UI locale.
  */
 export interface LanguageReading {
   /**
-   * What tells whether a text may be read as the query, or null for a query that does not write a
-   * reading of this language. The query and the texts are the letters of folded text, and the
-   * query may end within a reading, as while it is typed.
+   * Returns a predicate testing whether a folded letter string can be read as `query`, or null if
+   * `query` is not a reading in this language. Supports trailing prefix matches while typing.
    */
   matcher(query: string): ((letters: string) => boolean) | null;
 }

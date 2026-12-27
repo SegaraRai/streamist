@@ -19,7 +19,7 @@
   let {
     panelCoversPage,
   }: {
-    /** Whether the playback panel lies over the page rather than beside it. */
+    /** Whether the playback sidebar renders as an overlay over the page rather than docked beside it. */
     panelCoversPage: boolean;
   } = $props();
 
@@ -29,8 +29,8 @@
 
   let dialog = $state<HTMLDialogElement>();
 
-  // The control a pointer gave the focus to. Space then still plays and pauses, where it would
-  // press a control that was reached from the keyboard.
+  // Element focused via pointer click; allows Space to toggle playback instead of re-clicking it,
+  // while preserving Space activation for keyboard-focused buttons.
   let pointerFocus: EventTarget | null = null;
 
   $effect(() => {
@@ -64,7 +64,7 @@
         target !== pointerFocus &&
         target instanceof Element &&
         target.matches("button, summary, [role=button]")) ||
-      // A menu or dialog takes the keys; a tooltip or other manual popover does not.
+      // Ignore shortcuts while a modal dialog or auto popover menu is open (ignore manual popovers/tooltips).
       document.querySelector('dialog:modal, :popover-open:not([popover="manual"])')
     ) {
       return;
@@ -74,7 +74,7 @@
     }
   }
 
-  /** Runs a shortcut, unless there is nothing here for it to act on. */
+  /** Executes `shortcut` if applicable in the current view; returns whether it was handled. */
   function run(shortcut: Shortcut): boolean {
     if (shortcut === "help") {
       app.shortcuts.listOpen = true;
@@ -131,7 +131,7 @@
         }
         break;
       case "lyrics":
-        // In the full player this only turns its lyrics on and off; closing it is left to its own key.
+        // Inside the full player, L only toggles lyrics; closing the full player uses F or Escape.
         if (app.player.ui.toggleFullPlayerLyrics) {
           app.player.ui.toggleFullPlayerLyrics();
         } else if (app.player.ui.openFullPlayer && playback.lyrics) {
@@ -142,7 +142,7 @@
         break;
       case "now-playing":
       case "queue":
-        // Now Playing itself covers the panel.
+        // Disable sidebar panel toggles while Now Playing covers the viewport.
         if (client.route(page.url.pathname) === "/now-playing" || page.state.nowPlayingSheet) {
           return false;
         }
@@ -153,8 +153,8 @@
   }
 
   /**
-   * Opens the action menu of what has the focus, such as a track row or an album, below it: the
-   * menu key and a right click do the same where there is a keyboard menu key.
+   * Opens the action menu associated with the currently focused item (e.g. a track row or card),
+   * mirroring the context-menu key behavior.
    */
   function openFocusedMenu(): boolean {
     const focused = document.activeElement;
@@ -180,7 +180,7 @@
         }
         return true;
       }
-      // A grid of cards shares one menu, which its card's button renders on demand.
+      // Collection grid cards share a single lazy-rendered menu triggered via `[data-card-menu]`.
       const cardMenu = scope.querySelector<HTMLElement>("[data-card-menu]");
       if (cardMenu) {
         cardMenu.click();
@@ -197,7 +197,7 @@
   }
 
   function changeVolume(change: number) {
-    // Whole hundredths, so that the steps end at exactly nothing and full.
+    // Round to two decimal places so repeated steps reach exact 0 and 1 endpoints.
     const volume = Math.round((playback.volume + change) * 100) / 100;
     playback.setVolume(Math.min(1, Math.max(0, volume)));
   }
@@ -205,7 +205,7 @@
   async function openSearch() {
     if (panelCoversPage && app.player.ui.queueOpen) {
       app.player.ui.queueOpen = false;
-      // Closing hands the focus back to where it was, which must not come after the search field.
+      // Wait for panel close focus restoration before focusing the search input.
       await tick();
     }
     if (client.route(page.url.pathname) !== "/search") {
@@ -217,7 +217,7 @@
     }
   }
 
-  /** Whether this is the Windows app, whose window takes Alt+Enter too. It is known once the list opens. */
+  /** True in the Windows native app (where Alt+Enter also toggles fullscreen); evaluated when open. */
   const inWindowsApp = $derived(
     app.shortcuts.listOpen && document.documentElement.dataset.titleBar !== undefined,
   );

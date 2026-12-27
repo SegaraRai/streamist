@@ -32,16 +32,15 @@ import {
 } from "./play-queue.ts";
 
 /*
- * The queue as devices share it: not its entries but how to build them. A listed context carries
- * its tracks; a referenced one (the whole library, an artist) only names itself, and every device
- * builds its tracks from the library it syncs. Then the start, the shuffle seed and the edits made
- * since replay the same queue everywhere, with the same entry ids, at any library size.
+ * Replicated queue wire representation. Instead of transmitting full entry lists, devices share
+ * a context reference (or explicit track list), starting index, shuffle seed, and edit log (`ops`).
+ * Each device replays these deterministically against its synced library to produce identical entry IDs.
  */
 
-/** The most entries one page of a queue lists. */
+/** Maximum entries returned per queue page request. */
 export const MAX_QUEUE_PAGE = 500;
 
-/** The most edits one queue keeps; past it, edits wait for the next context. */
+/** Maximum operations retained in `wire.ops`; further edits are rejected until a new context starts. */
 export const MAX_QUEUE_OPS = 1_000;
 
 const SeedSchema = z.int().nonnegative().max(0xffff_ffff);
@@ -53,7 +52,7 @@ const QueueOpSchema = z.discriminatedUnion("type", [
     type: z.literal("enqueue"),
     trackIds: z.array(TrackIdSchema).min(1).max(LIMITS.playlistTracks),
     next: z.boolean(),
-    /** The entry that was current, which "play next" follows. */
+    /** Current entry ID at the time of the operation, used as the anchor for "play next". */
     at: EntryIdSchema.nullable(),
   }),
   z.object({
@@ -75,7 +74,7 @@ const QueueOpSchema = z.discriminatedUnion("type", [
     seed: SeedSchema,
     at: EntryIdSchema.nullable(),
   }),
-  /** The queue ended and started over from its first track. */
+  /** Queue wrapped past the last entry and restarted from the beginning. */
   z.object({
     type: z.literal("rewind"),
     shuffle: z.boolean(),
@@ -102,7 +101,7 @@ export const PlaybackQueueSchema = z
     ops: z.array(QueueOpSchema).max(MAX_QUEUE_OPS),
     /** The current entry, or null for an empty queue. */
     current: EntryIdSchema.nullable(),
-    /** The current entry's track: it wins when a library change moved the entries. */
+    /** Track ID of the current entry, used as fallback if library changes shift entry indices. */
     currentTrackId: TrackIdSchema.nullable(),
   })
   .refine(
@@ -117,16 +116,16 @@ export const PlaybackQueueSchema = z
 export type PlaybackQueueWire = z.infer<typeof PlaybackQueueSchema>;
 
 export const PlaybackQueuePageRequestSchema = z.object({
-  /** Where the page starts; omitted, at the current entry. */
+  /** Zero-based starting offset; defaults to the current entry index when omitted. */
   offset: z.coerce.number().int().nonnegative().optional(),
   limit: z.coerce.number().int().min(1).max(MAX_QUEUE_PAGE).default(50),
 });
 
-/** An entry of the queue, as those read it that do not build the queue themselves. */
+/** Serialized queue entry returned by paginated queue endpoints. */
 export const PlaybackQueueEntrySchema = z.object({
-  /** Where the entry stands in the whole queue. */
+  /** Zero-based position in the full queue. */
   index: z.int().nonnegative(),
-  /** What entry commands such as removeEntries name. */
+  /** Stable entry identifier targeted by commands such as `removeEntries` and `moveEntry`. */
   entryId: EntryIdSchema,
   trackId: TrackIdSchema,
   /** Queued with play next or add to queue, rather than part of the context. */
@@ -135,7 +134,7 @@ export const PlaybackQueueEntrySchema = z.object({
 
 export type PlaybackQueueEntry = z.infer<typeof PlaybackQueueEntrySchema>;
 
-/** A page of the queue in playing order, as the CLI and agents read it. */
+/** Paginated slice of the play queue in playback order, used by the CLI and agent tools. */
 export const PlaybackQueuePageSchema = z.object({
   context: PlaybackContextSchema.nullable(),
   /** How many entries the queue has. */
@@ -152,7 +151,7 @@ export function isReferencedContext(context: PlaybackContext | null): boolean {
   return context !== null && (REFERENCED_CONTEXT_KINDS as readonly string[]).includes(context.kind);
 }
 
-/** The tracks of a referenced context, in its natural order, as it was at `startedAt`. */
+/** Resolves tracks belonging to a referenced context at `startedAt`, in canonical library order. */
 export function referencedContextTrackIds(
   tracks: readonly ContextTrack[],
   context: PlaybackContext,
@@ -174,8 +173,8 @@ export function referencedContextTrackIds(
 }
 
 /**
- * When a referenced context starts: now, or later if the library has a track stamped later, as a
- * clock behind the server's would make it. Every track the device has then is in the context.
+ * Computes the `startedAt` cutoff for a new referenced context: `max(now, max(track.createdAt))`
+ * so clock skew behind the server never excludes tracks already present on the device.
  */
 export function contextStartTime(tracks: readonly ContextTrack[], now: Date = new Date()): string {
   let latest = now.getTime();
@@ -188,10 +187,10 @@ export function contextStartTime(tracks: readonly ContextTrack[], now: Date = ne
   return new Date(latest).toISOString();
 }
 
-/** Builds a referenced context's tracks, from the library the device has. */
+/** Callback resolving a referenced context into ordered track IDs from the local library. */
 export type ContextResolver = (context: PlaybackContext, startedAt: string) => readonly TrackId[];
 
-/** A queue together with the instructions that build it. */
+/** Materialized `PlayQueue` paired with its serializable `PlaybackQueueWire`. */
 export interface SharedQueue {
   readonly wire: PlaybackQueueWire;
   readonly queue: PlayQueue;
@@ -270,7 +269,7 @@ function withCurrent(wire: PlaybackQueueWire, queue: PlayQueue): SharedQueue {
   };
 }
 
-/** Points the queue at the wire's current entry, or at its track if the entries moved. */
+/** Aligns `queue.current` with `wire.current`, falling back to `wire.currentTrackId` if entry IDs shifted. */
 function placeCurrent(queue: PlayQueue, wire: PlaybackQueueWire): PlayQueue {
   if (wire.current === null) {
     return queue.entries.length > 0 ? { ...queue, current: 0 } : queue;
@@ -304,8 +303,8 @@ function contextTracks(wire: PlaybackQueueWire, resolve: ContextResolver): reado
 }
 
 /**
- * Builds the queue a wire describes. Pass what the device built last: when it is the same
- * context, only the edits made since are replayed.
+ * Materializes a `SharedQueue` from `wire`. When `previous` has the same `wire.id` and a prefix
+ * of `wire.ops`, only the newly appended operations are replayed incrementally.
  */
 export function sharedQueueFromWire(
   wire: PlaybackQueueWire,
@@ -339,10 +338,7 @@ export function sharedQueueFromWire(
   };
 }
 
-/**
- * Starts a context at one of its tracks. A referenced context is built with `resolve`; its
- * tracks are not part of the wire.
- */
+/** Starts a new `SharedQueue` at `start`. Referenced contexts are resolved via `resolve` and omit `trackIds` on the wire. */
 export function startSharedQueue(
   source: {
     context: PlaybackContext | null;
@@ -393,7 +389,7 @@ export function startSharedQueue(
   return withCurrent(wire, queue);
 }
 
-/** An edit the user makes; the current entry and any seed are filled in. */
+/** User-initiated queue mutation before attaching current entry ID and PRNG seed. */
 export type QueueEdit =
   | { type: "enqueue"; trackIds: readonly TrackId[]; next: boolean }
   | { type: "remove"; entryIds: readonly number[] }
@@ -401,7 +397,7 @@ export type QueueEdit =
   | { type: "clear" }
   | { type: "shuffle"; on: boolean };
 
-/** Applies an edit, or returns null when the queue has no room for it. */
+/** Appends and applies a `QueueEdit`, returning null if `MAX_QUEUE_OPS` or the track limit is reached. */
 export function editSharedQueue(
   shared: SharedQueue,
   edit: QueueEdit,
@@ -475,7 +471,7 @@ function rewindSeed(wire: PlaybackQueueWire): number {
   return seed >>> 0;
 }
 
-/** Moves to the next entry; past the end the queue starts over (`ended` with repeat off). */
+/** Advances to the next entry, recording a rewind operation on wrap (`ended: true` when repeat is off). */
 export function nextSharedQueue(
   shared: SharedQueue,
   options: {
@@ -507,7 +503,7 @@ export function nextSharedQueue(
     };
   }
   if (shared.wire.ops.length >= MAX_QUEUE_OPS) {
-    // No room to record the rewind: the context starts afresh instead, without the edits.
+    // Op log is full; reset to a fresh wire ID without prior edits.
     const wire: PlaybackQueueWire = {
       ...shared.wire,
       id: newId(random),
@@ -546,7 +542,7 @@ interface NextPassOptions {
   resolve: ContextResolver;
 }
 
-/** The queue as it starts over after its last entry. */
+/** Computes the queue state for the next pass after the final entry. */
 export function nextPass(shared: SharedQueue, options: NextPassOptions): SharedQueue {
   const { queue } = shared;
   return nextSharedQueue(
@@ -562,15 +558,14 @@ export function nextPass(shared: SharedQueue, options: NextPassOptions): SharedQ
 }
 
 /**
- * What plays next if the user skips forward, as indexes of the queue's entries. While repeating,
- * the start of the next pass follows, up to the current track or the first one already listed,
- * omitting queued tracks that have already played. Tracks the library lacks are left out.
+ * Returns queue entry indices for upcoming playable tracks (skipping missing track IDs).
+ * When repeat is enabled, appends entries from the next pass up to the current or first repeated entry.
  */
 export function upcomingEntries(
   shared: SharedQueue,
   options: NextPassOptions & {
     has: (trackId: TrackId) => boolean;
-    /** How many are wanted. A few are found without going through a queue of thousands. */
+    /** Maximum number of upcoming indices to return (enables early exit on large queues). */
     limit?: number;
   },
 ): number[] {
@@ -622,7 +617,7 @@ export function skipSharedQueue(shared: SharedQueue, entryId: number): SharedQue
   return queue ? withCurrent(shared.wire, queue) : null;
 }
 
-/** Removes entries; says whether the current one went. */
+/** Removes `entryIds` from `shared` and reports whether the current entry was among them. */
 export function removeFromSharedQueue(
   shared: SharedQueue,
   entryIds: readonly number[],
@@ -644,7 +639,7 @@ export function removeFromSharedQueue(
   };
 }
 
-/** A page of a queue; without an offset it starts at the current entry. */
+/** Returns a paginated slice of `shared.queue`, starting at `current` when `offset` is omitted. */
 export function queuePage(
   shared: SharedQueue,
   page: { offset?: number | undefined; limit: number },

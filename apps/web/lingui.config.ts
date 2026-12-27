@@ -3,7 +3,7 @@ import { DEFAULT_LOCALE, LOCALES } from "@streamist/core/locale";
 import { defineConfig } from "lingui-for-svelte/config";
 import { svelteExtractor } from "lingui-for-svelte/extractor";
 
-/** What the native apps say outside of the pages; see `lingui.native.config.ts`. */
+/** Source file for native-host UI strings outside web pages; see `lingui.native.config.ts`. */
 export const NATIVE_WORDS = "src/lib/i18n/native-words.ts";
 
 export const languages = {

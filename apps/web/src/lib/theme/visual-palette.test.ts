@@ -23,7 +23,7 @@ describe("ambient artwork palettes", () => {
     expect(style).toContain("--visual-swatch-1-x:20%");
   });
 
-  it("mixes in the colors of the artwork a swipe leads to", () => {
+  it("interpolates toward the target artwork palette during a swipe", () => {
     const palette = (hex: string, x: number) => ({
       dominant: hex,
       accent: hex,
@@ -65,7 +65,7 @@ describe("palette backdrops", () => {
     );
   });
 
-  it("is the dominant color alone without swatches", () => {
+  it("returns a solid dominant-color gradient when no swatches are present", () => {
     expect(paletteBackdrop({ dominant: "#102030" })).toBe("linear-gradient(#102030, #102030)");
   });
 

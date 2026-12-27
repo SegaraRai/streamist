@@ -17,7 +17,7 @@ import { AudioAnalysisSchema, mediaTypeForFormat, type AudioAnalysis } from "@st
 import { ArtifactIdSchema } from "@streamist/core/primitives";
 import { clipLine, clipText, multiLine } from "@streamist/core/text";
 
-/** Names credited in one role; a track's credits hold 100 in all. */
+/** Maximum credited names per role (tracks allow up to 100 total credits). */
 const MAX_NAMES_PER_ROLE = 25;
 
 interface ContainerDestination {
@@ -95,7 +95,7 @@ export interface ContainerResult {
   embedded_cue?: string;
   /** Audio stream duration in milliseconds, when known. */
   audio_duration_ms?: number | null;
-  /** The source as the transcoder read it. */
+  /** Source file measurements reported by the transcoder. */
   input: {
     bytes: number;
     sha256: string;
@@ -539,7 +539,7 @@ export function mapContainerResult(
     throw new Error("Transcoder returned duplicate output identities");
   }
 
-  // Room for a picture the file does not hold leaves no trace.
+  // Omit placeholder embedded-picture slots that the audio file did not contain.
   const pictureIds = new Set(
     planned.slice(command.artifacts.length).map(({ artifactId }) => artifactId as string),
   );
@@ -564,7 +564,7 @@ export function mapContainerResult(
     if (!output) {
       throw new Error(`Missing transcoder output ${artifact.artifactId}`);
     }
-    // A picture keeps the type its tags declare.
+    // Embedded pictures preserve the content type declared in their tags.
     const expectedContentType =
       artifact.spec.kind === "picture"
         ? output.content_type
@@ -636,7 +636,7 @@ function mapSourceImageInfo(
   };
 }
 
-/** The source file's measurements, which its entity keeps once the ingest succeeds. */
+/** Maps source file measurements reported by the transcoder for persistence on ingest. */
 export function mapContainerSource(result: ContainerResult): TransformResult["source"] {
   return {
     byteSize: result.input.bytes,
@@ -647,7 +647,7 @@ export function mapContainerSource(result: ContainerResult): TransformResult["so
   };
 }
 
-/** The embedded pictures a result made outputs from, and how many more the file holds. */
+/** Maps embedded pictures extracted by the transcoder and the count of any skipped pictures. */
 export function mapContainerPictures(
   result: ContainerResult,
 ): Pick<TransformResult, "pictures" | "skippedPictures"> {
@@ -664,7 +664,7 @@ export function mapContainerPictures(
   };
 }
 
-/** The outputs to check in storage: those planned, and those of the pictures the file held. */
+/** Returns the artifacts to verify in R2: all planned artifacts plus any extracted embedded pictures. */
 export function producedArtifacts(
   command: TransformCommand,
   result: ContainerResult,

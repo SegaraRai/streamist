@@ -43,7 +43,7 @@ function file(durationMs = 1500.5) {
 }
 
 describe("WebM index", () => {
-  it("finds the header, the times and the clusters", () => {
+  it("parses the header size, timing metadata, and cluster boundaries", () => {
     const bytes = file();
     const index = new WebmAudioIndex();
     index.read(bytes);
@@ -55,7 +55,7 @@ describe("WebM index", () => {
     expect(index.clusters[1]!.end).toBe(bytes.length);
   });
 
-  it("reads the same from a file that arrives byte by byte", () => {
+  it("produces the same index when fed incrementally one byte at a time", () => {
     const bytes = file();
     const whole = new WebmAudioIndex();
     whole.read(bytes);
@@ -67,7 +67,7 @@ describe("WebM index", () => {
     expect(index.headerBytes).toBe(whole.headerBytes);
   });
 
-  it("finds the cluster a time is in", () => {
+  it("finds the cluster containing a given timestamp", () => {
     const index = new WebmAudioIndex();
     index.read(file());
     expect(index.clusterAt(0.5)).toBe(0);
@@ -75,7 +75,7 @@ describe("WebM index", () => {
     expect(index.clusterAt(-1)).toBe(-1);
   });
 
-  it("refuses other files", () => {
+  it("rejects non-WebM and zero-duration inputs", () => {
     expect(() => new WebmAudioIndex().read(new TextEncoder().encode("ID3 something"))).toThrow();
     expect(() => new WebmAudioIndex().read(file(0))).toThrow();
   });

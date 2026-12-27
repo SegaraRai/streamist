@@ -30,14 +30,14 @@
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
 
-  // Now Playing opens from here as a sheet over the page, which stays beneath it, so that the
-  // sheet can follow a finger both up and down. The URL still names Now Playing.
+  // Now Playing opens as a bottom sheet overlay above the current route so it can track drag
+  // gestures in both directions while updating the URL via shallow routing.
   const SHEET_SETTLE_MS = 280;
 
   let {
     children,
   }: {
-    /** What lies below the bar on a small screen: a swipe up from it opens the full player too. */
+    /** Content rendered below the player bar on mobile (e.g. bottom nav); swiping up from it also opens Now Playing. */
     children?: Snippet;
   } = $props();
 
@@ -50,7 +50,7 @@
   let pull: {
     startX: number;
     startY: number;
-    /** Where the sheet starts, with its lip at the top of the bar. */
+    /** Initial Y offset for the sheet, aligning its top lip with the top of the player bar. */
     top: number;
     locked: "up" | "other" | null;
     samples: {
@@ -59,14 +59,14 @@
     }[];
   } | null = null;
 
-  /** The distance of the sheet's content from the top of the screen while it moves; null at rest. */
+  /** Vertical translation of the sheet in pixels during drag/settle animations, or null at rest. */
   let sheetOffset = $state<number | null>(null);
   let sheetSettling = $state(false);
   let sheetElement = $state<HTMLElement>();
   let barElement = $state<HTMLElement>();
-  // Set from putting the sheet away until the history entry it had is gone.
+  // True while waiting for `history.back()` to clear the shallow-routed sheet state.
   let sheetClosing = $state(false);
-  /** What the sheet shows as it opens. */
+  /** Initial tab/section shown when the sheet opens. */
   let sheetView = $state<FullPlayerView>("artwork");
 
   const sheetOpen = $derived(Boolean(page.state.nowPlayingSheet));
@@ -108,7 +108,7 @@
   function openFullPlayer(view: FullPlayerView = "artwork") {
     sheetView = view;
     sheetOffset = innerHeight + SHEET_LIP;
-    // The sheet must be laid out at the bottom before it settles, or it starts where it ends up.
+    // Force layout at the off-screen start offset before animating to 0 so the transition runs.
     void tick().then(() => {
       sheetElement?.getBoundingClientRect();
       void settleSheet("open");
@@ -183,7 +183,7 @@
     const last = current.samples.at(-1) ?? first;
     const velocity = (last.y - first.y) / Math.max(1, last.time - first.time);
     const travelled = 1 - sheetOffset / Math.max(1, current.top);
-    // A flick opens it from anywhere, and so does a pull past a quarter of the way.
+    // Open on a fast upward flick or a drag past 25% of the travel distance.
     const open = velocity < -0.4 || (velocity < 0.3 && travelled > 0.25);
     event.preventDefault();
     void settleSheet(open ? "open" : "closed");
@@ -207,7 +207,7 @@
       sheetClosing = true;
       history.back();
     }
-    // Let the history state arrive first, so that the sheet is not dropped and built again.
+    // Wait a tick for history state to update before clearing sheetOffset so the sheet does not flicker.
     await tick();
     sheetOffset = null;
     sheetSettling = false;
@@ -269,8 +269,8 @@
         )}
         aria-hidden="true"
       ></span>
-      <!-- The track leads to its album, all but the artist, which leads to the artist. A swipe up
-           opens the full player, as does its button among the controls. -->
+      <!-- Clicking the track area navigates to its album; artist links override to their artist pages.
+           Swiping up opens the full player. -->
       <div {...style("flex min-w-0 items-center gap-3")}>
         <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
           {#snippet pane(track, current)}
@@ -297,7 +297,7 @@
                 />
               </span>
               <div {...style("relative grid min-w-0 gap-1 pointer-events-none")}>
-                <!-- The bar has room for three lines: where it plays takes the title's second one. -->
+                <!-- Clamp title to 1 line when a remote playback notice is shown so the bar stays within 3 lines. -->
                 <strong
                   {...style(
                     "leading-tight",
@@ -307,7 +307,7 @@
                 >
                   {track.title}
                 </strong>
-                <!-- The padding keeps the artist link's focus ring clear of the truncation clip. -->
+                <!-- Offset padding prevents overflow-hidden truncation from clipping the artist link's focus ring. -->
                 <span
                   {...style(
                     "truncate -m-0.5 p-0.5 text-xs text-muted",

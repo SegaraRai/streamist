@@ -45,39 +45,38 @@ function requireSentEntries(...entryIds: string[]): void {
   }
 }
 
-/** What the library needs from the app it belongs to. */
+/** Host interface required by `LibraryState` from `AppState`. */
 export interface LibraryHost {
   readonly client: ClientContext;
   readonly user: User | null;
   readonly imports: Pick<ImportState, "uploading" | "commit" | "handOver" | "convertsLocally">;
   sync(): Promise<void>;
-  /** Sends queued changes and takes over the server's, telling the user if that fails. */
+  /** Flushes queued commands and pulls server updates, surfacing errors in app state. */
   syncInBackground(): void;
   refreshMediaReadiness(): Promise<boolean>;
 }
 
 /**
- * The signed-in profile's library: what the pages show, and the commands that change it. The
- * server and the browser start it from the same data, that of the page; the browser then takes
- * over the library saved on the device and keeps it up to date.
+ * Reactive state and command API for the active profile's library. Seeded identically during SSR
+ * and hydration, then backed by the local IndexedDB cache and kept in sync with the server.
  */
 export class LibraryState {
-  /** What every page and dialog reads; replaced as a whole when the library changes. */
+  /** Current library snapshot read by pages and dialogs; replaced atomically on updates. */
   contents = $state.raw<LibraryContents>(NO_LIBRARY);
-  /** The imports, which are no part of the library's entities. */
+  /** Import job summaries (tracked separately from library entities). */
   jobs = $state<Job[]>([]);
-  /** How far this device is with loading the whole library; `contents` can come before. */
+  /** Load status of the full local library; `contents` may hold an SSR slice earlier. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
   source = $state<"network" | "cache">("network");
 
   readonly #host: LibraryHost;
-  /** What the offline database held when it was last shown; see `reload`. */
+  /** Cache key for the last rendered IndexedDB state + pending command IDs; see `reload`. */
   #shown: string | null = null;
 
   constructor(host: LibraryHost) {
     this.#host = host;
     if (browser && "serviceWorker" in navigator) {
-      // The first worker, and each one a release brings, starts without this page's list.
+      // Re-publish allowed media paths whenever a new service worker takes control.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (this.status === "ready") {
           this.#publishProfileMediaAccess();
@@ -102,20 +101,20 @@ export class LibraryState {
     return this.contents.entities;
   }
 
-  /** Shows the library as it came with the page, until the device has loaded its own. */
+  /** Populates initial SSR/route data while `status` is still `"idle"`. */
   seed(entities: readonly PublicLibraryEntity[], part?: LibraryPart): void {
     if (this.status === "idle") {
       this.contents = libraryContents(entities, part);
     }
   }
 
-  /** Shows the library made of these entities. */
+  /** Loads a full library snapshot from the given source. */
   load(entities: readonly PublicLibraryEntity[], source: "network" | "cache"): void {
     this.source = source;
     this.#show(entities);
   }
 
-  /** Forgets the library of an account that signed out. */
+  /** Resets library state on sign-out. */
   clear(): void {
     this.contents = NO_LIBRARY;
     this.jobs = [];
@@ -123,14 +122,14 @@ export class LibraryState {
     this.#shown = null;
   }
 
-  /** Marks the library failed, unless it already shows one. */
+  /** Transitions status to `"error"` unless a full library snapshot is already loaded. */
   fail(): void {
     if (this.status !== "ready") {
       this.status = "error";
     }
   }
 
-  /** Shows what the offline database holds now, with the changes that are still to be sent. */
+  /** Reloads entities from IndexedDB with pending offline commands applied optimistically. */
   async reload(): Promise<void> {
     const user = this.#host.user;
     if (!user) {
@@ -162,7 +161,7 @@ export class LibraryState {
   }
 
   #show(entities: readonly PublicLibraryEntity[]): void {
-    // The page may have come with these already.
+    // Skip rebuilding if the exact same full entity array is already displayed.
     if (this.contents.extent !== "whole" || this.contents.entities !== entities) {
       this.contents = libraryContents(entities);
     }
@@ -170,7 +169,7 @@ export class LibraryState {
     this.#publishProfileMediaAccess();
   }
 
-  /** Tells the service worker which media URLs this profile may read. */
+  /** Notifies the service worker of `/media/` paths accessible to the active profile. */
   #publishProfileMediaAccess(): void {
     if (!("serviceWorker" in navigator)) {
       return;
@@ -203,14 +202,14 @@ export class LibraryState {
     });
   }
 
-  /** Queues a command for the signed-in user and syncs it; does nothing while signed out. */
+  /** Enqueues a library command for the signed-in user and triggers background sync. */
   async #command(command: unknown): Promise<boolean> {
     const user = this.#host.user;
     if (!user) {
       return false;
     }
-    // Shown at once from the queue; sent after, so that a dialog need not wait for the server.
-    // A change the server refuses leaves the queue, and the next reload takes it off the screen.
+    // Apply optimistically from the queue and sync asynchronously so dialogs close immediately.
+    // Rejected commands are removed from the queue and cleared on the next reload.
     await enqueueLibraryCommand(this.#host.client, user.id, command);
     await this.reload();
     this.#host.syncInBackground();
@@ -221,7 +220,7 @@ export class LibraryState {
 
   readonly #trackLookup = $derived(new Map(this.tracks.map((track) => [track.id, track])));
 
-  /** A track of the library, or null for one it no longer has. */
+  /** Returns the track with `id`, or null if absent from the library. */
   track(id: string): Track | null {
     return this.#trackLookup.get(id) ?? null;
   }
@@ -248,7 +247,7 @@ export class LibraryState {
     );
   }
 
-  /** The tracks of a collection to play, or none while only some of them are here. */
+  /** Returns a collection's tracks when all of them are loaded, or an empty array for partial snapshots. */
   playableTracks(collection: Collection): Track[] {
     const tracks = this.tracksFor(collection.trackIds);
     const complete =
@@ -257,7 +256,7 @@ export class LibraryState {
     return complete ? tracks : [];
   }
 
-  /** How many albums and tracks carry each tag directly. */
+  /** Returns direct album and track counts for each tag ID. */
   tagUsage(): Map<string, { albums: number; tracks: number }> {
     const counted = partOf(this.contents)?.tagUsage;
     if (counted) {
@@ -282,7 +281,7 @@ export class LibraryState {
     return usage;
   }
 
-  /** Albums or artists to merge a collection into, the likely duplicates by name first. */
+  /** Returns merge target candidates for an album or artist, sorted by name similarity. */
   collectionTargets(kind: "album" | "artist", excludeId: string) {
     const subject = this.collectionById(kind, excludeId);
     const targets = this.collections
@@ -364,12 +363,12 @@ export class LibraryState {
       .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
   }
 
-  /** The image that was made from an uploaded file. */
+  /** Finds the library image created from the given uploaded source file ID. */
   imageOfFile(sourceFileId: string) {
     const path = `/media/source/${sourceFileId}`;
     return this.#entities.find(
       (entity): entity is PublicImage =>
-        // The apps get whole URLs of media.
+        // Native apps resolve media paths to full URLs, so match by suffix.
         entity.entityType === "image" && Boolean(entity.downloadPath?.endsWith(path)),
     );
   }
@@ -381,7 +380,7 @@ export class LibraryState {
     );
   }
 
-  /** The files kept with an album, such as rip logs and booklets, by name. */
+  /** Returns non-image attachments belonging to `albumId`, sorted by name. */
   albumAttachments(albumId: string) {
     return albumAttachments(this.#entities, albumId);
   }
@@ -396,14 +395,14 @@ export class LibraryState {
     return saveMediaPath(this.#host.client, path);
   }
 
-  /** Exports tracks or collections as one ZIP archive the server streams. */
+  /** Exports tracks or collections as a server-streamed ZIP archive. */
   exportArchive(ids: readonly string[], quality: MediaQuality) {
     return exportArchive(this.#host.client, ids, quality);
   }
 
   // Playlists.
 
-  /** Creates a playlist, with these tracks in it from the start. */
+  /** Creates a playlist initialized with `trackIds`. */
   async createPlaylist(title: string, trackIds: readonly string[] = []): Promise<string | null> {
     if (!title.trim()) {
       return null;
@@ -496,7 +495,7 @@ export class LibraryState {
 
   // Tracks, albums and artists.
 
-  /** Creates an artist with this name, as an edit form offers for a name the library lacks. */
+  /** Creates a new artist with `name` (used by inline combobox creation in editors). */
   async createArtist(name: string): Promise<string | null> {
     if (!name.trim()) {
       return null;
@@ -511,7 +510,7 @@ export class LibraryState {
     return created ? artistId : null;
   }
 
-  /** Creates an album with this title, credited like the track it is made for. */
+  /** Creates a new album with `title` and the given credits. */
   async createAlbum(title: string, credits: readonly unknown[]): Promise<string | null> {
     if (!title.trim()) {
       return null;
@@ -584,8 +583,8 @@ export class LibraryState {
   // Tags.
 
   /**
-   * The IDs of tags with the given names, in order. Creates the tags that do not exist yet, so
-   * edit dialogs can accept new names.
+   * Resolves tag names to tag IDs in order, enqueuing `tag.create` commands for any names that do
+   * not yet exist so edit dialogs can create tags inline.
    */
   async resolveTagIds(names: readonly string[]): Promise<string[]> {
     const user = this.#host.user;

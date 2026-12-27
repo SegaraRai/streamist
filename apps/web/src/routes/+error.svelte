@@ -10,8 +10,7 @@
   const app = useApp();
   const client = app.client;
 
-  // What went wrong, as the person can act on it: a page that is not there, one they may not
-  // open, no connection, or a failure of the server.
+  // Classify the error into actionable categories: offline, not found, forbidden, or server failure.
   const kind = $derived(
     browser && !navigator.onLine
       ? "offline"
@@ -21,7 +20,7 @@
           ? "forbidden"
           : "failed",
   );
-  // SvelteKit's own messages ("Not Found", "Internal Error") say no more than the status.
+  // Omit generic SvelteKit messages ("Not Found", "Internal Error") that duplicate the HTTP status.
   const detail = $derived(
     page.error?.message && !["Not Found", "Internal Error"].includes(page.error.message)
       ? page.error.message
@@ -101,7 +100,7 @@
         {$t`Return home`}
       </a>
     </div>
-    <!-- For a report: the status, and what the server said beyond it. -->
+    <!-- Diagnostic summary showing the HTTP status and any extra server error detail. -->
     <p {...style("mt-4 text-xs text-muted tabular-nums select-text")}>
       {detail ? $t`Error ${String(page.status)} · ${detail}` : $t`Error ${String(page.status)}`}
     </p>

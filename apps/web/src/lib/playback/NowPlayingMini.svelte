@@ -14,7 +14,7 @@
   const app = useApp();
   const playback = app.player.presentation;
 
-  // The same gesture as the cover on the first page: the track slides away to the next one.
+  // Shares the same horizontal swipe-to-skip gesture as the full player cover.
   const swipe = new TrackSwipe(app.player);
 </script>
 

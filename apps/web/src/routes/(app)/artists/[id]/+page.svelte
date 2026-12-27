@@ -32,7 +32,7 @@
       ]),
     ),
   );
-  // As many as the list of artists says.
+  // Matches the track count shown in the artists list.
   const subtitle = $derived(
     $plural(collection?.creditedTrackCount ?? data.total, {
       one: "# track in your library",

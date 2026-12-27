@@ -8,7 +8,7 @@ import { canConvertLocally, convertLocally, handOverOriginal } from "#platform/c
 
 import { commitUploadSource } from "./upload.ts";
 
-/** Whether music is being uploaded, and where what was uploaded is converted. */
+/** Tracks active upload count and local vs. server transcoding configuration. */
 export class ImportState {
   readonly #client: ClientContext;
   readonly #device: DeviceSettingsState;
@@ -27,12 +27,12 @@ export class ImportState {
       : Promise.resolve();
   }
 
-  /** Whether closing the page now would break off an upload, or lose files that wait for one. */
+  /** True when closing the page would interrupt an active upload or discard queued files. */
   get isUploading(): boolean {
     return this.#uploads > 0;
   }
 
-  /** Whether this device can convert imports, so that there is a choice. */
+  /** Whether this platform supports local media conversion. */
   get canConvertLocally(): boolean {
     return this.#canConvertLocally;
   }
@@ -49,7 +49,7 @@ export class ImportState {
     return this.#canConvertLocally && this.place === "local";
   }
 
-  /** Counts `work` as an upload until it ends. */
+  /** Increments the active upload counter while `work` is executing. */
   async uploading<T>(work: () => Promise<T>): Promise<T> {
     this.#uploads += 1;
     try {
@@ -59,7 +59,7 @@ export class ImportState {
     }
   }
 
-  /** Keeps an uploaded original on this device if it is to be converted here. */
+  /** Hands an uploaded original blob to the native host when converting locally. */
   async handOver(sourceFileId: string, file: Blob): Promise<void> {
     await this.#checked;
     if (!this.convertsLocally) {
@@ -68,12 +68,12 @@ export class ImportState {
     try {
       await handOverOriginal(this.#client, sourceFileId, file);
     } catch (error) {
-      // The host then fetches it from the server.
+      // Non-fatal: the native host will download the original from the server instead.
       console.error("The original could not be kept for its conversion", error);
     }
   }
 
-  /** Commits uploaded files as one import, and has it converted where this device is set to. */
+  /** Commits uploaded source files as an import job using the configured conversion target. */
   async commit(sourceId: string, sourceFileIds: string[]): Promise<PublicJobSummary> {
     await this.#checked;
     const local = this.convertsLocally;
@@ -89,7 +89,7 @@ export class ImportState {
     return job;
   }
 
-  /** Goes on with a retried import, unless the server converts it. */
+  /** Triggers local conversion for a retried job when local conversion is supported. */
   async resume(jobId: string): Promise<void> {
     await this.#checked;
     if (this.#canConvertLocally) {

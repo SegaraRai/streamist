@@ -1,26 +1,26 @@
 import type { Attachment } from "svelte/attachments";
 
-/** Shorter than the browsers' own long press, which then finds this one done. */
+/** Long-press hold duration (ms), shorter than native browser long-press to fire first. */
 const HOLD_MILLIS = 450;
-/** A tap or the start of a scroll is over by then, and does not show as a press. */
+/** Delay (ms) before applying the `data-long-press="holding"` visual feedback state. */
 const SHOW_MILLIS = 100;
-/** How far a finger may stray while it holds. */
+/** Maximum pointer movement (px) tolerated during a long-press before cancelling. */
 const SLOP = 10;
-/** The click that follows the release comes within this time. */
+/** Window (ms) after pointer release during which the synthesized click event is suppressed. */
 const CLICK_MILLIS = 100;
 
 export interface LongPress {
   x: number;
   y: number;
-  /** The finger, which is still down. */
+  /** Active touch pointer ID while still pressed. */
   pointerId: number;
 }
 
 /**
- * Calls `fire` when a finger rests on the node. What the same touch would do besides is left out:
- * the click on release, scrolling, dragging, and the browser's own menu. Safari sends no
- * `contextmenu` for a long press, so a timer decides, unless the browser's event is first. The node
- * has `data-long-press="holding"` meanwhile, which `press-row` and `press-card` style.
+ * Recognizes touch long-press gestures and invokes `fire`, suppressing the trailing click,
+ * scroll, drag, and native context menu. Uses a timer because Safari does not fire `contextmenu`
+ * on long-press, while also handling early `contextmenu` events on other browsers. Sets
+ * `data-long-press="holding"` for `press-row` / `press-card` styling.
  */
 export function onLongPress(
   accepts: (target: Element) => boolean,
@@ -86,7 +86,7 @@ export function onLongPress(
         return;
       }
       if (press) {
-        // A second finger makes it another gesture.
+        // Cancel pending long-press if a second touch point begins (multi-touch gesture).
         if (!press.fired) {
           end();
         }

@@ -11,7 +11,7 @@ let sent: number;
 let recorder: PlayRecorder;
 
 const track = (trackId: string) => ({ trackId, trackTitle: trackId }) as PlaySubject;
-/** Plays on for `seconds`, looking at the position four times a second as browsers do. */
+/** Simulates `seconds` of playback, sampling position at 4 Hz to match browser `timeupdate`. */
 let position = 0;
 function listen(seconds: number) {
   for (let step = 0; step < seconds * 4; step += 1) {
@@ -54,17 +54,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("records how long a track sounded, without its pauses and jumps", async () => {
+it("records listened duration while excluding pauses and seeks", async () => {
   const playId = recorder.begin("selected");
   listen(10);
-  // Paused for a minute: the position stands still.
+  // Paused for 60 seconds: position does not advance.
   vi.advanceTimersByTime(60_000);
   recorder.resume(position);
   listen(5);
   position = 100;
   recorder.jump(position);
   listen(5);
-  // A jump that nothing announced, as from the system's media controls.
+  // Unannounced seek (e.g. from system media controls).
   position = 200;
   recorder.sample(position);
   recorder.end("next");
@@ -82,7 +82,7 @@ it("records how long a track sounded, without its pauses and jumps", async () =>
   expect(sent).toBe(1);
 });
 
-it("counts what sounded while the page was looked at rarely, as in the background", async () => {
+it("counts listened duration across infrequent background timer samples", async () => {
   recorder.begin("auto");
   vi.advanceTimersByTime(60_000);
   recorder.sample(60);
@@ -90,7 +90,7 @@ it("counts what sounded while the page was looked at rarely, as in the backgroun
   expect((await ended())[0]?.listenedMs).toBe(60_000);
 });
 
-it("saves a play while it lasts, as cut off until it ends", async () => {
+it("periodically checkpoints an in-progress play as interrupted until finalized", async () => {
   recorder.begin("selected");
   listen(11);
   await recorder.settled();
@@ -99,24 +99,24 @@ it("saves a play while it lasts, as cut off until it ends", async () => {
   expect(held).toEqual(new Set([saved[0]!.play.id]));
 });
 
-it("leaves no record of a track that never sounded", async () => {
+it("does not record a play if no audio was heard", async () => {
   recorder.begin("next");
   recorder.end("error");
   expect(await ended()).toEqual([]);
   expect(held.size).toBe(0);
 });
 
-it("continues the play of another device, but not one that ended here", async () => {
+it("continues a play transferred from another device, but starts a new play after finish", async () => {
   latest = { id: "play-of-phone", trackId: "a" };
   position = 30;
   expect(recorder.resume(position)).toBeNull();
   listen(5);
   recorder.end("transfer");
-  // It comes back to this page, and ends here.
+  // Transferred back to this page and played to completion.
   expect(recorder.resume(position)).toBeNull();
   listen(5);
   recorder.end("finished");
-  // The queue of one track starts over: that is another play.
+  // Replaying the single-track queue from 0 starts a new play ID.
   position = 0;
   const again = recorder.resume(position);
   listen(5);
@@ -129,7 +129,7 @@ it("continues the play of another device, but not one that ended here", async ()
   expect(again).not.toBe("play-of-phone");
 });
 
-it("records nothing while no one is signed in", async () => {
+it("records nothing when signed out", async () => {
   subject = null;
   expect(recorder.begin("selected")).toMatch(/^[\da-f-]{36}$/u);
   listen(10);
@@ -137,7 +137,7 @@ it("records nothing while no one is signed in", async () => {
   expect(await ended()).toEqual([]);
 });
 
-it("forgets the play under way when the user signs out", async () => {
+it("discards the active play record on sign-out", async () => {
   recorder.begin("selected");
   listen(2);
   recorder.discard();

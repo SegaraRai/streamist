@@ -48,7 +48,7 @@ describe("artist credit lines", () => {
   });
 });
 
-it("joins performers with what stands before each, and leaves other roles out", () => {
+it("formats performing credits with leading joins and omits non-performing roles", () => {
   const credits = [
     { artistName: "Alice", creditedAs: "A", role: "primary" as const },
     { artistName: "Bob", role: "primary" as const, leadingJoin: " × " },

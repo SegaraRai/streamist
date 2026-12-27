@@ -1,7 +1,6 @@
 <!--
-  The service worker keeps this page and answers navigation with it while there is no connection.
-  It hands the library saved on this device to the query the app starts from, and then opens the
-  page that was asked for.
+  Cached by the service worker and served for navigation requests while offline. Seeds the app's
+  initial data query with the locally cached library, then navigates to the requested route.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
@@ -16,7 +15,7 @@
 
   const client = useClient();
 
-  // Referenced until this page is gone, so that the query keeps the value it is given.
+  // Hold a reference until this page unmounts so the seeded query retains its cached value.
   let held: ReturnType<typeof getAppData> | undefined;
 
   let unavailable = $state(false);

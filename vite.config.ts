@@ -128,7 +128,7 @@ export default defineConfig({
       // out. Svelte components get their types from `@streamist/web#check`.
       "check:workspace": {
         command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check",
-        // They generate what the checks read.
+        // Run generators that produce artifacts required by downstream checks.
         dependsOn: ["@streamist/web#i18n:check", "@streamist/api#db:prepare"],
         cache: {
           input: [
@@ -141,8 +141,8 @@ export default defineConfig({
           ],
         },
       },
-      // What fails most often and fastest: formatting, change intents, routes, catalogs and the
-      // TypeScript packages' types. `check` and `test` start with it, so a slip shows in seconds.
+      // Fastest, most common checks: formatting, change intents, routes, catalogs, and TypeScript
+      // package type checks. `check` and `test` run this first so regressions fail within seconds.
       "check:fast": {
         command: "",
         dependsOn: [
@@ -305,14 +305,14 @@ export default defineConfig({
         dependsOn: ["@streamist/web#format:styles"],
         cache: false,
       },
-      // Repairs what `check:fast` and the style lint would only report. The catalogs name source
-      // lines, which formatting moves, so they come last.
+      // Auto-fixes formatting and style issues checked by `check:fast` and `lint`. Catalog
+      // extraction runs last because formatting shifts source line numbers.
       fix: {
         command: "vp run format && vp run @streamist/web#i18n:compile",
         cache: false,
       },
       test: {
-        // Last, as it builds the web application, which must not run beside its checks.
+        // Runs last because building the web app cannot run concurrently with its checks.
         command: "vp run check:fast && vp run test:units && vp run test:native-web",
         cache: false,
       },
@@ -381,7 +381,7 @@ export default defineConfig({
           ],
         },
       },
-      // The host's tests that serve or run the real web build, which the stubbed tests ignore.
+      // Native host integration tests against the real web build (excluded from stubbed unit tests).
       "test:native-web": {
         command:
           "cargo test --manifest-path apps/native/src-tauri/Cargo.toml -- --include-ignored web::tests:: playback::session::",

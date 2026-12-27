@@ -6,8 +6,8 @@ import { pageRequest } from "#lib/server/page-api.ts";
 import { AuthorizationRequestSchema, type AuthorizationRequest } from "./authorization-request.ts";
 
 /**
- * What the app that opened the consent page asks for, or the status that refused to say; 0 when
- * there was no answer to read.
+ * Fetches OAuth authorization request details for the consent page, or returns the HTTP error
+ * status (0 on network or parse failure).
  */
 export const getAuthorizationRequest = query(
   z.string(),
@@ -47,12 +47,13 @@ export const getAuthorizationRequest = query(
 );
 
 /**
- * Where to send the person back to, or the status that refused the answer (0 when there was none)
- * with what they had chosen, so that a page rendered again without scripts keeps it.
+ * Result of submitting an OAuth consent decision: either a redirect URL, or an error status (0 on
+ * network/parse failure) along with the user's selected scopes and device name so no-JS form
+ * re-renders preserve them.
  *
- * The page links to `redirectTo` instead of the form redirecting there: browsers apply the
- * `form-action` policy to such a redirect, and an app's loopback or custom-scheme address is not
- * one the policy can list.
+ * The page renders a link to `redirectTo` instead of redirecting from the form action, because
+ * browsers enforce CSP `form-action` on form redirects and cannot whitelist arbitrary loopback or
+ * custom-scheme client redirect URIs.
  */
 export type AuthorizationAnswer =
   | {
@@ -105,12 +106,11 @@ async function decide(
   };
 }
 
-/** Connects the app with the chosen permissions. */
+/** Approves the OAuth request with the selected scopes and device name. */
 export const connectApp = form(
   z.object({
     request: z.string().min(1),
-    // Checkboxes send nothing when none is checked. The API must still hear that nothing was
-    // chosen: without a list it grants the suggested permissions.
+    // Unchecked checkboxes omit the field; default to [] so the API does not fall back to suggested scopes.
     scopes: z.array(z.string()).default([]),
     name: z.string().default(""),
   }),
@@ -122,7 +122,7 @@ export const connectApp = form(
     }),
 );
 
-/** Tells the app that the person does not want to connect it. */
+/** Denies the OAuth authorization request. */
 export const refuseApp = form(
   z.object({
     request: z.string().min(1),

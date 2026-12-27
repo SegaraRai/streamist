@@ -1,4 +1,4 @@
-//! What the session asks of the native player, as `NativePlaybackBackend` says it.
+//! Request payloads sent from the playback session to the native player (`NativePlaybackBackend`).
 
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -35,21 +35,21 @@ pub(super) struct Prefetch {
     pub(super) media: Vec<ComingMedia>,
 }
 
-/// What another device plays, for the system's controls of this one to show.
+/// Playback state on another device, displayed in this device's system media controls.
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Remote {
     pub(super) account: String,
     pub(super) profile: String,
     pub(super) media: PlaybackMedia,
-    /// Where it stood at `anchor_at`, in milliseconds since 1970.
+    /// Playback position (ms) at `anchor_at` (ms since Unix epoch).
     pub(super) position_ms: f64,
     pub(super) anchor_at: f64,
     pub(super) playing: bool,
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(super) device_id: String,
     pub(super) device: String,
-    /// What the device is, as the hub names it.
+    /// Hub device kind identifier (e.g., `"windows"`, `"android"`).
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(super) kind: String,
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -62,7 +62,7 @@ pub(super) struct ForwardControls {
     pub(super) remote: Option<Remote>,
 }
 
-/// The scope to play media with.
+/// Resolves and validates the account/profile scope for `media`.
 pub(super) fn authorize(
     accounts: &Accounts,
     account: &str,
@@ -80,7 +80,7 @@ pub(super) fn authorize(
     Ok(auth)
 }
 
-/// Has the media store fetch what may play soon, in order, in place of what it was told before.
+/// Replaces the `MediaStore` prefetch queue with validated upcoming audio files.
 pub(super) fn prefetch(
     accounts: &Accounts,
     store: &MediaStore,

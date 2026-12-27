@@ -17,22 +17,22 @@
     trackIds,
     excludePlaylistId,
   }: {
-    /** Whether it shows; it adds itself to the page when opened and leaves when closed. */
+    /** Whether the dialog is open; mounts when true and unmounts when closed. */
     open?: boolean;
     id: string;
-    /** The tracks to add, in order. */
+    /** Track IDs to add, in order. */
     trackIds: readonly string[];
-    /** A playlist that is not offered, such as the one the tracks come from. */
+    /** Optional playlist ID to omit from choices (e.g. the source playlist). */
     excludePlaylistId?: string | undefined;
   } = $props();
 
   const PREVIEW = 8;
 
   let element = $state<HTMLDialogElement>();
-  /** Counts the openings, so that the field forgets what it showed the last time. */
+  /** Incremented on each open to remount the combobox and clear its previous input. */
   let opening = $state(0);
 
-  // Each opening starts afresh.
+  // Reset dialog state each time it opens.
   $effect(() => {
     if (open && element && !element.open) {
       opening += 1;
@@ -49,12 +49,12 @@
     }
   });
 
-  /** An existing playlist, or the title of one to create. */
+  /** Selected existing playlist ID, or title for a new playlist to create. */
   let target = $state<{ playlistId: string } | { title: string } | null>(null);
   let busy = $state(false);
   let error = $state<UiMessage | null>(null);
 
-  // Most recently changed first, as in the menu.
+  // Sort most recently modified playlists first, matching the context menu.
   const options = $derived<ComboboxOption[]>(
     app.library
       .recentPlaylists(Infinity)

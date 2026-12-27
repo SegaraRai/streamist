@@ -73,7 +73,8 @@ impl AuthManager {
     }
 }
 
-/// Waits for the browser to come back. It is left without an answer until `answer_loopback`.
+/// Accepts the OAuth loopback redirect from the browser without sending a response yet;
+/// `answer_loopback` sends the final redirect once token exchange finishes.
 #[cfg(target_os = "windows")]
 pub(super) fn receive_loopback(listener: TcpListener) -> Result<(Url, TcpStream), AuthError> {
     let port = listener
@@ -104,7 +105,7 @@ pub(super) fn receive_loopback(listener: TcpListener) -> Result<(Url, TcpStream)
     Ok((callback, stream))
 }
 
-/// How a sign-in ended, as the server's page and `SIGN_IN_RESULTS` in `packages/core` name it.
+/// Sign-in outcome, matching the server's completion page and `SIGN_IN_RESULTS` in `packages/core`.
 #[cfg(target_os = "windows")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SignInResult {
@@ -137,8 +138,8 @@ impl SignInResult {
 
 #[cfg(target_os = "windows")]
 impl AuthManager {
-    /// Sends the browser to the server's page that says how the sign-in ended. The sign-in stands
-    /// however this goes.
+    /// Redirects the browser to the server's sign-in result page. Errors writing the response are
+    /// ignored because the sign-in state is already finalized.
     pub(super) fn answer_loopback(&self, mut stream: TcpStream, result: SignInResult) {
         let page = self.profile.endpoint(result.page());
         let _ = stream.write_all(

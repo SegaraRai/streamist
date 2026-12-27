@@ -58,8 +58,9 @@ async function forgetExpired(env: Env): Promise<void> {
 }
 
 /**
- * Expires credentials, export links and stale uploads, runs the daily backup, and checks libraries
- * weekly. Each runs whether or not the others fail: a clean-up that fails must not cost a backup.
+ * Runs scheduled maintenance: expires credentials, archive links, and stale uploads; executes daily
+ * backups; and runs weekly library checks. Each task runs independently so a cleanup failure does
+ * not prevent backups.
  */
 export async function runScheduledMaintenance(
   controller: Pick<ScheduledController, "cron" | "scheduledTime">,

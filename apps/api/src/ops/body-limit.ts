@@ -4,12 +4,12 @@ import { bodyLimit } from "hono/body-limit";
 
 import { jsonError } from "../utils.ts";
 
-/** What a request without an account may send: a passkey's answer or an OAuth form. */
+/** Maximum request body size for unauthenticated routes (e.g., passkey assertions, OAuth forms). */
 const PUBLIC_BODY_BYTES = 64 * 1024;
 
 /**
- * What a signed-in request may send, which has to hold a playlist of all its tracks or the result
- * of a local conversion. The native apps read no more from their pages either.
+ * Maximum request body size for authenticated routes (large enough for full playlists or local
+ * transcode results; matches the native apps' response limit).
  */
 const BODY_BYTES = 16 * 1024 * 1024;
 
@@ -19,14 +19,15 @@ const limitBody = (maxSize: number) =>
     onError: () => jsonError("The request is too large", 413, LIMIT_EXCEEDED),
   });
 
-/** Refuses a large body on the routes that anybody may call, before anything reads it. */
+/** Rejects oversized request bodies on public routes before handlers read them. */
 export const limitPublicBody: MiddlewareHandler = limitBody(PUBLIC_BODY_BYTES);
 
 const signedIn = limitBody(BODY_BYTES);
 
 /**
- * The refusal of a body that is too large, or null. A body that does not say its size is read to
- * find out, so this comes after the caller is known, and may replace the raw request.
+ * Returns a 413 response if the request body exceeds `BODY_BYTES`, or null if within limits.
+ * Streaming bodies without Content-Length must be read to measure size, so this runs after
+ * authentication and may replace the raw request.
  */
 export async function refuseLargeBody(context: Context): Promise<Response | null> {
   return (await signedIn(context, async () => {})) ?? null;
