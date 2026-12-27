@@ -12,7 +12,7 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
+  import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -255,7 +255,10 @@
       return;
     }
     submitting = true;
-    const destination = "/" + collection.kind + "s/" + mergeTarget;
+    const destination = collectionPath({
+      kind: collection.kind,
+      id: mergeTarget,
+    });
     try {
       if (collection.kind === "artist") {
         if (!preview) {
@@ -273,6 +276,7 @@
         });
       } else {
         await app.library.mergeAlbums(collection.id, mergeTarget);
+        mergeDialog?.close();
       }
     } catch (error) {
       preview = undefined;
