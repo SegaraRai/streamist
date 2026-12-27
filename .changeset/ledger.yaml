@@ -137,6 +137,21 @@
   intents:
     - kind-clients-connect
     - plain-refusals-explain
+"@streamist/api@0.9.0":
+  dir: apps/api
+  intents:
+    - accounts-start-afresh
+    - agents-file-papers
+    - changes-read-little
+    - copies-fade-out
+    - files-find-albums
+    - jobs-say-once
+    - kept-keys-merge
+    - left-players-rest
+    - loose-words-meet
+    - sheets-come-back
+    - tables-know-kin
+    - words-find-albums
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -209,6 +224,13 @@
   dir: packages/cli
   intents:
     - bright-terminals-return
+"@streamist/cli@0.9.0":
+  dir: packages/cli
+  intents:
+    - agents-file-papers
+    - files-find-albums
+    - loose-words-meet
+    - words-find-albums
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -282,6 +304,12 @@
   intents:
     - clear-tables-answer
     - warm-keys-turn
+"@streamist/core@0.9.0":
+  dir: packages/core
+  intents:
+    - agents-file-papers
+    - files-find-albums
+    - words-find-albums
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -446,6 +474,43 @@
     - quiet-wheels-turn
     - steady-covers-rest
     - swift-letters-find
+"@streamist/native@0.9.0":
+  dir: apps/native
+  intents:
+    - bars-stay-above
+    - calm-bins-warn
+    - chosen-kinds-stay
+    - clear-thumbs-float
+    - details-keep-up
+    - devices-speak-up
+    - doors-stay-shut
+    - empty-shelves-invite
+    - even-tones-carry
+    - fields-share-ink
+    - files-show-their-way
+    - left-players-rest
+    - loose-words-meet
+    - merged-doors-close
+    - narrow-views-stay
+    - near-fields-wait
+    - near-names-sit
+    - pages-catch-files
+    - pages-hold-papers
+    - past-words-gather
+    - pictures-keep-shape
+    - quiet-dots-rest
+    - quiet-names-rest
+    - ready-words-yield
+    - soft-corners-match
+    - songs-land-anywhere
+    - thin-lines-meet
+    - tidy-past-lines
+    - titles-name-songs
+    - tough-monkeys-march
+    - wide-names-fit
+    - windows-fill-screens
+    - windows-let-drop
+    - words-find-albums
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -639,3 +704,39 @@
     - quick-words-show
     - steady-covers-rest
     - swift-letters-find
+"@streamist/web@0.9.0":
+  dir: apps/web
+  intents:
+    - agents-file-papers
+    - calm-bins-warn
+    - chosen-kinds-stay
+    - clear-thumbs-float
+    - copies-fade-out
+    - details-keep-up
+    - doors-stay-shut
+    - empty-shelves-invite
+    - even-tones-carry
+    - fields-share-ink
+    - files-find-albums
+    - files-show-their-way
+    - left-players-rest
+    - loose-words-meet
+    - merged-doors-close
+    - narrow-views-stay
+    - near-fields-wait
+    - near-names-sit
+    - pages-catch-files
+    - pages-hold-papers
+    - past-words-gather
+    - pictures-keep-shape
+    - quiet-dots-rest
+    - quiet-names-rest
+    - ready-words-yield
+    - soft-corners-match
+    - songs-land-anywhere
+    - sweet-kings-tap
+    - thin-lines-meet
+    - tidy-past-lines
+    - tough-monkeys-march
+    - wide-names-fit
+    - words-find-albums

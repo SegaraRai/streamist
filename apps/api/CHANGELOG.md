@@ -1,5 +1,38 @@
 # @streamist/api
 
+## 0.9.0
+
+### Minor Changes
+
+- The accounts database is rebuilt, and no longer keeps a record of every file ever uploaded: one is forgotten a week after its import. Signing out a connected app deletes its tokens at once. Browsers and apps stay signed in, but someone who is signing in or connecting an app while the instance is updated has to start again.
+
+- The CLI and agents can add, rename, move and delete the attachments of an album: `streamist attachment`, and the MCP tools `prepare_attachment_upload`, `finish_attachment_upload`, `update_attachment`, `move_attachment` and `delete_attachment`. `streamist upload` of a directory with a single import now sends the rip logs, notes and PDF booklets beside the music too.
+
+- Albums keep files such as rip logs, notes and booklets in PDF as attachments. The ones that come with an import are attached to its album, and may be up to 200 MB instead of 1 MB; a library repair attaches those of earlier imports. Attachments are part of an album's export of originals, and deleting one keeps it in the trash for 30 days. `streamist download` and `streamist link` take attachment IDs and `--attachments`, and agents find attachments with `get_collection` and `query_library` and download them with `get_media_links`.
+
+- The import history keeps each status, time and error in one place instead of two copies that could disagree. A library is converted the first time it is opened after the update, and imports that wait or run go on. An earlier release cannot open a converted library, so going back means restoring a backup.
+
+- Searching finds words in any order, such as an artist and then a title.
+
+- A library keeps each kind of thing in a table of its own. It is converted the first time it is opened after the update, which takes a few seconds for thousands of tracks and changes nothing you see. An earlier release cannot open a converted library, so going back means restoring a backup.
+
+- The LRC files of an import are kept as attachments of its album, beside its logs and booklets, and can be downloaded again; until now they were stored where nothing showed them. A library repair attaches those of earlier imports. An album takes up to 500 attachments instead of 100, and an import may bring more. A CUE sheet is deleted with the last audio file it cuts, even when artwork from the same import stays.
+
+### Patch Changes
+
+- Merging or deleting an album, artist, playlist or tag, moving images and attachments, and the previews of merges no longer slow down as the library grows: they read only what belongs to it instead of every track, image or playlist.
+
+- The copy of a library that agents query is deleted a day after its last query, so that it no longer keeps what was erased or a profile that is gone. Pages save the library on the device with less work.
+
+- Agents connected over MCP can merge artists and albums again when their app renews its access token between the preview and the merge, as ChatGPT does. The merge was refused with `preview_required` each time.
+
+- A device that has been paused for 15 minutes is no longer shown as the one that plays on your other devices. From then on, everything you do on another device, including skipping and changing the queue, happens on that device.
+
+- A track can be restored from the trash when the CUE sheet of its file was deleted later, with another disc that used the same sheet. The restore failed unless the other disc was restored first.
+
+- Updated dependencies:
+  - @streamist/core@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
