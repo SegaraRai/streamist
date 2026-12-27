@@ -21,7 +21,7 @@
 }
 
 @utility button-secondary {
-  @apply button-shape border-line bg-raised actionable:ah:bg-hover border;
+  @apply button-shape border-line bg-raised text-ink actionable:ah:bg-hover border;
 }
 
 @utility button-danger {
@@ -111,8 +111,9 @@
   background-size: 1rem;
 }
 
+/* What is entered has the color of text, also below a label, whose own is weaker. */
 @utility form-control {
-  @apply rounded-ui-sm border-line bg-raised min-h-10 w-full min-w-0 border px-3 py-2;
+  @apply rounded-ui-sm border-line bg-raised text-ink min-h-10 w-full min-w-0 border px-3 py-2;
 
   &:is(textarea) {
     @apply min-h-24 resize-y;

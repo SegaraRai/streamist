@@ -10,5 +10,5 @@
 }
 
 @utility login-control {
-  @apply rounded-ui-sm border-line bg-surface h-11 w-full border px-3;
+  @apply rounded-ui-sm border-line bg-surface text-ink h-11 w-full border px-3 text-sm;
 }
