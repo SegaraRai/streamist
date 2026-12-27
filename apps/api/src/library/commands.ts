@@ -1,9 +1,4 @@
-import {
-  EntitySchema,
-  entityKey,
-  type Entity,
-  type OfflineMutationEnvelope,
-} from "@streamist/core/library";
+import { entityKey, type Entity } from "@streamist/core/library";
 import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
@@ -21,23 +16,18 @@ import { z } from "zod";
 import { artistsLeftUnused } from "./artist-cleanup.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
-import { applyReorder } from "./ordering.ts";
+import { entitiesByKeys, entitiesByTypes } from "./entities.ts";
+import { entityWriter } from "./entity-writes.ts";
 import { hideRevealedTracks, requestedProfile, visibleAlbumTracks } from "./profiles.ts";
 import copyMergedAlbumRules from "./queries/commands/copy-merged-album-rules.sql";
-import deleteOrderedRelationGroupsForOwner from "./queries/commands/delete-ordered-relation-groups-for-owner.sql";
-import deleteOrderedRelationsForOwner from "./queries/commands/delete-ordered-relations-for-owner.sql";
-import enqueueEntityDeletion from "./queries/commands/enqueue-entity-deletion.sql";
 import getMutationReceipt from "./queries/commands/get-mutation-receipt.sql";
 import hasEntityRow from "./queries/commands/has-entity-row.sql";
 import insertMutationReceiptIgnore from "./queries/commands/insert-mutation-receipt-ignore.sql";
 import insertMutationReceipt from "./queries/commands/insert-mutation-receipt.sql";
-import insertSyncEvent from "./queries/commands/insert-sync-event.sql";
-import markEntityDeleted from "./queries/commands/mark-entity-deleted.sql";
 import { recordEntityRedirect } from "./redirects.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
-import { currentRevision, setLibraryRevision } from "./store.ts";
+import { currentRevision } from "./store.ts";
 import { isTrashedCommand, recordTrash } from "./trash.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -192,7 +182,6 @@ export function commitCommandPlan(
 ): unknown {
   let revision = currentRevision(lib);
   const eventIds: string[] = [];
-  const occurredAt = new Date().toISOString();
   // A deletion goes to the trash: its objects stay until the trash purges it.
   const trashed = isTrashedCommand(envelope.command);
   const merge = envelope.command.type === "album.merge" ? envelope.command : null;
@@ -218,80 +207,16 @@ export function commitCommandPlan(
         envelope.command.targetArtistId,
       );
     }
+    const writer = entityWriter(lib, envelope.commandId);
     for (const write of writes) {
-      revision += 1;
-      const eventId = crypto.randomUUID();
-      eventIds.push(eventId);
-      let operation: OfflineMutationEnvelope["operation"];
-      if (write.type === "put") {
-        operation = {
-          type: "put",
-          entityType: write.entity.entityType,
-          entityId: write.entity.id,
-          value: EntitySchema.parse({
-            ...write.entity,
-            revision,
-            updatedAt: occurredAt,
-          }),
-        };
-      } else if (write.type === "delete") {
-        operation = {
-          type: "delete",
-          entityType: write.entityType,
-          entityId: write.entityId,
-        };
-      } else {
-        operation = {
-          type: "reorder",
-          entityType: write.entityType,
-          entityId: write.entityId,
-          field: write.field,
-          itemId: write.itemId,
-          ...(write.beforeId === undefined ? {} : { beforeId: write.beforeId }),
-          ...(write.afterId === undefined ? {} : { afterId: write.afterId }),
-        };
-      }
-      if (operation.type === "put") {
-        persistEntity(lib, EntitySchema.parse(operation.value), revision, Date.now());
-      } else if (operation.type === "delete") {
-        deleteStoredEntity(lib, operation.entityType, operation.entityId);
-        markEntityDeleted.runSync(lib.sql, {
-          revision,
-          updatedAt: Date.now(),
-          entityType: operation.entityType,
-          entityId: operation.entityId,
-        });
-        deleteOrderedRelationsForOwner.runSync(lib.sql, {
-          ownerType: operation.entityType,
-          ownerId: operation.entityId,
-        });
-        deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
-          ownerType: operation.entityType,
-          ownerId: operation.entityId,
-        });
-        if (write.type === "delete" && write.objectKey && !trashed) {
-          enqueueEntityDeletion.runSync(lib.sql, {
-            objectKey: write.objectKey,
-            nextAttemptAt: Date.now(),
-          });
-        }
-      } else {
-        operation = applyReorder(lib, operation, revision);
-      }
-      insertSyncEvent.runSync(lib.sql, {
-        revision,
-        eventId,
-        mutationId: envelope.commandId,
-        operation: JSON.stringify(operation),
-        occurredAt,
-      });
+      eventIds.push(writer.write(write, trashed ? undefined : "entity_deleted"));
     }
     if (merge && visibleBefore) {
       // The rules on the albums and on their tags now meet, but a merge must not show a profile
       // what was hidden from it.
       hideRevealedTracks(lib, merge.targetAlbumId, visibleBefore);
     }
-    setLibraryRevision(lib, revision, Date.now());
+    revision = writer.finish();
     const receipt = {
       commandId: envelope.commandId,
       outcome: "applied",

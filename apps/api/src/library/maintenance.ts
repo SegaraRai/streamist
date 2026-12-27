@@ -8,29 +8,25 @@ import { longUnusedArtistIds } from "./artist-cleanup.ts";
 import { missingAttachments } from "./attachments.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
+import { activeEntities } from "./entities.ts";
+import { entityWriter } from "./entity-writes.ts";
 import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
 import { outdatedMetadata, queueMetadataBackfills } from "./metadata-backfill.ts";
 import countJobsByStatus from "./queries/maintenance/count-jobs-by-status.sql";
 import countLiveEntitiesByType from "./queries/maintenance/count-live-entities-by-type.sql";
 import countPendingDeletions from "./queries/maintenance/count-pending-deletions.sql";
-import deleteOrderedRelationGroupsForOwner from "./queries/maintenance/delete-ordered-relation-groups-for-owner.sql";
-import deleteOrderedRelationsForOwner from "./queries/maintenance/delete-ordered-relations-for-owner.sql";
-import enqueueOrphanVariantDeletion from "./queries/maintenance/enqueue-orphan-variant-deletion.sql";
 import getActiveRepairJob from "./queries/maintenance/get-active-repair-job.sql";
 import getDeletionOutboxSummary from "./queries/maintenance/get-deletion-outbox-summary.sql";
 import getLastRepair from "./queries/maintenance/get-last-repair.sql";
 import getRecordCounts from "./queries/maintenance/get-record-counts.sql";
-import insertSyncEvent from "./queries/maintenance/insert-sync-event.sql";
 import listBackupSchema from "./queries/maintenance/list-backup-schema.sql";
 import listLocalRepairJobs from "./queries/maintenance/list-local-repair-jobs.sql";
-import markEntityDeleted from "./queries/maintenance/mark-entity-deleted.sql";
 import setLastRepair from "./queries/maintenance/set-last-repair.sql";
 import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
 import sumLiveVariantBytes from "./queries/maintenance/sum-live-variant-bytes.sql";
 import { ok } from "./result.ts";
-import { currentRevision, setLibraryRevision } from "./store.ts";
+import { currentRevision } from "./store.ts";
 import { trashUsage } from "./trash.ts";
 
 /**
@@ -230,68 +226,12 @@ export async function repair(
   ];
   const eventIds: string[] = [];
   if (apply && writes.length > 0) {
-    let revision = currentRevision(lib);
-    const occurredAt = new Date().toISOString();
     lib.ctx.storage.transactionSync(() => {
+      const writer = entityWriter(lib);
       for (const write of writes) {
-        revision += 1;
-        const eventId = crypto.randomUUID();
-        eventIds.push(eventId);
-        if (write.type === "put") {
-          const entity = EntitySchema.parse({
-            ...write.entity,
-            revision,
-            updatedAt: occurredAt,
-          });
-          persistEntity(lib, entity, revision, Date.now());
-          insertSyncEvent.runSync(lib.sql, {
-            revision,
-            eventId,
-            operation: JSON.stringify({
-              type: "put",
-              entityType: entity.entityType,
-              entityId: entity.id,
-              value: entity,
-            }),
-            occurredAt,
-          });
-        } else if (write.type === "delete") {
-          deleteStoredEntity(lib, write.entityType, write.entityId);
-          markEntityDeleted.runSync(lib.sql, {
-            revision,
-            updatedAt: Date.now(),
-            entityType: write.entityType,
-            entityId: write.entityId,
-          });
-          deleteOrderedRelationsForOwner.runSync(lib.sql, {
-            ownerType: write.entityType,
-            ownerId: write.entityId,
-          });
-          deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
-            ownerType: write.entityType,
-            ownerId: write.entityId,
-          });
-          if (write.objectKey) {
-            enqueueOrphanVariantDeletion.runSync(lib.sql, {
-              objectKey: write.objectKey,
-              nextAttemptAt: Date.now(),
-            });
-          }
-          insertSyncEvent.runSync(lib.sql, {
-            revision,
-            eventId,
-            operation: JSON.stringify({
-              type: "delete",
-              entityType: write.entityType,
-              entityId: write.entityId,
-            }),
-            occurredAt,
-          });
-        } else {
-          throw new Error("Repair plans cannot contain reorder operations");
-        }
+        eventIds.push(writer.write(write, "orphan_variant"));
       }
-      setLibraryRevision(lib, revision, Date.now());
+      writer.finish();
     });
     if (deletions.some((write) => write.type === "delete" && Boolean(write.objectKey))) {
       wakeDeletionConsumer(lib);

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { safeObjectKey } from "../utils.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { persistEntity } from "./entities.ts";
+import { persistEntity } from "./entity-writes.ts";
 import { storeSourceFileTags } from "./ingest.ts";
 import getMigrationBatch from "./queries/import/get-migration-batch.sql";
 import hasTrackAnalysis from "./queries/import/has-track-analysis.sql";
@@ -69,7 +69,12 @@ function mediaObjects(entity: LibraryImportEntity): { objectKey: string; byteSiz
     entity.entityType === "audioVariant" ||
     entity.entityType === "imageVariant"
   ) {
-    return [{ objectKey: entity.objectKey!, byteSize: entity.byteSize }];
+    return [
+      {
+        objectKey: entity.objectKey!,
+        byteSize: entity.byteSize,
+      },
+    ];
   }
   return [];
 }

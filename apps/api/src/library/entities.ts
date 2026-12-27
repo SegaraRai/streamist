@@ -9,26 +9,16 @@ import { mediaTypeForAudioVariant } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { ensureOrderRows, orderedIds, replaceOrderRows, sortByOrder } from "./ordering.ts";
-import deleteImage from "./queries/entities/delete-image.sql";
-import deleteSourceFileTags from "./queries/entities/delete-source-file-tags.sql";
-import deleteVisibilityRules from "./queries/entities/delete-visibility-rules.sql";
+import { ensureOrderRows, orderedIds, sortByOrder } from "./ordering.ts";
 import getAudioVariant from "./queries/entities/get-audio-variant.sql";
 import getImageVariant from "./queries/entities/get-image-variant.sql";
 import getImage from "./queries/entities/get-image.sql";
 import getSourceFile from "./queries/entities/get-source-file.sql";
-import hasTrackAnalysis from "./queries/entities/has-track-analysis.sql";
 import listActive from "./queries/entities/list-active.sql";
 import listByKeys from "./queries/entities/list-by-keys.sql";
 import listImagesByOwners from "./queries/entities/list-images-by-owners.sql";
 import listImages from "./queries/entities/list-images.sql";
 import listLiveEntitiesByType from "./queries/entities/list-live-entities-by-type.sql";
-import upsertAudioVariant from "./queries/entities/upsert-audio-variant.sql";
-import upsertEntity from "./queries/entities/upsert-entity.sql";
-import upsertImageVariant from "./queries/entities/upsert-image-variant.sql";
-import upsertImage from "./queries/entities/upsert-image.sql";
-import upsertMediaBlob from "./queries/entities/upsert-media-blob.sql";
-import upsertSourceFile from "./queries/entities/upsert-source-file.sql";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 import type { AudioVariantRow, EntityRow, ImageVariantRow, SourceFileRow } from "./types.ts";
@@ -260,137 +250,6 @@ export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity
     });
   }
   return parsed;
-}
-
-export function persistEntity(
-  lib: LibraryDurableObject,
-  entity: Entity,
-  revision: number,
-  updatedAt: number,
-): void {
-  if (
-    entity.entityType === "track" &&
-    !hasTrackAnalysis.runSync(lib.sql, {
-      trackId: entity.id,
-    })
-  ) {
-    // Tracks come only from transcoded sources, and the transcoder analyses every range.
-    throw new Error(`Track ${entity.id} has no audio analysis`);
-  }
-  const typedMedia =
-    entity.entityType === "image" ||
-    entity.entityType === "sourceFile" ||
-    entity.entityType === "audioVariant" ||
-    entity.entityType === "imageVariant";
-  upsertEntity.runSync(lib.sql, {
-    entityType: entity.entityType,
-    entityId: entity.id,
-    payload: typedMedia ? null : JSON.stringify(entity),
-    revision,
-    updatedAt,
-  });
-  if (
-    entity.entityType === "sourceFile" ||
-    entity.entityType === "audioVariant" ||
-    entity.entityType === "imageVariant"
-  ) {
-    if (entity.objectKey) {
-      upsertMediaBlob.runSync(lib.sql, {
-        objectKey: entity.objectKey,
-        mediaType: entity.mediaType,
-        byteSize: entity.byteSize,
-        sha256: entity.sha256,
-        crc32: entity.crc32,
-        createdAt: entity.createdAt,
-        updatedAt,
-      });
-    }
-  }
-  if (entity.entityType === "sourceFile") {
-    upsertSourceFile.runSync(lib.sql, {
-      sourceFileId: entity.id,
-      sourceId: entity.sourceId,
-      userId: entity.userId,
-      kind: entity.kind,
-      filename: entity.filename,
-      blobObjectKey: entity.objectKey,
-      parentSourceFileId: entity.parentSourceFileId,
-      cueSheetFileId: entity.cueSheetFileId,
-      cueFileIndex: entity.cueFileIndex,
-      cueFileName: entity.cueFileName,
-      mediaInfoJson:
-        entity.audio || entity.image
-          ? JSON.stringify({
-              ...(entity.audio ? { audio: entity.audio } : {}),
-              ...(entity.image ? { image: entity.image } : {}),
-            })
-          : null,
-      createdAt: entity.createdAt,
-    });
-  } else if (entity.entityType === "audioVariant") {
-    upsertAudioVariant.runSync(lib.sql, {
-      variantId: entity.id,
-      userId: entity.userId,
-      trackId: entity.trackId,
-      purpose: entity.purpose,
-      format: entity.format,
-      blobObjectKey: entity.objectKey,
-      durationMs: entity.durationMs,
-      createdAt: entity.createdAt,
-    });
-  } else if (entity.entityType === "imageVariant") {
-    upsertImageVariant.runSync(lib.sql, {
-      variantId: entity.id,
-      userId: entity.userId,
-      imageId: entity.imageId,
-      purpose: entity.purpose,
-      format: entity.format,
-      blobObjectKey: entity.objectKey,
-      width: entity.width,
-      height: entity.height,
-      createdAt: entity.createdAt,
-    });
-  }
-  if (entity.entityType === "image") {
-    upsertImage.runSync(lib.sql, {
-      imageId: entity.id,
-      ownerType: entity.owner.type,
-      ownerId: entity.owner.id,
-      name: entity.name,
-      role: entity.role,
-      sourceFileId: entity.sourceFileId,
-      width: entity.width,
-      height: entity.height,
-      paletteAlgorithm: entity.palette.algorithm,
-      dominantColor: entity.palette.dominant,
-      accentColor: entity.palette.accent,
-      paletteSwatchesJson: JSON.stringify(entity.palette.swatches),
-      placeholder: entity.placeholder ?? null,
-      createdAt: entity.createdAt,
-    });
-  }
-  replaceOrderRows(lib, entity);
-}
-
-export function deleteStoredEntity(
-  lib: LibraryDurableObject,
-  entityType: Entity["entityType"],
-  entityId: string,
-): void {
-  if (entityType === "image") {
-    deleteImage.runSync(lib.sql, {
-      imageId: entityId,
-    });
-  }
-  if (entityType === "sourceFile") {
-    deleteSourceFileTags.runSync(lib.sql, {
-      sourceFileId: entityId,
-    });
-  }
-  deleteVisibilityRules.runSync(lib.sql, {
-    subjectType: entityType,
-    subjectId: entityId,
-  });
 }
 
 export function materializeEntities(

@@ -1,4 +1,4 @@
-import { EntitySchema, entityKey, type Entity } from "@streamist/core/library";
+import { entityKey, type Entity } from "@streamist/core/library";
 import {
   TRASH_RESTORE_REQUIRES,
   TRASH_RETENTION_DAYS,
@@ -8,7 +8,8 @@ import type { LibraryCommand, PlannedEntityWrite } from "@streamist/core/managem
 
 import { safeName, type ArchiveFile, type ArchivePlan } from "../media/archive-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { entitiesByKeys, persistEntity } from "./entities.ts";
+import { entitiesByKeys } from "./entities.ts";
+import { enqueueObjectDeletion, entityWriter } from "./entity-writes.ts";
 import deleteTrashObjects from "./queries/trash/delete-trash-objects.sql";
 import deleteTrash from "./queries/trash/delete-trash.sql";
 import getActive from "./queries/trash/get-active.sql";
@@ -18,7 +19,6 @@ import getNextPurge from "./queries/trash/get-next-purge.sql";
 import getSourceFileTags from "./queries/trash/get-source-file-tags.sql";
 import getUsage from "./queries/trash/get-usage.sql";
 import hasTrashObject from "./queries/trash/has-trash-object.sql";
-import insertSyncEvent from "./queries/trash/insert-sync-event.sql";
 import insertTrashObject from "./queries/trash/insert-trash-object.sql";
 import insertTrash from "./queries/trash/insert-trash.sql";
 import isEntityLive from "./queries/trash/is-entity-live.sql";
@@ -31,9 +31,7 @@ import listTrashObjects from "./queries/trash/list-trash-objects.sql";
 import listVisibilityRules from "./queries/trash/list-visibility-rules.sql";
 import restoreSourceFileTags from "./queries/trash/restore-source-file-tags.sql";
 import restoreVisibilityRule from "./queries/trash/restore-visibility-rule.sql";
-import upsertDeletionOutbox from "./queries/trash/upsert-deletion-outbox.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
-import { currentRevision, setLibraryRevision } from "./store.ts";
 
 const TRASH_RETENTION_MILLIS = TRASH_RETENTION_DAYS * 24 * 60 * 60_000;
 
@@ -340,10 +338,7 @@ export function purgeTrash(
       }
       purged += 1;
       for (const { object_key } of objects) {
-        upsertDeletionOutbox.runSync(lib.sql, {
-          objectKey: object_key,
-          nextAttemptAt: now,
-        });
+        enqueueObjectDeletion(lib, object_key, "entity_deleted", now);
       }
     }
   });
@@ -539,26 +534,11 @@ export function restoreTrash(
     };
   }
 
-  let revision = currentRevision(lib);
-  const occurredAt = new Date().toISOString();
+  const writer = entityWriter(lib);
   const put = (entity: Entity) => {
-    revision += 1;
-    const value = EntitySchema.parse({
-      ...entity,
-      revision,
-      updatedAt: occurredAt,
-    });
-    persistEntity(lib, value, revision, Date.now());
-    insertSyncEvent.runSync(lib.sql, {
-      revision,
-      eventId: crypto.randomUUID(),
-      operation: JSON.stringify({
-        type: "put",
-        entityType: value.entityType,
-        entityId: value.id,
-        value,
-      }),
-      occurredAt,
+    writer.write({
+      type: "put",
+      entity,
     });
   };
   const liveRoleTaken = (owner: { type: string; id: string }, role: string) =>
@@ -568,7 +548,7 @@ export function restoreTrash(
       role,
     }) !== null;
 
-  lib.ctx.storage.transactionSync(() => {
+  const revision = lib.ctx.storage.transactionSync(() => {
     for (const entity of restoring.toSorted(
       (left, right) => RESTORE_ORDER[left.entityType] - RESTORE_ORDER[right.entityType],
     )) {
@@ -666,7 +646,7 @@ export function restoreTrash(
     deleteTrash.runSync(lib.sql, {
       trashId,
     });
-    setLibraryRevision(lib, revision, Date.now());
+    return writer.finish();
   });
   return ok({
     revision,

@@ -2,8 +2,7 @@ import type { PlannedEntityWrite } from "@streamist/core/management";
 
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { deleteStoredEntity } from "./entities.ts";
-import enqueueDeletion from "./queries/source-cleanup/enqueue-deletion.sql";
+import { entityWriter } from "./entity-writes.ts";
 import getAttachmentBySourceFile from "./queries/source-cleanup/get-attachment-by-source-file.sql";
 import getAttachmentSourceFileId from "./queries/source-cleanup/get-attachment-source-file-id.sql";
 import getImageSourceFileId from "./queries/source-cleanup/get-image-source-file-id.sql";
@@ -11,12 +10,9 @@ import getJobByIdempotencyKey from "./queries/source-cleanup/get-job-by-idempote
 import getLiveSourceFile from "./queries/source-cleanup/get-live-source-file.sql";
 import getTrackSourceFileId from "./queries/source-cleanup/get-track-source-file-id.sql";
 import hasAttachmentInSource from "./queries/source-cleanup/has-attachment-in-source.sql";
-import insertSyncEvent from "./queries/source-cleanup/insert-sync-event.sql";
 import listImagesBySourceFile from "./queries/source-cleanup/list-images-by-source-file.sql";
 import listLiveSourceFilesBySource from "./queries/source-cleanup/list-live-source-files-by-source.sql";
 import listTracksBySourceFile from "./queries/source-cleanup/list-tracks-by-source-file.sql";
-import markEntityDeleted from "./queries/source-cleanup/mark-entity-deleted.sql";
-import { currentRevision, setLibraryRevision } from "./store.ts";
 
 export type SourceFileDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
 
@@ -157,36 +153,11 @@ export function applySourceFileDeletes(
   if (deletes.length === 0) {
     return;
   }
-  let revision = currentRevision(lib);
-  const occurredAt = new Date().toISOString();
+  const writer = entityWriter(lib);
   for (const write of deletes) {
-    revision += 1;
-    deleteStoredEntity(lib, write.entityType, write.entityId);
-    markEntityDeleted.runSync(lib.sql, {
-      revision,
-      updatedAt: Date.now(),
-      entityType: write.entityType,
-      entityId: write.entityId,
-    });
-    insertSyncEvent.runSync(lib.sql, {
-      revision,
-      eventId: crypto.randomUUID(),
-      operation: JSON.stringify({
-        type: "delete",
-        entityType: write.entityType,
-        entityId: write.entityId,
-      }),
-      occurredAt,
-    });
-    if (write.objectKey) {
-      enqueueDeletion.runSync(lib.sql, {
-        objectKey: write.objectKey,
-        reason,
-        nextAttemptAt: Date.now(),
-      });
-    }
+    writer.write(write, reason);
   }
-  setLibraryRevision(lib, revision, Date.now());
+  writer.finish();
   if (deletes.some(({ objectKey }) => objectKey)) {
     wakeDeletionConsumer(lib);
   }

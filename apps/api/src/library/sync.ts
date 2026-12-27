@@ -13,36 +13,26 @@ import { z } from "zod";
 import { SYNC_DELTA_LIMIT, hasCompleteSyncHistory } from "../sync/sync-history.ts";
 import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import {
-  audioVariantEntity,
-  deleteStoredEntity,
-  imageVariantEntity,
-  persistEntity,
-  sourceFileEntity,
-} from "./entities.ts";
+import { audioVariantEntity, imageVariantEntity, sourceFileEntity } from "./entities.ts";
+import { entityWriter, type EntityWrite } from "./entity-writes.ts";
 import { nativeMediaEntities } from "./media.ts";
-import { applyReorder } from "./ordering.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
-import deleteOrderedRelationGroupsForOwner from "./queries/sync/delete-ordered-relation-groups-for-owner.sql";
-import deleteOrderedRelationsForOwner from "./queries/sync/delete-ordered-relations-for-owner.sql";
 import getAudioVariantIncludingDeleted from "./queries/sync/get-audio-variant-including-deleted.sql";
 import getEntityIncludingDeleted from "./queries/sync/get-entity-including-deleted.sql";
 import getImageVariantIncludingDeleted from "./queries/sync/get-image-variant-including-deleted.sql";
 import getMutationReceipt from "./queries/sync/get-mutation-receipt.sql";
 import getSourceFileIncludingDeleted from "./queries/sync/get-source-file-including-deleted.sql";
 import insertMutationReceipt from "./queries/sync/insert-mutation-receipt.sql";
-import insertSyncEvent from "./queries/sync/insert-sync-event.sql";
 import listImagesById from "./queries/sync/list-images-by-id.sql";
 import listImagesBySourceFile from "./queries/sync/list-images-by-source-file.sql";
 import listSyncEventsAfter from "./queries/sync/list-sync-events-after.sql";
 import listTracksBySourceFile from "./queries/sync/list-tracks-by-source-file.sql";
-import markEntityDeleted from "./queries/sync/mark-entity-deleted.sql";
 import pruneAnalysisChanges from "./queries/sync/prune-analysis-changes.sql";
 import pruneMutationReceipts from "./queries/sync/prune-mutation-receipts.sql";
 import pruneSyncEvents from "./queries/sync/prune-sync-events.sql";
 import { fail, ok } from "./result.ts";
-import { currentRevision, setLibraryRevision } from "./store.ts";
+import { currentRevision } from "./store.ts";
 import type { AudioVariantRow, ImageVariantRow, LibraryCaller, SourceFileRow } from "./types.ts";
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
@@ -363,16 +353,14 @@ export function applyMutationInTransaction(
     };
   }
 
-  const nextRevision = revision + 1;
-  const eventId = crypto.randomUUID();
-  const occurredAt = new Date().toISOString();
-  let normalizedOperation: OfflineMutationEnvelope["operation"] = mutation.operation;
-  if (mutation.operation.type === "put") {
-    const parsedEntity = EntitySchema.safeParse(mutation.operation.value);
+  const { operation } = mutation;
+  let change: EntityWrite;
+  if (operation.type === "put") {
+    const parsedEntity = EntitySchema.safeParse(operation.value);
     if (
       !parsedEntity.success ||
-      parsedEntity.data.entityType !== mutation.operation.entityType ||
-      parsedEntity.data.id !== mutation.operation.entityId ||
+      parsedEntity.data.entityType !== operation.entityType ||
+      parsedEntity.data.id !== operation.entityId ||
       (parsedEntity.data.entityType === "user"
         ? parsedEntity.data.id !== userId
         : parsedEntity.data.userId !== userId)
@@ -385,66 +373,32 @@ export function applyMutationInTransaction(
         errorCode: "entity_mismatch",
       };
     }
-    normalizedOperation = {
-      ...mutation.operation,
-      value: {
-        ...parsedEntity.data,
-        revision: nextRevision,
-        updatedAt: occurredAt,
-      },
+    change = {
+      type: "put",
+      entity: parsedEntity.data,
     };
+  } else if (operation.type === "delete") {
+    change = {
+      ...operation,
+      objectKey: null,
+    };
+  } else {
+    change = operation;
   }
 
-  {
-    if (normalizedOperation.type === "put") {
-      persistEntity(lib, EntitySchema.parse(normalizedOperation.value), nextRevision, Date.now());
-    } else if (normalizedOperation.type === "delete") {
-      deleteStoredEntity(lib, normalizedOperation.entityType, normalizedOperation.entityId);
-      markEntityDeleted.runSync(lib.sql, {
-        revision: nextRevision,
-        updatedAt: Date.now(),
-        entityType: normalizedOperation.entityType,
-        entityId: normalizedOperation.entityId,
-      });
-      deleteOrderedRelationsForOwner.runSync(lib.sql, {
-        ownerType: normalizedOperation.entityType,
-        ownerId: normalizedOperation.entityId,
-      });
-      deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
-        ownerType: normalizedOperation.entityType,
-        ownerId: normalizedOperation.entityId,
-      });
-    } else {
-      normalizedOperation = applyReorder(lib, normalizedOperation, nextRevision);
-    }
-
-    setLibraryRevision(lib, nextRevision, Date.now());
-    insertSyncEvent.runSync(lib.sql, {
-      revision: nextRevision,
-      eventId,
-      mutationId: mutation.mutationId,
-      operation: JSON.stringify(normalizedOperation),
-      occurredAt,
-    });
-    const receipt = {
-      mutationId: mutation.mutationId,
-      outcome: "applied",
-      revision: nextRevision,
-      eventId,
-      errorCode: null,
-    };
-    insertMutationReceipt.runSync(lib.sql, {
-      mutationId: mutation.mutationId,
-      receipt: JSON.stringify(receipt),
-      createdAt: Date.now(),
-    });
-  }
-
-  return {
+  const writer = entityWriter(lib, mutation.mutationId);
+  const eventId = writer.write(change);
+  const receipt = {
     mutationId: mutation.mutationId,
     outcome: "applied",
-    revision: nextRevision,
+    revision: writer.finish(),
     eventId,
     errorCode: null,
   };
+  insertMutationReceipt.runSync(lib.sql, {
+    mutationId: mutation.mutationId,
+    receipt: JSON.stringify(receipt),
+    createdAt: Date.now(),
+  });
+  return receipt;
 }
