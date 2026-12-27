@@ -25,6 +25,7 @@ import hasEntityRow from "./queries/commands/has-entity-row.sql";
 import insertMutationReceiptIgnore from "./queries/commands/insert-mutation-receipt-ignore.sql";
 import insertMutationReceipt from "./queries/commands/insert-mutation-receipt.sql";
 import { recordEntityRedirect } from "./redirects.ts";
+import { relatedEntities } from "./related-entities.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision } from "./store.ts";
@@ -32,9 +33,13 @@ import { isTrashedCommand, recordTrash } from "./trash.ts";
 import type { LibraryCaller } from "./types.ts";
 
 export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCommand): Entity[] {
-  const { keys, scanTypes } = libraryCommandReadScope(command);
+  const { keys, related, scanTypes } = libraryCommandReadScope(command);
   const found = new Map<string, Entity>();
-  for (const entity of [...entitiesByKeys(lib, keys), ...entitiesByTypes(lib, scanTypes)]) {
+  for (const entity of [
+    ...entitiesByTypes(lib, scanTypes),
+    ...entitiesByKeys(lib, keys),
+    ...relatedEntities(lib, related),
+  ]) {
     found.set(entityKey(entity.entityType, entity.id), entity);
   }
   return [...found.values()];

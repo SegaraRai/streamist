@@ -1,17 +1,53 @@
 import type { Entity } from "../../library/entities.ts";
 import type { LibraryCommand } from "../management.ts";
 
+/** How entities are found from others that they refer to, or in the last case stand beside. */
+export type LibraryRelation =
+  /** Tracks of albums. */
+  | "albumTracks"
+  /** Attachments of albums. */
+  | "albumAttachments"
+  /** Playlists with an entry of tracks. */
+  | "trackPlaylists"
+  /** Encoded audio of tracks. */
+  | "trackAudioVariants"
+  /** Albums and tracks that credit artists. */
+  | "creditedWorks"
+  /** Albums and tracks that have tags. */
+  | "taggedWorks"
+  /** Images of albums, artists or playlists. */
+  | "ownerImages"
+  /** Resized pictures of images. */
+  | "imageVariants"
+  /** Images that share the owner of images, those themselves too. */
+  | "sameOwnerImages";
+
+interface RelatedEntities {
+  relation: LibraryRelation;
+  /** The IDs that it starts from. */
+  of: string[];
+  /** Relations to follow from what it finds, which are read as well. */
+  followedBy?: LibraryRelation[];
+}
+
+/**
+ * What a command has to read: all that its plan looks at, so that it is the plan of the whole
+ * library. What counts towards a ceiling that the command can pass is part of it.
+ */
 interface LibraryCommandReadScope {
+  /** Types to read whole, which only suits those with few entities. */
+  scanTypes: Entity["entityType"][];
   keys: {
     entityType: Entity["entityType"];
     entityId: string;
   }[];
-  scanTypes: Entity["entityType"][];
+  related: RelatedEntities[];
 }
 
 export function libraryCommandReadScope(command: LibraryCommand): LibraryCommandReadScope {
+  const scanTypes: LibraryCommandReadScope["scanTypes"] = [];
   const keys: LibraryCommandReadScope["keys"] = [];
-  const scanTypes = new Set<Entity["entityType"]>();
+  const related: LibraryCommandReadScope["related"] = [];
   switch (command.type) {
     case "artist.create":
       keys.push({
@@ -56,8 +92,11 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityType: "playlist",
         entityId: command.playlistId,
       });
-      scanTypes.add("image");
-      scanTypes.add("imageVariant");
+      related.push({
+        relation: "ownerImages",
+        of: [command.playlistId],
+        followedBy: ["imageVariants"],
+      });
       break;
     case "playlist.tracks.add":
       keys.push(
@@ -114,8 +153,16 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityType: "track",
         entityId: command.trackId,
       });
-      scanTypes.add("playlist");
-      scanTypes.add("audioVariant");
+      related.push(
+        {
+          relation: "trackPlaylists",
+          of: [command.trackId],
+        },
+        {
+          relation: "trackAudioVariants",
+          of: [command.trackId],
+        },
+      );
       break;
     case "album.update":
       keys.push(
@@ -144,19 +191,32 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
           entityId,
         })),
       );
-      scanTypes.add("track");
+      related.push({
+        relation: "albumTracks",
+        of: [command.albumId],
+      });
       break;
     case "album.delete":
       keys.push({
         entityType: "album",
         entityId: command.albumId,
       });
-      scanTypes.add("track");
-      scanTypes.add("playlist");
-      scanTypes.add("image");
-      scanTypes.add("attachment");
-      scanTypes.add("audioVariant");
-      scanTypes.add("imageVariant");
+      related.push(
+        {
+          relation: "albumTracks",
+          of: [command.albumId],
+          followedBy: ["trackPlaylists", "trackAudioVariants"],
+        },
+        {
+          relation: "ownerImages",
+          of: [command.albumId],
+          followedBy: ["imageVariants"],
+        },
+        {
+          relation: "albumAttachments",
+          of: [command.albumId],
+        },
+      );
       break;
     case "album.merge":
       keys.push(
@@ -169,9 +229,12 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
           entityId: command.targetAlbumId,
         },
       );
-      scanTypes.add("track");
-      scanTypes.add("image");
-      scanTypes.add("attachment");
+      related.push(
+        ...(["albumTracks", "ownerImages", "albumAttachments"] as const).map((relation) => ({
+          relation,
+          of: [command.sourceAlbumId, command.targetAlbumId],
+        })),
+      );
       break;
     case "artist.update":
       keys.push({
@@ -180,23 +243,43 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       });
       break;
     case "artist.delete":
-    case "artist.merge":
       keys.push({
         entityType: "artist",
-        entityId: command.type === "artist.delete" ? command.artistId : command.sourceArtistId,
+        entityId: command.artistId,
       });
-      if (command.type === "artist.merge") {
-        keys.push({
+      related.push(
+        {
+          relation: "creditedWorks",
+          of: [command.artistId],
+        },
+        {
+          relation: "ownerImages",
+          of: [command.artistId],
+          followedBy: ["imageVariants"],
+        },
+      );
+      break;
+    case "artist.merge":
+      keys.push(
+        {
+          entityType: "artist",
+          entityId: command.sourceArtistId,
+        },
+        {
           entityType: "artist",
           entityId: command.targetArtistId,
-        });
-      }
-      scanTypes.add("album");
-      scanTypes.add("track");
-      scanTypes.add("image");
-      if (command.type === "artist.delete") {
-        scanTypes.add("imageVariant");
-      }
+        },
+      );
+      related.push(
+        {
+          relation: "creditedWorks",
+          of: [command.sourceArtistId],
+        },
+        {
+          relation: "ownerImages",
+          of: [command.sourceArtistId, command.targetArtistId],
+        },
+      );
       break;
     case "image.update":
       keys.push({
@@ -204,7 +287,10 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityId: command.imageId,
       });
       if (command.patch.role !== undefined) {
-        scanTypes.add("image");
+        related.push({
+          relation: "sameOwnerImages",
+          of: [command.imageId],
+        });
       }
       break;
     case "image.move":
@@ -218,14 +304,20 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
           entityId: command.owner.id,
         },
       );
-      scanTypes.add("image");
+      related.push({
+        relation: "ownerImages",
+        of: [command.owner.id],
+      });
       break;
     case "image.delete":
       keys.push({
         entityType: "image",
         entityId: command.imageId,
       });
-      scanTypes.add("imageVariant");
+      related.push({
+        relation: "imageVariants",
+        of: [command.imageId],
+      });
       break;
     case "image.role.replace":
       keys.push({
@@ -238,14 +330,20 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
           entityId: command.imageId,
         });
       }
-      scanTypes.add("image");
+      related.push({
+        relation: "ownerImages",
+        of: [command.owner.id],
+      });
       break;
     case "artwork.clear":
       keys.push({
         entityType: command.owner.type,
         entityId: command.owner.id,
       });
-      scanTypes.add("image");
+      related.push({
+        relation: "ownerImages",
+        of: [command.owner.id],
+      });
       break;
     case "attachment.update":
     case "attachment.delete":
@@ -265,7 +363,10 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
           entityId: command.albumId,
         },
       );
-      scanTypes.add("attachment");
+      related.push({
+        relation: "albumAttachments",
+        of: [command.albumId],
+      });
       break;
     case "tag.create":
     case "tag.update":
@@ -273,19 +374,23 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityType: "tag",
         entityId: command.tagId,
       });
-      scanTypes.add("tag");
+      // A name is taken however it is written, which only a look at each of them tells.
+      scanTypes.push("tag");
       break;
     case "tag.delete":
       keys.push({
         entityType: "tag",
         entityId: command.tagId,
       });
-      scanTypes.add("album");
-      scanTypes.add("track");
+      related.push({
+        relation: "taggedWorks",
+        of: [command.tagId],
+      });
       break;
   }
   return {
     keys,
-    scanTypes: [...scanTypes],
+    related,
+    scanTypes,
   };
 }

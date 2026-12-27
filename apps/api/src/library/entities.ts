@@ -246,7 +246,7 @@ export function entityValues(
   });
 }
 
-function readEntities(lib: LibraryDurableObject, refs: readonly EntityRef[]): Entity[] {
+export function readEntities(lib: LibraryDurableObject, refs: readonly EntityRef[]): Entity[] {
   return entityValues(lib, refs).map((value) => EntitySchema.parse(value));
 }
 

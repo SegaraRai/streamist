@@ -140,6 +140,7 @@ describe("library management contracts", () => {
       }),
     ).toEqual({
       keys: [{ entityType: "playlist", entityId: playlist.id }],
+      related: [],
       scanTypes: [],
     });
   });
