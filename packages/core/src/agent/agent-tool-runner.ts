@@ -22,7 +22,7 @@ import { profileHandlers } from "./tools/profiles.ts";
 
 export type { AgentToolResult, AgentToolRuntime } from "./client.ts";
 
-export type AgentToolHandlers = {
+type AgentToolHandlers = {
   [Name in AgentToolName]: (input: AgentToolInput<Name>) => Promise<AgentToolResult>;
 };
 

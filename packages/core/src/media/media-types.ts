@@ -8,7 +8,7 @@ export const FLAC_MEDIA_TYPE = "audio/flac; codecs=flac";
  */
 export const MEDIA_CACHE_CONTROL = "private, max-age=14400, immutable";
 
-export type EncodedAudioFormat = "opus" | "aac" | "flac";
+type EncodedAudioFormat = "opus" | "aac" | "flac";
 
 /** The formats that images are rendered in. */
 export const ENCODED_IMAGE_FORMATS = ["avif", "webp", "jpeg", "png"] as const;

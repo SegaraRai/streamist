@@ -11,7 +11,7 @@ export const TEXT_ENCODINGS = [
   "windows-1252",
 ] as const;
 
-export type TextEncoding = (typeof TEXT_ENCODINGS)[number];
+type TextEncoding = (typeof TEXT_ENCODINGS)[number];
 
 export interface TextReading {
   encoding: TextEncoding;

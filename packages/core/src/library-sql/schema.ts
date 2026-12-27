@@ -11,7 +11,7 @@ import { LIBRARY_SQL_VIEWS } from "./views.ts";
 const LIBRARY_SQL_ROWS_VERSION = 1;
 
 /** Which tables a copy holds. */
-export interface LibrarySqlOptions {
+interface LibrarySqlOptions {
   /** With what was played, which only `history:read` may read. */
   history?: boolean;
 }

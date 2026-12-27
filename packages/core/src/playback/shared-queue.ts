@@ -44,7 +44,7 @@ export const MAX_QUEUE_PAGE = 500;
 const SeedSchema = z.int().nonnegative().max(0xffff_ffff);
 const EntryIdSchema = z.int().nonnegative();
 
-export const QueueOpSchema = z.discriminatedUnion("type", [
+const QueueOpSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("enqueue"),
     trackIds: z.array(TrackIdSchema).min(1).max(LIMITS.playlistTracks),
@@ -111,7 +111,7 @@ export const PlaybackQueueSchema = z
     "A queue holds at most so many queued tracks.",
   );
 
-export type QueueOp = z.infer<typeof QueueOpSchema>;
+type QueueOp = z.infer<typeof QueueOpSchema>;
 export type PlaybackQueueWire = z.infer<typeof PlaybackQueueSchema>;
 
 export function isReferencedContext(context: PlaybackContext | null): boolean {
@@ -606,7 +606,6 @@ export const PlaybackQueuePageSchema = z.object({
   entries: z.array(PlaybackQueueEntrySchema),
 });
 
-export type PlaybackQueuePageRequest = z.input<typeof PlaybackQueuePageRequestSchema>;
 export type PlaybackQueueEntry = z.infer<typeof PlaybackQueueEntrySchema>;
 export type PlaybackQueuePage = z.infer<typeof PlaybackQueuePageSchema>;
 

@@ -5,7 +5,6 @@ import {
   byteView,
   detectTextEncoding,
   type TextDecoding,
-  type TextReading,
 } from "../text/text-encoding.ts";
 import { parseCueSheet } from "./cue.ts";
 
@@ -15,8 +14,6 @@ export const CUE_TEXT_ENCODINGS = TEXT_ENCODINGS;
 export const CueTextEncodingSchema = z.enum(CUE_TEXT_ENCODINGS);
 
 export type CueTextEncoding = z.infer<typeof CueTextEncodingSchema>;
-
-export type CueSheetReading = TextReading;
 
 /** How a CUE sheet reads. Ask before trusting one that is not confident. */
 export type CueSheetDecoding = TextDecoding;

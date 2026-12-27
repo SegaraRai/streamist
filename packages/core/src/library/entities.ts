@@ -79,7 +79,7 @@ export const ArtistSchema = z.object({
   ...ownedRecordMetadata,
 });
 
-export const TagNameSchema = z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH);
+const TagNameSchema = z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH);
 
 /** Tag IDs assigned to an album or track: unique, in the order the user added them. */
 export const TagIdsSchema = z
@@ -198,7 +198,7 @@ export const TrackSchema = z.object({
   durationMs: z.int().nonnegative(),
   comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
   lyrics: z.string().max(LYRICS_MAX_LENGTH).nullable().default(null),
-  /** Only when it differs from the album's, as on a compilation; see `trackReleaseDate`. */
+  /** Only when it differs from the album's, as on a compilation; without one, it has the album's. */
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),
@@ -213,7 +213,7 @@ export const TrackSchema = z.object({
 });
 
 /** One appearance of a track in a playlist; a track may appear more than once. */
-export const PlaylistEntrySchema = z.object({
+const PlaylistEntrySchema = z.object({
   id: PlaylistEntryIdSchema,
   trackId: TrackIdSchema,
 });
@@ -236,7 +236,7 @@ export const PlaylistSchema = z.object({
 /** The colors that the transcoder picks from an image at most. */
 export const MAX_PALETTE_SWATCHES = 12;
 
-export const ImagePaletteSwatchSchema = z.object({
+const ImagePaletteSwatchSchema = z.object({
   hex: z.string().regex(/^#[\da-f]{6}$/u),
   population: z.number().min(0).max(1),
   x: z.number().min(0).max(1),
@@ -314,6 +314,8 @@ export const SourceAudioInfoSchema = z.object({
   bitrateKbps: z.int().nonnegative().nullable().optional(),
 });
 
+export type SourceAudioInfo = z.infer<typeof SourceAudioInfoSchema>;
+
 /** Technical properties measured from an image source file (after EXIF orientation). */
 export const SourceImageInfoSchema = z.object({
   width: z.int().positive(),
@@ -325,7 +327,6 @@ export const SourceImageInfoSchema = z.object({
   hasAlpha: z.boolean(),
 });
 
-export type SourceAudioInfo = z.infer<typeof SourceAudioInfoSchema>;
 export type SourceImageInfo = z.infer<typeof SourceImageInfoSchema>;
 
 export const SourceFileSchema = z.object({
@@ -367,7 +368,9 @@ export const AudioVariantSchema = z.object({
   ...ownedRecordMetadata,
 });
 
-export const ImageVariantSchema = z.object({
+export type AudioVariant = z.infer<typeof AudioVariantSchema>;
+
+const ImageVariantSchema = z.object({
   id: ImageVariantIdSchema,
   imageId: ImageIdSchema,
   purpose: z.enum(["thumbnail", "artwork"]),
@@ -388,9 +391,6 @@ export type Attachment = z.infer<typeof AttachmentSchema>;
 export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
 export type ReleaseDate = z.infer<typeof ReleaseDateSchema>;
 export type Source = z.infer<typeof SourceSchema>;
-export type SourceFile = z.infer<typeof SourceFileSchema>;
-export type AudioVariant = z.infer<typeof AudioVariantSchema>;
-export type ImageVariant = z.infer<typeof ImageVariantSchema>;
 export type Tag = z.infer<typeof TagSchema>;
 
 export const EntitySchema = z.discriminatedUnion("entityType", [

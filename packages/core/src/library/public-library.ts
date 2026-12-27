@@ -35,13 +35,13 @@ const publicMediaLocator = z
     }
   }, "Expected a public media path or HTTPS media URL");
 
-export const PublicArtworkRenditionSchema = z.object({
+const PublicArtworkRenditionSchema = z.object({
   src: publicMediaLocator,
   width: z.int().positive(),
   height: z.int().positive(),
 });
 
-export const PublicArtworkSchema = z.object({
+const PublicArtworkSchema = z.object({
   id: ImageSchema.shape.id,
   sources: z.array(PublicArtworkRenditionSchema).min(1).max(20),
   width: z.int().positive(),
@@ -50,7 +50,6 @@ export const PublicArtworkSchema = z.object({
   placeholder: ImagePlaceholderSchema.nullable().optional(),
 });
 
-export type PublicArtworkRendition = z.infer<typeof PublicArtworkRenditionSchema>;
 export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
 
 /** The widest rendition available, e.g. for encoded exports. */
@@ -109,13 +108,11 @@ export function artworkSrcset(
 }
 
 /** The CUE sheet that splits an audio file into tracks. */
-export const PublicCueSheetSchema = z.object({
+const PublicCueSheetSchema = z.object({
   filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   downloadPath: publicMediaLocator.nullable(),
 });
-
-export type PublicCueSheet = z.infer<typeof PublicCueSheetSchema>;
 
 export const PublicSourceFileSchema = z.object({
   filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
@@ -145,9 +142,7 @@ export const PublicAudioVariantSchema = AudioVariantSchema.pick({
   path: publicMediaLocator,
 });
 
-export type PublicAudioVariant = z.infer<typeof PublicAudioVariantSchema>;
-
-export type AudioVariantPreference = "low" | "high";
+type AudioVariantPreference = "low" | "high";
 
 /** Whether a track has at least one streamable audio variant. */
 export function hasPlayableAudio(track: {
@@ -202,27 +197,27 @@ const publicRecord = {
   updatedAt: TimestampSchema,
 };
 
-export const PublicArtistSchema = ArtistSchema.omit({
+const PublicArtistSchema = ArtistSchema.omit({
   userId: true,
 }).extend({
   artwork: PublicArtworkSchema.nullable(),
   heroBackground: PublicArtworkSchema.nullable(),
 });
 
-export const PublicAlbumSchema = AlbumSchema.omit({
+const PublicAlbumSchema = AlbumSchema.omit({
   userId: true,
 }).extend({
   artwork: PublicArtworkSchema.nullable(),
   analysis: AlbumAnalysisSummarySchema,
 });
 
-export const PublicPlaylistSchema = PlaylistSchema.omit({
+const PublicPlaylistSchema = PlaylistSchema.omit({
   userId: true,
 }).extend({
   artwork: PublicArtworkSchema.nullable(),
 });
 
-export const PublicImageSchema = z.object({
+const PublicImageSchema = z.object({
   id: ImageSchema.shape.id,
   name: ImageSchema.shape.name,
   owner: ImageSchema.shape.owner,
@@ -243,7 +238,7 @@ export const PublicImageSchema = z.object({
   sourceFile: PublicSourceFileSchema.nullable().optional(),
 });
 
-export const PublicAttachmentSchema = AttachmentSchema.omit({
+const PublicAttachmentSchema = AttachmentSchema.omit({
   userId: true,
   sourceFileId: true,
 }).extend({
@@ -262,8 +257,6 @@ export const TrackDetailsSchema = TrackSchema.pick({
   revision: true,
 });
 
-export type TrackDetails = z.infer<typeof TrackDetailsSchema>;
-
 export const PublicTrackSchema = TrackSchema.omit({
   userId: true,
   sourceFileId: true,
@@ -277,7 +270,7 @@ export const PublicTrackSchema = TrackSchema.omit({
   ...publicRecord,
 });
 
-export const PublicTagSchema = TagSchema.omit({ userId: true });
+const PublicTagSchema = TagSchema.omit({ userId: true });
 
 export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
   PublicArtistSchema.extend({ entityType: z.literal("artist") }),
@@ -292,7 +285,3 @@ export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
 export type PublicLibraryEntity = z.infer<typeof PublicLibraryEntitySchema>;
 
 export type PublicLibraryTrack = z.infer<typeof PublicTrackSchema>;
-
-export type PublicAttachment = z.infer<typeof PublicAttachmentSchema>;
-
-export type PublicTag = z.infer<typeof PublicTagSchema>;

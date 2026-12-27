@@ -36,7 +36,6 @@ export const REFERENCED_CONTEXT_KINDS = ["library", "artist"] as const satisfies
   typeof PlaybackContextKindSchema
 >[];
 
-export type PlaybackContextKind = z.infer<typeof PlaybackContextKindSchema>;
 export type PlaybackContext = z.infer<typeof PlaybackContextSchema>;
 
 export interface QueueEntry {
@@ -57,7 +56,7 @@ export interface PlayQueue {
 }
 
 /** Returns a number in [0, 1). */
-export type Random = () => number;
+type Random = () => number;
 
 /** A random source that every device repeats from the same seed (mulberry32). */
 export function seededRandom(seed: number): Random {

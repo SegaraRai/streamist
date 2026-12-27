@@ -5,7 +5,7 @@ import { compareNames } from "./name-order.ts";
 const COMPARED_LENGTH = 64;
 
 /** A name and the other names it goes by, such as an artist's aliases. */
-export interface NamedCandidate {
+interface NamedCandidate {
   readonly title: string;
   readonly aliases?: readonly string[] | undefined;
 }

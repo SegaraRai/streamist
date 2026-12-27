@@ -16,13 +16,13 @@ export const SEARCH_QUERY_MAX_LENGTH = 512;
 
 export type LibrarySearchKind = "artist" | "album" | "playlist" | "track";
 
-export type LibrarySearchResult = {
+type LibrarySearchResult = {
   id: string;
   kind: LibrarySearchKind;
   title: string;
 };
 
-export interface LibraryQuery {
+interface LibraryQuery {
   /** The query without its tag filters. */
   text: string;
   /** Normalized names of tags a result must have. */
@@ -59,7 +59,7 @@ export function parseLibraryQuery(query: string): LibraryQuery {
 }
 
 /** Whether a set of tag names satisfies the tag filters of a query. */
-export function matchesTagFilters(
+function matchesTagFilters(
   query: Pick<LibraryQuery, "includeTags" | "excludeTags">,
   tagNames: ReadonlySet<string>,
 ): boolean {

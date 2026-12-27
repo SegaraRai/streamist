@@ -15,7 +15,7 @@ export const LOCALE_NAME_MAP = {
 } as const satisfies Readonly<Record<Locale, string>>;
 
 /** What an account stores: a language, or to follow each device's. */
-export type LocaleSetting = Locale | typeof AUTO_LOCALE;
+type LocaleSetting = Locale | typeof AUTO_LOCALE;
 
 /** The supported language a language tag such as `ja-JP` or `en_US` names, if any. */
 export function supportedLocale(tag: string | null | undefined): Locale | null {

@@ -2,7 +2,7 @@ import { largestArtworkSource, type PublicLibraryEntity } from "./public-library
 
 export type MediaQuality = "original" | "encoded";
 
-export type MediaDownloadSelection = {
+type MediaDownloadSelection = {
   /** Track, album, artist, playlist, image or attachment IDs. Collections expand to their tracks. */
   ids: readonly string[];
   quality: MediaQuality;
@@ -23,7 +23,7 @@ export type MediaDownloadItem = {
   trackNumber: number | null;
 };
 
-export type MediaDownloadPlan = {
+type MediaDownloadPlan = {
   items: MediaDownloadItem[];
   /** IDs that matched nothing, or matched entities without a stored file of this quality. */
   missing: string[];

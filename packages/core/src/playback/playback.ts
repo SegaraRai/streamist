@@ -18,7 +18,7 @@ export const PLAYBACK_HISTORY_LIMIT = 50;
  */
 
 export const RepeatModeSchema = z.enum(["off", "all", "one"]);
-export const PlaybackQualitySchema = z.enum(["low", "high"]);
+const PlaybackQualitySchema = z.enum(["low", "high"]);
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
 const VolumeSchema = z.number().min(0).max(1).describe("From 0, silent, to 1, full.");
@@ -32,7 +32,7 @@ const QueueEntryIdSchema = z
 const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
 
 /** What every device shares: the queue and where it is. Quality and volume stay per device. */
-export const PlaybackStateSchema = z.object({
+const PlaybackStateSchema = z.object({
   queue: PlaybackQueueSchema,
   playing: z.boolean(),
   /** The position at `anchorAt`; while playing, it advances with the clock from there. */
@@ -42,7 +42,7 @@ export const PlaybackStateSchema = z.object({
 });
 
 /** The shared state as the hub stores it: the position is anchored to the hub's clock. */
-export const AnchoredPlaybackStateSchema = PlaybackStateSchema.extend({
+const AnchoredPlaybackStateSchema = PlaybackStateSchema.extend({
   /** Milliseconds since the epoch on the hub's clock. */
   anchorAt: z.int().nonnegative(),
 });

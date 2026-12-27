@@ -44,7 +44,7 @@ const failure = z.object({
 export const apiResult = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("ok", [success(data), failure]);
 
-export const PageInfoSchema = z.object({
+const PageInfoSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
   hasMore: z.boolean(),
 });
@@ -269,7 +269,7 @@ export const CreateMediaLinksRequestSchema = z.object({
   paths: z.array(MediaLinkPathSchema).min(1).max(LIMITS.mediaLinks),
 });
 
-export const MediaLinkSchema = z.object({
+const MediaLinkSchema = z.object({
   path: z.string(),
   url: z.url(),
   filename: z.string().min(1),
@@ -284,7 +284,7 @@ export const CreateMediaLinksResponseSchema = apiResult(
   }),
 );
 
-export const MediaQualitySchema = z.enum(["original", "encoded"]);
+const MediaQualitySchema = z.enum(["original", "encoded"]);
 
 /** Tracks, albums, artists or playlists to export as one ZIP archive. */
 export const CreateMediaArchiveRequestSchema = z.object({
@@ -307,5 +307,4 @@ export const CreateMediaArchiveResponseSchema = apiResult(MediaArchiveLinkSchema
 
 export type CreateMediaArchiveRequest = z.infer<typeof CreateMediaArchiveRequestSchema>;
 export type MediaArchiveLink = z.infer<typeof MediaArchiveLinkSchema>;
-export type CreateMediaLinksRequest = z.infer<typeof CreateMediaLinksRequestSchema>;
 export type MediaLink = z.infer<typeof MediaLinkSchema>;

@@ -21,7 +21,7 @@ import {
   OBJECT_KEY_MAX_LENGTH,
 } from "../text/text.ts";
 
-export const JobStatusSchema = z.enum([
+const JobStatusSchema = z.enum([
   "queued",
   "running",
   "succeeded",
@@ -29,6 +29,9 @@ export const JobStatusSchema = z.enum([
   "failed",
   "cancelled",
 ]);
+
+export type JobStatus = z.infer<typeof JobStatusSchema>;
+
 export const JobItemStatusSchema = z.enum([
   "pending",
   "running",
@@ -37,15 +40,8 @@ export const JobItemStatusSchema = z.enum([
   "skipped",
   "cancelled",
 ]);
-export const ArtifactStatusSchema = z.enum([
-  "planned",
-  "processing",
-  "ready",
-  "failed",
-  "discarded",
-]);
 
-export type JobStatus = z.infer<typeof JobStatusSchema>;
+const ArtifactStatusSchema = z.enum(["planned", "processing", "ready", "failed", "discarded"]);
 
 const errorDetails = z.object({
   code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
@@ -64,7 +60,9 @@ export const ArtifactSchema = z.object({
   updatedAt: TimestampSchema,
 });
 
-export const PendingEmbeddedCueSchema = z.object({
+export type Artifact = z.infer<typeof ArtifactSchema>;
+
+const PendingEmbeddedCueSchema = z.object({
   rawBase64: z.string().min(1),
   audioDurationMs: z.int().nonnegative().nullable().optional(),
   sourceMetadata: z.record(z.string(), z.unknown()).optional(),
@@ -90,6 +88,8 @@ export const JobItemSchema = z.object({
   updatedAt: TimestampSchema,
 });
 
+export type JobItem = z.infer<typeof JobItemSchema>;
+
 export const JobSchema = z.object({
   id: JobIdSchema,
   userId: UserIdSchema,
@@ -103,7 +103,9 @@ export const JobSchema = z.object({
   updatedAt: TimestampSchema,
 });
 
-export const JobProgressSchema = z.object({
+export type Job = z.infer<typeof JobSchema>;
+
+const JobProgressSchema = z.object({
   processed: z.int().nonnegative(),
   total: z.int().nonnegative(),
   percent: z.number().min(0).max(100),
@@ -126,7 +128,9 @@ export const PublicJobSummarySchema = z.object({
   updatedAt: TimestampSchema,
 });
 
-export const EmbeddedCueAmbiguitySchema = z.object({
+export type PublicJobSummary = z.infer<typeof PublicJobSummarySchema>;
+
+const EmbeddedCueAmbiguitySchema = z.object({
   encoding: CueTextEncodingSchema,
   readings: z
     .array(
@@ -140,7 +144,7 @@ export const EmbeddedCueAmbiguitySchema = z.object({
 
 export type EmbeddedCueAmbiguity = z.infer<typeof EmbeddedCueAmbiguitySchema>;
 
-export const PublicJobFileSchema = z.object({
+const PublicJobFileSchema = z.object({
   /** Present for files that have a transform job item; absent for CUE sheets and supplemental files. */
   itemId: JobItemIdSchema.optional(),
   filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
@@ -173,8 +177,4 @@ export const PublicJobDetailSchema = PublicJobSummarySchema.extend({
   ),
 });
 
-export type Artifact = z.infer<typeof ArtifactSchema>;
-export type JobItem = z.infer<typeof JobItemSchema>;
-export type Job = z.infer<typeof JobSchema>;
-export type PublicJobSummary = z.infer<typeof PublicJobSummarySchema>;
 export type PublicJobDetail = z.infer<typeof PublicJobDetailSchema>;

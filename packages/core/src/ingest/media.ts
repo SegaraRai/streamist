@@ -88,7 +88,7 @@ export const DEFAULT_IMAGE_PRESET = {
   widths: [80, 160, 320, 640, 960, 1_600, 2_560, 4_096],
 } as const;
 
-export const UploadPartSchema = z.object({
+const UploadPartSchema = z.object({
   partNumber: z.int().min(1).max(LIMITS.uploadParts),
   byteSize: ByteSizeSchema.positive(),
 });
@@ -396,7 +396,7 @@ export function imageRenditionWidths(sourceWidth: number): number[] {
 }
 
 /** An embedded picture, stored as the audio file holds it. */
-export const PictureTransformSpecSchema = z.object({
+const PictureTransformSpecSchema = z.object({
   kind: z.literal("picture"),
   picture: z
     .int()
@@ -419,7 +419,7 @@ const IngestContributorSchema = z.object({
   roleLabel: z.string().trim().min(1).max(ROLE_LABEL_MAX_LENGTH).optional(),
 });
 
-export type IngestContributor = z.infer<typeof IngestContributorSchema>;
+type IngestContributor = z.infer<typeof IngestContributorSchema>;
 
 /**
  * The contributors a source names. A songwriter wrote both words and music, so it is credited as
@@ -586,8 +586,6 @@ export const TransformCommandSchema = z
 
 export const TransformQueueMessageSchema = TransformCommandSchema;
 
-export const TransformRequestSchema = TransformCommandSchema;
-
 export const TransformResultSchema = z.object({
   schemaVersion: z.literal(1),
   idempotencyKey: z.string().min(16).max(256),
@@ -672,11 +670,8 @@ export const RetryJobRequestSchema = z.object({
   embeddedCue: EmbeddedCueResolutionSchema.optional(),
 });
 
-export type EmbeddedCueResolution = z.infer<typeof EmbeddedCueResolutionSchema>;
 export type RetryJobRequest = z.infer<typeof RetryJobRequestSchema>;
-export type CreateUploadRequest = z.infer<typeof CreateUploadRequestSchema>;
 export type CreateUploadResponse = z.infer<typeof CreateUploadResponseSchema>;
 export type TransformCommand = z.infer<typeof TransformCommandSchema>;
 export type TransformQueueMessage = TransformCommand;
-export type TransformRequest = TransformCommand;
 export type TransformResult = z.infer<typeof TransformResultSchema>;

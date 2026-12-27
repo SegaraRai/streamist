@@ -17,7 +17,7 @@ export const MAX_WAVEFORM_POINTS = 1_024;
 
 export const CURRENT_AUDIO_ANALYSIS_ALGORITHM = "streamist-audio-analysis/2";
 
-export const AudioSpectrumSchema = z.object({
+const AudioSpectrumSchema = z.object({
   bins: z.int().positive().max(256),
   nyquistHz: z.int().nonnegative().max(768_000),
   // One byte per bin, linear dBFS: 0 = <= -120 dBFS, 255 = 0 dBFS.
@@ -113,11 +113,9 @@ export const TrackAnalysisResponseSchema = z.object({
 });
 
 export type AudioAnalysis = z.infer<typeof AudioAnalysisSchema>;
-export type AudioSpectrum = z.infer<typeof AudioSpectrumSchema>;
-export type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
+type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
 export type TrackAnalysisSummary = z.infer<typeof TrackAnalysisSummarySchema>;
 export type AlbumAnalysisSummary = z.infer<typeof AlbumAnalysisSummarySchema>;
-export type TrackAnalysisResponse = z.infer<typeof TrackAnalysisResponseSchema>;
 
 const toEnergy = (lufs: number) => 10 ** ((lufs + 0.691) / 10);
 const toLufs = (energy: number) => (energy > 0 ? -0.691 + 10 * Math.log10(energy) : null);

@@ -1,8 +1,8 @@
 /** URL prefixes served by the API Worker rather than the web Worker. */
-export const API_PATH_PREFIXES = ["/api/", "/media/", "/oauth/request/", "/internal/"] as const;
+const API_PATH_PREFIXES = ["/api/", "/media/", "/oauth/request/", "/internal/"] as const;
 
 /** Exact URL paths served by the API Worker rather than the web Worker. */
-export const API_EXACT_PATHS = [
+const API_EXACT_PATHS = [
   "/mcp",
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server",

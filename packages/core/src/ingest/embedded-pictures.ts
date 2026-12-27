@@ -27,7 +27,7 @@ function hash128(text: string): [number, number, number, number] {
  * A UUIDv7 that the item and `name` always give: the item's timestamp, then hashed bits. Room for
  * a picture costs nothing to store, because what it would be called is worked out, not kept.
  */
-export function derivedId(itemId: string, name: string): string {
+function derivedId(itemId: string, name: string): string {
   const hex = hash128(`${itemId}/${name}`)
     .map((lane) => lane.toString(16).padStart(8, "0"))
     .join("");

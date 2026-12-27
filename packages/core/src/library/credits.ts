@@ -27,9 +27,9 @@ export const CREDIT_ROLES = [
 ] as const;
 
 /** Roles shown in an artist line such as "A & B feat. C". */
-export const PERFORMING_CREDIT_ROLES = ["primary", "featured"] as const;
+const PERFORMING_CREDIT_ROLES = ["primary", "featured"] as const;
 
-export const CreditRoleSchema = z.enum(CREDIT_ROLES);
+const CreditRoleSchema = z.enum(CREDIT_ROLES);
 
 export const ArtistCreditSchema = z.object({
   artistId: ArtistIdSchema,
@@ -127,7 +127,7 @@ export function defaultLeadingJoin(
 }
 
 /** One performer of an artist line, with the join shown before it ("" for the first). */
-export interface ArtistLinePart<T> {
+interface ArtistLinePart<T> {
   credit: T;
   join: string;
   name: string;

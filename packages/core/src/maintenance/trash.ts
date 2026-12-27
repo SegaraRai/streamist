@@ -6,7 +6,7 @@ import { RevisionSchema } from "../primitives.ts";
 export const TRASH_RETENTION_DAYS = 30;
 
 /** One deletion in the trash: what a delete command removed, restorable until `purgeAt`. */
-export const TrashEntrySchema = z.object({
+const TrashEntrySchema = z.object({
   id: z.string().min(1),
   /** What was deleted: the kind of entity the delete command named. */
   kind: z.enum(["track", "album", "artist", "playlist", "image", "attachment", "tag"]),

@@ -6,15 +6,15 @@ import { lineInput, PROFILE_NAME_MAX_LENGTH } from "../text/text.ts";
 /** Any UUID: profiles were given random ones before they got UUIDv7 as entities have. */
 export const ProfileIdSchema = z.uuid();
 
-export const ProfileKindSchema = z.enum(["owner", "managed"]);
+const ProfileKindSchema = z.enum(["owner", "managed"]);
 
-export const ProfileDefaultVisibilitySchema = z.enum(["visible", "hidden"]);
+const ProfileDefaultVisibilitySchema = z.enum(["visible", "hidden"]);
 
-export const ProfileVisibilityEffectSchema = z
+const ProfileVisibilityEffectSchema = z
   .enum(["include", "exclude"])
   .describe("include shows the subject although the default hides it; exclude hides it.");
 
-export const ProfileVisibilitySubjectSchema = z.discriminatedUnion("subjectType", [
+const ProfileVisibilitySubjectSchema = z.discriminatedUnion("subjectType", [
   z.object({
     subjectType: z.literal("album"),
     subjectId: AlbumIdSchema,
@@ -158,7 +158,7 @@ export function selectProfile(
 
 export type ProfileVisibilityRule = z.infer<typeof ProfileVisibilityRuleSchema>;
 
-export type ProfileVisibilitySubject = z.infer<typeof ProfileVisibilitySubjectSchema>;
+type ProfileVisibilitySubject = z.infer<typeof ProfileVisibilitySubjectSchema>;
 
 export function effectiveProfileSubjectVisibility(input: {
   defaultVisibility: "visible" | "hidden";
@@ -215,7 +215,7 @@ export function albumIdsWithVisibleTracks(
   );
 }
 
-export interface ProfileVisibilityProjectionInput {
+interface ProfileVisibilityProjectionInput {
   defaultVisibility: "visible" | "hidden";
   rules: Iterable<{
     subjectType: ProfileVisibilitySubjectType;
@@ -229,7 +229,7 @@ export interface ProfileVisibilityProjectionInput {
   playlistIds: Iterable<string>;
 }
 
-export type ProfileVisibilityReason =
+type ProfileVisibilityReason =
   | "album-shown-by-explicit-track-despite-album-rule"
   | "album-shown-by-explicit-track-despite-profile-default"
   | "album-hidden-without-visible-tracks-despite-album-rule"
@@ -239,7 +239,7 @@ export type ProfileVisibilityReason =
   | "track-shown-by-tag-rule-despite-profile-default"
   | "track-hidden-by-tag-rule-despite-profile-default";
 
-export interface ProfileVisibilityProjection {
+interface ProfileVisibilityProjection {
   visibleTrackIds: Set<string>;
   visibleAlbumIds: Set<string>;
   visiblePlaylistIds: Set<string>;

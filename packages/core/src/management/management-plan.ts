@@ -8,19 +8,19 @@ import type { LibraryCommand } from "./management.ts";
 
 type TypedEntity<T extends Entity["entityType"]> = Extract<Entity, { entityType: T }>;
 
-export interface PlannedEntityPut {
+interface PlannedEntityPut {
   type: "put";
   entity: Entity;
 }
 
-export interface PlannedEntityDelete {
+interface PlannedEntityDelete {
   type: "delete";
   entityType: Entity["entityType"];
   entityId: string;
   objectKey: string | null;
 }
 
-export interface PlannedEntityReorder {
+interface PlannedEntityReorder {
   type: "reorder";
   entityType: "playlist";
   entityId: string;
@@ -32,11 +32,11 @@ export interface PlannedEntityReorder {
 
 export type PlannedEntityWrite = PlannedEntityPut | PlannedEntityDelete | PlannedEntityReorder;
 
-export interface LibraryCommandPlan {
+interface LibraryCommandPlan {
   writes: PlannedEntityWrite[];
 }
 
-export interface LibraryCommandReadScope {
+interface LibraryCommandReadScope {
   keys: {
     entityType: Entity["entityType"];
     entityId: string;

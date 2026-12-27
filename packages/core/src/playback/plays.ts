@@ -23,17 +23,10 @@ export const PLAY_PAGE = 50;
 export const PLAY_COUNTED_MILLIS = 4 * 60_000;
 
 /** Why a stretch began. `resumed`: after another device, or this one before a reload, played it. */
-export const PlayStartReasonSchema = z.enum([
-  "selected",
-  "auto",
-  "next",
-  "previous",
-  "repeat",
-  "resumed",
-]);
+const PlayStartReasonSchema = z.enum(["selected", "auto", "next", "previous", "repeat", "resumed"]);
 
 /** Why it ended. `interrupted`: the page went away; `replaced`: something else was chosen. */
-export const PlayEndReasonSchema = z.enum([
+const PlayEndReasonSchema = z.enum([
   "finished",
   "next",
   "previous",
@@ -93,7 +86,7 @@ export const RecordPlaysRequestSchema = z.object({
 });
 
 /** A play as the history lists it, however many devices it moved across. */
-export const PlaySummarySchema = z.object({
+const PlaySummarySchema = z.object({
   playId: z.string(),
   trackId: TrackIdSchema,
   trackTitle: z.string(),

@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  formatReleaseDate,
-  releaseDateFromText,
-  sameReleaseDate,
-  trackReleaseDate,
-} from "./release-date.ts";
+import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "./release-date.ts";
 
 describe("release dates", () => {
   it("takes the precision a text gives", () => {
@@ -25,12 +20,5 @@ describe("release dates", () => {
     expect(sameReleaseDate(year, { value: "2001-06-01", precision: "year" })).toBe(true);
     expect(sameReleaseDate(year, { value: "2001-01-01", precision: "day" })).toBe(false);
     expect(sameReleaseDate(null, null)).toBe(true);
-  });
-
-  it("gives a track its album's date unless it has its own", () => {
-    const album = { releaseDate: { value: "2001-01-01", precision: "year" } as const };
-    expect(trackReleaseDate({ releaseDate: null }, album)).toBe(album.releaseDate);
-    const own = { value: "1990-01-01", precision: "year" } as const;
-    expect(trackReleaseDate({ releaseDate: own }, album)).toBe(own);
   });
 });

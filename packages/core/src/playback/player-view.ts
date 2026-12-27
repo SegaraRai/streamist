@@ -21,7 +21,7 @@ import {
 } from "./shared-queue.ts";
 
 /** Upcoming entries that a page comes with: more than its queue shows before it is scrolled. */
-export const PLAYER_VIEW_UPCOMING = 24;
+const PLAYER_VIEW_UPCOMING = 24;
 
 /**
  * What a page shows of the playback before it has joined the hub: the entries around the current

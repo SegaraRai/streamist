@@ -1,6 +1,6 @@
 import { fileStem, leafName, uploadKind } from "../media/upload-formats.ts";
 
-export type CueReferenceResolution<T> =
+type CueReferenceResolution<T> =
   | { status: "matched"; file: T }
   | { status: "missing" }
   | { status: "ambiguous"; candidates: T[] };

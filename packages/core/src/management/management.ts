@@ -67,7 +67,7 @@ export const PlaylistUpdateCommandSchema = z.object({
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
 });
 
-export const PlaylistDeleteCommandSchema = z.object({
+const PlaylistDeleteCommandSchema = z.object({
   type: z.literal("playlist.delete"),
   playlistId: PlaylistIdSchema,
 });
@@ -143,7 +143,7 @@ export const TrackBatchUpdateCommandSchema = z.object({
   patch: TrackBatchPatchSchema,
 });
 
-export const TrackDeleteCommandSchema = z.object({
+const TrackDeleteCommandSchema = z.object({
   type: z.literal("track.delete"),
   trackId: TrackIdSchema,
 });
@@ -188,7 +188,7 @@ export const AlbumTagsMoveToTracksCommandSchema = z.object({
   tagIds: TagIdsSchema.refine((ids) => ids.length > 0, "Choose at least one tag"),
 });
 
-export const AlbumDeleteCommandSchema = z.object({
+const AlbumDeleteCommandSchema = z.object({
   type: z.literal("album.delete"),
   albumId: AlbumIdSchema,
 });
@@ -215,7 +215,7 @@ export const ArtistUpdateCommandSchema = z.object({
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
 });
 
-export const ArtistDeleteCommandSchema = z.object({
+const ArtistDeleteCommandSchema = z.object({
   type: z.literal("artist.delete"),
   artistId: ArtistIdSchema,
 });
@@ -281,7 +281,7 @@ export const ImageMoveCommandSchema = z.object({
   role: ImageRoleSchema.nullable().optional(),
 });
 
-export const ImageDeleteCommandSchema = z.object({
+const ImageDeleteCommandSchema = z.object({
   type: z.literal("image.delete"),
   imageId: ImageIdSchema,
 });
@@ -293,7 +293,7 @@ export const ImageRoleReplaceCommandSchema = z.object({
   imageId: ImageIdSchema.nullable(),
 });
 
-export const ArtworkClearCommandSchema = z.object({
+const ArtworkClearCommandSchema = z.object({
   type: z.literal("artwork.clear"),
   owner: ImageOwnerSchema,
 });
@@ -312,7 +312,7 @@ export const AttachmentMoveCommandSchema = z.object({
   albumId: AlbumIdSchema,
 });
 
-export const AttachmentDeleteCommandSchema = z.object({
+const AttachmentDeleteCommandSchema = z.object({
   type: z.literal("attachment.delete"),
   attachmentId: AttachmentIdSchema,
 });
@@ -331,7 +331,7 @@ export const TagUpdateCommandSchema = z.object({
   }),
 });
 
-export const TagDeleteCommandSchema = z.object({
+const TagDeleteCommandSchema = z.object({
   type: z.literal("tag.delete"),
   tagId: TagIdSchema,
 });

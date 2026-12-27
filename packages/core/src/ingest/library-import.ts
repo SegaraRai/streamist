@@ -6,12 +6,12 @@ import { SourceFileIdSchema, TrackIdSchema } from "../primitives.ts";
 import { RawSourceTagSchema } from "./media.ts";
 
 /** Entities, measurements or tag sets in one import batch, each counted on its own. */
-export const LIBRARY_IMPORT_BATCH_LIMIT = 500;
+const LIBRARY_IMPORT_BATCH_LIMIT = 500;
 
 export type LibraryImportEntity = Exclude<Entity, { entityType: "user" }>;
 
 /** Any library entity. Accounts live outside the library and are never imported. */
-export const LibraryImportEntitySchema = EntitySchema.refine(
+const LibraryImportEntitySchema = EntitySchema.refine(
   (entity): entity is LibraryImportEntity => entity.entityType !== "user",
   "Accounts cannot be imported",
 );
@@ -45,8 +45,6 @@ export const LibraryImportBatchSchema = z.object({
     .max(LIBRARY_IMPORT_BATCH_LIMIT)
     .default([]),
 });
-
-export type LibraryImportBatch = z.infer<typeof LibraryImportBatchSchema>;
 
 export const LibraryImportResultSchema = z.object({
   /** `duplicate` when a batch with the same idempotency key was already applied. */

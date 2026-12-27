@@ -35,7 +35,7 @@ const ReorderMutationOperationSchema = z
     }
   });
 
-export const MutationOperationSchema = z.discriminatedUnion("type", [
+const MutationOperationSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("put"),
     entityType: EntityTypeSchema,
@@ -69,7 +69,7 @@ export const MutationReceiptSchema = z.object({
 });
 export type MutationReceipt = z.infer<typeof MutationReceiptSchema>;
 
-export const SyncEventSchema = z.object({
+const SyncEventSchema = z.object({
   eventId: z.string().min(1),
   userId: UserIdSchema,
   revision: RevisionSchema.positive(),

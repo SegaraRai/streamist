@@ -38,14 +38,3 @@ export function sameReleaseDate(left: ReleaseDate | null, right: ReleaseDate | n
       formatReleaseDate(left) === formatReleaseDate(right))
   );
 }
-
-/**
- * A track's release date. Albums hold the date; a track holds one only when it differs, as a
- * compilation's tracks do.
- */
-export function trackReleaseDate(
-  track: { releaseDate: ReleaseDate | null },
-  album: { releaseDate: ReleaseDate | null } | null | undefined,
-): ReleaseDate | null {
-  return track.releaseDate ?? album?.releaseDate ?? null;
-}

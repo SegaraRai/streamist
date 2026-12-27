@@ -16,17 +16,17 @@ export const CUE_FRAMES_PER_SECOND = 75;
  */
 const MAX_SILENCE_FRAMES = LIMITS.silenceSeconds * CUE_FRAMES_PER_SECOND;
 
-export interface CueRem {
+interface CueRem {
   key: string;
   value: string;
 }
 
-export interface CueIndex {
+interface CueIndex {
   number: number;
   frames: number;
 }
 
-export interface CueTrack {
+interface CueTrack {
   number: number;
   type: string;
   flags: string[];
@@ -74,7 +74,7 @@ export class CueSheetValidationError extends Error {
   }
 }
 
-export interface CueFileBindingSelector {
+interface CueFileBindingSelector {
   cueFileIndex: number;
   cueFileName: string;
 }
@@ -319,7 +319,7 @@ export function parseCueSheet(input: string): CueSheet {
   return sheet;
 }
 
-export interface ValidateCueSheetOptions {
+interface ValidateCueSheetOptions {
   allowMultipleFiles?: boolean;
   audioOnly?: boolean;
 }
