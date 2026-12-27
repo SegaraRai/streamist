@@ -10,13 +10,12 @@ import { uuidV7 } from "../utils.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
 import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { materializeEntities, projectEntity } from "./entities.ts";
+import { libraryEntity, materializeEntities } from "./entities.ts";
 import type { CompletedArtifact } from "./ingest.ts";
 import { createJob } from "./jobs.ts";
-import getLiveEntity from "./queries/ingest/get-live-entity.sql";
 import listAudioBackfills from "./queries/maintenance/list-audio-backfills.sql";
 import listImageBackfills from "./queries/maintenance/list-image-backfills.sql";
-import { bumpLibraryRevision } from "./store.ts";
+import { bumpLibraryRevision, libraryOwner } from "./store.ts";
 
 /** Inspect items queued by one repair; a later repair queues the rest. */
 const BACKFILLS_PER_REPAIR = 500;
@@ -50,6 +49,7 @@ export function outdatedMetadata(
   excludeImageIds: ReadonlySet<string> = new Set(),
 ): OutdatedMetadataItem[] {
   const items: OutdatedMetadataItem[] = [];
+  const userId = libraryOwner(lib)!;
 
   // 1. Live images missing `placeholder` or `sourceFile.image` whose original is still stored.
   const imageRows = listImageBackfills.runSync(lib.sql);
@@ -60,7 +60,7 @@ export function outdatedMetadata(
     items.push({
       kind: "image",
       imageId: row.image_id,
-      userId: row.user_id,
+      userId,
       name: row.name,
       sourceFileId: row.source_file_id,
       objectKey: row.object_key,
@@ -74,7 +74,6 @@ export function outdatedMetadata(
   const bySource = new Map<
     string,
     {
-      userId: string;
       name: string;
       objectKey: string;
       needsBackfill: boolean;
@@ -89,7 +88,6 @@ export function outdatedMetadata(
     let entry = bySource.get(row.source_file_id);
     if (!entry) {
       entry = {
-        userId: row.user_id,
         name: row.filename,
         objectKey: row.object_key,
         needsBackfill: !row.source_has_audio_info,
@@ -115,7 +113,7 @@ export function outdatedMetadata(
     }
     items.push({
       kind: "audio",
-      userId: entry.userId,
+      userId,
       name: entry.name,
       sourceFileId,
       objectKey: entry.objectKey,
@@ -230,11 +228,7 @@ export function applyInspectResult(
   const updates: unknown[] = [];
 
   // Update the sourceFile entity with technical info if newly measured.
-  const sourceRow = getLiveEntity.runSync(lib.sql, {
-    entityType: "sourceFile",
-    entityId: command.sourceFileId,
-  });
-  const sourceFile = sourceRow ? projectEntity(lib, sourceRow) : null;
+  const sourceFile = libraryEntity(lib, "sourceFile", command.sourceFileId);
   if (sourceFile?.entityType === "sourceFile") {
     if (plan.kind === "image" && source?.image && !sourceFile.image) {
       updates.push({
@@ -255,11 +249,7 @@ export function applyInspectResult(
     const result = artifacts.find(
       (artifact) => artifact.outcome === "ready" && artifact.artifactId === plan.imageId,
     );
-    const imageRow = getLiveEntity.runSync(lib.sql, {
-      entityType: "image",
-      entityId: plan.imageId,
-    });
-    const image = imageRow ? projectEntity(lib, imageRow) : null;
+    const image = libraryEntity(lib, "image", plan.imageId);
     if (image?.entityType === "image" && result) {
       updates.push({
         ...image,

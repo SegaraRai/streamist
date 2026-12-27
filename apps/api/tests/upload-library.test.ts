@@ -45,11 +45,7 @@ it("records uploaded files in their source", async () => {
     const first = randomUUIDv7();
     expect(library.storeUploadedFile(caller, file(first))).toEqual({ ok: true, data: null });
     const sourceCreatedAt = () =>
-      db
-        .prepare(
-          "SELECT json_extract(payload, '$.createdAt') AS createdAt FROM entities WHERE entity_type = 'source'",
-        )
-        .get()?.createdAt;
+      db.prepare("SELECT created_at AS createdAt FROM sources").get()?.createdAt;
     const createdAt = sourceCreatedAt();
     expect(library.storeUploadedFile(caller, file(randomUUIDv7()))).toEqual({
       ok: true,
@@ -57,18 +53,9 @@ it("records uploaded files in their source", async () => {
     });
     // A second file joins the source without renaming when it began.
     expect(sourceCreatedAt()).toBe(createdAt);
-    expect(
-      db.prepare("SELECT COUNT(*) AS n FROM entities WHERE entity_type = 'sourceFile'").get()?.n,
-    ).toBe(2);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM source_files").get()?.n).toBe(2);
     const digests = () =>
-      db
-        .prepare(
-          `SELECT source.source_file_id AS id, blob.sha256, blob.crc32
-             FROM source_files AS source
-             JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
-            ORDER BY id`,
-        )
-        .all();
+      db.prepare("SELECT id, sha256, crc32 FROM source_files ORDER BY id").all();
     expect(digests()).toEqual([
       { id: first, sha256: null, crc32: null },
       { id: expect.any(String), sha256: null, crc32: null },
@@ -114,13 +101,28 @@ it("matches ingest artists by name when each result is imported", async () => {
     // Two ingests planned before either is imported both name the same new artist.
     const ingest = (filename: string, trackArtist: string) => {
       const [planned] = planUploadTracks(userId, filename);
+      const sourceFileId = randomUUIDv7();
+      data(
+        library.storeUploadedFile(caller, {
+          sourceId: randomUUIDv7(),
+          sourceFileId,
+          kind: "audio",
+          filename,
+          mediaType: "audio/flac",
+          byteSize: 1,
+          sha256: "a".repeat(64),
+          crc32: 0,
+          objectKey: `users/${userId}/sources/${filename}`,
+          cueBinding: null,
+        }),
+      );
       const command = TransformCommandSchema.parse({
         schemaVersion: 1,
         idempotencyKey: `transform:${userId}:${filename}:${"a".repeat(64)}`,
         userId,
         jobId: randomUUIDv7(),
         itemId: randomUUIDv7(),
-        sourceFileId: randomUUIDv7(),
+        sourceFileId,
         sourceObjectKey: `users/${userId}/sources/${filename}`,
         expectedSourceSha256: "a".repeat(64),
         artifacts: planned!.variants,
@@ -158,18 +160,16 @@ it("matches ingest artists by name when each result is imported", async () => {
     first();
     second();
 
-    const artists = db
-      .prepare(
-        "SELECT entity_id AS id, json_extract(payload, '$.name') AS name FROM entities WHERE entity_type = 'artist' AND deleted = 0 ORDER BY name",
-      )
-      .all();
+    const artists = db.prepare("SELECT id, name FROM artists ORDER BY name").all();
     expect(artists).toEqual([
       { id: existingId, name: "Björk" },
       { id: expect.any(String), name: "New Artist" },
     ]);
     const credits = db
       .prepare(
-        "SELECT json_extract(payload, '$.credits[0].artistId') AS artistId FROM entities WHERE entity_type IN ('album', 'track') ORDER BY entity_type",
+        `SELECT 0 AS kind, artist_id AS artistId FROM album_credits WHERE position = 0
+          UNION ALL SELECT 1, artist_id FROM track_credits WHERE position = 0
+          ORDER BY kind`,
       )
       .all()
       .map(({ artistId }) => artistId);

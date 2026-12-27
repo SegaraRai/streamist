@@ -133,15 +133,15 @@ export function executeLibraryCommand(
 function assertCreatedIdUnused(lib: LibraryDurableObject, command: LibraryCommand): void {
   const created =
     command.type === "artist.create"
-      ? { entityType: "artist", entityId: command.artistId }
+      ? command.artistId
       : command.type === "album.create"
-        ? { entityType: "album", entityId: command.albumId }
+        ? command.albumId
         : command.type === "playlist.create"
-          ? { entityType: "playlist", entityId: command.playlistId }
+          ? command.playlistId
           : command.type === "tag.create"
-            ? { entityType: "tag", entityId: command.tagId }
+            ? command.tagId
             : null;
-  if (created && hasEntityRow.runSync(lib.sql, created) !== null) {
+  if (created && hasEntityRow.runSync(lib.sql, { entityId: created }) !== null) {
     throw new LibraryCommandPlanError("already_exists");
   }
 }

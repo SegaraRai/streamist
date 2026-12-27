@@ -20,7 +20,7 @@ import {
   recordIngestExpectations,
   recordSourceDigests,
 } from "../src/library/ingest.ts";
-import { migrate } from "../src/library/migrate.ts";
+import { MIGRATIONS } from "../src/library/migrate.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import {
   audioAnalysis,
@@ -892,17 +892,11 @@ it("adopts the four stopped pre-scheduler Workflows on upgrade without resending
   const { db, library, command, sent, check } = await scheduledImport();
   try {
     db.exec(`
-    DROP INDEX entities_attachment_album;
-    DROP INDEX entities_attachment_file;
-    DROP TABLE plays;
-    DROP TABLE play_purges;
-    DROP TABLE entity_redirects;
     DROP INDEX cloud_ready;
     DROP INDEX job_items_progress;
     DROP TABLE cloud_dispatch;
     ALTER TABLE job_items DROP COLUMN cloud_priority;
     ALTER TABLE job_items DROP COLUMN cloud_retries;
-    DELETE FROM schema_migrations WHERE version>=23;
     UPDATE jobs SET status='running',payload=json_set(payload,'$.kind','repair');
     UPDATE job_items SET status='succeeded';
   `);
@@ -920,7 +914,8 @@ it("adopts the four stopped pre-scheduler Workflows on upgrade without resending
       );
       plan.run(itemId, command.jobId, JSON.stringify({ ...command, itemId }), itemId);
     }
-    migrate(library);
+    // Only the version that brought the scheduler: the later ones do not touch its tables.
+    db.exec(MIGRATIONS.find(({ version }) => version === 23)!.sql);
     await check("errored");
     expect(sent).toHaveLength(4);
     expect(

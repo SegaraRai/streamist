@@ -1,4 +1,4 @@
-SELECT entity_type, COUNT(*) AS count
-FROM entities
+SELECT type AS entity_type, COUNT(*) AS count
+FROM records
 WHERE deleted = 0
-GROUP BY entity_type;
+GROUP BY type;

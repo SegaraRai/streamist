@@ -1,1 +1,1 @@
-SELECT track_id FROM audio_variants WHERE variant_id = :id LIMIT 1;
+SELECT track_id FROM audio_variants WHERE id = :id;

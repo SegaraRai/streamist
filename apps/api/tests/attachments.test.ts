@@ -214,7 +214,7 @@ it("keeps a file with an album, where it is listed, renamed, exported and downlo
   });
   expect(
     account.db
-      .prepare("SELECT sha256, crc32 FROM media_blobs WHERE object_key = ?")
+      .prepare("SELECT sha256, crc32 FROM source_files WHERE object_key = ?")
       .get(staged.key),
   ).toEqual({ sha256: await sha256Hex(bytes), crc32: crc32(bytes) });
 
@@ -502,7 +502,7 @@ it("attaches the files of an import to its album, but not its lyrics", async () 
 
 /** Leaves the library as one from before albums had attachments. */
 function forgetAttachments(db: DatabaseSync) {
-  db.exec(`DELETE FROM entities WHERE entity_type = 'attachment'`);
+  db.exec(`DELETE FROM attachments; DELETE FROM records WHERE type = 'attachment'`);
 }
 
 it("attaches the files of earlier imports when it repairs", async () => {

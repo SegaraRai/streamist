@@ -1,3 +1,3 @@
 SELECT 1 AS present
-FROM entities
-WHERE entity_type = :entityType AND entity_id = :entityId;
+FROM records
+WHERE id = :entityId;

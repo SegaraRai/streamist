@@ -1,14 +1,5 @@
-SELECT
-  entity.entity_type,
-  entity.entity_id,
-  entity.payload,
-  entity.revision,
-  entity.updated_at
+SELECT image.id
 FROM images AS image
-JOIN entities AS entity
-  ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-WHERE image.owner_type = :ownerType
-  AND image.owner_id = :ownerId
+WHERE COALESCE(image.album_id, image.artist_id, image.playlist_id) = :ownerId
   AND image.role = :role
-  AND image.image_id != :imageId
-  AND entity.deleted = 0;
+  AND image.id <> :imageId;

@@ -1,10 +1,10 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { TransformCommandSchema, TransformResultSchema } from "@streamist/core/ingest";
-import { EntitySchema, SourceFileSchema, SourceSchema, type Entity } from "@streamist/core/library";
+import { SourceFileSchema, SourceSchema, type Entity } from "@streamist/core/library";
 import { expect, it, vi } from "vite-plus/test";
 
-import { materializeEntities } from "../src/library/entities.ts";
+import { entitiesByTypes, materializeEntities } from "../src/library/entities.ts";
 import { materializeIngest, storeSourceFileTags } from "../src/library/ingest.ts";
 import { audioAnalysis, openLibrary } from "./library-fixtures.ts";
 
@@ -151,10 +151,7 @@ async function ingest(useSourceMetadata: boolean, lyrics?: string) {
     );
     storeSourceFileTags(library, command.sourceFileId, rawSourceTags);
   });
-  const entities = db
-    .prepare("SELECT payload FROM entities WHERE entity_type IN ('artist', 'album', 'track')")
-    .all()
-    .map(({ payload }) => EntitySchema.parse(JSON.parse(String(payload))));
+  const entities = entitiesByTypes(library, ["artist", "album", "track"]);
   const find = <T extends Entity["entityType"]>(type: T) =>
     entities.filter(
       (entity): entity is Extract<Entity, { entityType: T }> => entity.entityType === type,
@@ -330,12 +327,7 @@ it("resolves an artist alias on ingest and keeps the tag wording in creditedAs",
         },
       );
     });
-    const entities = db
-      .prepare(
-        "SELECT payload FROM entities WHERE deleted = 0 AND entity_type IN ('artist', 'album', 'track')",
-      )
-      .all()
-      .map(({ payload }) => EntitySchema.parse(JSON.parse(String(payload))));
+    const entities = entitiesByTypes(library, ["artist", "album", "track"]);
     const artists = entities.filter((entity) => entity.entityType === "artist");
     const album = entities.find((entity) => entity.entityType === "album");
     const track = entities.find((entity) => entity.entityType === "track");

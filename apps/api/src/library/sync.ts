@@ -4,7 +4,6 @@ import {
   MutationReceiptSchema,
   OfflineMutationEnvelopeSchema,
   entityKey,
-  type Entity,
   type OfflineMutationEnvelope,
   type PublicLibraryEntity,
 } from "@streamist/core/library";
@@ -13,16 +12,11 @@ import { z } from "zod";
 import { SYNC_DELTA_LIMIT, hasCompleteSyncHistory } from "../sync/sync-history.ts";
 import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { audioVariantEntity, imageVariantEntity, sourceFileEntity } from "./entities.ts";
-import { entityWriter, type EntityWrite } from "./entity-writes.ts";
+import { entityWriter, type EntityWrite, type RecordedOperation } from "./entity-writes.ts";
 import { nativeMediaEntities } from "./media.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
-import getAudioVariantIncludingDeleted from "./queries/sync/get-audio-variant-including-deleted.sql";
-import getEntityIncludingDeleted from "./queries/sync/get-entity-including-deleted.sql";
-import getImageVariantIncludingDeleted from "./queries/sync/get-image-variant-including-deleted.sql";
 import getMutationReceipt from "./queries/sync/get-mutation-receipt.sql";
-import getSourceFileIncludingDeleted from "./queries/sync/get-source-file-including-deleted.sql";
 import insertMutationReceipt from "./queries/sync/insert-mutation-receipt.sql";
 import listImagesById from "./queries/sync/list-images-by-id.sql";
 import listImagesBySourceFile from "./queries/sync/list-images-by-source-file.sql";
@@ -33,7 +27,7 @@ import pruneMutationReceipts from "./queries/sync/prune-mutation-receipts.sql";
 import pruneSyncEvents from "./queries/sync/prune-sync-events.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
-import type { AudioVariantRow, ImageVariantRow, LibraryCaller, SourceFileRow } from "./types.ts";
+import type { LibraryCaller } from "./types.ts";
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
@@ -145,17 +139,7 @@ export function pullChanges(
         : listImagesBySourceFile.runSync(lib.sql, {
             sourceFileId: id,
           });
-    return rows.flatMap((row) =>
-      row.id === null
-        ? []
-        : [
-            {
-              id: row.id,
-              owner_type: row.owner_type,
-              owner_id: row.owner_id,
-            },
-          ],
-    );
+    return rows;
   };
   const publicByKey = new Map<string, PublicLibraryEntity>(
     snapshot.entities.map((entity) => [entityKey(entity.entityType, entity.id), entity] as const),
@@ -165,9 +149,19 @@ export function pullChanges(
       changedKeys.add(entityKey(entityType, entityId));
     }
   };
+  const addVariantOf = (entityType: "audioVariant" | "imageVariant", id: string) => {
+    if (entityType === "audioVariant") {
+      addPublic("track", id);
+      return;
+    }
+    addPublic("image", id);
+    for (const image of imagesOf("image_id", id)) {
+      addPublic(image.owner_type, image.owner_id!);
+    }
+  };
   if (mode === "delta") {
     for (const event of events) {
-      const operation = JSON.parse(event.operation) as OfflineMutationEnvelope["operation"];
+      const operation = JSON.parse(event.operation) as RecordedOperation;
       if (operation.type === "reorder") {
         addPublic(operation.entityType, operation.entityId);
         continue;
@@ -193,22 +187,27 @@ export function pullChanges(
         }
         continue;
       }
-      const dependency =
-        operation.type === "put"
-          ? EntitySchema.parse(operation.value)
-          : storedEntityIncludingDeleted(lib, operation.entityType, operation.entityId);
-      if (!dependency) {
-        mode = "snapshot";
-        break;
+      if (operation.type === "delete") {
+        if (operation.entityType === "audioVariant" || operation.entityType === "imageVariant") {
+          const { variantOf } = operation;
+          if (variantOf === undefined) {
+            // Recorded by an earlier release, which did not tell.
+            mode = "snapshot";
+            break;
+          }
+          if (variantOf !== null) {
+            addVariantOf(operation.entityType, variantOf);
+          }
+        }
+        // Nothing else that clients do not see is deleted while something they see uses it.
+        continue;
       }
+      const dependency = EntitySchema.parse(operation.value);
       if (dependency.entityType === "audioVariant") {
-        addPublic("track", dependency.trackId);
+        addVariantOf(dependency.entityType, dependency.trackId);
       }
       if (dependency.entityType === "imageVariant") {
-        addPublic("image", dependency.imageId);
-        for (const image of imagesOf("image_id", dependency.imageId)) {
-          addPublic(image.owner_type, image.owner_id);
-        }
+        addVariantOf(dependency.entityType, dependency.imageId);
       }
       if (dependency.entityType === "sourceFile") {
         for (const track of listTracksBySourceFile.runSync(lib.sql, {
@@ -218,7 +217,7 @@ export function pullChanges(
         }
         for (const image of imagesOf("source_file_id", dependency.id)) {
           addPublic("image", image.id);
-          addPublic(image.owner_type, image.owner_id);
+          addPublic(image.owner_type, image.owner_id!);
         }
       }
     }
@@ -241,46 +240,6 @@ export function pullChanges(
     deleted: mode === "snapshot" ? [] : [...deleted.values()],
     revision,
     changed,
-  });
-}
-
-export function storedEntityIncludingDeleted(
-  lib: LibraryDurableObject,
-  entityType: string,
-  entityId: string,
-): Entity | null {
-  const row = getEntityIncludingDeleted.runSync(lib.sql, {
-    entityType,
-    entityId,
-  });
-  if (!row || row.entity_type === "image") {
-    return null;
-  }
-  if (row.entity_type === "sourceFile") {
-    const source = getSourceFileIncludingDeleted.runSync(lib.sql, {
-      sourceFileId: row.entity_id,
-    });
-    return source ? sourceFileEntity(lib, source as SourceFileRow, row) : null;
-  }
-  if (row.entity_type === "audioVariant") {
-    const variant = getAudioVariantIncludingDeleted.runSync(lib.sql, {
-      variantId: row.entity_id,
-    });
-    return variant ? audioVariantEntity(lib, variant as AudioVariantRow, row) : null;
-  }
-  if (row.entity_type === "imageVariant") {
-    const variant = getImageVariantIncludingDeleted.runSync(lib.sql, {
-      variantId: row.entity_id,
-    });
-    return variant ? imageVariantEntity(lib, variant as ImageVariantRow, row) : null;
-  }
-  if (row.payload === null) {
-    return null;
-  }
-  return EntitySchema.parse({
-    ...(JSON.parse(row.payload) as object),
-    revision: row.revision,
-    updatedAt: new Date(row.updated_at).toISOString(),
   });
 }
 

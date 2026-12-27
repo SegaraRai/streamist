@@ -19,6 +19,7 @@ import {
   UNKNOWN_MEDIA_TYPE,
   isUploadMediaType,
   mediaTypeForAudioVariant,
+  type SourceFileKind,
 } from "@streamist/core/media";
 
 import { structuredLog } from "../ops/observability.ts";
@@ -30,7 +31,16 @@ import {
   trackAnalysisSummaries,
 } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { libraryEntity, projectEntity, storedImages } from "./entities.ts";
+import {
+  entityValues,
+  libraryEntity,
+  refsOfIds,
+  refsOfTypes,
+  storedImages,
+  type EntityRef,
+  type EntityType,
+  type TypedEntity,
+} from "./entities.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
@@ -38,24 +48,26 @@ import getPublicImage from "./queries/public/get-public-image.sql";
 import getPublicSource from "./queries/public/get-public-source.sql";
 import listAlbumAttachments from "./queries/public/list-album-attachments.sql";
 import listPublicAudioVariants from "./queries/public/list-public-audio-variants.sql";
-import listPublicEntities from "./queries/public/list-public-entities.sql";
 import listPublicImageSizes from "./queries/public/list-public-image-sizes.sql";
-import listPublicIndex from "./queries/public/list-public-index.sql";
 import listPublicSourceFiles from "./queries/public/list-public-source-files.sql";
 import listSelectedAudioVariants from "./queries/public/list-selected-audio-variants.sql";
-import listSelectedEntities from "./queries/public/list-selected-entities.sql";
 import listSelectedImageSizes from "./queries/public/list-selected-image-sizes.sql";
 import listSelectedSourceFiles from "./queries/public/list-selected-source-files.sql";
 import listTrackTexts from "./queries/public/list-track-texts.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
-import type {
-  AudioVariantRow,
-  ImageVariantRow,
-  LibraryCaller,
-  PublicSnapshotCache,
-  SourceFileRow,
-} from "./types.ts";
+import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
+
+/** The types that clients see. */
+const PUBLIC_TYPES = [
+  "album",
+  "artist",
+  "attachment",
+  "image",
+  "playlist",
+  "tag",
+  "track",
+] as const satisfies readonly EntityType[];
 
 type PublicImage = Extract<Entity, { entityType: "image" }>;
 
@@ -80,9 +92,6 @@ export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshot
 
 const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 
-// These read the entities after the rows they describe (CROSS JOIN keeps that order), so that
-// a selection looks up only its own rows; SQLite would otherwise read every variant entity.
-
 /** What clients learn of each track's encoded files. */
 function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
@@ -93,7 +102,7 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
       })) {
     const variants = byTrack.get(row.track_id) ?? [];
     variants.push({
-      purpose: row.purpose as AudioVariantRow["purpose"],
+      purpose: row.purpose as TypedEntity<"audioVariant">["purpose"],
       format: row.format,
       mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
       byteSize: row.byte_size,
@@ -123,7 +132,7 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
       : null;
     byId.set(row.source_file_id, {
       filename: row.filename,
-      kind: row.kind as SourceFileRow["kind"],
+      kind: row.kind as SourceFileKind,
       mediaType: row.media_type,
       byteSize: row.byte_size,
       downloadPath: row.object_key ? `/media/source/${row.source_file_id}` : null,
@@ -162,7 +171,7 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
       })) {
     const size: ImageSize = {
       id: row.variant_id,
-      purpose: row.purpose as ImageVariantRow["purpose"],
+      purpose: row.purpose as TypedEntity<"imageVariant">["purpose"],
       width: row.width,
       height: row.height,
     };
@@ -184,47 +193,27 @@ type Only = string | null;
 
 /** What decides which entities a view shows, read without building any of them. */
 export function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
-  const entities = {
-    album: [],
-    artist: [],
-    playlist: [],
-    tag: [],
-    track: [],
-  } as Record<string, unknown[]>;
-  for (const row of listPublicIndex.runSync(lib.sql)) {
-    entities[row.entity_type]!.push(
-      // The order of a playlist is kept apart from it.
-      row.entity_type === "playlist" ? projectEntity(lib, row) : indexed(row.payload!),
+  // In the order they were made, which breaks ties between tracks that otherwise sort alike.
+  const read = (type: EntityType) =>
+    storedValues(
+      lib,
+      refsOfTypes(lib, [type]).toSorted((left, right) => (left.id < right.id ? -1 : 1)),
     );
-  }
   return {
-    albums: entities.album,
-    artists: entities.artist,
-    playlists: entities.playlist,
-    tracks: entities.track,
-    tags: entities.tag,
+    albums: read("album"),
+    artists: read("artist"),
+    playlists: read("playlist"),
+    tracks: read("track"),
+    tags: read("tag"),
   } as unknown as LibraryIndex;
 }
 
-/** Keeps what the index needs of an entity, so that its texts can be let go. */
-function indexed(payload: string) {
-  const value = JSON.parse(payload) as Record<string, unknown>;
-  return {
-    id: value.id,
-    name: value.name,
-    sortName: value.sortName,
-    aliases: value.aliases,
-    title: value.title,
-    sortTitle: value.sortTitle,
-    createdAt: value.createdAt,
-    releaseDate: value.releaseDate,
-    albumId: value.albumId,
-    discNumber: value.discNumber,
-    trackNumber: value.trackNumber,
-    credits: value.credits ?? [],
-    tagIds: value.tagIds ?? [],
-  };
-}
+/**
+ * Entities as they are stored, without the long texts of tracks. Only what builds public entities
+ * reads them so: the schema of those checks them.
+ */
+const storedValues = (lib: LibraryDurableObject, refs: readonly EntityRef[]) =>
+  entityValues(lib, refs, { withTexts: false }) as unknown as Entity[];
 
 /**
  * What one view of the owner's library shows. It is read from the database, not taken from the
@@ -264,9 +253,9 @@ export function publicLibraryEntities(
     return analysis;
   };
   const sizesByImage = imageSizes(lib, only);
-  const images = storedImages(lib, selection && { ownerIds: [...selection.ids] });
+  const images = storedImages(lib, selection && [...selection.ids]);
   const imagesByOwnerRole = new Map<string, PublicImage>();
-  for (const image of images.values()) {
+  for (const image of images) {
     if (image.role) {
       imagesByOwnerRole.set(`${image.owner.type}:${image.owner.id}:${image.role}`, image);
     }
@@ -389,34 +378,31 @@ export function publicLibraryEntities(
     }
     return [];
   };
-  const entities: PublicLibraryEntity[] = [];
   if (selection) {
-    for (const image of images.values()) {
-      if (image.owner.id === selection.imageOwnerId) {
-        entities.push(...publicEntities(image));
-      }
-    }
-    if (selection.imageOwnerId) {
-      // The owner may be an artist or a playlist, which have none.
-      for (const row of listAlbumAttachments.runSync(lib.sql, {
-        albumId: selection.imageOwnerId,
-      })) {
-        entities.push(...publicEntities(projectEntity(lib, row)));
-      }
-    }
+    return [
+      ...images.filter(({ owner }) => owner.id === selection.imageOwnerId),
+      ...storedValues(lib, [
+        // The owner may be an artist or a playlist, which have no attachments.
+        ...(selection.imageOwnerId
+          ? listAlbumAttachments.runSync(lib.sql, { albumId: selection.imageOwnerId })
+          : []),
+        ...refsOfIds(lib, selection.ids).filter(
+          ({ type }) => type !== "image" && (PUBLIC_TYPES as readonly string[]).includes(type),
+        ),
+      ]),
+    ].flatMap(publicEntities);
   }
-  for (const row of only === null
-    ? listPublicEntities.runSync(lib.sql)
-    : listSelectedEntities.runSync(lib.sql, {
-        idsJson: only,
-      })) {
-    const entity =
-      row.entity_type === "image" ? images.get(row.entity_id) : projectEntity(lib, row);
-    if (entity) {
-      entities.push(...publicEntities(entity));
-    }
-  }
-  return entities;
+  const refs = refsOfTypes(lib, PUBLIC_TYPES);
+  const stored = new Map<string, Entity>(
+    [
+      ...images,
+      ...storedValues(
+        lib,
+        refs.filter(({ type }) => type !== "image"),
+      ),
+    ].map((entity) => [entity.id, entity]),
+  );
+  return refs.flatMap(({ id }) => publicEntities(stored.get(id)!));
 }
 
 /** Serves `/media/{source|audio|image}/{id}` as the caller's profile may see it. */
@@ -479,9 +465,9 @@ export function readTrackTexts(
         idsJson: JSON.stringify(trackIds),
       })
       .map((row) => [
-        row.entity_id,
+        row.id,
         {
-          lyricsKind: lyricsKind(row.lyrics as string | null),
+          lyricsKind: lyricsKind(row.lyrics),
           hasComment: row.has_comment,
           sourceTags: row.source_tags,
         },

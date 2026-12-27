@@ -119,10 +119,11 @@ it("puts a deleted track back where it was in its playlists", async () => {
       }),
     ]);
 
+    // The track and its original.
     expect(restore(trashId)).toMatchObject({
       ok: true,
       data: {
-        restored: 1,
+        restored: 2,
       },
     });
     expect(find("track", ids.tracks[1])).toBeDefined();

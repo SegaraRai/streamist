@@ -10,13 +10,12 @@ import { planImageVariants } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
 import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { materializeEntities, projectEntity } from "./entities.ts";
+import { libraryEntity, materializeEntities } from "./entities.ts";
 import { discardObjects, type CompletedArtifact } from "./ingest.ts";
 import { createJob } from "./jobs.ts";
 import listLiveVariants from "./queries/images/list-live-variants.sql";
 import listRefreshCandidates from "./queries/images/list-refresh-candidates.sql";
-import getLiveEntity from "./queries/ingest/get-live-entity.sql";
-import { currentRevision } from "./store.ts";
+import { currentRevision, libraryOwner } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
 /** Images queued by one repair; a later repair queues the rest. */
@@ -39,6 +38,7 @@ interface OutdatedImage {
  */
 export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
   const rows = listRefreshCandidates.runSync(lib.sql);
+  const userId = libraryOwner(lib)!;
   const outdated: OutdatedImage[] = [];
   for (const row of rows) {
     const widths = [...new Set(row.widths)].toSorted((a, b) => a - b);
@@ -48,7 +48,7 @@ export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
     }
     outdated.push({
       imageId: row.image_id,
-      userId: row.user_id,
+      userId,
       name: row.name,
       sourceFileId: row.source_file_id,
       objectKey: row.object_key,
@@ -197,8 +197,7 @@ export function refreshImage(
       : [];
   });
   const rendered = renditions.map(({ result }) => result.objectKey);
-  const imageRow = getLiveEntity.runSync(lib.sql, { entityType: "image", entityId: imageId });
-  const image = imageRow ? projectEntity(lib, imageRow) : null;
+  const image = libraryEntity(lib, "image", imageId);
   if (image?.entityType !== "image" || renditions.length === 0) {
     discardObjects(lib, rendered, "replaced_variant");
     return;
@@ -253,11 +252,7 @@ export function refreshImage(
     .reduce((largest, result) =>
       result.width * result.height > largest.width * largest.height ? result : largest,
     );
-  const sourceRow = getLiveEntity.runSync(lib.sql, {
-    entityType: "sourceFile",
-    entityId: command.sourceFileId,
-  });
-  const sourceFile = sourceRow ? projectEntity(lib, sourceRow) : null;
+  const sourceFile = libraryEntity(lib, "sourceFile", command.sourceFileId);
   materializeEntities(
     lib,
     command,

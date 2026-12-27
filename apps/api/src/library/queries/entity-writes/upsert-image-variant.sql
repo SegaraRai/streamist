@@ -1,15 +1,18 @@
 INSERT INTO image_variants(
-  variant_id, user_id, image_id, purpose, format, blob_object_key,
-  width, height, created_at
+  id, image_id, purpose, format, object_key, media_type, byte_size, sha256, crc32, width,
+  height, created_at
 ) VALUES (
-  :variantId, :userId, :imageId, :purpose, :format, :blobObjectKey,
-  :width, :height, :createdAt
+  :id, :imageId, :purpose, :format, :objectKey, :mediaType, :byteSize, :sha256, :crc32, :width,
+  :height, :createdAt
 )
-ON CONFLICT(variant_id) DO UPDATE SET
-  user_id = excluded.user_id,
+ON CONFLICT(id) DO UPDATE SET
   image_id = excluded.image_id,
   purpose = excluded.purpose,
   format = excluded.format,
-  blob_object_key = excluded.blob_object_key,
+  object_key = excluded.object_key,
+  media_type = excluded.media_type,
+  byte_size = excluded.byte_size,
+  sha256 = excluded.sha256,
+  crc32 = excluded.crc32,
   width = excluded.width,
   height = excluded.height;

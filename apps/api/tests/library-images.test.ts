@@ -189,14 +189,7 @@ function render(command: TransformCommand, width: number, height: number) {
 
 function imageVariants(db: DatabaseSync) {
   return db
-    .prepare(
-      `SELECT variant.width, variant.purpose, variant.blob_object_key AS objectKey
-         FROM image_variants AS variant
-         JOIN entities AS entity
-           ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-        WHERE entity.deleted = 0
-        ORDER BY variant.width`,
-    )
+    .prepare("SELECT width, purpose, object_key AS objectKey FROM image_variants ORDER BY width")
     .all();
 }
 
@@ -245,9 +238,7 @@ it("deletes an uploaded original with its image, restorably until the trash is p
     300,
   );
   try {
-    const imageId = db
-      .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = 'image'")
-      .get()?.id as string;
+    const imageId = db.prepare("SELECT id FROM images").get()?.id as string;
     const deleteImage = () => {
       const commandId = randomUUIDv7();
       data(
@@ -262,9 +253,7 @@ it("deletes an uploaded original with its image, restorably until the trash is p
       return commandId;
     };
     const sourceDeleted = () =>
-      db
-        .prepare("SELECT deleted FROM entities WHERE entity_type = 'sourceFile' AND entity_id = ?")
-        .get(sourceFileId)?.deleted;
+      db.prepare("SELECT deleted FROM records WHERE id = ?").get(sourceFileId)?.deleted;
     const variants = imageVariants(db);
     const trashId = deleteImage();
     expect(sourceDeleted()).toBe(1);
@@ -274,9 +263,7 @@ it("deletes an uploaded original with its image, restorably until the trash is p
     data(library.restoreTrash(caller, trashId));
     expect(sourceDeleted()).toBe(0);
     expect(imageVariants(db)).toEqual(variants);
-    expect(
-      db.prepare("SELECT 1 AS present FROM images WHERE image_id = ?").get(imageId),
-    ).toBeDefined();
+    expect(db.prepare("SELECT 1 AS present FROM images WHERE id = ?").get(imageId)).toBeDefined();
 
     deleteImage();
     data(await library.purgeTrash(caller, null));
@@ -341,11 +328,7 @@ it("renders an image of the old sizes again and replaces its variants", async ()
     for (const { objectKey } of before) {
       expect(queuedDeletions(db)).toContain(objectKey);
     }
-    const image = db
-      .prepare(
-        "SELECT width, height FROM images JOIN entities ON entity_id = image_id WHERE deleted = 0",
-      )
-      .get();
+    const image = db.prepare("SELECT width, height FROM images").get();
     expect(image).toEqual({ width: 4_096, height: 2_048 });
     expect(data(await library.repair(false, userId))).toMatchObject({
       outdatedImages: 0,
@@ -365,11 +348,11 @@ it("lists only the images a refresh renders, not the other files of their import
       .get() as { source_id: string };
     const songId = randomUUIDv7();
     db.prepare(
-      "INSERT INTO entities(entity_type, entity_id, payload, revision, deleted, updated_at) VALUES ('sourceFile', ?, NULL, 1, 0, ?)",
+      "INSERT INTO records(id, type, revision, deleted, updated_at) VALUES (?, 'sourceFile', 1, 0, ?)",
     ).run(songId, Date.now());
     db.prepare(
-      "INSERT INTO source_files(source_file_id, source_id, user_id, kind, filename, created_at) VALUES (?, ?, ?, 'audio', 'song.flac', ?)",
-    ).run(songId, sourceId, userId, new Date().toISOString());
+      "INSERT INTO source_files(id, source_id, kind, filename, media_type, byte_size, created_at) VALUES (?, ?, 'audio', 'song.flac', 'audio/flac', 1, ?)",
+    ).run(songId, sourceId, new Date().toISOString());
     expect(data(await library.repair(true, userId))).toMatchObject({ queuedImageRefreshes: 1 });
 
     const listed = PublicJobSummarySchema.array()

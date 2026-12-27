@@ -1,26 +1,17 @@
-SELECT artist.entity_id AS id
-FROM entities AS artist
-WHERE artist.entity_type = 'artist'
-  AND artist.entity_id IN (SELECT value FROM json_each(:artistIds))
-  AND artist.deleted = 0
-  AND coalesce(json_extract(artist.payload, '$.description'), '') = ''
-  AND json_extract(artist.payload, '$.sortName') IS NULL
-  AND coalesce(json_array_length(artist.payload, '$.aliases'), 0) = 0
-  -- Neither list depends on the artist, so each is made once however many artists are asked about.
-  AND artist.entity_id NOT IN (
-    SELECT json_extract(credit.value, '$.artistId')
-    FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
-    WHERE owner.entity_type IN ('album', 'track')
-      AND owner.deleted = 0
-      AND json_extract(credit.value, '$.artistId') IS NOT NULL
-      AND owner.entity_id NOT IN (SELECT value FROM json_each(:ignoredOwnerIds))
+SELECT artist.id
+FROM artists AS artist
+WHERE artist.id IN (SELECT value FROM json_each(:artistIds))
+  AND artist.description = ''
+  AND artist.sort_name IS NULL
+  AND NOT EXISTS (SELECT 1 FROM artist_aliases AS alias WHERE alias.artist_id = artist.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM album_credits AS credit
+    WHERE credit.artist_id = artist.id
+      AND credit.album_id NOT IN (SELECT value FROM json_each(:ignoredOwnerIds))
   )
-  AND artist.entity_id NOT IN (
-    SELECT images.owner_id
-    FROM images
-    JOIN entities AS image
-      ON image.entity_type = 'image' AND image.entity_id = images.image_id
-    WHERE images.owner_type = 'artist'
-      AND images.owner_id IS NOT NULL
-      AND image.deleted = 0
-  );
+  AND NOT EXISTS (
+    SELECT 1 FROM track_credits AS credit
+    WHERE credit.artist_id = artist.id
+      AND credit.track_id NOT IN (SELECT value FROM json_each(:ignoredOwnerIds))
+  )
+  AND NOT EXISTS (SELECT 1 FROM images AS image WHERE image.artist_id = artist.id);

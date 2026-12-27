@@ -23,7 +23,7 @@ export default defineConfig({
             "src/playback/schema.ts",
             "src/library/schema.ts",
             "src/library/migrate.ts",
-            "src/jobs/job-tracks.ts",
+            "src/library/relational-schema.ts",
             "src/sync/ordered-relations.ts",
           ],
           output: [".reylo-dev/**"],

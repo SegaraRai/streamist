@@ -1,3 +1,10 @@
-SELECT image_id AS id, owner_type, owner_id
+SELECT
+  id,
+  CASE
+    WHEN album_id IS NOT NULL THEN 'album'
+    WHEN artist_id IS NOT NULL THEN 'artist'
+    ELSE 'playlist'
+  END AS owner_type,
+  COALESCE(album_id, artist_id, playlist_id) AS owner_id
 FROM images
-WHERE image_id = :imageId;
+WHERE id = :imageId;

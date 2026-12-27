@@ -9,247 +9,306 @@ import { mediaTypeForAudioVariant } from "@streamist/core/media";
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { ensureOrderRows, orderedIds, sortByOrder } from "./ordering.ts";
-import getAudioVariant from "./queries/entities/get-audio-variant.sql";
-import getImageVariant from "./queries/entities/get-image-variant.sql";
-import getImage from "./queries/entities/get-image.sql";
-import getSourceFile from "./queries/entities/get-source-file.sql";
-import listActive from "./queries/entities/list-active.sql";
-import listByKeys from "./queries/entities/list-by-keys.sql";
-import listImagesByOwners from "./queries/entities/list-images-by-owners.sql";
-import listImages from "./queries/entities/list-images.sql";
-import listLiveEntitiesByType from "./queries/entities/list-live-entities-by-type.sql";
-import { currentRevision } from "./store.ts";
+import listImageRefsByOwners from "./queries/entities/list-image-refs-by-owners.sql";
+import listRefsByIds from "./queries/entities/list-refs-by-ids.sql";
+import listRefsByTypes from "./queries/entities/list-refs-by-types.sql";
+import listRefs from "./queries/entities/list-refs.sql";
+import readAlbums from "./queries/entities/read-albums.sql";
+import readArtists from "./queries/entities/read-artists.sql";
+import readAttachments from "./queries/entities/read-attachments.sql";
+import readAudioVariants from "./queries/entities/read-audio-variants.sql";
+import readImageVariants from "./queries/entities/read-image-variants.sql";
+import readImages from "./queries/entities/read-images.sql";
+import readPlaylists from "./queries/entities/read-playlists.sql";
+import readSourceFiles from "./queries/entities/read-source-files.sql";
+import readSources from "./queries/entities/read-sources.sql";
+import readTags from "./queries/entities/read-tags.sql";
+import readTrackTexts from "./queries/entities/read-track-texts.sql";
+import readTracks from "./queries/entities/read-tracks.sql";
+import { currentRevision, libraryOwner } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
-import type { AudioVariantRow, EntityRow, ImageVariantRow, SourceFileRow } from "./types.ts";
+
+export type EntityType = Entity["entityType"];
+export type TypedEntity<T extends EntityType> = Extract<Entity, { entityType: T }>;
+
+/** The record of a live entity: what is known of it before its own table is read. */
+export interface EntityRef {
+  id: string;
+  type: string;
+  revision: number;
+  updated_at: number;
+}
+
+/** Entities read by one query: a value it takes may hold 2 MB, which IDs would fill at about 50,000. */
+const READ_STEP = 5_000;
+
+const json = (value: string | null): unknown => (value === null ? null : JSON.parse(value));
+
+const releaseDate = (row: { release_date: string | null; release_precision: string | null }) =>
+  row.release_date === null ? null : { value: row.release_date, precision: row.release_precision };
+
+/** What the table of each type tells of some entities, beyond what every record has. */
+const readers: Partial<
+  Record<
+    string,
+    (lib: LibraryDurableObject, idsJson: string, withTexts: boolean) => { id: string }[]
+  >
+> = {
+  artist: (lib, idsJson) =>
+    readArtists.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      name: row.name,
+      sortName: row.sort_name,
+      language: row.language,
+      description: row.description,
+      aliases: row.aliases_json,
+      createdAt: row.created_at,
+    })),
+  tag: (lib, idsJson) =>
+    readTags.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      name: row.name,
+      createdAt: row.created_at,
+    })),
+  source: (lib, idsJson) =>
+    readSources.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      filename: row.filename,
+      createdAt: row.created_at,
+    })),
+  album: (lib, idsJson) =>
+    readAlbums.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      title: row.title,
+      sortTitle: row.sort_title,
+      language: row.language,
+      description: row.description,
+      releaseDate: releaseDate(row),
+      discs: row.discs_json,
+      credits: row.credits_json,
+      tagIds: row.tag_ids_json,
+      createdAt: row.created_at,
+    })),
+  track: (lib, idsJson, withTexts) => {
+    const texts = new Map(
+      withTexts ? readTrackTexts.runSync(lib.sql, { idsJson }).map((row) => [row.id, row]) : [],
+    );
+    return readTracks.runSync(lib.sql, { idsJson }).map((row) => {
+      const text = texts.get(row.id);
+      return {
+        id: row.id,
+        title: row.title,
+        sortTitle: row.sort_title,
+        language: row.language,
+        albumId: row.album_id,
+        credits: row.credits_json,
+        sourceFileId: row.source_file_id,
+        discNumber: row.disc_number,
+        trackNumber: row.track_number,
+        durationMs: row.duration_ms,
+        releaseDate: releaseDate(row),
+        genre: row.genre,
+        bpm: row.bpm,
+        isrc: row.isrc,
+        cueRange: json(row.cue_range_json),
+        cueFlags: json(row.cue_flags_json),
+        pregapFrames: row.pregap_frames,
+        postgapFrames: row.postgap_frames,
+        tagIds: row.tag_ids_json,
+        ...(withTexts && {
+          comment: text?.comment ?? null,
+          lyrics: text?.lyrics ?? null,
+          sourceTags: json(text?.source_tags_json ?? null),
+        }),
+        createdAt: row.created_at,
+      };
+    });
+  },
+  playlist: (lib, idsJson) =>
+    readPlaylists.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      entries: row.entries_json,
+      createdAt: row.created_at,
+    })),
+  image: (lib, idsJson) =>
+    readImages.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      name: row.name,
+      owner:
+        row.album_id !== null
+          ? { type: "album", id: row.album_id }
+          : row.artist_id !== null
+            ? { type: "artist", id: row.artist_id }
+            : { type: "playlist", id: row.playlist_id },
+      role: row.role,
+      sourceFileId: row.source_file_id,
+      width: row.width,
+      height: row.height,
+      palette: json(row.palette_json),
+      ...(row.placeholder === null ? {} : { placeholder: row.placeholder }),
+      createdAt: row.created_at,
+    })),
+  attachment: (lib, idsJson) =>
+    readAttachments.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      name: row.name,
+      albumId: row.album_id,
+      sourceFileId: row.source_file_id,
+      createdAt: row.created_at,
+    })),
+  sourceFile: (lib, idsJson) =>
+    readSourceFiles.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      sourceId: row.source_id,
+      kind: row.kind,
+      filename: row.filename,
+      mediaType: row.media_type,
+      byteSize: row.byte_size,
+      sha256: row.sha256,
+      crc32: row.crc32,
+      objectKey: row.object_key,
+      parentSourceFileId: row.parent_source_file_id,
+      cueSheetFileId: row.cue_sheet_file_id,
+      cueFileIndex: row.cue_file_index,
+      cueFileName: row.cue_file_name,
+      ...(json(row.media_info_json) as object | null),
+      createdAt: row.created_at,
+    })),
+  audioVariant: (lib, idsJson) =>
+    readAudioVariants.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      trackId: row.track_id,
+      purpose: row.purpose,
+      format: row.format,
+      mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
+      objectKey: row.object_key,
+      byteSize: row.byte_size,
+      sha256: row.sha256,
+      crc32: row.crc32,
+      durationMs: row.duration_ms,
+      createdAt: row.created_at,
+    })),
+  imageVariant: (lib, idsJson) =>
+    readImageVariants.runSync(lib.sql, { idsJson }).map((row) => ({
+      id: row.id,
+      imageId: row.image_id,
+      purpose: row.purpose,
+      format: row.format,
+      mediaType: row.media_type,
+      objectKey: row.object_key,
+      byteSize: row.byte_size,
+      sha256: row.sha256,
+      crc32: row.crc32,
+      width: row.width,
+      height: row.height,
+      createdAt: row.created_at,
+    })),
+};
+
+/**
+ * What the tables hold of these entities, in their order, before a schema has checked it. Without
+ * `withTexts`, tracks come without their comment, lyrics and source tags.
+ */
+export function entityValues(
+  lib: LibraryDurableObject,
+  refs: readonly EntityRef[],
+  { withTexts = true }: { withTexts?: boolean } = {},
+): { entityType: string; id: string }[] {
+  if (refs.length === 0) {
+    return [];
+  }
+  const userId = libraryOwner(lib);
+  const values = new Map<string, object>();
+  for (const [type, ofType] of Map.groupBy(refs, (ref) => ref.type)) {
+    for (let start = 0; start < ofType.length; start += READ_STEP) {
+      const ids = ofType.slice(start, start + READ_STEP).map(({ id }) => id);
+      for (const value of readers[type]!(lib, JSON.stringify(ids), withTexts)) {
+        values.set(value.id, value);
+      }
+    }
+  }
+  return refs.map((ref) => {
+    const value = values.get(ref.id);
+    if (!value) {
+      throw new Error(`Missing row of ${ref.type} ${ref.id}`);
+    }
+    return {
+      ...value,
+      id: ref.id,
+      entityType: ref.type,
+      userId,
+      revision: ref.revision,
+      updatedAt: new Date(ref.updated_at).toISOString(),
+    };
+  });
+}
+
+function readEntities(lib: LibraryDurableObject, refs: readonly EntityRef[]): Entity[] {
+  return entityValues(lib, refs).map((value) => EntitySchema.parse(value));
+}
 
 export function activeEntities(lib: LibraryDurableObject): Entity[] {
-  return listActive.runSync(lib.sql).map((row) => projectEntity(lib, row));
+  return readEntities(lib, listRefs.runSync(lib.sql));
+}
+
+/** The records of live entities of these types, in the order they last changed. */
+export function refsOfTypes(lib: LibraryDurableObject, types: readonly EntityType[]): EntityRef[] {
+  return listRefsByTypes.runSync(lib.sql, { typesJson: JSON.stringify(types) });
+}
+
+export function refsOfIds(lib: LibraryDurableObject, ids: Iterable<string>): EntityRef[] {
+  // One binding however many IDs there are: a Durable Object's query takes at most 100.
+  return listRefsByIds.runSync(lib.sql, { idsJson: JSON.stringify([...ids]) });
 }
 
 export function entitiesByKeys(
   lib: LibraryDurableObject,
   keys: readonly {
-    entityType: Entity["entityType"];
+    entityType: EntityType;
     entityId: string;
   }[],
 ): Entity[] {
   if (keys.length === 0) {
     return [];
   }
-  return listByKeys
-    .runSync(lib.sql, {
-      // One binding however many keys there are: a Durable Object's query takes at most 100.
-      keysJson: JSON.stringify(keys.map(({ entityType, entityId }) => [entityType, entityId])),
-    })
-    .map((row) => projectEntity(lib, row));
+  const asked = new Set(keys.map(({ entityType, entityId }) => entityKey(entityType, entityId)));
+  return readEntities(
+    lib,
+    refsOfIds(
+      lib,
+      keys.map(({ entityId }) => entityId),
+    ).filter(({ type, id }) => asked.has(entityKey(type, id))),
+  );
 }
 
-export function libraryEntity(
+export function libraryEntity<T extends EntityType>(
   lib: LibraryDurableObject,
-  entityType: Entity["entityType"],
+  entityType: T,
   entityId: string,
-): Entity | undefined {
-  return entitiesByKeys(lib, [{ entityType, entityId }])[0];
+): TypedEntity<T> | undefined {
+  return entitiesByKeys(lib, [{ entityType, entityId }])[0] as TypedEntity<T> | undefined;
 }
 
-export function entitiesByTypes(
-  lib: LibraryDurableObject,
-  types: readonly Entity["entityType"][],
-): Entity[] {
-  if (types.length === 0) {
-    return [];
-  }
-
-  return listLiveEntitiesByType
-    .runSync(lib.sql, { typesJson: JSON.stringify(types) })
-    .map((row) => projectEntity(lib, row));
+export function entitiesByTypes(lib: LibraryDurableObject, types: readonly EntityType[]): Entity[] {
+  return types.length === 0 ? [] : readEntities(lib, refsOfTypes(lib, types));
 }
 
-export function sourceFileEntity(
-  lib: LibraryDurableObject,
-  row: SourceFileRow,
-  entity: EntityRow,
-): Entity {
-  const stored = row.media_info_json
-    ? (JSON.parse(row.media_info_json) as { audio?: unknown; image?: unknown })
-    : null;
-  return EntitySchema.parse({
-    entityType: "sourceFile",
-    id: row.source_file_id,
-    sourceId: row.source_id,
-    userId: row.user_id,
-    kind: row.kind,
-    filename: row.filename,
-    mediaType: row.media_type,
-    byteSize: row.byte_size,
-    sha256: row.sha256,
-    crc32: row.crc32,
-    objectKey: row.object_key,
-    parentSourceFileId: row.parent_source_file_id,
-    cueSheetFileId: row.cue_sheet_file_id,
-    cueFileIndex: row.cue_file_index,
-    cueFileName: row.cue_file_name,
-    ...(stored?.audio ? { audio: stored.audio } : {}),
-    ...(stored?.image ? { image: stored.image } : {}),
-    revision: entity.revision,
-    createdAt: row.created_at,
-    updatedAt: new Date(entity.updated_at).toISOString(),
-  });
-}
-
-export function audioVariantEntity(
-  lib: LibraryDurableObject,
-  row: AudioVariantRow,
-  entity: EntityRow,
-): Entity {
-  return EntitySchema.parse({
-    entityType: "audioVariant",
-    id: row.variant_id,
-    userId: row.user_id,
-    trackId: row.track_id,
-    purpose: row.purpose,
-    format: row.format,
-    mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
-    objectKey: row.object_key,
-    byteSize: row.byte_size,
-    sha256: row.sha256,
-    crc32: row.crc32,
-    durationMs: row.duration_ms,
-    revision: entity.revision,
-    createdAt: row.created_at,
-    updatedAt: new Date(entity.updated_at).toISOString(),
-  });
-}
-
-export function imageVariantEntity(
-  lib: LibraryDurableObject,
-  row: ImageVariantRow,
-  entity: EntityRow,
-): Entity {
-  return EntitySchema.parse({
-    entityType: "imageVariant",
-    id: row.variant_id,
-    userId: row.user_id,
-    imageId: row.image_id,
-    purpose: row.purpose,
-    format: row.format,
-    mediaType: row.media_type,
-    objectKey: row.object_key,
-    byteSize: row.byte_size,
-    sha256: row.sha256,
-    crc32: row.crc32,
-    width: row.width,
-    height: row.height,
-    revision: entity.revision,
-    createdAt: row.created_at,
-    updatedAt: new Date(entity.updated_at).toISOString(),
-  });
-}
-
-/** The images of the library, or only one of them, or those of some owners. */
+/** The images of the library, or those of some owners. */
 export function storedImages(
   lib: LibraryDurableObject,
-  only?: { imageId: string } | { ownerIds: readonly string[] },
-): Map<string, Extract<Entity, { entityType: "image" }>> {
-  const images = new Map<string, Extract<Entity, { entityType: "image" }>>();
-  const rows = !only
-    ? listImages.runSync(lib.sql)
-    : "imageId" in only
-      ? (() => {
-          const row = getImage.runSync(lib.sql, {
-            imageId: only.imageId,
-          });
-          return row ? [row] : [];
-        })()
-      : listImagesByOwners.runSync(lib.sql, {
-          ownerIdsJson: JSON.stringify(only.ownerIds),
-        });
-  for (const image of rows) {
-    const entity = EntitySchema.parse({
-      entityType: "image",
-      id: image.image_id,
-      userId: image.user_id,
-      name: image.name,
-      owner: { type: image.owner_type, id: image.owner_id },
-      role: image.role,
-      sourceFileId: image.source_file_id,
-      width: image.width,
-      height: image.height,
-      palette: {
-        algorithm: image.palette_algorithm,
-        dominant: image.dominant_color,
-        accent: image.accent_color,
-        swatches: JSON.parse(image.palette_swatches_json),
-      },
-      ...(image.placeholder ? { placeholder: image.placeholder } : {}),
-      revision: image.revision,
-      createdAt: image.created_at,
-      updatedAt: new Date(image.updated_at).toISOString(),
-    });
-    if (entity.entityType === "image") {
-      images.set(entity.id, entity);
-    }
-  }
-  return images;
-}
-
-export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity {
-  if (row.entity_type === "sourceFile") {
-    const sourceFile = getSourceFile.runSync(lib.sql, {
-      sourceFileId: row.entity_id,
-    });
-    if (!sourceFile) {
-      throw new Error(`Missing typed source file row: ${row.entity_id}`);
-    }
-    return sourceFileEntity(lib, sourceFile as SourceFileRow, row);
-  }
-  if (row.entity_type === "audioVariant") {
-    const variant = getAudioVariant.runSync(lib.sql, {
-      variantId: row.entity_id,
-    });
-    if (!variant) {
-      throw new Error(`Missing typed audio variant row: ${row.entity_id}`);
-    }
-    return audioVariantEntity(lib, variant as AudioVariantRow, row);
-  }
-  if (row.entity_type === "imageVariant") {
-    const variant = getImageVariant.runSync(lib.sql, {
-      variantId: row.entity_id,
-    });
-    if (!variant) {
-      throw new Error(`Missing typed image variant row: ${row.entity_id}`);
-    }
-    return imageVariantEntity(lib, variant as ImageVariantRow, row);
-  }
-  if (row.entity_type === "image") {
-    const image = storedImages(lib, {
-      imageId: row.entity_id,
-    }).get(row.entity_id);
-    if (!image) {
-      throw new Error(`Missing typed image row: ${row.entity_id}`);
-    }
-    return image;
-  }
-  if (row.payload === null) {
-    throw new Error(`Missing entity payload: ${row.entity_type}`);
-  }
-  const parsed = EntitySchema.parse({
-    ...(JSON.parse(row.payload) as object),
-    revision: row.revision,
-    updatedAt: new Date(row.updated_at).toISOString(),
-  });
-  ensureOrderRows(lib, parsed);
-  if (parsed.entityType === "playlist") {
-    return EntitySchema.parse({
-      ...parsed,
-      entries: sortByOrder(
-        parsed.entries,
-        orderedIds(lib, parsed.entityType, parsed.id, "entries"),
-      ),
-    });
-  }
-  return parsed;
+  ownerIds?: readonly string[],
+): TypedEntity<"image">[] {
+  return readEntities(
+    lib,
+    ownerIds
+      ? listImageRefsByOwners.runSync(lib.sql, {
+          ownerIdsJson: JSON.stringify(ownerIds),
+        })
+      : refsOfTypes(lib, ["image"]),
+  ) as TypedEntity<"image">[];
 }
 
 export function materializeEntities(

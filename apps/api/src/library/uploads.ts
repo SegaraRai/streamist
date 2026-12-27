@@ -5,8 +5,7 @@ import type { SourceFileKind } from "@streamist/core/media";
 import { uuidV7 } from "../utils.ts";
 import { attachmentRoom, newAttachment } from "./attachments.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { projectEntity } from "./entities.ts";
-import getLiveEntity from "./queries/ingest/get-live-entity.sql";
+import { libraryEntity } from "./entities.ts";
 import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
 import { fail, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
@@ -159,12 +158,8 @@ export function recordCueBindings(
   const now = new Date().toISOString();
   const mutations = [];
   for (const [index, { sourceFileId, cueBinding }] of files.entries()) {
-    const row = getLiveEntity.runSync(lib.sql, {
-      entityType: "sourceFile",
-      entityId: sourceFileId,
-    });
-    const entity = row ? projectEntity(lib, row) : null;
-    if (entity?.entityType !== "sourceFile") {
+    const entity = libraryEntity(lib, "sourceFile", sourceFileId);
+    if (!entity) {
       return fail(409, "source file was not found");
     }
     mutations.push({

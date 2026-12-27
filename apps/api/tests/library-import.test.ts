@@ -391,7 +391,7 @@ it("refuses a batch whose album is deleted while its objects are checked", async
       status: 400,
     });
     expect(JSON.stringify(refused)).toContain(`names missing album:${album.id}`);
-    expect(db.prepare("SELECT 1 FROM entities WHERE entity_type = 'track'").all()).toEqual([]);
+    expect(db.prepare("SELECT 1 FROM tracks").all()).toEqual([]);
   } finally {
     db.close();
   }

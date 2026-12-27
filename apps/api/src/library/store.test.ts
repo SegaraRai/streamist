@@ -36,6 +36,7 @@ it("creates a library once, at the first release and with every later migration"
       { version: 24 },
       { version: 25 },
       { version: 26 },
+      { version: 27 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
@@ -46,28 +47,7 @@ it("creates a library once, at the first release and with every later migration"
 it("lets a library of the first release hide jobs from the import history", () => {
   const { db, lib } = library();
   try {
-    migrate(lib);
-    db.exec(`
-      DROP INDEX entities_attachment_album;
-      DROP INDEX entities_attachment_file;
-      DROP TABLE plays;
-      DROP TABLE play_purges;
-      DROP TABLE entity_redirects;
-      DROP INDEX cloud_ready;
-      ALTER TABLE job_items DROP COLUMN cloud_priority;
-      DROP INDEX job_items_progress;
-      DROP TABLE cloud_dispatch;
-      ALTER TABLE job_items DROP COLUMN cloud_retries;
-      ALTER TABLE jobs DROP COLUMN hidden_at;
-      DROP TABLE trash;
-      DROP TABLE trash_objects;
-      DROP INDEX artifacts_item;
-      DROP TABLE ingest_expectations;
-      ALTER TABLE images DROP COLUMN placeholder;
-      ALTER TABLE source_files DROP COLUMN media_info_json;
-      ALTER TABLE library_state DROP COLUMN last_repair_json;
-      DELETE FROM schema_migrations WHERE version > 16;
-    `);
+    migrate(lib, 16);
     migrate(lib);
     expect(
       db.prepare("SELECT name FROM pragma_table_info('jobs') WHERE name = 'hidden_at'").all(),

@@ -134,8 +134,8 @@ it("backs up every table as one gzip file", async () => {
       };
       expect(rows, name).toHaveLength(count);
     }
-    const entities = backup.tables.find(({ name }) => name === "entities");
-    expect(entities?.rows.some(({ entity_id }) => entity_id === trackId)).toBe(true);
+    const entities = backup.tables.find(({ name }) => name === "records");
+    expect(entities?.rows.some(({ id }) => id === trackId)).toBe(true);
   } finally {
     db.close();
   }

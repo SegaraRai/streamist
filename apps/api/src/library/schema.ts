@@ -1,4 +1,3 @@
-import { trackSourceIndex } from "../jobs/job-tracks.ts";
 import { ORDERED_RELATIONS_SCHEMA } from "../sync/ordered-relations.ts";
 
 /** Marks the album `albumId` names, unless it names none or the album is marked already. */
@@ -41,7 +40,9 @@ export const LIBRARY_SCHEMA = `
   CREATE INDEX tracks_by_album
     ON entities(json_extract(payload, '$.albumId'))
     WHERE entity_type = 'track' AND deleted = 0;
-  ${trackSourceIndex};
+  CREATE INDEX IF NOT EXISTS tracks_by_source_file
+    ON entities(json_extract(payload, '$.sourceFileId'))
+    WHERE entity_type = 'track' AND deleted = 0;
 
   CREATE TABLE sync_events (
     revision INTEGER PRIMARY KEY,

@@ -112,13 +112,9 @@ it("previews artist merges without database writes and commits only at the revie
     const updated = ArtistMergePreviewSchema.parse(data(preview()));
     expect(updated.retainedArtist.aliases).toEqual(["Changed"]);
     expect((await apply(updated.revision, merge)).outcome).toBe("applied");
-    expect(
-      db
-        .prepare(
-          "SELECT json_extract(payload,'$.aliases[0]') AS alias FROM entities WHERE deleted=0 AND entity_type='artist'",
-        )
-        .all(),
-    ).toEqual([{ alias: "Changed" }]);
+    expect(db.prepare("SELECT name AS alias FROM artist_aliases").all()).toEqual([
+      { alias: "Changed" },
+    ]);
 
     // Merged artist redirects to the target, and chained merges compress to the final target.
     expect(data(library.entityRedirect(caller, "artist", sourceArtistId))).toEqual({

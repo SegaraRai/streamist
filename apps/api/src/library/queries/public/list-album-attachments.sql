@@ -1,5 +1,5 @@
-SELECT entity_type, entity_id, payload, revision, updated_at
-FROM entities
-WHERE entity_type = 'attachment' AND deleted = 0
-  AND json_extract(payload, '$.albumId') = :albumId::text
-ORDER BY revision, entity_id;
+SELECT record.id, record.type, record.revision, record.updated_at
+FROM attachments AS attachment
+JOIN records AS record ON record.id = attachment.id
+WHERE attachment.album_id = :albumId
+ORDER BY record.revision, record.id;

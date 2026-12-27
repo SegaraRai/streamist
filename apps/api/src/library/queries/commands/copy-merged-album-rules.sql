@@ -5,12 +5,9 @@ INSERT OR IGNORE INTO profile_visibility_rules (
   effect,
   updated_at
 )
-SELECT rule.profile_id, 'track', track.entity_id, rule.effect, :updatedAt
+SELECT rule.profile_id, 'track', track.id, rule.effect, :updatedAt
 FROM profile_visibility_rules AS rule
-JOIN entities AS track
-  ON track.entity_type = 'track'
-  AND track.deleted = 0
-  AND json_extract(track.payload, '$.albumId') = rule.subject_id
+JOIN tracks AS track ON track.album_id = rule.subject_id
 WHERE rule.subject_type = 'album'
   AND rule.subject_id = :sourceAlbumId
   AND NOT EXISTS (

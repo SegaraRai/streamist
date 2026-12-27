@@ -5,6 +5,7 @@ import { scheduleDeletionAlarm } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { LATEST_VERSION, migrate } from "./migrate.ts";
 import listBackupSchema from "./queries/maintenance/list-backup-schema.sql";
+import { INCONSISTENCIES } from "./relational-schema.ts";
 import { fail, ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
@@ -220,4 +221,11 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
     throw new Error("it comes from a newer release of Streamist: update the instance first");
   }
   migrate(lib);
+  // The triggers that keep the tables consistent came after the rows.
+  for (const query of INCONSISTENCIES) {
+    const [found] = sql.exec<{ id: string }>(query).toArray();
+    if (found) {
+      throw new Error(`its tables do not agree on ${found.id}`);
+    }
+  }
 }

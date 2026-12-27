@@ -1,12 +1,17 @@
 import { randomUUIDv7 } from "node:crypto";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { OfflineMutationEnvelopeSchema, type MutationReceipt } from "@streamist/core/library";
+import {
+  EntitySchema,
+  OfflineMutationEnvelopeSchema,
+  type MutationReceipt,
+} from "@streamist/core/library";
 import type { AudioAnalysis } from "@streamist/core/media";
 
 import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { persistEntity } from "../src/library/entity-writes.ts";
 import type { LibraryFailure } from "../src/library/result.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
 
@@ -30,6 +35,7 @@ export async function openLibrary(
   const db = new DatabaseSync(":memory:");
   const kv = new Map<string, unknown>();
   let ready: Promise<void> | undefined;
+  let depth = 0;
   const state = {
     id: {
       name: options.name,
@@ -50,14 +56,18 @@ export async function openLibrary(
       getAlarm: async () => null,
       setAlarm: async () => {},
       transactionSync<T>(fn: () => T): T {
-        db.exec("BEGIN");
+        // Savepoints nest, as the transactions of a Durable Object do.
+        const savepoint = `transaction_${String(depth++)}`;
+        db.exec(`SAVEPOINT ${savepoint}`);
         try {
           const result = fn();
-          db.exec("COMMIT");
+          db.exec(`RELEASE ${savepoint}`);
           return result;
         } catch (error) {
-          db.exec("ROLLBACK");
+          db.exec(`ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
           throw error;
+        } finally {
+          depth -= 1;
         }
       },
       sql: {
@@ -134,6 +144,37 @@ export function audioAnalysis(lufs = -14, blocks = 1_800, truePeakDbtp = -1): Au
 }
 
 /**
+ * Stores an audio file for a track to come from and returns its ID. It is no change of its own, so
+ * that a test counts only those it makes.
+ */
+export function storeAudioFile(
+  library: LibraryDurableObject,
+  { userId, revision }: { userId: string; revision: number },
+): string {
+  const [sourceId, id] = [randomUUIDv7(), randomUUIDv7()];
+  const now = new Date().toISOString();
+  const record = { userId, revision, createdAt: now, updatedAt: now };
+  library.ctx.storage.transactionSync(() => {
+    for (const entity of [
+      { entityType: "source", id: sourceId, kind: "upload", ...record },
+      {
+        entityType: "sourceFile",
+        id,
+        sourceId,
+        kind: "audio",
+        filename: "track.flac",
+        mediaType: "audio/flac",
+        byteSize: 0,
+        ...record,
+      },
+    ]) {
+      persistEntity(library, EntitySchema.parse(entity), revision, Date.now());
+    }
+  });
+  return id;
+}
+
+/**
  * Create a track the way ingest does: its analysis first, then the track, in one transaction.
  * Returns the library revision after the track.
  */
@@ -159,6 +200,7 @@ export function createTrack(
 ): number {
   const now = new Date().toISOString();
   let receipt: MutationReceipt | undefined;
+  const sourceFileId = storeAudioFile(library, { userId, revision });
   library.ctx.storage.transactionSync(() => {
     storeTrackAnalysis(library, track.id, analysis);
     receipt = applyMutationInTransaction(
@@ -177,7 +219,7 @@ export function createTrack(
             entityType: "track",
             userId,
             title: track.title ?? track.id,
-            sourceFileId: randomUUIDv7(),
+            sourceFileId,
             trackNumber: 1,
             durationMs: 1_000,
             revision: 0,
@@ -228,9 +270,11 @@ export function libraryObjectKeys(db: DatabaseSync): string[] {
   return (
     db
       .prepare(
-        `SELECT object_key FROM media_blobs
-         UNION SELECT object_key FROM artifacts WHERE object_key IS NOT NULL
-         UNION SELECT blob_object_key FROM source_files WHERE blob_object_key IS NOT NULL`,
+        `SELECT object_key FROM source_files WHERE object_key IS NOT NULL
+         UNION SELECT object_key FROM audio_variants
+         UNION SELECT object_key FROM image_variants
+         UNION SELECT object_key FROM trash_objects
+         UNION SELECT object_key FROM artifacts WHERE object_key IS NOT NULL`,
       )
       .all() as { object_key: string }[]
   ).map((row) => row.object_key);

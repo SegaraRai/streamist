@@ -1,7 +1,7 @@
 SELECT COUNT(*) AS count
 FROM (
-  SELECT 1 FROM entities
+  SELECT 1 FROM records
   WHERE deleted = 0
-    AND entity_type IN ('album', 'artist', 'attachment', 'image', 'playlist', 'tag', 'track')
+    AND type IN ('album', 'artist', 'attachment', 'image', 'playlist', 'tag', 'track')
   LIMIT :maxRows
 );

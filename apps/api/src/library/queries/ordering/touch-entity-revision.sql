@@ -1,3 +1,3 @@
-UPDATE entities
+UPDATE records
 SET revision = :revision, updated_at = :updatedAt
-WHERE entity_type = :entityType AND entity_id = :entityId;
+WHERE id = :id;

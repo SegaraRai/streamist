@@ -7,7 +7,6 @@ WHERE ji.status = 'succeeded'
   AND j.status IN ('succeeded', 'partially_succeeded')
   AND NOT EXISTS (
     SELECT 1
-    FROM entities AS x
-    WHERE x.entity_type = json_extract(expected.value, '$[0]')
-      AND x.entity_id = json_extract(expected.value, '$[1]')
+    FROM records AS x
+    WHERE x.id = json_extract(expected.value, '$[1]')
   );

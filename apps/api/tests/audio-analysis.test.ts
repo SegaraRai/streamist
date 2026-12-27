@@ -7,7 +7,13 @@ import { TrackAnalysisResponseSchema } from "@streamist/core/media";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+import {
+  audioAnalysis,
+  createTrack,
+  data,
+  openLibrary,
+  storeAudioFile,
+} from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -65,7 +71,7 @@ it("projects track analysis and measures albums as one programme across moves", 
                 title: trackId,
                 albumId,
                 credits: [{ artistId, role: "primary" }],
-                sourceFileId: randomUUIDv7(),
+                sourceFileId: storeAudioFile(library, { userId, revision }),
                 trackNumber: 1,
                 durationMs: 1_000,
                 revision: 0,

@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import { expect, it, vi } from "vite-plus/test";
@@ -244,7 +245,7 @@ it("restores a backup into a new library exactly, and switches to it and back", 
     body: {
       data: {
         rows: {
-          entities: before.rows.entities!.length,
+          records: before.rows.records!.length,
         },
       },
     },
@@ -325,17 +326,10 @@ it("deletes no media from a library that is not in use", async () => {
 
 it("brings a backup of an earlier schema up to date", async () => {
   const t = await instance();
-  const backup = JSON.parse(gunzipSync(t.backups.get(t.key)!).toString("utf8"));
-  // As the release before playback history and attachments left it.
-  const dropped = new Set(["plays", "play_purges"]);
-  backup.schema = backup.schema.filter(
-    (e: { name: string; tbl_name: string }) =>
-      !dropped.has(e.tbl_name) && !e.name.startsWith("entities_attachment_"),
+  t.backups.set(
+    t.key,
+    new Uint8Array(readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url))),
   );
-  backup.tables = backup.tables.filter((e: { name: string }) => !dropped.has(e.name));
-  const versions = backup.tables.find((e: { name: string }) => e.name === "schema_migrations");
-  versions.rows = versions.rows.filter((e: { version: number }) => e.version < 25);
-  t.backups.set(t.key, gzipSync(format(backup)));
   const path = `${t.userId}/libraries/${t.restoredName}`;
   expect((await t.request("PUT", path, { backup: t.key })).status).toBe(200);
   expect(contents(t.restored).schema).toEqual(contents(t.original).schema);
@@ -380,12 +374,17 @@ it("refuses a damaged backup, leaving nothing behind and the account as it was",
     ["{}\n", /not a library backup/u],
     [
       damaged((backup) => {
-        const entities = rowsOf(backup, "entities");
-        entities.rows = entities.rows.filter(
-          (row: { entity_id: string }) => row.entity_id !== t.trackId,
-        );
+        const tracks = rowsOf(backup, "tracks");
+        tracks.rows = tracks.rows.filter((row: { id: string }) => row.id !== t.trackId);
       }),
       /refers to one that is missing|FOREIGN KEY/u,
+    ],
+    [
+      damaged((backup) => {
+        const { rows } = rowsOf(backup, "records");
+        rows.find((row: { id: string }) => row.id === t.trackId).deleted = 1;
+      }),
+      /do not agree on/u,
     ],
     [
       damaged((backup) => {

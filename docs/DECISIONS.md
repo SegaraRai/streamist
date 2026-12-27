@@ -102,6 +102,12 @@ changes, not because an alternative became popular.
 
 ## Library model
 
+- **Each type of entity has its own table, and `records` remembers every ID.** Foreign keys tie live
+  entities to each other, so a deleted one leaves its table at once; its row in `records` stays, so
+  that the ID is never used again, and the trash keeps what a restore needs as JSON. Values that may
+  grow, such as kinds and roles, have no CHECK: SQLite in Durable Objects cannot change one, and
+  rebuilding a table that others refer to deletes their rows without an error. A library belongs to
+  one account, which `library_state` names once.
 - **Playlist order uses private Fraci keys** stored as SQLite BLOBs, so a move writes one row.
   Snapshots expose ordered ID arrays and sync events expose anchors, so clients never depend on
   the key encoding.

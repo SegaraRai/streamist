@@ -132,10 +132,7 @@ async function importAlbum({
 
 function liveSourceFiles(db: DatabaseSync) {
   return db
-    .prepare(
-      `SELECT entity_id AS id FROM entities WHERE entity_type = 'sourceFile' AND deleted = 0
-        ORDER BY entity_id`,
-    )
+    .prepare("SELECT id FROM source_files ORDER BY id")
     .all()
     .map(({ id }) => id);
 }
@@ -148,9 +145,7 @@ function queuedDeletions(db: DatabaseSync) {
 }
 
 const entityId = (db: DatabaseSync, entityType: string) =>
-  db
-    .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = ? AND deleted = 0")
-    .get(entityType)?.id as string;
+  db.prepare("SELECT id FROM records WHERE type = ? AND deleted = 0").get(entityType)?.id as string;
 
 it("deletes a track's original with the track and the log with the album, once the trash is purged", async () => {
   const { db, library, caller, userId, audio, log } = await importAlbum({

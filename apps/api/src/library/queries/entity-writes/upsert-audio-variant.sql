@@ -1,14 +1,17 @@
 INSERT INTO audio_variants(
-  variant_id, user_id, track_id, purpose, format, blob_object_key,
-  duration_ms, created_at
+  id, track_id, purpose, format, object_key, media_type, byte_size, sha256, crc32, duration_ms,
+  created_at
 ) VALUES (
-  :variantId, :userId, :trackId, :purpose, :format, :blobObjectKey,
+  :id, :trackId, :purpose, :format, :objectKey, :mediaType, :byteSize, :sha256, :crc32,
   :durationMs, :createdAt
 )
-ON CONFLICT(variant_id) DO UPDATE SET
-  user_id = excluded.user_id,
+ON CONFLICT(id) DO UPDATE SET
   track_id = excluded.track_id,
   purpose = excluded.purpose,
   format = excluded.format,
-  blob_object_key = excluded.blob_object_key,
+  object_key = excluded.object_key,
+  media_type = excluded.media_type,
+  byte_size = excluded.byte_size,
+  sha256 = excluded.sha256,
+  crc32 = excluded.crc32,
   duration_ms = excluded.duration_ms;

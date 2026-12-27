@@ -10,7 +10,6 @@ import {
 } from "@streamist/core/ingest";
 import {
   ArtistCreditsSchema,
-  EntitySchema,
   OfflineMutationEnvelopeSchema,
   entityKey,
   sameReleaseDate,
@@ -26,7 +25,7 @@ import {
   uploadMediaType,
   type AudioAnalysis,
 } from "@streamist/core/media";
-import { ArtistIdSchema } from "@streamist/core/primitives";
+import { AlbumIdSchema, ArtistIdSchema } from "@streamist/core/primitives";
 import { TEXT_MAX_LENGTH } from "@streamist/core/text";
 
 import { uuidV7 } from "../utils.ts";
@@ -38,18 +37,17 @@ import { importedAttachments } from "./attachments.ts";
 import { dispatchCloud } from "./cloud-jobs.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { materializeEntities, projectEntity } from "./entities.ts";
+import { entitiesByKeys, libraryEntity, materializeEntities } from "./entities.ts";
 import { refreshImage } from "./image-refresh.ts";
 import { recomputeJob } from "./jobs.ts";
 import { applyInspectResult } from "./metadata-backfill.ts";
-import countOwnerImages from "./queries/ingest/count-owner-images.sql";
+import countOwnerImages from "./queries/images/count-owner-images.sql";
 import enqueueDiscardedObject from "./queries/ingest/enqueue-discarded-object.sql";
 import enqueueUnreferencedArtifactDeletion from "./queries/ingest/enqueue-unreferenced-artifact-deletion.sql";
 import findImageWithPicture from "./queries/ingest/find-image-with-picture.sql";
 import findRelatedTrackBySource from "./queries/ingest/find-related-track-by-source.sql";
 import findRoleHolder from "./queries/ingest/find-role-holder.sql";
 import getItemCommand from "./queries/ingest/get-item-command.sql";
-import getLiveEntity from "./queries/ingest/get-live-entity.sql";
 import listDeletedEntityIds from "./queries/ingest/list-deleted-entity-ids.sql";
 import listImportedTracks from "./queries/ingest/list-imported-tracks.sql";
 import listItemsMissingEntities from "./queries/ingest/list-items-missing-entities.sql";
@@ -63,7 +61,6 @@ import upsertSourceFileTags from "./queries/ingest/upsert-source-file-tags.sql";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
-import type { EntityRow } from "./types.ts";
 
 /** Drops repeats: names that differ only in width or case are one artist. */
 function uniqueCredits<
@@ -411,19 +408,12 @@ export function recordSourceDigests(
   command: TransformCommand,
   source: TransformResult["source"],
 ): void {
-  const row = getLiveEntity.runSync(lib.sql, {
-    entityType: "sourceFile",
-    entityId: command.sourceFileId,
-  });
-  const sourceFile = row ? projectEntity(lib, row) : null;
-  const sameDigests =
-    sourceFile?.entityType === "sourceFile" &&
-    sourceFile.sha256 === source.sha256 &&
-    sourceFile.crc32 === source.crc32;
+  const sourceFile = libraryEntity(lib, "sourceFile", command.sourceFileId);
+  const sameDigests = sourceFile?.sha256 === source.sha256 && sourceFile.crc32 === source.crc32;
   const addsAudio = Boolean(source.audio);
   const addsImage = Boolean(source.image);
   if (
-    sourceFile?.entityType !== "sourceFile" ||
+    !sourceFile ||
     (sameDigests &&
       (!addsAudio || JSON.stringify(sourceFile.audio) === JSON.stringify(source.audio)) &&
       (!addsImage || JSON.stringify(sourceFile.image) === JSON.stringify(source.image)))
@@ -480,9 +470,8 @@ type ImageOwner = {
   id: string;
 };
 
-function imageEntity(lib: LibraryDurableObject, row: EntityRow | null | undefined) {
-  const entity = row ? projectEntity(lib, row) : null;
-  return entity?.entityType === "image" ? entity : null;
+function imageEntity(lib: LibraryDurableObject, row: { id: string } | null | undefined) {
+  return (row && libraryEntity(lib, "image", row.id)) ?? null;
 }
 
 /** Another image of the owner whose original is the same picture. */
@@ -495,7 +484,6 @@ function imageWithPicture(
   return imageEntity(
     lib,
     findImageWithPicture.runSync(lib.sql, {
-      ownerType: owner.type,
       ownerId: owner.id,
       imageId,
       sha256,
@@ -719,7 +707,6 @@ function addImage(
 function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: readonly unknown[]) {
   const stored =
     countOwnerImages.runSync(lib.sql, {
-      ownerType: owner.type,
       ownerId: owner.id,
     })?.count ?? 0;
   const adding = entities.filter(
@@ -735,7 +722,6 @@ function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, 
   return imageEntity(
     lib,
     findRoleHolder.runSync(lib.sql, {
-      ownerType: owner.type,
       ownerId: owner.id,
       role,
       imageId,
@@ -745,15 +731,15 @@ function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, 
 
 /** The tracks an import has already added to its album. */
 function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: string) {
-  return listImportedTracks
-    .runSync(lib.sql, {
-      albumId,
-      sourceId,
-    })
-    .flatMap((row) => {
-      const entity = projectEntity(lib, row);
-      return entity.entityType === "track" ? [entity satisfies Track] : [];
-    });
+  return entitiesByKeys(
+    lib,
+    listImportedTracks
+      .runSync(lib.sql, {
+        albumId,
+        sourceId,
+      })
+      .map(({ id }) => ({ entityType: "track" as const, entityId: id })),
+  ).filter((entity): entity is Track & { entityType: "track" } => entity.entityType === "track");
 }
 
 /** The credits earlier files of an import gave the album; a name no artist has matches nothing. */
@@ -794,12 +780,8 @@ export function materializeIngest(
     return;
   }
   const now = new Date().toISOString();
-  const sourceFileRow = getLiveEntity.runSync(lib.sql, {
-    entityType: "sourceFile",
-    entityId: command.sourceFileId,
-  });
-  const sourceFile = sourceFileRow ? projectEntity(lib, sourceFileRow) : null;
-  const sourceId = sourceFile?.entityType === "sourceFile" ? sourceFile.sourceId : null;
+  const sourceFile = libraryEntity(lib, "sourceFile", command.sourceFileId);
+  const sourceId = sourceFile?.sourceId ?? null;
   const ready = new Map(
     artifacts
       .filter(
@@ -835,17 +817,13 @@ export function materializeIngest(
           } as const)
         : undefined);
     if (!imageOwner && sourceId) {
-      const relatedTrackRow = findRelatedTrackBySource.runSync(lib.sql, {
+      const relatedTrack = findRelatedTrackBySource.runSync(lib.sql, {
         sourceId,
       });
-      const relatedTrack =
-        relatedTrackRow && relatedTrackRow.payload !== null
-          ? EntitySchema.safeParse(JSON.parse(relatedTrackRow.payload))
-          : null;
-      if (relatedTrack?.success && relatedTrack.data.entityType === "track") {
+      if (relatedTrack) {
         imageOwner = {
           type: "album",
-          id: relatedTrack.data.albumId,
+          id: AlbumIdSchema.parse(relatedTrack.album_id),
         };
       }
     }
@@ -899,17 +877,13 @@ export function materializeIngest(
     const ownerIsIngestAlbum =
       imageOwner?.type === "album" && imageOwner.id === command.ingestPlan?.album.id;
     if (imageArtifacts.length > 0 && imageOwner && !ownerIsIngestAlbum) {
-      const ownerRow = getLiveEntity.runSync(lib.sql, {
-        entityType: imageOwner.type,
-        entityId: imageOwner.id,
-      });
-      if (!ownerRow) {
+      if (!entityExists(lib, imageOwner.type, imageOwner.id)) {
         throw new Error("Image owner was not found");
       }
     }
   }
   if (command.ingestPlan && command.embeddedPictures) {
-    const audioName = sourceFile?.entityType === "sourceFile" ? sourceFile.filename : "Artwork";
+    const audioName = sourceFile?.filename ?? "Artwork";
     for (const picture of pictures ?? []) {
       const plan = embeddedPicturePlan(command, picture.picture);
       if (!plan) {
@@ -1005,11 +979,8 @@ export function materializeIngest(
       ],
     };
   }
-  const existingAlbumRow = getLiveEntity.runSync(lib.sql, {
-    entityType: "album",
-    entityId: ingestPlan.album.id,
-  });
-  if (!existingAlbumRow && ingestPlan.targetAlbumId) {
+  const existingAlbum = libraryEntity(lib, "album", ingestPlan.album.id);
+  if (!existingAlbum && ingestPlan.targetAlbumId) {
     throw new Error("Target album no longer exists");
   }
   // The files of an import finish in any order, so each one settles the album again from the tags
@@ -1036,7 +1007,7 @@ export function materializeIngest(
   // Names become artists here, inside the import's transaction: an artist made by an earlier
   // ingest or by hand is found, and one name never becomes two artists.
   const replacePlaceholderAlbum =
-    Boolean(existingAlbumRow) &&
+    Boolean(existingAlbum) &&
     !ingestPlan.useSourceMetadata &&
     !ingestPlan.targetAlbumId &&
     ingestPlan.tracks.length > 0 &&
@@ -1044,7 +1015,7 @@ export function materializeIngest(
     importedTracks(lib, sourceId!, ingestPlan.album.id).length === 0;
   const resolvedArtists = resolveLibraryArtistNames(lib, [
     ...(after?.artistNames ??
-      (!existingAlbumRow || replacePlaceholderAlbum ? ingestPlan.album.artistNames : [])),
+      (!existingAlbum || replacePlaceholderAlbum ? ingestPlan.album.artistNames : [])),
     ...ingestPlan.tracks.flatMap((track) => [
       ...track.artistNames,
       ...track.contributors.map(({ name }) => name),
@@ -1089,7 +1060,7 @@ export function materializeIngest(
         role: "primary",
       })),
     );
-  if (!existingAlbumRow) {
+  if (!existingAlbum) {
     entities.push({
       entityType: "album",
       id: ingestPlan.album.id,
@@ -1105,64 +1076,62 @@ export function materializeIngest(
       updatedAt: now,
     });
   } else {
-    const album = projectEntity(lib, existingAlbumRow);
-    if (album.entityType === "album") {
-      const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
-      albumReleaseDate = album.releaseDate ?? sourceReleaseDate;
-      let { title, credits } = album;
-      if (replacePlaceholderAlbum) {
-        const settled = primaryCredits(ingestPlan.album.artistNames);
-        if (creditKey(credits) !== creditKey(settled)) {
-          replacedArtistIds = credits.map((credit) => credit.artistId);
-          credits = ArtistCreditsSchema.parse(settled);
-        }
-        title = ingestPlan.album.title;
+    const album = existingAlbum;
+    const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
+    albumReleaseDate = album.releaseDate ?? sourceReleaseDate;
+    let { title, credits } = album;
+    if (replacePlaceholderAlbum) {
+      const settled = primaryCredits(ingestPlan.album.artistNames);
+      if (creditKey(credits) !== creditKey(settled)) {
+        replacedArtistIds = credits.map((credit) => credit.artistId);
+        credits = ArtistCreditsSchema.parse(settled);
       }
-      if (before && after && tagged) {
-        // Only what the tags said so far is replaced; anything else was edited since.
-        if (title === before.title) {
-          title = after.title;
-        }
-        const settled = primaryCredits(after.artistNames);
-        if (
-          creditKey(credits) === creditKey(knownCredits(lib, before.artistNames)) &&
-          creditKey(credits) !== creditKey(settled)
-        ) {
-          replacedArtistIds = credits.map((credit) => credit.artistId);
-          credits = ArtistCreditsSchema.parse(settled);
-        }
-        if (album.releaseDate && sameReleaseDate(album.releaseDate, before.releaseDate)) {
-          albumReleaseDate = after.releaseDate ?? album.releaseDate;
-        }
-        if (album.releaseDate && !sameReleaseDate(album.releaseDate, albumReleaseDate)) {
-          // A track holds its date only where it differs from the album's.
-          for (const track of tagged.siblings) {
-            const releaseDate = track.releaseDate ?? album.releaseDate;
-            if (track.sourceTags?.releaseDate && track.id !== tagged.track.id) {
-              entities.push({
-                ...track,
-                releaseDate: sameReleaseDate(releaseDate, albumReleaseDate) ? null : releaseDate,
-                updatedAt: now,
-              });
-            }
+      title = ingestPlan.album.title;
+    }
+    if (before && after && tagged) {
+      // Only what the tags said so far is replaced; anything else was edited since.
+      if (title === before.title) {
+        title = after.title;
+      }
+      const settled = primaryCredits(after.artistNames);
+      if (
+        creditKey(credits) === creditKey(knownCredits(lib, before.artistNames)) &&
+        creditKey(credits) !== creditKey(settled)
+      ) {
+        replacedArtistIds = credits.map((credit) => credit.artistId);
+        credits = ArtistCreditsSchema.parse(settled);
+      }
+      if (album.releaseDate && sameReleaseDate(album.releaseDate, before.releaseDate)) {
+        albumReleaseDate = after.releaseDate ?? album.releaseDate;
+      }
+      if (album.releaseDate && !sameReleaseDate(album.releaseDate, albumReleaseDate)) {
+        // A track holds its date only where it differs from the album's.
+        for (const track of tagged.siblings) {
+          const releaseDate = track.releaseDate ?? album.releaseDate;
+          if (track.sourceTags?.releaseDate && track.id !== tagged.track.id) {
+            entities.push({
+              ...track,
+              releaseDate: sameReleaseDate(releaseDate, albumReleaseDate) ? null : releaseDate,
+              updatedAt: now,
+            });
           }
         }
       }
-      if (
-        discs !== album.discs ||
-        title !== album.title ||
-        credits !== album.credits ||
-        albumReleaseDate !== album.releaseDate
-      ) {
-        entities.push({
-          ...album,
-          title,
-          credits,
-          discs,
-          releaseDate: albumReleaseDate,
-          updatedAt: now,
-        });
-      }
+    }
+    if (
+      discs !== album.discs ||
+      title !== album.title ||
+      credits !== album.credits ||
+      albumReleaseDate !== album.releaseDate
+    ) {
+      entities.push({
+        ...album,
+        title,
+        credits,
+        discs,
+        releaseDate: albumReleaseDate,
+        updatedAt: now,
+      });
     }
   }
   for (const track of ingestPlan.tracks) {

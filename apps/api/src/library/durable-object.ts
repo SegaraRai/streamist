@@ -505,7 +505,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   /** Images an owner has, for the ceiling an image upload checks. */
   imageCount(owner: { type: string; id: string }): number {
-    const row = countOwnerImages.runSync(this.sql, { ownerType: owner.type, ownerId: owner.id });
+    const row = countOwnerImages.runSync(this.sql, { ownerId: owner.id });
     return row?.count ?? 0;
   }
 

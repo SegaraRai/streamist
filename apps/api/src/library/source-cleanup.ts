@@ -69,7 +69,7 @@ export function unusedSourceFileDeletes(
     if (!file || inUse(lib, sourceFileId, gone)) {
       continue;
     }
-    deleted.set(sourceFileId, file.blob_object_key);
+    deleted.set(sourceFileId, file.object_key);
     sources.add(file.source_id);
   }
   for (const sourceId of sources) {
@@ -83,7 +83,7 @@ export function unusedSourceFileDeletes(
     if (media.every(({ source_file_id }) => deleted.has(source_file_id))) {
       for (const file of uploaded) {
         if (!inUse(lib, file.source_file_id, gone)) {
-          deleted.set(file.source_file_id, file.blob_object_key);
+          deleted.set(file.source_file_id, file.object_key);
         }
       }
     }
@@ -195,7 +195,7 @@ export function discardUncommittedSource(
       type: "delete",
       entityType: "sourceFile",
       entityId: file.source_file_id,
-      objectKey: file.blob_object_key,
+      objectKey: file.object_key,
     }));
   lib.ctx.storage.transactionSync(() => applySourceFileDeletes(lib, deletes, "uncommitted_upload"));
   return {

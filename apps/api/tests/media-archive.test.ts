@@ -138,9 +138,7 @@ async function importAlbum() {
       },
     ]),
   );
-  const albumId = db
-    .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = 'album' AND deleted = 0")
-    .get()?.id as string;
+  const albumId = db.prepare("SELECT id FROM albums").get()?.id as string;
   return {
     library,
     caller,

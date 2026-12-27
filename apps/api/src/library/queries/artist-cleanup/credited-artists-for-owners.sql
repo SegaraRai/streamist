@@ -1,4 +1,5 @@
-SELECT DISTINCT json_extract(credit.value, '$.artistId') AS id
-FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
-WHERE owner.entity_type IN ('album', 'track')
-  AND owner.entity_id IN (SELECT value FROM json_each(:ownerIds));
+SELECT artist_id AS id FROM album_credits
+WHERE album_id IN (SELECT value FROM json_each(:ownerIds))
+UNION
+SELECT artist_id AS id FROM track_credits
+WHERE track_id IN (SELECT value FROM json_each(:ownerIds));

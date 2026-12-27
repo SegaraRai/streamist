@@ -13,8 +13,6 @@ import { enqueueObjectDeletion, entityWriter } from "./entity-writes.ts";
 import deleteTrashObjects from "./queries/trash/delete-trash-objects.sql";
 import deleteTrash from "./queries/trash/delete-trash.sql";
 import getActive from "./queries/trash/get-active.sql";
-import getMediaBlobArchiveInfo from "./queries/trash/get-media-blob-archive-info.sql";
-import getMediaBlobSize from "./queries/trash/get-media-blob-size.sql";
 import getNextPurge from "./queries/trash/get-next-purge.sql";
 import getSourceFileTags from "./queries/trash/get-source-file-tags.sql";
 import getUsage from "./queries/trash/get-usage.sql";
@@ -219,14 +217,12 @@ export function recordTrash(
   const objectKeys = [
     ...new Set(deletes.flatMap(({ objectKey }) => (objectKey ? [objectKey] : []))),
   ];
-  const byteSize = objectKeys.reduce(
-    (sum, objectKey) =>
-      sum +
-      (getMediaBlobSize.runSync(lib.sql, {
-        objectKey,
-      })?.byte_size ?? 0),
-    0,
+  const sizes = new Map(
+    entities.flatMap((entity) =>
+      "objectKey" in entity && entity.objectKey ? [[entity.objectKey, entity.byteSize]] : [],
+    ),
   );
+  const byteSize = objectKeys.reduce((sum, objectKey) => sum + (sizes.get(objectKey) ?? 0), 0);
   const snapshot: TrashSnapshot = {
     entities,
     playlistEntries,
@@ -543,7 +539,6 @@ export function restoreTrash(
   };
   const liveRoleTaken = (owner: { type: string; id: string }, role: string) =>
     isImageRoleTaken.runSync(lib.sql, {
-      ownerType: owner.type,
       ownerId: owner.id,
       role,
     }) !== null;
@@ -691,11 +686,7 @@ export function trashOriginals(
     ) {
       continue;
     }
-    const blob = getMediaBlobArchiveInfo.runSync(lib.sql, {
-      objectKey: entity.objectKey,
-    });
-    const crc32 = entity.crc32 ?? blob?.crc32 ?? null;
-    if (!blob || crc32 === null) {
+    if (entity.crc32 === null) {
       missing.push(entity.filename);
       continue;
     }
@@ -710,8 +701,8 @@ export function trashOriginals(
     files.push({
       name,
       objectKey: entity.objectKey,
-      size: blob.byte_size,
-      crc32,
+      size: entity.byteSize,
+      crc32: entity.crc32,
       modifiedAt: new Date(entity.createdAt),
     });
   }

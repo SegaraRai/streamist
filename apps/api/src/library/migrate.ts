@@ -1,11 +1,12 @@
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { RELATIONAL_SCHEMA_MIGRATION } from "./relational-schema.ts";
 import { LIBRARY_SCHEMA } from "./schema.ts";
 
 /** The schema version `LIBRARY_SCHEMA` creates. */
 const BASE_VERSION = 16;
 
 /** Changes to the library database after the first release, applied in order. */
-const MIGRATIONS: readonly { version: number; sql: string }[] = [
+export const MIGRATIONS: readonly { version: number; sql: string }[] = [
   {
     // A job removed from the import history keeps its row: a later commit of the same source
     // must still find it, or the source would be imported again or its files discarded.
@@ -161,12 +162,31 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       DROP INDEX IF EXISTS job_items_job;
       DROP INDEX IF EXISTS ordered_relations_order`,
   },
+  {
+    version: 27,
+    sql: RELATIONAL_SCHEMA_MIGRATION,
+  },
 ];
 
 /** The schema version of this release. */
 export const LATEST_VERSION = MIGRATIONS.at(-1)?.version ?? BASE_VERSION;
 
-export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
+export function migrate(
+  lib: Pick<LibraryDurableObject, "sql"> & Partial<Pick<LibraryDurableObject, "ctx">>,
+  /** An earlier version to stop at, for tests of what comes after it. */
+  target = LATEST_VERSION,
+): void {
+  // Whole or not at all: a library that a migration does not fit stays as the last release left it.
+  if (lib.ctx) {
+    lib.ctx.storage.transactionSync(() => {
+      applyMigrations(lib, target);
+    });
+  } else {
+    applyMigrations(lib, target);
+  }
+}
+
+function applyMigrations(lib: Pick<LibraryDurableObject, "sql">, target: number): void {
   lib.sql.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version INTEGER PRIMARY KEY,
@@ -191,7 +211,7 @@ export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
     );
   }
   for (const migration of MIGRATIONS) {
-    if (migration.version > (version ?? BASE_VERSION)) {
+    if (migration.version > (version ?? BASE_VERSION) && migration.version <= target) {
       lib.sql.exec(`
         ${migration.sql};
         INSERT INTO schema_migrations(version, applied_at)

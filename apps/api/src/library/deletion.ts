@@ -6,11 +6,7 @@ import {
 } from "../ops/deletion-outbox.ts";
 import { cloudAlarm } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import clearDeletedSourceFileBlobs from "./queries/deletion/clear-deleted-source-file-blobs.sql";
 import countPendingDeletions from "./queries/deletion/count-pending-deletions.sql";
-import deleteDeletedAudioVariants from "./queries/deletion/delete-deleted-audio-variants.sql";
-import deleteDeletedImageVariants from "./queries/deletion/delete-deleted-image-variants.sql";
-import deleteMediaBlob from "./queries/deletion/delete-media-blob.sql";
 import isObjectReferenced from "./queries/deletion/is-object-referenced.sql";
 import leaseDeletion from "./queries/deletion/lease-deletion.sql";
 import listClaimableDeletions from "./queries/deletion/list-claimable-deletions.sql";
@@ -32,7 +28,6 @@ export function objectIsReferenced(lib: LibraryDurableObject, objectKey: string)
   if (objectIsInTrash(lib, objectKey)) {
     return true;
   }
-  // CROSS JOIN keeps the blob's lookup first; SQLite would otherwise scan the whole library.
   return Boolean(
     isObjectReferenced.runSync(lib.sql, {
       objectKey,
@@ -153,18 +148,6 @@ export async function processDeletionOutbox(lib: LibraryDurableObject): Promise<
     }
     try {
       await lib.env.MEDIA.delete(row.object_key);
-      deleteDeletedAudioVariants.runSync(lib.sql, {
-        objectKey: row.object_key,
-      });
-      deleteDeletedImageVariants.runSync(lib.sql, {
-        objectKey: row.object_key,
-      });
-      clearDeletedSourceFileBlobs.runSync(lib.sql, {
-        objectKey: row.object_key,
-      });
-      deleteMediaBlob.runSync(lib.sql, {
-        objectKey: row.object_key,
-      });
       markDeletionCompleted.runSync(lib.sql, {
         completedAt: Date.now(),
         objectKey: row.object_key,

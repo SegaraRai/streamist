@@ -18,6 +18,7 @@ import insertMigrationBatch from "./queries/import/insert-migration-batch.sql";
 import listAttachments from "./queries/import/list-attachments.sql";
 import listImages from "./queries/import/list-images.sql";
 import listLiveTags from "./queries/import/list-live-tags.sql";
+import listRecordsOfOtherTypes from "./queries/import/list-records-of-other-types.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
@@ -144,6 +145,11 @@ function problems(
       }
     }
   }
+  for (const record of listRecordsOfOtherTypes.runSync(lib.sql, {
+    keysJson: JSON.stringify(batch.entities.map(({ entityType, id }) => [entityType, id])),
+  })) {
+    found.push(`The ID ${record.id} is that of a ${record.type}`);
+  }
   const exists = (reference: EntityKey) => {
     const [entityType, id] = reference.split(":") as [string, string];
     return inBatch.has(reference) || entityExists(lib, entityType, id);
@@ -196,7 +202,7 @@ function limitProblems(
       .filter(({ id }) => !replaced.has(entityKey("tag", id)))
       .map(({ id, name }) => ({
         id,
-        name: String(name),
+        name,
       })),
     ...entities.filter((entity) => entity.entityType === "tag"),
   ]) {
@@ -214,10 +220,10 @@ function limitProblems(
   const libraryImages = listImages.runSync(lib.sql);
   for (const image of [
     ...libraryImages
-      .filter(({ image_id }) => image_id !== null && !replaced.has(entityKey("image", image_id)))
+      .filter(({ image_id }) => !replaced.has(entityKey("image", image_id)))
       .map(({ owner_type, owner_id }) => ({
         type: owner_type,
-        id: owner_id,
+        id: owner_id!,
       })),
     ...entities.flatMap((entity) => (entity.entityType === "image" ? [entity.owner] : [])),
   ]) {
@@ -229,11 +235,7 @@ function limitProblems(
     ...listAttachments
       .runSync(lib.sql)
       .flatMap(({ attachment_id, album_id }) =>
-        attachment_id === null ||
-        album_id === null ||
-        replaced.has(entityKey("attachment", attachment_id))
-          ? []
-          : [album_id],
+        replaced.has(entityKey("attachment", attachment_id)) ? [] : [album_id],
       ),
     ...entities.flatMap((entity) => (entity.entityType === "attachment" ? [entity.albumId] : [])),
   ]) {

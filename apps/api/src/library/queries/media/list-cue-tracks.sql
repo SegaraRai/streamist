@@ -1,6 +1,4 @@
-SELECT entity.entity_id AS id
+SELECT track.id
 FROM source_files AS audio
-JOIN entities AS entity
-  ON entity.entity_type = 'track' AND entity.deleted = 0
-  AND json_extract(entity.payload, '$.sourceFileId') = audio.source_file_id
+JOIN tracks AS track ON track.source_file_id = audio.id
 WHERE audio.cue_sheet_file_id = :sourceFileId;
