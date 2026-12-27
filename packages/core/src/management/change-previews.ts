@@ -12,8 +12,8 @@ import {
 } from "../library/entities.ts";
 import { entityKey } from "../library/entity-key.ts";
 import { ImageIdSchema, NonEmptyTextSchema, RevisionSchema } from "../primitives.ts";
-import { LibraryCommandPlanError, type PlannedEntityWrite } from "./management-plan.ts";
 import type { AlbumMergeCommandSchema } from "./management.ts";
+import { LibraryCommandPlanError, type PlannedEntityWrite } from "./plan/draft.ts";
 
 /*
  * What a change of many things would do, for someone to look over first. A preview is read off the

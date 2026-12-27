@@ -3,17 +3,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { EntitySchema, type Entity } from "../library/entities.ts";
 import { LIMIT_EXCEEDED, LIMITS } from "../limits.ts";
 import { UserIdSchema } from "../primitives.ts";
-import {
-  LibraryCommandPlanError,
-  libraryCommandReadScope,
-  planLibraryCommand,
-  previewArtistMerge,
-} from "./management-plan.ts";
+import { planLibraryCommand, previewArtistMerge } from "./management-plan.ts";
 import {
   ArtistMergePreviewSchema,
   LibraryCommandSchema,
   LibraryCommandEnvelopeSchema,
 } from "./management.ts";
+import { LibraryCommandPlanError } from "./plan/draft.ts";
+import { libraryCommandReadScope } from "./plan/read-scope.ts";
 
 const id = (suffix: string) => `0198f4ec-7bb9-7000-8000-${suffix.padStart(12, "0")}`;
 const userId = UserIdSchema.parse(id("1"));
