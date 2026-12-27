@@ -15,6 +15,8 @@
       width: number;
       height: number;
     };
+    /** What the image looks like from afar, shown until it is there. */
+    placeholder?: string | null | undefined;
     /** The original file, when it is still stored. */
     downloadPath?: string | null;
     sourceInfo?: SourceImageInfo | null | undefined;
@@ -49,6 +51,7 @@
   } from "#lib/images/image-viewer.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import { placeholderBackdrop } from "#lib/theme/placeholder-hash.ts";
   import WindowButtons from "#platform/WindowButtons.svelte";
 
   const app = useApp();
@@ -109,7 +112,10 @@
       y: 0,
     },
   });
-  let originalSrc = $state<string | null>(null);
+  /** The original once it is there, and the image it belongs to. */
+  let original = $state.raw<{ id: string; src: string } | null>(null);
+  /** The image that has arrived in some quality, which needs its placeholder no longer. */
+  let loadedId = $state<string | null>(null);
   let originalState = $state<"idle" | "loading" | "shown" | "failed">("idle");
   let dragging = $state(false);
   // Set when an image opens, until the stage has a size to fit it to.
@@ -151,7 +157,11 @@
   });
 
   const shownSrc = $derived(
-    originalSrc ?? (encoded ? resolveMediaUrl(encoded.src, "image") : undefined),
+    original && original.id === image?.id
+      ? original.src
+      : encoded
+        ? resolveMediaUrl(encoded.src, "image")
+        : undefined,
   );
   const showingOriginal = $derived(originalState === "shown");
   const percent = $derived(Math.round(view.scale * 100));
@@ -167,7 +177,8 @@
     const current = image;
     const wanted = originalWanted;
     const token = ++loadToken;
-    originalSrc = null;
+    original = null;
+    loadedId = null;
     originalState = "idle";
     needsFit = true;
     if (!current?.downloadPath || !wanted) {
@@ -184,7 +195,7 @@
         loader.src = link.url;
         await loader.decode();
         if (token === loadToken) {
-          originalSrc = link.url;
+          original = { id: current.id, src: link.url };
           originalState = "shown";
         }
       } catch {
@@ -558,20 +569,31 @@
       onpointercancel={pointerUp}
     >
       {#if shownSrc}
-        <img
-          {...style(
-            "absolute top-1/2 left-1/2 h-(--height) w-(--width) max-w-none origin-center [transform:var(--transform)] pointer-events-none",
-            view.scale > 1 && "[image-rendering:pixelated]",
-            {
-              "--width": `${String(natural.width)}px`,
-              "--height": `${String(natural.height)}px`,
-              "--transform": `translate(-50%,-50%) translate(${String(view.offset.x)}px,${String(view.offset.y)}px) scale(${String(view.scale)})`,
-            },
-          )}
-          src={shownSrc}
-          alt={image.name}
-          draggable="false"
-        />
+        <!-- An element keeps the picture it has until the next one arrives, and would show it in the
+             next one's shape: each image has its own. -->
+        {#key image.id}
+          <img
+            {...style(
+              "absolute top-1/2 left-1/2 h-(--height) w-(--width) max-w-none bg-(image:--backdrop) bg-size-[100%_100%] origin-center [transform:var(--transform)] pointer-events-none",
+              loadedId === image.id && view.scale > 1 && "[image-rendering:pixelated]",
+              {
+                "--backdrop":
+                  loadedId === image.id
+                    ? "none"
+                    : (placeholderBackdrop(image.placeholder) ?? "none"),
+                "--width": `${String(natural.width)}px`,
+                "--height": `${String(natural.height)}px`,
+                "--transform": `translate(-50%,-50%) translate(${String(view.offset.x)}px,${String(view.offset.y)}px) scale(${String(view.scale)})`,
+              },
+            )}
+            src={shownSrc}
+            alt={image.name}
+            draggable="false"
+            onload={() => {
+              loadedId = image.id;
+            }}
+          />
+        {/key}
       {/if}
       {#if images.length > 1}
         <button

@@ -73,6 +73,7 @@
             id: artwork.id,
             name: collection.title,
             preview: artwork,
+            placeholder: artwork.placeholder,
           },
         ];
   });
