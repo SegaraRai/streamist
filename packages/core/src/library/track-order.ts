@@ -25,7 +25,10 @@ export function isArtistPlayableTrack(track: ContextTrack, artistId: string): bo
     (track.credits ?? []).some(
       (credit) =>
         credit.artistId === artistId &&
-        (credit.role === undefined || isPerformingCredit({ role: credit.role })),
+        (credit.role === undefined ||
+          isPerformingCredit({
+            role: credit.role,
+          })),
     )
   );
 }

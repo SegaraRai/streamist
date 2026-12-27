@@ -22,8 +22,13 @@ export const PLAY_PAGE = 50;
 /** A play counts once it sounded for this long, or for half of the track. */
 export const PLAY_COUNTED_MILLIS = 4 * 60_000;
 
+/** The records one request carries at most. */
+export const PLAY_BATCH = 100;
+
 /** Why a stretch began. `resumed`: after another device, or this one before a reload, played it. */
 const PlayStartReasonSchema = z.enum(["selected", "auto", "next", "previous", "repeat", "resumed"]);
+
+export type PlayStartReason = z.infer<typeof PlayStartReasonSchema>;
 
 /** Why it ended. `interrupted`: the page went away; `replaced`: something else was chosen. */
 const PlayEndReasonSchema = z.enum([
@@ -35,6 +40,8 @@ const PlayEndReasonSchema = z.enum([
   "error",
   "interrupted",
 ]);
+
+export type PlayEndReason = z.infer<typeof PlayEndReasonSchema>;
 
 const MillisSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
@@ -75,11 +82,6 @@ export const PlaySchema = z.object({
 });
 
 export type Play = z.infer<typeof PlaySchema>;
-export type PlayStartReason = z.infer<typeof PlayStartReasonSchema>;
-export type PlayEndReason = z.infer<typeof PlayEndReasonSchema>;
-
-/** The records one request carries at most. */
-export const PLAY_BATCH = 100;
 
 export const RecordPlaysRequestSchema = z.object({
   plays: z.array(PlaySchema).min(1).max(PLAY_BATCH),

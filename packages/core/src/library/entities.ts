@@ -46,6 +46,14 @@ export const MAX_CUE_FILE_INDEX = 999;
 
 export const MAX_TAGS_PER_ITEM = 64;
 
+/** The colors that the transcoder picks from an image at most. */
+export const MAX_PALETTE_SWATCHES = 12;
+
+/** The key two tag names collide on: NFKC-normalized and lowercased. */
+export function tagNameKey(name: string): string {
+  return name.normalize("NFKC").trim().toLowerCase();
+}
+
 const recordMetadata = {
   revision: RevisionSchema,
   createdAt: TimestampSchema,
@@ -68,6 +76,8 @@ export const UserSchema = z.object({
   ...recordMetadata,
 });
 
+export type User = z.infer<typeof UserSchema>;
+
 export const ArtistSchema = z.object({
   aliases: z.array(NonEmptyTextSchema).default([]),
   id: ArtistIdSchema,
@@ -78,6 +88,8 @@ export const ArtistSchema = z.object({
   description: DescriptionSchema,
   ...ownedRecordMetadata,
 });
+
+export type Artist = z.infer<typeof ArtistSchema>;
 
 const TagNameSchema = z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH);
 
@@ -93,10 +105,7 @@ export const TagSchema = z.object({
   ...ownedRecordMetadata,
 });
 
-/** The key two tag names collide on: NFKC-normalized and lowercased. */
-export function tagNameKey(name: string): string {
-  return name.normalize("NFKC").trim().toLowerCase();
-}
+export type Tag = z.infer<typeof TagSchema>;
 
 /** A date known to the year, month or day; the parts beyond its precision are the first. */
 export const ReleaseDateSchema = z.object({
@@ -107,6 +116,8 @@ export const ReleaseDateSchema = z.object({
     ),
   precision: z.enum(["year", "month", "day"]),
 });
+
+export type ReleaseDate = z.infer<typeof ReleaseDateSchema>;
 
 export const AlbumDiscSchema = z.object({
   discNumber: z.int().positive(),
@@ -136,6 +147,8 @@ export const AlbumSchema = z.object({
   tagIds: TagIdsSchema.default([]),
   ...ownedRecordMetadata,
 });
+
+export type Album = z.infer<typeof AlbumSchema>;
 
 export const FrameCueRangeSchema = z
   .object({
@@ -212,11 +225,15 @@ export const TrackSchema = z.object({
   ...ownedRecordMetadata,
 });
 
+export type Track = z.infer<typeof TrackSchema>;
+
 /** One appearance of a track in a playlist; a track may appear more than once. */
 const PlaylistEntrySchema = z.object({
   id: PlaylistEntryIdSchema,
   trackId: TrackIdSchema,
 });
+
+export type PlaylistEntry = z.infer<typeof PlaylistEntrySchema>;
 
 export const PlaylistSchema = z.object({
   id: PlaylistIdSchema,
@@ -233,8 +250,7 @@ export const PlaylistSchema = z.object({
   ...ownedRecordMetadata,
 });
 
-/** The colors that the transcoder picks from an image at most. */
-export const MAX_PALETTE_SWATCHES = 12;
+export type Playlist = z.infer<typeof PlaylistSchema>;
 
 const ImagePaletteSwatchSchema = z.object({
   hex: z.string().regex(/^#[\da-f]{6}$/u),
@@ -253,13 +269,24 @@ export const ImagePaletteSchema = z.object({
   swatches: z.array(ImagePaletteSwatchSchema).min(1).max(MAX_PALETTE_SWATCHES),
 });
 
+export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
+
 /** Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash). */
 export const ImagePlaceholderSchema = z.string().regex(/^v1:[A-Za-z0-9_-]{54}$/u);
 
 export const ImageOwnerSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("album"), id: AlbumIdSchema }),
-  z.object({ type: z.literal("artist"), id: ArtistIdSchema }),
-  z.object({ type: z.literal("playlist"), id: PlaylistIdSchema }),
+  z.object({
+    type: z.literal("album"),
+    id: AlbumIdSchema,
+  }),
+  z.object({
+    type: z.literal("artist"),
+    id: ArtistIdSchema,
+  }),
+  z.object({
+    type: z.literal("playlist"),
+    id: PlaylistIdSchema,
+  }),
 ]);
 
 export const ImageRoleSchema = z.enum(["artwork", "heroBackground"]);
@@ -287,6 +314,8 @@ export const ImageSchema = z
     }
   });
 
+export type Image = z.infer<typeof ImageSchema>;
+
 /** A file kept with an album as it is, such as a rip log or a booklet in PDF. */
 export const AttachmentSchema = z.object({
   id: AttachmentIdSchema,
@@ -297,12 +326,16 @@ export const AttachmentSchema = z.object({
   ...ownedRecordMetadata,
 });
 
+export type Attachment = z.infer<typeof AttachmentSchema>;
+
 export const SourceSchema = z.object({
   id: SourceIdSchema,
   kind: z.enum(["upload", "import", "migration"]),
   filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable().default(null),
   ...ownedRecordMetadata,
 });
+
+export type Source = z.infer<typeof SourceSchema>;
 
 /** Technical properties measured from an audio source file. */
 export const SourceAudioInfoSchema = z.object({
@@ -379,19 +412,6 @@ const ImageVariantSchema = z.object({
   height: z.int().positive(),
   ...ownedRecordMetadata,
 });
-
-export type User = z.infer<typeof UserSchema>;
-export type Artist = z.infer<typeof ArtistSchema>;
-export type Album = z.infer<typeof AlbumSchema>;
-export type Track = z.infer<typeof TrackSchema>;
-export type Playlist = z.infer<typeof PlaylistSchema>;
-export type PlaylistEntry = z.infer<typeof PlaylistEntrySchema>;
-export type Image = z.infer<typeof ImageSchema>;
-export type Attachment = z.infer<typeof AttachmentSchema>;
-export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
-export type ReleaseDate = z.infer<typeof ReleaseDateSchema>;
-export type Source = z.infer<typeof SourceSchema>;
-export type Tag = z.infer<typeof TagSchema>;
 
 export const EntitySchema = z.discriminatedUnion("entityType", [
   UserSchema.extend({ entityType: z.literal("user") }),

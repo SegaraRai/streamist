@@ -31,6 +31,8 @@ const PERFORMING_CREDIT_ROLES = ["primary", "featured"] as const;
 
 const CreditRoleSchema = z.enum(CREDIT_ROLES);
 
+export type CreditRole = z.infer<typeof CreditRoleSchema>;
+
 export const ArtistCreditSchema = z.object({
   artistId: ArtistIdSchema,
   creditedAs: NonEmptyTextSchema.nullable()
@@ -61,6 +63,8 @@ export const ArtistCreditSchema = z.object({
 
 export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(LIMITS.credits);
 
+export type ArtistCredit = z.infer<typeof ArtistCreditSchema>;
+
 const hasPrimaryArtist = (credits: readonly { role: string }[]) =>
   credits.some((credit) => credit.role === "primary");
 
@@ -90,12 +94,12 @@ export const ArtistCreditsInputSchema = z
   .max(LIMITS.credits)
   .refine(hasPrimaryArtist, "A primary artist is required");
 
-export type CreditRole = z.infer<typeof CreditRoleSchema>;
-export type ArtistCredit = z.infer<typeof ArtistCreditSchema>;
-
 /** The artist an album or track is filed under: its first primary credit. */
 export function primaryArtistId(
-  credits: readonly { artistId: string; role: string }[],
+  credits: readonly {
+    artistId: string;
+    role: string;
+  }[],
 ): string | null {
   return (credits.find((credit) => credit.role === "primary") ?? credits[0])?.artistId ?? null;
 }

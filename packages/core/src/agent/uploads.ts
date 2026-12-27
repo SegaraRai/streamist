@@ -68,7 +68,10 @@ export function uploadSteps({ request }: AgentClient) {
     });
   }
 
-  return { signParts, staged };
+  return {
+    signParts,
+    staged,
+  };
 }
 
 /** The request that finishes an upload, with the parts of a multipart one. */

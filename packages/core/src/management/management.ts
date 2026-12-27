@@ -368,6 +368,8 @@ export const LibraryCommandSchema = z.discriminatedUnion("type", [
   TagDeleteCommandSchema,
 ]);
 
+export type LibraryCommand = z.infer<typeof LibraryCommandSchema>;
+
 export const LibraryCommandEnvelopeSchema = z.object({
   commandId: MutationIdSchema,
   userId: UserIdSchema,
@@ -375,6 +377,8 @@ export const LibraryCommandEnvelopeSchema = z.object({
   createdAt: TimestampSchema,
   command: LibraryCommandSchema,
 });
+
+export type LibraryCommandEnvelope = z.infer<typeof LibraryCommandEnvelopeSchema>;
 
 export const LibraryCommandReceiptSchema = z.object({
   commandId: MutationIdSchema,
@@ -384,6 +388,4 @@ export const LibraryCommandReceiptSchema = z.object({
   errorCode: z.string().min(1).nullable(),
 });
 
-export type LibraryCommand = z.infer<typeof LibraryCommandSchema>;
-export type LibraryCommandEnvelope = z.infer<typeof LibraryCommandEnvelopeSchema>;
 export type LibraryCommandReceipt = z.infer<typeof LibraryCommandReceiptSchema>;

@@ -260,31 +260,7 @@ export const CreateUploadResponseSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 
-/** One part of a multipart upload: where it starts in the file and how long it is. */
-export interface UploadPart {
-  partNumber: number;
-  offset: number;
-  byteSize: number;
-}
-
-export function planUploadParts(byteSize: number, partSize: number): UploadPart[] {
-  if (!Number.isSafeInteger(byteSize) || byteSize < 0) {
-    throw new RangeError("byteSize must be a non-negative safe integer");
-  }
-  if (!Number.isSafeInteger(partSize) || partSize <= 0) {
-    throw new RangeError("partSize must be a positive safe integer");
-  }
-
-  const parts: UploadPart[] = [];
-  for (let offset = 0, partNumber = 1; offset < byteSize; offset += partSize, partNumber++) {
-    parts.push({
-      partNumber,
-      offset,
-      byteSize: Math.min(partSize, byteSize - offset),
-    });
-  }
-  return parts;
-}
+export type CreateUploadResponse = z.infer<typeof CreateUploadResponseSchema>;
 
 export const SignUploadPartsRequestSchema = z.object({
   sourceFileId: SourceFileIdSchema,
@@ -385,16 +361,6 @@ export const ImageTransformSpecSchema = z.object({
   quality: z.int().min(1).max(100).optional(),
 });
 
-/**
- * The widths an image `sourceWidth` wide is rendered at: each preset width, never enlarged, once.
- * An image whose variants have other widths was rendered by an older preset.
- */
-export function imageRenditionWidths(sourceWidth: number): number[] {
-  return [
-    ...new Set(DEFAULT_IMAGE_PRESET.widths.map((width) => Math.min(width, sourceWidth))),
-  ].toSorted((left, right) => left - right);
-}
-
 /** An embedded picture, stored as the audio file holds it. */
 const PictureTransformSpecSchema = z.object({
   kind: z.literal("picture"),
@@ -418,42 +384,6 @@ const IngestContributorSchema = z.object({
   role: z.enum(["composer", "lyricist"]),
   roleLabel: z.string().trim().min(1).max(ROLE_LABEL_MAX_LENGTH).optional(),
 });
-
-type IngestContributor = z.infer<typeof IngestContributorSchema>;
-
-/**
- * The contributors a source names. A songwriter wrote both words and music, so it is credited as
- * a composer that says so, and only when the source names no composer or lyricist of its own.
- */
-export function ingestContributors(source: {
-  songwriter?: string | readonly string[] | null | undefined;
-  composer?: string | readonly string[] | null | undefined;
-  lyricist?: string | readonly string[] | null | undefined;
-}): IngestContributor[] {
-  const names = (value: string | readonly string[] | null | undefined) =>
-    (typeof value === "string" ? [value] : (value ?? []))
-      .map((name) => clipLine(name))
-      .filter(Boolean);
-  const composers = names(source.composer);
-  const lyricists = names(source.lyricist);
-  if (!composers.length && !lyricists.length) {
-    return names(source.songwriter).map((name) => ({
-      name,
-      role: "composer",
-      roleLabel: "Songwriter",
-    }));
-  }
-  return [
-    ...composers.map((name) => ({
-      name,
-      role: "composer" as const,
-    })),
-    ...lyricists.map((name) => ({
-      name,
-      role: "lyricist" as const,
-    })),
-  ];
-}
 
 /** One tag as a source file wrote it; a tag with several values appears once per value. */
 export const RawSourceTagSchema = z.object({
@@ -584,7 +514,11 @@ export const TransformCommandSchema = z
     "Transform command requires at least one artifact or an inspectPlan",
   );
 
+export type TransformCommand = z.infer<typeof TransformCommandSchema>;
+
 export const TransformQueueMessageSchema = TransformCommandSchema;
+
+export type TransformQueueMessage = TransformCommand;
 
 export const TransformResultSchema = z.object({
   schemaVersion: z.literal(1),
@@ -655,6 +589,8 @@ export const TransformResultSchema = z.object({
   ),
 });
 
+export type TransformResult = z.infer<typeof TransformResultSchema>;
+
 export const EmbeddedCueResolutionSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("ignore"),
@@ -671,7 +607,75 @@ export const RetryJobRequestSchema = z.object({
 });
 
 export type RetryJobRequest = z.infer<typeof RetryJobRequestSchema>;
-export type CreateUploadResponse = z.infer<typeof CreateUploadResponseSchema>;
-export type TransformCommand = z.infer<typeof TransformCommandSchema>;
-export type TransformQueueMessage = TransformCommand;
-export type TransformResult = z.infer<typeof TransformResultSchema>;
+
+/**
+ * The widths an image `sourceWidth` wide is rendered at: each preset width, never enlarged, once.
+ * An image whose variants have other widths was rendered by an older preset.
+ */
+export function imageRenditionWidths(sourceWidth: number): number[] {
+  return [
+    ...new Set(DEFAULT_IMAGE_PRESET.widths.map((width) => Math.min(width, sourceWidth))),
+  ].toSorted((left, right) => left - right);
+}
+
+/** One part of a multipart upload: where it starts in the file and how long it is. */
+export interface UploadPart {
+  partNumber: number;
+  offset: number;
+  byteSize: number;
+}
+
+export function planUploadParts(byteSize: number, partSize: number): UploadPart[] {
+  if (!Number.isSafeInteger(byteSize) || byteSize < 0) {
+    throw new RangeError("byteSize must be a non-negative safe integer");
+  }
+  if (!Number.isSafeInteger(partSize) || partSize <= 0) {
+    throw new RangeError("partSize must be a positive safe integer");
+  }
+
+  const parts: UploadPart[] = [];
+  for (let offset = 0, partNumber = 1; offset < byteSize; offset += partSize, partNumber++) {
+    parts.push({
+      partNumber,
+      offset,
+      byteSize: Math.min(partSize, byteSize - offset),
+    });
+  }
+  return parts;
+}
+
+type IngestContributor = z.infer<typeof IngestContributorSchema>;
+
+/**
+ * The contributors a source names. A songwriter wrote both words and music, so it is credited as
+ * a composer that says so, and only when the source names no composer or lyricist of its own.
+ */
+export function ingestContributors(source: {
+  songwriter?: string | readonly string[] | null | undefined;
+  composer?: string | readonly string[] | null | undefined;
+  lyricist?: string | readonly string[] | null | undefined;
+}): IngestContributor[] {
+  const names = (value: string | readonly string[] | null | undefined) =>
+    (typeof value === "string" ? [value] : (value ?? []))
+      .map((name) => clipLine(name))
+      .filter(Boolean);
+  const composers = names(source.composer);
+  const lyricists = names(source.lyricist);
+  if (!composers.length && !lyricists.length) {
+    return names(source.songwriter).map((name) => ({
+      name,
+      role: "composer",
+      roleLabel: "Songwriter",
+    }));
+  }
+  return [
+    ...composers.map((name) => ({
+      name,
+      role: "composer" as const,
+    })),
+    ...lyricists.map((name) => ({
+      name,
+      role: "lyricist" as const,
+    })),
+  ];
+}

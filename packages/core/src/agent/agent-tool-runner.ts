@@ -22,12 +22,12 @@ import { profileHandlers } from "./tools/profiles.ts";
 
 export type { AgentToolResult, AgentToolRuntime } from "./client.ts";
 
+/** The header that names the profile a request is made as. */
+const PROFILE_HEADER = "x-streamist-profile";
+
 type AgentToolHandlers = {
   [Name in AgentToolName]: (input: AgentToolInput<Name>) => Promise<AgentToolResult>;
 };
-
-/** The header that names the profile a request is made as. */
-const PROFILE_HEADER = "x-streamist-profile";
 
 /**
  * Runs the agent tools through the HTTP API, so they pass the same validation and authorization as

@@ -1,7 +1,7 @@
 import { detectTextEncoding } from "../text/text-encoding.ts";
 import { multiLine } from "../text/text.ts";
 
-/**
+/*
  * Lyrics are stored as they were written, plain or as LRC, and read here where they are shown, so
  * that an edit starts from the original. LRC has no standard; what is read is what players agree on:
  *

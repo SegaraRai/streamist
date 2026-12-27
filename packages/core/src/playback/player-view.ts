@@ -59,7 +59,11 @@ export type PlayerView = z.infer<typeof PlayerViewSchema>;
  * nothing was played yet, or the library does not have the current track.
  */
 export function playerView(
-  overview: { serverTime: number; devices: readonly PlaybackDevice[]; session: PlaybackSession },
+  overview: {
+    serverTime: number;
+    devices: readonly PlaybackDevice[];
+    session: PlaybackSession;
+  },
   library: LibraryIndex,
 ): PlayerView | null {
   const { serverTime, devices, session } = overview;

@@ -1,15 +1,16 @@
 // When a client sends a refused API request again. The server refuses before it does any work,
 // so sending the same request again changes nothing that the first one did.
 
-/** Why a request waits before it is sent again. */
-export type RetryReason = "rate_limited" | "unavailable";
-
 /** A rate-limited request asks to wait at most this long; longer is the daily ceiling. */
 const MAX_RATE_LIMIT_WAIT_SECONDS = 60;
+
 const MAX_RATE_LIMIT_RETRIES = 2;
 
 /** An update of the server takes minutes; a request waits for it this long in all. */
 export const MAX_UNAVAILABLE_WAIT_SECONDS = 600;
+
+/** Why a request waits before it is sent again. */
+export type RetryReason = "rate_limited" | "unavailable";
 
 /**
  * How long to wait before sending a refused request again, or null to give up. `waited` is how

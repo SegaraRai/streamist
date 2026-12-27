@@ -18,18 +18,16 @@ export const PLAYBACK_HISTORY_LIMIT = 50;
  */
 
 export const RepeatModeSchema = z.enum(["off", "all", "one"]);
+
+export type RepeatMode = z.infer<typeof RepeatModeSchema>;
+
 const PlaybackQualitySchema = z.enum(["low", "high"]);
+
+export type PlaybackQuality = z.infer<typeof PlaybackQualitySchema>;
+
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
-const VolumeSchema = z.number().min(0).max(1).describe("From 0, silent, to 1, full.");
-
-/** These name entries of the player's queue, so a remote's stale view never hits a neighbour. */
-const QueueEntryIdSchema = z
-  .int()
-  .nonnegative()
-  .describe("A queue entry's entryId, as get_playback_queue lists it.");
-
-const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
+export type PlaybackDeviceKind = z.infer<typeof PlaybackDeviceKindSchema>;
 
 /** What every device shares: the queue and where it is. Quality and volume stay per device. */
 const PlaybackStateSchema = z.object({
@@ -41,13 +39,17 @@ const PlaybackStateSchema = z.object({
   shuffled: z.boolean(),
 });
 
+export type PlaybackState = z.infer<typeof PlaybackStateSchema>;
+
 /** The shared state as the hub stores it: the position is anchored to the hub's clock. */
 const AnchoredPlaybackStateSchema = PlaybackStateSchema.extend({
   /** Milliseconds since the epoch on the hub's clock. */
   anchorAt: z.int().nonnegative(),
 });
 
-const DeviceNameInputSchema = lineInput(DEVICE_NAME_MAX_LENGTH);
+export type AnchoredPlaybackState = z.infer<typeof AnchoredPlaybackStateSchema>;
+
+const VolumeSchema = z.number().min(0).max(1).describe("From 0, silent, to 1, full.");
 
 /** A device as the hub knows it. */
 export const PlaybackDeviceInfoSchema = z.object({
@@ -59,11 +61,15 @@ export const PlaybackDeviceInfoSchema = z.object({
   volume: VolumeSchema.nullable(),
 });
 
+export type PlaybackDeviceInfo = z.infer<typeof PlaybackDeviceInfoSchema>;
+
 /** A connected device. Several connections of one device, such as browser tabs, are one device. */
 export const PlaybackDeviceSchema = PlaybackDeviceInfoSchema.extend({
   /** Whether this device is the account's player, unless the session is `dormant`. */
   active: z.boolean(),
 });
+
+export type PlaybackDevice = z.infer<typeof PlaybackDeviceSchema>;
 
 export const PlaybackSummarySchema = z.object({
   currentTrackId: TrackIdSchema.nullable(),
@@ -104,6 +110,16 @@ export const PlaybackSessionSchema = z.object({
   dormant: z.boolean().optional(),
   state: AnchoredPlaybackStateSchema.nullable(),
 });
+
+export type PlaybackSession = z.infer<typeof PlaybackSessionSchema>;
+
+const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
+
+/** These name entries of the player's queue, so a remote's stale view never hits a neighbour. */
+const QueueEntryIdSchema = z
+  .int()
+  .nonnegative()
+  .describe("A queue entry's entryId, as get_playback_queue lists it.");
 
 export const PlaybackCommandSchema = z.discriminatedUnion("type", [
   z.object({
@@ -183,7 +199,11 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
     .describe("Set the volume of the named device, which need not be the one playing."),
 ]);
 
+export type PlaybackCommand = z.infer<typeof PlaybackCommandSchema>;
+
 const CommandIdSchema = z.string().min(1).max(CLIENT_ID_MAX_LENGTH);
+
+const DeviceNameInputSchema = lineInput(DEVICE_NAME_MAX_LENGTH);
 
 /** Messages a client sends to the hub. */
 export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
@@ -244,6 +264,8 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export type PlaybackClientMessage = z.input<typeof PlaybackClientMessageSchema>;
+
 /** Messages the hub sends to a client. */
 export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
@@ -293,6 +315,12 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export type PlaybackServerMessage = z.infer<typeof PlaybackServerMessageSchema>;
+
+export type PlaybackCommandError = NonNullable<
+  Extract<PlaybackServerMessage, { type: "result" }>["error"]
+>;
+
 /** A command or transfer from outside a connection, such as the CLI or an MCP agent. */
 export const PlaybackControlRequestSchema = z.discriminatedUnion("type", [
   z.object({
@@ -308,21 +336,7 @@ export const PlaybackControlRequestSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-export type RepeatMode = z.infer<typeof RepeatModeSchema>;
-export type PlaybackQuality = z.infer<typeof PlaybackQualitySchema>;
-export type PlaybackDeviceKind = z.infer<typeof PlaybackDeviceKindSchema>;
-export type PlaybackState = z.infer<typeof PlaybackStateSchema>;
-export type AnchoredPlaybackState = z.infer<typeof AnchoredPlaybackStateSchema>;
-export type PlaybackDeviceInfo = z.infer<typeof PlaybackDeviceInfoSchema>;
-export type PlaybackDevice = z.infer<typeof PlaybackDeviceSchema>;
-export type PlaybackSession = z.infer<typeof PlaybackSessionSchema>;
-export type PlaybackCommand = z.infer<typeof PlaybackCommandSchema>;
-export type PlaybackClientMessage = z.input<typeof PlaybackClientMessageSchema>;
-export type PlaybackServerMessage = z.infer<typeof PlaybackServerMessageSchema>;
 export type PlaybackControlRequest = z.infer<typeof PlaybackControlRequestSchema>;
-export type PlaybackCommandError = NonNullable<
-  Extract<PlaybackServerMessage, { type: "result" }>["error"]
->;
 
 /** The position of an anchored state at a time on the same clock. */
 export function playbackPositionMs(state: AnchoredPlaybackState, now: number): number {

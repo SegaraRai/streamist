@@ -31,12 +31,12 @@ export const PlaybackContextSchema = z.object({
     .describe("The album, artist, playlist or tag ID; null for library, search and tracks."),
 });
 
+export type PlaybackContext = z.infer<typeof PlaybackContextSchema>;
+
 /** Contexts that devices build from the library rather than share as a list of tracks. */
 export const REFERENCED_CONTEXT_KINDS = ["library", "artist"] as const satisfies readonly z.infer<
   typeof PlaybackContextKindSchema
 >[];
-
-export type PlaybackContext = z.infer<typeof PlaybackContextSchema>;
 
 export interface QueueEntry {
   readonly id: number;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AlbumAnalysisSummarySchema, TrackAnalysisSummarySchema } from "../media/audio-analysis.ts";
 import { isStreamingMediaType } from "../media/media-types.ts";
 import { SourceFileKindSchema } from "../media/upload-formats.ts";
+import type { PlaybackQuality } from "../playback/playback.ts";
 import { ByteSizeSchema, RevisionSchema, TimestampSchema } from "../primitives.ts";
 import { FILENAME_MAX_LENGTH, MEDIA_TYPE_MAX_LENGTH } from "../text/text.ts";
 import {
@@ -51,6 +52,132 @@ const PublicArtworkSchema = z.object({
 });
 
 export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
+
+/** The CUE sheet that splits an audio file into tracks. */
+const PublicCueSheetSchema = z.object({
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
+  byteSize: ByteSizeSchema,
+  downloadPath: publicMediaLocator.nullable(),
+});
+
+export const PublicSourceFileSchema = z.object({
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
+  mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
+  byteSize: ByteSizeSchema,
+  kind: SourceFileKindSchema,
+  downloadPath: publicMediaLocator.nullable(),
+  audio: SourceAudioInfoSchema.nullable().optional(),
+  image: SourceImageInfoSchema.nullable().optional(),
+  cueSheet: PublicCueSheetSchema.nullable().optional(),
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+
+export type PublicSourceFile = z.infer<typeof PublicSourceFileSchema>;
+
+export const PublicAudioVariantSchema = AudioVariantSchema.pick({
+  purpose: true,
+  format: true,
+  mediaType: true,
+  byteSize: true,
+  durationMs: true,
+  bitrateKbps: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  path: publicMediaLocator,
+});
+
+/**
+ * Long track text that the snapshot leaves out; clients read it per track when they show or edit
+ * it.
+ */
+export const TrackDetailsSchema = TrackSchema.pick({
+  id: true,
+  comment: true,
+  lyrics: true,
+  sourceTags: true,
+  revision: true,
+});
+
+const PublicArtistSchema = ArtistSchema.omit({
+  userId: true,
+}).extend({
+  artwork: PublicArtworkSchema.nullable(),
+  heroBackground: PublicArtworkSchema.nullable(),
+});
+
+const PublicAlbumSchema = AlbumSchema.omit({
+  userId: true,
+}).extend({
+  artwork: PublicArtworkSchema.nullable(),
+  analysis: AlbumAnalysisSummarySchema,
+});
+
+export const PublicTrackSchema = TrackSchema.omit({
+  userId: true,
+  sourceFileId: true,
+  comment: true,
+  lyrics: true,
+  sourceTags: true,
+}).extend({
+  sourceFile: PublicSourceFileSchema.nullable(),
+  variants: z.array(PublicAudioVariantSchema),
+  analysis: TrackAnalysisSummarySchema,
+  revision: RevisionSchema,
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+
+export type PublicLibraryTrack = z.infer<typeof PublicTrackSchema>;
+
+const PublicPlaylistSchema = PlaylistSchema.omit({
+  userId: true,
+}).extend({
+  artwork: PublicArtworkSchema.nullable(),
+});
+
+const PublicImageSchema = z.object({
+  id: ImageSchema.shape.id,
+  name: ImageSchema.shape.name,
+  owner: ImageSchema.shape.owner,
+  role: ImageSchema.shape.role,
+  width: ImageSchema.shape.width,
+  height: ImageSchema.shape.height,
+  palette: ImageSchema.shape.palette,
+  placeholder: ImageSchema.shape.placeholder,
+  revision: ImageSchema.shape.revision,
+  createdAt: ImageSchema.shape.createdAt,
+  updatedAt: ImageSchema.shape.updatedAt,
+  preview: PublicArtworkSchema,
+  /** The original uploaded image file, when it is still stored. */
+  downloadPath: publicMediaLocator.nullable().default(null),
+  /** Original image properties measured when ingested or refreshed. */
+  sourceInfo: SourceImageInfoSchema.nullable().optional(),
+  /** The uploaded image file this image comes from; embedded artwork has none of its own. */
+  sourceFile: PublicSourceFileSchema.nullable().optional(),
+});
+
+const PublicAttachmentSchema = AttachmentSchema.omit({
+  userId: true,
+  sourceFileId: true,
+}).extend({
+  sourceFile: PublicSourceFileSchema.nullable(),
+});
+
+const PublicTagSchema = TagSchema.omit({ userId: true });
+
+export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
+  PublicArtistSchema.extend({ entityType: z.literal("artist") }),
+  PublicAlbumSchema.extend({ entityType: z.literal("album") }),
+  PublicTrackSchema.extend({ entityType: z.literal("track") }),
+  PublicPlaylistSchema.extend({ entityType: z.literal("playlist") }),
+  PublicImageSchema.extend({ entityType: z.literal("image") }),
+  PublicAttachmentSchema.extend({ entityType: z.literal("attachment") }),
+  PublicTagSchema.extend({ entityType: z.literal("tag") }),
+]);
+
+export type PublicLibraryEntity = z.infer<typeof PublicLibraryEntitySchema>;
 
 /** The widest rendition available, e.g. for encoded exports. */
 export function largestArtworkSource<T extends { width: number }>(
@@ -107,43 +234,6 @@ export function artworkSrcset(
   return chosen.map(({ src, width }) => `${src} ${String(width)}w`).join(", ");
 }
 
-/** The CUE sheet that splits an audio file into tracks. */
-const PublicCueSheetSchema = z.object({
-  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
-  byteSize: ByteSizeSchema,
-  downloadPath: publicMediaLocator.nullable(),
-});
-
-export const PublicSourceFileSchema = z.object({
-  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
-  mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
-  byteSize: ByteSizeSchema,
-  kind: SourceFileKindSchema,
-  downloadPath: publicMediaLocator.nullable(),
-  audio: SourceAudioInfoSchema.nullable().optional(),
-  image: SourceImageInfoSchema.nullable().optional(),
-  cueSheet: PublicCueSheetSchema.nullable().optional(),
-  createdAt: TimestampSchema,
-  updatedAt: TimestampSchema,
-});
-
-export type PublicSourceFile = z.infer<typeof PublicSourceFileSchema>;
-
-export const PublicAudioVariantSchema = AudioVariantSchema.pick({
-  purpose: true,
-  format: true,
-  mediaType: true,
-  byteSize: true,
-  durationMs: true,
-  bitrateKbps: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
-  path: publicMediaLocator,
-});
-
-type AudioVariantPreference = "low" | "high";
-
 /** Whether a track has at least one streamable audio variant. */
 export function hasPlayableAudio(track: {
   variants?: readonly { mediaType: string }[] | undefined;
@@ -163,7 +253,7 @@ export function pickAudioVariant<
     mediaType: string;
     bitrateKbps?: number | null | undefined;
   },
->(variants: readonly T[], preference: AudioVariantPreference): T | undefined {
+>(variants: readonly T[], preference: PlaybackQuality): T | undefined {
   const playable = variants.filter(({ mediaType }) => isStreamingMediaType(mediaType));
   if (playable.length === 0) {
     return undefined;
@@ -190,98 +280,3 @@ export function pickAudioVariant<
   });
   return ranked[0];
 }
-
-const publicRecord = {
-  revision: RevisionSchema,
-  createdAt: TimestampSchema,
-  updatedAt: TimestampSchema,
-};
-
-const PublicArtistSchema = ArtistSchema.omit({
-  userId: true,
-}).extend({
-  artwork: PublicArtworkSchema.nullable(),
-  heroBackground: PublicArtworkSchema.nullable(),
-});
-
-const PublicAlbumSchema = AlbumSchema.omit({
-  userId: true,
-}).extend({
-  artwork: PublicArtworkSchema.nullable(),
-  analysis: AlbumAnalysisSummarySchema,
-});
-
-const PublicPlaylistSchema = PlaylistSchema.omit({
-  userId: true,
-}).extend({
-  artwork: PublicArtworkSchema.nullable(),
-});
-
-const PublicImageSchema = z.object({
-  id: ImageSchema.shape.id,
-  name: ImageSchema.shape.name,
-  owner: ImageSchema.shape.owner,
-  role: ImageSchema.shape.role,
-  width: ImageSchema.shape.width,
-  height: ImageSchema.shape.height,
-  palette: ImageSchema.shape.palette,
-  placeholder: ImageSchema.shape.placeholder,
-  revision: ImageSchema.shape.revision,
-  createdAt: ImageSchema.shape.createdAt,
-  updatedAt: ImageSchema.shape.updatedAt,
-  preview: PublicArtworkSchema,
-  /** The original uploaded image file, when it is still stored. */
-  downloadPath: publicMediaLocator.nullable().default(null),
-  /** Original image properties measured when ingested or refreshed. */
-  sourceInfo: SourceImageInfoSchema.nullable().optional(),
-  /** The uploaded image file this image comes from; embedded artwork has none of its own. */
-  sourceFile: PublicSourceFileSchema.nullable().optional(),
-});
-
-const PublicAttachmentSchema = AttachmentSchema.omit({
-  userId: true,
-  sourceFileId: true,
-}).extend({
-  sourceFile: PublicSourceFileSchema.nullable(),
-});
-
-/**
- * Long track text that the snapshot leaves out; clients read it per track when they show or edit
- * it.
- */
-export const TrackDetailsSchema = TrackSchema.pick({
-  id: true,
-  comment: true,
-  lyrics: true,
-  sourceTags: true,
-  revision: true,
-});
-
-export const PublicTrackSchema = TrackSchema.omit({
-  userId: true,
-  sourceFileId: true,
-  comment: true,
-  lyrics: true,
-  sourceTags: true,
-}).extend({
-  sourceFile: PublicSourceFileSchema.nullable(),
-  variants: z.array(PublicAudioVariantSchema),
-  analysis: TrackAnalysisSummarySchema,
-  ...publicRecord,
-});
-
-const PublicTagSchema = TagSchema.omit({ userId: true });
-
-export const PublicLibraryEntitySchema = z.discriminatedUnion("entityType", [
-  PublicArtistSchema.extend({ entityType: z.literal("artist") }),
-  PublicAlbumSchema.extend({ entityType: z.literal("album") }),
-  PublicTrackSchema.extend({ entityType: z.literal("track") }),
-  PublicPlaylistSchema.extend({ entityType: z.literal("playlist") }),
-  PublicImageSchema.extend({ entityType: z.literal("image") }),
-  PublicAttachmentSchema.extend({ entityType: z.literal("attachment") }),
-  PublicTagSchema.extend({ entityType: z.literal("tag") }),
-]);
-
-export type PublicLibraryEntity = z.infer<typeof PublicLibraryEntitySchema>;
-
-export type PublicLibraryTrack = z.infer<typeof PublicTrackSchema>;

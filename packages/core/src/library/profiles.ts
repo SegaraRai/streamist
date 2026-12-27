@@ -33,6 +33,8 @@ const ProfileVisibilitySubjectSchema = z.discriminatedUnion("subjectType", [
   }),
 ]);
 
+type ProfileVisibilitySubject = z.infer<typeof ProfileVisibilitySubjectSchema>;
+
 export type ProfileVisibilitySubjectType = ProfileVisibilitySubject["subjectType"];
 
 export const ProfileSchema = z.object({
@@ -51,6 +53,8 @@ export const ProfileVisibilityRuleSchema = ProfileVisibilitySubjectSchema.and(
     effect: ProfileVisibilityEffectSchema,
   }),
 );
+
+export type ProfileVisibilityRule = z.infer<typeof ProfileVisibilityRuleSchema>;
 
 export const LibraryProfileCreateRequestSchema = z.object({
   name: lineInput(PROFILE_NAME_MAX_LENGTH),
@@ -156,10 +160,6 @@ export function selectProfile(
   };
 }
 
-export type ProfileVisibilityRule = z.infer<typeof ProfileVisibilityRuleSchema>;
-
-type ProfileVisibilitySubject = z.infer<typeof ProfileVisibilitySubjectSchema>;
-
 export function effectiveProfileSubjectVisibility(input: {
   defaultVisibility: "visible" | "hidden";
   effect?: "include" | "exclude" | undefined;
@@ -222,7 +222,11 @@ interface ProfileVisibilityProjectionInput {
     subjectId: string;
     effect: "include" | "exclude";
   }>;
-  tracks: Iterable<{ id: string; albumId?: string | null | undefined; tagIds?: readonly string[] }>;
+  tracks: Iterable<{
+    id: string;
+    albumId?: string | null | undefined;
+    tagIds?: readonly string[];
+  }>;
   albumIds?: Iterable<string> | undefined;
   /** Tags of each album, which every track of the album inherits. */
   albumTagIds?: ReadonlyMap<string, readonly string[]> | undefined;

@@ -58,6 +58,7 @@ export const OfflineMutationEnvelopeSchema = z.object({
   createdAt: TimestampSchema,
   operation: MutationOperationSchema,
 });
+
 export type OfflineMutationEnvelope = z.infer<typeof OfflineMutationEnvelopeSchema>;
 
 export const MutationReceiptSchema = z.object({
@@ -67,6 +68,7 @@ export const MutationReceiptSchema = z.object({
   eventId: z.string().min(1).nullable(),
   errorCode: z.string().min(1).nullable(),
 });
+
 export type MutationReceipt = z.infer<typeof MutationReceiptSchema>;
 
 const SyncEventSchema = z.object({
@@ -77,4 +79,5 @@ const SyncEventSchema = z.object({
   occurredAt: TimestampSchema,
   operation: MutationOperationSchema,
 });
+
 export type SyncEvent = z.infer<typeof SyncEventSchema>;

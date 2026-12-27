@@ -5,6 +5,12 @@ import { RevisionSchema } from "../primitives.ts";
 /** How long a deletion stays in the trash, where it can be restored, before it is purged. */
 export const TRASH_RETENTION_DAYS = 30;
 
+/**
+ * A restore refused because what the deletion belonged to is gone: the deletions in the trash
+ * that hold it, to restore first. Empty when it was purged.
+ */
+export const TRASH_RESTORE_REQUIRES = "restore_requires";
+
 /** One deletion in the trash: what a delete command removed, restorable until `purgeAt`. */
 const TrashEntrySchema = z.object({
   id: z.string().min(1),
@@ -20,6 +26,8 @@ const TrashEntrySchema = z.object({
   purgeAt: z.iso.datetime(),
 });
 
+export type TrashEntry = z.infer<typeof TrashEntrySchema>;
+
 export const TrashListSchema = z.object({
   entries: z.array(TrashEntrySchema),
 });
@@ -33,11 +41,3 @@ export const TrashRestoreResultSchema = z.object({
 export const TrashPurgeResultSchema = z.object({
   purged: z.int().nonnegative(),
 });
-
-/**
- * A restore refused because what the deletion belonged to is gone: the deletions in the trash
- * that hold it, to restore first. Empty when it was purged.
- */
-export const TRASH_RESTORE_REQUIRES = "restore_requires";
-
-export type TrashEntry = z.infer<typeof TrashEntrySchema>;

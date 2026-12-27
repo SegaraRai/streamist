@@ -41,7 +41,11 @@ import {
 /** The most entries one page of a queue lists. */
 export const MAX_QUEUE_PAGE = 500;
 
+/** The most edits one queue keeps; past it, edits wait for the next context. */
+export const MAX_QUEUE_OPS = 1_000;
+
 const SeedSchema = z.int().nonnegative().max(0xffff_ffff);
+
 const EntryIdSchema = z.int().nonnegative();
 
 const QueueOpSchema = z.discriminatedUnion("type", [
@@ -80,8 +84,7 @@ const QueueOpSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** The most edits one queue keeps; past it, edits wait for the next context. */
-export const MAX_QUEUE_OPS = 1_000;
+type QueueOp = z.infer<typeof QueueOpSchema>;
 
 export const PlaybackQueueSchema = z
   .object({
@@ -111,8 +114,39 @@ export const PlaybackQueueSchema = z
     "A queue holds at most so many queued tracks.",
   );
 
-type QueueOp = z.infer<typeof QueueOpSchema>;
 export type PlaybackQueueWire = z.infer<typeof PlaybackQueueSchema>;
+
+export const PlaybackQueuePageRequestSchema = z.object({
+  /** Where the page starts; omitted, at the current entry. */
+  offset: z.coerce.number().int().nonnegative().optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_QUEUE_PAGE).default(50),
+});
+
+/** An entry of the queue, as those read it that do not build the queue themselves. */
+export const PlaybackQueueEntrySchema = z.object({
+  /** Where the entry stands in the whole queue. */
+  index: z.int().nonnegative(),
+  /** What entry commands such as removeEntries name. */
+  entryId: EntryIdSchema,
+  trackId: TrackIdSchema,
+  /** Queued with play next or add to queue, rather than part of the context. */
+  user: z.boolean(),
+});
+
+export type PlaybackQueueEntry = z.infer<typeof PlaybackQueueEntrySchema>;
+
+/** A page of the queue in playing order, as the CLI and agents read it. */
+export const PlaybackQueuePageSchema = z.object({
+  context: PlaybackContextSchema.nullable(),
+  /** How many entries the queue has. */
+  total: z.int().nonnegative(),
+  /** The index of the current entry, or -1. */
+  currentIndex: z.int().min(-1),
+  offset: z.int().nonnegative(),
+  entries: z.array(PlaybackQueueEntrySchema),
+});
+
+export type PlaybackQueuePage = z.infer<typeof PlaybackQueuePageSchema>;
 
 export function isReferencedContext(context: PlaybackContext | null): boolean {
   return context !== null && (REFERENCED_CONTEXT_KINDS as readonly string[]).includes(context.kind);
@@ -210,8 +244,15 @@ function applyOp(queue: PlayQueue, op: QueueOp): PlayQueue {
       // "rewind"
       const from = atCurrent(queue, op.at);
       return nextEntry(
-        { ...from, current: from.entries.length - 1 },
-        { repeat: "all", shuffle: op.shuffle, random: seededRandom(op.seed) },
+        {
+          ...from,
+          current: from.entries.length - 1,
+        },
+        {
+          repeat: "all",
+          shuffle: op.shuffle,
+          random: seededRandom(op.seed),
+        },
       ).queue;
     }
   }
@@ -220,7 +261,11 @@ function applyOp(queue: PlayQueue, op: QueueOp): PlayQueue {
 function withCurrent(wire: PlaybackQueueWire, queue: PlayQueue): SharedQueue {
   const entry = currentEntry(queue);
   return {
-    wire: { ...wire, current: entry?.id ?? null, currentTrackId: entry?.trackId ?? null },
+    wire: {
+      ...wire,
+      current: entry?.id ?? null,
+      currentTrackId: entry?.trackId ?? null,
+    },
     queue,
   };
 }
@@ -299,8 +344,14 @@ export function sharedQueueFromWire(
  * tracks are not part of the wire.
  */
 export function startSharedQueue(
-  source: { context: PlaybackContext | null; trackIds?: readonly TrackId[] | null },
-  start: { index: number; trackId?: TrackId | null },
+  source: {
+    context: PlaybackContext | null;
+    trackIds?: readonly TrackId[] | null;
+  },
+  start: {
+    index: number;
+    trackId?: TrackId | null;
+  },
   options: {
     shuffle: boolean;
     resolve: ContextResolver;
@@ -433,7 +484,10 @@ export function nextSharedQueue(
     resolve: ContextResolver;
     random?: () => number;
   },
-): { shared: SharedQueue; ended: boolean } {
+): {
+  shared: SharedQueue;
+  ended: boolean;
+} {
   const { queue } = shared;
   const random = options.random ?? seededRandom(rewindSeed(shared.wire));
   const ended = options.repeat === "off";
@@ -445,7 +499,10 @@ export function nextSharedQueue(
   }
   if (queue.current + 1 < queue.entries.length) {
     return {
-      shared: withCurrent(shared.wire, { ...queue, current: queue.current + 1 }),
+      shared: withCurrent(shared.wire, {
+        ...queue,
+        current: queue.current + 1,
+      }),
       ended: false,
     };
   }
@@ -493,7 +550,13 @@ interface NextPassOptions {
 export function nextPass(shared: SharedQueue, options: NextPassOptions): SharedQueue {
   const { queue } = shared;
   return nextSharedQueue(
-    { ...shared, queue: { ...queue, current: queue.entries.length - 1 } },
+    {
+      ...shared,
+      queue: {
+        ...queue,
+        current: queue.entries.length - 1,
+      },
+    },
     options,
   ).shared;
 }
@@ -568,7 +631,10 @@ export function removeFromSharedQueue(
   currentRemoved: boolean;
 } | null {
   const before = currentEntry(shared.queue)?.id;
-  const next = editSharedQueue(shared, { type: "remove", entryIds });
+  const next = editSharedQueue(shared, {
+    type: "remove",
+    entryIds,
+  });
   if (!next) {
     return null;
   }
@@ -577,37 +643,6 @@ export function removeFromSharedQueue(
     currentRemoved: before !== undefined && entryIds.includes(before),
   };
 }
-
-export const PlaybackQueuePageRequestSchema = z.object({
-  /** Where the page starts; omitted, at the current entry. */
-  offset: z.coerce.number().int().nonnegative().optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_QUEUE_PAGE).default(50),
-});
-
-/** An entry of the queue, as those read it that do not build the queue themselves. */
-export const PlaybackQueueEntrySchema = z.object({
-  /** Where the entry stands in the whole queue. */
-  index: z.int().nonnegative(),
-  /** What entry commands such as removeEntries name. */
-  entryId: EntryIdSchema,
-  trackId: TrackIdSchema,
-  /** Queued with play next or add to queue, rather than part of the context. */
-  user: z.boolean(),
-});
-
-/** A page of the queue in playing order, as the CLI and agents read it. */
-export const PlaybackQueuePageSchema = z.object({
-  context: PlaybackContextSchema.nullable(),
-  /** How many entries the queue has. */
-  total: z.int().nonnegative(),
-  /** The index of the current entry, or -1. */
-  currentIndex: z.int().min(-1),
-  offset: z.int().nonnegative(),
-  entries: z.array(PlaybackQueueEntrySchema),
-});
-
-export type PlaybackQueueEntry = z.infer<typeof PlaybackQueueEntrySchema>;
-export type PlaybackQueuePage = z.infer<typeof PlaybackQueuePageSchema>;
 
 /** A page of a queue; without an offset it starts at the current entry. */
 export function queuePage(

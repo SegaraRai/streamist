@@ -94,7 +94,10 @@ export function createPlanDraft(
     entities.has(entityKey(type, id));
 
   const put = (entity: object): void => {
-    const parsed = EntitySchema.safeParse({ ...entity, updatedAt: occurredAt });
+    const parsed = EntitySchema.safeParse({
+      ...entity,
+      updatedAt: occurredAt,
+    });
     if (!parsed.success) {
       throw new LibraryCommandPlanError("invalid_entity");
     }

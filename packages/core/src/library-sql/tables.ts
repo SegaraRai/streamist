@@ -180,7 +180,9 @@ export const LIBRARY_SQL_TABLES = [
 ] as const satisfies readonly SqlTable[];
 
 export type LibrarySqlTableName = (typeof LIBRARY_SQL_TABLES)[number]["name"];
+
 export type LibrarySqlRow = Record<string, string | number | null>;
+
 export type LibrarySqlRows = Partial<Record<LibrarySqlTableName, LibrarySqlRow[]>>;
 
 /** The columns of a table, in the order its rows are written. */

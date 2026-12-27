@@ -46,6 +46,8 @@ export const LoudnessHistogramSchema = z
     "Histogram bins must ascend",
   );
 
+type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
+
 export const AudioAnalysisSchema = z.object({
   algorithm: z.string().min(1).max(128),
   loudness: z.object({
@@ -88,6 +90,8 @@ export const AudioAnalysisSchema = z.object({
   spectrum: AudioSpectrumSchema.optional(),
 });
 
+export type AudioAnalysis = z.infer<typeof AudioAnalysisSchema>;
+
 /** The part of a track's analysis that travels with the library snapshot. */
 export const TrackAnalysisSummarySchema = z.object({
   algorithm: z.string().min(1).max(128),
@@ -99,6 +103,8 @@ export const TrackAnalysisSummarySchema = z.object({
   mono: z.boolean(),
 });
 
+export type TrackAnalysisSummary = z.infer<typeof TrackAnalysisSummarySchema>;
+
 /** An album measured as one programme: its tracks' gating blocks gated together. */
 export const AlbumAnalysisSummarySchema = z.object({
   integratedLufs: Level,
@@ -106,19 +112,13 @@ export const AlbumAnalysisSummarySchema = z.object({
   trackCount: z.int().nonnegative(),
 });
 
+export type AlbumAnalysisSummary = z.infer<typeof AlbumAnalysisSummarySchema>;
+
 export const TrackAnalysisResponseSchema = z.object({
   trackId: z.string(),
   measuredAt: z.iso.datetime(),
   analysis: AudioAnalysisSchema,
 });
-
-export type AudioAnalysis = z.infer<typeof AudioAnalysisSchema>;
-type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
-export type TrackAnalysisSummary = z.infer<typeof TrackAnalysisSummarySchema>;
-export type AlbumAnalysisSummary = z.infer<typeof AlbumAnalysisSummarySchema>;
-
-const toEnergy = (lufs: number) => 10 ** ((lufs + 0.691) / 10);
-const toLufs = (energy: number) => (energy > 0 ? -0.691 + 10 * Math.log10(energy) : null);
 
 /** Sum histograms, as if their blocks came from one programme. */
 export function mergeLoudnessHistograms(
@@ -132,6 +132,10 @@ export function mergeLoudnessHistograms(
   }
   return [...counts].toSorted(([left], [right]) => left - right);
 }
+
+const toEnergy = (lufs: number) => 10 ** ((lufs + 0.691) / 10);
+
+const toLufs = (energy: number) => (energy > 0 ? -0.691 + 10 * Math.log10(energy) : null);
 
 /**
  * BS.1770 integrated loudness of a histogram, each bin counted at its centre: the absolute

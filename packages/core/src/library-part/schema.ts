@@ -9,6 +9,14 @@ export const PART_LIST_LENGTH = 96;
 /** Tracks of one collection that a part holds at most. */
 export const PART_COLLECTION_TRACKS = 300;
 
+/** What a view shows besides the library itself. */
+export interface LibraryViewOptions {
+  /** Tracks played last, newest first, which `home` offers to resume. */
+  recent?: readonly string[] | undefined;
+  /** What `search` looks for. */
+  query?: string | undefined;
+}
+
 /** How many of each kind there are. */
 const CountsSchema = z.object({
   album: z.int().nonnegative(),
@@ -81,11 +89,3 @@ export const LibraryPartSchema = z.object({
 });
 
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
-
-/** What a view shows besides the library itself. */
-export interface LibraryViewOptions {
-  /** Tracks played last, newest first, which `home` offers to resume. */
-  recent?: readonly string[] | undefined;
-  /** What `search` looks for. */
-  query?: string | undefined;
-}

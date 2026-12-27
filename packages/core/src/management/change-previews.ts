@@ -20,6 +20,8 @@ import { LibraryCommandPlanError, type PlannedEntityWrite } from "./plan/draft.t
  * writes that the change itself would make, so that the two cannot differ.
  */
 
+const BATCH_FIELDS = ["tagIds", "genre", "releaseDate", "credits"] as const;
+
 /** Artists that the change leaves without a credit, and that go with it. */
 const deletedArtists = z.array(
   ArtistSchema.pick({
@@ -50,6 +52,7 @@ export const TrackBatchPreviewSchema = z.object({
   ),
   deletedArtists,
 });
+
 export type TrackBatchPreview = z.infer<typeof TrackBatchPreviewSchema>;
 
 const mergedAlbumFields = AlbumSchema.pick({
@@ -102,6 +105,7 @@ export const AlbumMergePreviewSchema = z.object({
   ),
   deletedArtists,
 });
+
 export type AlbumMergePreview = z.infer<typeof AlbumMergePreviewSchema>;
 
 /** Pairs what is written with what there was, for the entities of one type. */
@@ -151,8 +155,6 @@ function artistsDeletedBy(
     ];
   });
 }
-
-const BATCH_FIELDS = ["tagIds", "genre", "releaseDate", "credits"] as const;
 
 /** What `writes`, those of a `track.batchUpdate`, change in `entities`. */
 export function previewTrackBatch(

@@ -16,6 +16,8 @@ import {
 import { searchIndex, type Found } from "./search.ts";
 import { PartSelection, type LibrarySelection } from "./selection.ts";
 
+const COLLECTION_PREFIX = "collection:";
+
 /** The newest albums, and the tracks to resume or else to start with. */
 function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
   const { albums, tracks } = part.library;
@@ -181,8 +183,6 @@ function selectCollection(part: PartSelection, id: string): void {
   }
   part.imageOwnerId = id;
 }
-
-const COLLECTION_PREFIX = "collection:";
 
 const isPageView = (view: LibraryView): view is PageView => Object.hasOwn(pageViews, view);
 

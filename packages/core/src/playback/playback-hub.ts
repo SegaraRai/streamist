@@ -27,6 +27,9 @@ export const RECONNECT_GRACE_MILLIS = 15_000;
  */
 export const PAUSED_PLAYER_MILLIS = 15 * 60_000;
 
+/** A client message as the hub reads it, with its defaults applied. */
+export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
+
 /** One client connection, as the hub sees it. */
 export interface HubConnection {
   readonly id: string;
@@ -47,9 +50,6 @@ export interface HubStore {
   /** Schedules `alarm()`, or cancels it with null. */
   setAlarm(at: number | null): void;
 }
-
-/** A client message as the hub reads it, with its defaults applied. */
-export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
 
 export function playbackSummary(session: PlaybackSession) {
   const current = session.state?.queue.currentTrackId;
