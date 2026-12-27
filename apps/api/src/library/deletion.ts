@@ -66,9 +66,7 @@ export function claimDeletionBatch(
       leaseOwner: owner,
       limit: DELETION_BATCH_SIZE,
     })
-    .flatMap((row) =>
-      row.object_key === null ? [] : [{ object_key: row.object_key, attempt: row.attempt }],
-    );
+    .map(({ object_key, attempt }) => ({ object_key, attempt }));
 }
 
 export async function scheduleDeletionAlarm(lib: LibraryDurableObject): Promise<void> {

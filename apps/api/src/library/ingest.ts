@@ -39,6 +39,7 @@ import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { entitiesByKeys, libraryEntity, materializeEntities } from "./entities.ts";
 import { refreshImage } from "./image-refresh.ts";
+import { commandValue } from "./job-records.ts";
 import { recomputeJob } from "./jobs.ts";
 import { applyInspectResult } from "./metadata-backfill.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
@@ -104,9 +105,7 @@ export function recordIngestExpectations(
   if (command) {
     // A file without artwork has no image, and an image has no variant for sizes it repeats.
     const readyArtifacts = new Set(
-      listReadyArtifacts
-        .runSync(lib.sql, { itemId })
-        .flatMap((row) => (row.artifact_id === null ? [] : [row.artifact_id])),
+      listReadyArtifacts.runSync(lib.sql, { itemId }).map((row) => row.artifact_id),
     );
     const ready = command.artifacts.filter(({ artifactId }) => readyArtifacts.has(artifactId));
     if (command.ingestPlan) {
@@ -160,7 +159,7 @@ function itemCommand(lib: LibraryDurableObject, itemId: string): TransformComman
   const row = getItemCommand.runSync(lib.sql, {
     itemId,
   });
-  const parsed = row ? TransformCommandSchema.safeParse(JSON.parse(row.command)) : undefined;
+  const parsed = row ? TransformCommandSchema.safeParse(commandValue(row)) : undefined;
   return parsed?.success ? parsed.data : undefined;
 }
 
@@ -214,14 +213,12 @@ export async function reconcileIngestIntegrity(
   const jobScanTruncated = unrecorded.length > EXPECTATIONS_RECORDED_PER_CHECK;
   lib.ctx.storage.transactionSync(() => {
     for (const row of unrecorded.slice(0, EXPECTATIONS_RECORDED_PER_CHECK)) {
-      const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
+      const parsed = TransformCommandSchema.safeParse(commandValue(row));
       // A command that no longer parses cannot say what it made; it is not read again.
       recordIngestExpectations(lib, parsed.success ? parsed.data : null, row);
     }
   });
-  const itemsMissingEntities = listItemsMissingEntities
-    .runSync(lib.sql)
-    .flatMap((row) => (row.item_id === null ? [] : [row.item_id]));
+  const itemsMissingEntities = listItemsMissingEntities.runSync(lib.sql).map((row) => row.item_id);
   // Everything above is read before the bucket is: while the check waits for it, other files may
   // finish, and what they make must not look missing or unused.
   const stored = await storedObjectKeys(lib, userId);
@@ -294,12 +291,9 @@ export async function reconcileIngestIntegrity(
   if (apply && (commandsToRequeue.size > 0 || deletionKeys.length > 0)) {
     lib.ctx.storage.transactionSync(() => {
       for (const command of commandsToRequeue.values()) {
-        const updatedAt = new Date().toISOString();
-        const now = Date.now();
         // Another repair may have sent it again while this one read the bucket.
         const requeued = requeueJobItem.runSync(lib.sql, {
-          updatedAtIso: updatedAt,
-          updatedAt: now,
+          now: Date.now(),
           itemId: command.itemId,
         });
         if (!requeued) {
@@ -307,8 +301,6 @@ export async function reconcileIngestIntegrity(
         }
         requeuedJobs += 1;
         requeueItemArtifacts.runSync(lib.sql, {
-          updatedAtIso: updatedAt,
-          updatedAt: now,
           itemId: command.itemId,
         });
         recomputeJob(lib, command.jobId);

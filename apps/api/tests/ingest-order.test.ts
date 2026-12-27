@@ -20,7 +20,7 @@ import {
   recordIngestExpectations,
   recordSourceDigests,
 } from "../src/library/ingest.ts";
-import { MIGRATIONS } from "../src/library/migrate.ts";
+import { migrate } from "../src/library/migrate.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import {
   audioAnalysis,
@@ -748,26 +748,17 @@ it.each([8, 16, 32])(
     const limit = size * 4;
     try {
       const job = randomUUIDv7();
-      db.prepare(`INSERT INTO jobs(job_id,payload,command,status,idempotency_key,created_at,updated_at)
-      SELECT ?,json_set(payload,'$.kind','repair','$.id',?),command,status,?,created_at,updated_at FROM jobs`).run(
-        job,
-        job,
-        job,
-      );
+      db.prepare(`INSERT INTO jobs(job_id,kind,executor,status,idempotency_key,created_at,updated_at)
+      SELECT ?,'repair','cloud',status,?,created_at,updated_at FROM jobs`).run(job, job);
       const insert =
-        db.prepare(`INSERT INTO job_items(item_id,job_id,cloud_priority,payload,status,updated_at)
-      SELECT ?,?,?,payload,status,updated_at FROM job_items WHERE item_id=?`);
+        db.prepare(`INSERT INTO job_items(item_id,job_id,cloud_priority,source_file_id,status,updated_at)
+      SELECT ?,?,?,source_file_id,status,updated_at FROM job_items WHERE item_id=?`);
       const plan = db.prepare("INSERT INTO job_commands VALUES(?,?,?,?)");
       for (let i = 0; i < 500; i++) {
         const itemId = randomUUIDv7();
         const jobId = i < 350 ? job : command.jobId;
         insert.run(itemId, jobId, i === 499 ? null : Number(jobId === job), command.itemId);
-        plan.run(
-          itemId,
-          jobId,
-          JSON.stringify({ ...command, jobId, itemId, executor: i === 499 ? "local" : "cloud" }),
-          itemId,
-        );
+        plan.run(itemId, jobId, JSON.stringify({ ...command, jobId, itemId }), itemId);
       }
       await Promise.all([library.dispatchCloud(), library.dispatchCloud()]);
       expect(sent).toHaveLength(limit);
@@ -891,31 +882,46 @@ it("recovers dead Workflows, fences late results and stops after three automatic
 it("adopts the four stopped pre-scheduler Workflows on upgrade without resending completed items", async () => {
   const { db, library, command, sent, check } = await scheduledImport();
   try {
-    db.exec(`
-    DROP INDEX cloud_ready;
-    DROP INDEX job_items_progress;
-    DROP TABLE cloud_dispatch;
-    ALTER TABLE job_items DROP COLUMN cloud_priority;
-    ALTER TABLE job_items DROP COLUMN cloud_retries;
-    UPDATE jobs SET status='running',payload=json_set(payload,'$.kind','repair');
-    UPDATE job_items SET status='succeeded';
-  `);
-    const insert =
-      db.prepare(`INSERT INTO job_items(item_id,job_id,payload,status,attempt,lease_owner,lease_expires_at,updated_at)
-    SELECT ?,job_id,payload,?,1,?,0,updated_at FROM job_items WHERE item_id=?`);
-    const plan = db.prepare("INSERT INTO job_commands VALUES(?,?,?,?)");
-    for (let i = 1; i < 500; i++) {
-      const itemId = randomUUIDv7();
+    // The library as it was before the scheduler, which knew of a job by its JSON.
+    const { jobId } = command;
+    const now = new Date().toISOString();
+    const tables = db.prepare(
+      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%'",
+    );
+    db.exec("PRAGMA foreign_keys = OFF");
+    for (const { name } of tables.all()) {
+      db.exec(`DROP TABLE "${String(name)}"`);
+    }
+    db.exec("PRAGMA foreign_keys = ON");
+    migrate(library, 22);
+    db.prepare(
+      `INSERT INTO jobs(job_id, payload, command, status, idempotency_key, created_at, updated_at)
+        VALUES (?, ?, ?, 'running', ?, 0, 0)`,
+    ).run(
+      jobId,
+      JSON.stringify({ kind: "repair", requestedAt: now, updatedAt: now }),
+      JSON.stringify(command),
+      jobId,
+    );
+    const insert = db.prepare(
+      `INSERT INTO job_items(item_id, job_id, payload, status, attempt, lease_owner,
+          lease_expires_at, updated_at)
+        VALUES (?, ?, ?, ?, 1, ?, 0, 0)`,
+    );
+    const plan = db.prepare("INSERT INTO job_commands VALUES (?, ?, ?, ?)");
+    for (let i = 0; i < 500; i++) {
+      const itemId = i === 0 ? command.itemId : randomUUIDv7();
+      const running = i >= 1 && i <= 4;
       insert.run(
         itemId,
-        i <= 4 ? "running" : "succeeded",
-        i <= 4 ? "workflow:" + String(i) : null,
-        command.itemId,
+        jobId,
+        JSON.stringify({ sourceFileId: command.sourceFileId, updatedAt: now }),
+        running ? "running" : "succeeded",
+        running ? "workflow:" + String(i) : null,
       );
-      plan.run(itemId, command.jobId, JSON.stringify({ ...command, itemId }), itemId);
+      plan.run(itemId, jobId, JSON.stringify({ ...command, itemId }), itemId);
     }
-    // Only the version that brought the scheduler: the later ones do not touch its tables.
-    db.exec(MIGRATIONS.find(({ version }) => version === 23)!.sql);
+    migrate(library);
     await check("errored");
     expect(sent).toHaveLength(4);
     expect(

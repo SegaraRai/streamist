@@ -1,4 +1,4 @@
-SELECT ji.item_id, jc.command
+SELECT ji.item_id, jc.command, j.executor
 FROM job_items AS ji
 JOIN job_commands AS jc ON jc.item_id = ji.item_id
 JOIN jobs AS j ON j.job_id = ji.job_id

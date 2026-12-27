@@ -4,12 +4,32 @@ export const PLAYBACK_SCHEMA = `
     payload TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS playback_tickets (
-    ticket TEXT PRIMARY KEY,
+    ticket TEXT PRIMARY KEY NOT NULL,
     expires_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS playback_devices (
-    device_id TEXT PRIMARY KEY,
+    device_id TEXT PRIMARY KEY NOT NULL,
     payload TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );
 `;
+
+/** Makes the tables, rebuilding those from before their keys had to have a value. */
+export function preparePlayback(sql: SqlStorage): void {
+  const key = sql
+    .exec<{ name: string; notnull: number }>("PRAGMA table_info(playback_devices)")
+    .toArray()
+    .find(({ name }) => name === "device_id");
+  if (key?.notnull !== 0) {
+    sql.exec(PLAYBACK_SCHEMA);
+    return;
+  }
+  // Tickets last seconds, and a page that finds its own gone asks for another.
+  sql.exec(`
+    DROP TABLE playback_tickets;
+    ALTER TABLE playback_devices RENAME TO old_playback_devices;
+    ${PLAYBACK_SCHEMA}
+    INSERT INTO playback_devices SELECT device_id, payload, updated_at FROM old_playback_devices;
+    DROP TABLE old_playback_devices;
+  `);
+}

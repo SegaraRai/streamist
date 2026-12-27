@@ -1,0 +1,2989 @@
+[
+  {
+    "id": "01a2b4cd-1588-7cbf-a92a-46fff8abbb51",
+    "label": "waiting.flac",
+    "firstFilename": "waiting.flac",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "queued",
+    "executor": "cloud",
+    "progress": {
+      "processed": 0,
+      "total": 1,
+      "percent": 0
+    },
+    "requestedAt": "2026-12-27T00:01:09.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:01:09.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cd-1588-7e6d-a461-23928b9d559a",
+        "filename": "waiting.flac",
+        "kind": "audio",
+        "status": "pending",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:01:09.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "pending",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3bee-7976-8177-53af73f320cb",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cd-1588-7cbf-a92a-46fff8abbb51",
+          "itemId": "01a2b4cd-1588-7e6d-a461-23928b9d559a",
+          "sourceFileId": "01a2b6f0-3bee-7976-8177-53af73f320cb",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3bee-77c6-865b-30a5c00bd1bf/01a2b6f0-3bee-7976-8177-53af73f320cb",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cd-1588-74b9-a8e8-d24ebc8bc5ed",
+              "variantId": "01a2b4cd-1588-76b2-aad9-0f8ca94b4cd5",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-1588-75bf-aed1-eeba591398a4/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cd-1588-715a-a646-da2c1d3d2303",
+              "variantId": "01a2b4cd-1588-7adf-a331-5db1883189c5",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-1588-75bf-aed1-eeba591398a4/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cd-1588-74f0-ae02-bbc555eef5be",
+              "title": "waiting",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cd-1588-75bf-aed1-eeba591398a4",
+                "title": "waiting",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 0,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cd-1588-74b9-a8e8-d24ebc8bc5ed",
+                  "01a2b4cd-1588-715a-a646-da2c1d3d2303"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cd-09d0-7a9a-a0df-9805cabaecc8",
+    "label": "computer.flac + 1 more",
+    "firstFilename": "computer.flac",
+    "fileCount": 2,
+    "kind": "ingest",
+    "status": "running",
+    "executor": "local",
+    "progress": {
+      "processed": 0,
+      "total": 2,
+      "percent": 0
+    },
+    "requestedAt": "2026-12-27T00:01:06.000Z",
+    "startedAt": "2026-12-27T00:01:08.000Z",
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:01:08.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cd-09d0-74fb-8177-f806fd13d71b",
+        "filename": "computer.flac",
+        "kind": "audio",
+        "status": "running",
+        "attempt": 1,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:01:08.000Z"
+      },
+      {
+        "itemId": "01a2b4cd-09d0-78d3-9e7e-19930aba4bd9",
+        "filename": "next.flac",
+        "kind": "audio",
+        "status": "pending",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:01:06.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "running",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3be3-754e-bc28-4514431c1ded",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cd-09d0-7a9a-a0df-9805cabaecc8",
+          "itemId": "01a2b4cd-09d0-74fb-8177-f806fd13d71b",
+          "sourceFileId": "01a2b6f0-3be3-754e-bc28-4514431c1ded",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3be3-7065-9623-b0f939ac9351/01a2b6f0-3be3-754e-bc28-4514431c1ded",
+          "executor": "local",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cd-09d0-7f5a-9726-1458714a1be0",
+              "variantId": "01a2b4cd-09d0-787b-9483-311b9d993c3e",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-09d0-796c-b1e2-91e966cbf2a3/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cd-09d0-7b70-80a5-e678249d117b",
+              "variantId": "01a2b4cd-09d0-7e74-a475-ebf60dda6bf7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-09d0-796c-b1e2-91e966cbf2a3/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cd-09d0-7e48-adaf-7181826ad15a",
+              "title": "computer",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cd-09d0-796c-b1e2-91e966cbf2a3",
+                "title": "computer",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cd-09d0-7f5a-9726-1458714a1be0",
+                  "01a2b4cd-09d0-7b70-80a5-e678249d117b"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "pending",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3be3-75b8-928b-f207c99ab7e4",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cd-09d0-7a9a-a0df-9805cabaecc8",
+          "itemId": "01a2b4cd-09d0-78d3-9e7e-19930aba4bd9",
+          "sourceFileId": "01a2b6f0-3be3-75b8-928b-f207c99ab7e4",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3be3-7065-9623-b0f939ac9351/01a2b6f0-3be3-75b8-928b-f207c99ab7e4",
+          "executor": "local",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cd-09d0-7ded-aeae-32fe55609062",
+              "variantId": "01a2b4cd-09d0-788e-bbd3-ae5d0dde7476",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-09d0-7e5e-bcae-8504e49aa1d5/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cd-09d0-76b6-b775-612d74865ca2",
+              "variantId": "01a2b4cd-09d0-7169-92de-f1a975d3ab11",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cd-09d0-7e5e-bcae-8504e49aa1d5/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cd-09d0-7e48-adaf-7181826ad15a",
+              "title": "computer",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cd-09d0-7e5e-bcae-8504e49aa1d5",
+                "title": "next",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cd-09d0-7ded-aeae-32fe55609062",
+                  "01a2b4cd-09d0-76b6-b775-612d74865ca2"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-fe18-7071-9868-ca3dbbca62c9",
+    "label": "running.flac",
+    "firstFilename": "running.flac",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "running",
+    "executor": "cloud",
+    "progress": {
+      "processed": 0,
+      "total": 1,
+      "percent": 0
+    },
+    "requestedAt": "2026-12-27T00:01:03.000Z",
+    "startedAt": "2026-12-27T00:01:05.000Z",
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:01:05.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-fe18-7716-b26d-56cadc24b6c6",
+        "filename": "running.flac",
+        "kind": "audio",
+        "status": "running",
+        "attempt": 1,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:01:05.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "running",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3bd5-751d-a8ab-29f710f204f4",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-fe18-7071-9868-ca3dbbca62c9",
+          "itemId": "01a2b4cc-fe18-7716-b26d-56cadc24b6c6",
+          "sourceFileId": "01a2b6f0-3bd5-751d-a8ab-29f710f204f4",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3bd5-7941-8a3c-7573a7f3fe1b/01a2b6f0-3bd5-751d-a8ab-29f710f204f4",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-fe18-750c-89a1-aa36e2dd8ba2",
+              "variantId": "01a2b4cc-fe18-7976-9fd5-7ceca9ec1c90",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-fe18-736d-b85d-afa4e594e554/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-fe18-7e41-83a9-dd39680b0808",
+              "variantId": "01a2b4cc-fe18-721c-b96f-d5afb6976f31",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-fe18-736d-b85d-afa4e594e554/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-fe18-74c2-b066-1294726fd4ed",
+              "title": "running",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-fe18-736d-b85d-afa4e594e554",
+                "title": "running",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 0,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-fe18-750c-89a1-aa36e2dd8ba2",
+                  "01a2b4cc-fe18-7e41-83a9-dd39680b0808"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-ee78-763d-9ec1-0f9ae73e0522",
+    "label": "sjis.flac",
+    "firstFilename": "sjis.flac",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "failed",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:59.000Z",
+    "startedAt": "2026-12-27T00:01:01.000Z",
+    "finishedAt": "2026-12-27T00:01:02.000Z",
+    "updatedAt": "2026-12-27T00:01:02.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-ee78-70d7-8ac3-ecea11d4cbc1",
+        "filename": "sjis.flac",
+        "kind": "audio",
+        "status": "failed",
+        "attempt": 1,
+        "failure": {
+          "code": "embedded_cue_encoding_ambiguous",
+          "retryable": true
+        },
+        "embeddedCue": {
+          "encoding": "shift_jis",
+          "readings": [
+            {
+              "encoding": "shift_jis",
+              "text": "TITLE \"日本\"\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Track\"\n    INDEX 01 00:00:00\n"
+            },
+            {
+              "encoding": "gbk",
+              "text": "TITLE \"擔杮\"\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Track\"\n    INDEX 01 00:00:00\n"
+            },
+            {
+              "encoding": "windows-1252",
+              "text": "TITLE \"“ú–{\"\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Track\"\n    INDEX 01 00:00:00\n"
+            },
+            {
+              "encoding": "big5",
+              "text": "TITLE \"\"\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Track\"\n    INDEX 01 00:00:00\n"
+            }
+          ]
+        },
+        "updatedAt": "2026-12-27T00:01:02.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "failed",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3bc4-7fe6-bfb9-87af4f6caee8",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-ee78-763d-9ec1-0f9ae73e0522",
+          "itemId": "01a2b4cc-ee78-70d7-8ac3-ecea11d4cbc1",
+          "sourceFileId": "01a2b6f0-3bc4-7fe6-bfb9-87af4f6caee8",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3bc4-70d0-bc5d-8e177d9470dd/01a2b6f0-3bc4-7fe6-bfb9-87af4f6caee8",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-ee78-7e5b-bedb-825b5de0a3f4",
+              "variantId": "01a2b4cc-ee78-7071-b837-6e8f1f2bce3d",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-ee78-78ec-bfd2-5f0723b0d786/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-ee78-7cb9-a67b-29180f733544",
+              "variantId": "01a2b4cc-ee78-7777-ac9b-ca8cfb2278a1",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-ee78-78ec-bfd2-5f0723b0d786/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-ee78-727b-a94d-3848433914b9",
+              "title": "sjis",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-ee78-78ec-bfd2-5f0723b0d786",
+                "title": "sjis",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 0,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-ee78-7e5b-bedb-825b5de0a3f4",
+                  "01a2b4cc-ee78-7cb9-a67b-29180f733544"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-d708-78a9-8495-46ba53fde1a6",
+    "label": "failed.flac + 1 more",
+    "firstFilename": "failed.flac",
+    "fileCount": 2,
+    "kind": "ingest",
+    "status": "failed",
+    "executor": "cloud",
+    "progress": {
+      "processed": 2,
+      "total": 2,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:53.000Z",
+    "startedAt": "2026-12-27T00:00:55.000Z",
+    "finishedAt": "2026-12-27T00:00:58.000Z",
+    "updatedAt": "2026-12-27T00:00:58.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-d708-755f-b21e-86aac1bf7dba",
+        "filename": "failed.flac",
+        "kind": "audio",
+        "status": "failed",
+        "attempt": 1,
+        "failure": {
+          "code": "decode_failed",
+          "retryable": true
+        },
+        "updatedAt": "2026-12-27T00:00:56.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-d708-7c48-8b94-1aa694989253",
+        "filename": "also-failed.flac",
+        "kind": "audio",
+        "status": "failed",
+        "attempt": 1,
+        "failure": {
+          "code": "decode_failed",
+          "retryable": false
+        },
+        "updatedAt": "2026-12-27T00:00:58.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "failed",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3b01-7b2e-b17f-baff6ee64fa0",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-d708-78a9-8495-46ba53fde1a6",
+          "itemId": "01a2b4cc-d708-755f-b21e-86aac1bf7dba",
+          "sourceFileId": "01a2b6f0-3b01-7b2e-b17f-baff6ee64fa0",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3b01-7fa0-9a52-ec21db092b93/01a2b6f0-3b01-7b2e-b17f-baff6ee64fa0",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-d708-7083-856d-57afc59c5806",
+              "variantId": "01a2b4cc-d708-79e4-b53e-f82d3828b55e",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-d708-7ad5-a2ed-68b1a400b127/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-d708-7800-a660-04708fff91e9",
+              "variantId": "01a2b4cc-d708-7889-9196-de03ddb58b04",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-d708-7ad5-a2ed-68b1a400b127/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-d708-7d5f-b277-7606bf2399f4",
+              "title": "failed",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-d708-7ad5-a2ed-68b1a400b127",
+                "title": "failed",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-d708-7083-856d-57afc59c5806",
+                  "01a2b4cc-d708-7800-a660-04708fff91e9"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "failed",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b6f0-3b01-7f1a-a369-ddb4498f9b23",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-d708-78a9-8495-46ba53fde1a6",
+          "itemId": "01a2b4cc-d708-7c48-8b94-1aa694989253",
+          "sourceFileId": "01a2b6f0-3b01-7f1a-a369-ddb4498f9b23",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b6f0-3b01-7fa0-9a52-ec21db092b93/01a2b6f0-3b01-7f1a-a369-ddb4498f9b23",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-d708-7c2e-b8b6-55aa71712641",
+              "variantId": "01a2b4cc-d708-7c73-a1f8-a9fbea88ace1",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-d708-7cbe-8179-ecf6fab356a5/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-d708-7e3c-b05e-850f5d2e164f",
+              "variantId": "01a2b4cc-d708-7911-a485-64c747845798",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-d708-7cbe-8179-ecf6fab356a5/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-d708-7d5f-b277-7606bf2399f4",
+              "title": "failed",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-d708-7cbe-8179-ecf6fab356a5",
+                "title": "also-failed",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-d708-7c2e-b8b6-55aa71712641",
+                  "01a2b4cc-d708-7e3c-b05e-850f5d2e164f"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-a828-777e-9e1b-ba6f16948eb7",
+    "label": "album-null.jpg",
+    "firstFilename": "album-null.jpg",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:41.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:41.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-a828-7fd1-91cc-f716d61f305b",
+        "filename": "album-null.jpg",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:41.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1e61-7d77-8452-9613c9abb673",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-a828-777e-9e1b-ba6f16948eb7",
+          "itemId": "01a2b4cc-a828-7fd1-91cc-f716d61f305b",
+          "sourceFileId": "01a2b562-1e61-7d77-8452-9613c9abb673",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1e61-7a70-b8e9-d405951ab9e1/01a2b562-1e61-7d77-8452-9613c9abb673",
+          "expectedSourceSha256": "678382b468d7e04382578f74750e6422c84ae8164dd3b191e2a30f1f38d4cf8b",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-a828-7bad-b804-728c386a1119",
+              "variantId": "01a2b4cc-a828-7f47-a06c-46d16d01a264",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/80.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 80,
+                "height": 80,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-7e15-b95d-6de8ee8ff2d4",
+              "variantId": "01a2b4cc-a828-7e47-bf15-a7ddf68d7453",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/160.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 160,
+                "height": 160,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-7178-9f26-b06a63247864",
+              "variantId": "01a2b4cc-a828-73b8-a396-27d5ad83d0d9",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/320.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 320,
+                "height": 320,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-7413-a3d9-62a3001e68f1",
+              "variantId": "01a2b4cc-a828-7312-be17-b30059aab3e1",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/640.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 640,
+                "height": 640,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-74ee-9f90-c81ec628c875",
+              "variantId": "01a2b4cc-a828-73d8-ba2b-e8f1c52c2c53",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/960.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 960,
+                "height": 960,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-7f71-b46e-f9a8de87e087",
+              "variantId": "01a2b4cc-a828-77b0-b9eb-b3aefaba5c0f",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/1600.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 1600,
+                "height": 1600,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-7011-8488-5325280b469e",
+              "variantId": "01a2b4cc-a828-71ef-8e8a-7eda59089339",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/2560.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 2560,
+                "height": 2560,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a828-717a-bbf6-b1d95dcb83aa",
+              "variantId": "01a2b4cc-a828-707d-831e-ac630e8e2acd",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a828-7081-aeb0-00d946952c62/4096.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 4096,
+                "height": 4096,
+                "quality": 80
+              }
+            }
+          ],
+          "imageIngestPlan": {
+            "imageId": "01a2b4cc-a828-7081-aeb0-00d946952c62",
+            "artifactIds": [
+              "01a2b4cc-a828-7bad-b804-728c386a1119",
+              "01a2b4cc-a828-7e15-b95d-6de8ee8ff2d4",
+              "01a2b4cc-a828-7178-9f26-b06a63247864",
+              "01a2b4cc-a828-7413-a3d9-62a3001e68f1",
+              "01a2b4cc-a828-74ee-9f90-c81ec628c875",
+              "01a2b4cc-a828-7f71-b46e-f9a8de87e087",
+              "01a2b4cc-a828-7011-8488-5325280b469e",
+              "01a2b4cc-a828-717a-bbf6-b1d95dcb83aa"
+            ],
+            "owner": {
+              "type": "album",
+              "id": "01a2b4cc-1f70-725d-ba5c-bf29676aad41"
+            },
+            "name": "album null",
+            "role": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-a058-717b-862a-b3328d7abeb5",
+    "label": "playlist-artwork.jpg",
+    "firstFilename": "playlist-artwork.jpg",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:39.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:39.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-a058-7d5b-b177-cffa83b1517e",
+        "filename": "playlist-artwork.jpg",
+        "kind": "image",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:39.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1e5c-7e44-a9da-889667175a46",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-a058-717b-862a-b3328d7abeb5",
+          "itemId": "01a2b4cc-a058-7d5b-b177-cffa83b1517e",
+          "sourceFileId": "01a2b562-1e5c-7e44-a9da-889667175a46",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1e5c-7942-874c-ea1d624c64b9/01a2b562-1e5c-7e44-a9da-889667175a46",
+          "expectedSourceSha256": "e776c4f0969738cdacd9f522778c45c68baeb0bb5f48a93ef8f63eacb8939d2e",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-a058-77d8-aed9-4f9c826ecf9a",
+              "variantId": "01a2b4cc-a058-7546-8a2f-569ab57494de",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/80.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 80,
+                "height": 80,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-7230-b36f-2e9327ef5168",
+              "variantId": "01a2b4cc-a058-7d66-bb5a-118cf93df231",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/160.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 160,
+                "height": 160,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-76af-b5b7-7d96dc4f1c60",
+              "variantId": "01a2b4cc-a058-7f24-8b29-1b0d03a8ea9d",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/320.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 320,
+                "height": 320,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-7d9d-9d58-8c9315f287a5",
+              "variantId": "01a2b4cc-a058-7220-8c90-168d4674db02",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/640.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 640,
+                "height": 640,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-74ee-9162-555ce52f1131",
+              "variantId": "01a2b4cc-a058-77f0-a239-2ab34fcf7135",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/960.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 960,
+                "height": 960,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-776b-bcbe-6981b8002dc2",
+              "variantId": "01a2b4cc-a058-74da-857c-67eb40c5e465",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/1600.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 1600,
+                "height": 1600,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-748e-84cb-0d5811137e30",
+              "variantId": "01a2b4cc-a058-7365-90e4-bc6991c0479b",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/2560.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 2560,
+                "height": 2560,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-a058-7378-a477-84bb9eddcf2c",
+              "variantId": "01a2b4cc-a058-794a-b948-5814c5624abc",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-a058-77c7-968f-4d6e6bba7d6e/4096.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 4096,
+                "height": 4096,
+                "quality": 80
+              }
+            }
+          ],
+          "imageIngestPlan": {
+            "imageId": "01a2b4cc-a058-77c7-968f-4d6e6bba7d6e",
+            "artifactIds": [
+              "01a2b4cc-a058-77d8-aed9-4f9c826ecf9a",
+              "01a2b4cc-a058-7230-b36f-2e9327ef5168",
+              "01a2b4cc-a058-76af-b5b7-7d96dc4f1c60",
+              "01a2b4cc-a058-7d9d-9d58-8c9315f287a5",
+              "01a2b4cc-a058-74ee-9162-555ce52f1131",
+              "01a2b4cc-a058-776b-bcbe-6981b8002dc2",
+              "01a2b4cc-a058-748e-84cb-0d5811137e30",
+              "01a2b4cc-a058-7378-a477-84bb9eddcf2c"
+            ],
+            "owner": {
+              "type": "playlist",
+              "id": "01a2b562-1e0c-790a-9d78-9d7d55301361"
+            },
+            "name": "playlist artwork",
+            "role": "artwork"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-9888-7346-b22c-455b1c101c7c",
+    "label": "artist-heroBackground.jpg",
+    "firstFilename": "artist-heroBackground.jpg",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:37.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:37.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-9888-73b2-80a6-194adf206a7a",
+        "filename": "artist-heroBackground.jpg",
+        "kind": "image",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:37.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1e58-755f-9717-c846152f70b7",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-9888-7346-b22c-455b1c101c7c",
+          "itemId": "01a2b4cc-9888-73b2-80a6-194adf206a7a",
+          "sourceFileId": "01a2b562-1e58-755f-9717-c846152f70b7",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1e58-7ee6-aeec-2d6000f09972/01a2b562-1e58-755f-9717-c846152f70b7",
+          "expectedSourceSha256": "32940b153b6bea774aa98ff8237938b60eb615a31e55b4d082ee88013cee60e0",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-9888-70af-bd1c-9c858e2bde6e",
+              "variantId": "01a2b4cc-9888-7689-ac99-97ce5f93e4b7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/80.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 80,
+                "height": 80,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-78c5-94ed-15a3710478e1",
+              "variantId": "01a2b4cc-9888-7a8f-8d1d-2100336636be",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/160.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 160,
+                "height": 160,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-7334-94b9-5730ed7b6495",
+              "variantId": "01a2b4cc-9888-7eab-8a47-c3e1d644c58d",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/320.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 320,
+                "height": 320,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-72d3-8ff8-4430cb2be433",
+              "variantId": "01a2b4cc-9888-7b39-a4e3-240cfdd30569",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/640.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 640,
+                "height": 640,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-793d-8217-80b77699ec53",
+              "variantId": "01a2b4cc-9888-7a32-bbdc-b3ca18c1b403",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/960.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 960,
+                "height": 960,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-7e9d-bf16-b9367b2cb42e",
+              "variantId": "01a2b4cc-9888-72af-a61e-89ccb860fed7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/1600.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 1600,
+                "height": 1600,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-7e0f-bb46-23259dfc0921",
+              "variantId": "01a2b4cc-9888-722c-91f3-fa19230391da",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/2560.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 2560,
+                "height": 2560,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-9888-734e-aed4-d18fcdc0af33",
+              "variantId": "01a2b4cc-9888-7993-85bc-e4a636e1dd55",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-9888-7818-826d-a5c86e0d438b/4096.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 4096,
+                "height": 4096,
+                "quality": 80
+              }
+            }
+          ],
+          "imageIngestPlan": {
+            "imageId": "01a2b4cc-9888-7818-826d-a5c86e0d438b",
+            "artifactIds": [
+              "01a2b4cc-9888-70af-bd1c-9c858e2bde6e",
+              "01a2b4cc-9888-78c5-94ed-15a3710478e1",
+              "01a2b4cc-9888-7334-94b9-5730ed7b6495",
+              "01a2b4cc-9888-72d3-8ff8-4430cb2be433",
+              "01a2b4cc-9888-793d-8217-80b77699ec53",
+              "01a2b4cc-9888-7e9d-bf16-b9367b2cb42e",
+              "01a2b4cc-9888-7e0f-bb46-23259dfc0921",
+              "01a2b4cc-9888-734e-aed4-d18fcdc0af33"
+            ],
+            "owner": {
+              "type": "artist",
+              "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533"
+            },
+            "name": "artist heroBackground",
+            "role": "heroBackground"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-90b8-7cb5-a402-bd4bd993928c",
+    "label": "artist-artwork.jpg",
+    "firstFilename": "artist-artwork.jpg",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:35.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:35.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-90b8-72bd-8f18-764783931f02",
+        "filename": "artist-artwork.jpg",
+        "kind": "image",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:35.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1e53-7a4b-8634-d1007aa34e0a",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-90b8-7cb5-a402-bd4bd993928c",
+          "itemId": "01a2b4cc-90b8-72bd-8f18-764783931f02",
+          "sourceFileId": "01a2b562-1e53-7a4b-8634-d1007aa34e0a",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1e53-70c0-ac6c-70ddd452c9b4/01a2b562-1e53-7a4b-8634-d1007aa34e0a",
+          "expectedSourceSha256": "5a97cb8302cbab8907e9092e81024b813e779a5b62c00431673f271861883a37",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-90b8-7825-8bcb-6748a9441bb1",
+              "variantId": "01a2b4cc-90b8-7ccb-b372-0cd19dbc5486",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/80.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 80,
+                "height": 80,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7967-a3f0-22a8e940a81d",
+              "variantId": "01a2b4cc-90b8-790f-80b7-6f61c7091ac7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/160.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 160,
+                "height": 160,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7362-8acc-7010326dca35",
+              "variantId": "01a2b4cc-90b8-7710-ab9f-a1d7c72737bd",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/320.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 320,
+                "height": 320,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-78c5-8ee7-6108f6f50a64",
+              "variantId": "01a2b4cc-90b8-7877-8a48-a656c18ca4be",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/640.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 640,
+                "height": 640,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7fb4-afdc-8a74f2a969c4",
+              "variantId": "01a2b4cc-90b8-7a02-a4f6-8f407c6b08ce",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/960.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 960,
+                "height": 960,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7642-ae6b-63572526e432",
+              "variantId": "01a2b4cc-90b8-7137-ba08-444067e11d6b",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/1600.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 1600,
+                "height": 1600,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7948-b345-e4193fc3a8af",
+              "variantId": "01a2b4cc-90b8-7f6a-9e3a-5c938b7db156",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/2560.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 2560,
+                "height": 2560,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-90b8-7d8c-9e79-736deb2feac2",
+              "variantId": "01a2b4cc-90b8-7509-866e-3783071b5cbe",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-90b8-7865-aff6-13f5acedd234/4096.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 4096,
+                "height": 4096,
+                "quality": 80
+              }
+            }
+          ],
+          "imageIngestPlan": {
+            "imageId": "01a2b4cc-90b8-7865-aff6-13f5acedd234",
+            "artifactIds": [
+              "01a2b4cc-90b8-7825-8bcb-6748a9441bb1",
+              "01a2b4cc-90b8-7967-a3f0-22a8e940a81d",
+              "01a2b4cc-90b8-7362-8acc-7010326dca35",
+              "01a2b4cc-90b8-78c5-8ee7-6108f6f50a64",
+              "01a2b4cc-90b8-7fb4-afdc-8a74f2a969c4",
+              "01a2b4cc-90b8-7642-ae6b-63572526e432",
+              "01a2b4cc-90b8-7948-b345-e4193fc3a8af",
+              "01a2b4cc-90b8-7d8c-9e79-736deb2feac2"
+            ],
+            "owner": {
+              "type": "artist",
+              "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533"
+            },
+            "name": "artist artwork",
+            "role": "artwork"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-4680-7534-9887-c97c5d4aa3df",
+    "label": "f.flac",
+    "firstFilename": "f.flac",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:16.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:16.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-4680-74e6-a11f-d0bae716c1b8",
+        "filename": "f.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:16.000Z"
+      }
+    ],
+    "importedTracks": [
+      {
+        "sourceId": "01a2b562-1dca-763d-a88c-592d2a5baba3",
+        "sourceFileId": "01a2b562-1dca-7fc4-87bc-132cba3af38d",
+        "albumId": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+        "trackId": "01a2b4cc-4680-7ff2-981d-b83593515342",
+        "revision": 133
+      }
+    ],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1dca-7fc4-87bc-132cba3af38d",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-4680-7534-9887-c97c5d4aa3df",
+          "itemId": "01a2b4cc-4680-74e6-a11f-d0bae716c1b8",
+          "sourceFileId": "01a2b562-1dca-7fc4-87bc-132cba3af38d",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1dca-763d-a88c-592d2a5baba3/01a2b562-1dca-7fc4-87bc-132cba3af38d",
+          "expectedSourceSha256": "7bf4169ab89ec18fabe264e2d9d3d4711af37401f8cde76fb08c5ff1ed0d4031",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-4680-7964-b92a-d9d2113f47c2",
+              "variantId": "01a2b4cc-4680-7ee6-b36a-d0bda94e558c",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-4680-7ff2-981d-b83593515342/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-4680-768c-9bba-ccf63341ad3f",
+              "variantId": "01a2b4cc-4680-74c6-8566-b3560772b663",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-4680-7ff2-981d-b83593515342/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "targetAlbumId": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+            "discNumber": 2,
+            "album": {
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+              "title": "f",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-4680-7ff2-981d-b83593515342",
+                "title": "f",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 0,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-4680-7964-b92a-d9d2113f47c2",
+                  "01a2b4cc-4680-768c-9bba-ccf63341ad3f"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-3ac8-7d76-8723-6b4ad1513319",
+    "label": "d.flac + 1 more",
+    "firstFilename": "d.flac",
+    "fileCount": 2,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 2,
+      "total": 2,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:13.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:13.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-3ac8-72d1-ba0f-e1fa58eebeca",
+        "filename": "d.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:13.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-3ac8-77c2-95d3-4afa547cc2ba",
+        "filename": "e.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:13.000Z"
+      }
+    ],
+    "importedTracks": [],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1da6-7d68-a81d-abb3cc389300",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-3ac8-7d76-8723-6b4ad1513319",
+          "itemId": "01a2b4cc-3ac8-72d1-ba0f-e1fa58eebeca",
+          "sourceFileId": "01a2b562-1da6-7d68-a81d-abb3cc389300",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1da6-7e45-8047-00e6579ad920/01a2b562-1da6-7d68-a81d-abb3cc389300",
+          "expectedSourceSha256": "885c323defc123bafbdd9f9718b7ae9e61f79f3cea929d705e2e7ceb72d95101",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-3ac8-7372-8cd2-628cf82c778c",
+              "variantId": "01a2b4cc-3ac8-72c8-8fc4-c10c74066b2f",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-3ac8-74c9-8720-a8db3400b74c/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-3ac8-7fb6-a40c-35ce652a32a1",
+              "variantId": "01a2b4cc-3ac8-7db2-aace-0d755b18bc7f",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-3ac8-74c9-8720-a8db3400b74c/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-3ac8-7104-9697-89f51d259912",
+              "title": "d",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-3ac8-74c9-8720-a8db3400b74c",
+                "title": "d",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-3ac8-7372-8cd2-628cf82c778c",
+                  "01a2b4cc-3ac8-7fb6-a40c-35ce652a32a1"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1da7-7456-96ab-e6faf3e997e5",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-3ac8-7d76-8723-6b4ad1513319",
+          "itemId": "01a2b4cc-3ac8-77c2-95d3-4afa547cc2ba",
+          "sourceFileId": "01a2b562-1da7-7456-96ab-e6faf3e997e5",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1da6-7e45-8047-00e6579ad920/01a2b562-1da7-7456-96ab-e6faf3e997e5",
+          "expectedSourceSha256": "d05f1a0aabd0d5cffe1992ea672ef16e331e3e1546d2d96104d69ac6d2acdafa",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-3ac8-713e-8f6d-b92a861802cc",
+              "variantId": "01a2b4cc-3ac8-7600-9a54-55af60c99404",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-3ac8-7e2d-9bee-6b3c52067a13/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-3ac8-77da-af92-23601ed9f007",
+              "variantId": "01a2b4cc-3ac8-7bdc-878a-ff4d80d517ba",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-3ac8-7e2d-9bee-6b3c52067a13/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-3ac8-7104-9697-89f51d259912",
+              "title": "d",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-3ac8-7e2d-9bee-6b3c52067a13",
+                "title": "e",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-3ac8-713e-8f6d-b92a861802cc",
+                  "01a2b4cc-3ac8-77da-af92-23601ed9f007"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-32f8-7d1f-85ad-bd6455063a12",
+    "label": "c.flac",
+    "firstFilename": "c.flac",
+    "fileCount": 1,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 1,
+      "total": 1,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:11.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:11.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-32f8-781a-8c34-4fb7837f1414",
+        "filename": "c.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:11.000Z"
+      }
+    ],
+    "importedTracks": [
+      {
+        "sourceId": "01a2b562-1d97-7062-82b1-543655c5e876",
+        "sourceFileId": "01a2b562-1d97-7e11-9046-21446ba0253e",
+        "albumId": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
+        "trackId": "01a2b4cc-32f8-7c85-a50c-8e5176985863",
+        "revision": 195
+      }
+    ],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d97-7e11-9046-21446ba0253e",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-32f8-7d1f-85ad-bd6455063a12",
+          "itemId": "01a2b4cc-32f8-781a-8c34-4fb7837f1414",
+          "sourceFileId": "01a2b562-1d97-7e11-9046-21446ba0253e",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d97-7062-82b1-543655c5e876/01a2b562-1d97-7e11-9046-21446ba0253e",
+          "expectedSourceSha256": "e8ccf71baa874c06fe662dd1b581705d8eeae872d7852177282768d3b4891cfc",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-32f8-76e3-854e-0631be74e536",
+              "variantId": "01a2b4cc-32f8-717b-beac-0780b928f67d",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-32f8-7c85-a50c-8e5176985863/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-32f8-717b-b606-ffd0ee0d6e19",
+              "variantId": "01a2b4cc-32f8-7dcc-9139-c5a19e71db14",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-32f8-7c85-a50c-8e5176985863/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-32f8-7589-82dc-ad879a58202f",
+              "title": "c",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-32f8-7c85-a50c-8e5176985863",
+                "title": "c",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 0,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-32f8-76e3-854e-0631be74e536",
+                  "01a2b4cc-32f8-717b-b606-ffd0ee0d6e19"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-2740-7263-ad6e-4216d634c617",
+    "label": "b.flac + 1 more",
+    "firstFilename": "b.flac",
+    "fileCount": 2,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 2,
+      "total": 2,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:08.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:08.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-2740-70cf-a03e-e6a4ff973777",
+        "filename": "b.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:08.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-2740-7ff4-8b60-d32e8e6ea253",
+        "filename": "a.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:08.000Z"
+      }
+    ],
+    "importedTracks": [
+      {
+        "sourceId": "01a2b562-1d79-71d6-8443-271de195e23c",
+        "sourceFileId": "01a2b562-1d79-7909-bfa0-8e010878dd1c",
+        "albumId": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
+        "trackId": "01a2b4cc-2740-7f94-9799-e9b07d4ea87c",
+        "revision": 81
+      },
+      {
+        "sourceId": "01a2b562-1d79-71d6-8443-271de195e23c",
+        "sourceFileId": "01a2b562-1d7a-73e7-b808-fe02c5821232",
+        "albumId": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
+        "trackId": "01a2b4cc-2740-78b2-b138-660e67e4a891",
+        "revision": 86
+      }
+    ],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d7a-73e7-b808-fe02c5821232",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-2740-7263-ad6e-4216d634c617",
+          "itemId": "01a2b4cc-2740-70cf-a03e-e6a4ff973777",
+          "sourceFileId": "01a2b562-1d7a-73e7-b808-fe02c5821232",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d79-71d6-8443-271de195e23c/01a2b562-1d7a-73e7-b808-fe02c5821232",
+          "expectedSourceSha256": "df0b8f67aecd943b5423f6bd6eb7a9a5e7d32db38b305520ccdb8f92c5df0563",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-2740-7a5e-9c51-127236f8caa0",
+              "variantId": "01a2b4cc-2740-74d2-ac97-30df832134a5",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-2740-78b2-b138-660e67e4a891/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-2740-7a0b-941a-fa1bd93457ed",
+              "variantId": "01a2b4cc-2740-7d71-9499-6a0691e3c855",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-2740-78b2-b138-660e67e4a891/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
+              "title": "a",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-2740-78b2-b138-660e67e4a891",
+                "title": "b",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-2740-7a5e-9c51-127236f8caa0",
+                  "01a2b4cc-2740-7a0b-941a-fa1bd93457ed"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d79-7909-bfa0-8e010878dd1c",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-2740-7263-ad6e-4216d634c617",
+          "itemId": "01a2b4cc-2740-7ff4-8b60-d32e8e6ea253",
+          "sourceFileId": "01a2b562-1d79-7909-bfa0-8e010878dd1c",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d79-71d6-8443-271de195e23c/01a2b562-1d79-7909-bfa0-8e010878dd1c",
+          "expectedSourceSha256": "53c1bd273358432525f53825bbdaa48b92e7a8085bf0d24afabc70ffdce2ec37",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-2740-7cab-b79e-4ad6398f8067",
+              "variantId": "01a2b4cc-2740-7129-8955-0d344fd4f114",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-2740-7f94-9799-e9b07d4ea87c/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-2740-7343-9a56-79f2998d5ada",
+              "variantId": "01a2b4cc-2740-7cbc-9aa1-dbcb3c388930",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-2740-7f94-9799-e9b07d4ea87c/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
+              "title": "a",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-2740-7f94-9799-e9b07d4ea87c",
+                "title": "a",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-2740-7cab-b79e-4ad6398f8067",
+                  "01a2b4cc-2740-7343-9a56-79f2998d5ada"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-1f70-7cf9-a191-f459e4c4e541",
+    "label": "Live.flac + 1 more",
+    "firstFilename": "Live.flac",
+    "fileCount": 2,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 2,
+      "total": 2,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:06.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:06.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-1f70-76e8-90ce-58a04ae0bc48",
+        "filename": "Live.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:06.000Z"
+      },
+      {
+        "filename": "Live.cue",
+        "kind": "cueSheet",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:06.000Z"
+      }
+    ],
+    "importedTracks": [
+      {
+        "sourceId": "01a2b562-1d63-7d1e-8733-27c0591b5757",
+        "sourceFileId": "01a2b562-1d64-7abb-9c45-99136a8f4a32",
+        "albumId": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
+        "trackId": "01a2b4cc-1f70-74e2-88ee-92f69c060157",
+        "revision": 61
+      },
+      {
+        "sourceId": "01a2b562-1d63-7d1e-8733-27c0591b5757",
+        "sourceFileId": "01a2b562-1d64-7abb-9c45-99136a8f4a32",
+        "albumId": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
+        "trackId": "01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6",
+        "revision": 62
+      }
+    ],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d64-7abb-9c45-99136a8f4a32",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-1f70-7cf9-a191-f459e4c4e541",
+          "itemId": "01a2b4cc-1f70-76e8-90ce-58a04ae0bc48",
+          "sourceFileId": "01a2b562-1d64-7abb-9c45-99136a8f4a32",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d63-7d1e-8733-27c0591b5757/01a2b562-1d64-7abb-9c45-99136a8f4a32",
+          "expectedSourceSha256": "2b56199f02e87abc2d657af32360ae131be273bf3cde1a7c45d69de2f601c3d9",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-1f70-79ec-ae59-139063dabd76",
+              "variantId": "01a2b4cc-1f70-7262-af22-41de133c2696",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-74e2-88ee-92f69c060157/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": {
+                  "trackNumber": 1,
+                  "startFrame": 0,
+                  "endFrame": 13650,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 150
+                }
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-1f70-7f52-b7ac-6be330decbe8",
+              "variantId": "01a2b4cc-1f70-7513-9b52-f9c2780dbc26",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-74e2-88ee-92f69c060157/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": {
+                  "trackNumber": 1,
+                  "startFrame": 0,
+                  "endFrame": 13650,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 150
+                }
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-1f70-708b-8ed0-f630e8891648",
+              "variantId": "01a2b4cc-1f70-7fbf-b777-87581938c9e9",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": {
+                  "trackNumber": 2,
+                  "startFrame": 13650,
+                  "endFrame": 27000,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 0
+                }
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-1f70-72d1-a6e4-ed48697b9e9a",
+              "variantId": "01a2b4cc-1f70-79c6-be3f-8eec3226a08a",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": {
+                  "trackNumber": 2,
+                  "startFrame": 13650,
+                  "endFrame": 27000,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 0
+                }
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-1f70-7b30-9c88-e46d6454484c",
+              "variantId": "01a2b4cc-1f70-73b0-a1b6-ce6f2057aaba",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-7e45-b287-26f54d1bc06e/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": {
+                  "trackNumber": 3,
+                  "startFrame": 27000,
+                  "endFrame": null,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 75
+                }
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-1f70-729c-be55-e46204a98fd7",
+              "variantId": "01a2b4cc-1f70-7f83-bfc2-d84e6f8fc389",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-1f70-7e45-b287-26f54d1bc06e/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": {
+                  "trackNumber": 3,
+                  "startFrame": 27000,
+                  "endFrame": null,
+                  "prependSilenceFrames": 0,
+                  "appendSilenceFrames": 75
+                }
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": false,
+            "album": {
+              "id": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
+              "title": "Live",
+              "artistNames": ["Band"]
+            },
+            "discCatalog": "4900000000000",
+            "tracks": [
+              {
+                "id": "01a2b4cc-1f70-74e2-88ee-92f69c060157",
+                "title": "Opening",
+                "artistNames": ["Band"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 182000,
+                "artifactIds": [
+                  "01a2b4cc-1f70-79ec-ae59-139063dabd76",
+                  "01a2b4cc-1f70-7f52-b7ac-6be330decbe8"
+                ],
+                "genre": "Rock",
+                "releaseDate": {
+                  "value": "1999-01-01",
+                  "precision": "year"
+                },
+                "comment": null,
+                "isrc": "JPAB01234568",
+                "contributors": [],
+                "cueFlags": ["DCP"],
+                "pregapFrames": null,
+                "postgapFrames": null
+              },
+              {
+                "id": "01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6",
+                "title": "Middle",
+                "artistNames": ["Guest"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 178000,
+                "artifactIds": [
+                  "01a2b4cc-1f70-708b-8ed0-f630e8891648",
+                  "01a2b4cc-1f70-72d1-a6e4-ed48697b9e9a"
+                ],
+                "genre": "Rock",
+                "releaseDate": {
+                  "value": "1999-01-01",
+                  "precision": "year"
+                },
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": 150,
+                "postgapFrames": null
+              },
+              {
+                "id": "01a2b4cc-1f70-7e45-b287-26f54d1bc06e",
+                "title": "End",
+                "artistNames": ["Band"],
+                "trackNumber": 3,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-1f70-7b30-9c88-e46d6454484c",
+                  "01a2b4cc-1f70-729c-be55-e46204a98fd7"
+                ],
+                "genre": "Rock",
+                "releaseDate": {
+                  "value": "1999-01-01",
+                  "precision": "year"
+                },
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": 75
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "01a2b4cc-0be8-73d1-ad90-8570abd57add",
+    "label": "02 二.flac + 5 more",
+    "firstFilename": "02 二.flac",
+    "fileCount": 6,
+    "kind": "ingest",
+    "status": "succeeded",
+    "executor": "cloud",
+    "progress": {
+      "processed": 6,
+      "total": 6,
+      "percent": 100
+    },
+    "requestedAt": "2026-12-27T00:00:01.000Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-27T00:00:01.000Z",
+    "files": [
+      {
+        "itemId": "01a2b4cc-0be8-7072-adac-78f248137b10",
+        "filename": "02 二.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-0be8-7430-8ee5-f50c80b500dd",
+        "filename": "01 一.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-0be8-746b-b432-a53784636e5b",
+        "filename": "03 三.flac",
+        "kind": "audio",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      },
+      {
+        "itemId": "01a2b4cc-0be8-75d3-9636-aca64fdd300b",
+        "filename": "Scan 1.png",
+        "kind": "image",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      },
+      {
+        "filename": "rip.log",
+        "kind": "supplemental",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      },
+      {
+        "filename": "Booklet.pdf",
+        "kind": "supplemental",
+        "status": "succeeded",
+        "attempt": 0,
+        "failure": null,
+        "updatedAt": "2026-12-27T00:00:01.000Z"
+      }
+    ],
+    "importedTracks": [
+      {
+        "sourceId": "01a2b562-1d06-7b2b-ab4f-a96cb8a5d891",
+        "sourceFileId": "01a2b562-1d06-71bf-8392-1d7358c2c8c8",
+        "albumId": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+        "trackId": "01a2b4cc-0be8-7c64-b6cf-25a7be25b641",
+        "revision": 19
+      },
+      {
+        "sourceId": "01a2b562-1d06-7b2b-ab4f-a96cb8a5d891",
+        "sourceFileId": "01a2b562-1d0f-7e67-976f-aad72e2720d7",
+        "albumId": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+        "trackId": "01a2b4cc-0be8-7915-8d41-973534a28177",
+        "revision": 221
+      },
+      {
+        "sourceId": "01a2b562-1d06-7b2b-ab4f-a96cb8a5d891",
+        "sourceFileId": "01a2b562-1d11-77fb-abd4-9b1ee9e8cd32",
+        "albumId": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+        "trackId": "01a2b4cc-0be8-76c7-916d-c113993a025d",
+        "revision": 220
+      }
+    ],
+    "items": [
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d0f-7e67-976f-aad72e2720d7",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-0be8-73d1-ad90-8570abd57add",
+          "itemId": "01a2b4cc-0be8-7072-adac-78f248137b10",
+          "sourceFileId": "01a2b562-1d0f-7e67-976f-aad72e2720d7",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d06-7b2b-ab4f-a96cb8a5d891/01a2b562-1d0f-7e67-976f-aad72e2720d7",
+          "expectedSourceSha256": "cfaf50713a8df5ab9ab7fcca04e8ab89f3c0303e317cbe3c11b71bf2a834539b",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-0be8-766b-87e5-c4dc5aaa7645",
+              "variantId": "01a2b4cc-0be8-7e18-bd89-075a087656d7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-7915-8d41-973534a28177/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7381-bef5-734747d768bd",
+              "variantId": "01a2b4cc-0be8-7cae-894e-7a3fce8167c5",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-7915-8d41-973534a28177/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+              "title": "01 一",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-0be8-7915-8d41-973534a28177",
+                "title": "02 二",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 2,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-0be8-766b-87e5-c4dc5aaa7645",
+                  "01a2b4cc-0be8-7381-bef5-734747d768bd"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d06-71bf-8392-1d7358c2c8c8",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-0be8-73d1-ad90-8570abd57add",
+          "itemId": "01a2b4cc-0be8-7430-8ee5-f50c80b500dd",
+          "sourceFileId": "01a2b562-1d06-71bf-8392-1d7358c2c8c8",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d06-7b2b-ab4f-a96cb8a5d891/01a2b562-1d06-71bf-8392-1d7358c2c8c8",
+          "expectedSourceSha256": "8bbe505f1012e97ecae33aa375b709bb11be95a4b481f3ff9bf8108318a4cffd",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-0be8-76ec-8701-3891c2905257",
+              "variantId": "01a2b4cc-0be8-7005-8c2b-37983dca7080",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-7c64-b6cf-25a7be25b641/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7be5-bf18-dc256a6647b7",
+              "variantId": "01a2b4cc-0be8-71b8-ac93-a3c9f59787a7",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-7c64-b6cf-25a7be25b641/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+              "title": "01 一",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-0be8-7c64-b6cf-25a7be25b641",
+                "title": "01 一",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 1,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-0be8-76ec-8701-3891c2905257",
+                  "01a2b4cc-0be8-7be5-bf18-dc256a6647b7"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d11-77fb-abd4-9b1ee9e8cd32",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-0be8-73d1-ad90-8570abd57add",
+          "itemId": "01a2b4cc-0be8-746b-b432-a53784636e5b",
+          "sourceFileId": "01a2b562-1d11-77fb-abd4-9b1ee9e8cd32",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d06-7b2b-ab4f-a96cb8a5d891/01a2b562-1d11-77fb-abd4-9b1ee9e8cd32",
+          "expectedSourceSha256": "bb32248bbd6157523105115820681aff3af6301d8cd7b39c159556dd7aa571c3",
+          "executor": "cloud",
+          "allowEmbeddedCue": true,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-0be8-71be-8bad-5fa3bda4675a",
+              "variantId": "01a2b4cc-0be8-784e-9acf-d36e73844f97",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-76c7-916d-c113993a025d/opus-96.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 96,
+                "qualityTier": "mobile",
+                "cueRange": null
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-79a7-8867-d51518a6cba5",
+              "variantId": "01a2b4cc-0be8-7fca-991b-fdb4d06541cc",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/tracks/01a2b4cc-0be8-76c7-916d-c113993a025d/opus-192.weba",
+              "optional": false,
+              "spec": {
+                "kind": "audio",
+                "format": "opus",
+                "bitrateKbps": 192,
+                "qualityTier": "high",
+                "cueRange": null
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": true,
+            "album": {
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+              "title": "01 一",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": [
+              {
+                "id": "01a2b4cc-0be8-76c7-916d-c113993a025d",
+                "title": "03 三",
+                "artistNames": ["Unknown Artist"],
+                "trackNumber": 3,
+                "discNumber": 1,
+                "durationMs": 0,
+                "artifactIds": [
+                  "01a2b4cc-0be8-71be-8bad-5fa3bda4675a",
+                  "01a2b4cc-0be8-79a7-8867-d51518a6cba5"
+                ],
+                "genre": null,
+                "releaseDate": null,
+                "comment": null,
+                "isrc": null,
+                "contributors": [],
+                "cueFlags": [],
+                "pregapFrames": null,
+                "postgapFrames": null
+              }
+            ]
+          },
+          "embeddedPictures": {
+            "limit": 48,
+            "format": "avif",
+            "quality": 80,
+            "widths": [80, 160, 320, 640, 960, 1600, 2560, 4096]
+          }
+        }
+      },
+      {
+        "status": "succeeded",
+        "command": {
+          "schemaVersion": 1,
+          "idempotencyKey": "transform:01a2b562-1d06-7ef7-b24d-f90b5f9e49c3:01a2b562-1d15-7a2c-9840-bc53f5350683",
+          "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3",
+          "jobId": "01a2b4cc-0be8-73d1-ad90-8570abd57add",
+          "itemId": "01a2b4cc-0be8-75d3-9636-aca64fdd300b",
+          "sourceFileId": "01a2b562-1d15-7a2c-9840-bc53f5350683",
+          "sourceObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/sources/01a2b562-1d06-7b2b-ab4f-a96cb8a5d891/01a2b562-1d15-7a2c-9840-bc53f5350683",
+          "expectedSourceSha256": "605a553e5b21817791ba20bae7bca2323b2e30e3d6992807c1c42c069a440601",
+          "executor": "cloud",
+          "allowEmbeddedCue": false,
+          "artifacts": [
+            {
+              "artifactId": "01a2b4cc-0be8-7e5b-95b4-8c96e10a64b0",
+              "variantId": "01a2b4cc-0be8-7ff1-8fbb-45795ebe6816",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/80.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 80,
+                "height": 80,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7110-8ffb-eb7a4351865f",
+              "variantId": "01a2b4cc-0be8-7f25-b5ed-f95e6fc9fe39",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/160.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 160,
+                "height": 160,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7f48-ab4f-68f457ad0559",
+              "variantId": "01a2b4cc-0be8-7843-a6fd-cee8e7a41b5f",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/320.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 320,
+                "height": 320,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-744d-9815-51359f0684f8",
+              "variantId": "01a2b4cc-0be8-7184-9ea3-9addb068782d",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/640.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 640,
+                "height": 640,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-748a-bcbe-eaa24d64f84a",
+              "variantId": "01a2b4cc-0be8-71e6-95b3-6129cf491d5f",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/960.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 960,
+                "height": 960,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7a98-b1eb-a4833b50d26b",
+              "variantId": "01a2b4cc-0be8-7a86-be33-183779de3411",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/1600.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 1600,
+                "height": 1600,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7a06-9441-b191b5e2fb45",
+              "variantId": "01a2b4cc-0be8-7ae9-b414-0271d627cf17",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/2560.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 2560,
+                "height": 2560,
+                "quality": 80
+              }
+            },
+            {
+              "artifactId": "01a2b4cc-0be8-7171-8e33-3aeb6a384126",
+              "variantId": "01a2b4cc-0be8-7379-8493-bee056abfa60",
+              "destinationObjectKey": "users/01a2b562-1d06-7ef7-b24d-f90b5f9e49c3/images/01a2b4cc-0be8-7a19-ac0f-46db010696b0/4096.avif",
+              "optional": false,
+              "spec": {
+                "kind": "image",
+                "format": "avif",
+                "source": "input",
+                "picture": 0,
+                "fit": "inside",
+                "width": 4096,
+                "height": 4096,
+                "quality": 80
+              }
+            }
+          ],
+          "ingestPlan": {
+            "useSourceMetadata": false,
+            "album": {
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
+              "title": "01 一",
+              "artistNames": ["Unknown Artist"]
+            },
+            "discCatalog": null,
+            "tracks": []
+          },
+          "imageIngestPlan": {
+            "imageId": "01a2b4cc-0be8-7a19-ac0f-46db010696b0",
+            "artifactIds": [
+              "01a2b4cc-0be8-7e5b-95b4-8c96e10a64b0",
+              "01a2b4cc-0be8-7110-8ffb-eb7a4351865f",
+              "01a2b4cc-0be8-7f48-ab4f-68f457ad0559",
+              "01a2b4cc-0be8-744d-9815-51359f0684f8",
+              "01a2b4cc-0be8-748a-bcbe-eaa24d64f84a",
+              "01a2b4cc-0be8-7a98-b1eb-a4833b50d26b",
+              "01a2b4cc-0be8-7a06-9441-b191b5e2fb45",
+              "01a2b4cc-0be8-7171-8e33-3aeb6a384126"
+            ],
+            "owner": {
+              "type": "album",
+              "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c"
+            },
+            "name": "Scan 1",
+            "role": "artwork"
+          }
+        }
+      }
+    ]
+  }
+]

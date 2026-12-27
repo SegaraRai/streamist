@@ -27,6 +27,7 @@ vi.stubGlobal(
 );
 
 const { PlaybackDurableObject } = await import("../src/playback/durable-object.ts");
+const { preparePlayback } = await import("../src/playback/schema.ts");
 
 function createSqlStorage(db: DatabaseSync): SqlStorage {
   return {
@@ -53,6 +54,7 @@ it("issues and consumes single-use playback tickets via Reylo SQL queries", asyn
   try {
     const state = {
       storage: {
+        transactionSync: <T>(run: () => T) => run(),
         sql: createSqlStorage(db),
         deleteAlarm: async () => {},
         setAlarm: async () => {},
@@ -98,7 +100,7 @@ it("persists the account history and serves the same summary after hibernation",
       send: vi.fn(),
     } as unknown as WebSocket;
     const state = {
-      storage: { sql: createSqlStorage(db) },
+      storage: { transactionSync: <T>(run: () => T) => run(), sql: createSqlStorage(db) },
       getWebSockets: () => [],
       setWebSocketAutoResponse() {},
     } as unknown as DurableObjectState;
@@ -185,6 +187,7 @@ it("names the device that plays after it connected again", () => {
     const hub = new PlaybackDurableObject(
       {
         storage: {
+          transactionSync: <T>(run: () => T) => run(),
           sql: createSqlStorage(db),
           setAlarm: async () => {},
           deleteAlarm: async () => {},
@@ -233,6 +236,33 @@ it("names the device that plays after it connected again", () => {
         active: true,
       },
     ]);
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps the devices of tables made before their keys had to have a value", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE playback_session (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL);
+      CREATE TABLE playback_tickets (ticket TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+      CREATE TABLE playback_devices (
+        device_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at INTEGER NOT NULL
+      );
+      INSERT INTO playback_devices VALUES ('device', '{"volume":1}', 5);
+    `);
+    const sql = createSqlStorage(db);
+    // Every start prepares the tables, and only the first has anything to do.
+    for (let start = 0; start < 2; start += 1) {
+      preparePlayback(sql);
+      expect(db.prepare("SELECT * FROM playback_devices").all()).toEqual([
+        { device_id: "device", payload: '{"volume":1}', updated_at: 5 },
+      ]);
+      expect(() => {
+        db.exec("INSERT INTO playback_devices VALUES (NULL, '', 0)");
+      }).toThrow("NOT NULL");
+    }
   } finally {
     db.close();
   }

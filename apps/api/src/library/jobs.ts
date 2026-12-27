@@ -1,14 +1,10 @@
 import {
-  ArtifactSchema,
-  JobItemSchema,
-  JobSchema,
+  JobItemErrorSchema,
+  PendingEmbeddedCueSchema,
   PublicJobDetailSchema,
   PublicJobSummarySchema,
-  TransformCommandSchema,
   plannedArtifacts,
-  type Artifact,
-  type Job,
-  type JobItem,
+  type PublicJobSummary,
   type RetryJobRequest,
   type TransformCommand,
   type TransformResult,
@@ -34,6 +30,7 @@ import {
   storeSourceFileTags,
   type CompletedArtifact,
 } from "./ingest.ts";
+import { commandJson, storedCommand } from "./job-records.ts";
 import { requestedProfile } from "./profiles.ts";
 import claimJobItemQuery from "./queries/jobs/claim-job-item.sql";
 import clearPendingEmbeddedCue from "./queries/jobs/clear-pending-embedded-cue.sql";
@@ -54,12 +51,8 @@ import getFailedItemId from "./queries/jobs/get-failed-item-id.sql";
 import getFailedItemWithCommand from "./queries/jobs/get-failed-item-with-command.sql";
 import getItemAttempt from "./queries/jobs/get-item-attempt.sql";
 import getItemLease from "./queries/jobs/get-item-lease.sql";
-import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
 import getJobCommand from "./queries/jobs/get-job-command.sql";
-import getJobStatus from "./queries/jobs/get-job-status.sql";
-import getVisibleJobStatus from "./queries/jobs/get-visible-job-status.sql";
-import getVisibleJob from "./queries/jobs/get-visible-job.sql";
-import hasLocalCommand from "./queries/jobs/has-local-command.sql";
+import findJob from "./queries/jobs/get-job.sql";
 import hideJob from "./queries/jobs/hide-job.sql";
 import insertArtifactIfMissing from "./queries/jobs/insert-artifact-if-missing.sql";
 import insertArtifact from "./queries/jobs/insert-artifact.sql";
@@ -70,9 +63,7 @@ import listFailedItemIds from "./queries/jobs/list-failed-item-ids.sql";
 import listFailedItemsWithCommands from "./queries/jobs/list-failed-items-with-commands.sql";
 import listItemArtifactIds from "./queries/jobs/list-item-artifact-ids.sql";
 import listItemArtifactKeys from "./queries/jobs/list-item-artifact-keys.sql";
-import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import listJobFilesByJobs from "./queries/jobs/list-job-files-by-jobs.sql";
-import listJobFiles from "./queries/jobs/list-job-files.sql";
 import listJobItemsWithCommands from "./queries/jobs/list-job-items-with-commands.sql";
 import listJobTracks from "./queries/jobs/list-job-tracks.sql";
 import listJobsBeforeCursor from "./queries/jobs/list-jobs-before-cursor.sql";
@@ -83,41 +74,44 @@ import listUnfinishedItems from "./queries/jobs/list-unfinished-items.sql";
 import restartJobArtifacts from "./queries/jobs/restart-job-artifacts.sql";
 import restartJobItems from "./queries/jobs/restart-job-items.sql";
 import setCloudPriority from "./queries/jobs/set-cloud-priority.sql";
-import setItemSkippedPictures from "./queries/jobs/set-item-skipped-pictures.sql";
 import setJobExecutorCloud from "./queries/jobs/set-job-executor-cloud.sql";
 import updateJobStatus from "./queries/jobs/update-job-status.sql";
 import upsertLateUploadDeletion from "./queries/jobs/upsert-late-upload-deletion.sql";
-import { fail, ok, type LibraryResult } from "./result.ts";
+import { fail, ok } from "./result.ts";
 import { applySourceFileDeletes, discardedSourceFileDeletes } from "./source-cleanup.ts";
 import type { LibraryCaller } from "./types.ts";
 
+type StoredJob = Omit<NonNullable<ReturnType<typeof findJob.runSync>>, "hidden_at">;
+
+const isoTime = (millis: number) => new Date(millis).toISOString();
+
+/** A job of the import history; one removed from it is kept, but is not found. */
+function visibleJob(lib: LibraryDurableObject, jobId: string) {
+  const job = findJob.runSync(lib.sql, { jobId });
+  return job?.hidden_at === null ? job : null;
+}
+
 export function jobFiles(
   lib: LibraryDurableObject,
-  jobIds?: readonly string[],
+  jobIds: readonly string[],
 ): Map<string, unknown[]> {
-  if (jobIds?.length === 0) {
+  if (jobIds.length === 0) {
     return new Map();
   }
-  const rows = jobIds
-    ? listJobFilesByJobs.runSync(lib.sql, {
-        jobIdsJson: JSON.stringify(jobIds),
-      })
-    : listJobFiles.runSync(lib.sql);
+  const rows = listJobFilesByJobs.runSync(lib.sql, {
+    jobIdsJson: JSON.stringify(jobIds),
+  });
   const files = new Map<string, unknown[]>();
   const sourceIdsByJob = new Map<string, Set<string>>();
   const itemFileIdsByJob = new Map<string, Set<string>>();
   for (const row of rows) {
-    const item = JobItemSchema.parse({
-      ...(JSON.parse(row.item_payload) as object),
-      status: row.status,
-      attempt: row.attempt,
-    });
+    const error = row.error_json ? JobItemErrorSchema.parse(JSON.parse(row.error_json)) : null;
     const hasSource =
       row.source_file_id !== null &&
       row.source_id !== null &&
       row.filename !== null &&
       row.kind !== null;
-    const filename = hasSource ? row.filename! : (item.filename ?? "Unknown file");
+    const filename = hasSource ? row.filename! : (row.item_filename ?? "Unknown file");
     const kind = hasSource ? row.kind! : "audio";
     // An import also lists the files of its sources that it made no item for, such as a CUE
     // sheet's. Other jobs, such as a refresh of images from many imports, list only their items.
@@ -131,19 +125,19 @@ export function jobFiles(
     }
     const list = files.get(row.job_id) ?? [];
     const embeddedCue =
-      item.error?.code === EMBEDDED_CUE_AMBIGUOUS
-        ? embeddedCueAmbiguity(item.pendingEmbeddedCue)
+      error?.code === EMBEDDED_CUE_AMBIGUOUS && row.pending_cue_json
+        ? embeddedCueAmbiguity(PendingEmbeddedCueSchema.parse(JSON.parse(row.pending_cue_json)))
         : undefined;
     list.push({
-      itemId: item.id,
+      itemId: row.item_id,
       filename,
       kind,
-      status: item.status,
-      attempt: item.attempt,
-      failure: item.error ? { code: item.error.code, retryable: item.error.retryable } : null,
+      status: row.status,
+      attempt: row.attempt,
+      failure: error ? { code: error.code, retryable: error.retryable } : null,
       ...(embeddedCue ? { embeddedCue } : {}),
-      ...(item.skippedPictures ? { skippedPictures: item.skippedPictures } : {}),
-      updatedAt: item.updatedAt,
+      ...(row.skipped_pictures ? { skippedPictures: row.skipped_pictures } : {}),
+      updatedAt: isoTime(row.updated_at),
     });
     files.set(row.job_id, list);
   }
@@ -166,7 +160,7 @@ export function jobFiles(
           status: "succeeded",
           attempt: 0,
           failure: null,
-          updatedAt: new Date(source.updated_at).toISOString(),
+          updatedAt: isoTime(source.updated_at),
         };
         const key = JSON.stringify(file);
         if (!existingNames.has(key)) {
@@ -180,16 +174,7 @@ export function jobFiles(
   return files;
 }
 
-/** Who transcodes a job. Its items share one transcoder; a job without commands needs none. */
-function jobExecutor(lib: LibraryDurableObject, jobId: string): "cloud" | "local" {
-  return hasLocalCommand.runSync(lib.sql, {
-    jobId,
-  })
-    ? "local"
-    : "cloud";
-}
-
-export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly unknown[]) {
+export function publicJob(job: StoredJob, files: readonly unknown[]) {
   const parsedFiles = PublicJobDetailSchema.shape.files.parse(files);
   const completed = parsedFiles.filter((file) =>
     ["succeeded", "failed", "skipped", "cancelled"].includes(file.status),
@@ -203,25 +188,34 @@ export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly u
         ? filenames[0]!
         : `${filenames[0]} + ${filenames.length - 1} more`;
   return PublicJobDetailSchema.parse({
-    id: job.id,
+    id: job.job_id,
     label,
     firstFilename: filenames[0] ?? null,
     fileCount: filenames.length,
     kind: job.kind,
     status: job.status,
-    executor: jobExecutor(lib, job.id),
+    executor: job.executor,
     progress: {
       processed: completed,
       total,
       percent: total === 0 ? 0 : Math.round((completed / total) * 100),
     },
-    requestedAt: job.requestedAt,
-    startedAt: job.startedAt,
-    finishedAt: job.finishedAt,
-    updatedAt: job.updatedAt,
+    requestedAt: isoTime(job.created_at),
+    startedAt: job.started_at === null ? null : isoTime(job.started_at),
+    finishedAt: job.finished_at === null ? null : isoTime(job.finished_at),
+    updatedAt: isoTime(job.updated_at),
     files: parsedFiles,
     importedTracks: [],
   });
+}
+
+/** What a list of jobs tells of one, without its files. */
+export function jobSummary(
+  job: StoredJob,
+  files: ReadonlyMap<string, readonly unknown[]>,
+): PublicJobSummary {
+  const { files: _files, ...summary } = publicJob(job, files.get(job.job_id) ?? []);
+  return PublicJobSummarySchema.parse(summary);
 }
 
 export function jobCursor(lib: LibraryDurableObject, createdAt: number, jobId: string): string {
@@ -282,42 +276,26 @@ export function listJobs(lib: LibraryDurableObject, page: JobPageRequest) {
       });
   const hasMore = rows.length > limit;
   const pageRows = rows.slice(0, limit);
-  const storedJobs = [...pageRows].map((row) =>
-    JobSchema.parse({
-      ...(JSON.parse(row.payload) as object),
-      status: row.status,
-    }),
-  );
-  const filesByJob = jobFiles(
+  const files = jobFiles(
     lib,
-    storedJobs.map((job) => job.id),
+    pageRows.map((job) => job.job_id),
   );
-  const jobs = storedJobs.map((job) => {
-    const { files: _files, ...summary } = publicJob(lib, job, filesByJob.get(job.id) ?? []);
-    return PublicJobSummarySchema.parse(summary);
-  });
   const last = pageRows.at(-1);
   return ok({
-    jobs,
+    jobs: pageRows.map((job) => jobSummary(job, files)),
     page: {
       hasMore,
-      nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id!) : null,
+      nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id) : null,
     },
   });
 }
 
 export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string) {
-  const row = getVisibleJob.runSync(lib.sql, {
-    jobId,
-  });
-  if (!row) {
+  const job = visibleJob(lib, jobId);
+  if (!job) {
     return fail(404, "Job was not found");
   }
-  const job = JobSchema.parse({
-    ...(JSON.parse(row.payload) as object),
-    status: row.status,
-  });
-  const detail = publicJob(lib, job, jobFiles(lib, [jobId]).get(jobId) ?? []);
+  const detail = publicJob(job, jobFiles(lib, [jobId]).get(jobId) ?? []);
   const profile = requestedProfile(lib, caller);
   if (profile.kind !== "owner") {
     return ok(detail);
@@ -326,142 +304,55 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
   return ok(PublicJobDetailSchema.parse({ ...detail, importedTracks }));
 }
 
-export interface CreatedJob {
-  /** False when the idempotency key named a job that already existed. */
-  created: boolean;
-  job: Job;
-  commands: TransformCommand[];
+/** Work to queue as one job. Its commands share the job and executor that they name. */
+export interface NewJob {
+  kind: "ingest" | "repair";
+  files: readonly {
+    filename: string;
+    command: TransformCommand;
+  }[];
+  idempotencyKey: string;
 }
 
-export function createJob(lib: LibraryDurableObject, request: unknown): LibraryResult<CreatedJob> {
-  const candidate = request as {
-    job?: unknown;
-    items?: unknown[];
-    artifacts?: unknown[];
-    command?: unknown;
-    commands?: unknown[];
-    idempotencyKey?: string;
-  };
-  const parsedJob = JobSchema.safeParse(candidate.job);
-  const parsedItems = (candidate.items ?? []).map((item) => JobItemSchema.safeParse(item));
-  const parsedArtifacts = (candidate.artifacts ?? []).map((artifact) =>
-    ArtifactSchema.safeParse(artifact),
-  );
-  const parsedCommands = (candidate.commands ?? (candidate.command ? [candidate.command] : [])).map(
-    (command) => TransformCommandSchema.safeParse(command),
-  );
-  if (
-    !parsedJob.success ||
-    parsedCommands.length === 0 ||
-    parsedCommands.some((result) => !result.success) ||
-    typeof candidate.idempotencyKey !== "string" ||
-    candidate.idempotencyKey.length < 16 ||
-    candidate.idempotencyKey.length > 256 ||
-    parsedItems.length === 0 ||
-    parsedItems.some((result) => !result.success) ||
-    parsedArtifacts.some((result) => !result.success) ||
-    // Only an inspection, which measures a file without producing media, plans no artifact.
-    (parsedArtifacts.length === 0 &&
-      !parsedCommands.every((result) => result.success && result.data.inspectPlan !== undefined))
-  ) {
-    return fail(400, "Invalid job definition");
-  }
-  const body: {
-    job: Job;
-    items: JobItem[];
-    artifacts: Artifact[];
-    commands: TransformCommand[];
-    idempotencyKey: string;
-  } = {
-    job: parsedJob.data,
-    items: parsedItems.map((result) => {
-      if (!result.success) {
-        throw new Error("unreachable");
-      }
-      return result.data;
-    }),
-    artifacts: parsedArtifacts.map((result) => {
-      if (!result.success) {
-        throw new Error("unreachable");
-      }
-      return result.data;
-    }),
-    commands: parsedCommands.map((result) => {
-      if (!result.success) {
-        throw new Error("unreachable");
-      }
-      return result.data;
-    }),
-    idempotencyKey: candidate.idempotencyKey,
-  };
-  const itemIds = new Set(body.items.map((item) => item.id));
-  if (
-    itemIds.size !== body.items.length ||
-    body.job.itemIds.length !== itemIds.size ||
-    body.job.itemIds.some((id) => !itemIds.has(id)) ||
-    body.items.some((item) => item.jobId !== body.job.id) ||
-    body.artifacts.some((artifact) => !itemIds.has(artifact.itemId)) ||
-    body.commands.length !== itemIds.size ||
-    new Set(body.commands.map((command) => command.itemId)).size !== itemIds.size ||
-    new Set(body.commands.map((command) => command.idempotencyKey)).size !== body.commands.length ||
-    body.commands.some((command) => command.jobId !== body.job.id || !itemIds.has(command.itemId))
-  ) {
-    return fail(400, "Job relationships are inconsistent");
-  }
-  const existing = getJobByIdempotencyKey.runSync(lib.sql, {
-    idempotencyKey: body.idempotencyKey,
-  });
-  if (existing) {
-    const existingJob = JobSchema.parse(JSON.parse(existing.payload));
-    return ok({
-      created: false,
-      job: existingJob,
-      commands: listJobCommands
-        .runSync(lib.sql, {
-          jobId: existingJob.id,
-        })
-        .map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
-    });
-  }
+export function createJob(
+  lib: LibraryDurableObject,
+  { kind, files, idempotencyKey }: NewJob,
+): void {
   const now = Date.now();
+  const { jobId, executor } = files[0]!.command;
   lib.ctx.storage.transactionSync(() => {
     insertJob.runSync(lib.sql, {
-      jobId: body.job.id,
-      payload: JSON.stringify(body.job),
-      command: JSON.stringify(body.commands[0]),
-      idempotencyKey: body.idempotencyKey,
-      createdAt: now,
-      updatedAt: now,
+      jobId,
+      kind,
+      executor,
+      idempotencyKey,
+      now,
     });
-    const local = new Set(body.commands.filter((c) => c.executor === "local").map((c) => c.itemId));
-    for (const item of body.items) {
+    for (const { filename, command } of files) {
+      const { itemId } = command;
       insertJobItem.runSync(lib.sql, {
-        itemId: item.id,
-        cloudPriority: local.has(item.id) ? null : Number(body.job.kind === "repair"),
-        jobId: item.jobId,
-        payload: JSON.stringify(item),
-        updatedAt: now,
+        itemId,
+        jobId,
+        sourceFileId: command.sourceFileId,
+        filename,
+        cloudPriority: executor === "local" ? null : Number(kind === "repair"),
+        now,
       });
-    }
-    for (const command of body.commands) {
       insertJobCommand.runSync(lib.sql, {
-        itemId: command.itemId,
-        jobId: command.jobId,
-        command: JSON.stringify(command),
+        itemId,
+        jobId,
+        command: commandJson(command),
         idempotencyKey: command.idempotencyKey,
       });
-    }
-    for (const artifact of body.artifacts) {
-      insertArtifact.runSync(lib.sql, {
-        artifactId: artifact.id,
-        itemId: artifact.itemId,
-        payload: JSON.stringify(artifact),
-        updatedAt: now,
-      });
+      for (const { artifactId } of command.artifacts) {
+        insertArtifact.runSync(lib.sql, {
+          artifactId,
+          itemId,
+        });
+      }
     }
   });
   lib.announceJobs();
-  return ok({ created: true, job: body.job, commands: body.commands });
 }
 
 /** The transform commands of a job, with the status of each item. */
@@ -473,14 +364,14 @@ export function jobItems(lib: LibraryDurableObject, jobId: string) {
       })
       .map((row) => ({
         status: row.status,
-        command: TransformCommandSchema.parse(JSON.parse(row.command)),
+        command: storedCommand(row),
       })),
   });
 }
 
 /** Returns a failed job's failed items to pending, and their commands to send again. */
 export function retryJob(lib: LibraryDurableObject, jobId: string, options?: RetryJobRequest) {
-  const job = getJobStatus.runSync(lib.sql, {
+  const job = findJob.runSync(lib.sql, {
     jobId,
   });
   if (!job) {
@@ -502,13 +393,18 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
       : listFailedItemsWithCommands.runSync(lib.sql, {
           jobId,
         });
-    const candidates = failedRows
-      .map((row) => ({
-        itemId: row.item_id,
-        item: JobItemSchema.parse(JSON.parse(row.payload)),
-        command: TransformCommandSchema.parse(JSON.parse(row.command)),
-      }))
-      .filter(({ item }) => Boolean(item.pendingEmbeddedCue));
+    const candidates = failedRows.flatMap((row) =>
+      row.pending_cue_json === null
+        ? []
+        : [
+            {
+              itemId: row.item_id,
+              filename: row.filename,
+              pending: PendingEmbeddedCueSchema.parse(JSON.parse(row.pending_cue_json)),
+              command: storedCommand(row),
+            },
+          ],
+    );
     if (candidates.length === 0) {
       return fail(409, "No failed item is waiting for an embedded CUE encoding");
     }
@@ -516,7 +412,7 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
       return fail(400, "itemId is required when multiple items have pending embedded CUE sheets");
     }
     const target = candidates[0]!;
-    const pending = target.item.pendingEmbeddedCue!;
+    const { pending } = target;
     const resolved = resolveEmbeddedCueBytes(
       decodeBase64Bytes(pending.rawBase64),
       pending.audioDurationMs,
@@ -532,7 +428,7 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
     }
     const replanned = replanCommandForEmbeddedCue(
       target.command,
-      target.item.filename ?? "audio",
+      target.filename ?? "audio",
       resolved.sheet,
       resolved.cueFile,
       pending.sourceMetadata,
@@ -560,7 +456,7 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
           .runSync(lib.sql, {
             jobId,
           })
-          .flatMap(({ item_id }) => (item_id === null ? [] : [item_id]));
+          .map(({ item_id }) => item_id);
     if (targetItemIds.length === 0) {
       return fail(409, "No failed item matched the retry request");
     }
@@ -596,13 +492,11 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
  * it. The computer that had begun on an item loses its claim, so its late result is refused.
  */
 export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
-  const job = getVisibleJobStatus.runSync(lib.sql, {
-    jobId,
-  });
+  const job = visibleJob(lib, jobId);
   if (!job) {
     return fail(404, "Transform job was not found");
   }
-  if (jobExecutor(lib, jobId) !== "local") {
+  if (job.executor !== "local") {
     return fail(409, "The server already transcodes this job");
   }
   if (["succeeded", "cancelled"].includes(job.status)) {
@@ -632,15 +526,13 @@ function restartItems(
   statuses: readonly string[],
   itemIds?: readonly string[],
 ) {
-  const now = Date.now();
   const params = {
     jobId,
-    now,
-    updatedAtIso: new Date(now).toISOString(),
     itemIdsJson: itemIds ? JSON.stringify(itemIds) : null,
   };
   restartJobItems.runSync(lib.sql, {
     ...params,
+    now: Date.now(),
     statusesJson: JSON.stringify(statuses),
   });
   restartJobArtifacts.runSync(lib.sql, params);
@@ -657,7 +549,7 @@ function pendingCommands(
       jobId,
       itemIdsJson: itemIds ? JSON.stringify(itemIds) : null,
     })
-    .map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+    .map(storedCommand);
 }
 
 /**
@@ -669,7 +561,7 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
   const items = listUnfinishedItems.runSync(lib.sql, {
     jobId,
   });
-  const commands = items.map(({ command }) => TransformCommandSchema.parse(JSON.parse(command)));
+  const commands = items.map(storedCommand);
   const sourceFileIds = commands.map(({ sourceFileId }) => sourceFileId);
   // A device that converts the job may still upload what it was converting, until its upload
   // URLs expire; whatever it uploads then belongs to nothing, and is deleted once it can no
@@ -739,14 +631,12 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
  * imported it. Files it did not import are deleted; what it imported stays in the library.
  */
 export function removeJob(lib: LibraryDurableObject, jobId: string) {
-  const job = getVisibleJobStatus.runSync(lib.sql, {
-    jobId,
-  });
+  const job = visibleJob(lib, jobId);
   if (!job) {
     return fail(404, "Transform job was not found");
   }
   const unfinished = ["queued", "running"].includes(job.status);
-  if (unfinished && jobExecutor(lib, jobId) !== "local") {
+  if (unfinished && job.executor !== "local") {
     return fail(409, "The server still works on this job");
   }
   let deletedSourceFileIds: string[] = [];
@@ -795,7 +685,6 @@ export function claimJobItem(lib: LibraryDurableObject, jobId: string, claim: Jo
   const leaseExpiresAt = now + Math.min(requestedLease, 21_600_000);
   const claimed =
     claimJobItemQuery.runSync(lib.sql, {
-      updatedAtIso: new Date(now).toISOString(),
       owner: body.owner,
       leaseExpiresAt,
       now,
@@ -856,7 +745,7 @@ export function completeJobItem(
       .runSync(lib.sql, {
         itemId: body.itemId,
       })
-      .map(({ artifact_id }) => artifact_id!),
+      .map(({ artifact_id }) => artifact_id),
   );
   const jobRow = getJobCommand.runSync(lib.sql, {
     jobId,
@@ -865,7 +754,7 @@ export function completeJobItem(
   if (!jobRow) {
     return fail(404, "Transform job was not found");
   }
-  const command = TransformCommandSchema.parse(JSON.parse(jobRow.command));
+  const command = storedCommand(jobRow);
   // Besides what was planned, a result holds the outputs of the pictures the file embeds.
   const isInspect = command.inspectPlan !== undefined;
   const planned = new Map(
@@ -910,23 +799,9 @@ export function completeJobItem(
       if (allReady) {
         // Only now is there a record of the pictures, so room the file did not use costs nothing.
         for (const { artifactId } of pictureOutputs) {
-          const spec = planned.get(artifactId)!.spec;
           insertArtifactIfMissing.runSync(lib.sql, {
             artifactId,
             itemId: body.itemId,
-            payload: JSON.stringify(
-              ArtifactSchema.parse({
-                id: artifactId,
-                itemId: body.itemId,
-                kind: spec.kind,
-                status: "planned",
-                objectKey: null,
-                error: null,
-                revision: 0,
-                updatedAt: new Date().toISOString(),
-              }),
-            ),
-            updatedAt: Date.now(),
           });
         }
         materializeIngest(
@@ -945,10 +820,6 @@ export function completeJobItem(
           completeArtifact.runSync(lib.sql, {
             status: artifact.outcome,
             objectKey: artifact.objectKey ?? null,
-            checksum: artifact.sha256 ?? null,
-            objectKeyJson: JSON.stringify(artifact.objectKey ?? null),
-            updatedAtIso: new Date().toISOString(),
-            updatedAt: Date.now(),
             artifactId: artifact.artifactId,
             itemId: body.itemId,
           });
@@ -956,8 +827,8 @@ export function completeJobItem(
       }
       completeJobItemQuery.runSync(lib.sql, {
         status: itemStatus,
-        updatedAtIso: new Date().toISOString(),
-        updatedAt: Date.now(),
+        skippedPictures: body.result.skippedPictures || null,
+        now: Date.now(),
         jobId,
         itemId: body.itemId,
         owner: body.owner,
@@ -966,13 +837,6 @@ export function completeJobItem(
       if (allReady) {
         // The outputs are recorded above, so what the file made can be told from them.
         recordIngestExpectations(lib, command);
-      }
-      if (body.result.skippedPictures) {
-        setItemSkippedPictures.runSync(lib.sql, {
-          skippedPicturesJson: JSON.stringify(body.result.skippedPictures),
-          jobId,
-          itemId: body.itemId,
-        });
       }
       recomputeJob(lib, jobId);
     });
@@ -1019,8 +883,7 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
     failJobItemQuery.runSync(lib.sql, {
       status: body.retryable ? "pending" : "failed",
       errorJson: JSON.stringify(body.error),
-      updatedAtIso: new Date().toISOString(),
-      updatedAt: Date.now(),
+      now: Date.now(),
       jobId,
       itemId: body.itemId,
       owner: body.owner,
@@ -1055,13 +918,11 @@ export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
       : (map.get("pending") ?? 0) === total
         ? "queued"
         : "running";
-  const now = new Date().toISOString();
-  const terminalTimestamp = terminal === total ? now : null;
+  const now = Date.now();
   updateJobStatus.runSync(lib.sql, {
     status,
-    updatedAtIso: now,
-    finishedAtJson: JSON.stringify(terminalTimestamp),
-    updatedAt: Date.now(),
+    finishedAt: terminal === total ? now : null,
+    now,
     jobId,
   });
 }

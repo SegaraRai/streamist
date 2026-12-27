@@ -1,12 +1,4 @@
 UPDATE jobs
-SET status = :status,
-    payload = json_set(
-      payload, '$.status', :status, '$.updatedAt', :updatedAtIso,
-      '$.startedAt', CASE
-        WHEN :status = 'running' AND json_extract(payload, '$.startedAt') IS NULL THEN :updatedAtIso
-        ELSE json_extract(payload, '$.startedAt')
-      END,
-      '$.finishedAt', json(:finishedAtJson)
-    ),
-    updated_at = :updatedAt
+SET status = :status, updated_at = :now, finished_at = :finishedAt,
+    started_at = CASE WHEN :status = 'running' THEN COALESCE(started_at, :now) ELSE started_at END
 WHERE job_id = :jobId;

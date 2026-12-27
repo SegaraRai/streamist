@@ -259,7 +259,7 @@ export function listTrash(lib: LibraryDurableObject, now = Date.now()) {
       now,
     })
     .map((row): TrashEntry => ({
-      id: row.trash_id!,
+      id: row.trash_id,
       kind: row.kind as TrashKind,
       name: row.name,
       trackCount: row.track_count,
@@ -315,7 +315,7 @@ export function purgeTrash(
           : listDueIds.runSync(lib.sql, {
               dueBy: which.dueBy,
             })
-        ).map(({ trash_id }) => trash_id!);
+        ).map(({ trash_id }) => trash_id);
   let purged = 0;
   const now = Date.now();
   lib.ctx.storage.transactionSync(() => {

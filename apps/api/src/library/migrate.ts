@@ -1,4 +1,5 @@
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { JOBS_SCHEMA_MIGRATION } from "./jobs-schema.ts";
 import { RELATIONAL_SCHEMA_MIGRATION } from "./relational-schema.ts";
 import { LIBRARY_SCHEMA } from "./schema.ts";
 
@@ -165,6 +166,10 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
   {
     version: 27,
     sql: RELATIONAL_SCHEMA_MIGRATION,
+  },
+  {
+    version: 28,
+    sql: JOBS_SCHEMA_MIGRATION,
   },
 ];
 

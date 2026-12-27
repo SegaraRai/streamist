@@ -1,3 +1,3 @@
-SELECT job_id, payload, command, status
+SELECT job_id, kind, executor, status, created_at, started_at, finished_at, updated_at
 FROM jobs
-WHERE idempotency_key = :idempotencyKey AND job_id IS NOT NULL;
+WHERE idempotency_key = :idempotencyKey;

@@ -1,4 +1,4 @@
-SELECT c.command
+SELECT c.command, 'cloud' AS executor
 FROM job_items AS i
 JOIN job_commands AS c USING (item_id)
 LEFT JOIN cloud_dispatch AS d USING (item_id)

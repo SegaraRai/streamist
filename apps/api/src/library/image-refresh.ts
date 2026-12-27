@@ -12,7 +12,7 @@ import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity, materializeEntities } from "./entities.ts";
 import { discardObjects, type CompletedArtifact } from "./ingest.ts";
-import { createJob } from "./jobs.ts";
+import { createJob, type NewJob } from "./jobs.ts";
 import listLiveVariants from "./queries/images/list-live-variants.sql";
 import listRefreshCandidates from "./queries/images/list-refresh-candidates.sql";
 import { currentRevision, libraryOwner } from "./store.ts";
@@ -75,17 +75,15 @@ export async function queueImageRefreshes(
     };
   }
   const jobId = uuidV7();
-  const now = new Date().toISOString();
-  const items: unknown[] = [];
-  const artifacts: unknown[] = [];
-  const commands: TransformCommand[] = [];
+  const files: NewJob["files"][number][] = [];
   for (const image of waiting) {
     const itemId = uuidV7();
     const variants = planImageVariants(image.userId, image.imageId, "input", {
       refresh: true,
     });
-    commands.push(
-      TransformCommandSchema.parse({
+    files.push({
+      filename: image.name,
+      command: TransformCommandSchema.parse({
         schemaVersion: 1,
         idempotencyKey: `image-refresh:${image.userId}:${image.imageId}:${jobId}`,
         userId: image.userId,
@@ -99,53 +97,13 @@ export async function queueImageRefreshes(
           imageId: image.imageId,
         },
       }),
-    );
-    items.push({
-      id: itemId,
-      jobId,
-      sourceFileId: image.sourceFileId,
-      filename: image.name,
-      status: "pending",
-      attempt: 0,
-      artifactIds: variants.map(({ artifactId }) => artifactId),
-      error: null,
-      revision: 0,
-      updatedAt: now,
     });
-    artifacts.push(
-      ...variants.map(({ artifactId }) => ({
-        id: artifactId,
-        itemId,
-        kind: "image",
-        status: "planned",
-        objectKey: null,
-        error: null,
-        revision: 0,
-        updatedAt: now,
-      })),
-    );
   }
-  const created = createJob(lib, {
-    job: {
-      id: jobId,
-      userId: waiting[0]!.userId,
-      kind: "repair",
-      status: "queued",
-      itemIds: items.map((item) => (item as { id: string }).id),
-      requestedAt: now,
-      startedAt: null,
-      finishedAt: null,
-      revision: 0,
-      updatedAt: now,
-    },
-    items,
-    artifacts,
-    commands,
+  createJob(lib, {
+    kind: "repair",
+    files,
     idempotencyKey: `image-refresh:${jobId}`,
   });
-  if (!created.ok) {
-    throw new Error(`Image refresh job was not created: ${created.message}`);
-  }
   if (executor === "cloud") {
     await dispatchCloud(lib);
   }

@@ -4,7 +4,6 @@ import { CueTextEncodingSchema } from "../cue/cue-encoding.ts";
 import { SourceFileKindSchema } from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
-  ArtifactIdSchema,
   JobIdSchema,
   JobItemIdSchema,
   RevisionSchema,
@@ -12,13 +11,11 @@ import {
   SourceIdSchema,
   TimestampSchema,
   TrackIdSchema,
-  UserIdSchema,
 } from "../primitives.ts";
 import {
   ERROR_CODE_MAX_LENGTH,
   ERROR_MESSAGE_MAX_LENGTH,
   FILENAME_MAX_LENGTH,
-  OBJECT_KEY_MAX_LENGTH,
 } from "../text/text.ts";
 
 const JobStatusSchema = z.enum([
@@ -41,69 +38,20 @@ export const JobItemStatusSchema = z.enum([
   "cancelled",
 ]);
 
-const ArtifactStatusSchema = z.enum(["planned", "processing", "ready", "failed", "discarded"]);
-
-const errorDetails = z.object({
+export const JobItemErrorSchema = z.object({
   code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
   message: z.string().min(1).max(ERROR_MESSAGE_MAX_LENGTH),
   retryable: z.boolean(),
 });
 
-export const ArtifactSchema = z.object({
-  id: ArtifactIdSchema,
-  itemId: JobItemIdSchema,
-  kind: z.enum(["audio", "image", "picture", "metadata"]),
-  status: ArtifactStatusSchema,
-  objectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH).nullable(),
-  error: errorDetails.nullable(),
-  revision: RevisionSchema,
-  updatedAt: TimestampSchema,
-});
-
-export type Artifact = z.infer<typeof ArtifactSchema>;
-
-const PendingEmbeddedCueSchema = z.object({
+/** A CUE sheet that a file embeds, as found, until someone chooses its encoding. */
+export const PendingEmbeddedCueSchema = z.object({
   rawBase64: z.string().min(1),
   audioDurationMs: z.int().nonnegative().nullable().optional(),
   sourceMetadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type PendingEmbeddedCue = z.infer<typeof PendingEmbeddedCueSchema>;
-
-export const JobItemSchema = z.object({
-  id: JobItemIdSchema,
-  jobId: JobIdSchema,
-  sourceFileId: SourceFileIdSchema,
-  /** The uploaded file's name, kept for when the file is gone. */
-  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).optional(),
-  /** Pictures the file embeds beyond those an import takes. */
-  skippedPictures: z.int().positive().optional(),
-  /** Raw embedded CUE sheet awaiting encoding choice or user resolution. */
-  pendingEmbeddedCue: PendingEmbeddedCueSchema.optional(),
-  status: JobItemStatusSchema,
-  attempt: z.int().nonnegative(),
-  artifactIds: z.array(ArtifactIdSchema),
-  error: errorDetails.nullable(),
-  revision: RevisionSchema,
-  updatedAt: TimestampSchema,
-});
-
-export type JobItem = z.infer<typeof JobItemSchema>;
-
-export const JobSchema = z.object({
-  id: JobIdSchema,
-  userId: UserIdSchema,
-  kind: z.enum(["ingest", "transform", "migration", "repair"]),
-  status: JobStatusSchema,
-  itemIds: z.array(JobItemIdSchema),
-  requestedAt: TimestampSchema,
-  startedAt: TimestampSchema.nullable(),
-  finishedAt: TimestampSchema.nullable(),
-  revision: RevisionSchema,
-  updatedAt: TimestampSchema,
-});
-
-export type Job = z.infer<typeof JobSchema>;
 
 const JobProgressSchema = z.object({
   processed: z.int().nonnegative(),
@@ -117,7 +65,7 @@ export const PublicJobSummarySchema = z.object({
   /** What the label is made of, for clients that word it in their own language. */
   firstFilename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable(),
   fileCount: z.int().nonnegative(),
-  kind: JobSchema.shape.kind,
+  kind: z.enum(["ingest", "transform", "migration", "repair"]),
   status: JobStatusSchema,
   /** Who transcodes its files: the server, or the computer that imported them. */
   executor: z.enum(["cloud", "local"]),

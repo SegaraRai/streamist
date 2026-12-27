@@ -27,7 +27,7 @@ import pruneExpiredTickets from "./prune-expired-tickets.sql";
 import pruneStaleDevices from "./prune-stale-devices.sql";
 import saveDevice from "./save-device.sql";
 import saveSession from "./save-session.sql";
-import { PLAYBACK_SCHEMA } from "./schema.ts";
+import { preparePlayback } from "./schema.ts";
 import trimDevices from "./trim-devices.sql";
 
 /** A player reports state a few times a second at most; far more is a broken client. */
@@ -74,7 +74,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     super(state, env);
 
     this.#sql = state.storage.sql;
-    this.#sql.exec(PLAYBACK_SCHEMA);
+    state.storage.transactionSync(() => preparePlayback(this.#sql));
     this.#hub = new PlaybackHub(() => this.#connections(), this.#store());
     // Clients ping to keep their connection and notice a dead one; answering needs no wake-up.
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

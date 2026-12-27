@@ -23,6 +23,7 @@ import listImagesBySourceFile from "./queries/sync/list-images-by-source-file.sq
 import listSyncEventsAfter from "./queries/sync/list-sync-events-after.sql";
 import listTracksBySourceFile from "./queries/sync/list-tracks-by-source-file.sql";
 import pruneAnalysisChanges from "./queries/sync/prune-analysis-changes.sql";
+import pruneImportBatches from "./queries/sync/prune-import-batches.sql";
 import pruneMutationReceipts from "./queries/sync/prune-mutation-receipts.sql";
 import pruneSyncEvents from "./queries/sync/prune-sync-events.sql";
 import { fail, ok } from "./result.ts";
@@ -35,8 +36,8 @@ const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 const SYNC_DEFAULT_LIMIT = 250;
 
 /**
- * Drops history nothing reads any more: changes too old for a delta, and receipts of mutations
- * too old to be retried. A later retry is still not applied twice, because its base revision
+ * Drops history nothing reads any more: changes too old for a delta, and receipts of mutations and
+ * import batches too old to be retried. A later retry is still not applied twice, because its base revision
  * has passed.
  */
 export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): void {
@@ -48,6 +49,9 @@ export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): v
     oldest,
   });
   pruneMutationReceipts.runSync(lib.sql, {
+    cutoff: now - RECEIPT_RETENTION_MILLIS,
+  });
+  pruneImportBatches.runSync(lib.sql, {
     cutoff: now - RECEIPT_RETENTION_MILLIS,
   });
 }

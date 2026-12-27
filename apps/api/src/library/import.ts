@@ -12,9 +12,9 @@ import { storeTrackAnalysis } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { persistEntity } from "./entity-writes.ts";
 import { storeSourceFileTags } from "./ingest.ts";
-import getMigrationBatch from "./queries/import/get-migration-batch.sql";
+import getImportBatch from "./queries/import/get-import-batch.sql";
 import hasTrackAnalysis from "./queries/import/has-track-analysis.sql";
-import insertMigrationBatch from "./queries/import/insert-migration-batch.sql";
+import insertImportBatch from "./queries/import/insert-import-batch.sql";
 import listAttachments from "./queries/import/list-attachments.sql";
 import listImages from "./queries/import/list-images.sql";
 import listLiveTags from "./queries/import/list-live-tags.sql";
@@ -294,7 +294,7 @@ export async function importLibraryBatch(
   request: { batchId: string; userId: string; batch: unknown },
 ): Promise<LibraryResult<LibraryImportResult>> {
   const applied = () =>
-    getMigrationBatch.runSync(lib.sql, {
+    getImportBatch.runSync(lib.sql, {
       batchId: request.batchId,
     });
   const previous = applied();
@@ -339,8 +339,7 @@ export async function importLibraryBatch(
       errors: outdated.slice(0, 100),
     });
   }
-  const startRevision = currentRevision(lib);
-  const revision = startRevision + 1;
+  const revision = currentRevision(lib) + 1;
   try {
     lib.ctx.storage.transactionSync(() => {
       const now = Date.now();
@@ -354,9 +353,8 @@ export async function importLibraryBatch(
         storeSourceFileTags(lib, sourceFileId, tags);
       }
       setLibraryRevision(lib, revision, now);
-      insertMigrationBatch.runSync(lib.sql, {
+      insertImportBatch.runSync(lib.sql, {
         batchId: request.batchId,
-        startRevision,
         endRevision: revision,
         entityCount: batch.entities.length,
         appliedAt: now,

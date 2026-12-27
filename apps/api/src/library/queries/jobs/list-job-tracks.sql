@@ -1,7 +1,7 @@
 SELECT DISTINCT source.source_id AS sourceId, source.id AS sourceFileId, track.album_id AS albumId,
       track.id AS trackId, record.revision
 FROM job_items AS item
-JOIN source_files AS source ON source.id = json_extract(item.payload, '$.sourceFileId')
+JOIN source_files AS source ON source.id = item.source_file_id
 JOIN tracks AS track ON track.source_file_id = source.id
 JOIN records AS record ON record.id = track.id
 WHERE item.job_id = :jobId

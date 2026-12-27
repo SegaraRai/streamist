@@ -12,7 +12,7 @@ import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity, materializeEntities } from "./entities.ts";
 import type { CompletedArtifact } from "./ingest.ts";
-import { createJob } from "./jobs.ts";
+import { createJob, type NewJob } from "./jobs.ts";
 import listAudioBackfills from "./queries/maintenance/list-audio-backfills.sql";
 import listImageBackfills from "./queries/maintenance/list-image-backfills.sql";
 import { bumpLibraryRevision, libraryOwner } from "./store.ts";
@@ -146,17 +146,16 @@ export async function queueMetadataBackfills(
     };
   }
   const jobId = uuidV7();
-  const now = new Date().toISOString();
-  const items: unknown[] = [];
-  const commands: TransformCommand[] = [];
+  const files: NewJob["files"][number][] = [];
   for (const target of waiting) {
     const itemId = uuidV7();
     const inspectPlan =
       target.kind === "image"
         ? { kind: "image" as const, imageId: target.imageId }
         : { kind: "audio" as const, tracks: target.tracks };
-    commands.push(
-      TransformCommandSchema.parse({
+    files.push({
+      filename: target.name,
+      command: TransformCommandSchema.parse({
         schemaVersion: 1,
         idempotencyKey: `metadata-backfill:${target.userId}:${target.sourceFileId}:${jobId}`,
         userId: target.userId,
@@ -168,41 +167,13 @@ export async function queueMetadataBackfills(
         artifacts: [],
         inspectPlan,
       }),
-    );
-    items.push({
-      id: itemId,
-      jobId,
-      sourceFileId: target.sourceFileId,
-      filename: target.name,
-      status: "pending",
-      attempt: 0,
-      artifactIds: [],
-      error: null,
-      revision: 0,
-      updatedAt: now,
     });
   }
-  const created = createJob(lib, {
-    job: {
-      id: jobId,
-      userId: waiting[0]!.userId,
-      kind: "repair",
-      status: "queued",
-      itemIds: items.map((item) => (item as { id: string }).id),
-      requestedAt: now,
-      startedAt: null,
-      finishedAt: null,
-      revision: 0,
-      updatedAt: now,
-    },
-    items,
-    artifacts: [],
-    commands,
+  createJob(lib, {
+    kind: "repair",
+    files,
     idempotencyKey: `metadata-backfill:${jobId}`,
   });
-  if (!created.ok) {
-    throw new Error(`Metadata backfill job was not created: ${created.message}`);
-  }
   if (executor === "cloud") {
     await dispatchCloud(lib);
   }

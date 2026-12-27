@@ -26,10 +26,10 @@ it("resolves a CUE job by source identity and returns current live tracks once i
           ('x', 'track', 1, 1), ('y', 'track', 1, 1), ('z', 'track', 1, 1);
       INSERT INTO source_files(id, source_id, kind, filename, media_type, byte_size, created_at)
         VALUES ('a', 'one', 'audio', 'CD.flac', '', 1, ''), ('b', 'two', 'audio', 'CD.flac', '', 1, '');
-      INSERT INTO job_items(item_id, job_id, payload, status, attempt, updated_at)
-        VALUES ('1', 'j', '{"sourceFileId":"a"}', 'succeeded', 1, 1),
-          ('2', 'j', '{"sourceFileId":"a"}', 'succeeded', 1, 1),
-          ('3', 'k', '{"sourceFileId":"b"}', 'succeeded', 1, 1);
+      INSERT INTO job_items(item_id, job_id, source_file_id, status, attempt, updated_at)
+        VALUES ('1', 'j', 'a', 'succeeded', 1, 1),
+          ('2', 'j', 'a', 'succeeded', 1, 1),
+          ('3', 'k', 'b', 'succeeded', 1, 1);
     `);
     track.run("x", "album", "a", 2);
     track.run("y", "album", "a", 1);

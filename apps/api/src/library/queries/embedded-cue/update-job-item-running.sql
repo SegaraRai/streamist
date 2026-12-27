@@ -1,3 +1,4 @@
 UPDATE job_items
-SET payload = :payload, updated_at = :updatedAt
-WHERE job_id = :jobId AND item_id = :itemId;
+SET error_json = NULL, pending_cue_json = NULL, updated_at = :now
+WHERE job_id = :jobId AND item_id = :itemId
+RETURNING item_id;

@@ -1,9 +1,8 @@
-import { TransformCommandSchema } from "@streamist/core/ingest";
-
 import type { Env, TransformQueueMessage } from "../env.ts";
 import { CLOUD_LEASE } from "../jobs/job-lease.ts";
 import { sendTransforms } from "../jobs/queue-send.ts";
 import type { LibraryDurableObject as Library } from "./durable-object.ts";
+import { storedCommand } from "./job-records.ts";
 import { recomputeJob } from "./jobs.ts";
 import assignCloudSlot from "./queries/jobs/assign-cloud-slot.sql";
 import countCloudDispatches from "./queries/jobs/count-cloud-dispatches.sql";
@@ -58,7 +57,7 @@ function reserve(lib: Library): TransformQueueMessage[] {
   const remaining = limit - imports.length;
   const repairs = remaining > first.length ? take(true, remaining) : first;
   return [...repairs, ...imports].map((row) => {
-    const command = TransformCommandSchema.parse(JSON.parse(row.command));
+    const command = storedCommand(row);
     const dispatchToken = crypto.randomUUID();
     insertCloudDispatch.runSync(lib.sql, {
       itemId: command.itemId,
@@ -167,8 +166,7 @@ function recover(lib: Library, row: Check, now: number) {
   const update = recoverCloudItem.runSync(lib.sql, {
     status,
     now,
-    updatedAtIso: new Date(now).toISOString(),
-    errorJson: error ?? "null",
+    errorJson: error,
     itemId: row.item_id,
     leaseJson: JSON.stringify({
       owner: row.lease_owner,

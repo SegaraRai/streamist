@@ -7,5 +7,5 @@ SELECT
   COALESCE(SUM(CASE WHEN item.status = 'pending' THEN 1 ELSE 0 END), 0) AS pendingItems
 FROM jobs AS job
 JOIN job_items AS item ON item.job_id = job.job_id
-WHERE json_extract(job.payload, '$.kind') = 'repair'
+WHERE job.kind = 'repair'
   AND job.status IN ('queued', 'running');

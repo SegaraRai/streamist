@@ -61,6 +61,9 @@ it("drops history too old for a delta when the library starts", async () => {
     const revision = library.revision();
     expect(revision).toBe(SYNC_DELTA_LIMIT + 5);
     db.prepare("UPDATE mutation_receipts SET created_at = 0 WHERE rowid <= 3").run();
+    db.prepare("INSERT INTO import_batches VALUES ('old', 1, 1, 0), ('new', 2, 1, ?)").run(
+      Date.now(),
+    );
 
     const restarted = new LibraryDurableObject(library.ctx, {} as Env);
     expect(
@@ -69,6 +72,7 @@ it("drops history too old for a delta when the library starts", async () => {
     expect(db.prepare("SELECT COUNT(*) AS count FROM mutation_receipts").get()).toEqual({
       count: SYNC_DELTA_LIMIT + 2,
     });
+    expect(db.prepare("SELECT batch_id FROM import_batches").all()).toEqual([{ batch_id: "new" }]);
 
     // The oldest client a delta can serve still gets one; anyone behind it gets a snapshot.
     expect(pull(restarted, revision - SYNC_DELTA_LIMIT).mode).toBe("delta");

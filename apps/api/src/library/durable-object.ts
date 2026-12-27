@@ -35,7 +35,6 @@ import { importLibraryBatch } from "./import.ts";
 import {
   claimJobItem,
   completeJobItem,
-  createJob,
   failJobItem,
   getJob,
   jobItems,
@@ -577,10 +576,6 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   // Transform jobs, for uploads, the Workflow and local transcoders.
-
-  createJob(request: unknown) {
-    return createJob(this, request);
-  }
 
   jobItems(jobId: string) {
     return jobItems(this, jobId);

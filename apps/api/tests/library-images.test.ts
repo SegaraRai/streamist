@@ -388,9 +388,6 @@ it("lists a repair of more files than a query takes parameters", async () => {
   });
   try {
     data(await library.repair(true, userId));
-    const [item] = db
-      .prepare("SELECT payload FROM job_items WHERE job_id = ?")
-      .all(queued[0]!.jobId) as { payload: string }[];
     for (let index = 0; index < 120; index += 1) {
       const sourceId = randomUUIDv7();
       const sourceFileId = randomUUIDv7();
@@ -408,14 +405,9 @@ it("lists a repair of more files than a query takes parameters", async () => {
           cueBinding: null,
         }),
       );
-      const id = randomUUIDv7();
       db.prepare(
-        "INSERT INTO job_items(item_id, job_id, payload, status, updated_at) VALUES (?, ?, ?, 'pending', 0)",
-      ).run(
-        id,
-        queued[0]!.jobId,
-        JSON.stringify({ ...(JSON.parse(item!.payload) as object), id, sourceFileId }),
-      );
+        "INSERT INTO job_items(item_id, job_id, source_file_id, status, updated_at) VALUES (?, ?, ?, 'pending', 0)",
+      ).run(randomUUIDv7(), queued[0]!.jobId, sourceFileId);
     }
     const { jobs } = data(library.jobs({}));
     expect(jobs.find(({ id }) => id === queued[0]!.jobId)?.fileCount).toBe(121);

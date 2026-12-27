@@ -11,9 +11,7 @@ import {
   type CueTextEncoding,
 } from "@streamist/core/cue";
 import {
-  ArtifactSchema,
   DEFAULT_IMAGE_PRESET,
-  JobItemSchema,
   TransformCommandSchema,
   ingestContributors,
   type EmbeddedCueAmbiguity,
@@ -29,16 +27,16 @@ import { CATALOG_MAX_LENGTH, clipLine } from "@streamist/core/text";
 import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { planUploadTracks } from "../uploads/transform-variants.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { commandJson, storedCommand } from "./job-records.ts";
 import { recomputeJob } from "./jobs.ts";
 import deleteItemArtifacts from "./queries/embedded-cue/delete-item-artifacts.sql";
 import failJobItemLeased from "./queries/embedded-cue/fail-job-item-leased.sql";
-import getJobCommand from "./queries/embedded-cue/get-job-command.sql";
 import getJobItemLease from "./queries/embedded-cue/get-job-item-lease.sql";
-import getJobItemPayload from "./queries/embedded-cue/get-job-item-payload.sql";
-import insertPlannedArtifact from "./queries/embedded-cue/insert-planned-artifact.sql";
 import resetJobItemPending from "./queries/embedded-cue/reset-job-item-pending.sql";
 import updateJobCommand from "./queries/embedded-cue/update-job-command.sql";
 import updateJobItemRunning from "./queries/embedded-cue/update-job-item-running.sql";
+import getJobCommand from "./queries/jobs/get-job-command.sql";
+import insertArtifact from "./queries/jobs/insert-artifact.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 
 export const EMBEDDED_CUE_AMBIGUOUS = "embedded_cue_encoding_ambiguous";
@@ -277,67 +275,31 @@ export function applyReplannedCommand(
     keepRunning: boolean;
   },
 ): void {
-  const now = Date.now();
-  const iso = new Date(now).toISOString();
-  const row = getJobItemPayload.runSync(lib.sql, {
-    jobId,
-    itemId,
-  });
-  if (!row) {
+  const update = options.keepRunning ? updateJobItemRunning : resetJobItemPending;
+  if (
+    !update.runSync(lib.sql, {
+      now: Date.now(),
+      jobId,
+      itemId,
+    })
+  ) {
     throw new Error("Job item was not found");
   }
-  const existing = JobItemSchema.parse(JSON.parse(row.payload));
-  const nextStatus = options.keepRunning ? "running" : "pending";
-  const updatedItem = JobItemSchema.parse({
-    ...existing,
-    pendingEmbeddedCue: undefined,
-    status: nextStatus,
-    artifactIds: command.artifacts.map(({ artifactId }) => artifactId),
-    error: null,
-    updatedAt: iso,
-  });
-
   deleteItemArtifacts.runSync(lib.sql, {
     itemId,
   });
-  for (const artifact of command.artifacts) {
-    insertPlannedArtifact.runSync(lib.sql, {
-      artifactId: artifact.artifactId,
+  for (const { artifactId } of command.artifacts) {
+    insertArtifact.runSync(lib.sql, {
+      artifactId,
       itemId,
-      payload: JSON.stringify(
-        ArtifactSchema.parse({
-          id: artifact.artifactId,
-          itemId,
-          kind: artifact.spec.kind,
-          status: "planned",
-          objectKey: null,
-          error: null,
-          revision: 0,
-          updatedAt: iso,
-        }),
-      ),
-      updatedAt: now,
     });
   }
   updateJobCommand.runSync(lib.sql, {
-    command: JSON.stringify(command),
+    command: commandJson(command),
     jobId,
     itemId,
   });
-  if (options.keepRunning) {
-    updateJobItemRunning.runSync(lib.sql, {
-      payload: JSON.stringify(updatedItem),
-      updatedAt: now,
-      jobId,
-      itemId,
-    });
-  } else {
-    resetJobItemPending.runSync(lib.sql, {
-      payload: JSON.stringify(updatedItem),
-      updatedAt: now,
-      jobId,
-      itemId,
-    });
+  if (!options.keepRunning) {
     recomputeJob(lib, jobId);
   }
 }
@@ -352,9 +314,18 @@ export interface EmbeddedCueReport {
 }
 
 export type EmbeddedCueReportResult =
-  | { outcome: "duplicate" }
-  | { outcome: "replanned"; command: TransformCommand }
-  | { outcome: "failed"; code: string; message: string };
+  | {
+      outcome: "duplicate";
+    }
+  | {
+      outcome: "replanned";
+      command: TransformCommand;
+    }
+  | {
+      outcome: "failed";
+      code: string;
+      message: string;
+    };
 
 /**
  * Handles a `cue_detected` response from the transcoder. When the embedded CUE sheet decodes and
@@ -396,9 +367,8 @@ export function handleEmbeddedCue(
   if (!commandRow) {
     return fail(404, "Transform job was not found");
   }
-  const command = TransformCommandSchema.parse(JSON.parse(commandRow.command));
-  const item = JobItemSchema.parse(JSON.parse(itemRow.payload));
-  const filename = item.filename ?? "audio";
+  const command = storedCommand(commandRow);
+  const filename = itemRow.filename ?? "audio";
 
   let bytes: Uint8Array;
   try {
@@ -439,25 +409,16 @@ export function handleEmbeddedCue(
           message: resolved.message,
           retryable: true,
         };
-  const now = Date.now();
-  const iso = new Date(now).toISOString();
-  const updatedItem = JobItemSchema.parse({
-    ...item,
-    status: "failed",
-    error,
-    pendingEmbeddedCue: {
-      rawBase64: report.embeddedCueBase64,
-      audioDurationMs: report.audioDurationMs ?? null,
-      ...(report.sourceMetadata
-        ? { sourceMetadata: report.sourceMetadata as Record<string, unknown> }
-        : {}),
-    },
-    updatedAt: iso,
-  });
+  const pending: PendingEmbeddedCue = {
+    rawBase64: report.embeddedCueBase64,
+    audioDurationMs: report.audioDurationMs ?? null,
+    ...(report.sourceMetadata ? { sourceMetadata: report.sourceMetadata } : {}),
+  };
   lib.ctx.storage.transactionSync(() => {
     failJobItemLeased.runSync(lib.sql, {
-      payload: JSON.stringify(updatedItem),
-      updatedAt: now,
+      errorJson: JSON.stringify(error),
+      pendingCueJson: JSON.stringify(pending),
+      now: Date.now(),
       jobId,
       itemId: report.itemId,
       leaseOwner: report.owner,

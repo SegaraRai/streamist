@@ -6,12 +6,9 @@ import {
 } from "@streamist/core/cue";
 import {
   DEFAULT_IMAGE_PRESET,
-  JobSchema,
-  PublicJobSummarySchema,
   TransformCommandSchema,
   ingestContributors,
   type CueAudioBinding,
-  type Job,
   type PublicJobSummary,
   type TransformCommand,
 } from "@streamist/core/ingest";
@@ -25,7 +22,8 @@ import { sameDestination } from "../uploads/ingest-plan.ts";
 import { planImageVariants, planUploadTracks } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { createJob, jobFiles, publicJob } from "./jobs.ts";
+import { storedCommand } from "./job-records.ts";
+import { createJob, jobFiles, jobSummary, type NewJob } from "./jobs.ts";
 import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
 import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
@@ -114,15 +112,6 @@ function cueReleaseDate(cue: CueSheet | null) {
   return releaseDateFromText(cue?.rems.find(({ key }) => key === "DATE")?.value);
 }
 
-function jobSummary(lib: LibraryDurableObject, job: Job): PublicJobSummary {
-  const { files: _files, ...summary } = publicJob(
-    lib,
-    job,
-    jobFiles(lib, [job.id]).get(job.id) ?? [],
-  );
-  return PublicJobSummarySchema.parse(summary);
-}
-
 /**
  * Plans the transform job of an uploaded source and creates it, once per source. Committing again
  * with the same files, destination and transcoder answers with the job made the first time.
@@ -148,7 +137,7 @@ export function commitSource(
       .runSync(lib.sql, {
         jobId: existing.job_id,
       })
-      .map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+      .map(storedCommand);
     const committedIds = commands.map((command) => command.sourceFileId).toSorted();
     if (
       committedIds.length !== transformable.length ||
@@ -160,16 +149,12 @@ export function commitSource(
     if (!sameDestination(original, destination)) {
       return fail(409, "this source was already committed to another destination");
     }
-    if (commands.some((command) => command.executor !== commit.executor)) {
+    if (existing.executor !== commit.executor) {
       return fail(409, "this source was already committed for another transcoder");
     }
-    const job = JobSchema.parse({
-      ...JSON.parse(existing.payload),
-      status: existing.status,
-    });
     return ok({
       created: false,
-      job: jobSummary(lib, job),
+      job: jobSummary(existing, jobFiles(lib, [existing.job_id])),
       queue: [],
     });
   }
@@ -260,40 +245,7 @@ export function commitSource(
     artistNames: [firstCue?.performer ?? performers[0] ?? "Unknown Artist"],
   };
   const jobId = uuidV7();
-  const now = new Date().toISOString();
-  const commands: TransformCommand[] = [];
-  const items: Array<Record<string, unknown>> = [];
-  const artifacts: Array<Record<string, unknown>> = [];
-  const addItem = (
-    itemId: string,
-    file: CommittedFile,
-    variants: ReadonlyArray<{ artifactId: string; spec: { kind: "audio" | "image" | "picture" } }>,
-  ) => {
-    items.push({
-      id: itemId,
-      jobId,
-      sourceFileId: file.sourceFileId,
-      filename: file.filename,
-      status: "pending",
-      attempt: 0,
-      artifactIds: variants.map(({ artifactId }) => artifactId),
-      error: null,
-      revision: 0,
-      updatedAt: now,
-    });
-    artifacts.push(
-      ...variants.map(({ artifactId, spec }) => ({
-        id: artifactId,
-        itemId,
-        kind: spec.kind,
-        status: "planned",
-        objectKey: null,
-        error: null,
-        revision: 0,
-        updatedAt: now,
-      })),
-    );
-  };
+  const files: NewJob["files"][number][] = [];
   const commandBase = (itemId: string, file: CommittedFile) => ({
     schemaVersion: 1,
     idempotencyKey: `transform:${userId}:${file.sourceFileId}`,
@@ -361,8 +313,10 @@ export function commitSource(
         widths: [...DEFAULT_IMAGE_PRESET.widths],
       },
     });
-    commands.push(command);
-    addItem(itemId, plan.file, audioVariants);
+    files.push({
+      filename: plan.file.filename,
+      command,
+    });
   }
 
   for (const file of imageFiles) {
@@ -384,38 +338,28 @@ export function commitSource(
         role: owner ? owner.role : "artwork",
       },
     });
-    commands.push(command);
-    addItem(itemId, file, variants);
+    files.push({
+      filename: file.filename,
+      command,
+    });
   }
-  if (commands.length === 0) {
+  if (files.length === 0) {
     return fail(422, "the source contains no transformable files");
   }
 
-  const job = {
-    id: jobId,
-    userId,
+  createJob(lib, {
     kind: "ingest",
-    status: "queued",
-    itemIds: items.map(({ id }) => id),
-    requestedAt: now,
-    startedAt: null,
-    finishedAt: null,
-    revision: 0,
-    updatedAt: now,
-  };
-  const created = createJob(lib, {
-    job,
-    items,
-    artifacts,
-    commands,
+    files,
     idempotencyKey,
   });
-  if (!created.ok) {
-    return created;
-  }
   return ok({
     created: true,
-    job: jobSummary(lib, created.data.job),
-    queue: commit.executor === "cloud" ? created.data.commands : [],
+    job: jobSummary(
+      getJobByIdempotencyKey.runSync(lib.sql, {
+        idempotencyKey,
+      })!,
+      jobFiles(lib, [jobId]),
+    ),
+    queue: commit.executor === "cloud" ? files.map(({ command }) => command) : [],
   });
 }
