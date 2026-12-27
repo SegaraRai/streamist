@@ -612,13 +612,19 @@ export function planLibraryCommand(
       if (playlist.entries.length + command.trackIds.length > LIMITS.playlistTracks) {
         throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
       }
-      put({ ...playlist, entries: [...playlist.entries, ...newEntries(command.trackIds)] });
+      put({
+        ...playlist,
+        entries: [...playlist.entries, ...newEntries(command.trackIds)],
+      });
       break;
     }
     case "playlist.entries.remove": {
       const playlist = get("playlist", command.playlistId);
       const removed = new Set<string>(command.entryIds);
-      put({ ...playlist, entries: playlist.entries.filter(({ id }) => !removed.has(id)) });
+      put({
+        ...playlist,
+        entries: playlist.entries.filter(({ id }) => !removed.has(id)),
+      });
       break;
     }
     case "playlist.entries.reorder": {
@@ -710,7 +716,10 @@ export function planLibraryCommand(
       requireTags(command.tagIds);
       const moving = new Set(command.tagIds);
       const nextAlbumTags = (album.tagIds ?? []).filter((id) => !moving.has(id));
-      put({ ...album, tagIds: nextAlbumTags });
+      put({
+        ...album,
+        tagIds: nextAlbumTags,
+      });
       for (const entity of entities.values()) {
         if (entity.entityType !== "track" || entity.albumId !== album.id) {
           continue;
@@ -721,7 +730,10 @@ export function planLibraryCommand(
           throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
         }
         if (nextTags.length !== currentTags.length) {
-          put({ ...entity, tagIds: nextTags });
+          put({
+            ...entity,
+            tagIds: nextTags,
+          });
         }
       }
       break;
@@ -874,7 +886,14 @@ export function planLibraryCommand(
           if (role !== null) {
             occupiedRoles.add(role);
           }
-          put({ ...entity, owner: { type: "artist", id: target.id }, role });
+          put({
+            ...entity,
+            owner: {
+              type: "artist",
+              id: target.id,
+            },
+            role,
+          });
         }
       }
       remove(source);
@@ -892,7 +911,11 @@ export function planLibraryCommand(
       get(command.owner.type, command.owner.id);
       const role = command.role === undefined ? image.role : command.role;
       assertImageRoleAvailable(image.id, command.owner, role);
-      put({ ...image, owner: command.owner, role });
+      put({
+        ...image,
+        owner: command.owner,
+        role,
+      });
       break;
     }
     case "image.delete": {
@@ -1053,7 +1076,16 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
         tempos.set(entity.id, entity.bpm ?? 0);
       }
     }
-    return { tags, images, attachments, entries, aliases, discs, tracks, tempos };
+    return {
+      tags,
+      images,
+      attachments,
+      entries,
+      aliases,
+      discs,
+      tracks,
+      tempos,
+    };
   };
   const previous = counts(before);
   const next = counts(after);
@@ -1117,8 +1149,12 @@ export function previewArtistMerge(
       const changes = {
         id: next.id,
         title: next.title,
-        before: { credits: old.credits },
-        after: { credits: next.credits },
+        before: {
+          credits: old.credits,
+        },
+        after: {
+          credits: next.credits,
+        },
       };
       if (next.entityType === "album") {
         albums.push(changes);
@@ -1127,7 +1163,12 @@ export function previewArtistMerge(
       }
     }
     if (next.entityType === "image" && old?.entityType === "image") {
-      images.push({ id: next.id, name: next.name, previousRole: old.role, role: next.role });
+      images.push({
+        id: next.id,
+        name: next.name,
+        previousRole: old.role,
+        role: next.role,
+      });
     }
   }
   return {
