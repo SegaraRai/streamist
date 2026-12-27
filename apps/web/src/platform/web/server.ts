@@ -43,7 +43,7 @@ export async function proxyApiRequest(
   }
 
   const apiOrigin =
-    env.API_ORIGIN ?? (dev ? process.env.API_ORIGIN : undefined) ?? "http://localhost:8787";
+    env.API_ORIGIN ?? (dev ? process.env.API_ORIGIN : undefined) ?? "http://localhost:8716";
   const response = await fetch(
     new Request(new URL(`${url.pathname}${url.search}`, apiOrigin), request),
   );

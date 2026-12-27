@@ -33,7 +33,7 @@ export function apiWorker() {
       },
     });
   const deployed = site.hostname !== undefined;
-  const origin = deployed ? `https://${site.hostname}` : "http://localhost:5173";
+  const origin = deployed ? `https://${site.hostname}` : "http://localhost:8717";
   const transcoderImage = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
   // A declared secret must be supplied on the first deploy, so these optional ones are declared
   // only when the deployment provides them. Once set, they stay on the Worker.

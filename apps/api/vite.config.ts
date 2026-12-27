@@ -1,13 +1,70 @@
+import { isAbsolute, resolve } from "node:path";
+
 import { cloudflare } from "@cloudflare/vite-plugin";
 import reylo from "reylo/vite";
-import { defineConfig } from "vite-plus";
+import { defineConfig, normalizePath, type Plugin } from "vite-plus";
 
 import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
 
 const isVitest = Boolean(process.env.VITEST);
 
-export default defineConfig({
-  plugins: [reylo(), ...(isVitest ? [] : [cloudflare()])],
+// `cf d1 migrations apply --local` finds a database only by a UUID, and the configuration names none.
+const LOCAL_ACCOUNTS_ID = "00000000-0000-4000-8000-000000000001";
+
+/**
+ * The Cloudflare plugin denies Vite every file that `cloudflare.config.ts` imports, although the
+ * Worker imports some of them too. Only the configuration itself stays denied.
+ */
+function allowConfigImports(): Plugin {
+  const config = normalizePath(resolve(import.meta.dirname, "cloudflare.config.ts"));
+  return {
+    name: "streamist:allow-config-imports",
+    config: {
+      order: "post",
+      handler({ server }) {
+        if (server?.fs?.deny) {
+          server.fs.deny = server.fs.deny.filter((path) => !isAbsolute(path) || path === config);
+        }
+      },
+    },
+  };
+}
+
+function worker(command: "build" | "serve") {
+  return [
+    cloudflare({
+      // workerd cannot run Containers on Windows, and the server would refuse to start.
+      containers: process.platform !== "win32",
+      config: (loaded) => {
+        if (command === "build") {
+          return loaded;
+        }
+        return {
+          ...loaded,
+          worker: {
+            ...loaded.worker,
+            env: {
+              ...loaded.worker.env,
+              ACCOUNTS: {
+                type: "d1",
+                id: LOCAL_ACCOUNTS_ID,
+              },
+            },
+          },
+        };
+      },
+    }),
+    allowConfigImports(),
+  ];
+}
+
+export default defineConfig(({ command }) => ({
+  plugins: [reylo(), ...(isVitest ? [] : worker(command))],
+  // The web app looks for the API here.
+  server: {
+    port: 8716,
+    strictPort: true,
+  },
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
   },
@@ -29,9 +86,13 @@ export default defineConfig({
           output: [".reylo-dev/**"],
         },
       },
+      "db:migrate-local": {
+        command: `cf d1 migrations apply ${LOCAL_ACCOUNTS_ID} --local`,
+        cache: false,
+      },
       dev: {
-        command: "vp exec cf dev",
-        dependsOn: ["db:prepare"],
+        command: "cf dev",
+        dependsOn: ["db:prepare", "db:migrate-local"],
         cache: false,
       },
       build: {
@@ -94,4 +155,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

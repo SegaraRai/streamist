@@ -5,7 +5,7 @@ Docker for the transcoder Container. The C codec sources are Git submodules: clo
 `--recurse-submodules --shallow-submodules`, or run `git submodule update --init --depth 1`.
 Package scripts, ESLint, and Prettier are intentionally not used.
 
-```powershell
+```sh
 vp install
 vp run check
 vp run test
@@ -16,22 +16,24 @@ After changing a dependency, rewrite the license lists that ship with each progr
 
 Run the API and the web app in two terminals. `cf dev` keeps local D1, R2, KV, Queues,
 Workflows, and Durable Objects under `apps/api/.cloudflare/state`; put local secrets such as
-`BOOTSTRAP_TOKEN` in an ignored `.env` next to `apps/api/cloudflare.config.ts`.
+`BOOTSTRAP_TOKEN` in an ignored `.env` next to `apps/api/cloudflare.config.ts`. The API's task first
+applies the D1 migrations that the local database lacks.
 
-```powershell
+```sh
 vp run @streamist/api#dev
 ```
 
-```powershell
+```sh
 vp run @streamist/web#dev
 ```
 
-`cf dev` cannot run Containers on Windows: start the API in WSL to transcode locally.
+Containers cannot run on Windows, so the API starts without them there: start it in WSL to transcode
+locally.
 
 To create the first local account, issue a setup link and open it:
 
 ```powershell
-curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:5173/internal/setup-link
+curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:8717/internal/setup-link
 ```
 
 For UI work without an API, set `$env:STREAMIST_USE_FIXTURES = "true"` before starting the web app.

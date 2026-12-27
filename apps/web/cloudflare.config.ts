@@ -6,7 +6,7 @@ import {
 } from "@streamist/deploy/instance";
 import { bindings, defineConfig } from "cf/config";
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   const site = instance();
   const names = resourceNames(site.prefix);
   const deployed = site.hostname !== undefined;
@@ -50,9 +50,11 @@ export default defineConfig(() => {
       },
       observability: WORKER_OBSERVABILITY,
       env: {
-        // Bound by name so the web app does not depend on the API source.
-        API: bindings.worker({ worker: names.api }),
-        API_ORIGIN: bindings.text(deployed ? `https://${site.hostname}` : "http://localhost:8787"),
+        // Bound by name so the web app does not depend on the API source. In development it uses
+        // API_ORIGIN instead: a binding would need a registry that both servers are told to share,
+        // and would fail for a while after the API's server was killed.
+        ...(mode !== "development" && { API: bindings.worker({ worker: names.api }) }),
+        API_ORIGIN: bindings.text(deployed ? `https://${site.hostname}` : "http://localhost:8716"),
         WEB_RELEASE_ID: bindings.text(process.env.STREAMIST_WEB_RELEASE_ID?.trim() || "local"),
       },
     },

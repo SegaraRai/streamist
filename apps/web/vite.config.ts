@@ -59,9 +59,18 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       conditions: [...conditions, ...defaultClientConditions],
     },
-    optimizeDeps: { include: developmentImports },
+    // The API links to the web app at 8717. Fixtures need no API, so they leave that port free.
+    server: {
+      port: fixturesEnabled ? 8718 : 8717,
+      strictPort: !fixturesEnabled,
+    },
+    optimizeDeps: {
+      include: developmentImports,
+    },
     ssr: {
-      optimizeDeps: { include: developmentImports },
+      optimizeDeps: {
+        include: developmentImports,
+      },
       resolve: {
         conditions: [...conditions, ...defaultServerConditions],
       },
