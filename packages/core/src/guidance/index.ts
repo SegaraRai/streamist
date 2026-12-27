@@ -8,8 +8,8 @@ import { textInput } from "../text/text.ts";
 export const POLICY_CONFLICT = "policy_conflict";
 
 /**
- * How the owner wants their library organized, in their own words. Agents read it before editing;
- * only the owner's browser session can write it.
+ * Free-text library organization policy written by the owner. Agents read it before editing;
+ * only the owner's browser session can update it.
  */
 export const LibraryPolicySchema = z.object({
   /** Empty when no policy is set. */
@@ -23,7 +23,7 @@ export type LibraryPolicy = z.infer<typeof LibraryPolicySchema>;
 
 export const LibraryPolicyUpdateRequestSchema = z.object({
   text: textInput(LIMITS.policyText),
-  /** The version the edit is based on; the save is refused if another one happened since. */
+  /** Expected current version for optimistic concurrency; returns 409 if the policy changed since. */
   baseVersion: LibraryPolicySchema.shape.version,
 });
 

@@ -81,15 +81,21 @@ msgstr "{0, plural, one {Find a playlist for this track, or type a new name to c
 msgid "{0} already exists. Choose the existing artist to avoid a duplicate."
 msgstr "{0} already exists. Choose the existing artist to avoid a duplicate."
 
-#. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:212
-msgid "{0} stays, because credits, aliases, images, a description or the trash still use it."
-msgstr "{0} stays, because credits, aliases, images, a description or the trash still use it."
+#. placeholder {0}: part.name
+#. placeholder {1}: part.conflicts.map(({ name }) => name).join(", ")
+#: src/lib/library/ArtistSplitDialog.svelte:186
+msgid "{0} shares a name or alias with {1}."
+msgstr "{0} shares a name or alias with {1}."
 
 #. placeholder {0}: artist.title
 #: src/lib/library/ArtistSplitDialog.svelte:211
 msgid "{0} will be deleted."
 msgstr "{0} will be deleted."
+
+#. placeholder {0}: artist.title
+#: src/lib/library/ArtistSplitDialog.svelte:212
+msgid "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
+msgstr "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
 
 #: src/lib/library/FileManager.svelte:127
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
@@ -126,12 +132,6 @@ msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 #: src/lib/library/LanguageField.svelte:56
 msgid "A language tag such as ja, en or zh-Hant"
 msgstr "A language tag such as ja, en or zh-Hant"
-
-#. placeholder {0}: part.name
-#. placeholder {1}: part.conflicts.map(({ name }) => name).join(", ")
-#: src/lib/library/ArtistSplitDialog.svelte:186
-msgid "A name of {0} is also used by {1}."
-msgstr "A name of {0} is also used by {1}."
 
 #. placeholder {0}: target.title
 #: src/lib/library/AddToPlaylistDialog.svelte:148
@@ -241,10 +241,6 @@ msgstr "Aliases"
 #: src/routes/(app)/search/+page.svelte:306
 msgid "All"
 msgstr "All"
-
-#: src/lib/library/ArtistSplitDialog.svelte:205
-msgid "All albums and tracks keep the artist line they show now."
-msgstr "All albums and tracks keep the artist line they show now."
 
 #. placeholder {0}: collection.aliases.join(", ")
 #: src/routes/(app)/artists/[id]/+page.svelte:79
@@ -992,6 +988,10 @@ msgstr "Next image"
 msgid "Next image (])"
 msgstr "Next image (])"
 
+#: src/lib/library/ArtistSplitDialog.svelte:205
+msgid "No album or track artist lines will change."
+msgstr "No album or track artist lines will change."
+
 #: src/lib/library/CollectionActions.svelte:750
 msgid "No albums are affected."
 msgstr "No albums are affected."
@@ -1226,6 +1226,10 @@ msgstr "Rename attachment"
 msgid "Reorder {0}"
 msgstr "Reorder {0}"
 
+#: src/lib/library/ArtistSplitDialog.svelte:154
+msgid "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
+msgstr "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
+
 #. placeholder {0}: first.name
 #. placeholder {1}: entry.name
 #: src/lib/trash/TrashPage.svelte:148
@@ -1422,10 +1426,6 @@ msgstr "The album and the following tracks will be moved to the trash, where you
 #: src/lib/library/CollectionActions.svelte:868
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
-
-#: src/lib/library/ArtistSplitDialog.svelte:154
-msgid "The artists below replace this artist in its credits. The first primary artist keeps its role and separator. This cannot be undone."
-msgstr "The artists below replace this artist in its credits. The first primary artist keeps its role and separator. This cannot be undone."
 
 #: src/lib/library/CreditEditor.svelte:243
 msgid "The credits need a primary artist"

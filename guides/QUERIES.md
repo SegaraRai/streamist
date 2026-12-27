@@ -105,5 +105,5 @@ SELECT id AS album_id, title FROM albums WHERE artwork_id IS NULL ORDER BY title
   WHERE language_from_album = 0 OR release_date_from_album = 0
   ```
 
-- **Lyrics and comments are not stored in these tables**—only boolean flags indicating whether a
-  track has them. Fetch their text with `get_track_details`.
+- **The text of lyrics and comments is not stored in these tables.** `lyrics_kind` is `lrc`, `plain`,
+  or `NULL`, and `has_comment` is `1` or `0`. Fetch the text with `get_track_details`.

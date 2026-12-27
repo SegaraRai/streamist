@@ -5,9 +5,7 @@ import { contextOf } from "../shared/context.ts";
 export function registerGuidance(program: Command) {
   program
     .command("policy")
-    .description(
-      "Show how you want your library organized, as agents read it (edit it in Settings)",
-    )
+    .description("Show the library organization policy read by agents (edit in browser Settings)")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const policy = await (await ctx.client()).policy();
@@ -21,7 +19,7 @@ export function registerGuidance(program: Command) {
     });
   program
     .command("guide")
-    .description("List the guides to organizing a library, or print one")
+    .description("List available library guides, or print a guide by ID")
     .argument("[id]")
     .action(async (id, _options, command) => {
       const ctx = contextOf(command);

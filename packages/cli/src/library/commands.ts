@@ -580,9 +580,7 @@ function registerArtists(program: Command) {
     });
   artist
     .command("split")
-    .description(
-      'Replace the credits of an artist whose name holds several, such as "A feat. B", with credits of each',
-    )
+    .description('Split a combined artist (such as "A feat. B") into individual artist credits')
     .argument("<sourceArtistId>")
     .addOption(
       new Option(
@@ -595,12 +593,12 @@ function registerArtists(program: Command) {
     .addOption(
       new Option(
         "--credited-as <json>",
-        "Which credits to split, by their creditedAs; null is a credit without one",
+        "JSON array of creditedAs values to split (use null for credits without creditedAs)",
       )
         .argParser(parseJsonArray)
         .default([null] as unknown[], "[null]"),
     )
-    .option("-y, --yes", "Split after the preview without asking")
+    .option("-y, --yes", "Apply the split without a confirmation prompt")
     .option("--dry-run", "Show split preview without applying changes")
     .action(async (sourceArtistId, options, command) => {
       const ctx = contextOf(command);

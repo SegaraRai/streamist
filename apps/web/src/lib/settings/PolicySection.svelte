@@ -15,7 +15,7 @@
   const app = useApp();
   const client = app.client;
   const feedback = usePageFeedback();
-  // Agents follow this text, so apps, which sign in with tokens, can only show it.
+  // Only browser sessions can edit the policy; token-authenticated native apps show it read-only.
   const nativeClient = platform === "native";
 
   let saved = $state<LibraryPolicy | null>(null);
@@ -53,7 +53,7 @@
     } catch (cause) {
       feedback.fail(
         cause instanceof ApiRequestError && cause.status === 409
-          ? msg`The policy was changed somewhere else. Copy what you wrote, then reload the page.`
+          ? msg`The policy was updated elsewhere. Copy your changes, then reload the page.`
           : msg`Could not save the library policy`,
       );
     } finally {
@@ -65,7 +65,7 @@
 <SettingsSection
   id="policy"
   title={$t`Library policy`}
-  description={$t`How you want your library organized. Agents you connect read this before they edit.`}
+  description={$t`How you want your library organized. Connected agents read this before editing.`}
 >
   <form
     {...style("grid px-1 py-5 gap-4 settings-card")}

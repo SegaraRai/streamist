@@ -129,11 +129,11 @@ condition changes, not simply because an alternative becomes popular.
   that counts as performing but is not named in the artist line. Join strings only precede a
   credit, so they cannot hold the closing parenthesis, and parentheses also name affiliations,
   members and aliases, so an import cannot tell from the text who sings.
-- **Splitting an artist leaves other wordings alone and moves aliases.** `artist.split` covers only
-  the `creditedAs` values it is given, since a credit worded differently may name different people.
-  Names of the split artist pass to the part credited by one of them, so importing the same tags
-  again finds that artist; copying them instead would leave two artists with one alias, which
-  imports treat as ambiguous.
+- **Splitting an artist targets only selected `creditedAs` values and moves aliases rather than
+  copying them.** `artist.split` only modifies credits matching the specified `creditedAs` values,
+  since a different spelling may represent different contributors. The names and aliases that were
+  split move to the replacement part credited by one of them, so future imports resolve to that
+  artist; copying them across multiple artists would create ambiguous aliases on import.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.
@@ -217,10 +217,11 @@ condition changes, not simply because an alternative becomes popular.
   unaware of scopes added after sign-in and tools requiring ungranted scopes are hidden from its
   tool list.
 - **Only a browser session can write the library policy (`policy:write`).** Agents follow its text
-  in every later session, so an agent misled by text in a file tag could otherwise leave
-  instructions for all others. Agents suggest wording and the user enters it. The recommendations
-  in `guides/` are separate files served with each release, so an account's policy holds only what
-  its owner wants differently and never becomes an outdated copy of them.
+  in every subsequent session, so an agent misled by untrusted file-tag text could otherwise inject
+  persistent instructions for future sessions. Agents suggest wording and the user applies it. The
+  recommendations in `guides/` are separate files bundled with each release, so each account's
+  policy stores only owner-specific overrides rather than becoming an outdated copy of the built-in
+  guides.
 - **Deletions go to a trash instead of behind a `library:delete` scope.** A separate delete scope
   would not distinguish an agent's mistake from an intentional deletion, and merges are just as
   destructive; the critical requirement is preventing loss of original files. Every delete

@@ -77,7 +77,7 @@ it("refuses to overwrite a newer policy or to store an oversized one", async () 
   });
 });
 
-it("keeps the policy from managed profiles", async () => {
+it("forbids managed profiles from reading or updating the policy", async () => {
   const { account, library } = await open();
   const caller: LibraryCaller = {
     userId: account.userId,
@@ -109,7 +109,7 @@ it("lists the guides and serves one", async () => {
   expect((await browserRequest(account, "GET", "/manage/guides/unknown")).status).toBe(404);
 });
 
-it("tells agents that read the library to look for the policy", async () => {
+it("includes policy instructions for MCP clients with library:read scope", async () => {
   const instructions = async (scopes: string[]) => {
     const server = createServer({
       origin: "https://streamist.example",

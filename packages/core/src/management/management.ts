@@ -236,17 +236,17 @@ export const ArtistMergeCommandSchema = z
 
 const splitCredit = ArtistCreditInputSchema.shape;
 
-/** One of the artists that replace the credits of a split artist. */
+/** One replacement artist entry when splitting a combined artist. */
 export const ArtistSplitPartSchema = z.object({
   artistId: ArtistIdSchema,
   createName: lineInput()
     .optional()
-    .describe("Creates the artist with this name and artistId; omit it for an existing artist."),
+    .describe("Creates a new artist with this name and artistId; omit for an existing artist."),
   role: splitCredit.role
     .unwrap()
     .optional()
     .describe(
-      "Role on credits in the artist line (primary or featured); omit it to keep the role of the split credit. On other credits, such as composer, primary and featured parts take that role and parts of any other role are left out.",
+      "Role of this artist, such as featured or vocalist, where the split credit is primary or featured; omit to inherit the split credit's role. Where the split credit has another role (e.g., composer), primary/featured parts inherit that role and parts with any other role are left out.",
     ),
   roleLabel: splitCredit.roleLabel.unwrap().optional(),
   creditedAs: splitCredit.creditedAs.unwrap().optional(),
@@ -263,18 +263,18 @@ export const artistSplitFields = {
     .max(LIMITS.credits)
     .default([null])
     .describe(
-      "Which credits of the source artist to split, by their exact creditedAs; null is a credit without one. Other credits stay as they are. Default [null].",
+      "Exact creditedAs values of source credits to split (null matches credits without creditedAs). Other credits remain unchanged. Default [null].",
     ),
   parts: z
     .array(ArtistSplitPartSchema)
     .min(2)
     .max(LIMITS.credits)
     .describe(
-      "The artists that replace each split credit, in order. The first keeps its role and leadingJoin.",
+      "Replacement artists in order. The first part inherits the split credit's role and leadingJoin.",
     ),
 };
 
-/** Checks what the fields of a split cannot express alone. */
+/** Validates cross-field artist split constraints that cannot be expressed on individual fields. */
 export function checkArtistSplit(
   { sourceArtistId, parts }: { sourceArtistId: string; parts: readonly ArtistSplitPart[] },
   context: z.RefinementCtx,

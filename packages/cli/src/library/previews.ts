@@ -137,7 +137,7 @@ export function artistSplitLines(preview: ArtistSplitPreview): string[] {
     }
     if (conflicts.length > 0) {
       lines.push(
-        `Names of ${name} are already used by ${conflicts
+        `${name} shares a name or alias with ${conflicts
           .map((artist) => `${artist.name} (${artist.id})`)
           .join(", ")}.`,
       );
@@ -163,8 +163,8 @@ export function artistSplitLines(preview: ArtistSplitPreview): string[] {
   }
   lines.push(
     sourceArtist.deleted
-      ? `${sourceArtist.name} is deleted, as nothing uses it any more.`
-      : `${sourceArtist.name} is kept, as something still uses it.`,
+      ? `${sourceArtist.name} will be deleted (no longer referenced).`
+      : `${sourceArtist.name} will be kept (still referenced).`,
   );
   return lines;
 }

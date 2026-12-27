@@ -486,8 +486,8 @@ msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
 
 #: src/lib/settings/PolicySection.svelte:68
-msgid "How you want your library organized. Agents you connect read this before they edit."
-msgstr "ライブラリをどう整理したいかを書いておけます。接続したエージェントが、編集の前に読みます。"
+msgid "How you want your library organized. Connected agents read this before editing."
+msgstr "ライブラリをどう整理したいかを書いておけます。接続したエージェントが編集の前に読みます。"
 
 #: src/routes/(app)/instance/+page.svelte:121
 #: src/routes/(app)/instance/+page.svelte:125
@@ -1083,8 +1083,8 @@ msgid "The operation failed"
 msgstr "操作に失敗しました"
 
 #: src/lib/settings/PolicySection.svelte:56
-msgid "The policy was changed somewhere else. Copy what you wrote, then reload the page."
-msgstr "整理方針が別の場所で変更されました。書いた内容をコピーしてから、ページを再読み込みしてください。"
+msgid "The policy was updated elsewhere. Copy your changes, then reload the page."
+msgstr "整理方針が別の場所で更新されました。書いた内容をコピーしてから、ページを再読み込みしてください。"
 
 #: src/lib/settings/DeviceSection.svelte:115
 msgid "Theme"

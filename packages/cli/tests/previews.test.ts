@@ -159,7 +159,7 @@ it("lists all changes and losses from an album merge and omits unchanged fields"
   expect(albumMergeLines(plain, names)).toHaveLength(1);
 });
 
-it("lists changed artist lines, name conflicts and what an artist split leaves", () => {
+it("lists changed artist lines, name conflicts, and unsplit credits in an artist split preview", () => {
   const lines = (before: string, after: string) => ({
     before: { artistLine: before },
     after: { artistLine: after },
@@ -180,9 +180,9 @@ it("lists changed artist lines, name conflicts and what an artist split leaves",
   expect(artistSplitLines(preview)).toEqual([
     "Split A & B into A, B (new), on 1 album and 1 track.",
     "A gets the aliases A & B.",
-    "Names of B are already used by b (b).",
+    "B shares a name or alias with b (b).",
     "Song: A & B → A, B",
     'Not split: "A and B" (0 albums, 1 track).',
-    "A & B is kept, as something still uses it.",
+    "A & B will be kept (still referenced).",
   ]);
 });

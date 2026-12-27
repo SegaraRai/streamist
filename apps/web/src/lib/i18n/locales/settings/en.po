@@ -486,8 +486,8 @@ msgid "High (192 kbps)"
 msgstr "High (192 kbps)"
 
 #: src/lib/settings/PolicySection.svelte:68
-msgid "How you want your library organized. Agents you connect read this before they edit."
-msgstr "How you want your library organized. Agents you connect read this before they edit."
+msgid "How you want your library organized. Connected agents read this before editing."
+msgstr "How you want your library organized. Connected agents read this before editing."
 
 #: src/routes/(app)/instance/+page.svelte:121
 #: src/routes/(app)/instance/+page.svelte:125
@@ -1083,8 +1083,8 @@ msgid "The operation failed"
 msgstr "The operation failed"
 
 #: src/lib/settings/PolicySection.svelte:56
-msgid "The policy was changed somewhere else. Copy what you wrote, then reload the page."
-msgstr "The policy was changed somewhere else. Copy what you wrote, then reload the page."
+msgid "The policy was updated elsewhere. Copy your changes, then reload the page."
+msgstr "The policy was updated elsewhere. Copy your changes, then reload the page."
 
 #: src/lib/settings/DeviceSection.svelte:115
 msgid "Theme"

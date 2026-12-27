@@ -151,7 +151,7 @@
       {$t`Split ${artist.title}`}
     </ModalHeader>
     <p {...style("text-muted leading-relaxed")}>
-      {$t`The artists below replace this artist in its credits. The first primary artist keeps its role and separator. This cannot be undone.`}
+      {$t`Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone.`}
     </p>
     <fieldset {...style("contents")} disabled={busy}>
       {#if wordings.length > 1 || wordings[0]?.creditedAs}
@@ -183,7 +183,7 @@
           <p role="alert" {...style("text-sm text-danger")}>
             {part.created
               ? $t`${part.name} already exists. Choose the existing artist to avoid a duplicate.`
-              : $t`A name of ${part.name} is also used by ${part.conflicts.map(({ name }) => name).join(", ")}.`}
+              : $t`${part.name} shares a name or alias with ${part.conflicts.map(({ name }) => name).join(", ")}.`}
           </p>
         {/if}
       {/each}
@@ -202,14 +202,14 @@
           </ul>
         {:else}
           <p {...style("text-sm text-muted")}>
-            {$t`All albums and tracks keep the artist line they show now.`}
+            {$t`No album or track artist lines will change.`}
           </p>
         {/if}
       </section>
       <p {...style("text-sm text-muted")}>
         {preview.sourceArtist.deleted
           ? $t`${artist.title} will be deleted.`
-          : $t`${artist.title} stays, because credits, aliases, images, a description or the trash still use it.`}
+          : $t`${artist.title} will be kept because it is still referenced by credits, aliases, images, a description, or the trash.`}
       </p>
     {/if}
     <div {...style("modal-actions")}>
