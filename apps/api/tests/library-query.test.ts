@@ -388,6 +388,24 @@ describe("library query sandbox", () => {
     });
   });
 
+  it("tells a track's own language from its album's", async () => {
+    changes.entities = [
+      artist,
+      bgm,
+      live,
+      { ...album, language: "ja" } as PublicLibraryEntity,
+      opening,
+      { ...encore, language: "en" } as PublicLibraryEntity,
+    ];
+    expect(
+      (await rows("SELECT id, language, language_from_album FROM tracks ORDER BY track_number"))
+        .rows,
+    ).toEqual([
+      [opening.id, "ja", 1],
+      [encore.id, "en", 0],
+    ]);
+  });
+
   it("rebuilds sandbox tables when the stored schema version is outdated", async () => {
     // What the first release left: no languages, and a version that was not raised with them.
     db = new DatabaseSync(":memory:");

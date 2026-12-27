@@ -39,6 +39,7 @@ function credits(
   list: readonly {
     artistId: string;
     creditedAs: string | null;
+    leadingJoin: string | null;
     role: string;
     roleLabel: string | null;
   }[],
@@ -49,6 +50,7 @@ function credits(
     position,
     artist_id: credit.artistId,
     credited_as: credit.creditedAs,
+    leading_join: credit.leadingJoin,
     role: credit.role,
     role_label: credit.roleLabel,
   }));

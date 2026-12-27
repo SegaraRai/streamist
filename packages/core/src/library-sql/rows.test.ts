@@ -43,7 +43,7 @@ const track = (suffix: string, extra: Record<string, unknown> = {}) =>
     albumId: album.id,
     credits: [
       { artistId: artist.id, role: "primary" },
-      { artistId: artist.id, role: "composer", roleLabel: "Music" },
+      { artistId: artist.id, role: "composer", leadingJoin: " / ", roleLabel: "Music" },
     ],
     trackNumber: Number(suffix),
     durationMs: 60_000,
@@ -129,8 +129,18 @@ describe("library SQL rows", () => {
 
   it("keeps credits, aliases, album years and playlist order", () => {
     expect(librarySqlRows(opening).credits).toEqual([
-      expect.objectContaining({ position: 0, role: "primary", role_label: null }),
-      expect.objectContaining({ position: 1, role: "composer", role_label: "Music" }),
+      expect.objectContaining({
+        position: 0,
+        role: "primary",
+        leading_join: null,
+        role_label: null,
+      }),
+      expect.objectContaining({
+        position: 1,
+        role: "composer",
+        leading_join: " / ",
+        role_label: "Music",
+      }),
     ]);
     expect(librarySqlRows(artist).artists?.[0]?.aliases).toBe('["Alias"]');
     expect(librarySqlRows(album).album_rows?.[0]).toMatchObject({

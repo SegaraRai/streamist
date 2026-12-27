@@ -31,7 +31,7 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
   {
     name: "tracks",
     select: `SELECT t.id, t.title, t.sort_title, COALESCE(t.own_language, a.language) AS language,
-        t.album_id, t.artist_id, t.disc_number,
+        t.own_language IS NULL AS language_from_album, t.album_id, t.artist_id, t.disc_number,
         t.track_number, t.duration_ms,
         COALESCE(t.own_release_date, a.release_date) AS release_date,
         CASE WHEN t.own_release_date IS NULL THEN a.release_precision
@@ -49,6 +49,10 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       text("title"),
       text("sort_title"),
       text("language", "BCP 47 language of the title: the track's own, else its album's"),
+      integer(
+        "language_from_album",
+        "1 when the track sets no language of its own, so language is the album's (null if that has none)",
+      ),
       text("album_id"),
       text("artist_id", "the first primary artist; all artists are in credits"),
       integer("disc_number"),
