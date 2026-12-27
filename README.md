@@ -123,6 +123,7 @@ for:
 ## More
 
 - [Moving a library from another player or service](docs/IMPORT.md)
+- [Crediting artists: a recommended convention](docs/CREDITS.md)
 - [What Streamist is and is not](docs/CONCEPT.md)
 - [Developing Streamist](docs/DEVELOPMENT.md), its [architecture](docs/ARCHITECTURE.md) and
   [decisions](docs/DECISIONS.md)
