@@ -132,7 +132,7 @@
   {...style(
     artworkBox,
     artworkBox.asContainer("inline-size"),
-    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) bg-size-(bg-size:--artwork-backdrop-size) bg-center bg-no-repeat select-none artwork-shape",
+    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) bg-size-(--artwork-backdrop-size) bg-center bg-no-repeat select-none artwork-shape",
     "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(18rem,40vw)] data-[size=panel]:w-24 data-[size=player]:w-[calc(var(--player-bar-height)-.8125rem)] data-[size=row]:w-11 data-[size=showcase]:w-[min(60rem,44vw,64svh)] data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-split:data-[size=hero]:w-[min(16rem,64vw)] max-split:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
     {
