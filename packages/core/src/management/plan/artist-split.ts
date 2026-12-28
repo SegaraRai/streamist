@@ -1,7 +1,7 @@
 import { isArtistLineCredit, type ArtistCredit } from "../../library/credits.ts";
 import { LIMITS, LIMIT_EXCEEDED } from "../../limits.ts";
 import type { ArtistSplitPart } from "../management.ts";
-import { uniqueCredit } from "./credits.ts";
+import { replaceCredits } from "./credits.ts";
 import { LibraryCommandPlanError, unique, type CommandOf, type PlanDraft } from "./draft.ts";
 
 /** Returns the credits that replace `credit` when its artist is split into `parts`. */
@@ -99,15 +99,13 @@ export function planArtistSplit(
       continue;
     }
     found = true;
-    const credits = entity.credits
-      .flatMap((credit) => {
-        if (!isSplit(credit)) {
-          return [credit];
-        }
-        unmatched.delete(credit.creditedAs);
-        return splitCredit(credit, parts);
-      })
-      .filter(uniqueCredit());
+    const credits = replaceCredits(entity.credits, (credit) => {
+      if (!isSplit(credit)) {
+        return null;
+      }
+      unmatched.delete(credit.creditedAs);
+      return splitCredit(credit, parts);
+    });
     if (credits.length > LIMITS.credits) {
       throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
     }

@@ -5,7 +5,7 @@ import {
   type TrashEntry,
 } from "@streamist/core/maintenance";
 import {
-  uniqueCredit,
+  replaceCredits,
   type LibraryCommand,
   type PlannedEntityWrite,
 } from "@streamist/core/management";
@@ -438,12 +438,17 @@ function withMergedParents(
     present(entityType, id) ? id : ((mergedInto(lib, entityType, id) as Id | null) ?? id);
   const credited = <T extends Extract<Entity, { entityType: "album" | "track" }>>(work: T): T => ({
     ...work,
-    credits: work.credits
-      .map((credit) => ({
-        ...credit,
-        artistId: current("artist", credit.artistId),
-      }))
-      .filter(uniqueCredit()),
+    credits: replaceCredits(work.credits, (credit) => {
+      const artistId = current("artist", credit.artistId);
+      return artistId === credit.artistId
+        ? null
+        : [
+            {
+              ...credit,
+              artistId,
+            },
+          ];
+    }),
   });
   switch (entity.entityType) {
     case "album":

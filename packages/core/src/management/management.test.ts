@@ -463,6 +463,28 @@ describe("library management contracts", () => {
     ).toBe(false);
   });
 
+  it("credits a merged artist once where both artists had the same role", () => {
+    const shared = entity({
+      ...album,
+      credits: [
+        { artistId: artistB.id, role: "primary" },
+        { artistId: artistA.id, role: "primary" },
+      ],
+    });
+    const { writes } = planLibraryCommand(
+      [artistA, artistB, shared],
+      { type: "artist.merge", sourceArtistId: artistA.id, targetArtistId: artistB.id },
+      userId,
+      timestamp,
+    );
+    const merged = writes.flatMap((write) =>
+      write.type === "put" && write.entity.entityType === "album" ? write.entity.credits : [],
+    );
+    expect(merged).toEqual([
+      expect.objectContaining({ artistId: artistB.id, creditedAs: artistA.name }),
+    ]);
+  });
+
   it("moves tracks and preserves unique artwork when merging albums", () => {
     const sourceImageId = id("72");
     const targetImageId = id("73");

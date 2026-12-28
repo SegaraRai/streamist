@@ -111,7 +111,7 @@ it wants to browse works by affiliation.
 
 - **One artist under multiple spellings:** merge the duplicate entries. Merging preserves each
   spelling as `creditedAs` on moved credits and adds it as an alias so future imports match the same
-  artist.
+  artist. Where both entries were credited in the same role, one credit remains.
 - **One artist entry containing multiple artists:** split it using **Split** on the artist page,
   `streamist artist split`, or the `preview_artist_split` and `split_artist` agent tools. Credits
   are replaced in place, leaving composers and other credits unchanged.

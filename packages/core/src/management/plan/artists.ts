@@ -1,5 +1,5 @@
 import { planArtistSplit } from "./artist-split.ts";
-import { uniqueCredit } from "./credits.ts";
+import { replaceCredits } from "./credits.ts";
 import {
   LibraryCommandPlanError,
   mergeDefined,
@@ -7,35 +7,6 @@ import {
   type CommandOf,
   type PlanDraft,
 } from "./draft.ts";
-
-function replaceCreditArtist<
-  T extends {
-    artistId: string;
-    role: string;
-    roleLabel?: string | null | undefined;
-    creditedAs?: string | null | undefined;
-    leadingJoin?: string | null | undefined;
-  },
->(
-  credits: readonly T[],
-  sourceId: string,
-  targetId: string,
-  preservedCreditedAs: string | null,
-): T[] {
-  return credits
-    .map((credit) =>
-      credit.artistId === sourceId
-        ? {
-            ...credit,
-            artistId: targetId,
-            ...(credit.creditedAs == null && preservedCreditedAs !== null
-              ? { creditedAs: preservedCreditedAs }
-              : {}),
-          }
-        : { ...credit },
-    )
-    .filter(uniqueCredit());
-}
 
 export function planArtistCommand(draft: PlanDraft, command: CommandOf<"artist">): void {
   const { entities, userId, occurredAt, get, has, put, remove, removeOwnedImages } = draft;
@@ -104,11 +75,16 @@ export function planArtistCommand(draft: PlanDraft, command: CommandOf<"artist">
         ) {
           put({
             ...entity,
-            credits: replaceCreditArtist(
-              entity.credits,
-              source.id,
-              command.targetArtistId,
-              preservedCreditedAs,
+            credits: replaceCredits(entity.credits, (credit) =>
+              credit.artistId === source.id
+                ? [
+                    {
+                      ...credit,
+                      artistId: target.id,
+                      creditedAs: credit.creditedAs ?? preservedCreditedAs,
+                    },
+                  ]
+                : null,
             ),
           });
         } else if (
