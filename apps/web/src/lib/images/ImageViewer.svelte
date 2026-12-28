@@ -33,12 +33,11 @@
 
 <script lang="ts">
   import { resolveMediaUrl } from "@streamist/client/media";
-  import { largestArtworkSource, mediaPath } from "@streamist/core/library";
+  import { largestArtworkSource } from "@streamist/core/library";
   import { DEFAULT_LOCALE } from "@streamist/core/locale";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { createMediaLinks } from "#lib/api.ts";
   import {
     fittedView,
     isFitted,
@@ -187,15 +186,16 @@
     originalState = "loading";
     void (async () => {
       try {
-        const [link] = await createMediaLinks(app.client, [mediaPath(current.downloadPath!)]);
-        if (!link || token !== loadToken) {
-          return;
-        }
+        // The media path is stable, unlike a signed download link, so the browser can cache the file.
+        const src = resolveMediaUrl(current.downloadPath!, "image");
         const loader = new Image();
-        loader.src = link.url;
+        loader.src = src;
         await loader.decode();
         if (token === loadToken) {
-          original = { id: current.id, src: link.url };
+          original = {
+            id: current.id,
+            src,
+          };
           originalState = "shown";
         }
       } catch {

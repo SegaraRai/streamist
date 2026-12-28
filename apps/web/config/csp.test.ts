@@ -11,8 +11,7 @@ describe.each(["web", "native"] as const)("CSP directives for %s pages", (target
     expect(directives["connect-src"]).toContain("https://*.r2.cloudflarestorage.com");
   });
 
-  // Fixture tests do not store original images, so this guards against blocking the image viewer.
-  it("allows the image viewer to load original images from R2", () => {
-    expect(directives["img-src"]).toContain("https://*.r2.cloudflarestorage.com");
+  it("does not allow images from signed R2 URLs, which browsers cannot cache", () => {
+    expect(directives["img-src"]).not.toContain("https://*.r2.cloudflarestorage.com");
   });
 });

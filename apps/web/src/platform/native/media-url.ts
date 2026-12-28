@@ -1,7 +1,7 @@
 import type { MediaPurpose } from "@streamist/client/media";
 
 const NATIVE_MEDIA_ORIGIN = "http://streamist-media.localhost";
-const IMAGE_PATH = /^\/media\/image\/[A-Za-z0-9_-]+$/;
+const IMAGE_PATH = /^\/media\/(?:image|source)\/[A-Za-z0-9_-]+$/;
 
 /** Extracts the canonical `/media/...` path from either an HTTPS or native-protocol URL. */
 export function mediaPath(url: string): string {

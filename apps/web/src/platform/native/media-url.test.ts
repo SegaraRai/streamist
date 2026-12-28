@@ -16,6 +16,12 @@ describe("native media URL resolution", () => {
     expect(resolved).not.toMatch(/%2f|%252f/i);
   });
 
+  it("maps the original file of an image", () => {
+    expect(
+      resolveNativeMediaUrl("https://music.example.com/media/source/scan-1", "image", PREFIX),
+    ).toBe(`http://streamist-media.localhost${PREFIX}/media/source/scan-1`);
+  });
+
   it("extracts the same canonical media path from both HTTPS and native-protocol URLs", () => {
     const source = "https://music.example.com/media/image/cover";
     expect(mediaPath(source)).toBe("/media/image/cover");

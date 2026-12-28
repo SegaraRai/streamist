@@ -18,11 +18,7 @@ const svelteEventReplay: CspSource[] = [
  * R2 bucket (whose account subdomain is not known at build time).
  */
 const uploadTarget = "https://*.r2.cloudflarestorage.com";
-/**
- * The image viewer loads original image files directly from the R2 bucket via presigned URLs
- * (same pattern as exports) rather than proxying the bytes through the API.
- */
-const originalImages = uploadTarget;
+
 const uploadHashing = "wasm-unsafe-eval";
 
 export function streamistCspDirectives(target: "web" | "native"): CspDirectives {
@@ -39,14 +35,7 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
       "form-action": ["self"],
       "frame-ancestors": ["none"],
       "frame-src": ["none"],
-      "img-src": [
-        "self",
-        "data:",
-        "blob:",
-        "streamist-media:",
-        "http://streamist-media.localhost",
-        originalImages,
-      ],
+      "img-src": ["self", "data:", "blob:", "streamist-media:", "http://streamist-media.localhost"],
       "manifest-src": ["self"],
       "media-src": ["self", "data:", "blob:"],
       "object-src": ["none"],
@@ -70,7 +59,7 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
     "frame-ancestors": ["none"],
     "frame-src": ["self", "https://challenges.cloudflare.com"],
     // Placeholder artwork and the play/pause mask are generated as data URLs.
-    "img-src": ["self", "data:", "blob:", originalImages],
+    "img-src": ["self", "data:", "blob:"],
     "manifest-src": ["self"],
     "media-src": ["self", "data:", "blob:"],
     "object-src": ["none"],

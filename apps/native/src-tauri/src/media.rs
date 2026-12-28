@@ -2,7 +2,8 @@ use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder, http};
 
 use crate::{auth::accounts::Accounts, offline::Offline, web};
 
-const IMAGE_PREFIX: &str = "/media/image/";
+/// Encoded images, and original files, which the image viewer shows.
+const IMAGE_PREFIXES: [&str; 2] = ["/media/image/", "/media/source/"];
 
 /// Splits `/a/{account}/p/{profile}/media/image/{id}` into its scope and the media path.
 fn split_scope(path: &str) -> Option<(&str, &str, &str)> {
@@ -14,7 +15,10 @@ fn split_scope(path: &str) -> Option<(&str, &str, &str)> {
 }
 
 fn is_safe_image_path(path: &str) -> bool {
-    let Some(id) = path.strip_prefix(IMAGE_PREFIX) else {
+    let Some(id) = IMAGE_PREFIXES
+        .iter()
+        .find_map(|prefix| path.strip_prefix(prefix))
+    else {
         return false;
     };
     !id.is_empty()
@@ -62,7 +66,15 @@ fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Respo
         .status(status)
         .header(http::header::CONTENT_TYPE, content_type)
         .header(http::header::CONTENT_LENGTH, body.len().to_string())
-        .header(http::header::CACHE_CONTROL, "private, no-store")
+        .header(
+            http::header::CACHE_CONTROL,
+            // Files never change under their ID, and the URL names the account and profile.
+            if status == 200 {
+                "private, max-age=31536000, immutable"
+            } else {
+                "private, no-store"
+            },
+        )
         .header(http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(
             http::header::ACCESS_CONTROL_ALLOW_ORIGIN,
@@ -82,7 +94,7 @@ pub fn handle<R: Runtime>(
     responder: UriSchemeResponder,
 ) {
     let method = request.method().clone();
-    // The producer must emit `/media/image/<id>` literally. Do not percent-decode here:
+    // The producer must emit `/media/image/<id>` or `/media/source/<id>` literally. Do not percent-decode here:
     // accepting encoded separators masks URL-construction regressions and broadens the
     // privileged protocol's input surface. Encoded or double-encoded paths are rejected.
     let full_path = request.uri().path().to_owned();
@@ -169,9 +181,21 @@ mod tests {
     }
 
     #[test]
+    fn lets_the_page_keep_only_complete_images() {
+        let cache_control = |status| {
+            image_response(status, "image/avif", vec![1]).headers()[http::header::CACHE_CONTROL]
+                .clone()
+        };
+        assert_eq!(cache_control(200), "private, max-age=31536000, immutable");
+        assert_eq!(cache_control(404), "private, no-store");
+    }
+
+    #[test]
     fn accepts_only_exact_image_media_paths() {
         assert!(is_safe_image_path("/media/image/cover_01-test"));
+        assert!(is_safe_image_path("/media/source/scan_01-test"));
         assert!(!is_safe_image_path("/media/audio/track"));
+        assert!(!is_safe_image_path("/media/source/../secret"));
         assert!(!is_safe_image_path("/media/image/../secret"));
         assert!(!is_safe_image_path("/media/image/cover/variant"));
         assert!(!is_safe_image_path("/media/image/"));
