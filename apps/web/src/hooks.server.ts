@@ -98,8 +98,8 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
   });
   if (response.headers.get("content-type")?.startsWith("text/html")) {
     addThemePreludeCspHash(response);
-    // The Cloudflare adapter uses the Cache API for cacheable responses. HTML
-    // must move atomically with its immutable client assets across releases.
+    // HTML must not outlive its release: it refers to that release's immutable client assets. It
+    // also depends on the account, the language and cookies.
     response.headers.set("cache-control", "no-store");
     response.headers.set(VERSION_HEADER, version);
   }
