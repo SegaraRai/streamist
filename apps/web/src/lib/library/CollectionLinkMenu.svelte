@@ -43,11 +43,18 @@
       return;
     }
     const ref = linkedCollection(link.dataset.collectionLink);
-    const target = ref && app.library.collectionById(ref.kind, ref.id);
-    if (!target) {
+    if (!ref) {
+      return;
+    }
+    const known = app.library.collectionById(ref.kind, ref.id);
+    if (!known && !app.library.remote) {
       return;
     }
     event.preventDefault();
+    const target = known ?? (await app.library.findCollection(ref.kind, ref.id).catch(() => null));
+    if (!target) {
+      return;
+    }
     collection = target;
     source = link;
     dialog = link.closest("dialog, [role=dialog]");

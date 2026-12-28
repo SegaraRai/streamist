@@ -5,16 +5,16 @@
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionListPageData } from "#lib/library/page-loads.ts";
+  import { useCollectionList } from "#lib/library/page-list.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   const app = useApp();
+  const data = useCollectionList(app.library, "playlist");
 
-  const data = $derived(collectionListPageData(app.library.contents, "playlist"));
-  const playlists = $derived(data.collections);
+  const playlists = $derived(data.items);
 
   let dialog = $state<HTMLDialogElement>();
   let title = $state("");
@@ -48,7 +48,7 @@
     {/snippet}
   </PageIntro>
   {#if playlists.length}
-    <CollectionGrid collections={playlists} />
+    <CollectionGrid collections={playlists} ondraw={data.draw} />
   {:else if data.pending}
     <LibraryLoading />
   {:else}

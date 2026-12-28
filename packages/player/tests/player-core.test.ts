@@ -4,6 +4,7 @@ import {
   EMPTY_SESSION,
   type Play,
   type PlaybackCommand,
+  type PlaybackContext,
   type PlaybackSession,
 } from "@streamist/core/playback";
 import type { DeviceId, TrackId } from "@streamist/core/primitives";
@@ -51,7 +52,7 @@ class Backend extends EventTarget {
 }
 
 /** Creates a headless `PlayerCore` without UI reactive effects. */
-async function setup() {
+async function setup({ remote = false } = {}) {
   const ids = ["a", "b", "c", "d", "e"] as TrackId[];
   const tracks = ids.map(
     (id) =>
@@ -129,14 +130,39 @@ async function setup() {
     },
     sendPlays: async () => {},
   };
+  // A library on the server gives out its tracks only when asked.
+  const fetched = new Map<string, Track | null>();
+  const contexts = new Map<string, readonly TrackId[]>();
+  const fetcher = {
+    context: (_context: PlaybackContext, startedAt: string) => contexts.get(startedAt),
+    fetchContext: vi.fn(
+      async (_context: PlaybackContext, startedAt = "2024-01-01T00:00:00.000Z") => {
+        contexts.set(startedAt, ids);
+        return startedAt;
+      },
+    ),
+    knows: (id: string) => fetched.has(id),
+    fetchTracks: vi.fn(async (asked: readonly string[]) => {
+      for (const id of asked) {
+        fetched.set(id, id === "c" ? null : (tracks.find((track) => track.id === id) ?? null));
+      }
+    }),
+  };
   const player = new PlayerCore(
     {
       user: { id: "user" },
-      library: {
-        tracks,
-        track: (id) => tracks.find((track) => track.id === id) ?? null,
-        has: (id: string) => tracks.some((track) => track.id === id),
-      },
+      library: remote
+        ? {
+            tracks: [],
+            track: (id) => fetched.get(id) ?? null,
+            has: (id) => fetched.get(id) !== null,
+            fetcher,
+          }
+        : {
+            tracks,
+            track: (id) => tracks.find((track) => track.id === id) ?? null,
+            has: (id: string) => tracks.some((track) => track.id === id),
+          },
       device: {
         values: DEFAULT_PLAYBACK_SETTINGS,
         deviceName: "Here",
@@ -156,7 +182,16 @@ async function setup() {
     await vi.waitFor(() => expect(backend.source).toBe(address(current)));
     player.follow();
   };
-  return { player, backend, ids, plays, command, handlers: () => handlers, session: () => session };
+  return {
+    player,
+    backend,
+    ids,
+    plays,
+    fetcher,
+    command,
+    handlers: () => handlers,
+    session: () => session,
+  };
 }
 
 it("executes hub commands and syncs backend followers without reactive effects", async () => {
@@ -233,4 +268,39 @@ it("records play history and forwards controls when playback transfers away", as
     endReason: "transfer",
     deviceKind: "android",
   });
+});
+
+it("plays a library that stays on the server, fetching what it needs", async () => {
+  const { player, backend, fetcher, command, session } = await setup({ remote: true });
+  await command(
+    {
+      type: "playContext",
+      context: { kind: "library", id: null },
+      index: 0,
+      trackId: "b" as TrackId,
+    },
+    "b",
+  );
+  await vi.waitFor(() => expect(player.playing).toBe(true));
+  expect(fetcher.fetchContext).toHaveBeenCalledTimes(1);
+  expect(session().state?.queue).toMatchObject({
+    trackIds: null,
+    startedAt: "2024-01-01T00:00:00.000Z",
+    currentTrackId: "b",
+  });
+  player.follow();
+  // The track after it turned out to be gone.
+  expect(backend.prefetch.mock.lastCall?.[0].map(({ source }) => source)).toEqual([
+    address("d"),
+    address("e"),
+  ]);
+  await command({ type: "next" }, "d");
+  expect(fetcher.fetchTracks).toHaveBeenCalledTimes(1);
+});
+
+it("starts the library when nothing was playing", async () => {
+  const { player, command } = await setup({ remote: true });
+  await command({ type: "play" }, "a");
+  await vi.waitFor(() => expect(player.playing).toBe(true));
+  expect(player.playQueue.context).toEqual({ kind: "library", id: null });
 });

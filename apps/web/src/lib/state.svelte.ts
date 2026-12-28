@@ -309,6 +309,13 @@ export class AppState {
           });
         return;
       }
+      // Where the server answers for what is shown, playing need not wait for the library.
+      const early = library.remote;
+      if (early) {
+        this.loaded = true;
+        await player.restore();
+        void player.connect();
+      }
       // SSR delivered a partial snapshot of a large library; either sync the cached copy or fetch all.
       if (
         policyRevision !== null &&
@@ -324,8 +331,10 @@ export class AppState {
         const result = await loadSnapshot(this.client, session.user.id, policyRevision);
         library.load(result.entities, result.source);
       }
-      await player.restore();
-      void player.connect();
+      if (!early) {
+        await player.restore();
+        void player.connect();
+      }
       void this.#trySync();
     } catch (error) {
       library.fail();

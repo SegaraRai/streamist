@@ -1,11 +1,15 @@
 <script lang="ts">
+  import type { Collection } from "@streamist/client";
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useAnswer } from "#lib/answer.svelte.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
+  import { collectionDetail } from "#lib/library/library-query.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import Combobox, { type ComboboxOption } from "#lib/ui/Combobox.svelte";
+  import Combobox from "#lib/ui/Combobox.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
@@ -15,15 +19,15 @@
     open = $bindable(false),
     id,
     trackIds,
-    excludePlaylistId,
+    collection,
   }: {
     /** Whether the dialog is open; mounts when true and unmounts when closed. */
     open?: boolean;
     id: string;
     /** Track IDs to add, in order. */
-    trackIds: readonly string[];
-    /** Optional playlist ID to omit from choices (e.g. the source playlist). */
-    excludePlaylistId?: string | undefined;
+    trackIds?: readonly string[];
+    /** Adds the tracks of this collection instead. */
+    collection?: Collection;
   } = $props();
 
   const PREVIEW = 8;
@@ -54,46 +58,53 @@
   let busy = $state(false);
   let error = $state<UiMessage | null>(null);
 
-  // Sort most recently modified playlists first, matching the context menu.
-  const options = $derived<ComboboxOption[]>(
-    app.library
-      .recentPlaylists(Infinity)
-      .filter((playlist) => playlist.id !== excludePlaylistId)
-      .map((playlist) => {
-        const count = app.library.collections.find((collection) => collection.id === playlist.id)
-          ?.trackIds.length;
-        return {
-          id: playlist.id,
-          label: playlist.title,
-          detail:
-            count === undefined
-              ? undefined
-              : $t(msg`${plural(count, { one: "# track", other: "# tracks" })}`),
-        };
-      }),
+  const listed = useAnswer(
+    () => (open && collection ? collection.id : null),
+    () => app.library.tracksToPlay(collection!),
   );
-  const targetPlaylistId = $derived(target && "playlistId" in target ? target.playlistId : null);
-  const playlist = $derived(
-    targetPlaylistId === null
-      ? undefined
-      : app.library.collections.find((collection) => collection.id === targetPlaylistId),
+  /** The tracks to add; null while those of the collection are on their way. */
+  const added = $derived(collection ? (listed.value?.map((track) => track.id) ?? null) : trackIds);
+  const addedCount = $derived(
+    added?.length ?? collection?.trackCount ?? collection?.trackIds.length ?? 0,
   );
-  const tracks = $derived(playlist ? app.library.tracksFor(playlist.trackIds) : []);
-  const already = $derived(
-    playlist ? trackIds.filter((trackId) => playlist.trackIds.includes(trackId)).length : 0,
+  const problem = $derived(
+    error ??
+      (listed.failure
+        ? errorMessage(listed.failure, msg`Could not add the tracks to the playlist`)
+        : null),
   );
 
+  const playlists = collectionOptions(app.library, {
+    kind: () => "playlist",
+    exclude: () => collection?.id,
+    detail: ({ trackCount, trackIds: ids }) =>
+      $plural(trackCount ?? ids?.length ?? 0, { one: "# track", other: "# tracks" }),
+  });
+
+  /** The chosen playlist with its tracks. A preview, which adding does not need. */
+  const chosen = useAnswer(
+    () => (target && "playlistId" in target ? target.playlistId : null),
+    async (playlistId) =>
+      collectionDetail(await app.library.collectionContents(playlistId), playlistId),
+  );
+  const playlist = $derived(chosen.value?.collection);
+  const tracks = $derived(chosen.value?.tracks ?? []);
+  const already = $derived.by(() => {
+    const held = new Set(playlist?.trackIds);
+    return added?.filter((trackId) => held.has(trackId)).length ?? 0;
+  });
+
   async function add() {
-    if (!target) {
+    if (!target || !added) {
       return;
     }
     busy = true;
     error = null;
     try {
       if ("playlistId" in target) {
-        await app.library.addTracksToPlaylist(target.playlistId, trackIds);
+        await app.library.addTracksToPlaylist(target.playlistId, added);
       } else {
-        await app.library.createPlaylist(target.title, trackIds);
+        await app.library.createPlaylist(target.title, added);
       }
       element?.close();
     } catch (cause) {
@@ -117,7 +128,7 @@
         {$t`Add to playlist`}
       </ModalHeader>
       <p {...style("text-muted leading-relaxed")}>
-        {$plural(trackIds.length, {
+        {$plural(addedCount, {
           one: "Find a playlist for this track, or type a new name to create one.",
           other: "Find a playlist for these # tracks, or type a new name to create one.",
         })}
@@ -128,7 +139,8 @@
           label={$t`Playlist`}
           placeholder={$t`Search playlists`}
           maxlength={TEXT_MAX_LENGTH}
-          {options}
+          options={playlists.options}
+          search={playlists.search}
           selected={target && "playlistId" in target ? target.playlistId : null}
           onselect={(option) => {
             target = {
@@ -185,9 +197,9 @@
           {/if}
         </section>
       {/if}
-      {#if error}
+      {#if problem}
         <p {...style("text-sm text-danger")} role="alert">
-          {typeof error === "string" ? error : $t(error)}
+          {typeof problem === "string" ? problem : $t(problem)}
         </p>
       {/if}
       <div {...style("modal-actions")}>
@@ -200,7 +212,7 @@
         >
           {$t`Cancel`}
         </button>
-        <button {...style("button-primary")} type="submit" disabled={!target || busy}>
+        <button {...style("button-primary")} type="submit" disabled={!target || !added || busy}>
           {target && "title" in target ? $t`Create and add` : $t`Add`}
         </button>
       </div>

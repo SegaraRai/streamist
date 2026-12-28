@@ -80,6 +80,8 @@ const PLAY_REASONS = {
 
 export interface AudioCallbacks {
   readonly current: () => Track | null;
+  /** Fetches the current track, if it is not at hand. */
+  readonly prepareCurrent: () => Promise<void> | undefined;
   readonly playQueue: () => PlayQueue;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
   /** Media queued to play after the current entry if nothing changes; see `reserveNext`. */
@@ -414,11 +416,21 @@ export class PlayerAudio {
     }
   }
 
+  /** Has the current track at hand; returns false if playback was canceled meanwhile. */
+  async #prepare(): Promise<boolean> {
+    const epoch = this.#epoch;
+    await this.#callbacks.prepareCurrent();
+    return epoch === this.#epoch;
+  }
+
   /** Starts playback of the current queue entry from 0; `change` records why it became current. */
   async startCurrent(change: TrackChange) {
     this.endPlay(PLAY_REASONS[change].end);
-    const track = this.#callbacks.current();
     this.position = 0;
+    if (!(await this.#prepare())) {
+      return;
+    }
+    const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
     if (!track || !media || !this.#backend) {
       // Skip tracks removed from the library or missing playable audio.
@@ -456,6 +468,9 @@ export class PlayerAudio {
 
   /** Syncs state when the backend has already gaplessly advanced into the current entry. */
   async continueCurrent(change: TrackChange) {
+    if (!(await this.#prepare())) {
+      return;
+    }
     const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
     if (!media || !this.#backend || !this.holds(media)) {
@@ -476,6 +491,9 @@ export class PlayerAudio {
     this.endPlay(PLAY_REASONS[change].end);
     this.playing = false;
     this.position = 0;
+    if (!(await this.#prepare())) {
+      return;
+    }
     const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
     if (this.#backend) {
@@ -537,6 +555,9 @@ export class PlayerAudio {
     const epoch = this.#epoch;
     this.position = state.positionMs / 1000;
     this.playing = state.playing;
+    if (!(await this.#prepare())) {
+      return;
+    }
     if (this.#backend) {
       const track = this.#callbacks.current();
       const media = track ? this.#callbacks.media(track) : undefined;

@@ -2,9 +2,11 @@
   import type { MessageDescriptor } from "@lingui/core";
   import type { Track } from "@streamist/client";
   import type { PlaybackContext } from "@streamist/core/playback";
+  import type { ListedTrack } from "@streamist/player";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { errorMessage } from "#lib/i18n.ts";
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
@@ -50,7 +52,7 @@
      * Full playback queue to use when playing a track from this list, if larger than `tracks`
      * (e.g. the entire album when rendering a single disc). A function is asked when playing.
      */
-    queue?: Track[] | (() => Track[]) | undefined;
+    queue?: readonly ListedTrack[] | (() => Promise<readonly ListedTrack[]>) | undefined;
     /** Playback context metadata identifying the source collection for the player. */
     source?: PlaybackContext | null;
     /** Set to false on album detail pages where every track belongs to the same album. */
@@ -90,9 +92,26 @@
       rowId: entryIds?.[index] ?? track?.id ?? `waiting-${String(index)}`,
     })),
   );
-  const playQueue = () =>
-    (typeof queue === "function" ? queue() : queue) ??
-    tracks.filter((track) => track !== undefined);
+
+  /** Plays a track with the list around it, or pauses it if it plays. */
+  async function toggle(track: Track) {
+    // The queue is only needed to start another track.
+    let around: readonly ListedTrack[] = [];
+    if (app.player.current?.id !== track.id) {
+      app.library.fetcher?.remember([track]);
+      try {
+        around =
+          (typeof queue === "function" ? await queue() : queue) ??
+          tracks.filter((each) => each !== undefined);
+      } catch (error) {
+        app.error = errorMessage(error, msg`Could not start playing`);
+        return;
+      }
+    }
+    await app.player.toggleTrack(track, around, {
+      source,
+    });
+  }
 
   $effect(() => {
     const { start, end } = rows.window;
@@ -246,7 +265,7 @@
         <div
           {@attach actionMenuOnContextMenu}
           {@attach tapToPlay(() => {
-            void app.player.toggleTrack(track, playQueue(), { source });
+            void toggle(track);
           })}
           {...style(
             trackRow,
@@ -312,9 +331,7 @@
               aria-label={playLabel}
               data-tooltip={playLabel}
               onclick={() => {
-                void app.player.toggleTrack(track, playQueue(), {
-                  source,
-                });
+                void toggle(track);
               }}
             >
               <!-- Show animated playing bars in place of the track number while playing. -->
@@ -355,9 +372,7 @@
               aria-label={playLabel}
               data-tooltip={playLabel}
               onclick={() => {
-                void app.player.toggleTrack(track, playQueue(), {
-                  source,
-                });
+                void toggle(track);
               }}
             >
               <Artwork
@@ -402,9 +417,7 @@
               type="button"
               tabindex="-1"
               onclick={() => {
-                void app.player.toggleTrack(track, playQueue(), {
-                  source,
-                });
+                void toggle(track);
               }}
             >
               {track.title}

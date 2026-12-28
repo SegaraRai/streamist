@@ -200,7 +200,7 @@ async function setup(index = 1, settings: Partial<DeviceSettings> = {}) {
     expect(reportStateSpy).toHaveBeenCalled();
   });
 
-  const order = (player: PlayerState = owner) => player.upcoming.map((item) => item.track.id);
+  const order = (player: PlayerState = owner) => player.upcoming.map((item) => item.track?.id);
   return {
     owner,
     mirror,

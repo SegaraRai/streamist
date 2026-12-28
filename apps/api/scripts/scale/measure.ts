@@ -3,8 +3,17 @@ import type { DatabaseSync } from "node:sqlite";
 import { serialize, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
+import { packIds } from "@streamist/core/playback";
+
 import type { Env } from "../../src/env.ts";
-import { contextTrackIds, libraryPart } from "../../src/library/parts.ts";
+import {
+  artistsNamed,
+  contextTrackIds,
+  libraryPart,
+  libraryStretch,
+  similarCollections,
+  trackIds,
+} from "../../src/library/parts.ts";
 import { publicLibraryEntities, publicLibrarySnapshot } from "../../src/library/public-library.ts";
 import { LibraryScope } from "../../src/library/scope.ts";
 import { refreshTexts } from "../../src/library/texts.ts";
@@ -97,7 +106,9 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       },
     } as unknown as Partial<Env>,
   });
-  Object.assign(library.ctx.storage, { getCurrentBookmark: async () => "" });
+  Object.assign(library.ctx.storage, {
+    getCurrentBookmark: async () => "",
+  });
   const userId = randomUUIDv7();
   const caller: LibraryCaller = {
     userId,
@@ -148,6 +159,36 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       new Date().toISOString(),
     ),
   );
+  const order = await hold("order of everything, for browsers", () =>
+    packIds(
+      trackIds(scope, {
+        of: "library",
+      }).ids,
+    ),
+  );
+  results.push({
+    name: "order of everything: sent",
+    value: order.length / 1e6,
+    unit: "MB",
+  });
+  for (const kind of ["album", "artist"] as const) {
+    const {
+      ids: [id],
+    } = libraryStretch(scope, {
+      kinds: [kind],
+      offset: 0,
+      limit: 1,
+    }).stretch;
+    await time(`page of one ${kind}`, () => libraryPart(scope, `collection:${id!}`));
+    await time(`${kind}s to merge one into`, () =>
+      similarCollections(scope, {
+        kind,
+        id: id!,
+        limit: 20,
+      }),
+    );
+  }
+  await time("artists by name", () => artistsNamed(scope, ["love", "夜空"]));
   const ids = db.prepare("SELECT id FROM tracks ORDER BY id LIMIT 500").all() as { id: string }[];
   await time("500 tracks by ID", () =>
     publicLibraryEntities(library, {
@@ -199,15 +240,29 @@ export async function measure(tracks: number): Promise<Measurement[]> {
   copy.close();
 
   const { id: profileId } = data(
-    library.createProfile(caller, { name: "Profile", defaultVisibility: "visible" }),
+    library.createProfile(caller, {
+      name: "Profile",
+      defaultVisibility: "visible",
+    }),
   );
   const profile = openSandbox(library);
   const catchUpProfile = () =>
-    profile.sandbox.catchUp({ library: "library", caller: { ...caller, profileId } });
-  const profileScope = new LibraryScope(library, { ...caller, profileId });
+    profile.sandbox.catchUp({
+      library: "library",
+      caller: {
+        ...caller,
+        profileId,
+      },
+    });
+  const profileScope = new LibraryScope(library, {
+    ...caller,
+    profileId,
+  });
   await time("page of a profile: tracks", () => libraryPart(profileScope, "tracks"));
   await time("page of a profile: search for e", () =>
-    libraryPart(profileScope, "search", { query: "e" }),
+    libraryPart(profileScope, "search", {
+      query: "e",
+    }),
   );
   await time("SQL copy of a profile: first sync", catchUpProfile);
   edit("Renamed again");

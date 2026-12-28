@@ -67,7 +67,8 @@ export function pageEnvironment(
       return fixtureLink ?? new PlaybackConnect(client.api, handlers, pageWakeups);
     },
 
-    loadPlayer: (userId, resolve) => loadSavedPlayer(host.client, userId, resolve),
+    loadPlayer: (userId, resolve, prepare) =>
+      loadSavedPlayer(host.client, userId, resolve, prepare),
     savePlayer: (userId, snapshot) => savePlayerState(host.client, userId, snapshot),
 
     holdPlay,

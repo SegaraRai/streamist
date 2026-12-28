@@ -101,6 +101,7 @@ export class PlayerCore {
     });
     const audio: AudioCallbacks = {
       current: () => this.current,
+      prepareCurrent: () => this.#queue.prepareCurrent(),
       playQueue: () => this.playQueue,
       media: (track) => this.media(track),
       next: () => this.#nextMedia(),
@@ -410,7 +411,7 @@ export class PlayerCore {
    * one follow it. `index` picks a specific occurrence when a track appears more than once.
    */
   async play(
-    track: Track,
+    track: ListedTrack,
     context: readonly ListedTrack[] = this.#host.library.tracks,
     options: { index?: number; source?: PlaybackContext | null } = {},
   ) {
@@ -421,7 +422,7 @@ export class PlayerCore {
   }
 
   async toggleTrack(
-    track: Track,
+    track: ListedTrack,
     context: readonly ListedTrack[] = this.#host.library.tracks,
     options: { source?: PlaybackContext | null } = {},
   ) {
@@ -533,12 +534,12 @@ export class PlayerCore {
     });
   }
 
-  playNextAfterCurrent(track: Track) {
+  playNextAfterCurrent(track: ListedTrack) {
     this.enqueue([track], true);
   }
 
   /** Adds tracks right after the current one, or at the end of the user queue. */
-  enqueue(tracks: readonly Track[], next: boolean) {
+  enqueue(tracks: readonly ListedTrack[], next: boolean) {
     if (!tracks.length) {
       return;
     }
@@ -550,7 +551,7 @@ export class PlayerCore {
   }
 
   /** Turns shuffle on and starts playing the tracks from a random track. */
-  async playShuffled(tracks: readonly Track[], source: PlaybackContext | null = null) {
+  async playShuffled(tracks: readonly ListedTrack[], source: PlaybackContext | null = null) {
     if (this.#session.whenReady(() => this.playShuffled(tracks, source))) {
       return;
     }
@@ -699,7 +700,11 @@ export class PlayerCore {
     if (!user) {
       return;
     }
-    const saved = await this.#environment.loadPlayer(user.id, this.#queue.resolve);
+    const saved = await this.#environment.loadPlayer(
+      user.id,
+      this.#queue.resolve,
+      this.#queue.prepareWire,
+    );
     const alone = !this.#session.waitingForSession && !this.#session.controlled;
     if (alone && this.#queue.rendered) {
       // Hub is unreachable; clear the SSR-seeded remote state before restoring local state.
@@ -721,6 +726,7 @@ export class PlayerCore {
     this.#queue.shuffle = saved.shuffled;
     this.trackChanged();
     this.#audio.position = saved.position;
+    await this.#queue.prepareCurrent();
     await this.#audio.loadRestored(this.current, saved.position);
   }
 

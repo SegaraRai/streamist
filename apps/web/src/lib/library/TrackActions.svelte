@@ -15,8 +15,10 @@
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import { useAnswer } from "#lib/answer.svelte.ts";
   import { formatReleaseDay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
@@ -28,7 +30,6 @@
   import { trackSubject } from "#lib/library/menu-subject.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
-  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
@@ -45,6 +46,7 @@
   import CreditEditor from "./CreditEditor.svelte";
   import CreditList from "./CreditList.svelte";
   import LanguageField from "./LanguageField.svelte";
+  import RecentPlaylists from "./RecentPlaylists.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -136,31 +138,25 @@
   // The library snapshot omits comment and lyrics; do not overwrite them on save until fetched.
   let textLoaded = $state(false);
   let tagNames = $state<string[]>([]);
-  const recentPlaylists = $derived(app.library.recentPlaylists());
-  const allPlaylists = $derived(app.library.playlists());
-  const otherPlaylists = $derived(
-    allPlaylists.filter((playlist) => !recentPlaylists.some((recent) => recent.id === playlist.id)),
+
+  /** The album of the track, or the one chosen while editing. */
+  const album = useAnswer(
+    () => (opened && ((detailMode === "edit" && albumId) || track.albumId)) || null,
+    (id) => app.library.findCollection("album", id),
   );
-  const album = $derived(
-    track.albumId ? app.library.collectionById("album", track.albumId) : undefined,
-  );
-  const albumOptions = $derived(
-    app.library.collections
-      .filter((collection) => collection.kind === "album")
-      .map((collection) => ({
-        id: collection.id,
-        label: collection.title,
-        detail: collection.artist,
-        keywords: collectionKeywords(collection),
-      })),
-  );
+  const albums = collectionOptions(app.library, {
+    kind: () => "album",
+    detail: ({ artist }) => artist,
+  });
+
   const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);
   const combinedTags = $derived(effectiveTags(track));
 
   /** Creates a new album credited to the track's primary artists and assigns the track to it. */
   async function createAlbum(albumTitle: string) {
-    const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
-    const primary = creditPayload(credits, artistNames).filter(({ role }) => role === "primary");
+    const primary = creditPayload(credits, app.library.artistNames).filter(
+      ({ role }) => role === "primary",
+    );
     if (!primary.length) {
       error = msg`Credit a primary artist first; a new album takes the track's primary artists.`;
       return;
@@ -224,6 +220,7 @@
     sortTitle = track.sortTitle ?? "";
     language = track.language ?? "";
     albumId = track.albumId ?? "";
+    app.library.rememberArtists(track.credits ?? []);
     credits = creditDrafts(track.credits ?? []);
     discNumber = String(track.discNumber ?? 1);
     trackNumber = String(track.trackNumber ?? 0);
@@ -260,13 +257,12 @@
           msg`Choose an artist for every contributor and credit a primary artist`,
         );
       }
-      const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
       await app.library.updateTrack(track.id, {
         title: title.trim(),
         sortTitle: sortTitle.trim() || null,
         language: language.trim() || null,
         albumId,
-        credits: creditPayload(credits, artistNames),
+        credits: creditPayload(credits, app.library.artistNames),
         discNumber: Number(discNumber),
         trackNumber: Number(trackNumber),
         releaseDate: ownReleaseDate(),
@@ -376,29 +372,13 @@
       shortcut="l"
       icon={style("icon-lucide--list-plus")}
     >
-      {#each recentPlaylists as playlist}
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          disabled={busy}
-          onclick={() => {
-            void addToPlaylist(playlist.id);
-          }}
-        >
-          <span {...style("icon-lucide--list-plus")}></span>
-          <span {...style("truncate")}>
-            {playlist.title}
-          </span>
-        </button>
-      {/each}
-      {#if recentPlaylists.length}
-        <div {...style("action-menu-divider")} role="separator"></div>
-      {/if}
-      <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
-        <span {...style(otherPlaylists.length ? "icon-lucide--list-filter" : "icon-lucide--plus")}
-        ></span>
-        {otherPlaylists.length ? $t`Other playlists` : $t`New playlist`}
-      </button>
+      <RecentPlaylists
+        disabled={busy}
+        onselect={(target) => {
+          void addToPlaylist(target);
+        }}
+        onother={openOtherPlaylists}
+      />
     </ActionSubmenu>
   {/if}
   <OfflineMenuItems tracks={[track]} />
@@ -808,7 +788,7 @@
             <LanguageField
               id={`track-${instanceId}-language`}
               bind:value={language}
-              inherited={albumId ? app.library.collectionById("album", albumId)?.language : null}
+              inherited={album.value?.id === albumId ? album.value.language : null}
             />
             <label {...style("form-field")}>
               {$t`Album`}
@@ -818,8 +798,10 @@
                 placeholder={$t`Search or create an album`}
                 maxlength={TEXT_MAX_LENGTH}
                 required
-                options={albumOptions}
+                options={albums.options}
+                search={albums.search}
                 selected={albumId || null}
+                selectedLabel={albumId === track.albumId ? track.album : undefined}
                 onselect={(option) => {
                   albumId = option.id;
                 }}
@@ -985,7 +967,7 @@
           {$t`Album`}
         </span>
         <strong>
-          {album?.title ?? track.album}
+          {track.album}
         </strong>
       </section>
       <section {...style("action-details-card")}>

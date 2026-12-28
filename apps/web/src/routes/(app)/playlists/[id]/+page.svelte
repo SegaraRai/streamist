@@ -1,22 +1,21 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import PlaylistActions from "#lib/library/PlaylistActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
   const client = app.client;
+  const data = useCollectionPage(app, "playlist");
 
-  const data = $derived(collectionDetailPageData(app.library.contents, page.params.id ?? ""));
-  const collection = $derived(data.detail?.collection);
-  const tracks = $derived(data.detail?.tracks ?? []);
-  const entryIds = $derived(data.detail?.entryIds ?? []);
+  const collection = $derived(data.collection);
+  const tracks = $derived(data.tracks);
+  const entryIds = $derived(data.entryIds);
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Playlist`} · Streamist</title></svelte:head>

@@ -190,7 +190,7 @@ it.each(["tab", "remote"])(
         return link("owner", h);
       });
       expect(mirror.hub.target).toBe(target);
-      const order = (player: PlayerState) => player.upcoming.map((item) => item.track.id);
+      const order = (player: PlayerState) => player.upcoming.map((item) => item.track?.id);
       expect(order(mirror)).toEqual(["c", "d"]);
       mirror.presentation.cycleRepeat();
       await vi.waitFor(() => expect(order(mirror)).toEqual(["c", "d", "a"]));

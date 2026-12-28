@@ -25,8 +25,8 @@ msgstr "「<0>{0}</0>」とそのファイルを今すぐ削除します。こ�
 
 #. placeholder {0}: chosen?.name
 #. placeholder {0}: collection.title
-#: src/lib/library/AttachmentSection.svelte:323
-#: src/lib/library/PlaylistActions.svelte:222
+#: src/lib/library/AttachmentSection.svelte:324
+#: src/lib/library/PlaylistActions.svelte:221
 msgid "“<0>{0}</0>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "「<0>{0}</0>」をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
@@ -41,23 +41,24 @@ msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, other {#枚のアルバム}}"
 
 #. placeholder {0}: collection?.creditedTrackCount ?? data.total
-#: src/routes/(app)/artists/[id]/+page.svelte:38
+#: src/routes/(app)/artists/[id]/+page.svelte:33
 msgid "{0, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{0, plural, other {ライブラリ内の#曲}}"
 
-#. placeholder {0}: counted.total
-#: src/routes/(app)/tracks/+page.svelte:51
+#. placeholder {0}: list.total
+#: src/routes/(app)/tracks/+page.svelte:26
 msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
 msgstr "{0, plural, other {#曲を再生できます。}}"
 
 #. placeholder {0}: count.tracks
 #. placeholder {0}: data.total
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
-#: src/lib/library/AddToPlaylistDialog.svelte:155
-#: src/lib/library/CollectionGrid.svelte:323
+#: src/lib/library/AddToPlaylistDialog.svelte:81
+#: src/lib/library/AddToPlaylistDialog.svelte:167
+#: src/lib/library/CollectionGrid.svelte:331
 #: src/lib/tags/TagManager.svelte:90
-#: src/routes/(app)/albums/[id]/+page.svelte:48
-#: src/routes/(app)/playlists/[id]/+page.svelte:29
+#: src/routes/(app)/albums/[id]/+page.svelte:45
+#: src/routes/(app)/playlists/[id]/+page.svelte:28
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
@@ -67,39 +68,34 @@ msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · 
 msgstr "{0, plural, other {アルバム · #曲 · {size}}}"
 
 #. placeholder {0}: tracks.length - PREVIEW
-#: src/lib/library/AddToPlaylistDialog.svelte:182
+#: src/lib/library/AddToPlaylistDialog.svelte:194
 msgid "{0, plural, one {and # more} other {and # more}}"
 msgstr "{0, plural, other {ほか#曲}}"
 
-#. placeholder {0}: trackIds.length
-#: src/lib/library/AddToPlaylistDialog.svelte:120
-msgid "{0, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
-msgstr "{0, plural, one {このトラックを追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
-
 #. placeholder {0}: part.name
-#: src/lib/library/ArtistSplitDialog.svelte:204
+#: src/lib/library/ArtistSplitDialog.svelte:224
 msgid "{0} already exists. Choose the existing artist to avoid a duplicate."
 msgstr "{0}はすでに存在します。重複を避けるには、既存のアーティストを選んでください。"
 
 #. placeholder {0}: part.name
 #. placeholder {1}: part.conflicts.map(({ name }) => name).join(", ")
-#: src/lib/library/ArtistSplitDialog.svelte:205
+#: src/lib/library/ArtistSplitDialog.svelte:225
 msgid "{0} shares a name or alias with {1}."
 msgstr "{0}の名前または別名は{1}でも使われています。"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:235
+#: src/lib/library/ArtistSplitDialog.svelte:255
 msgid "{0} will be deleted."
 msgstr "{0}は削除されます。"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:236
+#: src/lib/library/ArtistSplitDialog.svelte:256
 msgid "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
 msgstr "{0}は、クレジット、別名、画像、説明、ゴミ箱のいずれかで使われているため、ライブラリに残ります。"
 
 #. placeholder {0}: part.name
 #. placeholder {1}: leftOutText(part.leftOutOf)
-#: src/lib/library/ArtistSplitDialog.svelte:210
+#: src/lib/library/ArtistSplitDialog.svelte:230
 msgid "{0} will not be added to these credits: {1}"
 msgstr "{0}は次のクレジットには追加されません: {1}"
 
@@ -107,17 +103,17 @@ msgstr "{0}は次のクレジットには追加されません: {1}"
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
 msgstr "{activeCount, plural, other {#件を追加中}}"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:158
+#: src/lib/library/AddToPlaylistDialog.svelte:131
+msgid "{addedCount, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
+msgstr "{addedCount, plural, one {このトラックを追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
+
+#: src/lib/library/AddToPlaylistDialog.svelte:170
 msgid "{already, plural, one {# of these is already in it} other {# of these are already in it}}"
 msgstr "{already, plural, other {うち#曲は追加済み}}"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:115
+#: src/routes/(app)/albums/[id]/+page.svelte:106
 msgid "{attachmentCount, plural, one {# attachment} other {# attachments}}"
 msgstr "{attachmentCount, plural, other {添付ファイル #件}}"
-
-#: src/lib/library/AddToPlaylistDialog.svelte:71
-msgid "{count, plural, one {# track} other {# tracks}}"
-msgstr "{count, plural, other {#曲}}"
 
 #: src/lib/trash/TrashPage.svelte:256
 msgid "{days, plural, one {# day left} other {# days left}}"
@@ -131,7 +127,7 @@ msgstr "{failedCount, plural, other {#件失敗}}"
 msgid "{leftOut, plural, one {# file was skipped because it exceeds the limit.} other {# files were skipped because they exceed the limit.}}"
 msgstr "{leftOut, plural, other {#件は上限を超えるため追加していません。}}"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:49
+#: src/routes/(app)/albums/[id]/+page.svelte:46
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
 msgstr "{minutes, plural, other {#分}}"
 
@@ -140,7 +136,7 @@ msgid "A language tag such as ja, en or zh-Hant"
 msgstr "ja、en、zh-Hant などの言語タグ"
 
 #. placeholder {0}: target.title
-#: src/lib/library/AddToPlaylistDialog.svelte:148
+#: src/lib/library/AddToPlaylistDialog.svelte:160
 msgid "A new playlist, <0>{0}</0>, will hold these tracks."
 msgstr "新しいプレイリスト <0>{0}</0> を作成して追加します。"
 
@@ -151,9 +147,9 @@ msgstr "同じ名前のタグがすでにあります"
 #. placeholder {0}: attachment.name
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/AttachmentSection.svelte:166
-#: src/lib/library/CollectionGrid.svelte:305
-#: src/lib/library/TrackActions.svelte:353
+#: src/lib/library/AttachmentSection.svelte:170
+#: src/lib/library/CollectionGrid.svelte:313
+#: src/lib/library/TrackActions.svelte:349
 msgid "Actions for {0}"
 msgstr "{0}の操作"
 
@@ -165,7 +161,7 @@ msgstr "等倍"
 msgid "Actual size (1)"
 msgstr "等倍 (1)"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:204
+#: src/lib/library/AddToPlaylistDialog.svelte:216
 #: src/lib/library/AliasEditor.svelte:128
 msgid "Add"
 msgstr "追加"
@@ -182,7 +178,7 @@ msgstr "別名を追加"
 msgid "Add an alias…"
 msgstr "別名を追加…"
 
-#: src/lib/library/CreditEditor.svelte:299
+#: src/lib/library/CreditEditor.svelte:292
 msgid "Add contributor"
 msgstr "参加者を追加"
 
@@ -194,53 +190,53 @@ msgstr "ファイルを追加"
 msgid "Add image"
 msgstr "画像を追加"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:117
-#: src/lib/library/CollectionPlaybackItems.svelte:103
-#: src/lib/library/TrackActions.svelte:375
+#: src/lib/library/AddToPlaylistDialog.svelte:128
+#: src/lib/library/CollectionPlaybackItems.svelte:112
+#: src/lib/library/TrackActions.svelte:371
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:98
+#: src/lib/library/CollectionPlaybackItems.svelte:107
 msgid "Add to queue"
 msgstr "キューに追加"
 
-#: src/lib/library/CollectionActions.svelte:835
+#: src/lib/library/CollectionActions.svelte:860
 msgid "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
 msgstr "選んだタグをこのアルバムの全曲に付けて、アルバムからは外します。その後、個別のトラックからタグを外せます。"
 
-#: src/lib/library/CollectionActions.svelte:759
+#: src/lib/library/CollectionActions.svelte:784
 msgid "Affected albums"
 msgstr "影響を受けるアルバム"
 
 #. placeholder {0}: app.formatCount(mergeTracks.length)
-#: src/lib/library/CollectionActions.svelte:779
+#: src/lib/library/CollectionActions.svelte:804
 msgid "Affected tracks ({0})"
 msgstr "影響を受けるトラック（{0}）"
 
-#: src/lib/library/AttachmentSection.svelte:286
-#: src/lib/library/AttachmentSection.svelte:289
-#: src/lib/library/CollectionActions.svelte:627
-#: src/lib/library/CollectionActions.svelte:630
-#: src/lib/library/CollectionActions.svelte:896
-#: src/lib/library/TrackActions.svelte:556
-#: src/lib/library/TrackActions.svelte:814
-#: src/lib/library/TrackActions.svelte:817
-#: src/lib/library/TrackActions.svelte:985
+#: src/lib/library/AttachmentSection.svelte:290
+#: src/lib/library/AttachmentSection.svelte:293
+#: src/lib/library/CollectionActions.svelte:652
+#: src/lib/library/CollectionActions.svelte:655
+#: src/lib/library/CollectionActions.svelte:921
+#: src/lib/library/TrackActions.svelte:536
+#: src/lib/library/TrackActions.svelte:794
+#: src/lib/library/TrackActions.svelte:797
+#: src/lib/library/TrackActions.svelte:967
 #: src/lib/trash/TrashPage.svelte:101
-#: src/routes/(app)/albums/[id]/+page.svelte:62
-#: src/routes/(app)/albums/[id]/+page.svelte:68
+#: src/routes/(app)/albums/[id]/+page.svelte:53
+#: src/routes/(app)/albums/[id]/+page.svelte:59
 msgid "Album"
 msgstr "アルバム"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:153
-#: src/routes/(app)/albums/[id]/files/+page.svelte:37
+#: src/routes/(app)/albums/[id]/+page.svelte:144
+#: src/routes/(app)/albums/[id]/files/+page.svelte:27
 msgid "Album not found"
 msgstr "アルバムが見つかりません"
 
 #: src/routes/(app)/albums/+page.svelte:18
 #: src/routes/(app)/albums/+page.svelte:22
-#: src/routes/(app)/artists/[id]/+page.svelte:83
-#: src/routes/(app)/search/+page.svelte:134
+#: src/routes/(app)/artists/[id]/+page.svelte:72
+#: src/routes/(app)/search/+page.svelte:132
 msgid "Albums"
 msgstr "アルバム"
 
@@ -248,11 +244,11 @@ msgstr "アルバム"
 msgid "Aliases"
 msgstr "別名"
 
-#: src/routes/(app)/search/+page.svelte:394
+#: src/routes/(app)/search/+page.svelte:392
 msgid "All"
 msgstr "すべて"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:93
+#: src/routes/(app)/artists/[id]/+page.svelte:82
 msgid "Appears on"
 msgstr "参加作品"
 
@@ -260,35 +256,35 @@ msgstr "参加作品"
 msgid "Arranger"
 msgstr "編曲"
 
-#: src/lib/library/CollectionActions.svelte:627
-#: src/lib/library/CollectionActions.svelte:630
-#: src/lib/library/CollectionActions.svelte:896
-#: src/lib/library/CreditEditor.svelte:196
-#: src/lib/library/CreditEditor.svelte:199
-#: src/lib/library/TrackActions.svelte:547
+#: src/lib/library/CollectionActions.svelte:652
+#: src/lib/library/CollectionActions.svelte:655
+#: src/lib/library/CollectionActions.svelte:921
+#: src/lib/library/CreditEditor.svelte:187
+#: src/lib/library/CreditEditor.svelte:190
+#: src/lib/library/TrackActions.svelte:527
 #: src/lib/trash/TrashPage.svelte:103
-#: src/routes/(app)/artists/[id]/+page.svelte:51
-#: src/routes/(app)/artists/[id]/+page.svelte:55
+#: src/routes/(app)/artists/[id]/+page.svelte:40
+#: src/routes/(app)/artists/[id]/+page.svelte:44
 msgid "Artist"
 msgstr "アーティスト"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:185
+#: src/lib/library/ArtistSplitDialog.svelte:205
 msgid "Artist name ({0})"
 msgstr "アーティスト名（{0}）"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:139
-#: src/routes/(app)/artists/[id]/images/+page.svelte:37
+#: src/routes/(app)/artists/[id]/+page.svelte:128
+#: src/routes/(app)/artists/[id]/images/+page.svelte:27
 msgid "Artist not found"
 msgstr "アーティストが見つかりません"
 
 #: src/routes/(app)/artists/+page.svelte:18
 #: src/routes/(app)/artists/+page.svelte:21
-#: src/routes/(app)/search/+page.svelte:135
+#: src/routes/(app)/search/+page.svelte:133
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/routes/(app)/search/+page.svelte:345
+#: src/routes/(app)/search/+page.svelte:343
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
@@ -297,7 +293,7 @@ msgstr "アーティスト、アルバム、トラック、プレイリスト"
 msgid "Artwork"
 msgstr "アートワーク"
 
-#: src/lib/library/CollectionActions.svelte:328
+#: src/lib/library/CollectionActions.svelte:381
 msgid "Artwork attached"
 msgstr "アートワークを設定しました"
 
@@ -309,21 +305,21 @@ msgstr "添付ファイル"
 msgid "Attachment · {size}"
 msgstr "添付ファイル · {size}"
 
-#: src/lib/library/AttachmentSection.svelte:132
+#: src/lib/library/AttachmentSection.svelte:136
 msgid "Attachments"
 msgstr "添付ファイル"
 
 #. placeholder {0}: app.formatCount(track.variants?.length ?? 0)
-#: src/lib/library/TrackActions.svelte:720
+#: src/lib/library/TrackActions.svelte:700
 msgid "Available versions ({0})"
 msgstr "利用可能なバージョン（{0}）"
 
-#: src/lib/library/TrackActions.svelte:953
+#: src/lib/library/TrackActions.svelte:935
 msgid "Back"
 msgstr "戻る"
 
-#: src/lib/library/TrackActions.svelte:605
-#: src/lib/library/TrackActions.svelte:867
+#: src/lib/library/TrackActions.svelte:585
+#: src/lib/library/TrackActions.svelte:849
 msgid "BPM"
 msgstr "BPM"
 
@@ -331,27 +327,27 @@ msgstr "BPM"
 msgid "By name"
 msgstr "名前順"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:201
-#: src/lib/library/ArtistSplitDialog.svelte:248
-#: src/lib/library/AttachmentSection.svelte:262
-#: src/lib/library/AttachmentSection.svelte:305
-#: src/lib/library/CollectionActions.svelte:605
-#: src/lib/library/CollectionActions.svelte:806
-#: src/lib/library/CollectionActions.svelte:865
-#: src/lib/library/PlaylistActions.svelte:204
-#: src/lib/library/TrackActions.svelte:953
+#: src/lib/library/AddToPlaylistDialog.svelte:213
+#: src/lib/library/ArtistSplitDialog.svelte:268
+#: src/lib/library/AttachmentSection.svelte:266
+#: src/lib/library/AttachmentSection.svelte:306
+#: src/lib/library/CollectionActions.svelte:630
+#: src/lib/library/CollectionActions.svelte:831
+#: src/lib/library/CollectionActions.svelte:890
+#: src/lib/library/PlaylistActions.svelte:203
+#: src/lib/library/TrackActions.svelte:935
 #: src/routes/(app)/playlists/+page.svelte:94
 msgid "Cancel"
 msgstr "キャンセル"
 
 #. placeholder {0}: app.formatCount(changedLines.length)
 #. placeholder {1}: app.formatCount(affected.length)
-#: src/lib/library/ArtistSplitDialog.svelte:216
+#: src/lib/library/ArtistSplitDialog.svelte:236
 msgid "Changed artist lines ({0} of {1})"
 msgstr "アーティスト名の表示が変わるもの（{1}件中{0}件）"
 
-#: src/lib/library/CollectionActions.svelte:584
-#: src/lib/library/TrackActions.svelte:260
+#: src/lib/library/CollectionActions.svelte:609
+#: src/lib/library/TrackActions.svelte:257
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
@@ -359,13 +355,13 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Clear history"
 msgstr "履歴を消去"
 
-#: src/routes/(app)/search/+page.svelte:356
+#: src/routes/(app)/search/+page.svelte:354
 msgid "Clear search"
 msgstr "検索をクリア"
 
 #: src/lib/images/ImageViewer.svelte:520
 #: src/lib/images/ImageViewer.svelte:544
-#: src/lib/library/TrackActions.svelte:761
+#: src/lib/library/TrackActions.svelte:741
 msgid "Close"
 msgstr "閉じる"
 
@@ -374,16 +370,16 @@ msgstr "閉じる"
 msgid "Close (Esc)"
 msgstr "閉じる (Esc)"
 
-#: src/lib/library/CollectionActions.svelte:349
+#: src/lib/library/CollectionActions.svelte:402
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:412
+#: src/routes/(app)/search/+page.svelte:410
 msgid "Collections"
 msgstr "コレクション"
 
-#: src/lib/library/TrackActions.svelte:632
-#: src/lib/library/TrackActions.svelte:885
+#: src/lib/library/TrackActions.svelte:612
+#: src/lib/library/TrackActions.svelte:867
 msgid "Comment"
 msgstr "コメント"
 
@@ -399,10 +395,15 @@ msgstr "指揮"
 msgid "Copy link"
 msgstr "リンクをコピー"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:100
-#: src/lib/library/CollectionPlaybackItems.svelte:43
+#: src/lib/library/AddToPlaylistDialog.svelte:73
+#: src/lib/library/AddToPlaylistDialog.svelte:111
+#: src/lib/library/CollectionPlaybackItems.svelte:54
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
+
+#: src/lib/library/CollectionPlaybackItems.svelte:43
+msgid "Could not add the tracks to the queue"
+msgstr "キューに追加できませんでした"
 
 #: src/lib/library/delete-and-leave.ts:28
 msgid "Could not complete this action."
@@ -412,51 +413,59 @@ msgstr "操作を完了できませんでした。"
 msgid "Could not copy the link"
 msgstr "リンクをコピーできませんでした"
 
-#: src/lib/library/TrackActions.svelte:174
+#: src/lib/library/TrackActions.svelte:170
 msgid "Could not create the album"
 msgstr "アルバムを作成できませんでした"
 
-#: src/lib/library/CreditEditor.svelte:127
+#: src/lib/library/CreditEditor.svelte:118
 msgid "Could not create the artist"
 msgstr "アーティストを作成できませんでした"
 
-#: src/lib/library/AttachmentSection.svelte:80
+#: src/lib/library/AttachmentSection.svelte:84
 msgid "Could not download the file"
 msgstr "ファイルをダウンロードできませんでした"
 
 #: src/lib/library/FileManager.svelte:190
-#: src/lib/library/TrackActions.svelte:294
-#: src/lib/library/TrackActions.svelte:303
+#: src/lib/library/TrackActions.svelte:290
+#: src/lib/library/TrackActions.svelte:299
 msgid "Could not export the file"
 msgstr "ファイルを書き出せませんでした"
 
-#: src/lib/library/CollectionActions.svelte:134
+#: src/lib/library/CollectionActions.svelte:174
 #: src/lib/library/PlaylistActions.svelte:61
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
 
-#: src/lib/library/TrackActions.svelte:192
+#: src/lib/library/ArtistSplitDialog.svelte:121
+msgid "Could not load the artist's credits"
+msgstr "アーティストのクレジットを読み込めませんでした"
+
+#: src/lib/library/TrackActions.svelte:188
 msgid "Could not load the comment and lyrics"
 msgstr "コメントと歌詞を読み込めませんでした"
 
-#: src/lib/library/CollectionActions.svelte:248
+#: src/lib/library/MergeTargets.svelte:74
+msgid "Could not load the list."
+msgstr "一覧を読み込めませんでした。"
+
+#: src/lib/library/CollectionActions.svelte:295
 msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "統合内容を取得できませんでした。接続を確認して再試行してください。"
 
-#: src/lib/library/CollectionActions.svelte:298
+#: src/lib/library/CollectionActions.svelte:349
 msgid "Could not merge."
 msgstr "統合できませんでした。"
 
-#: src/lib/library/CollectionActions.svelte:160
+#: src/lib/library/CollectionActions.svelte:200
 msgid "Could not move the tags"
 msgstr "タグを移動できませんでした"
 
-#: src/lib/library/TrackActions.svelte:210
+#: src/lib/library/TrackActions.svelte:206
 msgid "Could not read the file"
 msgstr "ファイルを読み込めませんでした"
 
-#: src/lib/library/ArtistSplitDialog.svelte:144
-#: src/lib/library/CollectionActions.svelte:290
+#: src/lib/library/ArtistSplitDialog.svelte:164
+#: src/lib/library/CollectionActions.svelte:341
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
 
@@ -464,35 +473,39 @@ msgstr "ライブラリを更新できませんでした。"
 msgid "Could not rename the tag"
 msgstr "タグの名前を変更できませんでした"
 
-#: src/lib/library/TrackActions.svelte:340
-#: src/lib/library/TrackList.svelte:181
-#: src/lib/library/TrackList.svelte:201
+#: src/lib/library/TrackActions.svelte:336
+#: src/lib/library/TrackList.svelte:200
+#: src/lib/library/TrackList.svelte:220
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並べ替えられませんでした"
 
-#: src/lib/library/TrackActions.svelte:280
-#: src/lib/library/TrackActions.svelte:313
+#: src/lib/library/TrackActions.svelte:276
+#: src/lib/library/TrackActions.svelte:309
 msgid "Could not save track"
 msgstr "トラックを保存できませんでした"
 
-#: src/lib/library/ArtistSplitDialog.svelte:154
+#: src/lib/library/ArtistSplitDialog.svelte:174
 msgid "Could not split the artist."
 msgstr "アーティストを分割できませんでした。"
+
+#: src/lib/library/TrackList.svelte:107
+msgid "Could not start playing"
+msgstr "再生を始められませんでした"
 
 #: src/routes/(app)/playlists/+page.svelte:97
 msgid "Create"
 msgstr "作成"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:204
+#: src/lib/library/AddToPlaylistDialog.svelte:216
 msgid "Create and add"
 msgstr "作成して追加"
 
-#: src/lib/library/TrackActions.svelte:165
+#: src/lib/library/TrackActions.svelte:161
 msgid "Credit a primary artist first; a new album takes the track's primary artists."
 msgstr "先にメインアーティストをクレジットしてください。新しいアルバムにはトラックのメインアーティストが引き継がれます。"
 
-#: src/lib/library/ArtistCreditSummary.svelte:51
-#: src/lib/library/CreditEditor.svelte:261
+#: src/lib/library/ArtistCreditSummary.svelte:58
+#: src/lib/library/CreditEditor.svelte:254
 msgid "Credited as"
 msgstr "クレジット表記"
 
@@ -500,26 +513,26 @@ msgstr "クレジット表記"
 msgid "Credited names that an import would not match to this artist:"
 msgstr "インポート時にこのアーティストと結びつかないクレジット表記:"
 
-#: src/lib/library/CreditEditor.svelte:149
-#: src/routes/(app)/artists/[id]/+page.svelte:119
+#: src/lib/library/CreditEditor.svelte:140
+#: src/routes/(app)/artists/[id]/+page.svelte:108
 msgid "Credits"
 msgstr "クレジット"
 
-#: src/lib/library/ArtistSplitDialog.svelte:179
+#: src/lib/library/ArtistSplitDialog.svelte:199
 msgid "Credits to split"
 msgstr "分割するクレジット"
 
-#: src/lib/library/TrackActions.svelte:694
+#: src/lib/library/TrackActions.svelte:674
 msgid "CUE sheet"
 msgstr "CUEシート"
 
-#: src/lib/library/AttachmentSection.svelte:219
-#: src/lib/library/AttachmentSection.svelte:318
-#: src/lib/library/CollectionActions.svelte:529
+#: src/lib/library/AttachmentSection.svelte:223
+#: src/lib/library/AttachmentSection.svelte:319
+#: src/lib/library/CollectionActions.svelte:555
 #: src/lib/library/FileManager.svelte:374
 #: src/lib/library/FileManager.svelte:661
 #: src/lib/library/PlaylistActions.svelte:165
-#: src/lib/library/PlaylistActions.svelte:217
+#: src/lib/library/PlaylistActions.svelte:216
 msgid "Delete"
 msgstr "削除"
 
@@ -533,15 +546,15 @@ msgstr "{0}を削除"
 msgid "Delete {0} now"
 msgstr "{0}を今すぐ削除"
 
-#: src/lib/library/CollectionActions.svelte:881
+#: src/lib/library/CollectionActions.svelte:906
 msgid "Delete album?"
 msgstr "アルバムを削除しますか？"
 
-#: src/lib/library/CollectionActions.svelte:881
+#: src/lib/library/CollectionActions.svelte:906
 msgid "Delete artist?"
 msgstr "アーティストを削除しますか？"
 
-#: src/lib/library/AttachmentSection.svelte:317
+#: src/lib/library/AttachmentSection.svelte:318
 msgid "Delete attachment?"
 msgstr "添付ファイルを削除しますか？"
 
@@ -549,7 +562,7 @@ msgstr "添付ファイルを削除しますか？"
 msgid "Delete for good?"
 msgstr "完全に削除しますか？"
 
-#: src/lib/library/TrackActions.svelte:514
+#: src/lib/library/TrackActions.svelte:494
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
@@ -561,7 +574,7 @@ msgstr "画像を削除しますか？"
 msgid "Delete now"
 msgstr "今すぐ削除"
 
-#: src/lib/library/PlaylistActions.svelte:216
+#: src/lib/library/PlaylistActions.svelte:215
 msgid "Delete playlist?"
 msgstr "プレイリストを削除しますか？"
 
@@ -569,7 +582,7 @@ msgstr "プレイリストを削除しますか？"
 msgid "Delete tag?"
 msgstr "タグを削除しますか？"
 
-#: src/lib/library/TrackActions.svelte:976
+#: src/lib/library/TrackActions.svelte:958
 msgid "Delete track?"
 msgstr "トラックを削除しますか？"
 
@@ -599,24 +612,24 @@ msgstr "{0}に完全に削除"
 msgid "Deletes for good today"
 msgstr "今日完全に削除"
 
-#: src/lib/library/CollectionActions.svelte:572
+#: src/lib/library/CollectionActions.svelte:597
 msgid "Description"
 msgstr "説明"
 
-#: src/lib/library/TrackActions.svelte:445
+#: src/lib/library/TrackActions.svelte:425
 msgid "Details"
 msgstr "詳細"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:123
+#: src/routes/(app)/albums/[id]/+page.svelte:114
 msgid "Disc {0}"
 msgstr "ディスク{0}"
 
-#: src/lib/library/TrackActions.svelte:832
+#: src/lib/library/TrackActions.svelte:814
 msgid "Disc number"
 msgstr "ディスク番号"
 
-#: src/lib/library/AttachmentSection.svelte:180
+#: src/lib/library/AttachmentSection.svelte:184
 msgid "Download"
 msgstr "ダウンロード"
 
@@ -625,7 +638,7 @@ msgstr "ダウンロード"
 msgid "Download the originals of {0}"
 msgstr "{0}の元ファイルをダウンロード"
 
-#: src/lib/library/TrackList.svelte:217
+#: src/lib/library/TrackList.svelte:236
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "トラックをドラッグするか、Altキーと上下の矢印キーを押して並べ替えできます。"
 
@@ -641,34 +654,34 @@ msgstr "ドロップして追加"
 msgid "Drop images to add them"
 msgstr "ドロップして画像を追加"
 
-#: src/lib/library/TrackActions.svelte:586
+#: src/lib/library/TrackActions.svelte:566
 msgid "Duration"
 msgstr "再生時間"
 
 #: src/lib/library/PlaylistActions.svelte:131
-#: src/lib/library/TrackActions.svelte:457
-#: src/lib/library/TrackActions.svelte:771
+#: src/lib/library/TrackActions.svelte:437
+#: src/lib/library/TrackActions.svelte:751
 msgid "Edit"
 msgstr "編集"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackActions.svelte:785
+#: src/lib/library/TrackActions.svelte:765
 msgid "Edit <0>{0}</0>"
 msgstr "<0>{0}</0> を編集"
 
-#: src/lib/library/CollectionActions.svelte:560
+#: src/lib/library/CollectionActions.svelte:585
 msgid "Edit album"
 msgstr "アルバムを編集"
 
-#: src/lib/library/CollectionActions.svelte:560
+#: src/lib/library/CollectionActions.svelte:585
 msgid "Edit artist"
 msgstr "アーティストを編集"
 
-#: src/lib/library/CollectionActions.svelte:375
+#: src/lib/library/CollectionActions.svelte:428
 msgid "Edit metadata"
 msgstr "メタデータを編集"
 
-#: src/lib/library/PlaylistActions.svelte:190
+#: src/lib/library/PlaylistActions.svelte:189
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
 
@@ -689,9 +702,9 @@ msgstr "ゴミ箱を空にしますか？"
 msgid "Empty trash"
 msgstr "ゴミ箱を空にする"
 
-#: src/lib/library/CollectionActions.svelte:468
+#: src/lib/library/CollectionActions.svelte:521
 #: src/lib/library/PlaylistActions.svelte:117
-#: src/lib/library/TrackActions.svelte:432
+#: src/lib/library/TrackActions.svelte:412
 msgid "Encoded"
 msgstr "変換済み"
 
@@ -720,7 +733,7 @@ msgstr "変換済み · {0} · 元画像を読み込めませんでした"
 msgid "Enter a year, a year and month, or a date"
 msgstr "年、年月、または日付を入力してください"
 
-#: src/lib/library/CollectionActions.svelte:646
+#: src/lib/library/CollectionActions.svelte:671
 msgid "Everything in the source will move into the target, and the source will be removed."
 msgstr "元のコレクションの内容を統合先へ移し、元のコレクションを削除します。"
 
@@ -728,7 +741,7 @@ msgstr "元のコレクションの内容を統合先へ移し、元のコレク
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除します。この操作は取り消せません。"
 
-#: src/lib/library/TrackActions.svelte:712
+#: src/lib/library/TrackActions.svelte:692
 msgid "Export CUE sheet"
 msgstr "CUEシートを書き出す"
 
@@ -736,11 +749,11 @@ msgstr "CUEシートを書き出す"
 msgid "Export encoded"
 msgstr "変換後のファイルを書き出す"
 
-#: src/lib/library/TrackActions.svelte:407
+#: src/lib/library/TrackActions.svelte:387
 msgid "Export file"
 msgstr "ファイルを書き出す"
 
-#: src/lib/library/CollectionActions.svelte:445
+#: src/lib/library/CollectionActions.svelte:498
 #: src/lib/library/PlaylistActions.svelte:94
 msgid "Export files"
 msgstr "ファイルを書き出す"
@@ -748,7 +761,7 @@ msgstr "ファイルを書き出す"
 #: src/lib/images/ImageViewer.svelte:464
 #: src/lib/images/ImageViewer.svelte:465
 #: src/lib/library/FileManager.svelte:351
-#: src/lib/library/TrackActions.svelte:682
+#: src/lib/library/TrackActions.svelte:662
 msgid "Export original"
 msgstr "元のファイルを書き出す"
 
@@ -764,16 +777,16 @@ msgstr "画面に合わせる"
 msgid "Fit to screen (0)"
 msgstr "画面に合わせる (0)"
 
-#: src/lib/library/TrackActions.svelte:734
+#: src/lib/library/TrackActions.svelte:714
 msgid "For export"
 msgstr "書き出し用"
 
-#: src/lib/library/TrackActions.svelte:734
+#: src/lib/library/TrackActions.svelte:714
 msgid "For streaming"
 msgstr "ストリーミング用"
 
 #. placeholder {0}: inherited.join(", ")
-#: src/lib/tags/TagEditor.svelte:52
+#: src/lib/tags/TagEditor.svelte:54
 msgid "From the album: <0>{0}</0>"
 msgstr "アルバムから継承したタグ：<0>{0}</0>"
 
@@ -781,8 +794,8 @@ msgstr "アルバムから継承したタグ：<0>{0}</0>"
 msgid "Gather tracks for a moment, a mood, or a trip."
 msgstr "場面や気分、旅に合わせて曲をまとめましょう。"
 
-#: src/lib/library/TrackActions.svelte:595
-#: src/lib/library/TrackActions.svelte:863
+#: src/lib/library/TrackActions.svelte:575
+#: src/lib/library/TrackActions.svelte:845
 msgid "Genre"
 msgstr "ジャンル"
 
@@ -830,11 +843,11 @@ msgid "Images"
 msgstr "画像"
 
 #. placeholder {0}: app.formatCount(preview.images.length)
-#: src/lib/library/CollectionActions.svelte:738
+#: src/lib/library/CollectionActions.svelte:763
 msgid "Images ({0})"
 msgstr "画像（{0}）"
 
-#: src/lib/library/CollectionActions.svelte:386
+#: src/lib/library/CollectionActions.svelte:439
 #: src/lib/library/FileManager.svelte:160
 msgid "Images and attachments"
 msgstr "画像と添付ファイル"
@@ -851,16 +864,16 @@ msgstr "音声ファイルやCUEシートを追加してください。"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/tags/TagEditor.svelte:87
+#: src/lib/tags/TagEditor.svelte:89
 msgid "Instrumental, BGM, ASMR…"
 msgstr "インスト、BGM、ASMR…"
 
 #. placeholder {0}: collection.title
-#: src/lib/library/CollectionActions.svelte:679
+#: src/lib/library/CollectionActions.svelte:704
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
 
-#: src/routes/(app)/search/+page.svelte:382
+#: src/routes/(app)/search/+page.svelte:380
 msgid "Kind of results"
 msgstr "結果の種類"
 
@@ -876,7 +889,7 @@ msgstr "サイズが大きい順"
 msgid "List"
 msgstr "リスト"
 
-#: src/lib/library/TrackActions.svelte:906
+#: src/lib/library/TrackActions.svelte:888
 msgid "Load an LRC file"
 msgstr "LRCファイルを読み込む"
 
@@ -884,7 +897,9 @@ msgstr "LRCファイルを読み込む"
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
-#: src/lib/library/CollectionActions.svelte:700
+#: src/lib/library/CollectionActions.svelte:725
+#: src/lib/library/CollectionActions.svelte:943
+#: src/lib/library/MergeTargets.svelte:74
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -892,84 +907,84 @@ msgstr "読み込み中…"
 msgid "Lyricist"
 msgstr "作詞"
 
-#: src/lib/library/TrackActions.svelte:642
-#: src/lib/library/TrackActions.svelte:896
+#: src/lib/library/TrackActions.svelte:622
+#: src/lib/library/TrackActions.svelte:878
 msgid "Lyrics"
 msgstr "歌詞"
 
-#: src/lib/library/TrackActions.svelte:931
+#: src/lib/library/TrackActions.svelte:913
 msgid "Lyrics in the LRC format follow the music."
 msgstr "LRC形式の歌詞は、曲に合わせて表示されます。"
 
 #: src/lib/images/ImageViewer.svelte:479
 #: src/lib/images/ImageViewer.svelte:480
-#: src/lib/library/CollectionActions.svelte:386
+#: src/lib/library/CollectionActions.svelte:439
 #: src/lib/library/PlaylistActions.svelte:142
 msgid "Manage images"
 msgstr "画像を管理"
 
-#: src/lib/library/CollectionActions.svelte:474
-#: src/lib/library/CollectionActions.svelte:809
+#: src/lib/library/CollectionActions.svelte:527
+#: src/lib/library/CollectionActions.svelte:834
 msgid "Merge"
 msgstr "統合"
 
-#: src/lib/library/CollectionActions.svelte:623
+#: src/lib/library/CollectionActions.svelte:648
 msgid "Merge into"
 msgstr "統合先"
 
-#: src/lib/library/AttachmentSection.svelte:308
+#: src/lib/library/AttachmentSection.svelte:309
 msgid "Move"
 msgstr "移動"
 
-#: src/lib/library/CreditEditor.svelte:226
+#: src/lib/library/CreditEditor.svelte:219
 msgid "Move {artistTitle} down"
 msgstr "{artistTitle}を下へ移動"
 
-#: src/lib/library/CreditEditor.svelte:223
+#: src/lib/library/CreditEditor.svelte:216
 msgid "Move {artistTitle} up"
 msgstr "{artistTitle}を上へ移動"
 
-#: src/lib/library/CreditEditor.svelte:227
+#: src/lib/library/CreditEditor.svelte:220
 msgid "Move contributor down"
 msgstr "参加者を下へ移動"
 
-#: src/lib/library/CreditEditor.svelte:224
+#: src/lib/library/CreditEditor.svelte:217
 msgid "Move contributor up"
 msgstr "参加者を上へ移動"
 
-#: src/lib/library/CollectionActions.svelte:398
-#: src/lib/library/CollectionActions.svelte:832
+#: src/lib/library/CollectionActions.svelte:451
+#: src/lib/library/CollectionActions.svelte:857
 msgid "Move tags to tracks"
 msgstr "タグを曲に移す"
 
-#: src/lib/library/AttachmentSection.svelte:207
-#: src/lib/library/AttachmentSection.svelte:280
+#: src/lib/library/AttachmentSection.svelte:211
+#: src/lib/library/AttachmentSection.svelte:284
 msgid "Move to another album"
 msgstr "別のアルバムに移す"
 
-#: src/lib/library/CollectionActions.svelte:872
+#: src/lib/library/CollectionActions.svelte:897
 msgid "Move to tracks"
 msgstr "曲に移す"
 
-#: src/lib/library/TrackActions.svelte:491
+#: src/lib/library/TrackActions.svelte:471
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/library/TrackActions.svelte:477
+#: src/lib/library/TrackActions.svelte:457
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:179
-#: src/lib/library/TrackList.svelte:197
+#: src/lib/library/TrackList.svelte:198
+#: src/lib/library/TrackList.svelte:216
 msgid "Moved {0}"
 msgstr "{0}を移動しました"
 
-#: src/lib/library/CreditEditor.svelte:90
+#: src/lib/library/CreditEditor.svelte:81
 msgid "Moved {name}"
 msgstr "{name}を移動しました"
 
-#: src/lib/library/CollectionActions.svelte:872
+#: src/lib/library/CollectionActions.svelte:897
 msgid "Moving…"
 msgstr "移動中…"
 
@@ -977,21 +992,20 @@ msgstr "移動中…"
 msgid "Music appears here once the library's owner shares it with this profile."
 msgstr "ライブラリのオーナーがこのプロファイルに公開すると、ここに音楽が表示されます。"
 
-#: src/lib/library/AttachmentSection.svelte:257
+#: src/lib/library/AttachmentSection.svelte:261
 #: src/lib/library/FileManager.svelte:262
 msgid "Name"
 msgstr "名前"
 
-#: src/lib/library/CollectionActions.svelte:707
+#: src/lib/library/CollectionActions.svelte:732
 msgid "New aliases"
 msgstr "新しい別名"
 
-#: src/lib/library/CreditEditor.svelte:49
+#: src/lib/library/CreditEditor.svelte:50
 msgid "New artist"
 msgstr "新しいアーティスト"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:137
-#: src/lib/library/TrackActions.svelte:400
+#: src/lib/library/RecentPlaylists.svelte:55
 #: src/routes/(app)/playlists/+page.svelte:45
 #: src/routes/(app)/playlists/+page.svelte:70
 #: src/routes/(app)/playlists/+page.svelte:86
@@ -1006,15 +1020,15 @@ msgstr "次の画像"
 msgid "Next image (])"
 msgstr "次の画像 (])"
 
-#: src/lib/library/ArtistSplitDialog.svelte:229
+#: src/lib/library/ArtistSplitDialog.svelte:249
 msgid "No album or track artist lines will change."
 msgstr "アーティスト名の表示が変わるアルバムや曲はありません。"
 
-#: src/lib/library/CollectionActions.svelte:773
+#: src/lib/library/CollectionActions.svelte:798
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
-#: src/lib/library/AttachmentSection.svelte:228
+#: src/lib/library/AttachmentSection.svelte:232
 msgid "No attachments yet"
 msgstr "添付ファイルはまだありません"
 
@@ -1039,12 +1053,12 @@ msgstr "役割なし"
 msgid "No tags yet. Add them from the edit dialog of an album or track."
 msgstr "タグはまだありません。アルバムやトラックの編集画面から追加できます。"
 
-#: src/lib/library/CollectionActions.svelte:791
-#: src/lib/library/CollectionActions.svelte:918
+#: src/lib/library/CollectionActions.svelte:816
+#: src/lib/library/CollectionActions.svelte:943
 msgid "No tracks are affected."
 msgstr "影響を受けるトラックはありません。"
 
-#: src/lib/library/CollectionActions.svelte:719
+#: src/lib/library/CollectionActions.svelte:744
 msgid "Not carried over"
 msgstr "引き継がれない情報"
 
@@ -1052,7 +1066,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:448
+#: src/routes/(app)/search/+page.svelte:446
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -1064,9 +1078,9 @@ msgstr "まだ再生できるものはありません。"
 msgid "Open in new tab"
 msgstr "新しいタブで開く"
 
-#: src/lib/library/CollectionActions.svelte:458
+#: src/lib/library/CollectionActions.svelte:511
 #: src/lib/library/PlaylistActions.svelte:107
-#: src/lib/library/TrackActions.svelte:421
+#: src/lib/library/TrackActions.svelte:401
 msgid "Original"
 msgstr "オリジナル"
 
@@ -1075,7 +1089,7 @@ msgstr "オリジナル"
 msgid "Original · {0}"
 msgstr "元画像 · {0}"
 
-#: src/lib/library/TrackActions.svelte:686
+#: src/lib/library/TrackActions.svelte:666
 msgid "Original file unavailable"
 msgstr "元ファイルを利用できません"
 
@@ -1083,11 +1097,11 @@ msgstr "元ファイルを利用できません"
 msgid "Other"
 msgstr "その他"
 
-#: src/lib/library/CollectionActions.svelte:503
+#: src/lib/library/MergeTargets.svelte:69
 msgid "Other albums"
 msgstr "その他のアルバム"
 
-#: src/lib/library/CollectionActions.svelte:503
+#: src/lib/library/MergeTargets.svelte:69
 msgid "Other artists"
 msgstr "その他のアーティスト"
 
@@ -1095,13 +1109,12 @@ msgstr "その他のアーティスト"
 msgid "Other names used when searching and matching artist tags on import."
 msgstr "検索やインポート時のアーティストタグの照合に使われる別名です。"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:137
-#: src/lib/library/TrackActions.svelte:400
+#: src/lib/library/RecentPlaylists.svelte:55
 msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:245
+#: src/lib/library/TrackList.svelte:264
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -1109,37 +1122,37 @@ msgstr "{0}を一時停止"
 msgid "Performer"
 msgstr "演奏"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:62
-#: src/routes/(app)/albums/[id]/+page.svelte:94
-#: src/routes/(app)/artists/[id]/+page.svelte:73
-#: src/routes/(app)/playlists/[id]/+page.svelte:48
+#: src/lib/library/CollectionPlaybackItems.svelte:69
+#: src/routes/(app)/albums/[id]/+page.svelte:85
+#: src/routes/(app)/artists/[id]/+page.svelte:62
+#: src/routes/(app)/playlists/[id]/+page.svelte:47
 msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:269
-#: src/lib/library/TrackList.svelte:245
+#: src/lib/library/CollectionGrid.svelte:277
+#: src/lib/library/TrackList.svelte:264
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/lib/library/TrackActions.svelte:370
+#: src/lib/library/TrackActions.svelte:366
 msgid "Play again next"
 msgstr "次にもう一度再生"
 
-#: src/routes/(app)/tracks/+page.svelte:88
+#: src/routes/(app)/tracks/+page.svelte:54
 msgid "Play all"
 msgstr "すべて再生"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:86
-#: src/lib/library/TrackActions.svelte:370
+#: src/lib/library/CollectionPlaybackItems.svelte:95
+#: src/lib/library/TrackActions.svelte:366
 msgid "Play next"
 msgstr "次に再生"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:128
+#: src/lib/library/AddToPlaylistDialog.svelte:139
 #: src/lib/trash/TrashPage.svelte:105
-#: src/routes/(app)/playlists/[id]/+page.svelte:22
-#: src/routes/(app)/playlists/[id]/+page.svelte:28
+#: src/routes/(app)/playlists/[id]/+page.svelte:21
+#: src/routes/(app)/playlists/[id]/+page.svelte:27
 msgid "Playlist"
 msgstr "プレイリスト"
 
@@ -1147,18 +1160,18 @@ msgstr "プレイリスト"
 msgid "Playlist actions"
 msgstr "プレイリスト操作"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:60
-#: src/routes/(app)/playlists/[id]/images/+page.svelte:28
+#: src/routes/(app)/playlists/[id]/+page.svelte:59
+#: src/routes/(app)/playlists/[id]/images/+page.svelte:27
 msgid "Playlist not found"
 msgstr "プレイリストが見つかりません"
 
 #: src/routes/(app)/playlists/+page.svelte:31
 #: src/routes/(app)/playlists/+page.svelte:34
-#: src/routes/(app)/search/+page.svelte:136
+#: src/routes/(app)/search/+page.svelte:134
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/library/ArtistSplitDialog.svelte:255
+#: src/lib/library/ArtistSplitDialog.svelte:275
 msgid "Preview"
 msgstr "プレビュー"
 
@@ -1178,9 +1191,9 @@ msgstr "メインアーティスト"
 msgid "Producer"
 msgstr "プロデュース"
 
-#: src/lib/library/CollectionActions.svelte:411
+#: src/lib/library/CollectionActions.svelte:464
 #: src/lib/library/PlaylistActions.svelte:153
-#: src/lib/library/TrackActions.svelte:463
+#: src/lib/library/TrackActions.svelte:443
 msgid "Profile visibility"
 msgstr "プロファイルの表示設定"
 
@@ -1188,17 +1201,17 @@ msgstr "プロファイルの表示設定"
 msgid "Recent searches"
 msgstr "最近の検索"
 
-#. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:906
+#. placeholder {0}: app.formatCount(affectedCount)
+#: src/lib/library/CollectionActions.svelte:931
 msgid "Referenced tracks ({0})"
 msgstr "参照されているトラック（{0}）"
 
-#: src/lib/library/CollectionActions.svelte:578
-#: src/lib/library/TrackActions.svelte:577
+#: src/lib/library/CollectionActions.svelte:603
+#: src/lib/library/TrackActions.svelte:557
 msgid "Release date"
 msgstr "リリース日"
 
-#: src/lib/library/TrackActions.svelte:854
+#: src/lib/library/TrackActions.svelte:836
 msgid "Release date, if not the album's"
 msgstr "リリース日（アルバムと異なる場合）"
 
@@ -1206,7 +1219,7 @@ msgstr "リリース日（アルバムと異なる場合）"
 msgid "Remixer"
 msgstr "リミックス"
 
-#: src/lib/library/CreditEditor.svelte:245
+#: src/lib/library/CreditEditor.svelte:238
 msgid "Remove {artistTitle} from credits"
 msgstr "{artistTitle}をクレジットから削除"
 
@@ -1218,19 +1231,19 @@ msgstr "{item}を履歴から削除"
 msgid "Remove alias {alias}"
 msgstr "別名「{alias}」を削除"
 
-#: src/lib/library/CreditEditor.svelte:246
+#: src/lib/library/CreditEditor.svelte:239
 msgid "Remove contributor from credits"
 msgstr "参加者をクレジットから削除"
 
-#: src/lib/library/TrackActions.svelte:502
+#: src/lib/library/TrackActions.svelte:482
 msgid "Remove from this playlist"
 msgstr "このプレイリストから削除"
 
-#: src/lib/tags/TagEditor.svelte:73
+#: src/lib/tags/TagEditor.svelte:75
 msgid "Remove tag {name}"
 msgstr "タグ「{name}」を外す"
 
-#: src/lib/library/AttachmentSection.svelte:194
+#: src/lib/library/AttachmentSection.svelte:198
 msgid "Rename"
 msgstr "名前を変更"
 
@@ -1239,16 +1252,16 @@ msgstr "名前を変更"
 msgid "Rename {0}"
 msgstr "{0}の名前を変更"
 
-#: src/lib/library/AttachmentSection.svelte:254
+#: src/lib/library/AttachmentSection.svelte:258
 msgid "Rename attachment"
 msgstr "添付ファイルの名前を変更"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:293
+#: src/lib/library/TrackList.svelte:312
 msgid "Reorder {0}"
 msgstr "{0}を並べ替え"
 
-#: src/lib/library/ArtistSplitDialog.svelte:173
+#: src/lib/library/ArtistSplitDialog.svelte:193
 msgid "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
 msgstr "このアーティストのクレジットを、以下のアーティストに置き換えます。最初のメインアーティストが元の役割と区切り文字を引き継ぎます。この操作は元に戻せません。"
 
@@ -1269,32 +1282,32 @@ msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
 
 #. placeholder {0}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:377
+#: src/routes/(app)/search/+page.svelte:375
 msgid "Results for “<0>{query}</0>” ({0})"
 msgstr "「<0>{query}</0>」の検索結果：{0}件"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:156
+#: src/routes/(app)/albums/[id]/+page.svelte:147
 msgid "Return to albums"
 msgstr "アルバム一覧に戻る"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:142
+#: src/routes/(app)/artists/[id]/+page.svelte:131
 msgid "Return to artists"
 msgstr "アーティスト一覧に戻る"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:63
+#: src/routes/(app)/playlists/[id]/+page.svelte:62
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
-#: src/lib/library/CreditEditor.svelte:270
+#: src/lib/library/CreditEditor.svelte:263
 #: src/lib/library/FileManager.svelte:570
 msgid "Role"
 msgstr "役割"
 
-#: src/lib/library/CreditEditor.svelte:278
+#: src/lib/library/CreditEditor.svelte:271
 msgid "Role label"
 msgstr "役割の表記"
 
-#: src/lib/library/CreditEditor.svelte:265
+#: src/lib/library/CreditEditor.svelte:258
 msgid "Same as artist name"
 msgstr "アーティスト名と同じ"
 
@@ -1303,61 +1316,61 @@ msgstr "アーティスト名と同じ"
 msgid "Same as the album ({0})"
 msgstr "アルバムと同じ（{0}）"
 
-#: src/lib/library/AttachmentSection.svelte:265
-#: src/lib/library/CollectionActions.svelte:608
-#: src/lib/library/PlaylistActions.svelte:207
-#: src/lib/library/TrackActions.svelte:957
+#: src/lib/library/AttachmentSection.svelte:269
+#: src/lib/library/CollectionActions.svelte:633
+#: src/lib/library/PlaylistActions.svelte:206
+#: src/lib/library/TrackActions.svelte:939
 msgid "Save"
 msgstr "保存"
 
-#: src/lib/library/CollectionActions.svelte:608
-#: src/lib/library/TrackActions.svelte:957
+#: src/lib/library/CollectionActions.svelte:633
+#: src/lib/library/TrackActions.svelte:939
 msgid "Saving…"
 msgstr "保存中…"
 
-#: src/routes/(app)/search/+page.svelte:323
-#: src/routes/(app)/search/+page.svelte:326
+#: src/routes/(app)/search/+page.svelte:321
+#: src/routes/(app)/search/+page.svelte:324
 msgid "Search"
 msgstr "検索"
 
-#: src/routes/(app)/search/+page.svelte:485
+#: src/routes/(app)/search/+page.svelte:483
 msgid "Search across locally cached music, even when you are offline."
 msgstr "オフラインでも、端末にキャッシュされた音楽を検索できます。"
 
-#: src/lib/library/AttachmentSection.svelte:290
-#: src/lib/library/CollectionActions.svelte:631
+#: src/lib/library/AttachmentSection.svelte:294
+#: src/lib/library/CollectionActions.svelte:656
 msgid "Search albums"
 msgstr "アルバムを検索"
 
-#: src/lib/library/CollectionActions.svelte:631
+#: src/lib/library/CollectionActions.svelte:656
 msgid "Search artists"
 msgstr "アーティストを検索"
 
-#: src/lib/library/TrackActions.svelte:818
+#: src/lib/library/TrackActions.svelte:798
 msgid "Search or create an album"
 msgstr "アルバムを検索または作成"
 
-#: src/lib/library/CreditEditor.svelte:200
+#: src/lib/library/CreditEditor.svelte:191
 msgid "Search or create an artist"
 msgstr "アーティストを検索または作成"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:129
+#: src/lib/library/AddToPlaylistDialog.svelte:140
 msgid "Search playlists"
 msgstr "プレイリストを検索"
 
-#: src/lib/library/CreditEditor.svelte:182
+#: src/lib/library/CreditEditor.svelte:173
 msgid "Separator"
 msgstr "区切り文字"
 
-#: src/lib/library/CreditEditor.svelte:154
+#: src/lib/library/CreditEditor.svelte:145
 msgid "Shown as"
 msgstr "表示"
 
-#: src/routes/(app)/tracks/+page.svelte:69
+#: src/routes/(app)/tracks/+page.svelte:43
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:74
+#: src/lib/library/CollectionPlaybackItems.svelte:83
 msgid "Shuffle play"
 msgstr "シャッフル再生"
 
@@ -1369,35 +1382,35 @@ msgstr "特別な時間のための小さなコレクション。"
 msgid "Sort by"
 msgstr "並べ替え"
 
-#: src/lib/library/CollectionActions.svelte:567
+#: src/lib/library/CollectionActions.svelte:592
 msgid "Sort name"
 msgstr "並べ替え用の名前"
 
 #. placeholder {0}: preview.removedArtist.sortName
-#: src/lib/library/CollectionActions.svelte:723
+#: src/lib/library/CollectionActions.svelte:748
 msgid "Sort name: <0>{0}</0>"
 msgstr "並べ替え用の名前：<0>{0}</0>"
 
-#: src/lib/library/CollectionActions.svelte:567
-#: src/lib/library/TrackActions.svelte:801
+#: src/lib/library/CollectionActions.svelte:592
+#: src/lib/library/TrackActions.svelte:781
 msgid "Sort title"
 msgstr "並べ替え用タイトル"
 
-#: src/lib/library/CollectionActions.svelte:651
-#: src/lib/library/TrackActions.svelte:654
+#: src/lib/library/CollectionActions.svelte:676
+#: src/lib/library/TrackActions.svelte:634
 msgid "Source"
 msgstr "ソース"
 
-#: src/lib/library/ArtistSplitDialog.svelte:255
+#: src/lib/library/ArtistSplitDialog.svelte:275
 msgid "Split"
 msgstr "分割"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:170
+#: src/lib/library/ArtistSplitDialog.svelte:190
 msgid "Split {0}"
 msgstr "{0}を分割"
 
-#: src/lib/library/CollectionActions.svelte:517
+#: src/lib/library/CollectionActions.svelte:543
 msgid "Split…"
 msgstr "分割…"
 
@@ -1405,7 +1418,7 @@ msgstr "分割…"
 msgid "Stop using"
 msgstr "使用をやめる"
 
-#: src/lib/library/CreditEditor.svelte:283
+#: src/lib/library/CreditEditor.svelte:276
 msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
 
@@ -1414,14 +1427,14 @@ msgstr "ストリングス、ボーカルなど"
 msgid "Tag"
 msgstr "タグ"
 
-#: src/lib/tags/TagEditor.svelte:86
+#: src/lib/tags/TagEditor.svelte:88
 #: src/lib/tags/TagManager.svelte:76
 msgid "Tag name"
 msgstr "タグ名"
 
-#: src/lib/library/TrackActions.svelte:615
+#: src/lib/library/TrackActions.svelte:595
 #: src/lib/tags/TagChips.svelte:28
-#: src/lib/tags/TagEditor.svelte:48
+#: src/lib/tags/TagEditor.svelte:50
 msgid "Tags"
 msgstr "タグ"
 
@@ -1429,32 +1442,32 @@ msgstr "タグ"
 msgid "Tap to choose files"
 msgstr "タップして選択"
 
-#: src/lib/library/CollectionActions.svelte:659
+#: src/lib/library/CollectionActions.svelte:684
 msgid "Target"
 msgstr "統合先"
 
-#: src/lib/library/CollectionActions.svelte:747
+#: src/lib/library/CollectionActions.svelte:772
 msgid "Target artwork takes precedence"
 msgstr "統合先のアートワークを優先"
 
-#: src/lib/library/CollectionActions.svelte:748
+#: src/lib/library/CollectionActions.svelte:773
 msgid "Target background takes precedence"
 msgstr "統合先の背景を優先"
 
-#: src/lib/library/CollectionActions.svelte:887
+#: src/lib/library/CollectionActions.svelte:912
 msgid "The album and the following tracks will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "このアルバムと次のトラックをゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
-#: src/lib/library/CollectionActions.svelte:891
+#: src/lib/library/CollectionActions.svelte:916
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。アルバムやトラックから参照されていない場合にだけ削除できます。"
 
-#: src/lib/library/CreditEditor.svelte:243
+#: src/lib/library/CreditEditor.svelte:236
 msgid "The credits need a primary artist"
 msgstr "クレジットにはメインアーティストが必要です"
 
+#: src/lib/library/TrackActions.svelte:198
 #: src/lib/library/TrackActions.svelte:202
-#: src/lib/library/TrackActions.svelte:206
 msgid "The lyrics are too long"
 msgstr "歌詞が長すぎます"
 
@@ -1463,7 +1476,7 @@ msgstr "歌詞が長すぎます"
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
 
-#: src/routes/(app)/search/+page.svelte:370
+#: src/routes/(app)/search/+page.svelte:368
 msgid "The requested page could not be loaded."
 msgstr "要求されたページを読み込めませんでした。"
 
@@ -1479,9 +1492,17 @@ msgstr "ゴミ箱は空です。"
 msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
-#: src/lib/library/AttachmentSection.svelte:78
+#: src/lib/library/MergeTargets.svelte:55
+msgid "There are no other albums."
+msgstr "ほかのアルバムはありません。"
+
+#: src/lib/library/MergeTargets.svelte:55
+msgid "There are no other artists."
+msgstr "ほかのアーティストはいません。"
+
+#: src/lib/library/AttachmentSection.svelte:82
 #: src/lib/library/FileManager.svelte:188
-#: src/lib/library/TrackActions.svelte:291
+#: src/lib/library/TrackActions.svelte:287
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
@@ -1495,22 +1516,22 @@ msgstr "この画像と生成済みの派生画像をゴミ箱に移します。
 msgid "This item has as many images as it can hold ({0})."
 msgstr "この項目に追加できる画像の上限（{0}枚）に達しています。"
 
-#: src/lib/library/CollectionActions.svelte:339
+#: src/lib/library/CollectionActions.svelte:392
 msgid "This item has as many images as it can hold."
 msgstr "これ以上画像を追加できません。"
 
-#: src/lib/library/TrackActions.svelte:981
+#: src/lib/library/TrackActions.svelte:963
 msgid "This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "このトラックをライブラリとすべてのプレイリストから外し、ゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
-#: src/lib/library/CollectionActions.svelte:563
-#: src/lib/library/PlaylistActions.svelte:193
-#: src/lib/library/TrackActions.svelte:792
+#: src/lib/library/CollectionActions.svelte:588
+#: src/lib/library/PlaylistActions.svelte:192
+#: src/lib/library/TrackActions.svelte:772
 #: src/routes/(app)/playlists/+page.svelte:89
 msgid "Title"
 msgstr "タイトル"
 
-#: src/lib/library/TrackActions.svelte:993
+#: src/lib/library/TrackActions.svelte:975
 #: src/lib/trash/TrashPage.svelte:99
 msgid "Track"
 msgstr "トラック"
@@ -1519,29 +1540,29 @@ msgstr "トラック"
 msgid "Track · {size}"
 msgstr "トラック · {size}"
 
-#: src/lib/library/TrackActions.svelte:843
+#: src/lib/library/TrackActions.svelte:825
 msgid "Track number"
 msgstr "トラック番号"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:103
-#: src/routes/(app)/search/+page.svelte:137
-#: src/routes/(app)/search/+page.svelte:427
-#: src/routes/(app)/tracks/+page.svelte:46
-#: src/routes/(app)/tracks/+page.svelte:50
+#: src/routes/(app)/artists/[id]/+page.svelte:92
+#: src/routes/(app)/search/+page.svelte:135
+#: src/routes/(app)/search/+page.svelte:425
+#: src/routes/(app)/tracks/+page.svelte:21
+#: src/routes/(app)/tracks/+page.svelte:25
 msgid "Tracks"
 msgstr "トラック"
 
-#. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:905
+#. placeholder {0}: app.formatCount(affectedCount)
+#: src/lib/library/CollectionActions.svelte:930
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
-#: src/lib/library/library-state.svelte.ts:48
+#: src/lib/library/library-state.svelte.ts:69
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
 #. placeholder {0}: playlist.title
-#: src/lib/library/AddToPlaylistDialog.svelte:153
+#: src/lib/library/AddToPlaylistDialog.svelte:165
 msgid "Tracks in {0}"
 msgstr "{0}のトラック"
 
@@ -1550,19 +1571,19 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:451
+#: src/routes/(app)/search/+page.svelte:449
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
-#: src/lib/library/CollectionActions.svelte:696
+#: src/lib/library/CollectionActions.svelte:721
 msgid "Try again"
 msgstr "再試行"
 
-#: src/routes/(app)/search/+page.svelte:367
+#: src/routes/(app)/search/+page.svelte:365
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
-#: src/lib/library/CollectionActions.svelte:425
+#: src/lib/library/CollectionActions.svelte:478
 msgid "Upload artwork"
 msgstr "アートワークをアップロード"
 
@@ -1592,23 +1613,23 @@ msgstr "アートワークを表示"
 msgid "Vocalist"
 msgstr "歌唱"
 
-#: src/lib/library/ArtistCreditSummary.svelte:47
+#: src/lib/library/ArtistCreditSummary.svelte:54
 msgid "Vocalist for"
 msgstr "歌唱を担当"
 
-#: src/lib/library/ArtistCreditSummary.svelte:44
+#: src/lib/library/ArtistCreditSummary.svelte:51
 msgid "Vocalists"
 msgstr "歌唱"
 
-#: src/lib/library/ArtistSplitDialog.svelte:136
+#: src/lib/library/ArtistSplitDialog.svelte:156
 msgid "Your library changed. Preview the split again."
 msgstr "ライブラリが更新されました。もう一度プレビューしてください。"
 
-#: src/lib/library/CollectionActions.svelte:284
+#: src/lib/library/CollectionActions.svelte:335
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/routes/(app)/search/+page.svelte:482
+#: src/routes/(app)/search/+page.svelte:480
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 

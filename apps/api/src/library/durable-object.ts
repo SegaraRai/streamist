@@ -1,13 +1,16 @@
 import {
   EntityRedirectTypeSchema,
+  type ArtistsNamedRequest,
   type EntityRedirectType,
   type LibrarySearchRequest,
   type ReadEntitiesRequest,
+  type SimilarCollectionsRequest,
 } from "@streamist/core/api";
 import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
 import type {
   LibraryListRequest,
+  LibraryPartRequest,
   LibraryView,
   LibraryViewOptions,
 } from "@streamist/core/library-part";
@@ -18,10 +21,12 @@ import {
   type LibraryCommand,
 } from "@streamist/core/management";
 import {
+  packIds,
   playbackSummary,
   type Play,
   type PlaybackContext,
   type PlayPurgeRequest,
+  type TrackIdsRequest,
 } from "@streamist/core/playback";
 import { UserIdSchema, type TrackId } from "@streamist/core/primitives";
 import { DurableObject } from "cloudflare:workers";
@@ -67,7 +72,16 @@ import {
 import { repair, usage } from "./maintenance.ts";
 import { nativeMediaEntities, resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
-import { contextTrackIds, libraryStretch, tagsWithUsage } from "./parts.ts";
+import {
+  artistsNamed,
+  contextTrackIds,
+  entitiesWithNames,
+  libraryPart,
+  libraryStretch,
+  similarCollections,
+  tagsWithUsage,
+  trackIds,
+} from "./parts.ts";
 import {
   listPlays,
   playsAfter,
@@ -330,7 +344,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
         : {
             entities: request.contents
               ? entitiesWithContents(scope, request.ids)
-              : scopedEntities(scope, request.ids),
+              : request.names
+                ? entitiesWithNames(scope, request.ids)
+                : scopedEntities(scope, request.ids),
             next: null,
           };
     // A stream, as RPC limits the size of values.
@@ -342,6 +358,42 @@ export class LibraryDurableObject extends DurableObject<Env> {
         next,
       },
     });
+  }
+
+  /** Reads what the page of a view shows. */
+  part(caller: LibraryCaller, { view, q }: LibraryPartRequest): Response {
+    const { entities, part } = libraryPart(new LibraryScope(this, caller), view, {
+      query: q,
+    });
+    return Response.json({
+      ok: true,
+      data: {
+        revision: currentRevision(this),
+        part,
+        entities: nativeMediaEntities(entities, caller),
+      },
+    });
+  }
+
+  /** Lists the tracks that playing something plays. */
+  trackIds(caller: LibraryCaller, request: TrackIdsRequest): Response {
+    const { startedAt, ids } = trackIds(new LibraryScope(this, caller), request);
+    return Response.json({
+      ok: true,
+      data: {
+        revision: currentRevision(this),
+        startedAt,
+        ids: packIds(ids),
+      },
+    });
+  }
+
+  artistsNamed(caller: LibraryCaller, { names }: ArtistsNamedRequest) {
+    return ok({ artists: artistsNamed(new LibraryScope(this, caller), names) });
+  }
+
+  similarCollections(caller: LibraryCaller, request: SimilarCollectionsRequest) {
+    return ok(similarCollections(new LibraryScope(this, caller), request));
   }
 
   /** Reads a stretch of a list or of search results for a page. */

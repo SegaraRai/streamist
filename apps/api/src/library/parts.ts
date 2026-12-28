@@ -1,4 +1,9 @@
-import { PERFORMING_CREDIT_ROLES, type PublicLibraryEntity } from "@streamist/core/library";
+import type { SimilarCollectionsRequest } from "@streamist/core/api";
+import {
+  artistNameKey,
+  PERFORMING_CREDIT_ROLES,
+  type PublicLibraryEntity,
+} from "@streamist/core/library";
 import {
   LIST_KINDS,
   PART_COLLECTION_TRACKS,
@@ -10,10 +15,18 @@ import {
   type LibraryViewOptions,
   type ListKind,
 } from "@streamist/core/library-part";
-import type { ContextResolver, PlayerLibrary } from "@streamist/core/playback";
+import { LIMITS } from "@streamist/core/limits";
+import {
+  contextStartTime,
+  type ContextResolver,
+  type PlayerLibrary,
+  type TrackIdsRequest,
+} from "@streamist/core/playback";
 import type { TrackId } from "@streamist/core/primitives";
 import { MATCH_RANKS } from "@streamist/core/search";
+import { sortByNameSimilarity } from "@streamist/core/text";
 
+import { scopedEntities } from "./contents.ts";
 import { publicLibraryEntities } from "./public-library.ts";
 import { withVisibleEntries, type LibraryScope, type ScopedType } from "./scope.ts";
 import { searchLibraryTexts, searchPage } from "./search.ts";
@@ -177,6 +190,16 @@ class PartReader {
     );
   }
 
+  lastChanged(kind: ListKind, limit: number, offset = 0): string[] {
+    const sees = kind === "track" ? this.scope.seesTrack("item") : this.scope.sees(kind, "item.id");
+    return this.list(
+      `SELECT item.id FROM ${kind}s AS item JOIN records AS record ON record.id = item.id
+      WHERE ${sees} ORDER BY record.updated_at DESC, item.id DESC LIMIT ?3 OFFSET ?4`,
+      limit,
+      offset,
+    );
+  }
+
   /** Artists or playlists, by name. */
   firstNamed(type: "artist" | "playlist", limit: number, offset = 0): string[] {
     refreshTexts(this.scope.lib);
@@ -234,37 +257,40 @@ class PartReader {
     this.addPlaylists(collections.playlist!);
   }
 
+  /** The tracks that the page of an album, artist or playlist shows, in its order. */
+  collectionTracks(type: "album" | "artist" | "playlist", id: string, limit: number, offset = 0) {
+    const sees = this.scope.seesTrack("track");
+    const from = {
+      album: `tracks AS track WHERE track.album_id = ?3 AND ${sees} ORDER BY ${LISTED_TRACKS}`,
+      playlist: `playlist_entries AS entry JOIN tracks AS track ON track.id = entry.track_id
+        WHERE entry.playlist_id = ?3 AND ${sees} ORDER BY entry.position`,
+      artist: `tracks AS track WHERE track.id IN (
+          SELECT track_id FROM track_credits WHERE artist_id = ?3
+          UNION ALL
+          SELECT made.id FROM album_credits AS credit
+          JOIN tracks AS made ON made.album_id = credit.album_id WHERE credit.artist_id = ?3
+        ) AND ${sees} ORDER BY ${LISTED_TRACKS}`,
+    }[type];
+    return this.list(`SELECT track.id FROM ${from} LIMIT ?4 OFFSET ?5`, id, limit, offset);
+  }
+
+  collectionType(id: string) {
+    return (["album", "artist", "playlist"] as const).find((each) => this.scope.has(each, id));
+  }
+
   addCollection(id: string): void {
-    const type = (["album", "artist", "playlist"] as const).find((each) =>
-      this.scope.has(each, id),
-    );
+    const type = this.collectionType(id);
     if (!type) {
       return;
     }
     this.imageOwnerId = id;
-    const sees = this.scope.seesTrack("track");
+    const tracks = this.collectionTracks(type, id, PART_COLLECTION_TRACKS);
     if (type === "album") {
       this.addAlbums([id]);
-      this.addTracks(
-        this.list(
-          `SELECT track.id FROM tracks AS track WHERE track.album_id = ?3 AND ${sees}
-          ORDER BY ${LISTED_TRACKS} LIMIT ?4`,
-          id,
-          PART_COLLECTION_TRACKS,
-        ),
-      );
+      this.addTracks(tracks);
     } else if (type === "playlist") {
       this.addPlaylists([id]);
-      this.addTracks(
-        this.list(
-          `SELECT track.id FROM playlist_entries AS entry
-          JOIN tracks AS track ON track.id = entry.track_id
-          WHERE entry.playlist_id = ?3 AND ${sees}
-          ORDER BY entry.position LIMIT ?4`,
-          id,
-          PART_COLLECTION_TRACKS,
-        ),
-      );
+      this.addTracks(tracks);
     } else {
       this.addArtists([id]);
       const albumIds = this.list(
@@ -273,20 +299,7 @@ class PartReader {
         id,
       );
       this.#addNamed("album", albumIds);
-      const shown = this.addTracks(
-        this.list(
-          `SELECT track.id FROM tracks AS track
-          WHERE track.id IN (
-            SELECT track_id FROM track_credits WHERE artist_id = ?3
-            UNION ALL
-            SELECT made.id FROM album_credits AS credit
-            JOIN tracks AS made ON made.album_id = credit.album_id WHERE credit.artist_id = ?3
-          ) AND ${sees}
-          ORDER BY ${LISTED_TRACKS} LIMIT ?4`,
-          id,
-          PART_COLLECTION_TRACKS,
-        ),
-      );
+      const shown = this.addTracks(tracks);
       this.countAlbumTracks([...new Set([...albumIds, ...shown])]);
     }
   }
@@ -378,10 +391,28 @@ export function libraryPart(
   };
 }
 
+function collectionTrackCount(
+  scope: LibraryScope,
+  type: "album" | "artist" | "playlist",
+  id: string,
+): number {
+  const reader = new PartReader(scope);
+  if (type === "artist") {
+    reader.addArtists([id]);
+    return reader.creditedTrackCounts?.[id] ?? 0;
+  }
+  if (type === "album") {
+    reader.countAlbumTracks([id]);
+  } else {
+    reader.addPlaylists([id]);
+  }
+  return reader.trackCounts[id] ?? 0;
+}
+
 /** Reads a stretch of a list of what the profile sees, as `stretchOfLibrary`. */
 export function libraryStretch(
   scope: LibraryScope,
-  { kinds, q, offset, limit }: LibraryListRequest,
+  { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
 ): {
   entities: PublicLibraryEntity[];
   stretch: LibraryStretch;
@@ -392,18 +423,36 @@ export function libraryStretch(
     id: string;
     kind: ListKind;
   }[] = [];
-  if (q === undefined) {
+  if (collectionId) {
+    const type = reader.collectionType(collectionId);
+    counts = {
+      album: 0,
+      artist: 0,
+      playlist: 0,
+      track: type ? collectionTrackCount(scope, type, collectionId) : 0,
+    };
+    if (type) {
+      items.push(
+        ...reader.collectionTracks(type, collectionId, limit, offset).map((id) => ({
+          id,
+          kind: "track" as const,
+        })),
+      );
+    }
+  } else if (q === undefined) {
     counts = reader.counts();
     let skipped = offset;
     for (const kind of kinds) {
       const room = limit - items.length;
       if (room > 0 && skipped < counts[kind]) {
         const ids =
-          kind === "album"
-            ? reader.firstAlbums(room, skipped)
-            : kind === "track"
-              ? reader.firstTracks(room, skipped)
-              : reader.firstNamed(kind, room, skipped);
+          order === "recent"
+            ? reader.lastChanged(kind, room, skipped)
+            : kind === "album"
+              ? reader.firstAlbums(room, skipped)
+              : kind === "track"
+                ? reader.firstTracks(room, skipped)
+                : reader.firstNamed(kind, room, skipped);
         items.push(
           ...ids.map((id) => ({
             id,
@@ -448,14 +497,138 @@ export function libraryStretch(
   };
 }
 
-/** Returns these tracks with their albums and the artists and tags they name. */
-export function tracksWithNames(
+/** Returns these entities with the albums of tracks, and the artists and tags that both name. */
+export function entitiesWithNames(
   scope: LibraryScope,
-  trackIds: readonly string[],
+  ids: readonly string[],
 ): PublicLibraryEntity[] {
   const reader = new PartReader(scope);
-  reader.addTracks([...scope.visible("track", trackIds)]);
-  return reader.entities();
+  reader.addTracks([...scope.visible("track", ids)]);
+  reader.addAlbums([...scope.visible("album", ids)]);
+  const others = (["artist", "attachment", "image", "playlist", "tag"] as const).flatMap((type) => [
+    ...scope.visible(type, ids),
+  ]);
+  return [
+    ...reader.entities(),
+    ...scopedEntities(
+      scope,
+      others.filter((id) => !reader.ids.has(id)),
+    ),
+  ];
+}
+
+/** Lists the tracks that playing something plays, as `trackIdsOfLibrary`. */
+export function trackIds(
+  scope: LibraryScope,
+  request: TrackIdsRequest,
+): { startedAt: string; ids: string[] } {
+  const latest = scope
+    .rows<{ at: string | null }>("SELECT MAX(created_at) AS at FROM tracks")
+    .toArray()[0]!.at;
+  const startedAt =
+    ("startedAt" in request && request.startedAt) ||
+    contextStartTime(latest === null ? [] : [{ createdAt: latest }]);
+  const reader = new PartReader(scope);
+  switch (request.of) {
+    case "library":
+    case "artist":
+      return {
+        startedAt,
+        ids: contextTrackIds(
+          scope,
+          {
+            kind: request.of,
+            id: request.of === "artist" ? request.id : null,
+          },
+          startedAt,
+        ),
+      };
+    case "album":
+    case "playlist":
+      return {
+        startedAt,
+        ids: scope.has(request.of, request.id)
+          ? reader.collectionTracks(request.of, request.id, LIMITS.playlistTracks)
+          : [],
+      };
+    default:
+      return {
+        startedAt,
+        ids: searchPage(scope, request.q, {
+          kinds: ["track"],
+          offset: 0,
+          limit: LIMITS.playlistTracks,
+        }).page.map(({ id }) => id),
+      };
+  }
+}
+
+/** Lists the artists that have one of these names, or an alias alike. */
+export function artistsNamed(scope: LibraryScope, names: readonly string[]) {
+  const wanted = new Set(names.map(artistNameKey));
+  const credits = (owner: "album" | "track") =>
+    `(SELECT COUNT(DISTINCT credit.${owner}_id) FROM ${owner}_credits AS credit
+      WHERE credit.artist_id = ?3 AND ${scope.sees(owner, `credit.${owner}_id`)})`;
+  return namesOf(scope, "artist")
+    .filter(({ title, aliases }) =>
+      [title, ...aliases].some((name) => wanted.has(artistNameKey(name))),
+    )
+    .map((artist) => ({
+      ...artist,
+      credits: scope
+        .rows<{ count: number }>(
+          `SELECT ${credits("album")} + ${credits("track")} AS count`,
+          artist.id,
+        )
+        .toArray()[0]!.count,
+    }));
+}
+
+/** The names of all albums or artists. */
+function namesOf(
+  scope: LibraryScope,
+  kind: "album" | "artist",
+): { id: string; title: string; aliases: string[] }[] {
+  return scope
+    .rows<{ id: string; title: string; aliases: string }>(
+      kind === "album"
+        ? `SELECT item.id, item.title, '[]' AS aliases FROM albums AS item
+          WHERE ${scope.sees("album", "item.id")} ORDER BY item.id`
+        : `SELECT item.id, item.name AS title,
+            (SELECT json_group_array(alias.name) FROM artist_aliases AS alias
+              WHERE alias.artist_id = item.id) AS aliases
+          FROM artists AS item WHERE ${scope.sees("artist", "item.id")} ORDER BY item.id`,
+    )
+    .toArray()
+    .map(({ aliases, ...item }) => ({
+      ...item,
+      aliases: JSON.parse(aliases) as string[],
+    }));
+}
+
+/** The other albums or artists, those with the likest names first. */
+export function similarCollections(
+  scope: LibraryScope,
+  { kind, id, limit }: SimilarCollectionsRequest,
+): {
+  total: number;
+  collections: {
+    id: string;
+    title: string;
+  }[];
+} {
+  const all = namesOf(scope, kind);
+  const subject = all.find((item) => item.id === id);
+  const others = all.filter((item) => item !== subject);
+  return {
+    total: others.length,
+    collections: (subject ? sortByNameSimilarity(subject, others) : [])
+      .slice(0, limit)
+      .map((item) => ({
+        id: item.id,
+        title: item.title,
+      })),
+  };
 }
 
 /** The tracks of a context that queues refer to instead of listing, as `referencedContextTrackIds`. */

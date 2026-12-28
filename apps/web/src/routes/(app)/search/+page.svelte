@@ -1,7 +1,6 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { Track } from "@streamist/client";
   import type { LibrarySearchKind } from "@streamist/core/library";
   import { searchReadings } from "@streamist/core/search";
   import { Trans, t } from "lingui-for-svelte/macro";
@@ -21,7 +20,7 @@
   import { searchPageData } from "#lib/library/page-loads.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
-  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
+  import { serverAnswered, watchLibrary } from "#lib/library/watch-library.svelte.ts";
   import { focusSearchField } from "#lib/search/search-field.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -46,12 +45,12 @@
   let container = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
 
-  const remote = $derived(app.library.listsRemotely);
+  const remote = $derived(app.library.remote);
   /** The search that the server was asked for, which follows typing with a pause. */
   let sought = $state(untrack(() => query));
 
   /** Whether results come from the server; where it fails, the device answers. */
-  const answered = $derived(remote && foundTracks.ready && !foundTracks.failed);
+  const answered = $derived(serverAnswered(app.library, foundTracks));
 
   /** Results from the device, or of the search that the page came with. */
   const local = $derived.by(() => {
@@ -105,12 +104,11 @@
   watchLibrary(app.library, [foundTracks, foundCollections]);
 
   /** Everything found, to play on through: the list from the server holds only what was drawn. */
-  function foundQueue(): Track[] {
-    const { contents } = app.library;
-    const found =
-      contents.extent === "whole" ? searchPageData(contents, sought, searchReadings)?.tracks : null;
-    return found ?? foundTracks.items.filter((track) => track !== undefined);
-  }
+  const foundQueue = () =>
+    app.library.trackIds({
+      of: "search",
+      q: sought,
+    });
 
   /** Reads more collections when the end of those shown comes near. */
   const readMore: Attachment<HTMLElement> = (element) => {

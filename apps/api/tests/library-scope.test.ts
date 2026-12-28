@@ -2,6 +2,7 @@ import { randomUUIDv7 } from "node:crypto";
 
 import {
   CREDIT_ROLES,
+  artistNameKey,
   collectionTrackIds,
   planMediaDownloads,
   type PublicLibraryEntity,
@@ -11,25 +12,35 @@ import {
   libraryIndexOf,
   partOfLibrary,
   stretchOfLibrary,
+  type LibraryListRequest,
   type LibraryPart,
   type LibraryView,
 } from "@streamist/core/library-part";
 import {
+  packIds,
   playerLibraryOf,
   referencedContextTrackIds,
+  trackIdsOfLibrary,
+  unpackIds,
   type PlaybackContext,
+  type TrackIdsRequest,
 } from "@streamist/core/playback";
 import type { TrackId } from "@streamist/core/primitives";
+import { sortByNameSimilarity } from "@streamist/core/text";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import { entitiesWithContents, listEntities, scopedEntities } from "../src/library/contents.ts";
 import { canAccessMedia } from "../src/library/media.ts";
 import {
+  artistsNamed,
   contextTrackIds,
+  entitiesWithNames,
   libraryPart,
   libraryStretch,
   playerLibrary,
+  similarCollections,
+  trackIds as listTrackIds,
 } from "../src/library/parts.ts";
 import { projectedLibrary } from "../src/library/profiles.ts";
 import { LibraryScope } from "../src/library/scope.ts";
@@ -350,7 +361,7 @@ it("selects what every page shows as from a library in memory", { timeout: 30_00
 });
 
 it("reads stretches of lists and searches as from a library in memory", { timeout: 30_000 }, () => {
-  const requests = [
+  const requests: LibraryListRequest[] = [
     ...(["album", "artist", "playlist", "track"] as const).flatMap((kind) =>
       [0, 5, 1_000].map((offset) => ({ kinds: [kind], offset, limit: 20 })),
     ),
@@ -360,6 +371,16 @@ it("reads stretches of lists and searches as from a library in memory", { timeou
       { kinds: ["album", "artist", "playlist"], q, offset: 8, limit: 10 } as const,
     ]),
   ];
+  const { albums, artists, playlists } = made;
+  for (const id of [...albums.slice(0, 5), ...artists.slice(0, 5), ...playlists, randomUUIDv7()]) {
+    requests.push(
+      { kinds: ["track"], in: id, offset: 0, limit: 5 },
+      { kinds: ["track"], in: id, offset: 4, limit: 50 },
+    );
+  }
+  for (const kind of ["album", "artist", "playlist", "track"] as const) {
+    requests.push({ kinds: [kind], order: "recent", offset: 2, limit: 10 });
+  }
   for (const { scope, entities } of eachProfile()) {
     for (const request of requests) {
       const expected = stretchOfLibrary(entities, request);
@@ -370,6 +391,102 @@ it("reads stretches of lists and searches as from a library in memory", { timeou
         entities: byId(expected.entities),
       });
     }
+  }
+});
+
+it("lists the tracks that playing something plays", { timeout: 30_000 }, () => {
+  const { albums, artists, playlists } = made;
+  const startedAt = "2024-01-15T00:00:00.000Z";
+  const requests: TrackIdsRequest[] = [
+    { of: "library", startedAt },
+    ...[...artists, randomUUIDv7()].map((id) => ({ of: "artist", id, startedAt }) as const),
+    ...[...albums, randomUUIDv7()].map((id) => ({ of: "album", id }) as const),
+    ...playlists.map((id) => ({ of: "playlist", id }) as const),
+    ...QUERIES.map((q) => ({ of: "search", q }) as const),
+  ];
+  for (const { scope, entities } of eachProfile()) {
+    for (const request of requests) {
+      const { ids } = listTrackIds(scope, request);
+      expect({ request, ids }).toEqual({
+        request,
+        ids: trackIdsOfLibrary(entities, request).ids,
+      });
+      expect(unpackIds(packIds(ids))).toEqual(ids);
+    }
+    // Without a start, no track is newer than it.
+    expect(listTrackIds(scope, { of: "library" }).ids).toEqual(
+      trackIdsOfLibrary(entities, { of: "library" }).ids,
+    );
+  }
+});
+
+it("finds the likest names and what entities name", () => {
+  const { albums, artists, playlists, tracks } = made;
+  for (const { scope, entities } of eachProfile()) {
+    const held = new Map(entities.map((entity) => [entity.id as string, entity]));
+    for (const [kind, ids] of Object.entries({ album: albums, artist: artists })) {
+      const id = ids.find((each) => held.has(each))!;
+      const views = byId(entities).flatMap((entity) =>
+        entity.entityType !== kind
+          ? []
+          : [
+              entity.entityType === "artist"
+                ? { id: entity.id, title: entity.name, aliases: entity.aliases }
+                : { id: entity.id, title: (entity as { title: string }).title, aliases: [] },
+            ],
+      );
+      const { total, collections } = similarCollections(scope, {
+        kind: kind as "album",
+        id,
+        limit: 5,
+      });
+      expect(total).toBe(views.length - 1);
+      const expected = sortByNameSimilarity(
+        views.find((view) => view.id === id)!,
+        views.filter((view) => view.id !== id),
+      );
+      expect(collections.map(({ title }) => title)).toEqual(
+        expected.slice(0, 5).map(({ title }) => title),
+      );
+    }
+    const artistNames = entities.flatMap((entity) =>
+      entity.entityType === "artist"
+        ? [{ ...entity, names: [entity.name, ...entity.aliases] }]
+        : [],
+    );
+    const wanted = artistNames.slice(0, 3).map(({ names }) => names.at(-1)!);
+    const keys = new Set(wanted.map(artistNameKey));
+    expect(artistsNamed(scope, wanted).map(({ id, credits }) => ({ id, credits }))).toEqual(
+      artistNames
+        .filter(({ names }) => names.some((name) => keys.has(artistNameKey(name))))
+        .map(({ id }) => ({
+          id,
+          credits: entities.filter(
+            (entity) =>
+              (entity.entityType === "album" || entity.entityType === "track") &&
+              entity.credits.some((credit) => credit.artistId === id),
+          ).length,
+        }))
+        .toSorted((left, right) => (left.id < right.id ? -1 : 1)),
+    );
+    const asked = [...tracks.slice(0, 5), albums[7]!, playlists[0]!, artists[3]!, randomUUIDv7()];
+    const named = new Set<string>(asked);
+    for (const entity of entities) {
+      if (entity.entityType === "track" && asked.includes(entity.id)) {
+        named.add(entity.albumId);
+      }
+    }
+    for (const id of named) {
+      const entity = held.get(id);
+      if (entity?.entityType === "track" || entity?.entityType === "album") {
+        for (const other of [...entity.tagIds, ...entity.credits.map((each) => each.artistId)]) {
+          named.add(other);
+        }
+      }
+    }
+    expect(byId(entitiesWithNames(scope, asked))).toEqual(
+      byId(entities.filter(({ id }) => named.has(id))),
+    );
   }
 });
 

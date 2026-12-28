@@ -20,9 +20,9 @@ export interface MetadataHost {
 
 export interface MetadataWatchSource {
   readonly current: () => Track | null;
-  readonly queue: () => readonly PlaybackQueueItem<Track>[];
+  readonly queue: () => readonly PlaybackQueueItem<Track | null>[];
   readonly currentIndex: () => number;
-  readonly upcoming: () => readonly PlaybackQueueItem<Track>[];
+  readonly upcoming: () => readonly PlaybackQueueItem<Track | null>[];
   readonly audio: () => PlayerAudio;
   readonly ownsAudio: () => boolean;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;

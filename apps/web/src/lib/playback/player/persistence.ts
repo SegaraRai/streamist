@@ -2,6 +2,7 @@ import {
   PlaybackQueueSchema,
   sharedQueueFromWire,
   type ContextResolver,
+  type PlaybackQueueWire,
 } from "@streamist/core/playback";
 import type { RestoredPlayerState, SavedPlayerSnapshot } from "@streamist/player";
 
@@ -13,6 +14,7 @@ export async function loadSavedPlayer(
   client: ClientContext,
   userId: string,
   resolve: ContextResolver,
+  prepare: (wire: PlaybackQueueWire) => Promise<void> | undefined,
 ): Promise<RestoredPlayerState | null> {
   const saved = await databaseFor(client, userId).player.get("player");
   if (!saved) {
@@ -20,6 +22,11 @@ export async function loadSavedPlayer(
   }
   const wire = PlaybackQueueSchema.safeParse(saved.queue);
   if (!wire.success) {
+    return null;
+  }
+  try {
+    await prepare(wire.data);
+  } catch {
     return null;
   }
   return {

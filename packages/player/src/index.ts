@@ -9,6 +9,7 @@ export type {
   PlayerLibrary,
   RestoredPlayerState,
   SavedPlayerSnapshot,
+  TrackFetcher,
 } from "./environment.ts";
 export { PlaybackHub, type PlaybackTarget } from "./hub.ts";
 export { postPlays } from "./plays-api.ts";

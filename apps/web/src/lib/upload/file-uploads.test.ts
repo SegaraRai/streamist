@@ -54,6 +54,7 @@ function open({ stored = 0, transforms = true } = {}) {
       albumAttachments: () => [...attachments.values()],
       imageOfFile: (id: string) => images.get(id),
       attachment: (id: string) => attachments.get(id),
+      lookForImages: () => Promise.resolve(),
     },
     sync: vi.fn(async () => {}),
     refreshMediaReadiness: async () => transforms,

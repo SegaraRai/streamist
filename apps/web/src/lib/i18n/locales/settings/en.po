@@ -144,7 +144,7 @@ msgstr "Add passkey"
 msgid "Added {0}"
 msgstr "Added {0}"
 
-#: src/routes/(app)/settings/+page.svelte:133
+#: src/routes/(app)/settings/+page.svelte:130
 msgid "AI agents"
 msgstr "AI agents"
 
@@ -277,7 +277,7 @@ msgstr "Clear"
 msgid "Clear filters"
 msgstr "Clear filters"
 
-#: src/routes/(app)/settings/+page.svelte:134
+#: src/routes/(app)/settings/+page.svelte:131
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 
@@ -467,7 +467,7 @@ msgstr "Full access"
 msgid "Gapless playback"
 msgstr "Gapless playback"
 
-#: src/routes/(app)/settings/+page.svelte:124
+#: src/routes/(app)/settings/+page.svelte:121
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
@@ -949,8 +949,8 @@ msgstr "Send this link to the person you are inviting. They can join until {0} a
 msgid "Server"
 msgstr "Server"
 
-#: src/routes/(app)/settings/+page.svelte:108
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:105
+#: src/routes/(app)/settings/+page.svelte:109
 #: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "Settings"
@@ -1057,7 +1057,7 @@ msgid "Tag rules apply to tracks through their own tags and their album's tags. 
 msgstr "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 
 #: src/lib/profiles/ProfileManager.svelte:286
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:120
 msgid "Tags"
 msgstr "Tags"
 
@@ -1242,7 +1242,7 @@ msgstr "You can edit the policy in your browser."
 msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
 msgstr "You will need to sign in again on “<0>{0}</0>” with a passkey."
 
-#: src/routes/(app)/settings/+page.svelte:113
+#: src/routes/(app)/settings/+page.svelte:110
 msgid "Your account, this device, and offline storage."
 msgstr "Your account, this device, and offline storage."
 

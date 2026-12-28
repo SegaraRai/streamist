@@ -9,6 +9,7 @@
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
+  import { useTracks } from "#lib/library/watch-library.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import BrowserLink from "#lib/ui/BrowserLink.svelte";
@@ -62,6 +63,7 @@
   const overview = $derived(await getHistoryOverview());
 
   let plays = $state.raw<PlaySummary[] | null>(untrack(() => overview?.plays ?? null));
+  const trackOf = useTracks(app.library, () => (plays ?? []).map(({ trackId }) => trackId));
   let nextCursor = $state<string | null>(untrack(() => overview?.nextCursor ?? null));
   let failed = $state(false);
   /** True when the native app's token lacks the `history:read` scope (signed in before it existed). */
@@ -155,7 +157,7 @@
   <div {...style("item-list")}>
     {#if plays}
       {#each plays as play (play.playId)}
-        {const track = $derived(app.library.track(play.trackId))}
+        {const track = $derived(trackOf(play.trackId))}
         {const albumId = $derived(track?.albumId)}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>

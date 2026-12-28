@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import { collectionPath } from "#lib/library/collection-ref.ts";
   import FileManager from "#lib/library/FileManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
+  const data = useCollectionPage(app, "playlist");
 
-  const data = $derived(collectionDetailPageData(app.library.contents, page.params.id ?? ""));
-  const collection = $derived(data.detail?.collection);
+  const collection = $derived(data.collection);
 </script>
 
 {#if collection}

@@ -4,11 +4,12 @@ import type { ContextTrack } from "@streamist/core/library";
 import type {
   ContextResolver,
   Play,
+  PlaybackContext,
   PlaybackDeviceKind,
   PlaybackQueueWire,
   SharedQueue,
 } from "@streamist/core/playback";
-import type { DeviceId } from "@streamist/core/primitives";
+import type { DeviceId, TrackId } from "@streamist/core/primitives";
 
 import type { NewCell } from "./cell.ts";
 import type { PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";
@@ -21,6 +22,23 @@ export interface PlayerLibrary {
   track(id: string): Track | null;
   /** Fast existence check for filtering long queues without materializing full tracks. */
   has(id: string): boolean;
+  /**
+   * Set while `tracks` does not hold the whole library. `has()` then returns true for tracks that
+   * are not known to be missing, and `track()` returns null for those not fetched yet.
+   */
+  readonly fetcher?: TrackFetcher | null;
+}
+
+/** Fetches what playback needs from a library that stays on the server. */
+export interface TrackFetcher {
+  /** The tracks of a context, once `fetchContext` got them. */
+  context(context: PlaybackContext, startedAt: string): readonly TrackId[] | undefined;
+  /** Fetches the tracks of a context, and returns when it starts: now, unless given. */
+  fetchContext(context: PlaybackContext, startedAt?: string): Promise<string>;
+  /** Whether the track, or that there is none, is known as it is now. */
+  knows(id: string): boolean;
+  /** Fetches those of these tracks that are not known. */
+  fetchTracks(ids: readonly string[]): Promise<void>;
 }
 
 /** Reason a user-initiated playback action failed. */
@@ -109,7 +127,12 @@ export interface PlayerEnvironment {
   ): PlaybackLink | Promise<PlaybackLink>;
 
   /** Loads the last persisted local queue for offline fallback. */
-  loadPlayer(userId: string, resolve: ContextResolver): Promise<RestoredPlayerState | null>;
+  loadPlayer(
+    userId: string,
+    resolve: ContextResolver,
+    /** Fetches what `resolve` needs for a queue. */
+    prepare: (wire: PlaybackQueueWire) => Promise<void> | undefined,
+  ): Promise<RestoredPlayerState | null>;
   savePlayer(userId: string, snapshot: SavedPlayerSnapshot): Promise<void>;
 
   /** Registers an active play ID to prevent premature finalization; returns a release callback. */

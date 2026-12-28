@@ -144,7 +144,7 @@ msgstr "パスキーを追加"
 msgid "Added {0}"
 msgstr "追加 {0}"
 
-#: src/routes/(app)/settings/+page.svelte:133
+#: src/routes/(app)/settings/+page.svelte:130
 msgid "AI agents"
 msgstr "AIエージェント"
 
@@ -277,7 +277,7 @@ msgstr "消去"
 msgid "Clear filters"
 msgstr "絞り込みを解除"
 
-#: src/routes/(app)/settings/+page.svelte:134
+#: src/routes/(app)/settings/+page.svelte:131
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "好きなAIエージェントをつないで、ライブラリの検索や整理を任せられます。つなぐときに、許可する操作を選べます。"
 
@@ -467,7 +467,7 @@ msgstr "フルアクセス"
 msgid "Gapless playback"
 msgstr "ギャップレス再生"
 
-#: src/routes/(app)/settings/+page.svelte:124
+#: src/routes/(app)/settings/+page.svelte:121
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
@@ -949,8 +949,8 @@ msgstr "招待する人にこのリンクを送ってください。{0}まで参
 msgid "Server"
 msgstr "サーバー"
 
-#: src/routes/(app)/settings/+page.svelte:108
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:105
+#: src/routes/(app)/settings/+page.svelte:109
 #: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "設定"
@@ -1057,7 +1057,7 @@ msgid "Tag rules apply to tracks through their own tags and their album's tags. 
 msgstr "タグのルールは、トラック自身のタグとアルバムのタグを通じてトラックに適用されます。トラックとアルバムのルールはタグのルールよりも優先されます。表示と非表示のタグ両方が設定されている場合は非表示になります。"
 
 #: src/lib/profiles/ProfileManager.svelte:286
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:120
 msgid "Tags"
 msgstr "タグ"
 
@@ -1242,7 +1242,7 @@ msgstr "整理方針はブラウザで編集できます。"
 msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
 msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度サインインする必要があります。"
 
-#: src/routes/(app)/settings/+page.svelte:113
+#: src/routes/(app)/settings/+page.svelte:110
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
 

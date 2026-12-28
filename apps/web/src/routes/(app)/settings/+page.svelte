@@ -75,14 +75,11 @@
     }
   }
 
-  // Refresh storage usage when library contents change locally or from another device,
+  // Refresh storage usage when the library changes on this device or from another device,
   // debounced so bursts of updates (such as imports) trigger a single request.
   let usageShownFor: unknown = null;
   $effect(() => {
-    const shown = app.library.contents;
-    if (app.library.status !== "ready") {
-      return;
-    }
+    const shown = app.library.version;
     if (usageShownFor === null || usageShownFor === shown) {
       // Skip the initial library snapshot because its usage was already loaded with the page.
       usageShownFor = shown;

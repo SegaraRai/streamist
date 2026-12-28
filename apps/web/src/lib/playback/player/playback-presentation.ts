@@ -34,7 +34,7 @@ export interface PlaybackOutputDevice {
 
 export interface PlaybackPresentationSnapshot<TTrack> {
   current: TTrack | null;
-  queue: readonly PlaybackQueueItem<TTrack>[];
+  queue: readonly PlaybackQueueItem<TTrack | null>[];
   /** The index of the current entry in `queue`, or -1. */
   currentIndex: number;
   sourceContext: PlaybackSourceContext | null;
@@ -104,7 +104,7 @@ export class PlaybackPresentationModel<TTrack> {
     return this.snapshot.current;
   }
 
-  get queue(): readonly PlaybackQueueItem<TTrack>[] {
+  get queue(): readonly PlaybackQueueItem<TTrack | null>[] {
     return this.snapshot.queue;
   }
 

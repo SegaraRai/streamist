@@ -2,6 +2,7 @@ import { browser, version } from "$app/env";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
+  ArtistsNamedResponseSchema,
   BootstrapResponseSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
@@ -9,10 +10,14 @@ import {
   GetJobResponseSchema,
   GetSessionResponseSchema,
   LibraryListResponseSchema,
+  LibraryPartResponseSchema,
   ListJobsResponseSchema,
   PullChangesResponseSchema,
+  ReadEntitiesResponseSchema,
+  SimilarCollectionsResponseSchema,
   SystemReadinessResponseSchema,
   TrackDetailsResponseSchema,
+  TrackIdsResponseSchema,
   type CreateMediaArchiveRequest,
   type EntityRedirectType,
   type MediaArchiveLink,
@@ -21,7 +26,7 @@ import {
 } from "@streamist/core/api";
 import type { RetryJobRequest } from "@streamist/core/ingest";
 import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
-import type { LibraryListRequest } from "@streamist/core/library-part";
+import type { LibraryListRequest, LibraryView } from "@streamist/core/library-part";
 import {
   ArtistMergePreviewSchema,
   ArtistSplitPreviewSchema,
@@ -33,6 +38,7 @@ import {
   type LibraryCommand,
   type LibraryCommandEnvelope,
 } from "@streamist/core/management";
+import { unpackIds, type TrackIdsRequest } from "@streamist/core/playback";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts";
@@ -161,7 +167,7 @@ async function fetchLibrary(client: ClientContext) {
 /** Reads a stretch of a list or of search results, with the entities it names. */
 export async function readList(
   client: ClientContext,
-  { kinds, q, offset, limit }: LibraryListRequest,
+  { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
   signal?: AbortSignal,
 ) {
   const params = new URLSearchParams({
@@ -169,12 +175,86 @@ export async function readList(
     offset: String(offset),
     limit: String(limit),
     ...(q !== undefined && { q }),
+    ...(collectionId && { in: collectionId }),
+    ...(order && { order }),
   });
   return unwrap(
     LibraryListResponseSchema.parse(
       await requestJson(client, `/library/list?${String(params)}`, signal ? { signal } : {}),
     ),
   );
+}
+
+/** Reads what the page of a view shows. */
+export async function readPart(client: ClientContext, view: LibraryView, signal?: AbortSignal) {
+  const params = new URLSearchParams({ view });
+  return unwrap(
+    LibraryPartResponseSchema.parse(
+      await requestJson(client, `/library/part?${String(params)}`, signal ? { signal } : {}),
+    ),
+  );
+}
+
+/** Reads entities by ID with what they name, or with all that they contain. */
+export async function readEntities(
+  client: ClientContext,
+  ids: readonly string[],
+  besides: "names" | "contents",
+): Promise<PublicLibraryEntity[]> {
+  return unwrap(
+    ReadEntitiesResponseSchema.parse(
+      await requestJson(client, "/library/entities", {
+        method: "POST",
+        body: JSON.stringify({
+          ids,
+          [besides]: true,
+        }),
+      }),
+    ),
+  ).entities;
+}
+
+/** Lists the tracks that playing something plays. */
+export async function readTrackIds(client: ClientContext, request: TrackIdsRequest) {
+  const params = Object.entries(request).flatMap(([name, value]) =>
+    value === undefined ? [] : [[name, value]],
+  );
+  const { startedAt, ids } = unwrap(
+    TrackIdsResponseSchema.parse(
+      await requestJson(client, `/library/track-ids?${String(new URLSearchParams(params))}`),
+    ),
+  );
+  return {
+    startedAt,
+    ids: unpackIds(ids),
+  };
+}
+
+/** Finds the albums or artists whose names are the likest to that of one. */
+export async function readSimilar(client: ClientContext, kind: "album" | "artist", id: string) {
+  const params = new URLSearchParams({
+    kind,
+    id,
+  });
+  return unwrap(
+    SimilarCollectionsResponseSchema.parse(
+      await requestJson(client, `/library/similar?${String(params)}`),
+    ),
+  );
+}
+
+/** Finds the artists that have one of these names, or an alias alike. */
+export async function readArtistsNamed(client: ClientContext, names: readonly string[]) {
+  return unwrap(
+    ArtistsNamedResponseSchema.parse(
+      await requestJson(client, "/library/artists/named", {
+        method: "POST",
+        body: JSON.stringify({
+          names,
+        }),
+      }),
+    ),
+  ).artists;
 }
 
 /** Fetches the full library snapshot and caches it in IndexedDB, falling back to cache offline. */
@@ -620,7 +700,13 @@ async function sendLibraryCommand(
       throw error;
     }
     const receipt = LibraryCommandReceiptSchema.parse(
-      unwrap(response as { ok: boolean; data?: unknown; error?: unknown }),
+      unwrap(
+        response as {
+          ok: boolean;
+          data?: unknown;
+          error?: unknown;
+        },
+      ),
     );
     if (receipt.outcome === "applied" || receipt.outcome === "duplicate") {
       await db.commands.delete(candidate.commandId);

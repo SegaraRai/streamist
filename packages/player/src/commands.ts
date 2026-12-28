@@ -35,7 +35,7 @@ export interface CommandContext {
  * slice to `LIMITS.playlistTracks` starting at the chosen track when needed.
  */
 export function buildPlayCommand(
-  track: Track,
+  track: ListedTrack,
   context: readonly ListedTrack[],
   options: {
     index?: number;
@@ -152,6 +152,18 @@ export async function executePlaybackCommand(
   switch (command.type) {
     case "play":
       if (!ctx.queue.current) {
+        if (ctx.queue.fetchesTracks) {
+          const library: PlaybackContext = { kind: "library", id: null };
+          const epoch = ctx.audio.epoch;
+          const startedAt = await ctx.queue.prepareContext(library);
+          if (epoch === ctx.audio.epoch) {
+            ctx.markReady();
+            ctx.queue.startContext(library, 0, null, startedAt);
+            ctx.onTrackChanged();
+            await ctx.audio.startCurrent("selected");
+          }
+          return;
+        }
         const tracks = ctx.libraryTracks().slice(0, LIMITS.playlistTracks);
         if (tracks.length) {
           await executePlaybackCommand(ctx, {
@@ -191,13 +203,19 @@ export async function executePlaybackCommand(
       await ctx.audio.startCurrent("selected");
       return;
 
-    case "playContext":
+    case "playContext": {
+      const epoch = ctx.audio.epoch;
+      const startedAt = await ctx.queue.prepareContext(command.context);
+      if (epoch !== ctx.audio.epoch) {
+        return;
+      }
       ctx.queue.leaveRepeatOne();
       ctx.markReady();
-      ctx.queue.startContext(command.context, command.index, command.trackId);
+      ctx.queue.startContext(command.context, command.index, command.trackId, startedAt);
       ctx.onTrackChanged();
       await ctx.audio.startCurrent("selected");
       return;
+    }
 
     case "skipToEntry": {
       const shared = ctx.queue.skip(command.entryId);

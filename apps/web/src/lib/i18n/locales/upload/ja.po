@@ -199,7 +199,7 @@ msgstr "完了済みの古いアップロードを隠す"
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
-#: src/lib/upload/file-uploads.svelte.ts:431
+#: src/lib/upload/file-uploads.svelte.ts:433
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -241,7 +241,7 @@ msgstr "ログ、メモ、ブックレットは200 MB以下にしてください
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
-#: src/lib/upload/file-uploads.svelte.ts:329
+#: src/lib/upload/file-uploads.svelte.ts:331
 #: src/routes/(app)/upload/+page.svelte:59
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -325,7 +325,7 @@ msgstr "{0}を再開"
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
-#: src/lib/upload/file-uploads.svelte.ts:230
+#: src/lib/upload/file-uploads.svelte.ts:232
 #: src/lib/upload/ImportJobsSection.svelte:154
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
@@ -355,7 +355,7 @@ msgstr "続けるには元のファイルを選び直すか、不要な項目を
 msgid "Show details"
 msgstr "詳細を表示"
 
-#: src/lib/upload/file-uploads.svelte.ts:321
+#: src/lib/upload/file-uploads.svelte.ts:323
 #: src/lib/upload/upload-queue.svelte.ts:73
 msgid "Sign in before uploading"
 msgstr "アップロードする前にサインインしてください"
@@ -388,7 +388,7 @@ msgstr "取り込みをやめ、まだ取り込んでいないファイルをサ
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
-#: src/lib/upload/file-uploads.svelte.ts:448
+#: src/lib/upload/file-uploads.svelte.ts:455
 msgid "The same image is already here"
 msgstr "同じ画像がすでにあります"
 
@@ -414,7 +414,7 @@ msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換
 msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "この文字コードではCUEシートとして読み込めません。"
 
-#: src/lib/upload/file-uploads.svelte.ts:178
+#: src/lib/upload/file-uploads.svelte.ts:180
 #: src/lib/upload/refused-attachment.ts:13
 msgid "This file is empty"
 msgstr "空のファイルです"
@@ -428,7 +428,7 @@ msgstr "{0} MBを超えています"
 msgid "This is music. Import it instead."
 msgstr "音楽ファイルです。インポートで追加してください。"
 
-#: src/lib/upload/file-uploads.svelte.ts:181
+#: src/lib/upload/file-uploads.svelte.ts:183
 msgid "This is not an image"
 msgstr "画像ではありません"
 
@@ -449,7 +449,7 @@ msgstr "再試行"
 msgid "Unable to load jobs"
 msgstr "取り込み履歴を読み込めませんでした"
 
-#: src/lib/upload/file-uploads.svelte.ts:308
+#: src/lib/upload/file-uploads.svelte.ts:310
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
 #: src/routes/(app)/upload/+page.svelte:73

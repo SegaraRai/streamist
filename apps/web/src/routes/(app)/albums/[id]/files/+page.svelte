@@ -1,27 +1,17 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import { collectionPath } from "#lib/library/collection-ref.ts";
   import FileManager from "#lib/library/FileManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
-  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
+  const data = useCollectionPage(app, "album", "/files");
 
-  const albumId = $derived(page.params.id ?? "");
-  const data = $derived(collectionDetailPageData(app.library.contents, albumId));
-  const collection = $derived(data.detail?.collection);
-
-  const redirectState = useCollectionRedirect(app, {
-    entityType: "album",
-    id: () => albumId,
-    missing: () => !collection && !data.pending,
-    suffix: "/files",
-  });
+  const collection = $derived(data.collection);
 </script>
 
 {#if collection}
@@ -30,7 +20,7 @@
     title={collection.title}
     backHref={collectionPath(collection)}
   />
-{:else if data.pending || redirectState.checking}
+{:else if data.pending}
   <LibraryLoading />
 {:else}
   <p {...style("p-8 text-center text-muted")}>

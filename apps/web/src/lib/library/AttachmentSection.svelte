@@ -8,8 +8,8 @@
 
   import { formatBytes } from "#lib/format.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import EmptyFiles from "#lib/library/EmptyFiles.svelte";
-  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";
@@ -57,7 +57,11 @@
   let status = $state<UiMessage | null>(null);
   let failed = $state(false);
 
-  const targets = $derived(app.library.collectionTargets("album", albumId));
+  const targets = collectionOptions(app.library, {
+    kind: () => "album",
+    exclude: () => albumId,
+    offer: () => app.library.collectionTargets("album", albumId),
+  });
 
   function report(message: UiMessage | null, failure = false) {
     status = message;
@@ -196,7 +200,7 @@
                   <button
                     {...style("action-menu-item")}
                     type="button"
-                    disabled={!targets.length}
+                    disabled={!targets.search && !targets.options.length}
                     onclick={() => {
                       chosen = attachment;
                       targetId = "";
@@ -289,11 +293,8 @@
         label={$t`Album`}
         placeholder={$t`Search albums`}
         required
-        options={targets.map((target) => ({
-          id: target.id,
-          label: target.title,
-          keywords: collectionKeywords(target),
-        }))}
+        options={targets.options}
+        search={targets.search}
         selected={targetId || null}
         onselect={(option) => {
           targetId = option.id;

@@ -31,7 +31,7 @@ import {
   TagIdSchema,
   TrackIdSchema,
 } from "../primitives.ts";
-import { ERROR_MESSAGE_MAX_LENGTH } from "../text/text.ts";
+import { ERROR_MESSAGE_MAX_LENGTH, TEXT_MAX_LENGTH } from "../text/text.ts";
 
 const success = <T extends z.ZodType>(data: T) =>
   z.object({
@@ -91,6 +91,8 @@ export const ReadEntitiesRequestSchema = z.union([
     ids: z.array(z.uuid()).min(1).max(1_000),
     /** Also what they contain: tracks, albums, credited artists, images and attachments. */
     contents: z.boolean().optional(),
+    /** Also what they name: the albums of tracks, and the artists and tags of both. */
+    names: z.boolean().optional(),
   }),
   z.strictObject({
     type: z.enum(["album", "artist", "playlist", "tag"]),
@@ -114,6 +116,69 @@ export const LibraryListResponseSchema = apiResult(
   LibraryStretchSchema.extend({
     revision: RevisionSchema,
     entities: z.array(PublicLibraryEntitySchema),
+  }),
+);
+
+/** What a page shows; see `LibraryPartRequestSchema`. */
+export const LibraryPartResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    part: LibraryPartSchema,
+    entities: z.array(PublicLibraryEntitySchema),
+  }),
+);
+
+/** The answer to `TrackIdsRequestSchema`. */
+export const TrackIdsResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    /** When a queue of these tracks starts; see `contextStartTime`. */
+    startedAt: z.iso.datetime(),
+    /** See `packIds`. */
+    ids: z.string(),
+  }),
+);
+
+/** Asks for the albums or artists whose names are the likest to that of one, to merge it into. */
+export const SimilarCollectionsRequestSchema = z.object({
+  kind: z.enum(["album", "artist"]),
+  id: z.uuid(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type SimilarCollectionsRequest = z.infer<typeof SimilarCollectionsRequestSchema>;
+
+export const SimilarCollectionsResponseSchema = apiResult(
+  z.object({
+    /** How many others there are. */
+    total: z.int().nonnegative(),
+    collections: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+      }),
+    ),
+  }),
+);
+
+/** Asks for the artists that have one of these names, as an import matches them. */
+export const ArtistsNamedRequestSchema = z.strictObject({
+  names: z.array(z.string().max(TEXT_MAX_LENGTH)).min(1).max(200),
+});
+
+export type ArtistsNamedRequest = z.infer<typeof ArtistsNamedRequestSchema>;
+
+export const ArtistsNamedResponseSchema = apiResult(
+  z.object({
+    artists: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        aliases: z.array(z.string()),
+        /** How many albums and tracks credit the artist. */
+        credits: z.int().nonnegative(),
+      }),
+    ),
   }),
 );
 

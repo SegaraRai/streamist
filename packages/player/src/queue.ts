@@ -24,7 +24,7 @@ import {
 import type { TrackId } from "@streamist/core/primitives";
 
 import type { Cell, NewCell } from "./cell.ts";
-import type { PlayerLibrary } from "./environment.ts";
+import type { PlayerLibrary, TrackFetcher } from "./environment.ts";
 
 /** Entry in the playback queue (the same track may appear more than once). */
 export interface PlaybackQueueItem<TTrack> {
@@ -35,6 +35,10 @@ export interface PlaybackQueueItem<TTrack> {
   /** Zero-based index of the entry in the full queue, used for reordering. */
   index: number;
 }
+
+/** How many tracks after the current one to fetch when any of the nearest is not at hand. */
+const FETCHED_AHEAD = 60;
+const NEAREST = 20;
 
 export type RepeatMode = "off" | "all" | "one";
 
@@ -130,6 +134,11 @@ export class PlayerQueue {
     return this.#library().track(id) ?? this.#rendered.value?.tracks.get(id) ?? null;
   }
 
+  /** Whether the library, or the SSR seed, has the track. */
+  has(id: string): boolean {
+    return this.#library().has(id) || (this.#rendered.value?.tracks.has(id) ?? false);
+  }
+
   get shared(): SharedQueue {
     return this.#shared;
   }
@@ -150,7 +159,60 @@ export class PlayerQueue {
 
   /** Resolves a referenced context (such as the full library) against the local library. */
   readonly resolve: ContextResolver = (context, startedAt) =>
+    this.#fetcher?.context(context, startedAt) ??
     referencedContextTrackIds(this.#library().tracks, context, startedAt);
+
+  /** Whether the library stays on the server, which gives out tracks when asked. */
+  get fetchesTracks(): boolean {
+    return this.#fetcher !== null;
+  }
+
+  get #fetcher(): TrackFetcher | null {
+    return this.#library().fetcher ?? null;
+  }
+
+  /** Fetches the tracks of a queue's context, unless `applyWire` can do without. */
+  readonly prepareWire = (wire: PlaybackQueueWire): Promise<void> | undefined => {
+    const fetcher = this.#fetcher;
+    const { context, startedAt } = wire;
+    if (
+      !fetcher ||
+      wire.trackIds ||
+      !context ||
+      (this.#shared.wire.id === wire.id && this.#shared.queue.entries.length > 0) ||
+      fetcher.context(context, startedAt)
+    ) {
+      return undefined;
+    }
+    return fetcher.fetchContext(context, startedAt).then(() => {});
+  };
+
+  /** Fetches the tracks of a context that is about to start, and returns when it starts. */
+  async prepareContext(context: PlaybackContext): Promise<string> {
+    return (await this.#fetcher?.fetchContext(context)) ?? this.#startedAt();
+  }
+
+  /**
+   * Fetches the current track and the next ones. Returns a promise only while the current one is
+   * missing, so that starting a track at hand does not wait.
+   */
+  prepareCurrent(): Promise<void> | undefined {
+    const fetcher = this.#fetcher;
+    const { entries, current } = this.playQueue;
+    const entry = entries[current];
+    if (!fetcher || !entry) {
+      return undefined;
+    }
+    const near = entries
+      .slice(Math.max(0, current - 1), current + 1 + FETCHED_AHEAD)
+      .map(({ trackId }) => trackId);
+    if (near.slice(0, NEAREST).every((id) => fetcher.knows(id))) {
+      return undefined;
+    }
+    // Tracks out of reach play like those that are gone.
+    const fetching = fetcher.fetchTracks(near).catch(() => {});
+    return this.track(entry.trackId) ? undefined : fetching;
+  }
 
   setShared(shared: SharedQueue) {
     this.#shared = shared;
@@ -174,11 +236,16 @@ export class PlayerQueue {
     );
   }
 
-  startContext(context: PlaybackContext, index: number, trackId: TrackId) {
+  startContext(
+    context: PlaybackContext,
+    index: number,
+    trackId: TrackId | null,
+    startedAt: string = this.#startedAt(),
+  ) {
     this.#shared = startSharedQueue(
       { context },
       { index, trackId },
-      { shuffle: this.shuffle, resolve: this.resolve, startedAt: this.#startedAt() },
+      { shuffle: this.shuffle, resolve: this.resolve, startedAt },
     );
   }
 

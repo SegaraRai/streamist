@@ -5,16 +5,23 @@
 
   import { creditWordings, vocalPartners, type VocalPartner } from "#lib/library/artist-credits.ts";
   import { collectionLink } from "#lib/library/collection-ref.ts";
+  import type { LibraryContents } from "#lib/library/library-contents.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
   const client = app.client;
 
-  let { artist }: { artist: Collection } = $props();
+  let {
+    artist,
+    contents,
+  }: {
+    artist: Collection;
+    contents: LibraryContents;
+  } = $props();
 
-  const partners = $derived(vocalPartners(app.library.contents, artist.id));
+  const partners = $derived(vocalPartners(contents, artist.id));
   const wordings = $derived(
-    creditWordings(app.library.contents, artist.id).flatMap(({ creditedAs }) =>
+    creditWordings(contents, artist.id).flatMap(({ creditedAs }) =>
       creditedAs && creditedAs !== artist.title ? [creditedAs] : [],
     ),
   );

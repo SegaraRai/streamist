@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:617
+#: src/lib/api.ts:697
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -149,7 +149,7 @@ msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:370
+#: src/lib/ui/Combobox.svelte:445
 msgid "Create <0>{0}</0>"
 msgstr "<0>{0}</0> を作成"
 
@@ -206,7 +206,7 @@ msgstr "前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:54
+#: src/routes/(app)/+page.svelte:60
 msgid "Home"
 msgstr "ホーム"
 
@@ -272,7 +272,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:483
+#: src/lib/state.svelte.ts:492
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -330,21 +330,21 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:121
+#: src/routes/(app)/+page.svelte:127
 msgid "Pause"
 msgstr "一時停止"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:153
+#: src/routes/(app)/+page.svelte:159
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/routes/(app)/+page.svelte:124
+#: src/routes/(app)/+page.svelte:130
 msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:154
+#: src/routes/(app)/+page.svelte:160
 msgid "Play {0}"
 msgstr "{0}を再生"
 
@@ -381,7 +381,7 @@ msgstr "プライベート、ロスレス、そしてどこからでも。"
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:206
+#: src/routes/(app)/+page.svelte:212
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -406,7 +406,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:123
+#: src/routes/(app)/+page.svelte:129
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -520,7 +520,7 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:411
+#: src/lib/state.svelte.ts:420
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -570,8 +570,8 @@ msgstr "要求された項目が見つかりません。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:77
-#: src/lib/api.ts:446
+#: src/lib/api.ts:83
+#: src/lib/api.ts:526
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -629,7 +629,7 @@ msgid "Try again"
 msgstr "再試行"
 
 #: src/lib/state.svelte.ts:308
-#: src/lib/state.svelte.ts:333
+#: src/lib/state.svelte.ts:342
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
@@ -667,8 +667,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:212
-#: src/routes/(app)/+page.svelte:228
+#: src/routes/(app)/+page.svelte:218
+#: src/routes/(app)/+page.svelte:234
 msgid "View all"
 msgstr "すべて表示"
 
@@ -731,6 +731,6 @@ msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:222
+#: src/routes/(app)/+page.svelte:228
 msgid "Your tracks"
 msgstr "あなたのトラック"

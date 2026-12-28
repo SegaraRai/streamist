@@ -2,9 +2,15 @@ import { compareAlbums, compareArtists, comparePlaylists } from "../library/coll
 import { isPerformingCredit } from "../library/credits.ts";
 import type { PublicLibraryEntity } from "../library/public-library.ts";
 import { compareLibraryTracks } from "../library/track-order.ts";
+import { compareIds } from "../ordering.ts";
 import { MATCH_RANKS, type MatchRank } from "../search/index.ts";
 import { first } from "./first.ts";
-import { isPrimaryCredit, libraryIndexOf, type LibraryIndex } from "./library-index.ts";
+import {
+  isPrimaryCredit,
+  libraryIndexOf,
+  type Credited,
+  type LibraryIndex,
+} from "./library-index.ts";
 import {
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
@@ -131,18 +137,29 @@ const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOpti
   none: () => {},
 };
 
-function selectAlbum(part: PartSelection, album: LibraryIndex["albums"][number]): void {
-  const tracks = part.library.tracks
-    .filter(({ albumId }) => albumId === album.id)
+/** All tracks that the page of an album, artist or playlist shows, in its order. */
+function collectionTracks(library: LibraryIndex, id: string): LibraryIndex["tracks"][number][] {
+  const playlist = library.playlists.find((candidate) => candidate.id === id);
+  if (playlist) {
+    const byId = new Map(library.tracks.map((track) => [track.id, track]));
+    return playlist.entries.flatMap(({ trackId }) => byId.get(trackId) ?? []);
+  }
+  const credits = (credited: Credited) => credited.credits.some(({ artistId }) => artistId === id);
+  const albumIds = new Set([id, ...library.albums.filter(credits).map((album) => album.id)]);
+  return library.tracks
+    .filter((track) => albumIds.has(track.albumId) || credits(track))
     .toSorted(compareLibraryTracks);
+}
+
+function selectAlbum(part: PartSelection, album: LibraryIndex["albums"][number]): void {
+  const tracks = collectionTracks(part.library, album.id);
   part.add(album);
   part.addTracks(tracks.slice(0, PART_COLLECTION_TRACKS));
   part.trackCounts[album.id] = tracks.length;
 }
 
 function selectPlaylist(part: PartSelection, playlist: LibraryIndex["playlists"][number]): void {
-  const byId = new Map(part.library.tracks.map((track) => [track.id, track]));
-  const tracks = playlist.entries.flatMap(({ trackId }) => byId.get(trackId) ?? []);
+  const tracks = collectionTracks(part.library, playlist.id);
   part.ids.add(playlist.id);
   part.addTracks(tracks.slice(0, PART_COLLECTION_TRACKS));
   part.trackCounts[playlist.id] = tracks.length;
@@ -161,12 +178,7 @@ function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][numbe
       )
       .map((album) => album.id),
   );
-  const tracks = part.library.tracks
-    .filter(
-      ({ albumId, credits }) =>
-        albumIds.has(albumId) || credits.some(({ artistId }) => artistId === id),
-    )
-    .toSorted(compareLibraryTracks);
+  const tracks = collectionTracks(part.library, id);
   const shown = tracks.slice(0, PART_COLLECTION_TRACKS);
   part.ids.add(id);
   albums.forEach((album) => {
@@ -245,7 +257,7 @@ export function partOfLibrary(
 /** Reads a stretch of a list from a library in memory. */
 export function stretchOfLibrary(
   entities: readonly PublicLibraryEntity[],
-  { kinds, q, offset, limit }: LibraryListRequest,
+  { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
 ): { entities: PublicLibraryEntity[]; stretch: LibraryStretch } {
   const library = libraryIndexOf(entities);
   const found = q === undefined ? null : searchIndex(library, q);
@@ -256,12 +268,26 @@ export function stretchOfLibrary(
       rank === undefined
         ? library[name]
         : (found?.[name] ?? []).flatMap((match) => (match.rank === rank ? [match.item] : []));
+    if (order === "recent") {
+      const updated = new Map(
+        entities.map((entity) => [
+          entity.id as string,
+          "updatedAt" in entity ? entity.updatedAt : "",
+        ]),
+      );
+      return items
+        .map(({ id }) => id)
+        .toSorted((left, right) =>
+          compareIds(`${updated.get(right)!}${right}`, `${updated.get(left)!}${left}`),
+        );
+    }
     return items
       .toSorted(COMPARED[kind] as (left: unknown, right: unknown) => number)
       .map(({ id }) => id);
   };
-  const ids =
-    q === undefined
+  const ids = collectionId
+    ? collectionTracks(library, collectionId).map(({ id }) => id)
+    : q === undefined
       ? kinds.flatMap((kind) => idsOf(kind))
       : MATCH_RANKS.flatMap((rank) => kinds.flatMap((kind) => idsOf(kind, rank)));
   const shown = ids.slice(offset, offset + limit);
@@ -274,7 +300,13 @@ export function stretchOfLibrary(
   }
   part.addPlaylists(library.playlists.filter(({ id }) => wanted.has(id)));
   const count = (kind: ListKind) =>
-    q === undefined ? library[KIND_ITEMS[kind]].length : (found?.[KIND_ITEMS[kind]].length ?? 0);
+    collectionId
+      ? kind === "track"
+        ? ids.length
+        : 0
+      : q === undefined
+        ? library[KIND_ITEMS[kind]].length
+        : (found?.[KIND_ITEMS[kind]].length ?? 0);
   return {
     entities: entities.filter(({ id }) => part.ids.has(id)),
     stretch: {

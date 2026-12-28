@@ -12,6 +12,7 @@
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { usePageView, useTracks } from "#lib/library/watch-library.svelte.ts";
   import { recentTracks } from "#lib/playback/recent-tracks.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -20,8 +21,9 @@
 
   const app = useApp();
   const client = app.client;
+  const view = usePageView(app.library, () => "home");
 
-  const data = $derived(homePageData(app.library.contents));
+  const data = $derived(homePageData(view.contents));
   /** Track IDs from the live playback hub session, or from SSR data before the hub connects. */
   const playedIds = $derived.by(() => {
     const live = app.player.hub.session;
@@ -37,8 +39,12 @@
       : [];
   });
   const byId = $derived(new Map(data.tracks.map((track) => [track.id, track])));
+  const trackOf = useTracks(app.library, () => playedIds.slice(0, 5));
+  const trackById = {
+    get: (id: string) => byId.get(id) ?? trackOf(id) ?? undefined,
+  };
   const recentlyPlayed = $derived.by(() => {
-    const tracks = recentTracks(app.player.current, playedIds, byId, 5);
+    const tracks = recentTracks(app.player.current, playedIds, trackById, 5);
     return tracks.length ? tracks : data.tracks.slice(0, 5);
   });
   const resumeTrack = $derived(recentlyPlayed[0]);

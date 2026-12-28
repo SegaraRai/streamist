@@ -1,29 +1,24 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { artistPageSections } from "#lib/library/artist-page.ts";
   import ArtistCreditSummary from "#lib/library/ArtistCreditSummary.svelte";
+  import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import { formatCreditRoles } from "#lib/library/credit-role-names.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
-  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
   const client = app.client;
+  const data = useCollectionPage(app, "artist");
 
-  const artistId = $derived(page.params.id ?? "");
-  const data = $derived(collectionDetailPageData(app.library.contents, artistId));
-  const collection = $derived(data.detail?.collection);
-  const sections = $derived(
-    collection ? artistPageSections(app.library.contents, collection.id) : null,
-  );
+  const collection = $derived(data.collection);
+  const sections = $derived(collection ? artistPageSections(data.contents, collection.id) : null);
   const playableTracks = $derived(sections?.playableTracks ?? []);
   const creditedTrackNotes = $derived(
     new Map(
@@ -40,12 +35,6 @@
       other: "# tracks in your library",
     }),
   );
-
-  const redirectState = useCollectionRedirect(app, {
-    entityType: "artist",
-    id: () => artistId,
-    missing: () => !collection && !data.pending,
-  });
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Artist`} · Streamist</title></svelte:head>
@@ -75,7 +64,7 @@
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>
-    <ArtistCreditSummary artist={collection} />
+    <ArtistCreditSummary artist={collection} contents={data.contents} />
     {#if sections.albums.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>
@@ -131,7 +120,7 @@
       </section>
     {/if}
   </div>
-{:else if data.pending || redirectState.checking}
+{:else if data.pending}
   <LibraryLoading />
 {:else}
   <div {...style("page-container empty-state")}>

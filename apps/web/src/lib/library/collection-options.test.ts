@@ -1,0 +1,77 @@
+import type { Collection } from "@streamist/client";
+import { expect, it } from "vite-plus/test";
+
+import { collectionOptions } from "./collection-options.svelte.ts";
+import type { LibraryState } from "./library-state.svelte.ts";
+
+const collection = (kind: Collection["kind"], id: string, others: Partial<Collection> = {}) =>
+  ({
+    id,
+    kind,
+    title: `The ${id}`,
+    trackIds: [],
+    ...others,
+  }) as unknown as Collection;
+
+const ALBUMS = [
+  collection("album", "a", { sortTitle: "A", artist: "Mira" }),
+  collection("album", "b"),
+];
+const LISTS = [collection("playlist", "p"), collection("playlist", "q")];
+
+/** A library on this device, or one that the server searches. */
+const library = (finder?: LibraryState["finder"]) =>
+  ({
+    finder,
+    collections: [...ALBUMS, ...LISTS],
+    recentPlaylists: () => LISTS.toReversed(),
+  }) as unknown as LibraryState;
+
+const idsOf = (options: readonly { id: string }[]) => options.map(({ id }) => id);
+
+it("offers all of a kind that this device has, but the one to leave out", () => {
+  const albums = collectionOptions(library(), {
+    kind: () => "album",
+    detail: ({ artist }) => artist,
+  });
+  expect(albums.search).toBeUndefined();
+  expect(albums.options).toEqual([
+    { id: "a", label: "The a", detail: "Mira", keywords: ["A"] },
+    { id: "b", label: "The b", detail: undefined, keywords: [] },
+  ]);
+
+  const playlists = collectionOptions(library(), {
+    kind: () => "playlist",
+    exclude: () => "p",
+  });
+  expect(idsOf(playlists.options)).toEqual(["q"]);
+});
+
+it("searches the server for those that this device does not have", async () => {
+  const asked: string[] = [];
+  const albums = collectionOptions(
+    library(async (kind, query) => {
+      asked.push(`${kind} ${query}`);
+      return ALBUMS;
+    }),
+    {
+      kind: () => "album",
+      exclude: () => "a",
+      before: () => [{ id: "new", label: "New" }],
+    },
+  );
+  expect(idsOf(albums.options)).toEqual(["new"]);
+  expect(idsOf(await albums.search!("the"))).toEqual(["new", "b"]);
+  expect(asked).toEqual(["album the"]);
+});
+
+it("offers what it is given before anything is typed", () => {
+  const albums = collectionOptions(
+    library(async () => []),
+    {
+      kind: () => "album",
+      offer: () => [{ id: "near", title: "Near" }],
+    },
+  );
+  expect(idsOf(albums.options)).toEqual(["near"]);
+});

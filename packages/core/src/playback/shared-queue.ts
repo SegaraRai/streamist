@@ -176,7 +176,10 @@ export function referencedContextTrackIds(
  * Computes the `startedAt` cutoff for a new referenced context: `max(now, max(track.createdAt))`
  * so clock skew behind the server never excludes tracks already present on the device.
  */
-export function contextStartTime(tracks: readonly ContextTrack[], now: Date = new Date()): string {
+export function contextStartTime(
+  tracks: readonly Pick<ContextTrack, "createdAt">[],
+  now: Date = new Date(),
+): string {
   let latest = now.getTime();
   for (const track of tracks) {
     const created = track.createdAt ? Date.parse(track.createdAt) : Number.NaN;

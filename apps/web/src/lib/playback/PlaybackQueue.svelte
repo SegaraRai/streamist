@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { trackSubject } from "#lib/library/menu-subject.ts";
+  import { useTracks } from "#lib/library/watch-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
@@ -32,6 +33,9 @@
     count: () => allItems.length,
     rowHeight: 64,
   });
+
+  // The entries look their tracks up themselves.
+  useTracks(app.library, () => rows.slice(allItems).map(({ item }) => item.trackId));
 
   const queueRoot = style.ref("queue");
 </script>
@@ -86,76 +90,87 @@
           )}
           role="listitem"
         >
-          <PlaybackTrackRow
-            track={item.track}
-            onplay={() => {
-              void app.player.skipTo(item.entryId);
-            }}
-          >
-            {#snippet actions()}
-              <ActionMenu
-                id={`queue-track-actions-${String(item.entryId)}`}
-                label={$t`Actions for ${item.track.title}`}
-                plain
-                fillsRow
-                subject={trackSubject(item.track)}
-              >
-                {#snippet trigger()}
-                  <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
-                {/snippet}
-                <button
-                  {...style("action-menu-item")}
-                  type="button"
-                  onclick={() => {
-                    playback.playNextAfterCurrent(item.track);
-                  }}
+          {#if item.track}
+            {const track = $derived(item.track)}
+            <PlaybackTrackRow
+              {track}
+              onplay={() => {
+                void app.player.skipTo(item.entryId);
+              }}
+            >
+              {#snippet actions()}
+                <ActionMenu
+                  id={`queue-track-actions-${String(item.entryId)}`}
+                  label={$t`Actions for ${track.title}`}
+                  plain
+                  fillsRow
+                  subject={trackSubject(track)}
                 >
-                  <span {...style("icon-lucide--list-start")}></span>
-                  {$t`Play next`}
-                </button>
-                <button
-                  {...style("action-menu-item")}
-                  type="button"
-                  disabled={place === 0 || item.index <= currentIndex}
-                  onclick={() => {
-                    const above = allItems[place - 1];
-                    if (above) {
-                      playback.moveInQueue(item.entryId, above.index);
-                    }
-                  }}
-                >
-                  <span {...style("icon-lucide--arrow-up")}></span>
-                  {$t`Move track up`}
-                </button>
-                <button
-                  {...style("action-menu-item")}
-                  type="button"
-                  disabled={place === allItems.length - 1 ||
-                    (allItems[place + 1]?.index ?? -1) <= currentIndex}
-                  onclick={() => {
-                    const below = allItems[place + 1];
-                    if (below) {
-                      // Moving past `below` uses `below.index` because removing the current entry shifts it up by one.
-                      playback.moveInQueue(item.entryId, below.index);
-                    }
-                  }}
-                >
-                  <span {...style("icon-lucide--arrow-down")}></span>
-                  {$t`Move track down`}
-                </button>
-                <button
-                  {...style("action-menu-item")}
-                  type="button"
-                  onclick={() => {
-                    playback.removeFromQueue(item.entryId);
-                  }}
-                >
-                  <span {...style("icon-lucide--trash-2")}></span>
-                  {$t`Remove`}
-                </button>
-              </ActionMenu>
-            {/snippet}
-          </PlaybackTrackRow>
+                  {#snippet trigger()}
+                    <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
+                  {/snippet}
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      playback.playNextAfterCurrent(track);
+                    }}
+                  >
+                    <span {...style("icon-lucide--list-start")}></span>
+                    {$t`Play next`}
+                  </button>
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    disabled={place === 0 || item.index <= currentIndex}
+                    onclick={() => {
+                      const above = allItems[place - 1];
+                      if (above) {
+                        playback.moveInQueue(item.entryId, above.index);
+                      }
+                    }}
+                  >
+                    <span {...style("icon-lucide--arrow-up")}></span>
+                    {$t`Move track up`}
+                  </button>
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    disabled={place === allItems.length - 1 ||
+                      (allItems[place + 1]?.index ?? -1) <= currentIndex}
+                    onclick={() => {
+                      const below = allItems[place + 1];
+                      if (below) {
+                        // Moving past `below` uses `below.index` because removing the current entry shifts it up by one.
+                        playback.moveInQueue(item.entryId, below.index);
+                      }
+                    }}
+                  >
+                    <span {...style("icon-lucide--arrow-down")}></span>
+                    {$t`Move track down`}
+                  </button>
+                  <button
+                    {...style("action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      playback.removeFromQueue(item.entryId);
+                    }}
+                  >
+                    <span {...style("icon-lucide--trash-2")}></span>
+                    {$t`Remove`}
+                  </button>
+                </ActionMenu>
+              {/snippet}
+            </PlaybackTrackRow>
+          {:else}
+            <div
+              {...style("flex h-16 px-1 items-center gap-3 border-line border-b")}
+              aria-busy="true"
+            >
+              <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
+              <span {...style("h-3 w-40 max-w-2/3 bg-raised rounded-full")}></span>
+            </div>
+          {/if}
         </div>
       {:else}
         <p {...style("p-4 text-muted")}>

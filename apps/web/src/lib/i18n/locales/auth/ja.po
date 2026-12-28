@@ -17,7 +17,7 @@ msgstr ""
 msgid "Account"
 msgstr "アカウント"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:76
+#: src/lib/agents/AgentConfirmDialog.svelte:78
 msgid "Album"
 msgstr "アルバム"
 
@@ -33,7 +33,7 @@ msgstr "すでにアカウントをお持ちですか？"
 msgid "An agent on this page wants to do the following."
 msgstr "このページのエージェントが、次の操作をしようとしています。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:82
+#: src/lib/agents/AgentConfirmDialog.svelte:84
 msgid "Artist"
 msgstr "アーティスト"
 
@@ -258,7 +258,7 @@ msgstr "ルールも削除されます。ライブラリは変わりません。
 msgid "Its tracks stay in the library."
 msgstr "曲はライブラリに残ります。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:78
+#: src/lib/agents/AgentConfirmDialog.svelte:80
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
@@ -595,7 +595,7 @@ msgstr "このリンクは使えないか、期限が切れています。新し
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:88
+#: src/lib/agents/AgentConfirmDialog.svelte:90
 msgid "Track"
 msgstr "トラック"
 

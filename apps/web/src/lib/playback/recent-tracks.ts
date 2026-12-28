@@ -8,7 +8,7 @@ import type { Track } from "@streamist/client";
 export function recentTracks(
   current: Track | null,
   playedIds: readonly string[],
-  library: ReadonlyMap<string, Track>,
+  library: Pick<ReadonlyMap<string, Track>, "get">,
   limit: number,
 ): Track[] {
   const played = playedIds.flatMap((id) => library.get(id) ?? []);

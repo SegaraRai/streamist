@@ -20,14 +20,18 @@
 
   const LIMIT = 50;
 
+  const SEARCH_PAUSE_MS = 150;
+
   /** Maximum match rank for literal text matches (higher ranks are phonetic/reading matches). */
   const BY_WRITING = 4;
 
   let {
     id,
     label,
-    options,
+    options = [],
+    search,
     selected,
+    selectedLabel,
     exclude,
     placeholder,
     maxlength,
@@ -42,7 +46,14 @@
     id: string;
     /** Accessible label for the combobox input and listbox. */
     label: string;
-    options: readonly ComboboxOption[];
+    options?: readonly ComboboxOption[];
+    /**
+     * Finds the options for a text on the server, instead of among `options`, which are then those
+     * to offer before anything is typed.
+     */
+    search?: ((query: string) => Promise<readonly ComboboxOption[]>) | undefined;
+    /** Label of the selected option, in case `options` does not have it. */
+    selectedLabel?: string | undefined;
     /**
      * Selected option ID displayed when not typing. Omit for add-only fields (e.g. tags) that
      * clear the input after each selection.
@@ -89,7 +100,29 @@
    * add-only mode clears the input after each selection.
    */
   const choosing = $derived(selected !== undefined);
-  const selectedOption = $derived(options.find((option) => option.id === selected) ?? null);
+  /** The last option chosen, which another search may not find. */
+  let chosen = $state.raw<ComboboxOption | null>(null);
+  /** What `search` found last. */
+  let results = $state.raw<{
+    query: string;
+    options: readonly ComboboxOption[];
+  } | null>(null);
+  const known = $derived(results ? results.options : options);
+  const selectedOption = $derived.by(() => {
+    if (!selected) {
+      return null;
+    }
+    const held = [chosen, ...known, ...options].find((option) => option?.id === selected);
+    return (
+      held ??
+      (selectedLabel === undefined
+        ? null
+        : {
+            id: selected,
+            label: selectedLabel,
+          })
+    );
+  });
   // Reuse prepared text cache across keystrokes for the lifetime of the combobox.
   const prepare = textPreparer();
 
@@ -100,7 +133,7 @@
    */
   const found = $derived.by(() => {
     const typed = typing || choosing ? normalized(query) : "";
-    const offered = options.filter((option) => !exclude?.has(option.id));
+    const offered = known.filter((option) => !exclude?.has(option.id));
     if (!typed) {
       return offered.slice(0, LIMIT).map((option) => ({
         option,
@@ -133,7 +166,9 @@
     Boolean(oncreate) &&
       typing &&
       Boolean(query.trim()) &&
-      !options.some((option) => normalized(option.label) === normalized(query)),
+      // Until the search answers, there may be one by this name.
+      (!search || results?.query === normalized(query)) &&
+      !known.some((option) => normalized(option.label) === normalized(query)),
   );
   const rows = $derived(matches.length + (creatable ? 1 : 0));
   /**
@@ -159,6 +194,7 @@
     const option = matches[index];
     if (option) {
       created = null;
+      chosen = option;
       onselect(option);
     } else if (creatable && index === matches.length) {
       const name = query.trim();
@@ -180,8 +216,45 @@
     readings ??= await loadSearchReadings().catch(() => null);
   }
 
+  let pause: ReturnType<typeof setTimeout> | undefined;
+
+  /** Asks `search` for the typed text, once typing pauses. */
+  function lookUp(milliseconds: number) {
+    clearTimeout(pause);
+    if (!search) {
+      return;
+    }
+    const find = search;
+    pause = setTimeout(() => {
+      const asked = normalized(query);
+      if (!asked && options.length) {
+        results = null;
+        return;
+      }
+      find(query.trim()).then(
+        (answer) => {
+          if (asked === normalized(query)) {
+            results = {
+              query: asked,
+              options: answer,
+            };
+          }
+        },
+        // Typing on tries again.
+        () => {},
+      );
+    }, milliseconds);
+  }
+
+  $effect(() => () => {
+    clearTimeout(pause);
+  });
+
   /** Opens the listbox and highlights the currently selected option if visible. */
   function openOptions() {
+    if (!open) {
+      lookUp(0);
+    }
     if (!open && !typing) {
       moved = Math.max(
         0,
@@ -198,6 +271,7 @@
   function settle() {
     if (choosing && typing && exactMatch && exactMatch.id !== selected) {
       created = null;
+      chosen = exactMatch;
       onselect(exactMatch);
     }
     open = false;
@@ -241,6 +315,7 @@
     bind:value={query}
     oninput={() => {
       void loadReadings();
+      lookUp(SEARCH_PAUSE_MS);
       created = null;
       typing = true;
       open = true;

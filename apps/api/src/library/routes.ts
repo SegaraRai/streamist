@@ -1,12 +1,18 @@
 import {
+  ArtistsNamedRequestSchema,
   EntityRedirectTypeSchema,
   LibrarySearchRequestSchema,
   MatchTracksRequestSchema,
   ReadEntitiesRequestSchema,
+  SimilarCollectionsRequestSchema,
 } from "@streamist/core/api";
 import { RetryJobRequestSchema, TransformQueueMessageSchema } from "@streamist/core/ingest";
 import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
-import { LibraryListRequestSchema, LibraryViewSchema } from "@streamist/core/library-part";
+import {
+  LibraryListRequestSchema,
+  LibraryPartRequestSchema,
+  LibraryViewSchema,
+} from "@streamist/core/library-part";
 import { LibraryQueryRequestSchema } from "@streamist/core/library-sql";
 import {
   AUTO_LOCALE,
@@ -14,6 +20,7 @@ import {
   localeSetting,
   resolveLocale,
 } from "@streamist/core/locale";
+import { TrackIdsRequestSchema } from "@streamist/core/playback";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -252,6 +259,38 @@ library.get(
   requireScope("library:read"),
   defineAppHandler({ query: LibraryListRequestSchema })(async (context, { query }) =>
     callerLibrary(context).list(libraryCaller(context), query),
+  ),
+);
+
+library.get(
+  "/part",
+  requireScope("library:read"),
+  defineAppHandler({ query: LibraryPartRequestSchema })(async (context, { query }) =>
+    callerLibrary(context).part(libraryCaller(context), query),
+  ),
+);
+
+library.get(
+  "/track-ids",
+  requireScope("library:read"),
+  defineAppHandler({ query: TrackIdsRequestSchema })(async (context, { query }) =>
+    callerLibrary(context).trackIds(libraryCaller(context), query),
+  ),
+);
+
+library.post(
+  "/artists/named",
+  requireScope("library:read"),
+  defineAppHandler({ json: ArtistsNamedRequestSchema })(async (context, { json }) =>
+    resultResponse(await callerLibrary(context).artistsNamed(libraryCaller(context), json)),
+  ),
+);
+
+library.get(
+  "/similar",
+  requireScope("library:read"),
+  defineAppHandler({ query: SimilarCollectionsRequestSchema })(async (context, { query }) =>
+    resultResponse(await callerLibrary(context).similarCollections(libraryCaller(context), query)),
   ),
 );
 

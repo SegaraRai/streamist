@@ -17,7 +17,7 @@ msgstr ""
 msgid "Account"
 msgstr "Account"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:76
+#: src/lib/agents/AgentConfirmDialog.svelte:78
 msgid "Album"
 msgstr "Album"
 
@@ -33,7 +33,7 @@ msgstr "Already have an account?"
 msgid "An agent on this page wants to do the following."
 msgstr "An agent on this page wants to do the following."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:82
+#: src/lib/agents/AgentConfirmDialog.svelte:84
 msgid "Artist"
 msgstr "Artist"
 
@@ -258,7 +258,7 @@ msgstr "Its rules are deleted. The library is not changed."
 msgid "Its tracks stay in the library."
 msgstr "Its tracks stay in the library."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:78
+#: src/lib/agents/AgentConfirmDialog.svelte:80
 msgid "Its tracks, images and files are deleted too."
 msgstr "Its tracks, images and files are deleted too."
 
@@ -595,7 +595,7 @@ msgstr "This link does not work or has expired. Ask for a new one."
 msgid "This page has expired. Start again from the app."
 msgstr "This page has expired. Start again from the app."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:88
+#: src/lib/agents/AgentConfirmDialog.svelte:90
 msgid "Track"
 msgstr "Track"
 

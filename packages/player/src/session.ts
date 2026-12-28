@@ -353,6 +353,9 @@ export class PlayerSession {
     if (!session?.state || session.activeDeviceId) {
       return false;
     }
+    if (this.#queue.prepareWire(session.state.queue)) {
+      return false;
+    }
     this.#queue.applyWire(session.state.queue);
     this.#queue.repeat = session.state.repeat;
     this.#queue.shuffle = session.state.shuffled;
@@ -378,7 +381,22 @@ export class PlayerSession {
       this.#stopMirror();
       return;
     }
+    const preparing = this.#queue.prepareWire(state.queue);
+    if (preparing) {
+      this.#stopMirror();
+      preparing.then(
+        () => {
+          if (this.hub.session?.state === state && this.controlled && !this.hub.isPlayer) {
+            this.#mirror();
+          }
+        },
+        // The next state that the hub sends tries again.
+        () => {},
+      );
+      return;
+    }
     this.#queue.applyWire(state.queue);
+    void this.#queue.prepareCurrent();
     this.#callbacks.onTrackChanged();
     this.#audio.playing = Boolean(this.hub.session?.activeConnectionId && state.playing);
     this.#queue.repeat = state.repeat;
@@ -415,6 +433,11 @@ export class PlayerSession {
   async #applyPlaybackState(state: PlaybackState) {
     this.#applyingRemotePlayback = true;
     try {
+      const epoch = this.#audio.epoch;
+      await this.#queue.prepareWire(state.queue);
+      if (epoch !== this.#audio.epoch) {
+        return;
+      }
       this.#queue.applyWire(state.queue);
       this.#callbacks.onTrackChanged();
       this.#queue.repeat = state.repeat;

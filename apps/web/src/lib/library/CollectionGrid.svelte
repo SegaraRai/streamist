@@ -37,11 +37,15 @@
     collections: allCollections,
     context,
     rows,
+    ondraw,
   }: {
-    collections: Collection[];
+    /** Those that are `undefined` are still on their way. */
+    collections: readonly (Collection | undefined)[];
     context?: string;
     /** Restricts display to a single row fitting the grid's current column count. */
     rows?: 1;
+    /** Called with the range of items that is drawn. */
+    ondraw?: (start: number, end: number) => void;
   } = $props();
 
   const app = useApp();
@@ -60,15 +64,17 @@
 
   const grid = new MeasuredGrid({
     kind: () => "collections",
-    keys: () => collections.map(({ id }) => id),
+    keys: () => collections.map((item, index) => item?.id ?? `waiting-${String(index)}`),
     // Always render the view-transition target card before scroll restoration completes.
     include: () =>
-      collections.findIndex((item) => app.collectionViewTransitionTarget === collectionKey(item)),
+      collections.findIndex(
+        (item) => item && app.collectionViewTransitionTarget === collectionKey(item),
+      ),
   });
   const columns = $derived(grid.columns ?? 1);
   // Before column count is measured, CSS clips overflow beyond the requested row count.
   const clipped = $derived(rows !== undefined && grid.columns === null);
-  const collections: Collection[] = $derived(
+  const collections: readonly (Collection | undefined)[] = $derived(
     rows ? allCollections.slice(0, (grid.columns ?? MAX_COLUMNS) * rows) : allCollections,
   );
   const drawn = $derived(grid.window);
@@ -78,6 +84,10 @@
       index: drawn.start + offset,
     })),
   );
+
+  $effect(() => {
+    ondraw?.(drawn.start, drawn.end);
+  });
 
   async function openMenu(event: MouseEvent, item: Collection) {
     if (event.defaultPrevented || !isPointerContextMenu(event) || wantsBrowserMenu(event)) {
@@ -153,15 +163,10 @@
   }
 
   function play(item: Collection) {
-    const tracks = app.library.playableTracks(item);
-    if (tracks[0]) {
-      app.player.play(tracks[0], tracks, {
-        source: {
-          kind: item.kind,
-          id: item.id,
-        },
-      });
-    }
+    void app.player.playListed(app.library.tracksToPlay(item), {
+      kind: item.kind,
+      id: item.id,
+    });
   }
 
   /** Plays the collection on Shift+Enter (preventing the browser's default new-window link behavior). */
@@ -209,139 +214,154 @@
     )}
     data-clipped={clipped}
   >
-    {#each visible as entry (entry.item.id)}
-      {const item = $derived(entry.item)}
-      <article
-        {@attach actionMenuOnLongPress((press) => {
-          void showMenu(item, null, (menu) => {
-            openActionMenuOnPress(menu, press);
-          });
-        })}
-        {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem] press-card")}
-        role="listitem"
-        aria-posinset={entry.index + 1}
-        aria-setsize={collections.length}
-        data-collection-transition-target={app.collectionViewTransitionTarget ===
-          collectionKey(item)}
-        data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
-        data-button-menu={menuFromButton && (menuOpen || dialogOpen) && menuTarget?.id === item.id}
-        oncontextmenu={(event) => {
-          void openMenu(event, item);
-        }}
-      >
-        <div {...style("relative")}>
-          <a
-            {...style(
-              "block w-full p-0 bg-transparent transition-[filter] duration-200 artwork-shape",
-              {
-                [gridItem("or(hover,data-[menu-open=true])")]: "actionable:brightness-110",
-              },
-            )}
-            href={client.href(collectionPath(item))}
-            data-kind={item.kind}
-            aria-label={item.title}
-            aria-keyshortcuts="Shift+Enter"
-            onclick={() => {
-              prepareTransition(item);
-            }}
-            onkeydown={(event) => {
-              playByKey(event, item);
-            }}
-          >
-            <span
-              {...style("block", {
-                "collection-target:": collectionTransition.for("artwork"),
-              })}
-            >
-              <Artwork id={item.id} title={item.title} artwork={item.artwork} kind={item.kind} />
-            </span>
-          </a>
-          <button
-            {...style(
-              "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-split:hidden",
-              {
-                "focus-visible:": "actionable:opacity-100 actionable:translate-y-0",
-                [gridItem("or(hover,data-[button-menu=true])")]:
-                  "actionable:opacity-100 actionable:translate-y-0",
-              },
-            )}
-            type="button"
-            aria-label={$t`Play ${item.title}`}
-            onclick={() => {
-              play(item);
-            }}
-          >
-            <span {...style("icon-ui--play text-lg")}></span>
-          </button>
-        </div>
-        <div {...style("grid w-full pt-3 content-start gap-1 text-left")}>
-          <div {...style("flex min-w-0 items-start gap-1")}>
-            <!-- The artwork link above navigates to the same URL and serves as the single Tab stop. -->
+    {#each visible as entry (entry.item?.id ?? `waiting-${String(entry.index)}`)}
+      {#if entry.item}
+        {const item = $derived(entry.item)}
+        <article
+          {@attach actionMenuOnLongPress((press) => {
+            void showMenu(item, null, (menu) => {
+              openActionMenuOnPress(menu, press);
+            });
+          })}
+          {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem] press-card")}
+          role="listitem"
+          aria-posinset={entry.index + 1}
+          aria-setsize={collections.length}
+          data-collection-transition-target={app.collectionViewTransitionTarget ===
+            collectionKey(item)}
+          data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
+          data-button-menu={menuFromButton &&
+            (menuOpen || dialogOpen) &&
+            menuTarget?.id === item.id}
+          oncontextmenu={(event) => {
+            void openMenu(event, item);
+          }}
+        >
+          <div {...style("relative")}>
             <a
-              {...style("w-fit max-w-full flex-1 text-left bg-transparent")}
+              {...style(
+                "block w-full p-0 bg-transparent transition-[filter] duration-200 artwork-shape",
+                {
+                  [gridItem("or(hover,data-[menu-open=true])")]: "actionable:brightness-110",
+                },
+              )}
               href={client.href(collectionPath(item))}
-              tabindex="-1"
+              data-kind={item.kind}
+              aria-label={item.title}
+              aria-keyshortcuts="Shift+Enter"
               onclick={() => {
                 prepareTransition(item);
               }}
-            >
-              <strong
-                {...style("line-clamp-2 leading-snug", {
-                  "collection-target:": collectionTransition.for("title"),
-                })}
-              >
-                {item.title}
-              </strong>
-            </a>
-            <!-- On touch screens, long-press opens the menu; keep the button visually hidden for
-                 screen readers and keyboard users to save space beside the title. -->
-            <button
-              {...style(
-                "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
-                "focus-visible:opacity-100 hoverless:not-focus-visible:sr-only",
-                { [gridItem("or(hover,data-[button-menu=true])")]: "opacity-100" },
-              )}
-              type="button"
-              aria-label={$t`Actions for ${item.title}`}
-              aria-haspopup="menu"
-              aria-expanded={menuFromButton && menuOpen && menuTarget?.id === item.id}
-              data-card-menu
-              onclick={(event) => {
-                void showMenu(item, event.currentTarget);
+              onkeydown={(event) => {
+                playByKey(event, item);
               }}
             >
-              <span {...style("icon-lucide--ellipsis text-lg")}></span>
+              <span
+                {...style("block", {
+                  "collection-target:": collectionTransition.for("artwork"),
+                })}
+              >
+                <Artwork id={item.id} title={item.title} artwork={item.artwork} kind={item.kind} />
+              </span>
+            </a>
+            <button
+              {...style(
+                "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-split:hidden",
+                {
+                  "focus-visible:": "actionable:opacity-100 actionable:translate-y-0",
+                  [gridItem("or(hover,data-[button-menu=true])")]:
+                    "actionable:opacity-100 actionable:translate-y-0",
+                },
+              )}
+              type="button"
+              aria-label={$t`Play ${item.title}`}
+              onclick={() => {
+                play(item);
+              }}
+            >
+              <span {...style("icon-ui--play text-lg")}></span>
             </button>
           </div>
-          <span
-            {...style("flex min-w-0 justify-between gap-3 text-xs", {
-              "collection-target:": collectionTransition.for("subtitle"),
-            })}
-          >
-            {#if item.kind !== "album"}
-              <span {...style("text-muted")}>
-                {$plural(item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length, {
-                  one: "# track",
-                  other: "# tracks",
-                })}
-              </span>
-            {:else}
-              <span {...style("truncate min-w-0 text-muted")}>
-                <ArtistLine
-                  text={item.artist ?? ""}
-                  credits={item.credits}
-                  artistId={item.primaryArtistId}
-                />
-              </span>
-              {#if item.year}
-                <span {...style("flex-none text-muted tabular-nums")}>
-                  {item.year}
+          <div {...style("grid w-full pt-3 content-start gap-1 text-left")}>
+            <div {...style("flex min-w-0 items-start gap-1")}>
+              <!-- The artwork link above navigates to the same URL and serves as the single Tab stop. -->
+              <a
+                {...style("w-fit max-w-full flex-1 text-left bg-transparent")}
+                href={client.href(collectionPath(item))}
+                tabindex="-1"
+                onclick={() => {
+                  prepareTransition(item);
+                }}
+              >
+                <strong
+                  {...style("line-clamp-2 leading-snug", {
+                    "collection-target:": collectionTransition.for("title"),
+                  })}
+                >
+                  {item.title}
+                </strong>
+              </a>
+              <!-- On touch screens, long-press opens the menu; keep the button visually hidden for
+                 screen readers and keyboard users to save space beside the title. -->
+              <button
+                {...style(
+                  "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
+                  "focus-visible:opacity-100 hoverless:not-focus-visible:sr-only",
+                  { [gridItem("or(hover,data-[button-menu=true])")]: "opacity-100" },
+                )}
+                type="button"
+                aria-label={$t`Actions for ${item.title}`}
+                aria-haspopup="menu"
+                aria-expanded={menuFromButton && menuOpen && menuTarget?.id === item.id}
+                data-card-menu
+                onclick={(event) => {
+                  void showMenu(item, event.currentTarget);
+                }}
+              >
+                <span {...style("icon-lucide--ellipsis text-lg")}></span>
+              </button>
+            </div>
+            <span
+              {...style("flex min-w-0 justify-between gap-3 text-xs", {
+                "collection-target:": collectionTransition.for("subtitle"),
+              })}
+            >
+              {#if item.kind !== "album"}
+                <span {...style("text-muted")}>
+                  {$plural(item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length, {
+                    one: "# track",
+                    other: "# tracks",
+                  })}
                 </span>
+              {:else}
+                <span {...style("truncate min-w-0 text-muted")}>
+                  <ArtistLine
+                    text={item.artist ?? ""}
+                    credits={item.credits}
+                    artistId={item.primaryArtistId}
+                  />
+                </span>
+                {#if item.year}
+                  <span {...style("flex-none text-muted tabular-nums")}>
+                    {item.year}
+                  </span>
+                {/if}
               {/if}
-            {/if}
-          </span>
+            </span>
+          </div>
+        </article>
+      {:else}
+        <div
+          role="listitem"
+          aria-busy="true"
+          aria-posinset={entry.index + 1}
+          aria-setsize={collections.length}
+        >
+          <span {...style("block aspect-square bg-raised rounded-artwork")}></span>
+          <span {...style("block mt-4 h-3 w-2/3 bg-raised rounded-full")}></span>
+          <span {...style("block mt-2.5 h-2.5 w-2/5 bg-raised rounded-full")}></span>
         </div>
-      </article>
+      {/if}
     {/each}
   </div>
 </div>

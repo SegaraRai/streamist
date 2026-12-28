@@ -41,7 +41,7 @@ export function useCollectionRedirect(
       checkedId = id;
       if (targetId && targetId !== id) {
         // Refresh the local snapshot if the merge happened on another device or via CLI.
-        if (!app.library.collectionById(options.entityType, targetId)) {
+        if (!app.library.remote && !app.library.collectionById(options.entityType, targetId)) {
           await app.sync().catch(() => {});
           if (cancelled) {
             return;

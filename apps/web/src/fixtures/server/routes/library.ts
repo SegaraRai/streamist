@@ -1,7 +1,13 @@
+import {
+  ArtistsNamedRequestSchema,
+  ReadEntitiesRequestSchema,
+  SimilarCollectionsRequestSchema,
+} from "@streamist/core/api";
 import type { PublicJobDetail, PublicJobSummary } from "@streamist/core/ingest";
-import { EntitySchema } from "@streamist/core/library";
+import { EntitySchema, artistNameKey, type PublicLibraryEntity } from "@streamist/core/library";
 import {
   LibraryListRequestSchema,
+  LibraryPartRequestSchema,
   LibraryViewSchema,
   libraryIndexOf,
   partOfLibrary,
@@ -15,12 +21,16 @@ import {
   previewArtistSplit,
 } from "@streamist/core/management";
 import {
+  TrackIdsRequestSchema,
+  packIds,
   playbackSummary,
   playerLibraryOf,
   playerView,
   playerViewTrackIds,
+  trackIdsOfLibrary,
 } from "@streamist/core/playback";
 import { UserIdSchema, createUuidV7 } from "@streamist/core/primitives";
+import { sortByNameSimilarity } from "@streamist/core/text";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 
@@ -40,6 +50,23 @@ import {
 function toJobSummary(detail: PublicJobDetail): PublicJobSummary {
   const { files: _files, ...summary } = detail;
   return summary;
+}
+
+interface Named {
+  id: string;
+  title: string;
+  aliases: readonly string[];
+}
+
+function namesOf(entities: readonly PublicLibraryEntity[], kind: "album" | "artist"): Named[] {
+  return entities.flatMap((entity): Named[] => {
+    if (entity.entityType !== kind) {
+      return [];
+    }
+    return entity.entityType === "artist"
+      ? [{ id: entity.id, title: entity.name, aliases: entity.aliases }]
+      : [{ id: entity.id, title: entity.title, aliases: [] }];
+  });
 }
 
 export const libraryRoutes = new Hono<FixtureEnv>()
@@ -79,8 +106,12 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       library: {
         // For large libraries, return only the subset required by the requested page view, matching the API.
         ...(partial
-          ? partOfLibrary(entities, view.data, { query: c.req.query("q") })
-          : { entities }),
+          ? partOfLibrary(entities, view.data, {
+              query: c.req.query("q"),
+            })
+          : {
+              entities,
+            }),
         revision: state.revision,
       },
     });
@@ -98,6 +129,90 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       revision: c.get("state").revision,
       ...stretch,
       entities,
+    });
+  })
+  .get("/library/part", (c) => {
+    const request = LibraryPartRequestSchema.safeParse(c.req.query());
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const { view, q } = request.data;
+    return ok(c, {
+      revision: c.get("state").revision,
+      ...partOfLibrary(fixtureEntitiesFor(c.get("profile")), view, {
+        query: q,
+      }),
+    });
+  })
+  .get("/library/track-ids", (c) => {
+    const request = TrackIdsRequestSchema.safeParse(c.req.query());
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const { startedAt, ids } = trackIdsOfLibrary(
+      fixtureEntitiesFor(c.get("profile")),
+      request.data,
+    );
+    return ok(c, {
+      revision: c.get("state").revision,
+      startedAt,
+      ids: packIds(ids),
+    });
+  })
+  .post("/library/entities", async (c) => {
+    const request = ReadEntitiesRequestSchema.safeParse(await readJsonBody(c));
+    if (!request.success || !("ids" in request.data)) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const { ids, contents } = request.data;
+    const entities = fixtureEntitiesFor(c.get("profile"));
+    const wanted = new Set<string>(ids);
+    const tracks = entities.filter(
+      (entity) =>
+        entity.entityType === "track" &&
+        (wanted.has(entity.id) || (contents && wanted.has(entity.albumId))),
+    );
+    const named = selectTracks(
+      libraryIndexOf(entities),
+      tracks.map(({ id }) => id),
+    );
+    return ok(c, {
+      revision: c.get("state").revision,
+      entities: entities.filter(
+        (entity) =>
+          wanted.has(entity.id) ||
+          named.has(entity.id) ||
+          (contents && entity.entityType === "image" && wanted.has(entity.owner.id)),
+      ),
+      next: null,
+    });
+  })
+  .get("/library/similar", (c) => {
+    const request = SimilarCollectionsRequestSchema.safeParse(c.req.query());
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const { kind, id, limit } = request.data;
+    const names = namesOf(fixtureEntitiesFor(c.get("profile")), kind);
+    const subject = names.find((item) => item.id === id);
+    const others = names.filter((item) => item !== subject);
+    return ok(c, {
+      total: others.length,
+      collections: subject ? sortByNameSimilarity(subject, others).slice(0, limit) : [],
+    });
+  })
+  .post("/library/artists/named", async (c) => {
+    const request = ArtistsNamedRequestSchema.safeParse(await readJsonBody(c));
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const wanted = new Set(request.data.names.map(artistNameKey));
+    return ok(c, {
+      artists: namesOf(fixtureEntitiesFor(c.get("profile")), "artist").flatMap((artist) =>
+        [artist.title, ...artist.aliases].some((name) => wanted.has(artistNameKey(name)))
+          ? [{ ...artist, credits: 1 }]
+          : [],
+      ),
     });
   })
   .get("/session", (c) => {

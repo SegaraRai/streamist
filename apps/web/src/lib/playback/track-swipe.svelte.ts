@@ -24,9 +24,25 @@ export class TrackSwipe {
   offset = $state(0);
   /** CSS transition duration in milliseconds (0 while actively dragging). */
   duration = $state(0);
-  readonly neighbors = $derived.by(() =>
-    queueNeighbors(this.#player.queue, this.#player.currentIndex, this.#player.upcoming),
-  );
+  /** The entries around the current one, once their tracks are at hand. */
+  readonly neighbors = $derived.by(() => {
+    const { previous, next } = queueNeighbors(
+      this.#player.queue,
+      this.#player.currentIndex,
+      this.#player.upcoming,
+    );
+    const shown = (item: typeof next) =>
+      item?.track
+        ? {
+            entryId: item.entryId,
+            track: item.track,
+          }
+        : null;
+    return {
+      previous: shown(previous),
+      next: shown(next),
+    };
+  });
   /** Distance in pixels between adjacent track panes. */
   distance: () => number = () => innerWidth;
 
@@ -47,7 +63,7 @@ export class TrackSwipe {
   #lastTime = 0;
   #velocity = 0;
   #settling: {
-    target: PlaybackQueueItem<Track> | null;
+    target: Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
 
@@ -205,11 +221,11 @@ export class TrackSwipe {
   }
 
   /** Returns the neighbor track revealed by a horizontal drag of `delta` pixels. */
-  #toward(delta: number): PlaybackQueueItem<Track> | null {
+  #toward(delta: number): Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null {
     return delta > 0 ? this.neighbors.previous : this.neighbors.next;
   }
 
-  #settle(target: PlaybackQueueItem<Track> | null, velocity: number) {
+  #settle(target: Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null, velocity: number) {
     clearTimeout(this.#settling?.timer);
     const distance = this.distance();
     const end = target ? Math.sign(this.offset) * distance : 0;

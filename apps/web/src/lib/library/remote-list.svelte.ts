@@ -22,6 +22,8 @@ export interface ListSubject {
   kinds: readonly ListKind[];
   /** Lists what a search finds instead of everything. */
   query?: string;
+  /** Lists what was changed last first. */
+  order?: "recent";
 }
 
 /** A stretch of a list as pages show it. */
@@ -41,7 +43,8 @@ export type ReadStretch<T> = (
   signal: AbortSignal,
 ) => Promise<ListStretch<T>>;
 
-const keyOf = ({ kinds, query }: ListSubject) => JSON.stringify([kinds, query ?? null]);
+const keyOf = ({ kinds, query, order }: ListSubject) =>
+  JSON.stringify([kinds, query ?? null, order ?? null]);
 
 /** Reads stretches from the server, picking the items out of what came with them. */
 export function serverStretches<T extends { id: string }>(
@@ -49,11 +52,12 @@ export function serverStretches<T extends { id: string }>(
   client: () => ClientContext,
   pick: (contents: LibraryContents) => readonly T[],
 ): ReadStretch<T> {
-  return async ({ kinds, query }, at, signal) => {
+  return async ({ kinds, query, order }, at, signal) => {
     const request: LibraryListRequest = {
       kinds,
       ...at,
       ...(query !== undefined && { q: query }),
+      ...(order && { order }),
     };
     const { entities, ids, total, counts, revision, ...tracked } = await readList(
       client(),
@@ -84,6 +88,7 @@ export function serverStretches<T extends { id: string }>(
  */
 export class RemoteList<T> {
   readonly #read: ReadStretch<T>;
+  readonly #stretch: number;
   #subject: ListSubject | null = null;
   #key = $state<string | null>(null);
   /** Numbers what is on its way, so that answers for an earlier list are dropped. */
@@ -102,8 +107,9 @@ export class RemoteList<T> {
   #shown = $state<string | null>(null);
   failed = $state(false);
 
-  constructor(read: ReadStretch<T>) {
+  constructor(read: ReadStretch<T>, stretch = STRETCH) {
     this.#read = read;
+    this.#stretch = stretch;
   }
 
   /** Whether another list was asked for than the one that is shown. */
@@ -157,7 +163,7 @@ export class RemoteList<T> {
   more(): void {
     const next = this.items.indexOf(undefined);
     if (next >= 0) {
-      void this.#load(Math.floor(next / STRETCH));
+      void this.#load(Math.floor(next / this.#stretch));
     }
   }
 
@@ -184,7 +190,11 @@ export class RemoteList<T> {
     const last = Math.max(0, this.items.length - 1);
     const from = Math.max(0, this.#window.start - AHEAD);
     const to = Math.min(last, this.#window.end + AHEAD);
-    for (let index = Math.floor(from / STRETCH); index <= Math.floor(to / STRETCH); index += 1) {
+    for (
+      let index = Math.floor(from / this.#stretch);
+      index <= Math.floor(to / this.#stretch);
+      index += 1
+    ) {
       void this.#load(index);
     }
   }
@@ -196,7 +206,7 @@ export class RemoteList<T> {
     }
     this.#asked.add(index);
     const generation = this.#generation;
-    const offset = index * STRETCH;
+    const offset = index * this.#stretch;
     this.#reading += 1;
     let stretch;
     try {
@@ -204,7 +214,7 @@ export class RemoteList<T> {
         subject,
         {
           offset,
-          limit: STRETCH,
+          limit: this.#stretch,
         },
         this.#abort.signal,
       );
@@ -238,5 +248,9 @@ export class RemoteList<T> {
     this.items = items;
     this.counts = stretch.counts;
     this.#shown = this.#key;
+    if (!joins && this.#window.end > 0) {
+      // It may have been scrolled on while this was on its way.
+      this.#loadWindow();
+    }
   }
 }

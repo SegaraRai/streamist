@@ -1,6 +1,32 @@
 import type { Track } from "@streamist/client";
 import type { PlaybackQueueEntry } from "@streamist/core/playback";
+import type { TrackId } from "@streamist/core/primitives";
 import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
+
+/** An entry of the queue; its track is looked up when shown, as the queue may name all of them. */
+export type QueueListItem = PlaybackQueueItem<Track | null> & { readonly trackId: TrackId };
+
+class QueueItem implements QueueListItem {
+  readonly #queue: PlayerQueue;
+
+  readonly entryId: number;
+  readonly trackId: TrackId;
+  readonly user: boolean;
+  readonly index: number;
+
+  constructor(queue: PlayerQueue, { index, entryId, trackId, user }: PlaybackQueueEntry) {
+    this.#queue = queue;
+    this.entryId = entryId;
+    this.trackId = trackId;
+    this.user = user;
+    this.index = index;
+  }
+
+  /** Null until it is fetched. */
+  get track(): Track | null {
+    return this.#queue.track(this.trackId);
+  }
+}
 
 /**
  * Reactive UI projection of `PlayerQueue`: resolves queue entries against loaded library tracks
@@ -21,20 +47,20 @@ export class QueueList {
         currentIndex: items.findIndex(({ index }) => index === current.index),
       };
     }
-    const items: PlaybackQueueItem<Track>[] = [];
+    const items: QueueListItem[] = [];
     let currentIndex = -1;
     playQueue.entries.forEach((entry, index) => {
-      const track = this.#queue.track(entry.trackId);
-      if (track) {
+      if (this.#queue.has(entry.trackId)) {
         if (index === playQueue.current) {
           currentIndex = items.length;
         }
-        items.push({
-          entryId: entry.id,
-          track,
-          user: entry.user,
-          index,
-        });
+        items.push(
+          new QueueItem(this.#queue, {
+            ...entry,
+            entryId: entry.id,
+            index,
+          }),
+        );
       }
     });
     return {
@@ -48,7 +74,7 @@ export class QueueList {
    * next pass up to the current track (or the first track already listed), omitting queued tracks
    * that have already played.
    */
-  readonly upcoming: readonly PlaybackQueueItem<Track>[] = $derived.by(() => {
+  readonly upcoming: readonly QueueListItem[] = $derived.by(() => {
     const { rendered } = this.#queue;
     if (rendered) {
       return this.#renderedItems(rendered.upcoming);
@@ -61,7 +87,7 @@ export class QueueList {
     this.#queue = queue;
   }
 
-  get items(): readonly PlaybackQueueItem<Track>[] {
+  get items(): readonly QueueListItem[] {
     return this.#items.items;
   }
 
@@ -75,10 +101,9 @@ export class QueueList {
     return this.#queue.rendered?.upcomingCount ?? this.upcoming.length;
   }
 
-  #renderedItems(entries: readonly PlaybackQueueEntry[]): PlaybackQueueItem<Track>[] {
-    return entries.flatMap(({ index, entryId, trackId, user }) => {
-      const track = this.#queue.track(trackId);
-      return track ? [{ index, entryId, track, user }] : [];
-    });
+  #renderedItems(entries: readonly PlaybackQueueEntry[]): QueueListItem[] {
+    return entries.flatMap((entry) =>
+      this.#queue.has(entry.trackId) ? [new QueueItem(this.#queue, entry)] : [],
+    );
   }
 }

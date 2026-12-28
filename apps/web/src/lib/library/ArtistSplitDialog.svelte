@@ -42,10 +42,7 @@
       chosen,
       credits,
       created,
-      new Map([
-        ...app.library.artists().map(({ id: artistId, title }) => [artistId, title] as const),
-        ...Object.entries(created),
-      ]),
+      new Map([...app.library.artistNames, ...Object.entries(created)]),
     ),
   );
   const requestKey = $derived(JSON.stringify(request));
@@ -57,26 +54,35 @@
   );
 
   /** Drafts credits from the artist's name, using artists of the library where the names match. */
-  function suggestedCredits(): CreditDraft[] {
-    const others = app.library.collections.filter(
-      (other) => other.kind === "artist" && other.id !== artist.id,
-    );
-    const counts = new Map<string, number>();
-    const albums = app.library.collections.filter(({ kind }) => kind === "album");
-    for (const { credits: list } of [...albums, ...app.library.tracks]) {
-      for (const { artistId } of list ?? []) {
-        counts.set(artistId, (counts.get(artistId) ?? 0) + 1);
+  async function suggestedCredits(): Promise<CreditDraft[]> {
+    const asked = new Set<string>();
+    let others: Awaited<ReturnType<typeof app.library.artistsNamed>> = [];
+    let parts: SuggestedPart[] | null = null;
+    // Which names to look up shows as the split tries them, and what is found leads to others.
+    for (let round = 0; round < 4; round += 1) {
+      const names = new Set(
+        others.flatMap(({ title, aliases }) => [title, ...aliases].map(artistNameKey)),
+      );
+      const before = asked.size;
+      parts = suggestSplit(artist.title, (name) => {
+        asked.add(name);
+        return names.has(artistNameKey(name));
+      });
+      for (const { name } of parts ?? []) {
+        asked.add(name);
       }
+      if (asked.size === before) {
+        break;
+      }
+      others = (await app.library.artistsNamed([...asked].slice(0, 200))).filter(
+        (other) => other.id !== artist.id,
+      );
     }
-    const names = new Set(
-      others.flatMap(({ title, aliases }) => [title, ...(aliases ?? [])].map(artistNameKey)),
-    );
-    const parts: SuggestedPart[] = suggestSplit(artist.title, (name) =>
-      names.has(artistNameKey(name)),
-    ) ?? [
+    parts ??= [
       { name: "", role: "primary" },
       { name: "", role: "primary" },
     ];
+    const counts = new Map(others.map((other) => [other.id, other.credits]));
     return parts.map(({ name, ...part }, index) => {
       const existing = name ? artistNamed(name, others, counts) : undefined;
       const newId = existing || !name ? "" : uuidV7();
@@ -101,10 +107,24 @@
       .join(", ");
   }
 
-  export function open() {
+  export async function open() {
     created = {};
-    credits = suggestedCredits();
-    wordings = creditWordings(app.library.contents, artist.id);
+    error = null;
+    const artistId = artist.id;
+    let contents;
+    try {
+      [credits, contents] = await Promise.all([
+        suggestedCredits(),
+        app.library.collectionContents(artistId),
+      ]);
+    } catch (cause) {
+      app.error = errorMessage(cause, msg`Could not load the artist's credits`);
+      return;
+    }
+    if (artist.id !== artistId) {
+      return;
+    }
+    wordings = creditWordings(contents, artistId);
     chosen = wordings.some(({ creditedAs }) => creditedAs === null)
       ? [null]
       : wordings.map(({ creditedAs }) => creditedAs);

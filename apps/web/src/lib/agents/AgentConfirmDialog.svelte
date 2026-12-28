@@ -53,18 +53,20 @@
     return typeof value === "string" ? value : "";
   }
 
-  function collectionName(kind: "album" | "artist" | "playlist", id: string): string {
-    return (
-      app.library.collections.find((entry) => entry.kind === kind && entry.id === id)?.title ?? id
-    );
-  }
+  const nameOf = (id: string) => app.library.titleOf(id) ?? id;
 
-  const artistName = (id: string) => collectionName("artist", id);
+  // Names of what the call is about, where they are not on this device.
+  $effect(() => {
+    const ids = JSON.stringify(shown?.input ?? null).match(
+      /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gu,
+    );
+    void app.library.fetchTitles([...new Set(ids)].slice(0, 200)).catch(() => {});
+  });
 
   /** Display names of the replacement artists in a split operation. */
   const splitNames = $derived.by(() => {
     const parts = ArtistSplitRequestSchema.safeParse(shown?.input).data?.parts ?? [];
-    return parts.map(({ artistId, createName }) => createName ?? artistName(artistId));
+    return parts.map(({ artistId, createName }) => createName ?? nameOf(artistId));
   });
 
   /** Details of the item to be deleted, using its display name from the library. */
@@ -74,27 +76,25 @@
       case "delete_album":
         return {
           eyebrow: $t`Album`,
-          name: collectionName("album", field("albumId")),
+          name: nameOf(field("albumId")),
           note: $t`Its tracks, images and files are deleted too.`,
         };
       case "delete_artist":
         return {
           eyebrow: $t`Artist`,
-          name: artistName(field("artistId")),
+          name: nameOf(field("artistId")),
           note: null,
         };
       case "delete_track":
         return {
           eyebrow: $t`Track`,
-          name:
-            app.library.tracks.find((track) => track.id === field("trackId"))?.title ??
-            field("trackId"),
+          name: nameOf(field("trackId")),
           note: $t`Its files are deleted and it is removed from all playlists.`,
         };
       case "delete_playlist":
         return {
           eyebrow: $t`Playlist`,
-          name: collectionName("playlist", field("playlistId")),
+          name: nameOf(field("playlistId")),
           note: $t`Its tracks stay in the library.`,
         };
       case "delete_image":
@@ -106,7 +106,7 @@
       case "delete_attachment":
         return {
           eyebrow: $t`Attachment`,
-          name: app.library.attachment(field("attachmentId"))?.name ?? field("attachmentId"),
+          name: nameOf(field("attachmentId")),
           note: null,
         };
       case "delete_profile":
@@ -207,7 +207,7 @@
   } as Record<string, string>);
 
   function tagName(id: string): string {
-    return app.library.tags.find((tag) => tag.id === id)?.name ?? id;
+    return nameOf(id);
   }
 </script>
 
@@ -230,7 +230,7 @@
           {$t`Deleted artist`}
         </span>
         <strong>
-          {artistName(field("sourceArtistId"))}
+          {nameOf(field("sourceArtistId"))}
         </strong>
       </section>
       <section {...style("action-details-card")}>
@@ -238,7 +238,7 @@
           {$t`Receives its credits, aliases and images`}
         </span>
         <strong>
-          {artistName(field("targetArtistId"))}
+          {nameOf(field("targetArtistId"))}
         </strong>
       </section>
     {:else if shown?.name === "split_artist"}
@@ -247,7 +247,7 @@
           {$t`Artist to split`}
         </span>
         <strong>
-          {artistName(field("sourceArtistId"))}
+          {nameOf(field("sourceArtistId"))}
         </strong>
       </section>
       <section {...style("action-details-card")}>
@@ -278,7 +278,7 @@
           {$t`Deleted album`}
         </span>
         <strong>
-          {collectionName("album", field("sourceAlbumId"))}
+          {nameOf(field("sourceAlbumId"))}
         </strong>
       </section>
       <section {...style("action-details-card")}>
@@ -286,7 +286,7 @@
           {$t`Receives its tracks and images`}
         </span>
         <strong>
-          {collectionName("album", field("targetAlbumId"))}
+          {nameOf(field("targetAlbumId"))}
         </strong>
       </section>
     {:else if shown?.name === "repair_library"}

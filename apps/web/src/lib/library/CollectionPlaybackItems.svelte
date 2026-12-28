@@ -8,8 +8,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
 
-  // Show the 5 most recently modified playlists (excluding self); remaining playlists use the search dialog.
-  const RECENT = 5;
+  import RecentPlaylists from "./RecentPlaylists.svelte";
 
   const app = useApp();
 
@@ -29,16 +28,28 @@
     kind: collection.kind,
     id: collection.id,
   });
-  const allPlaylists = $derived(
-    app.library
-      .recentPlaylists(Infinity)
-      .filter((playlist) => !(collection.kind === "playlist" && playlist.id === collection.id)),
+  /** Whether there is something to play, though perhaps not on this device. */
+  const playable = $derived(
+    tracks.length > 0 ||
+      (app.library.remote && (collection.trackCount ?? collection.trackIds.length) > 0),
   );
-  const playlists = $derived(allPlaylists.slice(0, RECENT));
+
+  const list = () => app.library.tracksToPlay(collection);
+
+  async function enqueue(next: boolean) {
+    try {
+      app.player.enqueue(await list(), next);
+    } catch (cause) {
+      app.error = errorMessage(cause, msg`Could not add the tracks to the queue`);
+    }
+  }
 
   async function addToPlaylist(playlistId: string) {
     try {
-      await app.library.addTracksToPlaylist(playlistId, collection.trackIds);
+      await app.library.addTracksToPlaylist(
+        playlistId,
+        (await list()).map(({ id }) => id),
+      );
     } catch (cause) {
       app.error = errorMessage(cause, msg`Could not add the tracks to the playlist`);
     }
@@ -49,13 +60,9 @@
   {...style("action-menu-item")}
   type="button"
   aria-keyshortcuts="p"
-  disabled={!tracks.length}
+  disabled={!playable}
   onclick={() => {
-    if (tracks[0]) {
-      void app.player.play(tracks[0], tracks, {
-        source,
-      });
-    }
+    void app.player.playListed(list(), source);
   }}
 >
   <span {...style("icon-lucide--play")}></span>
@@ -65,9 +72,11 @@
   {...style("action-menu-item")}
   type="button"
   aria-keyshortcuts="s"
-  disabled={!tracks.length}
+  disabled={!playable}
   onclick={() => {
-    void app.player.playShuffled(tracks, source);
+    void app.player.playListed(list(), source, {
+      shuffled: true,
+    });
   }}
 >
   <span {...style("icon-lucide--shuffle")}></span>
@@ -77,9 +86,9 @@
   {...style("action-menu-item")}
   type="button"
   aria-keyshortcuts="n"
-  disabled={!tracks.length}
+  disabled={!playable}
   onclick={() => {
-    app.player.enqueue(tracks, true);
+    void enqueue(true);
   }}
 >
   <span {...style("icon-lucide--step-forward")}></span>
@@ -89,9 +98,9 @@
   {...style("action-menu-item")}
   type="button"
   aria-keyshortcuts="q"
-  disabled={!tracks.length}
+  disabled={!playable}
   onclick={() => {
-    app.player.enqueue(tracks, false);
+    void enqueue(false);
   }}
 >
   <span {...style("icon-lucide--list-end")}></span>
@@ -103,39 +112,15 @@
     label={$t`Add to playlist`}
     shortcut="l"
     icon={style("icon-lucide--list-plus")}
-    disabled={!tracks.length}
+    disabled={!playable}
   >
-    {#each playlists as playlist (playlist.id)}
-      <button
-        {...style("action-menu-item")}
-        type="button"
-        onclick={() => {
-          void addToPlaylist(playlist.id);
-        }}
-      >
-        <span {...style("icon-lucide--list-plus")}></span>
-        <span {...style("truncate min-w-0")}>
-          {playlist.title}
-        </span>
-      </button>
-    {/each}
-    {#if playlists.length}
-      <div {...style("action-menu-divider")} role="separator"></div>
-    {/if}
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        onotherplaylists();
+    <RecentPlaylists
+      exclude={collection.id}
+      onselect={(playlistId) => {
+        void addToPlaylist(playlistId);
       }}
-    >
-      <span
-        {...style(
-          allPlaylists.length > playlists.length ? "icon-lucide--list-filter" : "icon-lucide--plus",
-        )}
-      ></span>
-      {allPlaylists.length > playlists.length ? $t`Other playlists` : $t`New playlist`}
-    </button>
+      onother={onotherplaylists}
+    />
   </ActionSubmenu>
 {/if}
 {#if app.offline.available}

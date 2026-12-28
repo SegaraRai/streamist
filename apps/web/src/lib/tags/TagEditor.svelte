@@ -4,10 +4,9 @@
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useTags } from "#lib/library/watch-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
-
-  const app = useApp();
 
   let {
     names = $bindable(),
@@ -21,11 +20,14 @@
     inherited?: readonly string[];
   } = $props();
 
+  const app = useApp();
+  const tags = useTags(app.library);
+
   const keys = $derived(new Set(names.map(tagNameKey)));
-  const options = $derived(app.library.tags.map((tag) => ({ id: tag.id, label: tag.name })));
+  const options = $derived(tags.all.map((tag) => ({ id: tag.id, label: tag.name })));
   /** IDs of existing tags already assigned to this item, excluded from combobox suggestions. */
   const taken = $derived(
-    new Set(app.library.tags.filter((tag) => keys.has(tagNameKey(tag.name))).map((tag) => tag.id)),
+    new Set(tags.all.filter((tag) => keys.has(tagNameKey(tag.name))).map((tag) => tag.id)),
   );
 
   /** Appends a tag name to the list; unrecognized names are created when the dialog saves. */
@@ -34,7 +36,7 @@
     if (!trimmed || names.length >= MAX_TAGS_PER_ITEM || keys.has(tagNameKey(trimmed))) {
       return;
     }
-    const existing = app.library.tags.find((tag) => tagNameKey(tag.name) === tagNameKey(trimmed));
+    const existing = tags.all.find((tag) => tagNameKey(tag.name) === tagNameKey(trimmed));
     names = [...names, existing?.name ?? trimmed];
   }
 

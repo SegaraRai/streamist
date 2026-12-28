@@ -8,6 +8,7 @@
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { shownOf } from "#lib/library/library-contents.ts";
+  import { useTags } from "#lib/library/watch-library.svelte.ts";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
@@ -17,8 +18,9 @@
 
   const app = useApp();
   const client = app.client;
+  const tags = useTags(app.library);
 
-  const usage = $derived(app.library.tagUsage());
+  const usage = $derived(tags.usage);
   let editingId = $state<string | null>(null);
   let error = $state<UiMessage | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
@@ -31,9 +33,7 @@
 
   async function rename(tag: TagView, name: string) {
     if (
-      app.library.tags.some(
-        (other) => other.id !== tag.id && tagNameKey(other.name) === tagNameKey(name),
-      )
+      tags.all.some((other) => other.id !== tag.id && tagNameKey(other.name) === tagNameKey(name))
     ) {
       error = msg`A tag with this name already exists`;
       return;
@@ -52,11 +52,11 @@
   }
 </script>
 
-{#if shownOf(app.library.contents, "settings") === "pending"}
+{#if shownOf(tags.contents, "settings") === "pending"}
   <div {...style("item-list")}>
     <ListPlaceholder failed={app.library.status === "error"} />
   </div>
-{:else if app.library.tags.length === 0}
+{:else if tags.all.length === 0}
   <div {...style("item-list")}>
     <p {...style("item-list-empty")}>
       {$t`No tags yet. Add them from the edit dialog of an album or track.`}
@@ -64,7 +64,7 @@
   </div>
 {:else}
   <div {...style("item-list")}>
-    {#each app.library.tags as tag (tag.id)}
+    {#each tags.all as tag (tag.id)}
       {const count = $derived(usage.get(tag.id) ?? { albums: 0, tracks: 0 })}
       <div {...style("item-row")}>
         <span {...style("item-row-icon")}>

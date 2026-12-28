@@ -199,7 +199,7 @@ msgstr "Hide older completed uploads"
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
-#: src/lib/upload/file-uploads.svelte.ts:431
+#: src/lib/upload/file-uploads.svelte.ts:433
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -241,7 +241,7 @@ msgstr "Logs, notes and booklets must be 200 MB or smaller"
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
-#: src/lib/upload/file-uploads.svelte.ts:329
+#: src/lib/upload/file-uploads.svelte.ts:331
 #: src/routes/(app)/upload/+page.svelte:59
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -325,7 +325,7 @@ msgstr "Resume {0}"
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
-#: src/lib/upload/file-uploads.svelte.ts:230
+#: src/lib/upload/file-uploads.svelte.ts:232
 #: src/lib/upload/ImportJobsSection.svelte:154
 msgid "Retry failed"
 msgstr "Retry failed"
@@ -355,7 +355,7 @@ msgstr "Select the original files again to continue, or discard these items."
 msgid "Show details"
 msgstr "Show details"
 
-#: src/lib/upload/file-uploads.svelte.ts:321
+#: src/lib/upload/file-uploads.svelte.ts:323
 #: src/lib/upload/upload-queue.svelte.ts:73
 msgid "Sign in before uploading"
 msgstr "Sign in before uploading"
@@ -388,7 +388,7 @@ msgstr "The import stops, and the files that are not imported yet are deleted fr
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
-#: src/lib/upload/file-uploads.svelte.ts:448
+#: src/lib/upload/file-uploads.svelte.ts:455
 msgid "The same image is already here"
 msgstr "The same image is already here"
 
@@ -414,7 +414,7 @@ msgstr "The server will take over the remaining work, and the computer will stop
 msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "This file could not be parsed as a valid CUE sheet with this encoding."
 
-#: src/lib/upload/file-uploads.svelte.ts:178
+#: src/lib/upload/file-uploads.svelte.ts:180
 #: src/lib/upload/refused-attachment.ts:13
 msgid "This file is empty"
 msgstr "This file is empty"
@@ -428,7 +428,7 @@ msgstr "This file is larger than {0} MB"
 msgid "This is music. Import it instead."
 msgstr "This is music. Import it instead."
 
-#: src/lib/upload/file-uploads.svelte.ts:181
+#: src/lib/upload/file-uploads.svelte.ts:183
 msgid "This is not an image"
 msgstr "This is not an image"
 
@@ -449,7 +449,7 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/upload/file-uploads.svelte.ts:308
+#: src/lib/upload/file-uploads.svelte.ts:310
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
 #: src/routes/(app)/upload/+page.svelte:73

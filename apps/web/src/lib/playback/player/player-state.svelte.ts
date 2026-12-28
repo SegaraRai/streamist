@@ -1,11 +1,13 @@
+import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
 import { viewLibrary } from "@streamist/client/library-view";
 import type { User } from "@streamist/core/library";
-import type { PlayerView } from "@streamist/core/playback";
-import { PlayerCore, type PlaybackQueueItem, type PlayerCoreHost } from "@streamist/player";
+import type { PlaybackContext, PlayerView } from "@streamist/core/playback";
+import { PlayerCore, type ListedTrack, type PlayerCoreHost } from "@streamist/player";
 import { untrack } from "svelte";
 
 import type { TrackText } from "#lib/api.ts";
+import { errorMessage } from "#lib/i18n.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { HostedPlayer } from "#lib/playback/host/hosted-environment.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
@@ -14,7 +16,7 @@ import { playbackHost } from "#platform/playback-host";
 import { PlayerMetadata } from "./metadata.svelte.ts";
 import { pageEnvironment, type PageEnvironmentHost } from "./page-environment.ts";
 import { PlayerPresentation } from "./presentation.svelte.ts";
-import { QueueList } from "./queue-list.svelte.ts";
+import { QueueList, type QueueListItem } from "./queue-list.svelte.ts";
 
 /** Host interface required by `PlayerState` from `AppState`. */
 export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
@@ -34,6 +36,7 @@ export class PlayerState extends PlayerCore {
 
   readonly ui: PlayerPresentation;
 
+  readonly #host: PlayerHost;
   readonly #list: QueueList;
   readonly #metadata: PlayerMetadata;
   /** Bridge to the native host player when audio runs outside the webview. */
@@ -48,6 +51,7 @@ export class PlayerState extends PlayerCore {
 
     super(host, hosted?.environment(environment) ?? environment);
 
+    this.#host = host;
     this.#list = new QueueList(this.parts.queue);
     this.#metadata = metadata;
     this.#hosted = hosted;
@@ -126,7 +130,7 @@ export class PlayerState extends PlayerCore {
   }
 
   /** Resolved queue items available to the UI, including already-played entries. */
-  get queue(): readonly PlaybackQueueItem<Track>[] {
+  get queue(): readonly QueueListItem[] {
     return this.#list.items;
   }
 
@@ -136,7 +140,7 @@ export class PlayerState extends PlayerCore {
   }
 
   /** Upcoming queue entries after the current track, including the wrapped pass when repeating. */
-  get upcoming(): readonly PlaybackQueueItem<Track>[] {
+  get upcoming(): readonly QueueListItem[] {
     return this.#list.upcoming;
   }
 
@@ -175,10 +179,50 @@ export class PlayerState extends PlayerCore {
         });
       }
       $effect(() => {
+        // While the library is on the server, what plays next has to be fetched ahead.
+        void this.parts.queue.prepareCurrent();
+      });
+      $effect(() => {
         this.#hosted?.settingsKey();
         untrack(() => this.#hosted?.settingsChanged());
       });
     });
+  }
+
+  override play(...[track, context, options]: Parameters<PlayerCore["play"]>): Promise<void> {
+    this.#remember([track, ...(context ?? [])]);
+    return super.play(track, context, options);
+  }
+
+  override enqueue(tracks: readonly ListedTrack[], next: boolean): void {
+    this.#remember(tracks);
+    super.enqueue(tracks, next);
+  }
+
+  /** Plays what a list names, whose tracks may have to be asked for. */
+  async playListed(
+    list: Promise<readonly ListedTrack[]>,
+    source: PlaybackContext | null,
+    { shuffled = false } = {},
+  ): Promise<void> {
+    let tracks: readonly ListedTrack[];
+    try {
+      tracks = await list;
+    } catch (error) {
+      this.#host.error = errorMessage(error, msg`Could not start playing`);
+      return;
+    }
+    if (shuffled) {
+      await this.playShuffled(tracks, source);
+    } else if (tracks[0]) {
+      await this.play(tracks[0], tracks, {
+        source,
+      });
+    }
+  }
+
+  #remember(tracks: readonly ListedTrack[]): void {
+    this.#host.library.fetcher?.remember(tracks);
   }
 
   /** Stops playback and resets queue state on sign-out. */

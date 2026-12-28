@@ -1,28 +1,25 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { isArtistLineCredit } from "@streamist/core/library";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { formatReleaseDay } from "#lib/dates.ts";
+  import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CreditList from "#lib/library/CreditList.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
-  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
 
   const app = useApp();
   const client = app.client;
+  const data = useCollectionPage(app, "album");
 
-  const albumId = $derived(page.params.id ?? "");
-  const data = $derived(collectionDetailPageData(app.library.contents, albumId));
-  const collection = $derived(data.detail?.collection);
-  const tracks = $derived(data.detail?.tracks ?? []);
+  const collection = $derived(data.collection);
+  const tracks = $derived(data.tracks);
   const attachmentCount = $derived(
     collection ? app.library.albumAttachments(collection.id).length : 0,
   );
@@ -51,12 +48,6 @@
       .filter(Boolean)
       .join(" · "),
   );
-
-  const redirectState = useCollectionRedirect(app, {
-    entityType: "album",
-    id: () => albumId,
-    missing: () => !collection && !data.pending,
-  });
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Album`} · Streamist</title></svelte:head>
@@ -145,7 +136,7 @@
       />
     {/if}
   </div>
-{:else if data.pending || redirectState.checking}
+{:else if data.pending}
   <LibraryLoading />
 {:else}
   <div {...style("page-container empty-state")}>

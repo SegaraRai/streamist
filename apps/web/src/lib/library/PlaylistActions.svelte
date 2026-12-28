@@ -170,8 +170,7 @@
 <AddToPlaylistDialog
   bind:open={addingToPlaylist}
   id={`playlist-actions-add-${instanceId}`}
-  trackIds={collection.trackIds}
-  excludePlaylistId={collection.kind === "playlist" ? collection.id : undefined}
+  {collection}
 />
 
 <ModalDialog

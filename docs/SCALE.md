@@ -82,11 +82,20 @@ Each stage can be released on its own.
    the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
    page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s. Only `/snapshot` and
    `/sync`, for the present apps and pages, still read the whole library.
-4. **Pages.** The list of tracks and search read stretches of 100 items from `/library/list`, as far as
-   they are drawn (`remote-list.svelte.ts`), in browsers that are online and for libraries of more than
-   300 entities. Pages still load the whole library beside that, for everything else and for playing.
-   Next, judge on a phone whether waiting for the server is acceptable. Then the other pages and
-   dialogs, playing without the whole library, and last the browser's offline mode.
+4. **Pages.** In browsers that are online, and for libraries of more than 300 entities, pages and
+   dialogs ask the server for what they show. Judged on a phone in December 2026, waiting for it is
+   acceptable. Lists read stretches of 100 items from `/library/list`, as far as they are drawn
+   (`remote-list.svelte.ts`). Home and the pages of collections read `/library/part`, with all tracks
+   of the collection (`remote-part.svelte.ts`), and show edits before they are sent. Pickers search on
+   the server. The player fetches the order of tracks from `/library/track-ids`, 16 bytes per track,
+   and the tracks themselves shortly before they play (`remote-tracks.svelte.ts`). Playing no longer
+   waits for the library.
+   Components take what they show from the functions of `watch-library.svelte.ts`, `page-list.svelte.ts`
+   and `collection-page.svelte.ts`, which also have it read, whichever side holds the library.
+
+   The library still loads whole beside that. To stop it, the editor of profile rules, saving music
+   offline and checking whether it is up to date, and the browser's offline mode have to do without.
+
 5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
    Measure SQLite and search on an Android device first.
 6. **Removal** of the whole-library responses and caches.

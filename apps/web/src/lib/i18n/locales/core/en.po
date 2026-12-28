@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:617
+#: src/lib/api.ts:697
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -149,7 +149,7 @@ msgid "Could not save offline"
 msgstr "Could not save offline"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:370
+#: src/lib/ui/Combobox.svelte:445
 msgid "Create <0>{0}</0>"
 msgstr "Create <0>{0}</0>"
 
@@ -206,7 +206,7 @@ msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:54
+#: src/routes/(app)/+page.svelte:60
 msgid "Home"
 msgstr "Home"
 
@@ -272,7 +272,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:483
+#: src/lib/state.svelte.ts:492
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -330,21 +330,21 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:121
+#: src/routes/(app)/+page.svelte:127
 msgid "Pause"
 msgstr "Pause"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:153
+#: src/routes/(app)/+page.svelte:159
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/+page.svelte:124
+#: src/routes/(app)/+page.svelte:130
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:154
+#: src/routes/(app)/+page.svelte:160
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -381,7 +381,7 @@ msgstr "Private, lossless, and available wherever you happen to be."
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:206
+#: src/routes/(app)/+page.svelte:212
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -406,7 +406,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:123
+#: src/routes/(app)/+page.svelte:129
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -520,7 +520,7 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
-#: src/lib/state.svelte.ts:411
+#: src/lib/state.svelte.ts:420
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -570,8 +570,8 @@ msgstr "The requested item was not found."
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
-#: src/lib/api.ts:77
-#: src/lib/api.ts:446
+#: src/lib/api.ts:83
+#: src/lib/api.ts:526
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -629,7 +629,7 @@ msgid "Try again"
 msgstr "Try again"
 
 #: src/lib/state.svelte.ts:308
-#: src/lib/state.svelte.ts:333
+#: src/lib/state.svelte.ts:342
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
@@ -667,8 +667,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:212
-#: src/routes/(app)/+page.svelte:228
+#: src/routes/(app)/+page.svelte:218
+#: src/routes/(app)/+page.svelte:234
 msgid "View all"
 msgstr "View all"
 
@@ -731,6 +731,6 @@ msgstr "Your server still runs {0}. Update it first, or some things may not work
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:222
+#: src/routes/(app)/+page.svelte:228
 msgid "Your tracks"
 msgstr "Your tracks"

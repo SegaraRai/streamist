@@ -9,7 +9,7 @@ import {
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
-import { libraryPart, playerLibrary, tracksWithNames } from "./parts.ts";
+import { libraryPart, entitiesWithNames, playerLibrary } from "./parts.ts";
 import { listProfiles, projectedLibrary } from "./profiles.ts";
 import { publicLibrarySnapshot, readTrackDetails } from "./public-library.ts";
 import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
@@ -91,13 +91,16 @@ export async function serveSnapshot(
       return;
     }
     if (!whole) {
-      player.entities = tracksWithNames(scope, playerViewTrackIds(player));
+      player.entities = entitiesWithNames(scope, playerViewTrackIds(player));
     }
     if (view === "now-playing") {
       const details = readTrackDetails(lib, player.current.trackId);
       if (details.ok) {
         const { comment, lyrics } = details.data;
-        player.text = { comment, lyrics };
+        player.text = {
+          comment,
+          lyrics,
+        };
       }
     }
   };

@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import TrackActions from "#lib/library/TrackActions.svelte";
+  import { useTracks } from "#lib/library/watch-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
   import { FixedRows } from "#lib/ui/virtual/fixed-rows.svelte.ts";
@@ -19,13 +20,11 @@
   const app = useApp();
   const playback = app.player.presentation;
 
-  const tracks = $derived.by(() => {
-    const orderedIds = [
-      ...new Set(app.player.hub.session?.history?.map((item) => item.trackId) ?? []),
-    ];
-    const byId = new Map(app.library.tracks.map((track) => [track.id, track]));
-    return orderedIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-  });
+  const playedIds = $derived([
+    ...new Set(app.player.hub.session?.history?.map((item) => item.trackId) ?? []),
+  ]);
+  const trackOf = useTracks(app.library, () => playedIds);
+  const tracks = $derived(playedIds.flatMap((id) => trackOf(id) ?? []));
 
   const rows = new FixedRows({
     count: () => tracks.length,

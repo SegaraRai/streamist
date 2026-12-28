@@ -10,7 +10,7 @@ export const PART_LIST_LENGTH = 96;
 export const PART_COLLECTION_TRACKS = 300;
 
 /** The most items that one request for a stretch of a list returns. */
-export const LIST_STRETCH_MAX = 200;
+export const LIST_STRETCH_MAX = 500;
 
 /** The kinds of things that a list or a search can hold. */
 export const LIST_KINDS = ["album", "artist", "playlist", "track"] as const;
@@ -107,6 +107,10 @@ export const LibraryListRequestSchema = z.object({
     .transform((value) => value.split(","))
     .pipe(z.array(ListKindSchema).min(1).max(LIST_KINDS.length)),
   q: z.string().max(512).optional(),
+  /** Lists the tracks of this album, artist or playlist, as its page does, instead of all. */
+  in: z.uuid().optional(),
+  /** Lists what was changed last first, instead of the order of its page. */
+  order: z.literal("recent").optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(LIST_STRETCH_MAX).default(PART_LIST_LENGTH),
 });
@@ -114,9 +118,19 @@ export const LibraryListRequestSchema = z.object({
 export interface LibraryListRequest {
   kinds: readonly ListKind[];
   q?: string | undefined;
+  in?: string | undefined;
+  order?: "recent" | undefined;
   offset: number;
   limit: number;
 }
+
+/** Asks for what the page of a view shows. */
+export const LibraryPartRequestSchema = z.object({
+  view: LibraryViewSchema,
+  q: z.string().max(512).optional(),
+});
+
+export type LibraryPartRequest = z.infer<typeof LibraryPartRequestSchema>;
 
 /** A stretch of a list, without the entities that it names. */
 export const LibraryStretchSchema = z.object({

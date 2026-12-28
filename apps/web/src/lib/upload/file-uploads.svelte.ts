@@ -65,6 +65,8 @@ export interface FileUploadsHost {
     albumAttachments(albumId: string): readonly unknown[];
     imageOfFile(sourceFileId: string): { id: string } | undefined;
     attachment(id: string): { id: string } | undefined;
+    /** Has `imageOfFile` find the images of collections whose page is not open. */
+    lookForImages(ownerIds: readonly string[]): Promise<void>;
   };
   sync(): Promise<void>;
   refreshMediaReadiness(): Promise<boolean>;
@@ -440,6 +442,11 @@ export class FileUploads {
     }
     await this.#host.sync();
     this.#finish();
+    const left = this.#processing.filter(({ id }) => succeeded.includes(id));
+    if (left.length) {
+      await this.#host.library.lookForImages(left.map(({ owner }) => owner.id));
+      this.#finish();
+    }
     for (const id of succeeded) {
       if (this.find(id)?.status === "processing") {
         // Job succeeded without creating a new image entity, indicating the server deduplicated it.

@@ -76,9 +76,9 @@
   }
 
   // Refresh trash after debounced library changes (e.g. deletions on this or another device).
-  let readWith = untrack(() => (overview ? app.library.contents : null));
+  let readWith = untrack(() => (overview ? app.library.version : null));
   $effect(() => {
-    if (app.library.contents === readWith) {
+    if (app.library.version === readWith) {
       return;
     }
     readWith = null;

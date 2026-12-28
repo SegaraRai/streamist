@@ -5,14 +5,14 @@
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionListPageData } from "#lib/library/page-loads.ts";
+  import { useCollectionList } from "#lib/library/page-list.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
+  const data = useCollectionList(app.library, "artist");
 
-  const data = $derived(collectionListPageData(app.library.contents, "artist"));
-  const artists = $derived(data.collections);
+  const artists = $derived(data.items);
 </script>
 
 <svelte:head><title>{$t`Artists`} · Streamist</title></svelte:head>
@@ -20,7 +20,7 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />
   {#if artists.length}
-    <CollectionGrid collections={artists} />
+    <CollectionGrid collections={artists} ondraw={data.draw} />
   {:else if data.pending}
     <LibraryLoading />
   {:else}

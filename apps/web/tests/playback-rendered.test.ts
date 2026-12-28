@@ -114,7 +114,7 @@ const shown = (player: PlayerState) => ({
   volume: player.volume,
   next: player.upcoming.slice(0, 5).map(({ entryId, index }) => [entryId, index]),
   upcomingCount: player.upcomingCount,
-  previous: player.queue[player.currentIndex - 1]?.track.id,
+  previous: player.queue[player.currentIndex - 1]?.track?.id,
 });
 
 it("omits the active device when the playback session is dormant", () => {

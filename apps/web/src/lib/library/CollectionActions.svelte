@@ -13,6 +13,7 @@
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { creditWordings } from "#lib/library/artist-credits.ts";
+  import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
@@ -20,8 +21,8 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
+  import type { LibraryContents } from "#lib/library/library-contents.ts";
   import { collectionSubject } from "#lib/library/menu-subject.ts";
-  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -43,6 +44,7 @@
   import { followReplacement } from "./follow-replacement.ts";
   import LanguageField from "./LanguageField.svelte";
   import LinkMenuItems from "./LinkMenuItems.svelte";
+  import MergeTargets from "./MergeTargets.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -60,6 +62,7 @@
     contextMenu?: boolean;
   } = $props();
 
+  const kind = $derived(collection.kind as "album" | "artist");
   const instanceId = $derived([context, collection.id].filter(Boolean).join("-"));
 
   let dialog = $state<HTMLDialogElement>();
@@ -87,18 +90,55 @@
 
   let artworkInput = $state<HTMLInputElement>();
 
-  const allMergeTargets = $derived(
-    app.library.collectionTargets(collection.kind as "album" | "artist", collection.id),
+  let selectedMergeTarget = $state.raw<{
+    id: string;
+    title: string;
+  }>();
+  /** The albums or artists with the likest names, to offer first in the dialog. */
+  let nearMergeTargets = $state.raw<
+    readonly {
+      id: string;
+      title: string;
+    }[]
+  >([]);
+
+  const mergeTargets = collectionOptions(app.library, {
+    kind: () => kind,
+    exclude: () => collection.id,
+    offer: () => nearMergeTargets,
+  });
+
+  /** The collection with all its tracks, while a dialog needs them. */
+  let contents = $state.raw<LibraryContents | null>(null);
+  let reading = $state(false);
+
+  const affectedTracks = $derived(
+    contents ? app.library.tracksForCollection(collection, contents) : [],
   );
-  // Show the top 5 closest matches directly in the submenu; the rest are searchable via dialog.
-  const nearMergeTargets = $derived(allMergeTargets.slice(0, 5));
-  const otherMergeTargets = $derived(allMergeTargets.slice(5));
-  const selectedMergeTarget = $derived(
-    mergeTarget
-      ? app.library.collectionById(collection.kind as "album" | "artist", mergeTarget)
-      : undefined,
+  const affectedCount = $derived(
+    contents
+      ? affectedTracks.length
+      : (collection.creditedTrackCount ?? collection.trackCount ?? 0),
   );
-  const affectedTracks = $derived(app.library.tracksForCollection(collection));
+
+  /** Reads the contents again for a dialog that opens. */
+  async function readContents(): Promise<LibraryContents | null> {
+    const id = collection.id;
+    contents = null;
+    reading = true;
+    try {
+      const read = await app.library.collectionContents(id);
+      if (collection.id === id) {
+        contents = read;
+      }
+      return read;
+    } catch {
+      // The dialogs can do without.
+      return null;
+    } finally {
+      reading = false;
+    }
+  }
 
   let preview = $state.raw<ArtistMergePreview>();
   let invalidCredits = $state(false);
@@ -172,12 +212,17 @@
     releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
     aliases = [...(collection.aliases ?? [])];
     aliasDraft = "";
-    wordings =
-      collection.kind === "artist"
-        ? creditWordings(app.library.contents, collection.id).flatMap(
+    wordings = [];
+    if (collection.kind === "artist") {
+      void readContents().then((read) => {
+        if (read) {
+          wordings = creditWordings(read, collection.id).flatMap(
             ({ creditedAs }) => creditedAs ?? [],
-          )
-        : [];
+          );
+        }
+      });
+    }
+    app.library.rememberArtists(collection.credits ?? []);
     credits = creditDrafts(collection.credits ?? []);
     tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
@@ -201,8 +246,8 @@
   }
 
   async function saveCollection() {
-    const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
     await app.library.editCollection(
+      kind,
       collection.id,
       collection.kind === "album"
         ? {
@@ -211,7 +256,7 @@
             language: language.trim() || null,
             description: description.trim() || undefined,
             releaseDate: releaseDateFromText(releaseDate),
-            credits: creditPayload(credits, artistNames),
+            credits: creditPayload(credits, app.library.artistNames),
             tagIds: await app.library.resolveTagIds(tagNames),
           }
         : {
@@ -230,8 +275,10 @@
     aliasDraft = "";
   }
 
-  async function selectTarget(id: string) {
+  async function selectTarget(target: { id: string; title: string } | undefined) {
     const current = ++generation;
+    const id = target?.id ?? "";
+    selectedMergeTarget = target;
     mergeTarget = id;
     preview = undefined;
     mergeError = null;
@@ -250,17 +297,21 @@
     }
   }
 
-  function openMerge(targetId: string) {
+  function openMerge(target?: { id: string; title: string }) {
     if (submitting) {
       return;
     }
     preserveCreditedAs = true;
-    void selectTarget(targetId);
+    void selectTarget(target);
+    if (kind === "album") {
+      void readContents();
+    }
     mergeDialog?.showModal();
   }
 
-  function openOtherMerge() {
-    openMerge("");
+  function openOtherMerge(near: readonly { id: string; title: string }[]) {
+    nearMergeTargets = near;
+    openMerge();
   }
 
   async function confirmMerge() {
@@ -304,18 +355,20 @@
   }
 
   function openDelete() {
+    void readContents();
     deleteDialog?.showModal();
   }
 
   async function confirmDelete() {
-    const kind = collection.kind as "album" | "artist";
+    // Leaving the page can change the collection.
+    const deleted = collection.kind as "album" | "artist";
     // The server refuses to delete a credited artist, so its page stays.
-    if (kind === "artist" && app.library.isCredited(collection.id)) {
-      await app.library.deleteCollection(kind, collection.id);
+    if (deleted === "artist" && (await app.library.isCredited(collection.id))) {
+      await app.library.deleteCollection(deleted, collection.id);
       return;
     }
-    await deleteAndLeave(app, collection.id, kind === "album" ? "/albums" : "/artists", (id) =>
-      app.library.deleteCollection(kind, id),
+    await deleteAndLeave(app, collection.id, deleted === "album" ? "/albums" : "/artists", (id) =>
+      app.library.deleteCollection(deleted, id),
     );
   }
 
@@ -474,43 +527,16 @@
       label={$t`Merge`}
       shortcut="m"
       icon={style("icon-lucide--merge")}
-      disabled={!nearMergeTargets.length && !otherMergeTargets.length}
     >
-      {#each nearMergeTargets as target}
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          onclick={() => {
-            openMerge(target.id);
-          }}
-        >
-          <span {...style("icon-lucide--merge")}></span>
-          <span {...style("truncate")}>
-            {target.title}
-          </span>
-        </button>
-      {/each}
-      {#if otherMergeTargets.length > 0}
-        <div {...style("action-menu-divider")} role="separator"></div>
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          onclick={() => {
-            openOtherMerge();
-          }}
-        >
-          <span {...style("icon-lucide--list-filter")}></span>
-          {collection.kind === "album" ? $t`Other albums` : $t`Other artists`}
-        </button>
-      {/if}
+      <MergeTargets {kind} id={collection.id} onselect={openMerge} onother={openOtherMerge} />
     </ActionSubmenu>
     {#if collection.kind === "artist"}
       <button
         {...style("action-menu-item")}
         type="button"
-        disabled={!app.library.isCredited(collection.id)}
+        disabled={collection.creditedTrackCount === 0 && !contents}
         onclick={() => {
-          splitDialog?.open();
+          void splitDialog?.open();
         }}
       >
         <span {...style("icon-lucide--split")}></span>
@@ -539,8 +565,7 @@
 <AddToPlaylistDialog
   bind:open={addingToPlaylist}
   id={`collection-actions-add-${instanceId}`}
-  trackIds={collection.trackIds}
-  excludePlaylistId={collection.kind === "playlist" ? collection.id : undefined}
+  {collection}
 />
 
 <ModalDialog
@@ -630,14 +655,14 @@
           label={collection.kind === "album" ? $t`Album` : $t`Artist`}
           placeholder={collection.kind === "album" ? $t`Search albums` : $t`Search artists`}
           required
-          options={allMergeTargets.map((target) => ({
-            id: target.id,
-            label: target.title,
-            keywords: collectionKeywords(target),
-          }))}
+          options={mergeTargets.options}
+          search={mergeTargets.search}
           selected={mergeTarget || null}
           onselect={(option) => {
-            void selectTarget(option.id);
+            void selectTarget({
+              id: option.id,
+              title: option.label,
+            });
           }}
         />
       </label>
@@ -672,7 +697,7 @@
             disabled={submitting}
             onchange={(event) => {
               preserveCreditedAs = event.currentTarget.checked;
-              void selectTarget(mergeTarget);
+              void selectTarget(selectedMergeTarget);
             }}
           />
           <span>
@@ -690,7 +715,7 @@
           {...style("button-secondary")}
           type="button"
           onclick={() => {
-            void selectTarget(mergeTarget);
+            void selectTarget(selectedMergeTarget);
           }}
         >
           {$t`Try again`}
@@ -902,8 +927,8 @@
     <section {...style("action-details-card")}>
       <h3 {...style("text-sm font-semibold")}>
         {collection.kind === "album"
-          ? $t`Tracks (${app.formatCount(affectedTracks.length)})`
-          : $t`Referenced tracks (${app.formatCount(affectedTracks.length)})`}
+          ? $t`Tracks (${app.formatCount(affectedCount)})`
+          : $t`Referenced tracks (${app.formatCount(affectedCount)})`}
       </h3>
       {#if affectedTracks.length > 0}
         <ul {@attach scrollbar()} {...style("overflow-auto max-h-56 text-sm text-muted")}>
@@ -915,7 +940,7 @@
         </ul>
       {:else}
         <p {...style("text-sm text-muted")}>
-          {$t`No tracks are affected.`}
+          {reading ? $t`Loading…` : contents ? $t`No tracks are affected.` : ""}
         </p>
       {/if}
     </section>

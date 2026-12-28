@@ -17,9 +17,9 @@
 
   import { uuidV7 } from "#lib/api.ts";
   import { errorMessage } from "#lib/i18n.ts";
+  import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import { moveCredit, neighbouringCredit, type CreditDraft } from "#lib/library/credits.ts";
-  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
 
@@ -41,27 +41,18 @@
 
   let nextKey = 0;
 
-  // Populate artist options from library collections, matching the album editor.
-  const artistOptions = $derived([
-    ...Object.entries(created ?? {}).map(([artistId, name]) => ({
-      id: artistId,
-      label: name,
-      detail: $t`New artist`,
-    })),
-    ...app.library.collections
-      .filter((collection) => collection.kind === "artist")
-      .map((artist) => ({
-        id: artist.id,
-        label: artist.title,
-        keywords: collectionKeywords(artist),
+  const artists = collectionOptions(app.library, {
+    kind: () => "artist",
+    before: () =>
+      Object.entries(created ?? {}).map(([artistId, name]) => ({
+        id: artistId,
+        label: name,
+        detail: $t`New artist`,
       })),
-  ]);
+  });
 
   const artistNames = $derived(
-    new Map<string, string>([
-      ...app.library.artists().map((artist) => [artist.id, artist.title] as const),
-      ...Object.entries(created ?? {}),
-    ]),
+    new Map<string, string>([...app.library.artistNames, ...Object.entries(created ?? {})]),
   );
 
   const artistLine = $derived(
@@ -200,7 +191,9 @@
             placeholder={$t`Search or create an artist`}
             maxlength={TEXT_MAX_LENGTH}
             required
-            options={artistOptions}
+            options={artists.options}
+            search={artists.search}
+            selectedLabel={artistNames.get(credit.artistId)}
             selected={credit.artistId || null}
             onselect={(option) => {
               credit.artistId = option.id;
