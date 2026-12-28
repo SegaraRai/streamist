@@ -272,7 +272,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:524
+#: src/lib/state.svelte.ts:526
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 

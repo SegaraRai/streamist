@@ -31,6 +31,7 @@ import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { WIDE_PLAYER_QUERY } from "#lib/playback/full-player.ts";
 import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
+import { readinessInterval } from "#lib/readiness-interval.ts";
 import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
@@ -117,8 +118,8 @@ export class AppState {
   #readinessWatchers = $state(0);
   /** Whether readiness has been fetched on the client, preventing stale SSR seeds from overwriting it. */
   #readinessKnown = false;
-  /** Consecutive failed readiness requests, used for exponential backoff. */
-  #readinessFailures = $state(0);
+  /** Consecutive readiness requests that the server answered with an error. */
+  #readinessRefusals = $state(0);
   #jobsLoaded = false;
   #visible = $state(true);
   /** Highest library revision received via hub notice not yet pulled, or Infinity if unknown. */
@@ -138,13 +139,12 @@ export class AppState {
     );
   }
 
-  /** Poll more frequently while waiting for media conversion, with exponential backoff on failures. */
   get #readinessInterval(): number {
-    const waiting = !this.mediaTransformAvailable || !this.online || this.uploads.awaitingCommit;
-    return Math.max(
-      waiting ? 15_000 : 60_000,
-      Math.min(15_000 * 2 ** this.#readinessFailures, 300_000),
-    );
+    return readinessInterval({
+      online: this.online,
+      waiting: !this.mediaTransformAvailable || this.uploads.awaitingCommit,
+      refusals: this.#readinessRefusals,
+    });
   }
 
   constructor(client: ClientContext) {
@@ -508,14 +508,16 @@ export class AppState {
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
       this.mediaTransformMessage = readiness.capabilities.mediaTransform.message;
       this.#readinessKnown = true;
-      this.#readinessFailures = 0;
+      this.#readinessRefusals = 0;
       void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
         // The server is reachable again even if the browser did not fire an online event.
         await this.#trySync();
       }
     } catch (error) {
-      this.#readinessFailures += 1;
+      if (!(error instanceof TypeError)) {
+        this.#readinessRefusals += 1;
+      }
       if (error instanceof ApiRequestError && error.status === 429) {
         // Rate-limit responses do not indicate that media conversion itself is unavailable.
         return this.mediaTransformAvailable;
