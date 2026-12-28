@@ -38,15 +38,16 @@ it("makes keys that sort as the names do", () => {
   const names = parts.flatMap((first) =>
     parts.flatMap((second) => ["", "3", "x"].map((third) => first + second + third)),
   );
-  const order = (value: number) => Math.sign(value);
-  for (const left of names) {
-    const key = nameSortKey(left);
-    for (const right of names) {
-      const other = nameSortKey(right);
-      const byKey = key < other ? -1 : key > other ? 1 : 0;
-      if (byKey !== order(compareNames(left, right))) {
-        throw new Error(`${left} and ${right} sort differently by key`);
-      }
+  // Both orders are total, so where neighbors agree, all pairs do.
+  const sorted = names.toSorted(compareNames).map((name) => ({ name, key: nameSortKey(name) }));
+  for (const [index, right] of sorted.entries()) {
+    const left = sorted[index - 1];
+    if (!left) {
+      continue;
+    }
+    const byKey = left.key < right.key ? -1 : left.key > right.key ? 1 : 0;
+    if (byKey !== Math.sign(compareNames(left.name, right.name))) {
+      throw new Error(`${left.name} and ${right.name} sort differently by key`);
     }
   }
 });

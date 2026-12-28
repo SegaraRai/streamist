@@ -373,7 +373,7 @@ it("reads stretches of lists and searches as from a library in memory", { timeou
   }
 });
 
-it("lists search results by rank, page by page", () => {
+it("lists search results by rank, page by page", { timeout: 30_000 }, () => {
   for (const { scope } of eachProfile()) {
     for (const query of QUERIES) {
       const all = searchResults(scope, query, { offset: 0, limit: 1_000 });

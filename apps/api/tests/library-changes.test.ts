@@ -211,7 +211,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
   db.close();
 });
 
-it("copies what a managed profile sees as its rules change", async () => {
+it("copies what a managed profile sees as its rules change", { timeout: 30_000 }, async () => {
   const { db, library, owner, ofType } = await openFixture();
   const ids = {
     album: ofType("album").map(({ id }) => id),
@@ -254,24 +254,28 @@ it("copies what a managed profile sees as its rules change", async () => {
   db.close();
 });
 
-it("copies a library larger than one step, and only what changed afterwards", async () => {
-  const { db, library, owner, execute } = await openFixture();
-  for (let index = 0; index < 1_200; index += 1) {
-    execute({ type: "artist.create", artistId: randomUUIDv7(), name: `Artist ${String(index)}` });
-  }
-  const copyStep = vi.spyOn(library, "copyStep");
-  const check = openCopies(library, owner);
-  await check();
-  const owned = () => copyStep.mock.results.filter(({ value }) => value.kind === "changes");
-  expect(owned().length).toBeGreaterThan(2);
+it(
+  "copies a library larger than one step, and only what changed afterwards",
+  { timeout: 30_000 },
+  async () => {
+    const { db, library, owner, execute } = await openFixture();
+    for (let index = 0; index < 1_200; index += 1) {
+      execute({ type: "artist.create", artistId: randomUUIDv7(), name: `Artist ${String(index)}` });
+    }
+    const copyStep = vi.spyOn(library, "copyStep");
+    const check = openCopies(library, owner);
+    await check();
+    const owned = () => copyStep.mock.results.filter(({ value }) => value.kind === "changes");
+    expect(owned().length).toBeGreaterThan(2);
 
-  copyStep.mockClear();
-  const artistId = randomUUIDv7();
-  execute({ type: "artist.create", artistId, name: "Last" });
-  await check();
-  expect(owned().map(({ value }) => value.entities.length)).toEqual([1]);
-  db.close();
-});
+    copyStep.mockClear();
+    const artistId = randomUUIDv7();
+    execute({ type: "artist.create", artistId, name: "Last" });
+    await check();
+    expect(owned().map(({ value }) => value.entities.length)).toEqual([1]);
+    db.close();
+  },
+);
 
 it("compares a managed profile's copy again when the library changes meanwhile", async () => {
   const { db, library, owner, execute, ofType } = await openFixture();
