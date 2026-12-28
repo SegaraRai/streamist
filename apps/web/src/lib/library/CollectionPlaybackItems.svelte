@@ -24,16 +24,12 @@
     onotherplaylists: () => void;
   } = $props();
 
-  const tracks = $derived(app.library.playableTracks(collection));
   const source = $derived({
     kind: collection.kind,
     id: collection.id,
   });
   /** Whether there is something to play, though perhaps not on this device. */
-  const playable = $derived(
-    tracks.length > 0 ||
-      (app.library.remote && (collection.trackCount ?? collection.trackIds.length) > 0),
-  );
+  const playable = $derived(app.library.isPlayable(collection));
 
   const list = () => app.library.tracksToPlay(collection);
   const listed = useAnswer(() => (app.offline.available ? collection.id : null), list);

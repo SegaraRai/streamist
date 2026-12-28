@@ -191,12 +191,12 @@ msgid "Add image"
 msgstr "画像を追加"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:128
-#: src/lib/library/CollectionPlaybackItems.svelte:114
+#: src/lib/library/CollectionPlaybackItems.svelte:110
 #: src/lib/library/TrackActions.svelte:376
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:109
+#: src/lib/library/CollectionPlaybackItems.svelte:105
 msgid "Add to queue"
 msgstr "キューに追加"
 
@@ -397,11 +397,11 @@ msgstr "リンクをコピー"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:73
 #: src/lib/library/AddToPlaylistDialog.svelte:111
-#: src/lib/library/CollectionPlaybackItems.svelte:56
+#: src/lib/library/CollectionPlaybackItems.svelte:52
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:45
+#: src/lib/library/CollectionPlaybackItems.svelte:41
 msgid "Could not add the tracks to the queue"
 msgstr "キューに追加できませんでした"
 
@@ -1138,7 +1138,7 @@ msgstr "{0}を一時停止"
 msgid "Performer"
 msgstr "演奏"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:71
+#: src/lib/library/CollectionPlaybackItems.svelte:67
 #: src/routes/(app)/albums/[id]/+page.svelte:85
 #: src/routes/(app)/artists/[id]/+page.svelte:62
 #: src/routes/(app)/playlists/[id]/+page.svelte:47
@@ -1160,7 +1160,7 @@ msgstr "次にもう一度再生"
 msgid "Play all"
 msgstr "すべて再生"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:97
+#: src/lib/library/CollectionPlaybackItems.svelte:93
 #: src/lib/library/TrackActions.svelte:371
 msgid "Play next"
 msgstr "次に再生"
@@ -1382,7 +1382,7 @@ msgstr "表示"
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:85
+#: src/lib/library/CollectionPlaybackItems.svelte:81
 msgid "Shuffle play"
 msgstr "シャッフル再生"
 
@@ -1569,7 +1569,7 @@ msgstr "トラック"
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
-#: src/lib/library/library-state.svelte.ts:68
+#: src/lib/library/library-state.svelte.ts:56
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
@@ -1633,7 +1633,7 @@ msgstr "歌唱を担当"
 msgid "Vocalists"
 msgstr "歌唱"
 
-#: src/lib/library/library-state.svelte.ts:427
+#: src/lib/library/library-state.svelte.ts:357
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "オフラインです。ライブラリを編集するには、インターネットに接続してください。"
 

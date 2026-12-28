@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:736
+#: src/lib/api.ts:730
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -571,7 +571,7 @@ msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
 #: src/lib/api.ts:85
-#: src/lib/api.ts:565
+#: src/lib/api.ts:559
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 

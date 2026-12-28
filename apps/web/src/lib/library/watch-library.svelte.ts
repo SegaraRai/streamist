@@ -51,11 +51,11 @@ export function usePageView(library: LibraryState, view: () => LibraryView) {
 
   $effect(() => {
     if (library.remote) {
-      library.page.open(shown);
+      library.server.page.open(shown);
     }
   });
 
-  watchLibrary(library, [library.page]);
+  watchLibrary(library, [library.server.page]);
 
   return {
     get contents(): LibraryContents {

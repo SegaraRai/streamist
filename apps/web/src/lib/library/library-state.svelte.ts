@@ -3,7 +3,6 @@ import { msg } from "@lingui/core/macro";
 import type { Collection, Job, TagView, Track } from "@streamist/client";
 import {
   albumAttachments,
-  artistNameKey,
   tagNameKey,
   type MediaQuality,
   type PublicAttachment,
@@ -13,49 +12,38 @@ import {
   type User,
 } from "@streamist/core/library";
 import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
-import type { TrackIdsRequest } from "@streamist/core/playback";
-import { sortByNameSimilarity } from "@streamist/core/text";
-import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
-import {
-  enqueueLibraryCommand,
-  readArtistsNamed,
-  readEntities,
-  readList,
-  readSimilar,
-  readTrackIds,
-  uuidV7,
-} from "#lib/api.ts";
+import { enqueueLibraryCommand, readEntities, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
+import { DeviceLibrary } from "#lib/library/device-library.svelte.ts";
 import {
   NO_LIBRARY,
   libraryContents,
   partOf,
   type LibraryContents,
 } from "#lib/library/library-contents.ts";
+import { collectionsOf } from "#lib/library/library-query.ts";
+import type {
+  LibraryReader,
+  MergeTarget,
+  NamedArtist,
+  PlayedRequest,
+} from "#lib/library/library-reader.ts";
 import {
   applyPendingCommands,
   isPendingEntry,
   readableCommands,
 } from "#lib/library/pending-commands.ts";
-import { RemoteList, serverStretches } from "#lib/library/remote-list.svelte.ts";
-import { RemotePart, serverViews } from "#lib/library/remote-part.svelte.ts";
-import { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
+import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
+import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import { savedEntities } from "#lib/offline/saved-entities.ts";
 import { SavedLibrary, type SavedLibraryStorage } from "#lib/offline/saved-library.svelte.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { platform } from "#platform/client";
-
-/** Collections offered for a name typed. */
-const FOUND_COLLECTIONS = 50;
-const FOUND_PLAYLISTS = 20;
-
-/** Playlists read for menus, which offer fewer. */
-const RECENT_PLAYLISTS = 10;
 
 type ImageOwner = {
   type: "album" | "artist" | "playlist";
@@ -87,43 +75,29 @@ export interface LibraryHost {
 }
 
 /**
- * Reactive state and command API for the active profile's library. Seeded identically during SSR
- * and hydration, then backed by the local IndexedDB cache and kept in sync with the server.
+ * The active profile's library as the app sees it. Pages, dialogs and the player ask it, and it has
+ * the server or this device answer. It also takes edits, and follows the library as it changes.
+ *
+ * Native apps keep the whole library on the device. Browsers ask the server, and offline show what
+ * they saved.
  */
 export class LibraryState {
-  /**
-   * In native apps the whole library. In browsers, what the page came with, for as long as the server
-   * has not answered.
-   */
-  #held = $state.raw<LibraryContents>(NO_LIBRARY);
   /** Import job summaries (tracked separately from library entities). */
   jobs = $state<Job[]>([]);
   /** Whether what this device has of the library is loaded. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
-  source = $state<"network" | "cache">("network");
 
-  /** Counts the times that the library on the server is known to have changed. */
-  version = $state(0);
-
-  /** Lists of pages, kept so that returning to one shows it where it was left. */
-  readonly trackList: RemoteList<Track>;
-  readonly foundTracks: RemoteList<Track>;
-  readonly foundCollections: RemoteList<Collection>;
-  readonly collectionLists: Readonly<Record<Collection["kind"], RemoteList<Collection>>>;
-  /** What the open page shows, apart from lists. */
-  readonly page: RemotePart;
+  /** Answers in browsers that are online. */
+  readonly server: ServerLibrary;
   /** What a browser keeps for showing saved tracks offline; null in native apps. */
   readonly saved: SavedLibrary | null;
 
-  readonly #tagPart: RemotePart;
-  readonly #recentPlaylists: RemoteList<Collection>;
-  readonly #fetched: RemoteTracks;
+  /** Answers in native apps, and in browsers that are offline. */
+  readonly #device: DeviceLibrary;
+  /** The library that native apps keep. */
+  #whole = $state.raw<LibraryContents>(NO_LIBRARY);
   /** Names of artists that dialogs offered or show, by ID. */
   readonly #artistNames = new SvelteMap<string, string>();
-  /** Titles of entities that were asked for by ID. */
-  readonly #titles = new SvelteMap<string, string>();
-  /** Images that uploads look for while the page of their owner is not open. */
-  #uploaded: readonly PublicLibraryEntity[] = [];
   /** Commands that wait to be sent, as of the last `reload`. */
   #unsent: ReadonlySet<string> = new Set();
   #revision = 0;
@@ -134,33 +108,27 @@ export class LibraryState {
 
   constructor(host: LibraryHost) {
     this.#host = host;
-    const client = () => host.client;
-    const onfail = (error: unknown) => {
-      host.readFailed(error);
-    };
-    const tracks = serverStretches(client, (contents) => contents.tracks);
-    this.trackList = new RemoteList(tracks, { onfail });
-    this.foundTracks = new RemoteList(tracks, { onfail });
-    const collections = serverStretches(client, (contents) => contents.collections);
-    this.foundCollections = new RemoteList(collections, { onfail });
-    this.collectionLists = {
-      album: new RemoteList(collections, { onfail }),
-      artist: new RemoteList(collections, { onfail }),
-      playlist: new RemoteList(collections, { onfail }),
-    };
-    this.#recentPlaylists = new RemoteList(collections, {
-      stretch: RECENT_PLAYLISTS,
-    });
-    this.page = new RemotePart(serverViews(client), onfail);
-    this.#tagPart = new RemotePart(serverViews(client));
-    this.#fetched = new RemoteTracks({
-      tracks: async (ids) => libraryContents(await readEntities(client(), ids, "names")).tracks,
-      ids: (request) => readTrackIds(client(), request),
+    this.server = new ServerLibrary({
+      get client() {
+        return host.client;
+      },
+      onfail: (error) => {
+        host.readFailed(error);
+      },
+      onartists: (artists) => {
+        this.rememberArtists(
+          artists.map(({ id, title }) => ({
+            artistId: id,
+            artistName: title,
+          })),
+        );
+      },
     });
     this.saved =
       platform === "web"
-        ? new SavedLibrary(this.#savedStorage(), (ids) => readEntities(client(), ids, "around"))
+        ? new SavedLibrary(this.#savedStorage(), (ids) => readEntities(host.client, ids, "around"))
         : null;
+    this.#device = new DeviceLibrary(() => (this.saved ? this.#offline : this.#whole));
     if (browser && "serviceWorker" in navigator) {
       // Re-publish allowed media paths whenever a new service worker takes control.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -171,12 +139,13 @@ export class LibraryState {
     }
   }
 
-  /**
-   * Whether pages and dialogs ask the server for what they show rather than `contents`: in browsers,
-   * as long as the server is there. The native apps have the library on the device.
-   */
+  /** Whether the server answers, as it does in browsers for as long as it is there. */
   get remote(): boolean {
     return platform === "web" && this.#host.online;
+  }
+
+  get #reader(): LibraryReader {
+    return this.remote ? this.server : this.#device;
   }
 
   /** What browsers show offline: tracks that are saved, not those still waiting for it. */
@@ -189,44 +158,14 @@ export class LibraryState {
     ),
   );
 
-  /** What to show where the server is not asked, or has not answered. */
-  get contents(): LibraryContents {
-    return this.saved && !this.remote ? this.#offline : this.#held;
-  }
-
   /** What this device knows of tracks to save, or that are saved. */
   readonly keptContents: LibraryContents = $derived.by(() =>
-    this.saved ? libraryContents(this.saved.entities) : this.#held,
+    this.saved ? libraryContents(this.saved.entities) : this.#whole,
   );
 
-  get tracks(): Track[] {
-    return this.contents.tracks;
-  }
-
-  get collections(): Collection[] {
-    return this.contents.collections;
-  }
-
-  /** All tags, once `readTags` did. */
-  get tags(): readonly TagView[] {
-    return this.contentsOf("settings").tags;
-  }
-
-  /** Fetches tracks for playback while the library is not on this device. */
-  get fetcher(): RemoteTracks | null {
-    return this.remote ? this.#fetched : null;
-  }
-
-  /** What to show for a view: from the server where that has it, or else from this device. */
-  contentsOf(view: LibraryView): LibraryContents {
-    const part = view === "settings" ? this.#tagPart : this.page;
-    return (this.remote && !part.failed && part.contentsOf(view)) || this.contents;
-  }
-
-  /** The entities that the open page shows and those on this device. */
-  get #entities(): readonly PublicLibraryEntity[] {
-    const shown = this.remote ? this.page.contents : null;
-    return shown ? [...shown.entities, ...this.contents.entities] : this.contents.entities;
+  /** Counts the times that the library is known to have changed. */
+  get version(): number {
+    return this.server.version;
   }
 
   /** Populates initial SSR/route data while `status` is still `"idle"`. */
@@ -242,7 +181,12 @@ export class LibraryState {
       this.saved.entities = entities;
       return;
     }
-    this.#held = libraryContents(entities, part);
+    const contents = libraryContents(entities, part);
+    if (this.saved) {
+      this.server.seed = contents;
+    } else {
+      this.#whole = contents;
+    }
     this.#revision = revision;
   }
 
@@ -269,7 +213,7 @@ export class LibraryState {
   ): Promise<((id: string) => boolean) | null> {
     const user = this.#host.user;
     if (!this.saved || !user) {
-      return (id) => this.#trackLookup.has(id);
+      return (id) => this.#device.has(id);
     }
     const { state } = databaseFor(this.#host.client, user.id);
     const noted = await state.get("sync");
@@ -298,16 +242,16 @@ export class LibraryState {
     };
   }
 
-  /** Loads a full library snapshot from the given source. */
-  load(entities: readonly PublicLibraryEntity[], source: "network" | "cache"): void {
-    this.source = source;
+  /** Takes up the whole library in a native app. */
+  load(entities: readonly PublicLibraryEntity[]): void {
     this.#show(entities);
-    this.#changed();
+    this.server.changed();
   }
 
   /** Resets library state on sign-out. */
   clear(): void {
-    this.#held = NO_LIBRARY;
+    this.#whole = NO_LIBRARY;
+    this.server.seed = NO_LIBRARY;
     this.jobs = [];
     this.status = "idle";
     this.#shown = null;
@@ -354,38 +298,24 @@ export class LibraryState {
       );
     }
     this.#shown = shown;
-    this.page.edited(commands);
-    this.#tagPart.edited(commands);
+    this.server.edited(commands);
     const unsent = new Set<string>(pending.map(({ commandId }) => commandId));
     const sent = [...this.#unsent].some((commandId) => !unsent.has(commandId));
     this.#unsent = unsent;
     const revision = state?.revision ?? 0;
     if (sent || revision !== this.#revision) {
       this.#revision = revision;
-      this.#changed();
+      this.server.changed();
     }
   }
 
   #show(entities: readonly PublicLibraryEntity[]): void {
     // Skip rebuilding if the exact same full entity array is already displayed.
-    if (this.#held.extent !== "whole" || this.#held.entities !== entities) {
-      this.#held = libraryContents(entities);
+    if (this.#whole.extent !== "whole" || this.#whole.entities !== entities) {
+      this.#whole = libraryContents(entities);
     }
     this.status = "ready";
     this.#publishProfileMediaAccess();
-  }
-
-  /** Has everything that is shown read from the server again. */
-  askAgain(): void {
-    this.#changed();
-  }
-
-  #changed(): void {
-    if (this.saved) {
-      this.#held = NO_LIBRARY;
-    }
-    this.#fetched.renew();
-    this.version += 1;
   }
 
   /** Notifies the service worker of `/media/` paths accessible to the active profile. */
@@ -445,16 +375,34 @@ export class LibraryState {
 
   // Reading the library.
 
-  readonly #trackLookup = $derived(new Map(this.tracks.map((track) => [track.id, track])));
-
-  /** Returns the track with `id`, or null if absent from the library. */
-  track(id: string): Track | null {
-    return this.#trackLookup.get(id) ?? this.#fetched.track(id);
+  /** What to show for a view. */
+  contentsOf(view: LibraryView): LibraryContents {
+    return this.#reader.contentsOf(view);
   }
 
-  /** Whether the library has the track, which is assumed while it is not on this device. */
+  /** What there is before anything is asked: the library on the device, or what a page came with. */
+  get contents(): LibraryContents {
+    return this.remote ? this.server.seed : this.#device.contentsOf();
+  }
+
+  /** For the player: what `contents` has, as `fetcher` gets the others. */
+  get tracks(): Track[] {
+    return this.contents.tracks;
+  }
+
+  /** Fetches tracks for playback while the library is not on this device. */
+  get fetcher(): RemoteTracks | null {
+    return this.remote ? this.server.tracks : null;
+  }
+
+  /** Returns the track with `id`, or null if it is not at hand. */
+  track(id: string): Track | null {
+    // What was fetched plays on after the connection is lost.
+    return this.#reader.track(id) ?? this.server.track(id);
+  }
+
   has(id: string): boolean {
-    return this.fetcher ? !this.#fetched.misses(id) : this.#trackLookup.has(id);
+    return this.#reader.has(id);
   }
 
   /** Has `track` return these tracks, if they are not on this device. */
@@ -466,230 +414,81 @@ export class LibraryState {
     }
   }
 
-  /** Lists the tracks that playing a collection plays. */
-  tracksToPlay(collection: Collection): Promise<readonly { id: string }[]> {
-    const tracks = this.playableTracks(collection);
-    return tracks.length || !this.remote
-      ? Promise.resolve(tracks)
-      : this.trackIds({
-          of: collection.kind,
-          id: collection.id,
-        });
+  /** Lists the tracks that playing something plays, in order. */
+  trackIds(request: PlayedRequest): Promise<readonly { id: string }[]> {
+    return this.#reader.trackIds(request);
   }
 
-  /** Lists the tracks that playing something plays, from the server. */
-  async trackIds(request: TrackIdsRequest): Promise<readonly { id: string }[]> {
-    return (await this.#fetched.ids(request)).map((id) => ({
+  /** Lists the tracks that playing a collection plays. */
+  tracksToPlay({ kind, id }: Collection): Promise<readonly { id: string }[]> {
+    return this.trackIds({
+      of: kind,
       id,
-    }));
+    });
+  }
+
+  /** Whether playing a collection plays anything. */
+  isPlayable({ trackCount, trackIds }: Collection): boolean {
+    return this.remote
+      ? (trackCount ?? trackIds.length) > 0
+      : trackIds.some((id) => this.#device.has(id));
   }
 
   /** Reads a collection with all its tracks and what they name, for a dialog about it. */
-  async collectionContents(id: string): Promise<LibraryContents> {
-    if (!this.remote) {
-      return this.contents;
-    }
-    const view = `collection:${id}` as const;
-    const shown = this.page.contentsOf(view);
-    if (shown) {
-      return shown;
-    }
-    const { entities, part } = await serverViews(() => this.#host.client)(
-      view,
-      new AbortController().signal,
-    );
-    return libraryContents(entities, part);
+  collectionContents(id: string): Promise<LibraryContents> {
+    return this.#reader.collectionContents(id);
   }
 
-  /** Finds a collection by ID, on this device or else on the server. */
+  collectionById(kind: Collection["kind"], id: string): Collection | undefined {
+    return this.contentsOf(`collection:${id}`).collections.find(
+      (collection) => collection.kind === kind && collection.id === id,
+    );
+  }
+
+  /** Finds a collection by ID, whether or not it is at hand. */
   async findCollection(kind: Collection["kind"], id: string): Promise<Collection | undefined> {
     const known = this.collectionById(kind, id);
-    if (known || !this.remote) {
+    if (known) {
       return known;
     }
     const { collections } = await this.collectionContents(id);
     return collections.find((collection) => collection.id === id && collection.kind === kind);
   }
 
-  /** Finds collections by name on the server; undefined where `collections` has all of them. */
-  get finder(): ((kind: Collection["kind"], query: string) => Promise<Collection[]>) | undefined {
-    if (!this.remote) {
-      return undefined;
-    }
-    return async (kind, query) => {
-      const q = query.trim();
-      const {
-        entities,
-        ids,
-        total: _total,
-        counts,
-        revision: _revision,
-        ...tracked
-      } = await readList(this.#host.client, {
-        kinds: [kind],
-        offset: 0,
-        // Playlists come with all their entries.
-        limit: kind === "playlist" ? FOUND_PLAYLISTS : FOUND_COLLECTIONS,
-        ...(q ? { q } : kind === "playlist" ? { order: "recent" } : {}),
-      });
-      const { collections } = libraryContents(entities, {
-        view: "none",
-        counts,
-        ...tracked,
-      });
-      const byId = new Map(collections.map((collection) => [collection.id, collection]));
-      const found = ids.flatMap((id) => byId.get(id) ?? []);
-      if (kind === "artist") {
-        this.rememberArtists(
-          found.map(({ id, title }) => ({
-            artistId: id,
-            artistName: title,
-          })),
-        );
-      }
-      return found;
-    };
+  /** Finds collections by name; undefined where `collections` has all of them. */
+  get finder(): LibraryReader["finder"] {
+    return this.#reader.finder;
   }
 
-  rememberArtists(credits: readonly { artistId: string; artistName: string }[]): void {
-    for (const { artistId, artistName } of credits) {
-      if (this.#artistNames.get(artistId) !== artistName) {
-        this.#artistNames.set(artistId, artistName);
-      }
-    }
+  get collections(): Collection[] {
+    return this.contents.collections;
   }
 
-  /** The names of all artists on this device, and of those that dialogs offered or show. */
-  readonly artistNames: ReadonlyMap<string, string> = $derived(
-    new Map([...this.#artistNames, ...this.artists().map(({ id, title }) => [id, title] as const)]),
-  );
-
-  /** Finds the artists that have one of these names, or an alias alike, with their credits. */
-  async artistsNamed(names: readonly string[]): Promise<
-    {
-      id: string;
-      title: string;
-      aliases: readonly string[];
-      credits: number;
-    }[]
-  > {
-    if (this.remote) {
-      const artists = await readArtistsNamed(this.#host.client, names);
-      this.rememberArtists(
-        artists.map(({ id, title }) => ({
-          artistId: id,
-          artistName: title,
-        })),
-      );
-      return artists;
-    }
-    const wanted = new Set(names.map(artistNameKey));
-    const counts = new Map<string, number>();
-    for (const { credits } of [
-      ...this.collections.filter(({ kind }) => kind === "album"),
-      ...this.tracks,
-    ]) {
-      for (const id of new Set(credits?.map(({ artistId }) => artistId))) {
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-      }
-    }
-    return this.collections.flatMap(({ id, kind, title, aliases = [] }) =>
-      kind === "artist" && [title, ...aliases].some((name) => wanted.has(artistNameKey(name)))
-        ? [{ id, title, aliases, credits: counts.get(id) ?? 0 }]
-        : [],
-    );
-  }
-
-  /** Has `titleOf` know these entities. */
-  async fetchTitles(ids: readonly string[]): Promise<void> {
-    if (!this.remote || !ids.length) {
-      return;
-    }
-    for (const entity of await readEntities(this.#host.client, ids, "names")) {
-      this.#titles.set(
-        entity.id,
-        "title" in entity ? entity.title : "name" in entity ? entity.name : "",
-      );
-    }
-  }
-
-  /** The title or name of an entity, if known. */
-  titleOf(id: string): string | undefined {
-    return (
-      this.collections.find((collection) => collection.id === id)?.title ??
-      this.track(id)?.title ??
-      this.tags.find((tag) => tag.id === id)?.name ??
-      this.attachment(id)?.name ??
-      this.#titles.get(id)
-    );
-  }
-
-  /** Has all tags read, and read again when they change. Call it in an effect. */
-  readTags(): void {
-    this.#use(this.#tagPart, () => {
-      this.#tagPart.open("settings");
+  /** The playlists that changed last, once `readRecentPlaylists` did. */
+  recentPlaylists(): Collection[] {
+    return this.#reader.recentPlaylists.toSorted((left, right) => {
+      const updated = Date.parse(right.updatedAt ?? "") - Date.parse(left.updatedAt ?? "");
+      return updated || left.title.localeCompare(right.title);
     });
   }
 
-  /** The same for `recentPlaylists`. */
+  /** Has `recentPlaylists` answer, and answer again after changes. Call it in an effect. */
   readRecentPlaylists(): void {
-    this.#use(this.#recentPlaylists, () => {
-      this.#recentPlaylists.open({
-        kinds: ["playlist"],
-        order: "recent",
-      });
-    });
-  }
-
-  readonly #usedAt = new Map<object, number>();
-
-  #use(shown: { refresh(): void }, open: () => void): void {
-    const { version, remote } = this;
-    const used = this.#usedAt.get(shown);
-    if (!remote || used === version) {
-      return;
+    if (this.remote) {
+      this.server.readRecentPlaylists();
     }
-    this.#usedAt.set(shown, version);
-    untrack(() => {
-      if (used === undefined) {
-        open();
-      } else {
-        shown.refresh();
-      }
-    });
   }
 
-  tracksFor(ids: readonly string[]): Track[] {
-    return ids.flatMap((id) => {
-      const track = this.#trackLookup.get(id);
-      return track ? [track] : [];
-    });
+  /** All tags, once `readTags` did. */
+  get tags(): readonly TagView[] {
+    return this.contentsOf("settings").tags;
   }
 
-  /** The tracks of an album, or those that credit an artist, among `contents`. */
-  tracksForCollection(collection: Collection, { tracks }: LibraryContents): Track[] {
-    return tracks.filter((track) =>
-      collection.kind === "album"
-        ? track.albumId === collection.id
-        : track.primaryArtistId === collection.id ||
-          track.credits?.some((credit) => credit.artistId === collection.id),
-    );
-  }
-
-  /** Returns a collection's tracks when all of them are loaded, or an empty array for partial snapshots. */
-  playableTracks(collection: Collection): Track[] {
-    const contents = this.contentsOf(`collection:${collection.id}`);
-    const byId =
-      contents === this.contents
-        ? null
-        : new Map(contents.tracks.map((track) => [track.id, track]));
-    const tracks = byId
-      ? collection.trackIds.flatMap((id) => byId.get(id) ?? [])
-      : this.tracksFor(collection.trackIds);
-    const complete =
-      contents.extent === "whole" ||
-      (collection.trackCount !== undefined && tracks.length >= collection.trackCount);
-    return complete ? tracks : [];
+  /** Has `tags` and `tagUsage` answer, and answer again after changes. Call it in an effect. */
+  readTags(): void {
+    if (this.remote) {
+      this.server.readTags();
+    }
   }
 
   /** Returns direct album and track counts for each tag ID. */
@@ -707,44 +506,33 @@ export class LibraryState {
         usage.set(id, entry);
       }
     };
-    for (const collection of this.collections) {
-      if (collection.kind === "album") {
-        count(collection.tags, "albums");
-      }
+    for (const album of collectionsOf(contents, "album")) {
+      count(album.tags, "albums");
     }
-    for (const track of this.tracks) {
+    for (const track of contents.tracks) {
       count(track.tags, "tracks");
     }
     return usage;
   }
 
   /** Finds the albums or artists to merge one into, those with the likest names first. */
-  async mergeTargets(kind: "album" | "artist", id: string) {
-    if (this.remote) {
-      return (await readSimilar(this.#host.client, kind, id)).collections;
-    }
-    return this.collectionTargets(kind, id);
+  mergeTargets(kind: "album" | "artist", id: string): Promise<readonly MergeTarget[]> {
+    return this.#reader.mergeTargets(kind, id);
   }
 
-  /**
-   * Returns merge target candidates for an album or artist, sorted by name similarity; none where
-   * `mergeTargets` and `finder` ask the server for them.
-   */
-  collectionTargets(kind: "album" | "artist", excludeId: string) {
-    if (this.remote) {
-      return [];
-    }
-    const subject = this.collectionById(kind, excludeId);
-    const targets = this.collections
-      .filter((collection) => collection.kind === kind && collection.id !== excludeId)
-      .map((collection) => ({
-        id: collection.id,
-        title: collection.title,
-        aliases: collection.aliases,
-        sortName: collection.sortName,
-        sortTitle: collection.sortTitle,
-      }));
-    return subject ? sortByNameSimilarity(subject, targets) : targets;
+  /** The same at once, but none where `finder` is there to look for them. */
+  collectionTargets(kind: "album" | "artist", id: string): readonly Collection[] {
+    return this.remote ? [] : this.#device.likest(kind, id);
+  }
+
+  /** The tracks of an album, or those that credit an artist, among `contents`. */
+  tracksForCollection(collection: Collection, { tracks }: LibraryContents): Track[] {
+    return tracks.filter((track) =>
+      collection.kind === "album"
+        ? track.albumId === collection.id
+        : track.primaryArtistId === collection.id ||
+          track.credits?.some((credit) => credit.artistId === collection.id),
+    );
   }
 
   /** Whether an album or track credits the artist. Such an artist can be split but not deleted. */
@@ -755,57 +543,53 @@ export class LibraryState {
     );
   }
 
-  collectionById(kind: Collection["kind"], id: string): Collection | undefined {
-    const shown = this.remote ? this.page.contentsOf(`collection:${id}`) : null;
-    return [shown, this.contents]
-      .flatMap((contents) => contents?.collections ?? [])
-      .find((collection) => collection.kind === kind && collection.id === id);
+  /** Finds the artists that have one of these names, or an alias alike, with their credits. */
+  artistsNamed(names: readonly string[]): Promise<readonly NamedArtist[]> {
+    return this.#reader.artistsNamed(names);
   }
 
-  albums() {
-    return this.#entities
-      .filter((entity) => entity.entityType === "album")
-      .map((album) => ({
-        id: album.id,
-        title: album.title,
-      }));
+  rememberArtists(credits: readonly { artistId: string; artistName: string }[]): void {
+    for (const { artistId, artistName } of credits) {
+      if (this.#artistNames.get(artistId) !== artistName) {
+        this.#artistNames.set(artistId, artistName);
+      }
+    }
   }
 
-  artists() {
-    return this.#entities
-      .filter((entity) => entity.entityType === "artist")
-      .map((artist) => ({
-        id: artist.id,
-        title: artist.name,
-      }));
+  /** The names of the artists at hand, and of those that dialogs offered or show. */
+  readonly artistNames: ReadonlyMap<string, string> = $derived.by(
+    () =>
+      new Map([
+        ...this.#artistNames,
+        ...this.#reader.entities.flatMap((entity) =>
+          entity.entityType === "artist" ? [[entity.id, entity.name] as const] : [],
+        ),
+      ]),
+  );
+
+  /** Has `titleOf` know these entities. */
+  async fetchTitles(ids: readonly string[]): Promise<void> {
+    if (this.remote && ids.length) {
+      await this.server.readTitles(ids);
+    }
   }
 
-  /** The playlists that changed last, once `readRecentPlaylists` did. */
-  recentPlaylists(): Collection[] {
-    const list = this.#recentPlaylists;
-    const collections =
-      this.remote && list.ready && !list.failed
-        ? list.items.filter((item) => item !== undefined)
-        : this.collections.filter((collection) => collection.kind === "playlist");
-    return collections.toSorted((left, right) => {
-      const updated = Date.parse(right.updatedAt ?? "") - Date.parse(left.updatedAt ?? "");
-      return updated || left.title.localeCompare(right.title);
-    });
-  }
-
-  collectionHasImages(id: string): boolean {
-    const entity = this.#entities.find((candidate) => candidate.id === id);
+  /** The title or name of an entity, if known. */
+  titleOf(id: string): string | undefined {
     return (
-      (entity?.entityType === "album" ||
-        entity?.entityType === "artist" ||
-        entity?.entityType === "playlist") &&
-      entity.artwork !== null
+      this.collections.find((collection) => collection.id === id)?.title ??
+      this.track(id)?.title ??
+      this.tags.find((tag) => tag.id === id)?.name ??
+      this.attachment(id)?.name ??
+      this.server.titles.get(id)
     );
   }
 
+  // Images, attachments and files.
+
   collectionImages(owner: ImageOwner) {
-    return this.#ownedBy(owner.id)
-      .filter(
+    return this.contentsOf(`collection:${owner.id}`)
+      .entities.filter(
         (entity): entity is PublicImage =>
           entity.entityType === "image" &&
           entity.owner.type === owner.type &&
@@ -817,15 +601,22 @@ export class LibraryState {
   /** Finds the library image created from the given uploaded source file ID. */
   imageOfFile(sourceFileId: string) {
     const path = `/media/source/${sourceFileId}`;
-    return [...this.#entities, ...this.#uploaded].find(
+    return this.#reader.entities.find(
       (entity): entity is PublicImage =>
         // Native apps resolve media paths to full URLs, so match by suffix.
         entity.entityType === "image" && Boolean(entity.downloadPath?.endsWith(path)),
     );
   }
 
+  /** Has `imageOfFile` find the images of collections whose page is not open. */
+  async lookForImages(ownerIds: readonly string[]): Promise<void> {
+    if (this.remote) {
+      await this.server.readImages(ownerIds);
+    }
+  }
+
   attachment(id: string) {
-    return this.#entities.find(
+    return this.#reader.entities.find(
       (entity): entity is PublicAttachment =>
         entity.entityType === "attachment" && entity.id === id,
     );
@@ -833,27 +624,12 @@ export class LibraryState {
 
   /** Returns non-image attachments belonging to `albumId`, sorted by name. */
   albumAttachments(albumId: string) {
-    return albumAttachments(this.#ownedBy(albumId), albumId);
-  }
-
-  /** The entities among which to look for what belongs to a collection. */
-  #ownedBy(id: string): readonly PublicLibraryEntity[] {
-    const shown = this.remote ? this.page.contentsOf(`collection:${id}`) : null;
-    return (shown ?? this.contents).entities;
-  }
-
-  /** Has `imageOfFile` find the images of collections whose page is not open. */
-  async lookForImages(ownerIds: readonly string[]): Promise<void> {
-    if (this.remote) {
-      this.#uploaded = await readEntities(this.#host.client, ownerIds, "contents");
-    }
+    return albumAttachments(this.contentsOf(`collection:${albumId}`).entities, albumId);
   }
 
   /** Downloads original or encoded files of tracks, images or collections to this device. */
   async saveMedia(ids: readonly string[], quality: MediaQuality) {
-    const { client } = this.#host;
-    const entities = this.remote ? await readEntities(client, ids, "contents") : this.#entities;
-    return saveMedia(client, entities, ids, quality);
+    return saveMedia(this.#host.client, await this.#reader.downloadEntities(ids), ids, quality);
   }
 
   /** Downloads one stored file, such as a CUE sheet, by its media path. */
@@ -926,7 +702,7 @@ export class LibraryState {
   }
 
   async movePlaylistEntry(playlistId: string, entryId: string, direction: -1 | 1) {
-    const playlist = this.#entities.find(
+    const playlist = this.#reader.entities.find(
       (entity): entity is PublicPlaylist =>
         entity.entityType === "playlist" && entity.id === playlistId,
     );
@@ -1078,15 +854,8 @@ export class LibraryState {
     if (!user) {
       return [];
     }
-    const known: TagView[] = [...this.tags];
-    if (this.remote) {
-      // An edit must not add a tag that there is already.
-      const { entities } = await serverViews(() => this.#host.client)(
-        "settings",
-        new AbortController().signal,
-      );
-      known.push(...libraryContents(entities).tags);
-    }
+    // Those that wait to be created, and all others: an edit must not add a tag that there is already.
+    const known = [...this.tags, ...(await this.#reader.allTags())];
     const byName = new Map(known.map((tag) => [tagNameKey(tag.name), tag.id]));
     const ids: string[] = [];
     for (const name of names) {
@@ -1160,24 +929,6 @@ export class LibraryState {
     await this.#command({
       type: "image.delete",
       imageId,
-    });
-  }
-
-  async clearCollectionImages(id: string) {
-    const entity = this.#entities.find((candidate) => candidate.id === id);
-    if (
-      entity?.entityType !== "album" &&
-      entity?.entityType !== "artist" &&
-      entity?.entityType !== "playlist"
-    ) {
-      return;
-    }
-    await this.#command({
-      type: "artwork.clear",
-      owner: {
-        type: entity.entityType,
-        id: entity.id,
-      },
     });
   }
 

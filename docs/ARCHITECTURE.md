@@ -99,18 +99,21 @@ native code attaches a short-lived access token, so credentials never appear in 
 JavaScript-visible URLs.
 
 Pages render on the server using `/api/bootstrap?view=…`, which specifies the data required by
-the requested view. Small libraries are returned in full; for large libraries, the Library
-Durable Object selects only the entities needed for that view (`library-part` in
-`packages/core`), keeping memory usage within the Workers 128 MB limit and preventing page
-payloads from growing with library size. The app layout initializes `AppState` with the bootstrap
-response on both the server and the browser, and pages and dialogs read exclusively from
-`AppState` so SSR and client rendering match. `AppState` tracks whether it holds the full
+the requested view. The Library Durable Object selects only the entities needed for that view
+(`library-part` in `packages/core`), keeping memory usage within the Workers 128 MB limit and
+preventing page payloads from growing with library size. The app layout initializes `AppState` with
+the bootstrap response on both the server and the browser, and pages and dialogs read exclusively
+from `AppState` so SSR and client rendering match. `AppState` tracks whether it holds the full
 library, a partial slice, or nothing yet, and renders an empty state only when the relevant slice
 is loaded. The bootstrap response also includes the current player view, fetched once from the
-Playback Durable Object during SSR (not during client-side navigation). In the browser, the app
-loads the full library from its local Dexie cache and fetches incremental changes since the
-cached revision. It performs a full reload if the cache was written by a different release or if
-the active profile's visibility rules changed, since neither increments the library revision.
+Playback Durable Object during SSR (not during client-side navigation).
+
+After that, browsers ask the server for each view they show, again whenever the library changes, and
+offline show the tracks they saved. The native apps load the full library from their local cache and
+fetch incremental changes since the cached revision. They perform a full reload if the cache was
+written by a different release or if the active profile's visibility rules changed, since neither
+increments the library revision. `LibraryState` hides the difference: a `LibraryReader` answers,
+either `ServerLibrary` or `DeviceLibrary`.
 
 Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
 Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and

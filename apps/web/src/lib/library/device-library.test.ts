@@ -1,0 +1,79 @@
+import type { Collection, Track } from "@streamist/client";
+import { expect, it } from "vite-plus/test";
+
+import { DeviceLibrary } from "./device-library.svelte.ts";
+import type { LibraryContents } from "./library-contents.ts";
+
+const credit = (artistId: string) => ({
+  artistId,
+  artistName: artistId,
+  role: "main",
+});
+
+const track = (id: string, artistIds: string[] = []) =>
+  ({
+    id,
+    title: id,
+    credits: artistIds.map(credit),
+  }) as unknown as Track;
+
+const collection = (kind: Collection["kind"], id: string, more: object = {}) =>
+  ({
+    kind,
+    id,
+    title: id,
+    trackIds: [],
+    ...more,
+  }) as unknown as Collection;
+
+const contents: LibraryContents = {
+  entities: [],
+  tracks: [track("t1", ["Aoi", "Aoi"]), track("t2", ["Aoi"]), track("t3")],
+  collections: [
+    collection("album", "Morning", { trackIds: ["t2", "t1"], credits: [credit("Aoi")] }),
+    collection("album", "Evening"),
+    collection("album", "Mornings"),
+    collection("artist", "Aoi", { aliases: ["Blue"] }),
+    collection("artist", "Haru"),
+  ],
+  tags: [],
+  extent: "whole",
+};
+const library = new DeviceLibrary(() => contents);
+
+const played = async (request: Parameters<DeviceLibrary["trackIds"]>[0]) =>
+  (await library.trackIds(request)).map(({ id }) => id);
+
+it("plays the library and collections in their order", async () => {
+  expect(await played({ of: "library" })).toEqual(["t1", "t2", "t3"]);
+  expect(await played({ of: "album", id: "Morning" })).toEqual(["t2", "t1"]);
+  expect(await played({ of: "album", id: "gone" })).toEqual([]);
+});
+
+it("knows which tracks there are", () => {
+  expect(library.track("t1")?.title).toBe("t1");
+  expect(library.track("t9")).toBeNull();
+  expect(library.has("t9")).toBe(false);
+});
+
+it("finds artists by name or alias, counting each album and track once", async () => {
+  expect(await library.artistsNamed(["blue", "HARU", "nobody"])).toEqual([
+    {
+      id: "Aoi",
+      title: "Aoi",
+      aliases: ["Blue"],
+      credits: 3,
+    },
+    {
+      id: "Haru",
+      title: "Haru",
+      aliases: [],
+      credits: 0,
+    },
+  ]);
+});
+
+it("offers the others of a kind to merge into, the likest first", async () => {
+  const targets = await library.mergeTargets("album", "Morning");
+  expect(targets.map(({ id }) => id)).toEqual(["Mornings", "Evening"]);
+});

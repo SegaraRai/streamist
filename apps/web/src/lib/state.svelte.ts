@@ -314,7 +314,7 @@ export class AppState {
         !initialLibrary.part &&
         (!initialLibrary.profileId || initialLibrary.profileId === this.activeProfileId)
       ) {
-        library.load(initialLibrary.entities, "network");
+        library.load(initialLibrary.entities);
         await player.restore();
         void player.connect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary, policyRevision)
@@ -340,7 +340,7 @@ export class AppState {
         await library.reload();
       } else {
         const result = await loadSnapshot(this.client, session.user.id, policyRevision);
-        library.load(result.entities, result.source);
+        library.load(result.entities);
       }
       await player.restore();
       void player.connect();
@@ -409,7 +409,7 @@ export class AppState {
     const userId = this.user.id;
     await flushLibraryCommands(this.client, userId);
     if (platform === "web") {
-      this.library.askAgain();
+      this.library.server.changed();
       await this.offline.update({
         force: true,
       });
@@ -418,7 +418,7 @@ export class AppState {
     }
     const policyRevision = this.activeProfile?.policyRevision ?? null;
     const result = await refreshSnapshot(this.client, userId, policyRevision);
-    this.library.load(result.entities, result.source);
+    this.library.load(result.entities);
     await this.library.reload();
     if (this.online) {
       await this.offline.update();

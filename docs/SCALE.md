@@ -92,12 +92,14 @@ Each stage can be released on its own.
    waits for the library.
    Components take what they show from the functions of `watch-library.svelte.ts`, `page-list.svelte.ts`
    and `collection-page.svelte.ts`, which also have it read, whichever side holds the library.
-
+   They ask `LibraryState`, which has a `LibraryReader` answer: `ServerLibrary` in browsers that are
+   online, `DeviceLibrary` in the apps and for what a browser saved.
    Browsers no longer load the library. Offline they show the saved tracks and what surrounds them
    (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
    profile would show with rules being edited is computed on the server (`visibility-preview.ts`),
    which takes 0.4 s with 100,000 tracks.
-
 5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
+   The apps can then use `ServerLibrary` too, with the host as the server, which leaves
+   `DeviceLibrary` to what browsers saved.
    Measure SQLite and search on an Android device first.
 6. **Removal** of the whole-library responses and caches.

@@ -68,7 +68,7 @@ function usePageList<T>(
 
 /** The list of a page of albums, artists or playlists. */
 export function useCollectionList(library: LibraryState, kind: Collection["kind"]) {
-  return usePageList(library, kind, library.collectionLists[kind], () => {
+  return usePageList(library, kind, library.server.collectionLists[kind], () => {
     const { pending, collections, total } = collectionListPageData(library.contents, kind);
     return {
       pending,
@@ -81,7 +81,7 @@ export function useCollectionList(library: LibraryState, kind: Collection["kind"
 /** The list of all tracks. */
 export function useTrackList(library: LibraryState) {
   const data = $derived(tracksPageData(library.contents));
-  const list = usePageList<Track>(library, "track", library.trackList, () => ({
+  const list = usePageList<Track>(library, "track", library.server.trackList, () => ({
     pending: data.pending,
     items: data.tracks,
     total: data.total,
@@ -94,13 +94,9 @@ export function useTrackList(library: LibraryState) {
       return list.items.length > 0 && (library.remote || data.complete);
     },
     /** All of them, to play on through. */
-    everything: (): Promise<readonly ListedTrack[]> => {
-      if (data.complete) {
-        return Promise.resolve(data.tracks);
-      }
-      return library.trackIds({
+    everything: (): Promise<readonly ListedTrack[]> =>
+      library.trackIds({
         of: "library",
-      });
-    },
+      }),
   };
 }

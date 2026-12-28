@@ -37,7 +37,7 @@
 
   const app = useApp();
   const client = app.client;
-  const { foundCollections, foundTracks } = app.library;
+  const { foundCollections, foundTracks } = app.library.server;
 
   let query = $state(keptUrl().searchParams.get("q") ?? app.lastSearch);
   let chosenKind = $state(kindIn(keptUrl()));
@@ -105,7 +105,7 @@
 
   /** Everything found, to play on through: the list from the server holds only what was drawn. */
   const foundQueue = () =>
-    app.library.trackIds({
+    app.library.server.trackIds({
       of: "search",
       q: sought,
     });

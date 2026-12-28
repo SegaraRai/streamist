@@ -267,13 +267,12 @@ export async function loadSnapshot(
 ): Promise<{
   entities: PublicLibraryEntity[];
   revision: number;
-  source: "network" | "cache";
 }> {
   const db = databaseFor(client, userId);
   try {
     const snapshot = await fetchLibrary(client);
     await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
-    return { ...snapshot, source: "network" };
+    return snapshot;
   } catch (error) {
     // Only an actual connectivity failure may fall back to cached user data.
     // Authentication, server and schema failures must remain visible.
@@ -286,7 +285,6 @@ export async function loadSnapshot(
       return {
         entities: cached.map(({ value }) => value),
         revision: state.revision,
-        source: "cache",
       };
     }
     throw error;
@@ -304,14 +302,10 @@ export async function refreshSnapshot(
 ): Promise<{
   entities: PublicLibraryEntity[];
   revision: number;
-  source: "network";
 }> {
   const snapshot = await fetchLibrary(client);
   await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
-  return {
-    ...snapshot,
-    source: "network",
-  };
+  return snapshot;
 }
 
 export async function cacheLibrarySnapshot(
