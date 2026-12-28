@@ -225,6 +225,12 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       revision: c.get("state").revision,
     });
   })
+  .get("/library/tracks/:id/file-tags", (c) =>
+    ok(c, {
+      trackId: c.req.param("id"),
+      tags: [],
+    }),
+  )
   .post("/manage/library/commands", async (c) => {
     const body = await readJsonBody(c);
     const state = c.get("state");

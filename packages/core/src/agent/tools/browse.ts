@@ -4,6 +4,7 @@ import {
   CreateMediaArchiveRequestSchema,
   CreateMediaLinksResponseSchema,
   TrackDetailsResponseSchema,
+  TrackFileTagsResponseSchema,
 } from "../../api/api.ts";
 import {
   HISTORY_SQL_NAMES,
@@ -70,6 +71,12 @@ export const browseTools = {
       "Read a track's comment, lyrics (plain text or timed LRC), and original file tags, which are omitted by get_tracks.",
     input: {
       trackId: TrackIdSchema,
+      includeRawTags: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also list every tag of the file as written (rawTags), including those Streamist has no field for, such as the encoder or ReplayGain. Tracks cut from one file by a CUE sheet share them.",
+        ),
       ...asProfile,
     },
   }),
@@ -201,10 +208,15 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
       });
     },
 
-    async get_track_details({ trackId }) {
-      return ok(
-        data(TrackDetailsResponseSchema.parse(await request(`/library/tracks/${trackId}/details`))),
-      );
+    async get_track_details({ trackId, includeRawTags = false }) {
+      const [details, raw] = await Promise.all([
+        request(`/library/tracks/${trackId}/details`),
+        includeRawTags ? request(`/library/tracks/${trackId}/file-tags`) : null,
+      ]);
+      return ok({
+        ...data(TrackDetailsResponseSchema.parse(details)),
+        ...(includeRawTags && { rawTags: data(TrackFileTagsResponseSchema.parse(raw)).tags }),
+      });
     },
 
     async get_collection({ id, kind }) {

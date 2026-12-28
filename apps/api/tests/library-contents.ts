@@ -8,8 +8,8 @@ import {
   libraryIndex,
   publicLibraryPart,
   publicLibrarySnapshot,
+  readSqlExtras,
   readTrackDetails,
-  readTrackTexts,
 } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data } from "./library-fixtures.ts";
@@ -73,11 +73,13 @@ async function* read(
   }
   const trackIds = entities.flatMap(({ entityType, id }) => (entityType === "track" ? [id] : []));
   for (const id of trackIds) {
+    // The analysis below holds the signal too.
+    const { signal: _signal, ...texts } = readSqlExtras(library, [id])[id]!.track!;
     yield [
       `track ${id}`,
       {
         details: data(readTrackDetails(library, id)),
-        texts: readTrackTexts(library, [id])[id],
+        texts,
         analysis: data(readTrackAnalysis(library, id)),
       },
     ];

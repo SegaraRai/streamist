@@ -13,8 +13,8 @@ import {
   librarySqlVersion,
   playSqlRow,
   type LibraryQueryResult,
+  type LibrarySqlExtras,
   type LibrarySqlTableName,
-  type TrackTexts,
 } from "@streamist/core/library-sql";
 import { DurableObject } from "cloudflare:workers";
 
@@ -40,8 +40,8 @@ import type { LibraryCaller } from "./types.ts";
 /** Maximum serialized response size in characters, in addition to the row limit. */
 const MAX_ANSWER_CHARACTERS = 512 * 1024;
 
-/** Number of tracks fetched per `trackTexts` batch to avoid holding the library DO for long. */
-const TEXTS_STEP = 500;
+/** Number of entities fetched per `sqlExtras` batch to avoid holding the library DO for long. */
+const EXTRAS_STEP = 500;
 
 /** Idle retention duration (ms) before an unused sandbox deletes its local SQLite copy. */
 const UNUSED_COPY_MS = 24 * 60 * 60 * 1000;
@@ -237,8 +237,8 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     if (changes.revision === after) {
       return after;
     }
-    // A track that changes before its texts are read comes again with the next catch-up.
-    const texts = await this.#trackTexts(library, changes.entities);
+    // An entity that changes before its extras are read comes again with the next catch-up.
+    const extras = await this.#extras(library, changes.entities);
     this.ctx.storage.transactionSync(() => {
       const incoming = new Set<string>();
       for (const entity of changes.entities) {
@@ -248,7 +248,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         }
         const key = entityKey(entity.entityType, entity.id);
         incoming.add(key);
-        const rows = librarySqlRows(entity, texts.get(entity.id));
+        const rows = librarySqlRows(entity, extras.get(entity.id));
         const fingerprint = librarySqlFingerprint(rows);
         const stored = getFingerprint.runSync(this.#sql, {
           key,
@@ -283,21 +283,23 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     return changes.revision;
   }
 
-  async #trackTexts(
+  async #extras(
     library: string,
     entities: readonly PublicLibraryEntity[],
-  ): Promise<Map<string, TrackTexts>> {
-    const ids = entities.flatMap((entity) => (entity.entityType === "track" ? [entity.id] : []));
-    const texts = new Map<string, TrackTexts>();
-    for (let index = 0; index < ids.length; index += TEXTS_STEP) {
-      const step = await this.env.LIBRARIES.getByName(library).trackTexts(
-        ids.slice(index, index + TEXTS_STEP),
+  ): Promise<Map<string, LibrarySqlExtras>> {
+    const ids = entities.flatMap(({ entityType, id }) =>
+      entityType === "track" || entityType === "image" || entityType === "attachment" ? [id] : [],
+    );
+    const extras = new Map<string, LibrarySqlExtras>();
+    for (let index = 0; index < ids.length; index += EXTRAS_STEP) {
+      const step = await this.env.LIBRARIES.getByName(library).sqlExtras(
+        ids.slice(index, index + EXTRAS_STEP),
       );
-      for (const [id, text] of Object.entries(step)) {
-        texts.set(id, text);
+      for (const [id, extra] of Object.entries(step)) {
+        extras.set(id, extra);
       }
     }
-    return texts;
+    return extras;
   }
 
   #remove(entityType: string, id: string): void {

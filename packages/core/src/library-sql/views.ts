@@ -39,6 +39,8 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
         CAST(substr(COALESCE(t.own_release_date, a.release_date), 1, 4) AS INTEGER) AS release_year,
         t.own_release_date IS NULL AS release_date_from_album,
         t.genre, t.bpm, t.isrc, t.integrated_lufs, t.true_peak_dbtp, t.loudness_range_lu, t.mono,
+        t.audible_start_ms, t.audible_end_ms, t.pcm_sha256, t.sample_peak_dbfs, t.clipped_samples,
+        t.clip_events, t.effective_bit_depth, t.stereo_correlation,
         t.lyrics_kind, t.has_comment, t.source_tags, t.playable, t.encoded_byte_size,
         t.cue_split, t.cue_sheet_name, t.file_id, t.file_name, t.file_media_type,
         t.file_byte_size, t.codec, t.lossless, t.sample_rate, t.bit_depth, t.channels,
@@ -69,6 +71,23 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       real("true_peak_dbtp"),
       real("loudness_range_lu"),
       integer("mono", "1 for a mono recording"),
+      integer("audible_start_ms", "where the leading silence ends; null when all is silent"),
+      integer("audible_end_ms", "where the trailing silence begins"),
+      text(
+        "pcm_sha256",
+        "of the track's decoded samples: the same for identical audio in different lossless files, whatever their tags or format; lossy files rarely match",
+      ),
+      real("sample_peak_dbfs", "null for digital silence"),
+      integer("clipped_samples", "samples in runs at full scale"),
+      integer("clip_events", "how many such runs"),
+      integer(
+        "effective_bit_depth",
+        "bits the samples really use, up to 24: 16 in a 24-bit file means padded 16-bit audio; says nothing about lossy files",
+      ),
+      real(
+        "stereo_correlation",
+        "from -1 to 1, where 1 is the same in both channels; null when not measured",
+      ),
       text(
         "lyrics_kind",
         "lrc: timed lyrics that follow the music; plain: lyrics without times; null: no lyrics. get_track_details reads the text",
@@ -104,13 +123,20 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
   {
     name: "source_files",
     select: `SELECT file_id AS id, MIN(file_name) AS name, MIN(file_media_type) AS media_type,
-        MIN(file_byte_size) AS byte_size, COUNT(*) AS track_count
+        MIN(file_byte_size) AS byte_size, MIN(file_sha256) AS sha256, MIN(file_crc32) AS crc32,
+        MIN(file_created_at) AS created_at, COUNT(*) AS track_count
       FROM track_rows WHERE file_id IS NOT NULL GROUP BY file_id`,
     columns: [
       text("id", "an uploaded audio file once, however many tracks it holds; tracks.file_id"),
       text("name"),
       text("media_type"),
       integer("byte_size"),
+      text(
+        "sha256",
+        "of the file, in hex; null when not measured. See tracks.pcm_sha256 for its audio",
+      ),
+      text("crc32", "of the file, 8 hex digits"),
+      text("created_at", "when it was uploaded, ISO 8601"),
       integer("track_count"),
     ],
   },

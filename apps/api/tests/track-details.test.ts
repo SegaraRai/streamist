@@ -1,11 +1,17 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { PullChangesResponseSchema, TrackDetailsResponseSchema } from "@streamist/core/api";
+import {
+  PullChangesResponseSchema,
+  TrackDetailsResponseSchema,
+  TrackFileTagsResponseSchema,
+} from "@streamist/core/api";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
+import { libraryEntity } from "../src/library/entities.ts";
+import { storeSourceFileTags } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
-import { createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -81,17 +87,38 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       data: { id: trackId, comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
-    expect(library.trackTexts([trackId, randomUUIDv7()])).toEqual({
-      [trackId]: { lyricsKind: "plain", hasComment: true, sourceTags: null },
+    const { signal } = audioAnalysis();
+    expect(library.sqlExtras([trackId, randomUUIDv7()])).toEqual({
+      [trackId]: {
+        sha256: null,
+        crc32: null,
+        track: {
+          lyricsKind: "plain",
+          hasComment: true,
+          sourceTags: null,
+          signal,
+        },
+      },
     });
     await apply({
       type: "track.update",
       trackId,
       patch: { comment: null, lyrics: "[00:01.00]First line\n[00:02.00]Second line" },
     });
-    expect(library.trackTexts([trackId])).toEqual({
-      [trackId]: { lyricsKind: "lrc", hasComment: false, sourceTags: null },
+    expect(library.sqlExtras([trackId])[trackId]?.track).toEqual({
+      lyricsKind: "lrc",
+      hasComment: false,
+      sourceTags: null,
+      signal,
     });
+
+    const fileTags = () =>
+      TrackFileTagsResponseSchema.parse(library.trackFileTags(caller, trackId));
+    expect(fileTags()).toEqual({ ok: true, data: { trackId, tags: [] } });
+    const tags = [{ format: "vorbis", key: "ENCODER", value: "Lavf" }];
+    storeSourceFileTags(library, libraryEntity(library, "track", trackId)!.sourceFileId, tags);
+    expect(fileTags()).toEqual({ ok: true, data: { trackId, tags } });
+    expect(library.trackFileTags(caller, randomUUIDv7())).toMatchObject({ ok: false, status: 404 });
 
     const missing = library.trackDetails(caller, randomUUIDv7());
     expect(missing).toMatchObject({ ok: false, status: 404 });

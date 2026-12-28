@@ -73,6 +73,17 @@ FROM source_files
 GROUP BY media_type
 ```
 
+**Identical audio can be in different files.** Equal `sha256` in `source_files` means the same file;
+equal `pcm_sha256` in `tracks` means the same samples, even if the tags or the lossless format differ.
+
+```sql
+SELECT pcm_sha256, count(*) AS copies, json_group_array(id) AS track_ids
+FROM tracks
+WHERE pcm_sha256 IS NOT NULL
+GROUP BY pcm_sha256
+HAVING count(*) > 1
+```
+
 **Missing values are represented as `NULL` or absent rows.** For example, an album without artwork
 has `artwork_id IS NULL`.
 
@@ -106,4 +117,5 @@ SELECT id AS album_id, title FROM albums WHERE artwork_id IS NULL ORDER BY title
   ```
 
 - **The text of lyrics and comments is not stored in these tables.** `lyrics_kind` is `lrc`, `plain`,
-  or `NULL`, and `has_comment` is `1` or `0`. Fetch the text with `get_track_details`.
+  or `NULL`, and `has_comment` is `1` or `0`. Fetch the text with `get_track_details`,
+  which can also list every tag of the file (`includeRawTags`).

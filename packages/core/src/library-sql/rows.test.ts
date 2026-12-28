@@ -188,6 +188,32 @@ describe("library SQL rows", () => {
     });
   });
 
+  it("describes the original picture of an image where it was measured", () => {
+    const measured = parse({
+      ...image,
+      sourceInfo: {
+        width: 600,
+        height: 600,
+        format: "jpeg",
+        bitDepth: 8,
+        colorFormat: "rgb",
+        colorSpace: "srgb",
+        hasAlpha: false,
+      },
+    });
+    const [row] = librarySqlRows(measured, { sha256: "a".repeat(64), crc32: 1 }).images!;
+    expect(row).toMatchObject({
+      file_sha256: "a".repeat(64),
+      file_crc32: "00000001",
+      format: "jpeg",
+      bit_depth: 8,
+      color_format: "rgb",
+      color_space: "srgb",
+      has_alpha: 0,
+    });
+    expect(librarySqlRows(image).images![0]).toMatchObject({ format: null, has_alpha: null });
+  });
+
   it("classifies lyrics as lrc only when they contain usable timestamps", () => {
     expect(lyricsKind(null)).toBeNull();
     expect(lyricsKind(" \n")).toBeNull();

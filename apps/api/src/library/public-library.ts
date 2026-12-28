@@ -1,3 +1,4 @@
+import { TrackFileTagsSchema } from "@streamist/core/ingest";
 import {
   PublicLibraryEntitySchema,
   TrackDetailsSchema,
@@ -14,11 +15,12 @@ import {
   type LibraryView,
   type LibraryViewOptions,
 } from "@streamist/core/library-part";
-import { lyricsKind, type TrackTexts } from "@streamist/core/library-sql";
+import { lyricsKind, type LibrarySqlExtras } from "@streamist/core/library-sql";
 import {
   UNKNOWN_MEDIA_TYPE,
   isUploadMediaType,
   mediaTypeForAudioVariant,
+  type AudioSignal,
   type SourceFileKind,
 } from "@streamist/core/media";
 
@@ -46,14 +48,16 @@ import { requestedProfile } from "./profiles.ts";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
 import getPublicImage from "./queries/public/get-public-image.sql";
 import getPublicSource from "./queries/public/get-public-source.sql";
+import getTrackFileTags from "./queries/public/get-track-file-tags.sql";
 import listAlbumAttachments from "./queries/public/list-album-attachments.sql";
+import listFileDigests from "./queries/public/list-file-digests.sql";
 import listPublicAudioVariants from "./queries/public/list-public-audio-variants.sql";
 import listPublicImageSizes from "./queries/public/list-public-image-sizes.sql";
 import listPublicSourceFiles from "./queries/public/list-public-source-files.sql";
 import listSelectedAudioVariants from "./queries/public/list-selected-audio-variants.sql";
 import listSelectedImageSizes from "./queries/public/list-selected-image-sizes.sql";
 import listSelectedSourceFiles from "./queries/public/list-selected-source-files.sql";
-import listTrackTexts from "./queries/public/list-track-texts.sql";
+import listTrackExtras from "./queries/public/list-track-extras.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
@@ -451,27 +455,32 @@ export async function servePublicMedia(
 }
 
 /**
- * Reads track text metadata (lyrics kind, comment presence, source tags) omitted from snapshots,
- * used by the query sandbox for tracks already returned by sync.
+ * Reads what the SQL tables show of tracks, images and attachments beyond the snapshot, used by the
+ * query sandbox for entities already returned by sync.
  */
-export function readTrackTexts(
+export function readSqlExtras(
   lib: LibraryDurableObject,
-  trackIds: readonly string[],
-): Record<string, TrackTexts> {
-  return Object.fromEntries(
-    listTrackTexts
-      .runSync(lib.sql, {
-        idsJson: JSON.stringify(trackIds),
-      })
-      .map((row) => [
-        row.id,
-        {
+  ids: readonly string[],
+): Record<string, LibrarySqlExtras> {
+  const idsJson = JSON.stringify(ids);
+  return Object.fromEntries([
+    ...listTrackExtras.runSync(lib.sql, { idsJson }).map((row) => [
+      row.id,
+      {
+        sha256: row.sha256,
+        crc32: row.crc32,
+        track: {
           lyricsKind: lyricsKind(row.lyrics),
           hasComment: row.has_comment,
           sourceTags: row.source_tags,
+          signal: row.signal_json === null ? null : (JSON.parse(row.signal_json) as AudioSignal),
         },
-      ]),
-  );
+      },
+    ]),
+    ...listFileDigests
+      .runSync(lib.sql, { idsJson })
+      .map(({ id, sha256, crc32 }) => [id, { sha256, crc32 }]),
+  ]) as Record<string, LibrarySqlExtras>;
 }
 
 /** Reads full track detail fields (`comment`, `lyrics`) omitted from the library snapshot. */
@@ -481,4 +490,18 @@ export function readTrackDetails(lib: LibraryDurableObject, trackId: string) {
     return fail(404, "Track not found");
   }
   return ok(TrackDetailsSchema.parse(track));
+}
+
+/** Reads every tag of a track's file as it was written, including those Streamist has no field for. */
+export function readTrackFileTags(lib: LibraryDurableObject, trackId: string) {
+  const row = getTrackFileTags.runSync(lib.sql, { trackId });
+  if (!row) {
+    return fail(404, "Track not found");
+  }
+  return ok(
+    TrackFileTagsSchema.parse({
+      trackId,
+      tags: row.tags === null ? [] : JSON.parse(row.tags),
+    }),
+  );
 }

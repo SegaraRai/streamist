@@ -1,6 +1,6 @@
 /**
  * Read-only SQL projection of the library for agent queries and exports. Tables mirror the
- * caller's profile-scoped public snapshot plus {@link TrackTexts}.
+ * caller's profile-scoped public snapshot plus {@link LibrarySqlExtras}.
  * Inherited fields (such as a track's album release date or album tags) are computed in views
  * so updating one entity only rewrites that entity's own rows.
  */

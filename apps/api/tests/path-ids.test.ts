@@ -51,6 +51,7 @@ const NAME = '{"name":"Name"}';
 it.each([
   ["GET", "/library/tracks/:id/analysis"],
   ["GET", "/library/tracks/:id/details"],
+  ["GET", "/library/tracks/:id/file-tags"],
   ["GET", "/library/redirects/album/:id"],
   ["GET", "/library/redirects/artist/:id"],
   ["GET", "/library/jobs/:id"],

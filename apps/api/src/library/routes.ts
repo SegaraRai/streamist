@@ -255,6 +255,16 @@ library.get(
 );
 
 library.get(
+  "/tracks/:trackId/file-tags",
+  requireScope("library:read"),
+  defineAppHandler({ param: trackParam })(async (context, { param }) =>
+    resultResponse(
+      await callerLibrary(context).trackFileTags(libraryCaller(context), param.trackId),
+    ),
+  ),
+);
+
+library.get(
   "/redirects/:entityType/:entityId",
   requireScope("library:read"),
   defineAppHandler({ param: redirectParam })(async (context, { param }) =>

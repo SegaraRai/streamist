@@ -1,5 +1,6 @@
 import { primaryArtistId } from "../library/credits.ts";
 import { hasPlayableAudio, type PublicLibraryEntity } from "../library/public-library.ts";
+import type { AudioSignal } from "../media/audio-analysis.ts";
 import { parseLyrics } from "../media/lyrics.ts";
 import { bool } from "./columns.ts";
 import { fingerprint } from "./fingerprint.ts";
@@ -58,22 +59,34 @@ function credits(
 
 const year = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : null);
 
-/** Track text metadata omitted from the public snapshot, projected into SQL columns. */
-export interface TrackTexts {
-  lyricsKind: "plain" | "lrc" | null;
-  hasComment: boolean;
-  /** JSON-encoded source file tags (excluding comments). */
-  sourceTags: string | null;
+/** What the SQL tables show of an entity that clients do not sync, to keep their snapshot small. */
+export interface LibrarySqlExtras {
+  /** Digests of the entity's uploaded file; null until measured. */
+  sha256: string | null;
+  crc32: number | null;
+  /** Present for tracks. */
+  track?: {
+    lyricsKind: "plain" | "lrc" | null;
+    hasComment: boolean;
+    /** JSON-encoded source file tags (excluding comments). */
+    sourceTags: string | null;
+    signal: AudioSignal | null;
+  };
 }
 
-const NO_TEXTS: TrackTexts = {
-  lyricsKind: null,
-  hasComment: false,
-  sourceTags: null,
+const NO_EXTRAS: LibrarySqlExtras = {
+  sha256: null,
+  crc32: null,
 };
 
+/** CRC-32 values are written in hexadecimal by the tools that users compare them with. */
+const digests = ({ sha256, crc32 }: LibrarySqlExtras) => ({
+  file_sha256: sha256,
+  file_crc32: crc32 === null ? null : crc32.toString(16).padStart(8, "0"),
+});
+
 /** Returns `"lrc"` for timed lyrics parseable by the player, `"plain"` for untimed text, or null if empty. */
-export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
+export function lyricsKind(lyrics: string | null): "lrc" | "plain" | null {
   if (!lyrics?.trim()) {
     return null;
   }
@@ -83,10 +96,10 @@ export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
 /** Extracts the source file ID from a relative or absolute `/media/source/{id}` path. */
 const sourceFileId = (path: string | null | undefined) => path?.split("/").at(-1) ?? null;
 
-/** Projects an entity into its owned SQL table rows ({@link LIBRARY_SQL_OWNED}); `texts` supplies track-only text metadata. */
+/** Projects an entity into its owned SQL table rows ({@link LIBRARY_SQL_OWNED}); `extras` supplies what the entity itself lacks. */
 export function librarySqlRows(
   entity: PublicLibraryEntity,
-  texts: TrackTexts = NO_TEXTS,
+  extras: LibrarySqlExtras = NO_EXTRAS,
 ): LibrarySqlRows {
   const stamps = {
     created_at: entity.createdAt,
@@ -140,6 +153,7 @@ export function librarySqlRows(
       };
     case "track": {
       const audio = entity.sourceFile?.audio;
+      const signal = extras.track?.signal;
       return {
         track_rows: [
           {
@@ -161,9 +175,17 @@ export function librarySqlRows(
             true_peak_dbtp: entity.analysis.truePeakDbtp ?? null,
             loudness_range_lu: entity.analysis.loudnessRangeLu ?? null,
             mono: bool(entity.analysis.mono),
-            lyrics_kind: texts.lyricsKind,
-            has_comment: bool(texts.hasComment),
-            source_tags: texts.sourceTags,
+            audible_start_ms: entity.analysis.audibleStartMs,
+            audible_end_ms: entity.analysis.audibleEndMs,
+            pcm_sha256: signal?.pcmSha256 ?? null,
+            sample_peak_dbfs: signal?.samplePeakDbfs ?? null,
+            clipped_samples: signal?.clippedSamples ?? null,
+            clip_events: signal?.clipEvents ?? null,
+            effective_bit_depth: signal?.effectiveBitDepth ?? null,
+            stereo_correlation: signal?.stereoCorrelation ?? null,
+            lyrics_kind: extras.track?.lyricsKind ?? null,
+            has_comment: bool(extras.track?.hasComment ?? false),
+            source_tags: extras.track?.sourceTags ?? null,
             playable: bool(hasPlayableAudio(entity)),
             encoded_byte_size: entity.variants.reduce((sum, { byteSize }) => sum + byteSize, 0),
             cue_split: bool(entity.cueRange !== null),
@@ -172,6 +194,8 @@ export function librarySqlRows(
             file_name: entity.sourceFile?.filename ?? null,
             file_media_type: entity.sourceFile?.mediaType ?? null,
             file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...digests(extras),
+            file_created_at: entity.sourceFile?.createdAt ?? null,
             codec: audio?.codec ?? null,
             lossless: audio ? bool(audio.lossless) : null,
             sample_rate: audio?.sampleRate ?? null,
@@ -231,6 +255,12 @@ export function librarySqlRows(
             file_name: entity.sourceFile?.filename ?? null,
             file_media_type: entity.sourceFile?.mediaType ?? null,
             file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...digests(extras),
+            format: entity.sourceInfo?.format ?? null,
+            bit_depth: entity.sourceInfo?.bitDepth ?? null,
+            color_format: entity.sourceInfo?.colorFormat ?? null,
+            color_space: entity.sourceInfo?.colorSpace ?? null,
+            has_alpha: entity.sourceInfo ? bool(entity.sourceInfo.hasAlpha) : null,
             ...stamps,
           },
         ],
@@ -244,6 +274,7 @@ export function librarySqlRows(
             name: entity.name,
             file_media_type: entity.sourceFile?.mediaType ?? null,
             file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...digests(extras),
             ...stamps,
           },
         ],

@@ -10,6 +10,7 @@ import {
   PendingUploadSchema,
   UploadCheckpointPartSchema,
 } from "../ingest/media.ts";
+import { TrackFileTagsSchema } from "../ingest/media.ts";
 import { LibraryPartSchema } from "../library-part/schema.ts";
 import { UserSchema } from "../library/entities.ts";
 import { ProfilesResponseSchema } from "../library/profiles.ts";
@@ -83,6 +84,8 @@ export const BootstrapResponseSchema = apiResult(
 );
 
 export const TrackDetailsResponseSchema = apiResult(TrackDetailsSchema);
+
+export const TrackFileTagsResponseSchema = apiResult(TrackFileTagsSchema);
 
 export const PullChangesResponseSchema = apiResult(
   z.object({

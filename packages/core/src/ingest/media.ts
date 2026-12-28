@@ -398,6 +398,12 @@ export const RawSourceTagSchema = z.object({
 
 export type RawSourceTag = z.infer<typeof RawSourceTagSchema>;
 
+/** Every tag of the file a track comes from, as written; the tracks of a CUE sheet share them. */
+export const TrackFileTagsSchema = z.object({
+  trackId: TrackIdSchema,
+  tags: z.array(RawSourceTagSchema),
+});
+
 export const TransformCommandSchema = z
   .object({
     schemaVersion: z.literal(1),

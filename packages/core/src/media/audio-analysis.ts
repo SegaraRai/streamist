@@ -48,6 +48,20 @@ export const LoudnessHistogramSchema = z
 
 type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
 
+const AudioSignalSchema = z.object({
+  mono: z.boolean(),
+  sampleRate: z.int().positive().max(1_536_000),
+  channels: z.int().positive().max(255),
+  pcmSha256: Sha256Schema,
+  samplePeakDbfs: Level,
+  clippedSamples: z.int().nonnegative(),
+  clipEvents: z.int().nonnegative(),
+  effectiveBitDepth: z.int().positive().max(32).nullable().optional(),
+  stereoCorrelation: z.number().min(-1).max(1).nullable().optional(),
+});
+
+export type AudioSignal = z.infer<typeof AudioSignalSchema>;
+
 export const AudioAnalysisSchema = z.object({
   algorithm: z.string().min(1).max(128),
   loudness: z.object({
@@ -76,17 +90,7 @@ export const AudioAnalysisSchema = z.object({
     peak: z.base64().max(1_368),
     rms: z.base64().max(1_368),
   }),
-  signal: z.object({
-    mono: z.boolean(),
-    sampleRate: z.int().positive().max(1_536_000),
-    channels: z.int().positive().max(255),
-    pcmSha256: Sha256Schema,
-    samplePeakDbfs: Level,
-    clippedSamples: z.int().nonnegative(),
-    clipEvents: z.int().nonnegative(),
-    effectiveBitDepth: z.int().positive().max(32).nullable().optional(),
-    stereoCorrelation: z.number().min(-1).max(1).nullable().optional(),
-  }),
+  signal: AudioSignalSchema,
   spectrum: AudioSpectrumSchema.optional(),
 });
 

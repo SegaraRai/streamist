@@ -1,7 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "@streamist/core/library";
-import type { LibraryQueryResult, TrackTexts } from "@streamist/core/library-sql";
+import type { LibraryQueryResult, LibrarySqlExtras } from "@streamist/core/library-sql";
 import { PlaySchema, type Play } from "@streamist/core/playback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -162,9 +162,9 @@ let alarm: number | null;
 let writes: string[];
 let changes: Changes;
 let sync: ReturnType<typeof vi.fn>;
-let texts: Record<string, TrackTexts>;
-const trackTexts = async (ids: readonly string[]) =>
-  Object.fromEntries(Object.entries(texts).filter(([trackId]) => ids.includes(trackId)));
+let extras: Record<string, LibrarySqlExtras>;
+const sqlExtras = async (ids: readonly string[]) =>
+  Object.fromEntries(Object.entries(extras).filter(([entityId]) => ids.includes(entityId)));
 let env: Env;
 let sandbox: LibraryQuerySandbox;
 
@@ -179,14 +179,14 @@ beforeEach(() => {
     deleted: [],
     revision: 5,
   };
-  texts = {};
+  extras = {};
   sync = vi.fn(async (_caller: LibraryCaller, cursor: { after: number }) =>
     cursor.after === changes.revision
       ? { ok: true, data: { mode: "delta", entities: [], deleted: [], revision: changes.revision } }
       : { ok: true, data: changes },
   );
   env = {
-    LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync, trackTexts } : null) },
+    LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync, sqlExtras } : null) },
   } as unknown as Env;
   sandbox = new LibraryQuerySandbox(made.state, env);
 });
@@ -295,11 +295,16 @@ describe("library query sandbox", () => {
   });
 
   it("exposes track text metadata omitted from snapshots and updates when only text changes", async () => {
-    texts = {
+    const none = { sha256: null, crc32: null };
+    extras = {
       [opening.id]: {
-        lyricsKind: "lrc",
-        hasComment: true,
-        sourceTags: '{"title":"Opening (file)"}',
+        ...none,
+        track: {
+          lyricsKind: "lrc",
+          hasComment: true,
+          sourceTags: '{"title":"Opening (file)"}',
+          signal: null,
+        },
       },
     };
     const sql =
@@ -308,9 +313,79 @@ describe("library query sandbox", () => {
       ["lrc", 1, "Opening (file)"],
       [null, 0, null],
     ]);
-    texts = { [opening.id]: { lyricsKind: "plain", hasComment: false, sourceTags: null } };
+    extras = {
+      [opening.id]: {
+        ...none,
+        track: { lyricsKind: "plain", hasComment: false, sourceTags: null, signal: null },
+      },
+    };
     changes = { mode: "delta", entities: [opening], deleted: [], revision: 6 };
     expect((await rows(sql)).rows[0]).toEqual(["plain", 0, null]);
+  });
+
+  it("exposes file digests and signal measurements of tracks and attachments", async () => {
+    const file = (suffix: string, kind: string) => ({
+      filename: `file ${suffix}`,
+      mediaType: "application/octet-stream",
+      byteSize: 400,
+      kind,
+      downloadPath: `/media/source/${id(suffix)}`,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    });
+    const attachment = parse({
+      entityType: "attachment",
+      id: id("60"),
+      name: "rip.log",
+      albumId: album.id,
+      sourceFile: file("61", "supplemental"),
+      ...record,
+    });
+    changes.entities = [
+      artist,
+      album,
+      track("20", { sourceFile: file("50", "audio") }),
+      track("21"),
+      attachment,
+    ];
+    extras = {
+      [opening.id]: {
+        sha256: "a".repeat(64),
+        crc32: 0xab_cdef,
+        track: {
+          lyricsKind: null,
+          hasComment: false,
+          sourceTags: null,
+          signal: {
+            mono: false,
+            sampleRate: 44_100,
+            channels: 2,
+            pcmSha256: "b".repeat(64),
+            samplePeakDbfs: -0.1,
+            clippedSamples: 9,
+            clipEvents: 2,
+            effectiveBitDepth: 16,
+          },
+        },
+      },
+      [attachment.id]: { sha256: "c".repeat(64), crc32: 0xffff_ffff },
+    };
+    expect((await rows("SELECT sha256, crc32, created_at FROM source_files")).rows).toEqual([
+      ["a".repeat(64), "00abcdef", record.createdAt],
+    ]);
+    expect(
+      (
+        await rows(
+          "SELECT pcm_sha256, sample_peak_dbfs, clipped_samples, clip_events, effective_bit_depth, stereo_correlation FROM tracks ORDER BY track_number",
+        )
+      ).rows,
+    ).toEqual([
+      ["b".repeat(64), -0.1, 9, 2, 16, null],
+      [null, null, null, null, null, null],
+    ]);
+    expect((await rows("SELECT file_sha256, file_crc32 FROM attachments")).rows).toEqual([
+      ["c".repeat(64), "ffffffff"],
+    ]);
   });
 
   it("rewrites only modified entities and deletes removed entities on sync", async () => {
@@ -503,7 +578,7 @@ describe("library query sandbox with play history", () => {
     playsAfterCalls = [];
     const library = {
       sync,
-      trackTexts,
+      sqlExtras,
       playsAfter: async (_caller: LibraryCaller, from: HistoryCursor) => {
         playsAfterCalls.push(from);
         return (

@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
+import { TrackIdSchema } from "../../primitives.ts";
 import { handlers } from "../test-fixtures.ts";
 
 it("executes a query and returns structured errors for query failures", async () => {
@@ -61,4 +62,22 @@ it("executes a query and returns structured errors for query failures", async ()
       isError: true,
     });
   }
+});
+
+it("lists the raw tags of a track's file only when asked to", async () => {
+  const trackId = TrackIdSchema.parse("01934c3a-0000-7000-8000-000000000010");
+  const details = { id: trackId, comment: null, lyrics: null, sourceTags: null, revision: 1 };
+  const tags = [{ format: "vorbis", key: "ENCODER", value: "Lavf" }];
+  const ran = handlers((path) =>
+    Response.json({ ok: true, data: path.endsWith("/file-tags") ? { trackId, tags } : details }),
+  );
+  expect(await ran.tools.get_track_details({ trackId })).toEqual({
+    value: details,
+    isError: false,
+  });
+  expect(ran.requests).toHaveLength(1);
+  expect(await ran.tools.get_track_details({ trackId, includeRawTags: true })).toEqual({
+    value: { ...details, rawTags: tags },
+    isError: false,
+  });
 });

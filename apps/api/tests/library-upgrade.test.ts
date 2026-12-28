@@ -15,6 +15,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import { activeEntities } from "../src/library/entities.ts";
+import { readSqlExtras } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { libraryContents } from "./library-contents.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
@@ -92,6 +93,25 @@ it("produces identical API output after migrating a schema-26 library", async ()
   await expectContents(restored, "library-26.contents.json");
   expect(restored.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   restored.db.close();
+});
+
+it("gives queries the digests of the files behind images and attachments", async () => {
+  const { db, library } = await restore(LIBRARY_26);
+  const files = activeEntities(library).flatMap((entity) =>
+    entity.entityType === "image" || entity.entityType === "attachment" ? [entity] : [],
+  );
+  expect(new Set(files.map(({ entityType }) => entityType))).toEqual(
+    new Set(["image", "attachment"]),
+  );
+  const stored = db.prepare("SELECT sha256, crc32 FROM source_files WHERE id = ?");
+  const expected = files.map(({ id, sourceFileId }) => [id, { ...stored.get(sourceFileId) }]);
+  expect(
+    readSqlExtras(
+      library,
+      files.map(({ id }) => id),
+    ),
+  ).toEqual(Object.fromEntries(expected));
+  db.close();
 });
 
 it("restores trash entries created under an earlier schema", async () => {

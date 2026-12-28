@@ -76,7 +76,8 @@ import {
 import {
   libraryIndex,
   readTrackDetails,
-  readTrackTexts,
+  readSqlExtras,
+  readTrackFileTags,
   servePublicMedia,
 } from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
@@ -358,9 +359,15 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(404, "Track not found");
   }
 
-  /** Returns long text fields (comments, lyrics) for tracks synced into the query sandbox. */
-  trackTexts(trackIds: readonly string[]) {
-    return readTrackTexts(this, trackIds);
+  trackFileTags(caller: LibraryCaller, trackId: string) {
+    return this.#visibleTrack(caller, trackId)
+      ? readTrackFileTags(this, trackId)
+      : fail(404, "Track not found");
+  }
+
+  /** Returns what the query sandbox stores of synced entities beyond the snapshot. */
+  sqlExtras(ids: readonly string[]) {
+    return readSqlExtras(this, ids);
   }
 
   entityRedirect(caller: LibraryCaller, entityType: EntityRedirectType, entityId: string) {
