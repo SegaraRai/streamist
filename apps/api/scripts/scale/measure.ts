@@ -4,12 +4,10 @@ import { serialize, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
 import type { Env } from "../../src/env.ts";
-import {
-  libraryIndex,
-  publicLibraryEntities,
-  publicLibraryPart,
-  publicLibrarySnapshot,
-} from "../../src/library/public-library.ts";
+import { contextTrackIds, libraryPart } from "../../src/library/parts.ts";
+import { publicLibraryEntities, publicLibrarySnapshot } from "../../src/library/public-library.ts";
+import { LibraryScope } from "../../src/library/scope.ts";
+import { refreshTexts } from "../../src/library/texts.ts";
 import type { LibraryCaller } from "../../src/library/types.ts";
 import { data, libraryObjectKeys, openLibrary } from "../../tests/library-fixtures.ts";
 import { openSandbox } from "../../tests/sandbox-fixtures.ts";
@@ -128,12 +126,27 @@ export async function measure(tracks: number): Promise<Measurement[]> {
   });
   library.publicSnapshotCache = null;
 
-  const index = await hold("index of a page", () => libraryIndex(library));
+  const scope = new LibraryScope(library, caller);
+  await time("search texts: written first", () => refreshTexts(library));
   for (const view of ["home", "albums", "artists", "tracks"] as const) {
-    await time(`page: ${view}`, () => publicLibraryPart(library, view, {}, index));
+    await time(`page: ${view}`, () => libraryPart(scope, view));
   }
-  await time("page: search", () =>
-    publicLibraryPart(library, "search", { query: "よぞら" }, index),
+  for (const query of ["love", "よぞら", "e"]) {
+    await time(`page: search for ${query}`, () =>
+      libraryPart(scope, "search", {
+        query,
+      }),
+    );
+  }
+  await hold("play everything", () =>
+    contextTrackIds(
+      scope,
+      {
+        kind: "library",
+        id: null,
+      },
+      new Date().toISOString(),
+    ),
   );
   const ids = db.prepare("SELECT id FROM tracks ORDER BY id LIMIT 500").all() as { id: string }[];
   await time("500 tracks by ID", () =>
@@ -191,6 +204,11 @@ export async function measure(tracks: number): Promise<Measurement[]> {
   const profile = openSandbox(library);
   const catchUpProfile = () =>
     profile.sandbox.catchUp({ library: "library", caller: { ...caller, profileId } });
+  const profileScope = new LibraryScope(library, { ...caller, profileId });
+  await time("page of a profile: tracks", () => libraryPart(profileScope, "tracks"));
+  await time("page of a profile: search for e", () =>
+    libraryPart(profileScope, "search", { query: "e" }),
+  );
   await time("SQL copy of a profile: first sync", catchUpProfile);
   edit("Renamed again");
   await time("SQL copy of a profile: sync after one edit", catchUpProfile);

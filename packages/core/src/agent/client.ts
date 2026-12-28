@@ -1,12 +1,11 @@
 import { z } from "zod";
 
-import { LibrarySnapshotResponseSchema } from "../api/api.ts";
+import { ReadEntitiesResponseSchema } from "../api/api.ts";
 import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
 } from "../management/management.ts";
 import { RevisionSchema } from "../primitives.ts";
-import type { SearchReadings } from "../search/index.ts";
 
 /** Runtime context provided by a host surface (HTTP transport, caller identity, and scopes). */
 export interface AgentToolRuntime {
@@ -22,8 +21,6 @@ export interface AgentToolRuntime {
    */
   previewSecret: string;
   newId(): string;
-  /** Returns language reading tables used by `search_library` for phonetic matching. */
-  searchReadings(): SearchReadings | Promise<SearchReadings>;
 }
 
 /** Structured tool response with an error flag. */
@@ -103,8 +100,16 @@ export function agentClient(runtime: AgentToolRuntime) {
     return response.json();
   }
 
-  const snapshot = async () =>
-    data(LibrarySnapshotResponseSchema.parse(await request("/library/snapshot")));
+  /** Reads entities by ID; with `contents`, also what collections contain and what tracks name. */
+  const entities = async (ids: readonly string[], { contents = false } = {}) =>
+    data(
+      ReadEntitiesResponseSchema.parse(
+        await request("/library/entities", {
+          ids,
+          contents,
+        }),
+      ),
+    );
 
   /** Sends a mutation for a single record, returning `{ found: false }` on 404 instead of throwing. */
   async function change(path: string, method: Method, body?: unknown) {
@@ -155,7 +160,7 @@ export function agentClient(runtime: AgentToolRuntime) {
     runtime,
     send,
     request,
-    snapshot,
+    entities,
     change,
     apply,
   };

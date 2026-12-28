@@ -12,7 +12,12 @@ import {
   planLibraryCommand,
   previewArtistSplit,
 } from "@streamist/core/management";
-import { playbackSummary, playerView, playerViewTrackIds } from "@streamist/core/playback";
+import {
+  playbackSummary,
+  playerLibraryOf,
+  playerView,
+  playerViewTrackIds,
+} from "@streamist/core/playback";
 import { UserIdSchema, createUuidV7 } from "@streamist/core/primitives";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
@@ -51,7 +56,8 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       getCookie(c, pageCookies.device) ?? null,
     );
     const index = libraryIndexOf(entities);
-    const player = overview && view.success ? playerView(overview, index) : undefined;
+    const player =
+      overview && view.success ? playerView(overview, playerLibraryOf(index)) : undefined;
     if (player && partial) {
       const shown = selectTracks(index, playerViewTrackIds(player));
       player.entities = entities.filter(({ id }) => shown.has(id));

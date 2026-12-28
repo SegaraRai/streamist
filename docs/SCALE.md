@@ -73,10 +73,15 @@ Each stage can be released on its own.
 2. **Synchronization.** Done, but for measuring it on Cloudflare. Triggers fill the table of changes
    (`changes-schema.ts`), and the SQL copy follows it in steps of 500 entities (`changes.ts`). With
    100,000 tracks, the copy follows one edit in 3 ms instead of 4.8 s. What a managed profile sees is
-   computed in SQL (`visibility.ts`). The apps and browsers still synchronize as before, through
+   computed in SQL (`scope.ts`). The apps and browsers still synchronize as before, through
    `sync_events`.
-3. **Reads on the server.** Pages, search, profiles, playback, media links and the agent tools query
-   the database. Only what still serves the present apps reads the whole library.
+3. **Reads on the server.** Done, but for measuring it on Cloudflare. What a profile sees is a condition
+   in SQL (`scope.ts`), with which pages, contexts to play (`parts.ts`), search (`search.ts`), media
+   and the play history query the database. Folded texts to search and keys to sort names by are kept in
+   `library_texts`, which follows `entity_changes` when it is read (`texts.ts`). The agent tools and
+   the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
+   page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s. Only `/snapshot` and
+   `/sync`, for the present apps and pages, still read the whole library.
 4. **Pages.** First the list of tracks and search, to judge on a phone whether waiting for the server
    is acceptable; then the other pages. Last, the browser's offline mode.
 5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.

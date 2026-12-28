@@ -1,26 +1,17 @@
 import {
-  matchingItems,
   textMatcher,
-  textPreparer,
   type MatchRank,
   type SearchReadings,
   type SearchTexts,
 } from "../search/index.ts";
 import { formatArtistCredits, type CreditRole } from "./credits.ts";
 import { tagNameKey } from "./entities.ts";
-import { effectiveTrackTagIds } from "./profiles.ts";
-import type { PublicAlbum, PublicLibraryEntity, PublicTrack } from "./public-library.ts";
+import type { PublicLibraryEntity } from "./public-library.ts";
 
 /** Maximum character length for search queries accepted by the server and agent tools. */
 export const SEARCH_QUERY_MAX_LENGTH = 512;
 
 export type LibrarySearchKind = "artist" | "album" | "playlist" | "track";
-
-type LibrarySearchResult = {
-  id: string;
-  kind: LibrarySearchKind;
-  title: string;
-};
 
 interface LibraryQuery {
   /** The query without its tag filters. */
@@ -148,120 +139,6 @@ export function libraryMatcher(
     !filtered || (tagNames !== undefined && matchesTagFilters(parsed, tagNames()))
       ? rankOf(texts())
       : 0;
-}
-
-/** Builds a lookup returning normalized effective tag names for an album or track (including inherited album tags). */
-function effectiveTagNames(entities: readonly PublicLibraryEntity[]) {
-  const tagNames = new Map<string, string>();
-  const albums = new Map<string, { tagIds: readonly string[] }>();
-  for (const entity of entities) {
-    if (entity.entityType === "tag") {
-      tagNames.set(entity.id, tagNameKey(entity.name));
-    } else if (entity.entityType === "album") {
-      albums.set(entity.id, entity);
-    }
-  }
-  return (item: PublicAlbum | PublicTrack) =>
-    new Set(
-      (item.entityType === "track"
-        ? effectiveTrackTagIds(item, albums.get(item.albumId))
-        : item.tagIds
-      ).flatMap((id) => tagNames.get(id) ?? []),
-    );
-}
-
-/**
- * Searches titles, artist names, aliases, and sort names with optional `tag:` filters
- * ({@link parseLibraryQuery}), ordered by match rank. Albums match direct tags and tracks match
- * effective tags; artists and playlists are excluded when tag filters are present.
- * For bulk mutations, use {@link tracksToEdit} instead.
- */
-export function searchLibrary(
-  entities: readonly PublicLibraryEntity[],
-  query: string,
-  readings: SearchReadings,
-  kind?: LibrarySearchKind,
-): LibrarySearchResult[] {
-  const rankOf = libraryMatcher(query, readings);
-  if (!rankOf) {
-    return [];
-  }
-  const names = new Map<string, string[]>();
-  for (const entity of entities) {
-    if (entity.entityType === "artist") {
-      names.set(entity.id, present([entity.name, entity.sortName, ...entity.aliases]));
-    }
-  }
-  const tagNamesOf = effectiveTagNames(entities);
-  const searched = entities.flatMap((entity) =>
-    entity.entityType === "image" ||
-    entity.entityType === "attachment" ||
-    entity.entityType === "tag" ||
-    (kind && kind !== entity.entityType)
-      ? []
-      : [entity],
-  );
-  const prepare = textPreparer();
-  const matches = matchingItems(searched, (entity) => {
-    const textsOf = () => {
-      if (entity.entityType === "artist") {
-        return names.get(entity.id)!;
-      }
-      if (entity.entityType === "playlist") {
-        return [entity.title];
-      }
-      return present([
-        entity.title,
-        entity.sortTitle,
-        ...entity.credits.flatMap(({ creditedAs, artistId }) => [
-          creditedAs,
-          ...(names.get(artistId) ?? []),
-        ]),
-      ]);
-    };
-    const texts = () => prepare(textsOf());
-    return entity.entityType === "album" || entity.entityType === "track"
-      ? rankOf(texts, () => tagNamesOf(entity))
-      : rankOf(texts);
-  });
-  return matches.map((entity) => ({
-    id: entity.id,
-    kind: entity.entityType,
-    title: entity.entityType === "artist" ? entity.name : entity.title,
-  }));
-}
-
-/**
- * Returns track IDs selected for bulk editing, in library order. Uses stricter matching than
- * search (only NFKC width and case are folded, and the query must match within a single title
- * or artist name) to avoid unintended edits from fuzzy or phonetic matches.
- */
-export function tracksToEdit(entities: readonly PublicLibraryEntity[], query: string): string[] {
-  const { text, ...filters } = parseLibraryQuery(query);
-  const needle = tagNameKey(text);
-  if (!needle && filters.includeTags.length === 0 && filters.excludeTags.length === 0) {
-    return [];
-  }
-  const names = new Map<string, string[]>();
-  for (const entity of entities) {
-    if (entity.entityType === "artist") {
-      names.set(entity.id, [entity.name, ...entity.aliases]);
-    }
-  }
-  const tagNamesOf = effectiveTagNames(entities);
-  return entities.flatMap((entity) =>
-    entity.entityType === "track" &&
-    matchesTagFilters(filters, tagNamesOf(entity)) &&
-    [
-      entity.title,
-      ...entity.credits.flatMap(({ creditedAs, artistId }) => [
-        creditedAs ?? "",
-        ...(names.get(artistId) ?? []),
-      ]),
-    ].some((name) => tagNameKey(name).includes(needle))
-      ? [entity.id]
-      : [],
-  );
 }
 
 /** Returns track IDs for an album or artist, sorted by album (for artists), disc, and track number. */

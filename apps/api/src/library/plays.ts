@@ -9,7 +9,7 @@ import {
 import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { ownerProfiles, projectedLibrary, requestedProfile } from "./profiles.ts";
+import { ownerProfiles, requestedProfile } from "./profiles.ts";
 import countPlaysSince from "./queries/plays/count-plays-since.sql";
 import deletePlay from "./queries/plays/delete-play.sql";
 import deletePlaysSince from "./queries/plays/delete-plays-since.sql";
@@ -22,6 +22,7 @@ import isPlayPurged from "./queries/plays/is-play-purged.sql";
 import listPlayPage from "./queries/plays/list-play-page.sql";
 import listPlaysAfter from "./queries/plays/list-plays-after.sql";
 import { ok } from "./result.ts";
+import { LibraryScope } from "./scope.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -90,19 +91,18 @@ export function recordPlays(
   return ok(null);
 }
 
-/**
- * Returns the set of track IDs visible to a managed profile, or null for the owner (all tracks).
- * Managed profiles cannot see plays for currently hidden or deleted tracks.
- */
-function visibleTracks(lib: LibraryDurableObject, caller: LibraryCaller): Set<string> | null {
-  const profile = requestedProfile(lib, caller);
-  return profile.kind === "owner"
-    ? null
-    : new Set(
-        projectedLibrary(lib, profile).flatMap((entity) =>
-          entity.entityType === "track" ? [entity.id] : [],
-        ),
-      );
+/** Keeps the plays whose track the profile still sees; the owner's list deleted tracks too. */
+function seenPlays<T extends { track_id: string }>(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  rows: readonly T[],
+): readonly T[] {
+  const scope = new LibraryScope(lib, caller);
+  if (scope.isOwner) {
+    return rows;
+  }
+  const visible = scope.visible("track", [...new Set(rows.map((row) => row.track_id))]);
+  return rows.filter((row) => visible.has(row.track_id));
 }
 
 /**
@@ -138,34 +138,31 @@ export function playsAfter(lib: LibraryDurableObject, caller: LibraryCaller, fro
     profileId: requestedProfile(lib, caller).id,
     limit: COPY_STEP,
   });
-  const visible = rows.length > 0 ? visibleTracks(lib, caller) : null;
-  const plays: Play[] = rows
-    .filter((row) => visible?.has(row.track_id) ?? true)
-    .map((row) =>
-      PlaySchema.parse({
-        id: row.id,
-        playId: row.play_id,
-        trackId: row.track_id,
-        albumId: row.album_id,
-        trackTitle: row.track_title,
-        artistName: row.artist_name,
-        albumTitle: row.album_title,
-        startedAt: row.started_at,
-        utcOffsetMinutes: row.utc_offset_minutes,
-        endedAt: row.ended_at,
-        listenedMs: row.listened_ms,
-        endPositionMs: row.end_position_ms,
-        durationMs: row.duration_ms,
-        startReason: row.start_reason,
-        endReason: row.end_reason,
-        userQueued: row.user_queued === 1,
-        shuffled: row.shuffled === 1,
-        contextKind: row.context_kind,
-        contextId: row.context_id,
-        deviceId: row.device_id,
-        deviceKind: row.device_kind,
-      }),
-    );
+  const plays: Play[] = seenPlays(lib, caller, rows).map((row) =>
+    PlaySchema.parse({
+      id: row.id,
+      playId: row.play_id,
+      trackId: row.track_id,
+      albumId: row.album_id,
+      trackTitle: row.track_title,
+      artistName: row.artist_name,
+      albumTitle: row.album_title,
+      startedAt: row.started_at,
+      utcOffsetMinutes: row.utc_offset_minutes,
+      endedAt: row.ended_at,
+      listenedMs: row.listened_ms,
+      endPositionMs: row.end_position_ms,
+      durationMs: row.duration_ms,
+      startReason: row.start_reason,
+      endReason: row.end_reason,
+      userQueued: row.user_queued === 1,
+      shuffled: row.shuffled === 1,
+      contextKind: row.context_kind,
+      contextId: row.context_id,
+      deviceId: row.device_id,
+      deviceKind: row.device_kind,
+    }),
+  );
   return {
     restart,
     plays,
@@ -212,7 +209,6 @@ export function listPlays(
 ) {
   let from = after;
   const profileId = requestedProfile(lib, caller).id;
-  const visible = visibleTracks(lib, caller);
   const found: ReturnType<typeof listPlayPage.runSync> = [];
   for (;;) {
     const rows = listPlayPage.runSync(lib.sql, {
@@ -220,7 +216,7 @@ export function listPlays(
       ...from,
       limit: PLAY_PAGE + 1,
     });
-    found.push(...rows.filter((row) => visible?.has(row.track_id) ?? true));
+    found.push(...seenPlays(lib, caller, rows));
     const last = rows.at(-1);
     // Managed profiles filter out hidden tracks, which may require multiple DB reads to fill a page.
     if (!last || rows.length <= PLAY_PAGE || found.length > PLAY_PAGE) {

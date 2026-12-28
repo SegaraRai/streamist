@@ -13,22 +13,7 @@ export function registerTags(program: Command) {
     .description("List tags with direct album and track counts")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
-      const counts = new Map<string, { albums: number; tracks: number }>();
-      for (const entity of entities) {
-        if (entity.entityType === "album" || entity.entityType === "track") {
-          for (const tagId of entity.tagIds) {
-            const count = counts.get(tagId) ?? { albums: 0, tracks: 0 };
-            count[entity.entityType === "album" ? "albums" : "tracks"] += 1;
-            counts.set(tagId, count);
-          }
-        }
-      }
-      const tags = entities.flatMap((e) =>
-        e.entityType === "tag"
-          ? [{ id: e.id, name: e.name, ...(counts.get(e.id) ?? { albums: 0, tracks: 0 }) }]
-          : [],
-      );
+      const { tags, revision } = await (await ctx.client()).tags();
       ctx.out.data({ revision, tags }, () =>
         ctx.out.table(
           tags.toSorted((a, b) => a.name.localeCompare(b.name)),

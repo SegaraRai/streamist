@@ -111,7 +111,9 @@ export function registerDownload(program: Command) {
     .action(async (ids, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const { entities } = await client.snapshot();
+      const { entities } = await client.entities(ids, {
+        contents: true,
+      });
       const plan = planMediaDownloads(entities, {
         ids,
         quality: options.quality,
@@ -217,7 +219,9 @@ export function registerDownload(program: Command) {
     .action(async (ids, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const { entities } = await client.snapshot();
+      const { entities } = await client.entities(ids, {
+        contents: true,
+      });
       const plan = planMediaDownloads(entities, {
         ids,
         quality: options.quality,

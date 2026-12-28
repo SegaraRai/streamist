@@ -1,4 +1,9 @@
-import { EntityRedirectTypeSchema } from "@streamist/core/api";
+import {
+  EntityRedirectTypeSchema,
+  LibrarySearchRequestSchema,
+  MatchTracksRequestSchema,
+  ReadEntitiesRequestSchema,
+} from "@streamist/core/api";
 import { RetryJobRequestSchema, TransformQueueMessageSchema } from "@streamist/core/ingest";
 import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
 import { LibraryViewSchema } from "@streamist/core/library-part";
@@ -232,6 +237,36 @@ const redirectParam = orNotFound(
     entityType: EntityRedirectTypeSchema,
     entityId: z.union([AlbumIdSchema, ArtistIdSchema]),
   }),
+);
+
+library.post(
+  "/entities",
+  requireScope("library:read"),
+  defineAppHandler({ json: ReadEntitiesRequestSchema })(async (context, { json }) =>
+    callerLibrary(context).entities(libraryCaller(context), json),
+  ),
+);
+
+library.get(
+  "/search",
+  requireScope("library:read"),
+  defineAppHandler({ query: LibrarySearchRequestSchema })(async (context, { query }) =>
+    resultResponse(await callerLibrary(context).search(libraryCaller(context), query)),
+  ),
+);
+
+library.get(
+  "/tracks/matching",
+  requireScope("library:read"),
+  defineAppHandler({ query: MatchTracksRequestSchema })(async (context, { query }) =>
+    resultResponse(
+      await callerLibrary(context).tracksMatching(libraryCaller(context), query.query),
+    ),
+  ),
+);
+
+library.get("/tags", requireScope("library:read"), async (context) =>
+  resultResponse(await callerLibrary(context).tags(libraryCaller(context))),
 );
 
 library.get(

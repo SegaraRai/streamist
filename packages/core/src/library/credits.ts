@@ -34,7 +34,7 @@ const ARTIST_LINE_ROLES: ReadonlySet<CreditRole> = new Set(["primary", "featured
  * Roles whose artists perform on the recording. A `vocalist` sings without being named in the
  * artist line, such as the voice actor of a character credited as primary.
  */
-const PERFORMING_CREDIT_ROLES: ReadonlySet<CreditRole> = new Set([
+export const PERFORMING_CREDIT_ROLES: ReadonlySet<CreditRole> = new Set([
   ...ARTIST_LINE_ROLES,
   "vocalist",
 ]);

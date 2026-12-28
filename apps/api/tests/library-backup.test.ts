@@ -45,5 +45,7 @@ it("replaces a backup that was never read to its end, and leaves it out of the n
   ).text();
   expect(text).toContain('"name":"tracks"');
   expect(text).not.toContain("backup:");
+  // Derived from the other tables.
+  expect(text).toMatch(/"name":"library_texts","sql":[^\n]*"rows":\[\]/u);
   db.close();
 });

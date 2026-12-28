@@ -50,45 +50,18 @@ it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async
   });
 });
 
-it("updates only tracks matching the literal query, excluding phonetic and kana-variant matches", async () => {
-  const record = {
-    revision: 1,
-    createdAt: "2026-07-31T00:00:00.000Z",
-    updatedAt: "2026-07-31T00:00:00.000Z",
+it("updates the tracks that the server finds for a query, but not more than one edit takes", async () => {
+  const trackA = "01934c3a-0000-7000-8000-000000000010";
+  const matching = {
+    revision: 3,
+    total: 1,
+    trackIds: [trackA],
   };
-  const track = (suffix: string, title: string) => ({
-    entityType: "track",
-    id: `01934c3a-0000-7000-8000-0000000000${suffix}`,
-    title,
-    albumId: "01934c3a-0000-7000-8000-000000000030",
-    credits: [{ artistId: "01934c3a-0000-7000-8000-000000000031", role: "primary" }],
-    trackNumber: 1,
-    durationMs: 1_000,
-    sourceFile: null,
-    variants: [],
-    analysis: {
-      algorithm: "streamist-audio-analysis/1",
-      integratedLufs: -14,
-      truePeakDbtp: -1,
-      loudnessRangeLu: 5,
-      audibleStartMs: 0,
-      audibleEndMs: 1_000,
-      mono: false,
-    },
-    ...record,
-  });
-  const read = track("10", "雪の音");
-  const katakana = track("12", "ユキ");
-  const written = track("11", "ゆき");
   const { tools, requests } = handlers((path) =>
     Response.json({
       ok: true,
-      data: path.startsWith("/library/snapshot")
-        ? {
-            entities: [read, katakana, written],
-            revision: 3,
-            generatedAt: record.createdAt,
-          }
+      data: path.startsWith("/library/tracks/matching")
+        ? matching
         : {
             commandId: "01934c3a-0000-7000-8000-000000000099",
             outcome: "applied",
@@ -98,35 +71,38 @@ it("updates only tracks matching the literal query, excluding phonetic and kana-
           },
     }),
   );
-  expect(
-    (
-      await tools.search_library({
-        query: "ゆき",
-      })
-    ).value,
-  ).toMatchObject({
-    results: [{ id: katakana.id }, { id: written.id }, { id: read.id }],
-  });
-  const edited = await tools.batch_update_tracks({
-    query: "ゆき",
-    baseRevision: 3,
-    patch: {
-      genre: "Ambient",
-    },
-  });
-  expect(edited.value).toMatchObject({
+  const edit = () =>
+    tools.batch_update_tracks({
+      query: "ゆき tag:bgm",
+      baseRevision: 3,
+      patch: {
+        genre: "Ambient",
+      },
+    });
+  expect((await edit()).value).toMatchObject({
     outcome: "applied",
   });
+  expect(new URLSearchParams(requests[0]!.path.split("?")[1]).get("query")).toBe("ゆき tag:bgm");
   expect(requests.filter(({ method }) => method === "POST")).toMatchObject([
     {
       body: {
         command: {
           type: "track.batchUpdate",
-          trackIds: [written.id],
+          trackIds: [trackA],
         },
       },
     },
   ]);
+
+  matching.total = 10_001;
+  requests.length = 0;
+  expect(await edit()).toMatchObject({
+    isError: true,
+    value: {
+      matched: 10_001,
+    },
+  });
+  expect(requests.filter(({ method }) => method === "POST")).toEqual([]);
 });
 
 describe("change previews", () => {
@@ -216,8 +192,9 @@ describe("change previews", () => {
     errorCode: null,
   };
   const open = (
-    snapshot: object = {
-      entities: [],
+    matching: object = {
+      total: 0,
+      trackIds: [],
       revision: 5,
     },
   ) =>
@@ -228,11 +205,16 @@ describe("change previews", () => {
           ? merge
           : path.includes("track-batch-preview")
             ? batch
-            : path.startsWith("/library/snapshot")
-              ? { generatedAt: "2026-07-31T00:00:00.000Z", ...snapshot }
+            : path.startsWith("/library/tracks/matching")
+              ? {
+                  ...matching,
+                  ...(path.endsWith("query=none") && { total: 0, trackIds: [] }),
+                }
               : path.endsWith("/commands")
                 ? applied
-                : { revision: 5 },
+                : {
+                    revision: 5,
+                  },
       }),
     );
 
@@ -404,31 +386,8 @@ describe("change previews", () => {
   it("rejects query previews on revision mismatch and returns empty counts when no tracks match", async () => {
     const found = (revision: number) => ({
       revision,
-      entities: [
-        {
-          entityType: "track",
-          id: first,
-          title: "One",
-          albumId: source,
-          credits: [{ artistId: artist, role: "primary" }],
-          trackNumber: 1,
-          durationMs: 1_000,
-          sourceFile: null,
-          variants: [],
-          analysis: {
-            algorithm: "streamist-audio-analysis/1",
-            integratedLufs: null,
-            truePeakDbtp: null,
-            loudnessRangeLu: null,
-            audibleStartMs: 0,
-            audibleEndMs: 1_000,
-            mono: false,
-          },
-          revision: 1,
-          createdAt: "2026-07-31T00:00:00.000Z",
-          updatedAt: "2026-07-31T00:00:00.000Z",
-        },
-      ],
+      total: 1,
+      trackIds: [first],
     });
     const patch = {
       genre: "Ambient",

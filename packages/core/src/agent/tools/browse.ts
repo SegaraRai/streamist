@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   CreateMediaArchiveRequestSchema,
   CreateMediaLinksResponseSchema,
+  LibrarySearchResponseSchema,
+  TagUsageResponseSchema,
   TrackDetailsResponseSchema,
   TrackFileTagsResponseSchema,
 } from "../../api/api.ts";
@@ -14,11 +16,7 @@ import {
   librarySqlTableNames,
 } from "../../library-sql/index.ts";
 import { albumAttachments, planMediaDownloads } from "../../library/media-download.ts";
-import {
-  SEARCH_QUERY_MAX_LENGTH,
-  collectionTrackIds,
-  searchLibrary,
-} from "../../library/search.ts";
+import { SEARCH_QUERY_MAX_LENGTH, collectionTrackIds } from "../../library/search.ts";
 import { AlbumIdSchema, ArtistIdSchema, TrackIdSchema } from "../../primitives.ts";
 import { data, err, ok, type AgentClient } from "../client.ts";
 import { asProfile, pageLimit, tool, type HandlersOf } from "../tool.ts";
@@ -118,20 +116,19 @@ export const browseTools = {
 } as const;
 
 export function browseHandlers(client: AgentClient): HandlersOf<typeof browseTools> {
-  const { request, send, snapshot, runtime } = client;
+  const { request, send, entities: read } = client;
 
   return {
     async search_library({ query, kind, offset = 0, limit = 30 }) {
-      const [{ entities, revision }, readings] = await Promise.all([
-        snapshot(),
-        runtime.searchReadings(),
-      ]);
-      const results = searchLibrary(entities, query, readings, kind);
-      return ok({
-        revision,
-        total: results.length,
-        results: results.slice(offset, offset + limit),
+      const params = new URLSearchParams({
+        query,
+        offset: String(offset),
+        limit: String(limit),
+        ...(kind && { kind }),
       });
+      return ok(
+        data(LibrarySearchResponseSchema.parse(await request(`/library/search?${String(params)}`))),
+      );
     },
 
     async query_library({ sql }) {
@@ -164,41 +161,11 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
     },
 
     async list_tags() {
-      const { entities, revision } = await snapshot();
-      const counts = new Map<string, { albums: number; tracks: number }>();
-      for (const entity of entities) {
-        if (entity.entityType === "album" || entity.entityType === "track") {
-          for (const tagId of entity.tagIds) {
-            const count = counts.get(tagId) ?? {
-              albums: 0,
-              tracks: 0,
-            };
-            count[entity.entityType === "album" ? "albums" : "tracks"] += 1;
-            counts.set(tagId, count);
-          }
-        }
-      }
-      return ok({
-        revision,
-        tags: entities.flatMap((entity) =>
-          entity.entityType === "tag"
-            ? [
-                {
-                  id: entity.id,
-                  name: entity.name,
-                  ...(counts.get(entity.id) ?? {
-                    albums: 0,
-                    tracks: 0,
-                  }),
-                },
-              ]
-            : [],
-        ),
-      });
+      return ok(data(TagUsageResponseSchema.parse(await request("/library/tags"))));
     },
 
     async get_tracks({ trackIds }) {
-      const { entities, revision } = await snapshot();
+      const { entities, revision } = await read(trackIds);
       const tracks = new Map(
         entities.filter((e) => e.entityType === "track").map((t) => [t.id, t]),
       );
@@ -220,7 +187,9 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
     },
 
     async get_collection({ id, kind }) {
-      const { entities, revision } = await snapshot();
+      const { entities, revision } = await read([id], {
+        contents: true,
+      });
       const collection = entities.find((e) => e.entityType === kind && e.id === id);
       if (!collection) {
         return err({
@@ -252,7 +221,9 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
       includeArtwork = false,
       includeAttachments = false,
     }) {
-      const { entities } = await snapshot();
+      const { entities } = await read(ids, {
+        contents: true,
+      });
       const plan = planMediaDownloads(entities, {
         ids,
         quality,

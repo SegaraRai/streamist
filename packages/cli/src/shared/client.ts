@@ -13,10 +13,14 @@ import {
 import {
   CreateMediaLinksResponseSchema,
   GetJobResponseSchema,
-  LibrarySnapshotResponseSchema,
+  LibrarySearchResponseSchema,
   ListJobsResponseSchema,
+  MatchTracksResponseSchema,
+  ReadEntitiesResponseSchema,
+  TagUsageResponseSchema,
   MediaArchiveLinkSchema,
   type MediaLink,
+  type ReadEntitiesRequest,
 } from "@streamist/core/api";
 import { GuideListSchema, GuideSchema, LibraryPolicySchema } from "@streamist/core/guidance";
 import {
@@ -57,6 +61,10 @@ import { z } from "zod";
 
 import type { Api } from "../auth/session.ts";
 
+const ENTITIES_PER_REQUEST = 1_000;
+
+const UUIDS = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gu;
+
 function data<T>(result: { ok: true; data: T } | { ok: false; error: { message?: string } }): T {
   if (!result.ok) {
     throw new Error(result.error.message ?? "Streamist rejected the request");
@@ -81,8 +89,6 @@ const success = <T extends z.ZodType>(schema: T) =>
     data: schema,
   });
 
-export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
-
 const PlaybackOverviewSchema = z.object({
   ok: z.literal(true),
   data: z.object({
@@ -96,24 +102,110 @@ export type PlaybackOverview = z.infer<typeof PlaybackOverviewSchema>["data"];
 
 /** Typed wrapper over the HTTP API, mirroring what the MCP tools can do. */
 export class StreamistClient {
-  #snapshot: Promise<Snapshot> | undefined;
-
   readonly api: Api;
 
   constructor(api: Api) {
     this.api = api;
   }
 
-  /** The whole library, read once per command. */
-  snapshot(): Promise<Snapshot> {
-    this.#snapshot ??= this.api
-      .json("/api/library/snapshot")
-      .then((value) => data(LibrarySnapshotResponseSchema.parse(value)));
-    return this.#snapshot;
+  /** Reads entities by ID; with `contents`, also what collections contain and what tracks name. */
+  async entities(ids: readonly string[], { contents = false } = {}) {
+    // Anything else names nothing, which the caller reports.
+    const known = [...new Set(ids)].filter((id) => z.uuid().safeParse(id).success);
+    const found = new Map<string, PublicLibraryEntity>();
+    let revision = 0;
+    for (let start = 0; start === 0 || start < known.length; start += ENTITIES_PER_REQUEST) {
+      const page = known.slice(start, start + ENTITIES_PER_REQUEST);
+      if (page.length === 0) {
+        break;
+      }
+      const answer = await this.#readEntities({
+        ids: page,
+        contents,
+      });
+      revision = answer.revision;
+      for (const entity of answer.entities) {
+        found.set(entity.id, entity);
+      }
+    }
+    return {
+      entities: [...found.values()],
+      revision,
+    };
+  }
+
+  /** Lists all entities of a type, in the order in which they were created. */
+  async list<K extends "album" | "artist" | "playlist" | "tag">(type: K) {
+    const entities: Extract<PublicLibraryEntity, { entityType: K }>[] = [];
+    let revision: number;
+    let after: string | undefined;
+    do {
+      const page = await this.#readEntities({
+        type,
+        ...(after && { after }),
+      });
+      entities.push(...(page.entities as typeof entities));
+      revision = page.revision;
+      after = page.next ?? undefined;
+    } while (after);
+    return {
+      entities,
+      revision,
+    };
+  }
+
+  /** Reads the artists and tags whose IDs occur anywhere in `value`, to show their names. */
+  async named(value: unknown): Promise<PublicLibraryEntity[]> {
+    const ids = JSON.stringify(value).match(UUIDS) ?? [];
+    const { entities } = await this.entities(ids);
+    return entities.filter(({ entityType }) => entityType === "artist" || entityType === "tag");
+  }
+
+  async #readEntities(request: ReadEntitiesRequest) {
+    return data(
+      ReadEntitiesResponseSchema.parse(
+        await this.api.json("/api/library/entities", {
+          body: request,
+        }),
+      ),
+    );
+  }
+
+  async search(request: {
+    query: string;
+    kind?: string | undefined;
+    offset: number;
+    limit: number;
+  }) {
+    const params = new URLSearchParams({
+      query: request.query,
+      offset: String(request.offset),
+      limit: String(request.limit),
+      ...(request.kind && { kind: request.kind }),
+    });
+    return data(
+      LibrarySearchResponseSchema.parse(
+        await this.api.json(`/api/library/search?${String(params)}`),
+      ),
+    );
+  }
+
+  /** Finds the tracks that a batch edit by query changes. */
+  async tracksMatching(query: string) {
+    const params = new URLSearchParams({ query });
+    return data(
+      MatchTracksResponseSchema.parse(
+        await this.api.json(`/api/library/tracks/matching?${String(params)}`),
+      ),
+    );
+  }
+
+  async tags() {
+    return data(TagUsageResponseSchema.parse(await this.api.json("/api/library/tags")));
   }
 
   async entity<K extends PublicLibraryEntity["entityType"]>(kind: K, id: string) {
-    const { entities } = await this.snapshot();
+    const { entities } = await this.entities([id]);
     const found = entities.find((e) => e.entityType === kind && e.id === id);
     if (!found) {
       throw new Error(`No ${kind} ${id}`);

@@ -1,12 +1,12 @@
 import type { EntityRedirectType } from "@streamist/core/api";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import getEntityRedirect from "./queries/redirects/get-entity-redirect.sql";
 import pruneEntityRedirectsQuery from "./queries/redirects/prune-entity-redirects.sql";
 import repointEntityRedirects from "./queries/redirects/repoint-entity-redirects.sql";
 import upsertEntityRedirect from "./queries/redirects/upsert-entity-redirect.sql";
 import { ok, type LibraryResult } from "./result.ts";
+import { LibraryScope } from "./scope.ts";
 import { entityExists } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -79,16 +79,10 @@ export function resolveEntityRedirect(
       targetId: null,
     });
   }
-  const profile = requestedProfile(lib, caller);
-  if (profile.kind === "managed") {
-    const visible = projectedLibrary(lib, profile).some(
-      (entity) => entity.entityType === entityType && entity.id === targetId,
-    );
-    if (!visible) {
-      return ok({
-        targetId: null,
-      });
-    }
+  if (!new LibraryScope(lib, caller).has(entityType, targetId)) {
+    return ok({
+      targetId: null,
+    });
   }
   return ok({
     targetId,

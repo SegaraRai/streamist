@@ -190,6 +190,30 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     version: 31,
     sql: ENTITY_CHANGES_MIGRATION,
   },
+  {
+    // Derived from the other tables by `texts.ts`, which fills it when it is first read.
+    // The new indexes list albums and tracks in the order that pages show them.
+    version: 32,
+    sql: `
+      CREATE TABLE library_texts (
+        id TEXT PRIMARY KEY NOT NULL,
+        type TEXT NOT NULL,
+        sort_key TEXT,
+        folded TEXT NOT NULL,
+        letters TEXT NOT NULL,
+        readable INTEGER NOT NULL
+      ) WITHOUT ROWID;
+      CREATE INDEX library_texts_sorted ON library_texts(type, sort_key, id)
+        WHERE sort_key IS NOT NULL;
+      CREATE TABLE library_texts_state (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        version INTEGER NOT NULL,
+        cursor INTEGER NOT NULL
+      );
+      DROP INDEX tracks_album;
+      CREATE INDEX tracks_listed ON tracks(album_id, disc_number, track_number, id);
+      CREATE INDEX albums_listed ON albums(created_at, id)`,
+  },
 ];
 
 /** The schema version of this release. */

@@ -3,13 +3,12 @@ import type { LibrarySqlExtras } from "@streamist/core/library-sql";
 
 import { refreshAlbumAnalyses } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { requestedProfile } from "./profiles.ts";
 import { publicEntitiesByIds, readSqlExtras } from "./public-library.ts";
 import getLatestChange from "./queries/changes/get-latest-change.sql";
 import listChanges from "./queries/changes/list-changes.sql";
+import { LibraryScope, visibleEntities, withVisibleEntries } from "./scope.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
-import { visibleEntities, visiblePlaylistTracks } from "./visibility.ts";
 
 /** Entities in one answer; RPC takes 32 MiB, and one is about 2 KB. */
 export const COPY_STEP = 500;
@@ -71,11 +70,11 @@ export function copyStep(
   if (cursor === latest && copiedRevision === revision) {
     return { kind: "unchanged" };
   }
-  const profile = requestedProfile(lib, caller);
-  if (profile.kind === "managed") {
+  const scope = new LibraryScope(lib, caller);
+  if (!scope.isOwner) {
     return {
       kind: "visible",
-      visible: visibleEntities(lib, profile).map(({ type, id, seq }) => ({
+      visible: visibleEntities(scope).map(({ type, id, seq }) => ({
         key: `${type}:${id}`,
         id,
         changed: seq > cursor,
@@ -119,21 +118,11 @@ export function copyEntities(
   entities: CopiedEntity[];
   revision: number;
 } {
-  const profile = requestedProfile(lib, caller);
   const entities = copied(lib, ids);
-  const playlists = entities.flatMap(({ entity }) =>
-    entity.entityType === "playlist" ? [entity] : [],
+  withVisibleEntries(
+    new LibraryScope(lib, caller),
+    entities.map(({ entity }) => entity),
   );
-  if (profile.kind === "managed" && playlists.length > 0) {
-    const visible = visiblePlaylistTracks(
-      lib,
-      profile,
-      playlists.map(({ id }) => id),
-    );
-    for (const playlist of playlists) {
-      playlist.entries = playlist.entries.filter(({ trackId }) => visible.has(trackId));
-    }
-  }
   return {
     entities,
     revision: currentRevision(lib),

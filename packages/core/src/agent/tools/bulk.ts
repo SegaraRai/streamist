@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { SEARCH_QUERY_MAX_LENGTH, tracksToEdit } from "../../library/search.ts";
+import { MatchTracksResponseSchema } from "../../api/api.ts";
+import { SEARCH_QUERY_MAX_LENGTH } from "../../library/search.ts";
 import { LIMITS } from "../../limits.ts";
 import {
   AlbumMergePreviewSchema,
@@ -20,6 +21,7 @@ import { AlbumIdSchema, ArtistIdSchema } from "../../primitives.ts";
 import {
   answerData,
   assertOk,
+  data,
   err,
   ok,
   type AgentClient,
@@ -208,7 +210,7 @@ export const bulkTools = {
 } as const;
 
 export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> {
-  const { request, send, snapshot, apply, runtime } = client;
+  const { request, send, apply, runtime } = client;
 
   /** Computes the digest binding this caller's merge parameters and revision to a prior preview. */
   const mergeKey = (
@@ -261,7 +263,7 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
   }
 
   /**
-   * Resolves target track IDs from explicit IDs or a query, along with the snapshot revision used
+   * Resolves target track IDs from explicit IDs or a query, along with the library revision used
    * for query resolution.
    */
   async function chosenTracks({
@@ -292,13 +294,20 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
         revision: null,
       };
     }
-    const { entities, revision } = await snapshot();
-    const matches = tracksToEdit(entities, query);
-    if (matches.length > LIMITS.playlistTracks) {
+    const {
+      revision,
+      total,
+      trackIds: matches,
+    } = data(
+      MatchTracksResponseSchema.parse(
+        await request(`/library/tracks/matching?${String(new URLSearchParams({ query }))}`),
+      ),
+    );
+    if (total > LIMITS.playlistTracks) {
       return {
         refusal: err({
-          error: `Query matched ${String(matches.length)} tracks; narrow it to at most ${String(LIMITS.playlistTracks)}`,
-          matched: matches.length,
+          error: `Query matched ${String(total)} tracks; narrow it to at most ${String(LIMITS.playlistTracks)}`,
+          matched: total,
           revision,
         }),
       };

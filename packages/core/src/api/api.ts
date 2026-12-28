@@ -15,6 +15,7 @@ import { LibraryPartSchema } from "../library-part/schema.ts";
 import { UserSchema } from "../library/entities.ts";
 import { ProfilesResponseSchema } from "../library/profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "../library/public-library.ts";
+import { SEARCH_QUERY_MAX_LENGTH } from "../library/search.ts";
 import { OfflineMutationEnvelopeSchema } from "../library/sync.ts";
 import { LIMITS } from "../limits.ts";
 import { PlaybackSummarySchema } from "../playback/playback.ts";
@@ -27,6 +28,7 @@ import {
   ImageIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
+  TagIdSchema,
   TrackIdSchema,
 } from "../primitives.ts";
 import { ERROR_MESSAGE_MAX_LENGTH } from "../text/text.ts";
@@ -80,6 +82,80 @@ export const BootstrapResponseSchema = apiResult(
     /** Current player view; null when idle, or omitted when playback state is unavailable. */
     player: PlayerViewSchema.nullish(),
     library: LibrarySnapshotSchema,
+  }),
+);
+
+/** Asks for entities by ID, or for the next of a type after an ID. */
+export const ReadEntitiesRequestSchema = z.union([
+  z.strictObject({
+    ids: z.array(z.uuid()).min(1).max(1_000),
+    /** Also what they contain: tracks, albums, credited artists, images and attachments. */
+    contents: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.enum(["album", "artist", "playlist", "tag"]),
+    after: z.uuid().optional(),
+  }),
+]);
+
+export type ReadEntitiesRequest = z.infer<typeof ReadEntitiesRequestSchema>;
+
+export const ReadEntitiesResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    entities: z.array(PublicLibraryEntitySchema),
+    /** What to continue after, or null at the end of the list. */
+    next: z.string().nullable(),
+  }),
+);
+
+export const LibrarySearchRequestSchema = z.object({
+  query: z.string().max(SEARCH_QUERY_MAX_LENGTH),
+  kind: z.enum(["artist", "album", "playlist", "track"]).optional(),
+  offset: z.coerce.number().int().nonnegative().max(100_000).default(0),
+  limit: z.coerce.number().int().min(1).max(500).default(30),
+});
+
+export type LibrarySearchRequest = z.infer<typeof LibrarySearchRequestSchema>;
+
+export const LibrarySearchResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    total: z.int().nonnegative(),
+    results: z.array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["artist", "album", "playlist", "track"]),
+        title: z.string(),
+      }),
+    ),
+  }),
+);
+
+export const MatchTracksRequestSchema = z.object({
+  query: z.string().max(SEARCH_QUERY_MAX_LENGTH),
+});
+
+export const MatchTracksResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    /** How many match; `trackIds` stops at the most that a batch edit takes. */
+    total: z.int().nonnegative(),
+    trackIds: z.array(TrackIdSchema),
+  }),
+);
+
+export const TagUsageResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
+    tags: z.array(
+      z.object({
+        id: TagIdSchema,
+        name: z.string(),
+        albums: z.int().nonnegative(),
+        tracks: z.int().nonnegative(),
+      }),
+    ),
   }),
 );
 

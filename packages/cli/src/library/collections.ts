@@ -35,8 +35,7 @@ function registerPlaylists(program: Command) {
     .description("List playlists")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
-      const playlists = entities.filter((e) => e.entityType === "playlist");
+      const { entities: playlists, revision } = await (await ctx.client()).list("playlist");
       ctx.out.data({ revision, playlists }, () =>
         ctx.out.table(playlists, [
           { header: "ID", value: (p) => p.id },
@@ -53,7 +52,9 @@ function registerPlaylists(program: Command) {
       const ctx = contextOf(command);
       const client = await ctx.client();
       const found = await client.entity("playlist", playlistId);
-      const { entities, revision } = await client.snapshot();
+      const { entities, revision } = await client.entities(
+        ctx.out.json ? [playlistId] : [playlistId, ...found.entries.map(({ trackId }) => trackId)],
+      );
       ctx.out.data({ revision, playlist: found }, () => {
         const titles = new Map(
           entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e.title] as const] : [])),
@@ -183,7 +184,11 @@ function registerImages(program: Command) {
     .argument("<ownerId>")
     .action(async (type, id, _options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
+      const { entities, revision } = await (
+        await ctx.client()
+      ).entities([id], {
+        contents: true,
+      });
       const images = entities.flatMap((e) =>
         e.entityType === "image" && e.owner.type === type && e.owner.id === id ? [e] : [],
       );
@@ -367,7 +372,9 @@ function registerAttachments(program: Command) {
       const ctx = contextOf(command);
       const client = await ctx.client();
       await client.entity("album", albumId);
-      const { entities, revision } = await client.snapshot();
+      const { entities, revision } = await client.entities([albumId], {
+        contents: true,
+      });
       const attachments = albumAttachments(entities, albumId).map(({ id, name, sourceFile }) => ({
         id,
         name,

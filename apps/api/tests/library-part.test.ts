@@ -7,11 +7,7 @@ import {
   type LibraryView,
   type LibraryViewOptions,
 } from "@streamist/core/library-part";
-import {
-  EMPTY_SESSION,
-  referencedContextTrackIds,
-  startSharedQueue,
-} from "@streamist/core/playback";
+import { EMPTY_SESSION, startSharedQueue } from "@streamist/core/playback";
 import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -375,8 +371,8 @@ it("includes active playback state and surrounding queue tracks in partial boots
           })
         ).json(),
       );
-    const order = referencedContextTrackIds(
-      lib.contextTracks(caller),
+    const order = lib.contextTrackIds(
+      caller,
       { kind: "library", id: null },
       new Date(Date.now() + 60_000).toISOString(),
     );

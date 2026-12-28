@@ -2,29 +2,26 @@ import {
   CreateMediaArchiveRequestSchema,
   CreateMediaLinksRequestSchema,
 } from "@streamist/core/api";
-import {
-  PublicLibraryEntitySchema,
-  type Profile,
-  type PublicLibraryEntity,
-} from "@streamist/core/library";
+import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "@streamist/core/library";
 import { extensionForFormat, isUploadMediaType, UNKNOWN_MEDIA_TYPE } from "@streamist/core/media";
 
 import { planArchive } from "../media/archive-plan.ts";
 import { mediaObjectResponse } from "../media/media-response.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
+import { entitiesWithContents } from "./contents.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { projectedLibrary, requestedProfile } from "./profiles.ts";
-import { publicLibrarySnapshot } from "./public-library.ts";
 import getArchiveAudio from "./queries/media/get-archive-audio.sql";
 import getArchiveImage from "./queries/media/get-archive-image.sql";
 import getArchiveSource from "./queries/media/get-archive-source.sql";
+import getSourceAttachment from "./queries/media/get-source-attachment.sql";
 import getVariantImage from "./queries/media/get-variant-image.sql";
 import getVariantTrack from "./queries/media/get-variant-track.sql";
 import listCueTracks from "./queries/media/list-cue-tracks.sql";
 import listSourceImages from "./queries/media/list-source-images.sql";
 import listSourceTracks from "./queries/media/list-source-tracks.sql";
 import { fail, ok } from "./result.ts";
+import { LibraryScope, type ScopedType } from "./scope.ts";
 import type { LibraryCaller } from "./types.ts";
 
 /**
@@ -86,20 +83,17 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
   if (!parsed.success) {
     return fail(400, "Invalid media link request");
   }
-  const profile = requestedProfile(lib, caller);
-  const entities = new Map<string, PublicLibraryEntity>(
-    publicLibrarySnapshot(lib).entities.map((entity) => [entity.id, entity]),
-  );
+  const scope = new LibraryScope(lib, caller);
   const links = [];
   for (const path of parsed.data.paths) {
     const [, , resource = "", id = ""] = path.split("/");
     if (resource !== "source" && resource !== "audio" && resource !== "image") {
       return fail(404, `Not found: ${path}`);
     }
-    if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
+    if (!canAccessMedia(scope, resource, id)) {
       return fail(404, `Not found: ${path}`);
     }
-    const row = storedMediaObject(lib, entities, resource, id);
+    const row = storedMediaObject(lib, resource, id);
     if (!row) {
       return fail(404, `Not found: ${path}`);
     }
@@ -118,13 +112,15 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
   return ok({ links });
 }
 
+function nameOf(lib: LibraryDurableObject, table: "images" | "tracks", id: string): string {
+  const column = table === "images" ? "name" : "title";
+  return lib.sql
+    .exec<{ name: string }>(`SELECT ${column} AS name FROM ${table} WHERE id = ?`, id)
+    .toArray()[0]!.name;
+}
+
 /** Resolves `/media/{resource}/{id}` to its R2 object metadata and download filename. */
-function storedMediaObject(
-  lib: LibraryDurableObject,
-  entities: ReadonlyMap<string, PublicLibraryEntity>,
-  resource: string,
-  id: string,
-) {
+function storedMediaObject(lib: LibraryDurableObject, resource: string, id: string) {
   if (resource === "source") {
     return getArchiveSource.runSync(lib.sql, { id });
   }
@@ -133,8 +129,7 @@ function storedMediaObject(
     if (!value) {
       return null;
     }
-    const track = entities.get(value.owner_id);
-    const title = track?.entityType === "track" ? track.title : value.owner_id;
+    const title = nameOf(lib, "tracks", value.owner_id);
     return {
       ...value,
       filename: `${title}.${extensionForFormat(value.format)}`,
@@ -144,8 +139,7 @@ function storedMediaObject(
   if (!value) {
     return null;
   }
-  const image = entities.get(value.owner_id);
-  const name = image?.entityType === "image" ? image.name.replace(/\.[^.]*$/u, "") : value.owner_id;
+  const name = nameOf(lib, "images", value.owner_id).replace(/\.[^.]*$/u, "");
   return {
     ...value,
     filename: `${name}-${String(value.width)}.${extensionForFormat(value.format)}`,
@@ -165,16 +159,13 @@ export function resolveMediaArchive(
   if (!parsed.success) {
     return fail(400, "Invalid media archive request");
   }
-  const entities = new Map<string, PublicLibraryEntity>(
-    publicLibrarySnapshot(lib).entities.map((entity) => [entity.id, entity]),
-  );
   const plan = planArchive(
-    projectedLibrary(lib, requestedProfile(lib, caller)),
+    entitiesWithContents(new LibraryScope(lib, caller), parsed.data.ids),
     parsed.data.ids,
     parsed.data.quality,
     (path) => {
       const [, , resource = "", id = ""] = path.split("/");
-      const row = storedMediaObject(lib, entities, resource, id);
+      const row = storedMediaObject(lib, resource, id);
       return row
         ? {
             objectKey: row.object_key,
@@ -192,68 +183,62 @@ export function resolveMediaArchive(
   return ok(plan);
 }
 
-export function profileCanAccessMedia(
-  lib: LibraryDurableObject,
-  profile: Profile,
+/** Whether the profile sees something that this file belongs to. */
+export function canAccessMedia(
+  scope: LibraryScope,
   resource: "source" | "audio" | "image",
   mediaId: string,
 ): boolean {
-  const projected = projectedLibrary(lib, profile);
-  const visibleTrackIds = new Set<string>(
-    projected.filter((entity) => entity.entityType === "track").map(({ id }) => id),
-  );
-  const visibleImageIds = new Set<string>(
-    projected.filter((entity) => entity.entityType === "image").map(({ id }) => id),
-  );
+  if (scope.isOwner) {
+    return true;
+  }
+  const { sql } = scope.lib;
+  const seesAny = (type: ScopedType, ids: readonly { id: string }[]) =>
+    scope.visible(
+      type,
+      ids.map(({ id }) => id),
+    ).size > 0;
   switch (resource) {
     case "audio": {
-      const trackId = getVariantTrack.runSync(lib.sql, {
+      const trackId = getVariantTrack.runSync(sql, {
         id: mediaId,
       })?.track_id;
-      return Boolean(trackId && visibleTrackIds.has(trackId));
+      return Boolean(trackId && scope.has("track", trackId));
     }
-
     case "image": {
-      const imageId = getVariantImage.runSync(lib.sql, {
+      const imageId = getVariantImage.runSync(sql, {
         id: mediaId,
       })?.image_id;
-      return Boolean(imageId && visibleImageIds.has(imageId));
+      return Boolean(imageId && scope.has("image", imageId));
     }
-
-    case "source": {
-      const tracks = listSourceTracks.runSync(lib.sql, {
+    default: {
+      const attachment = getSourceAttachment.runSync(sql, {
         sourceFileId: mediaId,
       });
-      if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
-        return true;
-      }
-      // Allow access to a CUE sheet if any track cut from its audio file is visible.
-      const cueTracks = listCueTracks.runSync(lib.sql, {
-        sourceFileId: mediaId,
-      });
-      if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
-        return true;
-      }
-      // Allow access to an attachment source file if its parent album is visible.
-      if (
-        projected.some(
-          (entity) =>
-            entity.entityType === "attachment" &&
-            entity.sourceFile?.downloadPath === `/media/source/${mediaId}`,
+      // A CUE sheet is seen with any track cut from its audio file. Embedded artwork references its
+      // parent audio file, but seeing the artwork alone must not give access to the audio.
+      return (
+        seesAny(
+          "track",
+          listSourceTracks.runSync(sql, {
+            sourceFileId: mediaId,
+          }),
+        ) ||
+        seesAny(
+          "track",
+          listCueTracks.runSync(sql, {
+            sourceFileId: mediaId,
+          }),
+        ) ||
+        (attachment !== null && scope.has("attachment", attachment.id)) ||
+        seesAny(
+          "image",
+          listSourceImages.runSync(sql, {
+            sourceFileId: mediaId,
+          }),
         )
-      ) {
-        return true;
-      }
-      // Embedded artwork references its parent audio file; visibility of the artwork alone must
-      // not grant access to the audio file (which is checked via visible tracks above).
-      const images = listSourceImages.runSync(lib.sql, {
-        sourceFileId: mediaId,
-      });
-      return [...images].some(({ id }) => visibleImageIds.has(id));
+      );
     }
-
-    default:
-      return false;
   }
 }
 

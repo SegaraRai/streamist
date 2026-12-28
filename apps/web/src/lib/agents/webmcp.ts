@@ -10,8 +10,6 @@ import {
 import { heldScopes } from "@streamist/core/scopes";
 import { z } from "zod";
 
-import { loadSearchReadings } from "#lib/search/load-readings.ts";
-
 /**
  * Subset of the WebMCP draft API (https://webmachinelearning.github.io/webmcp/) used by the app.
  * Browsers without WebMCP support are unaffected.
@@ -97,7 +95,6 @@ export async function registerWebMcpTools(
     newId: host.newId,
     scopes: heldScopes({ owner: host.instanceOwner, browser: true }),
     previewSecret: randomSecret(),
-    searchReadings: loadSearchReadings,
   });
   await Promise.all(
     webMcpTools(host).map((name) => {

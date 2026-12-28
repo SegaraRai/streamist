@@ -9,7 +9,6 @@ import {
   type AgentToolResult,
 } from "@streamist/core/agent";
 import { TOKEN_SCOPES } from "@streamist/core/scopes";
-import { searchReadings } from "@streamist/core/search";
 import { Hono } from "hono";
 
 import packageJson from "../package.json" with { type: "json" };
@@ -95,7 +94,6 @@ export function createServer({
     // confirm the merge, while still surviving access token rotation between calls.
     previewSecret: credential,
     newId: uuidV7,
-    searchReadings: () => searchReadings,
   });
 
   for (const name of agentToolsFor(scopes)) {

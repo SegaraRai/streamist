@@ -28,15 +28,37 @@ export function compareNames(left: string, right: string): number {
   return a.length - b.length;
 }
 
-/** Splits a normalized name into alternating text and numeric runs for natural sorting. */
-function nameKey(name: string): (string | number)[] {
+/** Normalizes a name and splits it into alternating runs of text and digits. */
+function runsOf(name: string): string[] {
   const folded = name
     .normalize("NFKC")
     .toLowerCase()
     // Map hiragana to katakana so equivalent kana sort together.
     .replaceAll(/[ぁ-ゖ]/gu, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60))
     .trim();
-  return [...folded.matchAll(/\d+|\D+/gu)].map(([part]) =>
-    /^\d/u.test(part) ? Number(part) : part,
-  );
+  return folded.match(/\d+|\D+/gu) ?? [];
+}
+
+const isNumber = (run: string) => /^\d/u.test(run);
+
+/** Parses the runs of a name for natural sorting. */
+function nameKey(name: string): (string | number)[] {
+  return runsOf(name).map((run) => (isNumber(run) ? Number(run) : run));
+}
+
+/**
+ * A key whose plain order is that of {@link compareNames}, for databases to sort by. Digits are
+ * preceded by their count, so that longer numbers come later; text ends with a character lower than
+ * any other, so that a name comes before those it begins.
+ */
+export function nameSortKey(name: string): string {
+  return runsOf(name)
+    .map((run) => {
+      if (!isNumber(run)) {
+        return `\u0003${run}\u0001`;
+      }
+      const digits = run.replace(/^0+(?=\d)/u, "");
+      return `\u0002${String(digits.length).padStart(4, "0")}${digits}`;
+    })
+    .join("");
 }

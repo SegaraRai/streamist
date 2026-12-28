@@ -1,13 +1,5 @@
 import type { PublicLibraryEntity } from "@streamist/core/library";
-import {
-  libraryIndexOf,
-  partOfLibrary,
-  selectTracks,
-  type LibraryIndex,
-  type LibraryPart,
-  type LibraryView,
-  type LibraryViewOptions,
-} from "@streamist/core/library-part";
+import type { LibraryPart, LibraryView, LibraryViewOptions } from "@streamist/core/library-part";
 import {
   playbackSummary,
   playerView,
@@ -17,18 +9,14 @@ import {
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
-import { listProfiles, projectedLibrary, requestedProfile } from "./profiles.ts";
-import {
-  libraryIndex,
-  publicLibraryEntities,
-  publicLibraryPart,
-  publicLibrarySnapshot,
-  readTrackDetails,
-} from "./public-library.ts";
+import { libraryPart, playerLibrary, tracksWithNames } from "./parts.ts";
+import { listProfiles, projectedLibrary } from "./profiles.ts";
+import { publicLibrarySnapshot, readTrackDetails } from "./public-library.ts";
 import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
 import getLibraryState from "./queries/snapshot/get-library-state.sql";
 import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
 import type { BootstrapMetadata } from "./routes.ts";
+import { LibraryScope } from "./scope.ts";
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
@@ -71,7 +59,8 @@ export async function serveSnapshot(
 ): Promise<Response> {
   const startedAt = performance.now();
   const { userId } = caller;
-  const profile = requestedProfile(lib, caller);
+  const scope = new LibraryScope(lib, caller);
+  const { profile } = scope;
   const state = currentSnapshotState(lib);
   const revision = state.revision;
   // Capture profiles before awaiting KV, on the same revision as the selected profile.
@@ -90,23 +79,19 @@ export async function serveSnapshot(
         player: undefined as PlayerView | null | undefined,
       }
     : null;
-  /** Populates `metadata.player` from playback hub state when available. */
-  const addPlayer = (
-    index: LibraryIndex,
-    entitiesOf: ((ids: ReadonlySet<string>) => PublicLibraryEntity[]) | null,
-  ) => {
+  /** Populates `metadata.player`; a page that has the whole library needs no entities with it. */
+  const addPlayer = (whole: boolean) => {
     const overview = bootstrap?.overview;
     if (!metadata || !overview) {
       return;
     }
-    const player = playerView(overview, index);
+    const player = playerView(overview, playerLibrary(scope));
     metadata.player = player;
     if (!player) {
       return;
     }
-    // Omit redundant player entities when returning the full library snapshot.
-    if (entitiesOf) {
-      player.entities = entitiesOf(selectTracks(index, playerViewTrackIds(player)));
+    if (!whole) {
+      player.entities = tracksWithNames(scope, playerViewTrackIds(player));
     }
     if (view === "now-playing") {
       const details = readTrackDetails(lib, player.current.trackId);
@@ -127,42 +112,32 @@ export async function serveSnapshot(
         "x-streamist-profile-id": profile.id,
       },
     });
-  if (profile.kind === "managed") {
-    const entities = projectedLibrary(lib, profile);
-    if (metadata?.playback) {
-      const visible = new Set(
-        entities.filter((entity) => entity.entityType === "track").map((track) => track.id),
-      );
-      const { currentTrackId, playing, trackIds } = metadata.playback;
-      const current = currentTrackId && visible.has(currentTrackId) ? currentTrackId : null;
-      metadata.playback = {
-        ...metadata.playback,
-        currentTrackId: current,
-        playing: current !== null && playing,
-        trackIds: trackIds.filter((id) => visible.has(id)),
-      };
-    }
-    const partial = view !== undefined && entities.length > WHOLE_LIBRARY_ENTITIES;
-    addPlayer(
-      libraryIndexOf(entities),
-      partial ? (ids) => entities.filter(({ id }) => ids.has(id)) : null,
-    );
-    if (partial) {
-      const shown = partOfLibrary(entities, view, options);
-      return respond(snapshotParts(revision, shown.entities, shown.part), "part");
-    }
-    return respond(snapshotParts(revision, entities), "profile");
+  if (!scope.isOwner && metadata?.playback) {
+    const { currentTrackId, playing, trackIds } = metadata.playback;
+    const visible = scope.visible("track", [
+      ...trackIds,
+      ...(currentTrackId ? [currentTrackId] : []),
+    ]);
+    const current = currentTrackId && visible.has(currentTrackId) ? currentTrackId : null;
+    metadata.playback = {
+      ...metadata.playback,
+      currentTrackId: current,
+      playing: current !== null && playing,
+      trackIds: trackIds.filter((id) => visible.has(id)),
+    };
   }
   if (view && isLarge(lib)) {
-    const index = libraryIndex(lib);
-    addPlayer(index, (ids) => publicLibraryEntities(lib, { ids, imageOwnerId: null }));
-    const shown = publicLibraryPart(lib, view, options, index);
+    addPlayer(false);
+    const shown = libraryPart(scope, view, options);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
   }
   if (metadata && bootstrap?.overview?.session.state) {
-    addPlayer(libraryIndex(lib), null);
+    addPlayer(true);
   } else if (metadata && bootstrap?.overview) {
     metadata.player = null;
+  }
+  if (!scope.isOwner) {
+    return respond(snapshotParts(revision, projectedLibrary(lib, profile)), "profile");
   }
   // Cached JSON is streamed unparsed, so scope the KV key to `RELEASE_ID`.
   const release = lib.env.RELEASE_ID?.trim() || "local";

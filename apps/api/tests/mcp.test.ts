@@ -45,26 +45,39 @@ async function connect(
       if (url.endsWith("/api/library/revision")) {
         return ok({ revision: 5 });
       }
-      if (url.endsWith("/snapshot")) {
+      if (url.includes("/api/library/search?")) {
+        const found = new URL(url).searchParams.get("query") === "abc";
         return ok({
           revision: 5,
-          entities: [
-            {
-              entityType: "artist",
-              id,
-              name: "ＡＢＣ",
-              aliases: ["Other name"],
-              description: "",
-              artwork: null,
-              heroBackground: null,
-              revision: 3,
-              createdAt: date,
-              updatedAt: date,
-            },
-          ],
+          total: found ? 1 : 0,
+          results: found ? [{ id, kind: "artist", title: "ＡＢＣ" }] : [],
         });
       }
-
+      if (url.endsWith("/api/library/entities")) {
+        const { ids } = JSON.parse(typeof init.body === "string" ? init.body : "") as {
+          ids: string[];
+        };
+        return ok({
+          revision: 5,
+          next: null,
+          entities: ids.includes(id)
+            ? [
+                {
+                  entityType: "artist",
+                  id,
+                  name: "ＡＢＣ",
+                  aliases: ["Other name"],
+                  description: "",
+                  artwork: null,
+                  heroBackground: null,
+                  revision: 3,
+                  createdAt: date,
+                  updatedAt: date,
+                },
+              ]
+            : [],
+        });
+      }
       if (url.includes("/api/uploads")) {
         const body = JSON.parse(typeof init.body === "string" ? init.body : "");
         if (url.endsWith("/uploads")) {
@@ -203,17 +216,12 @@ async function connect(
   return { client, calls };
 }
 
-it("defaults to read-only and normalizes search text", async () => {
+it("defaults to read-only and searches on the server", async () => {
   const { client } = await connect();
   try {
     expect((await client.listTools()).tools.map((t) => t.name)).not.toContain("update_track");
     const result = await client.callTool({ name: "search_library", arguments: { query: "abc" } });
     expect(JSON.stringify(result)).toContain("ＡＢＣ");
-    expect(
-      JSON.stringify(
-        await client.callTool({ name: "search_library", arguments: { query: "other" } }),
-      ),
-    ).toContain("ＡＢＣ");
     const failure = await client.callTool({ name: "list_jobs", arguments: {} });
     expect(failure.isError).toBe(true);
     expect(JSON.stringify(failure)).not.toContain("private error");

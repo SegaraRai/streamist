@@ -85,11 +85,11 @@ export const playlistTools = {
 } as const;
 
 export function playlistHandlers(client: AgentClient): HandlersOf<typeof playlistTools> {
-  const { snapshot, apply, runtime } = client;
+  const { entities: read, apply, runtime } = client;
 
   return {
     async get_playlist({ playlistId }) {
-      const { revision, entities } = await snapshot();
+      const { revision, entities } = await read([playlistId]);
       const playlist = entities.find((e) => e.entityType === "playlist" && e.id === playlistId);
       if (!playlist) {
         return err({

@@ -7,14 +7,7 @@ import {
   type PublicLibraryEntity,
   type PublicTrack,
 } from "@streamist/core/library";
-import {
-  selectLibraryPart,
-  type LibraryIndex,
-  type LibraryPart,
-  type LibrarySelection,
-  type LibraryView,
-  type LibraryViewOptions,
-} from "@streamist/core/library-part";
+import type { LibrarySelection } from "@streamist/core/library-part";
 import { lyricsKind, type LibrarySqlExtras } from "@streamist/core/library-sql";
 import {
   UNKNOWN_MEDIA_TYPE,
@@ -43,8 +36,7 @@ import {
   type EntityType,
   type TypedEntity,
 } from "./entities.ts";
-import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
-import { requestedProfile } from "./profiles.ts";
+import { canAccessMedia, serveMediaObject } from "./media.ts";
 import listShownOwners from "./queries/changes/list-shown-owners.sql";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
 import getPublicImage from "./queries/public/get-public-image.sql";
@@ -60,6 +52,7 @@ import listSelectedImageSizes from "./queries/public/list-selected-image-sizes.s
 import listSelectedSourceFiles from "./queries/public/list-selected-source-files.sql";
 import listTrackExtras from "./queries/public/list-track-extras.sql";
 import { fail, ok } from "./result.ts";
+import { LibraryScope } from "./scope.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
 
@@ -196,46 +189,12 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
 
 type Only = string | null;
 
-/** Loads lightweight index rows for view selection without materializing full public entities. */
-export function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
-  // Ordered by creation ID (UUIDv7) to break ties deterministically between identically sorted tracks.
-  const read = (type: EntityType) =>
-    storedValues(
-      lib,
-      refsOfTypes(lib, [type]).toSorted((left, right) => (left.id < right.id ? -1 : 1)),
-    );
-  return {
-    albums: read("album"),
-    artists: read("artist"),
-    playlists: read("playlist"),
-    tracks: read("track"),
-    tags: read("tag"),
-  } as unknown as LibraryIndex;
-}
-
 /**
  * Loads raw entity rows without track text fields (`comment`, `lyrics`, `sourceTags`).
  * Validated downstream by the public entity schemas.
  */
 const storedValues = (lib: LibraryDurableObject, refs: readonly EntityRef[]) =>
   entityValues(lib, refs, { withTexts: false }) as unknown as Entity[];
-
-/**
- * Loads a partial library slice for a single SSR view directly from SQL, avoiding the cold-start
- * cost of building the full library snapshot.
- */
-export function publicLibraryPart(
-  lib: LibraryDurableObject,
-  view: LibraryView,
-  options: LibraryViewOptions,
-  index: LibraryIndex,
-): { entities: PublicLibraryEntity[]; part: LibraryPart } {
-  const { part, selection } = selectLibraryPart(index, view, options);
-  return {
-    entities: selection.ids.size > 0 ? publicLibraryEntities(lib, selection) : [],
-    part,
-  };
-}
 
 /** Builds the public entities with these IDs, of any type; IDs that name none are left out. */
 export function publicEntitiesByIds(
@@ -443,8 +402,7 @@ export async function servePublicMedia(
   if (!id || (resource !== "source" && resource !== "audio" && resource !== "image")) {
     return jsonError("Not found", 404);
   }
-  const profile = requestedProfile(lib, caller);
-  if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
+  if (!canAccessMedia(new LibraryScope(lib, caller), resource, id)) {
     return jsonError("Not found", 404);
   }
   const row = {

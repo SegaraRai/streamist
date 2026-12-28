@@ -3,6 +3,7 @@ import { z } from "zod";
 import { contextTracksOf, type LibraryIndex } from "../library-part/library-index.ts";
 import { PublicLibraryEntitySchema } from "../library/public-library.ts";
 import type { ContextTrack } from "../library/track-order.ts";
+import type { TrackId } from "../primitives.ts";
 import { currentEntry } from "./play-queue.ts";
 import {
   PlaybackDeviceSchema,
@@ -54,9 +55,28 @@ export const PlayerViewSchema = z.object({
 
 export type PlayerView = z.infer<typeof PlayerViewSchema>;
 
+/** What a player view asks of the library that the profile sees. */
+export interface PlayerLibrary {
+  /** Returns those of these tracks that it holds. */
+  tracks(ids: readonly TrackId[]): ReadonlySet<string>;
+  resolve: ContextResolver;
+}
+
+/** Answers from a library that is in memory. */
+export function playerLibraryOf(library: LibraryIndex): PlayerLibrary {
+  const held = new Set<string>(library.tracks.map(({ id }) => id));
+  // Built only to resolve a referenced context.
+  let contextTracks: ContextTrack[] | undefined;
+  return {
+    tracks: () => held,
+    resolve: (context, startedAt) =>
+      referencedContextTrackIds((contextTracks ??= contextTracksOf(library)), context, startedAt),
+  };
+}
+
 /**
- * Builds a `PlayerView` from a hub overview and profile-scoped `library`, or returns null if
- * no session exists or the current track is not visible in `library`.
+ * Builds a `PlayerView` from a hub overview, or returns null if no session exists or `library` does
+ * not hold the current track.
  */
 export function playerView(
   overview: {
@@ -64,19 +84,16 @@ export function playerView(
     devices: readonly PlaybackDevice[];
     session: PlaybackSession;
   },
-  library: LibraryIndex,
+  library: PlayerLibrary,
 ): PlayerView | null {
   const { serverTime, devices, session } = overview;
   const { state } = session;
   if (!state) {
     return null;
   }
-  const tracks = new Set<string>(library.tracks.map(({ id }) => id));
-  // Lazily build `ContextTrack[]` only when resolving a referenced context.
-  let contextTracks: ContextTrack[] | undefined;
-  const resolve: ContextResolver = (context, startedAt) =>
-    referencedContextTrackIds((contextTracks ??= contextTracksOf(library)), context, startedAt);
+  const resolve: ContextResolver = (context, startedAt) => library.resolve(context, startedAt);
   const shared = sharedQueueFromWire(state.queue, resolve);
+  const tracks = library.tracks(shared.queue.entries.map(({ trackId }) => trackId));
   const { entries, current: currentIndex } = shared.queue;
   const current = currentEntry(shared.queue);
   if (!current || !tracks.has(current.trackId)) {

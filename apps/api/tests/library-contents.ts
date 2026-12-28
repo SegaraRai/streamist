@@ -1,16 +1,16 @@
-import type { LibraryView } from "@streamist/core/library-part";
+import { contextTracksOf, libraryIndexOf, type LibraryView } from "@streamist/core/library-part";
 
 import { readTrackAnalysis } from "../src/library/analysis.ts";
 import type { LibraryDurableObject } from "../src/library/durable-object.ts";
 import { activeEntities } from "../src/library/entities.ts";
+import { libraryPart } from "../src/library/parts.ts";
 import { projectedLibrary } from "../src/library/profiles.ts";
 import {
-  libraryIndex,
-  publicLibraryPart,
   publicLibrarySnapshot,
   readSqlExtras,
   readTrackDetails,
 } from "../src/library/public-library.ts";
+import { LibraryScope } from "../src/library/scope.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data } from "./library-fixtures.ts";
 
@@ -84,7 +84,7 @@ async function* read(
       },
     ];
   }
-  yield ["order of all tracks", library.contextTracks(owner)];
+  yield ["order of all tracks", contextTracksOf(libraryIndexOf(entities))];
 
   const paths = [...new Set(mediaPaths(entities))].toSorted();
   for (let start = 0; start < paths.length; start += 100) {
@@ -98,9 +98,9 @@ async function* read(
     }
   }
   const albums = entities.filter(({ entityType }) => entityType === "album");
-  const index = libraryIndex(library);
+  const scope = new LibraryScope(library, owner);
   for (const { id } of albums.slice(0, SAMPLED_ALBUMS)) {
-    const page = publicLibraryPart(library, `collection:${id}` as LibraryView, {}, index);
+    const page = libraryPart(scope, `collection:${id}` as LibraryView);
     yield [`page of album ${id}`, { ...page, entities: byId(page.entities) }];
     const archive = library.mediaArchive(owner, {
       ids: [id],

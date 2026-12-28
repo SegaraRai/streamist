@@ -84,12 +84,12 @@ export const attachmentTools = {
 } as const;
 
 export function attachmentHandlers(client: AgentClient): HandlersOf<typeof attachmentTools> {
-  const { request, snapshot, apply } = client;
+  const { request, entities: read, apply } = client;
   const { staged } = uploadSteps(client);
 
   return {
     async prepare_attachment_upload({ albumId, ...file }) {
-      const { entities, revision } = await snapshot();
+      const { entities, revision } = await read([albumId]);
       if (!entities.some((e) => e.entityType === "album" && e.id === albumId)) {
         return err({
           missing: true,

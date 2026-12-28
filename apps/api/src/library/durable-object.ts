@@ -1,20 +1,25 @@
-import { EntityRedirectTypeSchema, type EntityRedirectType } from "@streamist/core/api";
+import {
+  EntityRedirectTypeSchema,
+  type EntityRedirectType,
+  type LibrarySearchRequest,
+  type ReadEntitiesRequest,
+} from "@streamist/core/api";
 import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
-import type { ContextTrack } from "@streamist/core/library";
-import {
-  contextTracksOf,
-  libraryIndexOf,
-  type LibraryView,
-  type LibraryViewOptions,
-} from "@streamist/core/library-part";
+import type { LibraryView, LibraryViewOptions } from "@streamist/core/library-part";
+import { LIMITS } from "@streamist/core/limits";
 import {
   LibraryCommandPlanError,
   previewArtistMerge,
   type LibraryCommand,
 } from "@streamist/core/management";
-import { playbackSummary, type Play, type PlayPurgeRequest } from "@streamist/core/playback";
-import { UserIdSchema } from "@streamist/core/primitives";
+import {
+  playbackSummary,
+  type Play,
+  type PlaybackContext,
+  type PlayPurgeRequest,
+} from "@streamist/core/playback";
+import { UserIdSchema, type TrackId } from "@streamist/core/primitives";
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
@@ -32,6 +37,7 @@ import {
 import { copyEntities, copyStep, type CopyPosition, type CopyStep } from "./changes.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
+import { entitiesWithContents, listEntities, scopedEntities } from "./contents.ts";
 import {
   processDeletionOutbox,
   reconcileObjectDeletions,
@@ -55,8 +61,9 @@ import {
   type JobPageRequest,
 } from "./jobs.ts";
 import { repair, usage } from "./maintenance.ts";
-import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
+import { nativeMediaEntities, resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
+import { contextTrackIds, tagsWithUsage } from "./parts.ts";
 import {
   listPlays,
   playsAfter,
@@ -71,16 +78,10 @@ import {
   createProfile,
   listProfiles,
   ownerProfiles,
-  projectedLibrary,
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
-import {
-  libraryIndex,
-  readTrackDetails,
-  readTrackFileTags,
-  servePublicMedia,
-} from "./public-library.ts";
+import { readTrackDetails, readTrackFileTags, servePublicMedia } from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
@@ -95,6 +96,8 @@ import {
 } from "./restore.ts";
 import { fail, ok } from "./result.ts";
 import type { BootstrapMetadata, BootstrapSession } from "./routes.ts";
+import { LibraryScope } from "./scope.ts";
+import { searchResults, tracksMatching } from "./search.ts";
 import { entityExists, serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
@@ -309,17 +312,60 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return pullChanges(this, caller, request);
   }
 
-  /**
-   * Returns track ordering metadata for server-side playback queue reconstruction (used by CLI and
-   * MCP agents for library-backed playback contexts).
-   */
-  contextTracks(caller: LibraryCaller): ContextTrack[] {
-    const profile = requestedProfile(this, caller);
-    return contextTracksOf(
-      profile.kind === "owner"
-        ? libraryIndex(this)
-        : libraryIndexOf(projectedLibrary(this, profile)),
-    );
+  /** Resolves a playback context that queues refer to, such as the whole library, into its tracks. */
+  contextTrackIds(caller: LibraryCaller, context: PlaybackContext, startedAt: string): TrackId[] {
+    return contextTrackIds(new LibraryScope(this, caller), context, startedAt);
+  }
+
+  /** Reads entities by ID, with what they contain if `contents` is set, or the next of a type. */
+  entities(caller: LibraryCaller, request: ReadEntitiesRequest): Response {
+    const scope = new LibraryScope(this, caller);
+    const { entities, next } =
+      "type" in request
+        ? listEntities(scope, request.type, request.after)
+        : {
+            entities: request.contents
+              ? entitiesWithContents(scope, request.ids)
+              : scopedEntities(scope, request.ids),
+            next: null,
+          };
+    // A stream, as RPC limits the size of values.
+    return Response.json({
+      ok: true,
+      data: {
+        revision: currentRevision(this),
+        entities: nativeMediaEntities(entities, caller),
+        next,
+      },
+    });
+  }
+
+  search(caller: LibraryCaller, { query, kind, offset, limit }: LibrarySearchRequest) {
+    const scope = new LibraryScope(this, caller);
+    return ok({
+      revision: currentRevision(this),
+      ...searchResults(scope, query, {
+        kind,
+        offset,
+        limit,
+      }),
+    });
+  }
+
+  /** Finds the tracks that a batch edit by query changes. */
+  tracksMatching(caller: LibraryCaller, query: string) {
+    const scope = new LibraryScope(this, caller);
+    return ok({
+      revision: currentRevision(this),
+      ...tracksMatching(scope, query, LIMITS.playlistTracks),
+    });
+  }
+
+  tags(caller: LibraryCaller) {
+    return ok({
+      revision: currentRevision(this),
+      tags: tagsWithUsage(new LibraryScope(this, caller)),
+    });
   }
 
   // Play history for the caller's profile.
@@ -693,12 +739,6 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   #visibleTrack(caller: LibraryCaller, trackId: string): boolean {
-    const profile = requestedProfile(this, caller);
-    return (
-      profile.kind === "owner" ||
-      projectedLibrary(this, profile).some(
-        (entity) => entity.entityType === "track" && entity.id === trackId,
-      )
-    );
+    return new LibraryScope(this, caller).has("track", trackId);
   }
 }

@@ -2,7 +2,6 @@ import { expect, it } from "vite-plus/test";
 
 import { EMPTY_SESSION } from "../playback/playback-hub.ts";
 import { heldScopes } from "../scopes.ts";
-import { searchReadings } from "../search/index.ts";
 import { agentToolHandlers } from "./agent-tool-runner.ts";
 
 it("runs a tool under the specified profile and includes the resolved profile in the result", async () => {
@@ -50,7 +49,6 @@ it("runs a tool under the specified profile and includes the resolved profile in
     },
     userId: "01934c3a-0000-7000-8000-000000000001",
     newId: () => "01934c3a-0000-7000-8000-000000000003",
-    searchReadings: () => searchReadings,
     scopes: heldScopes({
       owner: true,
       browser: false,

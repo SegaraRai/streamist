@@ -10,14 +10,14 @@ import { LIMITS } from "@streamist/core/limits";
 import { RepairReportSchema } from "@streamist/core/maintenance";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import type { SourceFileKind } from "@streamist/core/media";
-import { searchReadings } from "@streamist/core/search";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import { persistEntity } from "../src/library/entity-writes.ts";
 import { materializeIngest } from "../src/library/ingest.ts";
-import { profileCanAccessMedia } from "../src/library/media.ts";
+import { canAccessMedia } from "../src/library/media.ts";
 import { publicLibrarySnapshot } from "../src/library/public-library.ts";
+import { LibraryScope } from "../src/library/scope.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { sha256, sha256Hex } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
@@ -187,7 +187,6 @@ async function serve(account: Awaited<ReturnType<typeof openAccount>>) {
       ),
     userId: account.userId,
     newId: () => randomUUIDv7(),
-    searchReadings: () => searchReadings,
     scopes: new Set(["library:read", "library:write", "uploads"]),
     previewSecret: "secret",
   });
@@ -401,12 +400,10 @@ it("shows an attachment to a managed profile only with its album", async () => {
         )
         .run(id, visibleAlbum);
     }
-    return data(library.profiles(caller)).profiles.find((one) => one.id === id)!;
+    return new LibraryScope(library, { ...caller, profileId: id });
   };
-  expect(profileCanAccessMedia(library, profile(albumId), "source", sourceFileId)).toBe(true);
-  expect(
-    profileCanAccessMedia(library, profile(account.otherAlbumId), "source", sourceFileId),
-  ).toBe(false);
+  expect(canAccessMedia(profile(albumId), "source", sourceFileId)).toBe(true);
+  expect(canAccessMedia(profile(account.otherAlbumId), "source", sourceFileId)).toBe(false);
 });
 
 /** Imports one audio file with a log, a booklet and its lyrics beside it. */

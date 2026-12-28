@@ -1,4 +1,4 @@
-export { foldText } from "./fold.ts";
+export { foldText, lettersOf } from "./fold.ts";
 export {
   MATCH_RANKS,
   matchingItems,

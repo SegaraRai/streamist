@@ -3,7 +3,6 @@ import {
   PlaybackControlRequestSchema,
   PlaybackQueuePageRequestSchema,
   queuePage,
-  referencedContextTrackIds,
   sharedQueueFromWire,
 } from "@streamist/core/playback";
 import { Hono, type Context } from "hono";
@@ -114,12 +113,15 @@ playback.get(
       });
     }
     // Library-backed contexts omit inline track IDs and must be resolved from the library.
-    const tracks = wire.trackIds
-      ? []
-      : await callerLibrary(context).contextTracks(libraryCaller(context));
-    const shared = sharedQueueFromWire(wire, (playing, startedAt) =>
-      referencedContextTrackIds(tracks, playing, startedAt),
-    );
+    const resolved =
+      wire.trackIds || !wire.context
+        ? []
+        : await callerLibrary(context).contextTrackIds(
+            libraryCaller(context),
+            wire.context,
+            wire.startedAt,
+          );
+    const shared = sharedQueueFromWire(wire, () => resolved);
     return context.json({
       ok: true,
       data: queuePage(shared, query),

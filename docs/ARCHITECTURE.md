@@ -171,8 +171,8 @@ to a browser.
 ## Profiles
 
 Profiles are sparse visibility policies inside the owning Library Durable Object, not accounts
-or media namespaces. A request carries its active profile as authorization context, and the
-Durable Object projects the snapshot and authorizes media against it. Track rules override
+or media namespaces. A request carries its active profile as authorization context, which the
+Durable Object turns into conditions of its queries (`scope.ts`), also those that authorize media. Track rules override
 album rules, which override tag rules, which override the profile default; among tag rules an
 exclusion wins. Playlists only show visible tracks. Media URLs never contain a profile, so all
 profiles share the same cache keys. Profiles are not a security boundary.

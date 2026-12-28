@@ -2,6 +2,7 @@ import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import { libraryIndexOf } from "@streamist/core/library-part";
 import {
   EMPTY_SESSION,
+  playerLibraryOf,
   playerView,
   startSharedQueue,
   type PlaybackDevice,
@@ -64,7 +65,10 @@ const session: PlaybackSession = {
 };
 
 const view = (): PlayerView =>
-  playerView({ serverTime: 3_000, devices: [livingRoom], session }, libraryIndexOf(entities))!;
+  playerView(
+    { serverTime: 3_000, devices: [livingRoom], session },
+    playerLibraryOf(libraryIndexOf(entities)),
+  )!;
 
 /** Creates a `PlayerState` backed by a library containing only the `held` tracks. */
 function pagePlayer(held = tracks) {
@@ -132,7 +136,7 @@ it("omits the active device when the playback session is dormant", () => {
         ...overview,
         session: paused,
       },
-      library,
+      playerLibraryOf(library),
     )?.device,
   ).toEqual(livingRoom);
   expect(
@@ -144,7 +148,7 @@ it("omits the active device when the playback session is dormant", () => {
           dormant: true,
         },
       },
-      library,
+      playerLibraryOf(library),
     ),
   ).toMatchObject({
     device: null,

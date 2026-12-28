@@ -3,7 +3,6 @@ import { randomUUIDv7 } from "node:crypto";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import {
   queuePage,
-  referencedContextTrackIds,
   sharedQueueFromWire,
   startSharedQueue,
   type ContextResolver,
@@ -62,14 +61,14 @@ it("builds a library-wide queue on the server as the devices do, and pages it", 
       revision = createTrack(library, { userId, revision, track: { id, albumId, artistId } });
     }
 
-    const tracks = library.contextTracks(caller);
-    expect(tracks.map(({ id }) => id).toSorted()).toEqual(trackIds.toSorted());
     const resolve: ContextResolver = (context, startedAt) =>
-      referencedContextTrackIds(tracks, context, startedAt);
+      library.contextTrackIds(caller, context, startedAt);
     const order = resolve(
       { kind: "library", id: null },
       new Date(Date.now() + 60_000).toISOString(),
     );
+
+    expect(order.toSorted()).toEqual(trackIds.toSorted());
 
     // A device starts the whole library at its third track; the server reads the same queue.
     const playing = startSharedQueue(

@@ -9,6 +9,9 @@ import { currentRevision } from "./store.ts";
 /** Prefix of the tables that hold a compressed backup until it is sent. */
 const PARTS = "backup:";
 
+/** Tables that `texts.ts` derives from the others; a restored library fills them again. */
+const DERIVED: ReadonlySet<string | null> = new Set(["library_texts", "library_texts_state"]);
+
 /** Bytes in one row of such a table; a row holds at most 2 MB. */
 const PART_BYTES = 1024 * 1024;
 
@@ -82,6 +85,10 @@ function storeBackup(lib: LibraryDurableObject, table: string, pitrBookmark: str
       `${index > 0 ? "," : ""}{"name":${JSON.stringify(name)},"sql":${JSON.stringify(sql)},"rows":[`,
     );
     let first = true;
+    if (DERIVED.has(name)) {
+      gzip.write("]}");
+      continue;
+    }
     for (const row of lib.sql.exec<{ [key: string]: SqlStorageValue }>(
       `SELECT * FROM ${quote(name)}`,
     )) {

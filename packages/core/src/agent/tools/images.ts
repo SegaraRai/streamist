@@ -115,13 +115,15 @@ export const imageTools = {
 } as const;
 
 export function imageHandlers(client: AgentClient): HandlersOf<typeof imageTools> {
-  const { request, snapshot, apply } = client;
+  const { request, entities: read, apply } = client;
 
   const { staged } = uploadSteps(client);
 
   return {
     async list_images({ owner }) {
-      const { entities, revision } = await snapshot();
+      const { entities, revision } = await read([owner.id], {
+        contents: true,
+      });
       const images = entities.flatMap((e) =>
         e.entityType === "image" && e.owner.type === owner.type && e.owner.id === owner.id
           ? [
@@ -143,7 +145,7 @@ export function imageHandlers(client: AgentClient): HandlersOf<typeof imageTools
     },
 
     async prepare_image_upload({ owner, name, ...file }) {
-      const { entities, revision } = await snapshot();
+      const { entities, revision } = await read([owner.id]);
       if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
         return err({
           missing: true,

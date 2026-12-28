@@ -1,14 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
-import {
-  collectionTrackIds,
-  formatReleaseDate,
-  searchLibrary,
-  tracksToEdit,
-} from "@streamist/core/library";
+import { collectionTrackIds, formatReleaseDate } from "@streamist/core/library";
 import { ArtistSplitRequestSchema } from "@streamist/core/management";
-import { searchReadings } from "@streamist/core/search";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
@@ -42,28 +36,26 @@ export function registerLibrary(program: Command) {
     .option("-n, --limit <n>", "Maximum results", positiveInt, 30)
     .action(async (words, options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
-      const results = searchLibrary(entities, words.join(" "), searchReadings, options.kind);
-      const page = results.slice(options.offset, options.offset + options.limit);
-      ctx.out.data(
-        {
-          revision,
-          total: results.length,
-          results: page,
-        },
-        () => {
-          ctx.out.table(page, [
-            { header: "KIND", value: (r) => r.kind },
-            { header: "ID", value: (r) => r.id },
-            { header: "TITLE", value: (r) => r.title },
-          ]);
-          if (results.length > page.length) {
-            ctx.out.info(
-              pc.dim(`${String(page.length)} of ${String(results.length)}; use --offset`),
-            );
-          }
-        },
-      );
+      const found = await (
+        await ctx.client()
+      ).search({
+        query: words.join(" "),
+        kind: options.kind,
+        offset: options.offset,
+        limit: options.limit,
+      });
+      ctx.out.data(found, () => {
+        ctx.out.table(found.results, [
+          { header: "KIND", value: (r) => r.kind },
+          { header: "ID", value: (r) => r.id },
+          { header: "TITLE", value: (r) => r.title },
+        ]);
+        if (found.total > found.results.length) {
+          ctx.out.info(
+            pc.dim(`${String(found.results.length)} of ${String(found.total)}; use --offset`),
+          );
+        }
+      });
     });
 
   registerTracks(program);
@@ -79,11 +71,12 @@ function registerTracks(program: Command) {
     .argument("<trackId...>")
     .action(async (ids, _options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
+      const client = await ctx.client();
+      const { entities, revision } = await client.entities(ids);
       const tracks = new Map<string, Extract<(typeof entities)[number], { entityType: "track" }>>(
         entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e] as const] : [])),
       );
-      const names = namesOf(entities);
+      const names = namesOf(ctx.out.json ? [] : await client.named(entities));
       const found = ids.map(
         (id) =>
           tracks.get(id) ?? {
@@ -178,8 +171,17 @@ function registerTracks(program: Command) {
       let targets = trackIds;
       let baseRevision = options.baseRevision;
       if (options.query) {
-        const { entities, revision } = await (await ctx.client()).snapshot();
-        targets = tracksToEdit(entities, options.query);
+        const {
+          trackIds: matching,
+          total,
+          revision,
+        } = await (await ctx.client()).tracksMatching(options.query);
+        if (total > matching.length) {
+          throw new Error(
+            `The query matches ${String(total)} tracks; narrow it to at most ${String(matching.length)}.`,
+          );
+        }
+        targets = matching;
         if (targets.length === 0) {
           ctx.out.data({ matched: 0, updated: 0, revision }, () => {
             ctx.out.info("No tracks matched.");
@@ -241,7 +243,7 @@ async function previewBatch(
     ctx.out.data(preview);
     return;
   }
-  const names = namesOf((await client.snapshot()).entities);
+  const names = namesOf(await client.named(preview));
   ctx.out.table(preview.tracks, [
     {
       header: "ID",
@@ -271,9 +273,9 @@ function registerAlbums(program: Command) {
     .description("List albums")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
-      const names = namesOf(entities);
-      const albums = entities.filter((e) => e.entityType === "album");
+      const client = await ctx.client();
+      const { entities: albums, revision } = await client.list("album");
+      const names = namesOf(ctx.out.json ? [] : (await client.list("artist")).entities);
       ctx.out.data({ revision, albums }, () =>
         ctx.out.table(
           albums.toSorted((a, b) => a.title.localeCompare(b.title)),
@@ -293,7 +295,9 @@ function registerAlbums(program: Command) {
       const ctx = contextOf(command);
       const client = await ctx.client();
       const collection = await client.entity("album", albumId);
-      const { entities, revision } = await client.snapshot();
+      const { entities, revision } = await client.entities([albumId], {
+        contents: true,
+      });
       const trackIds = collectionTrackIds(entities, "album", albumId);
       ctx.out.data({ revision, collection, trackIds }, () => {
         const names = namesOf(entities);
@@ -396,15 +400,12 @@ function registerAlbums(program: Command) {
     .action(async (sourceAlbumId, targetAlbumId, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const [preview, { entities }] = await Promise.all([
-        client.albumMergePreview(sourceAlbumId, targetAlbumId),
-        client.snapshot(),
-      ]);
+      const preview = await client.albumMergePreview(sourceAlbumId, targetAlbumId);
       if (options.dryRun && ctx.out.json) {
         ctx.out.data(preview);
       }
       if (!ctx.out.json) {
-        for (const line of albumMergeLines(preview, namesOf(entities))) {
+        for (const line of albumMergeLines(preview, namesOf(await client.named(preview)))) {
           ctx.out.info(line);
         }
       }
@@ -437,8 +438,7 @@ function registerArtists(program: Command) {
     .description("List artists")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      const { entities, revision } = await (await ctx.client()).snapshot();
-      const artists = entities.filter((e) => e.entityType === "artist");
+      const { entities: artists, revision } = await (await ctx.client()).list("artist");
       ctx.out.data(
         {
           revision,
@@ -463,7 +463,9 @@ function registerArtists(program: Command) {
       const ctx = contextOf(command);
       const client = await ctx.client();
       const collection = await client.entity("artist", artistId);
-      const { entities, revision } = await client.snapshot();
+      const { entities, revision } = await client.entities([artistId], {
+        contents: true,
+      });
       const trackIds = collectionTrackIds(entities, "artist", artistId);
       ctx.out.data(
         {

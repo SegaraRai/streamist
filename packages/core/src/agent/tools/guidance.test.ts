@@ -12,9 +12,6 @@ function handlers(text: string) {
     scopes: new Set(SCOPES),
     previewSecret: "secret",
     newId: () => "id",
-    searchReadings: () => {
-      throw new Error("Not searched");
-    },
     fetch: async (path) => {
       const data = {
         "/manage/library/policy": { text, version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
