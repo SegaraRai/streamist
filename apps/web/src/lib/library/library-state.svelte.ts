@@ -296,7 +296,7 @@ export class LibraryState {
     return subject ? sortByNameSimilarity(subject, targets) : targets;
   }
 
-  /** Whether an album or track credits the artist, which keeps the artist from being deleted. */
+  /** Whether an album or track credits the artist. Such an artist can be split but not deleted. */
   isCredited(artistId: string): boolean {
     return [...this.collections, ...this.tracks].some(({ credits }) =>
       credits?.some((credit) => credit.artistId === artistId),

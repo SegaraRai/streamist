@@ -495,6 +495,7 @@
       <button
         {...style("action-menu-item")}
         type="button"
+        disabled={!app.library.isCredited(collection.id)}
         onclick={() => {
           splitDialog?.open();
         }}
