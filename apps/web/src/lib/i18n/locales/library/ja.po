@@ -55,7 +55,7 @@ msgstr "{0, plural, other {#曲を再生できます。}}"
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:81
 #: src/lib/library/AddToPlaylistDialog.svelte:167
-#: src/lib/library/CollectionGrid.svelte:331
+#: src/lib/library/CollectionGrid.svelte:334
 #: src/lib/tags/TagManager.svelte:90
 #: src/routes/(app)/albums/[id]/+page.svelte:45
 #: src/routes/(app)/playlists/[id]/+page.svelte:28
@@ -148,7 +148,7 @@ msgstr "同じ名前のタグがすでにあります"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/AttachmentSection.svelte:170
-#: src/lib/library/CollectionGrid.svelte:313
+#: src/lib/library/CollectionGrid.svelte:316
 #: src/lib/library/TrackActions.svelte:354
 msgid "Actions for {0}"
 msgstr "{0}の操作"
@@ -642,7 +642,7 @@ msgstr "ダウンロード"
 msgid "Download the originals of {0}"
 msgstr "{0}の元ファイルをダウンロード"
 
-#: src/lib/library/TrackList.svelte:236
+#: src/lib/library/TrackList.svelte:242
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "トラックをドラッグするか、Altキーと上下の矢印キーを押して並べ替えできます。"
 
@@ -1130,7 +1130,7 @@ msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:264
+#: src/lib/library/TrackList.svelte:270
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -1147,8 +1147,8 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:277
-#: src/lib/library/TrackList.svelte:264
+#: src/lib/library/CollectionGrid.svelte:280
+#: src/lib/library/TrackList.svelte:270
 msgid "Play {0}"
 msgstr "{0}を再生"
 
@@ -1273,7 +1273,7 @@ msgid "Rename attachment"
 msgstr "添付ファイルの名前を変更"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:312
+#: src/lib/library/TrackList.svelte:317
 msgid "Reorder {0}"
 msgstr "{0}を並べ替え"
 

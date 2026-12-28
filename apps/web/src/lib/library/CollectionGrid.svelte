@@ -35,12 +35,15 @@
 
   let {
     collections: allCollections,
+    kind,
     context,
     rows,
     ondraw,
   }: {
     /** Those that are `undefined` are still on their way. */
     collections: readonly (Collection | undefined)[];
+    /** What those on their way are, if all are the same; it gives their placeholders the shape. */
+    kind?: Collection["kind"];
     context?: string;
     /** Restricts display to a single row fitting the grid's current column count. */
     rows?: 1;
@@ -357,9 +360,19 @@
           aria-posinset={entry.index + 1}
           aria-setsize={collections.length}
         >
-          <span {...style("block aspect-square bg-raised rounded-artwork")}></span>
-          <span {...style("block mt-4 h-3 w-2/3 bg-raised rounded-full")}></span>
-          <span {...style("block mt-2.5 h-2.5 w-2/5 bg-raised rounded-full")}></span>
+          <span {...style("block aspect-square bg-raised artwork-shape")} data-kind={kind}></span>
+          <!-- Each bar has the line height of the text that it stands for. -->
+          <div {...style("grid pt-3 gap-1")}>
+            <span {...style("flex h-lh items-center leading-snug")}>
+              <span {...style("h-3 w-2/3 bg-raised rounded-full")}></span>
+            </span>
+            <span {...style("flex h-lh items-center justify-between gap-3 text-xs")}>
+              <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
+              {#if kind === "album"}
+                <span {...style("h-2.5 w-7 bg-raised rounded-full")}></span>
+              {/if}
+            </span>
+          </div>
         </div>
       {/if}
     {/each}

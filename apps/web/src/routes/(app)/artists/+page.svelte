@@ -20,7 +20,7 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />
   {#if artists.length}
-    <CollectionGrid collections={artists} ondraw={data.draw} />
+    <CollectionGrid collections={artists} kind="artist" ondraw={data.draw} />
   {:else if data.pending}
     <LibraryLoading />
   {:else}

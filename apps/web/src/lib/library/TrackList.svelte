@@ -229,6 +229,12 @@
   }
 
   const trackRow = style.ref("track-row");
+  /** The columns of a row, which depend on the attributes below; those of placeholders are the same. */
+  const rowLayout = style(
+    "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+    "data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+    "max-split:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
+  );
 </script>
 
 {#if reorderedId}
@@ -269,10 +275,9 @@
           })}
           {...style(
             trackRow,
-            "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-            "or(hover,has-[:focus-visible],has-[[data-link-menu]]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+            rowLayout,
+            "or(hover,has-[:focus-visible],has-[[data-link-menu]]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40",
             "press-row track-row-menu",
-            "max-split:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
             {
               "or(before,after):":
                 "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
@@ -475,20 +480,37 @@
         </div>
       {:else}
         <div
-          {...style(
-            "absolute inset-x-0 top-0 flex h-(--vv-row-height) px-2 items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-            { "--vv-item-offset": `${rows.offset(item.index)}px` },
-          )}
+          {...style(rowLayout, {
+            "--vv-item-offset": `${rows.offset(item.index)}px`,
+            "--number-column": numberColumn,
+          })}
           role="row"
           tabindex="-1"
           aria-rowindex={item.index + 1}
           aria-busy="true"
+          data-album={showAlbum}
+          data-numbered={numbered}
+          data-reorderable={Boolean(reorderedId)}
         >
-          <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
-          <span {...style("grid flex-1 gap-2")}>
-            <span {...style("h-3 w-2/5 bg-raised rounded-full")}></span>
-            <span {...style("h-2.5 w-1/4 bg-raised rounded-full")}></span>
+          {#if reorderedId}
+            <span></span>
+          {/if}
+          {#if numbered}
+            <span {...style("h-2.5 w-4 justify-self-center bg-raised rounded-full")}></span>
+          {/if}
+          <span {...style("size-11 bg-raised rounded-album")}></span>
+          <span {...style("grid min-w-0 gap-2")}>
+            <span {...style("h-3 w-3/5 bg-raised rounded-full")}></span>
+            <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
           </span>
+          {#if showAlbum}
+            <span {...style("h-2.5 w-3/5 bg-raised rounded-full max-split:hidden")}></span>
+          {/if}
+          <span {...style("h-2.5 w-7 bg-raised rounded-full max-split:hidden")}></span>
+          <!-- The menu button shows at rest only where there is no pointer to hover with. -->
+          <span
+            {...style("hidden h-1 w-4 justify-self-center bg-raised rounded-full hoverless:block")}
+          ></span>
         </div>
       {/if}
     {/each}

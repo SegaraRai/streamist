@@ -26,7 +26,7 @@
     })}
   />
   {#if albums.length}
-    <CollectionGrid collections={albums} ondraw={data.draw} />
+    <CollectionGrid collections={albums} kind="album" ondraw={data.draw} />
   {:else if data.pending}
     <LibraryLoading />
   {:else}

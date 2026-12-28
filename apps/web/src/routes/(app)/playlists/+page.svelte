@@ -48,7 +48,7 @@
     {/snippet}
   </PageIntro>
   {#if playlists.length}
-    <CollectionGrid collections={playlists} ondraw={data.draw} />
+    <CollectionGrid collections={playlists} kind="playlist" ondraw={data.draw} />
   {:else if data.pending}
     <LibraryLoading />
   {:else}
