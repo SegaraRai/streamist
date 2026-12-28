@@ -1,9 +1,10 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { Trans, plural, t } from "lingui-for-svelte/macro";
+  import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { artistPageSections } from "#lib/library/artist-page.ts";
+  import ArtistCreditSummary from "#lib/library/ArtistCreditSummary.svelte";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
@@ -74,13 +75,7 @@
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>
-    {#if collection.aliases?.length}
-      <p {...style("mb-6 text-sm text-muted")}>
-        <Trans>
-          Also known as: <strong>{collection.aliases.join(", ")}</strong>
-        </Trans>
-      </p>
-    {/if}
+    <ArtistCreditSummary artist={collection} />
     {#if sections.albums.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>

@@ -3,18 +3,25 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { wordingsWithoutAlias } from "./artist-credits.ts";
+
   let {
     aliases = $bindable(),
     draft = $bindable(""),
     id,
     artistName = "",
+    wordings = [],
   }: {
     aliases: string[];
     draft?: string;
     id: string;
     /** Canonical artist name; kept out of aliases to avoid redundant entries. */
     artistName?: string;
+    /** Wordings the artist is credited by, offered as aliases. */
+    wordings?: readonly string[];
   } = $props();
+
+  const suggestions = $derived(wordingsWithoutAlias(wordings, artistName, aliases));
 
   function add() {
     const trimmed = draft.trim();
@@ -66,6 +73,34 @@
         </li>
       {/each}
     </ul>
+  {/if}
+  {#if suggestions.length}
+    <div {...style("grid gap-1.5")}>
+      <p {...style("text-sm text-muted")}>
+        {$t`Credited names that an import would not match to this artist:`}
+      </p>
+      <ul {...style("flex flex-wrap gap-1.5 list-none")}>
+        {#each suggestions as wording (wording)}
+          <li {...style("min-w-0")}>
+            <button
+              {...style(
+                "flex max-w-full py-0.5 pr-2.5 pl-2 items-center gap-1 text-sm text-muted bg-transparent rounded-full border border-line border-dashed actionable:ah:text-ink actionable:ah:bg-hover",
+              )}
+              type="button"
+              aria-label={$t`Add alias ${wording}`}
+              onclick={() => {
+                aliases = [...aliases, wording];
+              }}
+            >
+              <span {...style("icon-lucide--plus flex-none text-xs")} aria-hidden="true"></span>
+              <span {...style("truncate")}>
+                {wording}
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </div>
   {/if}
   <div {...style("flex items-center gap-2")}>
     <input

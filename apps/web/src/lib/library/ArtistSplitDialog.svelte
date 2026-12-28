@@ -13,6 +13,7 @@
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import { creditWordings, type CreditWording } from "./artist-credits.ts";
   import { artistNamed, splitRequest, suggestSplit, type SuggestedPart } from "./artist-split.ts";
   import CreditEditor from "./CreditEditor.svelte";
   import { followReplacement } from "./follow-replacement.ts";
@@ -25,12 +26,7 @@
   let element = $state<HTMLDialogElement>();
   let credits = $state<CreditDraft[]>([]);
   let created = $state<Record<string, string>>({});
-  let wordings = $state.raw<
-    {
-      creditedAs: string | null;
-      count: number;
-    }[]
-  >([]);
+  let wordings = $state.raw<CreditWording[]>([]);
   let chosen = $state<(string | null)[]>([]);
   let reviewed = $state.raw<{
     key: string;
@@ -58,26 +54,6 @@
   const changedLines = $derived(
     affected.filter(({ before, after }) => before.artistLine !== after.artistLine),
   );
-
-  /** Every wording the artist is credited by, with the number of albums and tracks using it. */
-  function creditWordings() {
-    const counts = new Map<string | null, number>();
-    const albums = app.library.collections.filter(({ kind }) => kind === "album");
-    for (const { credits: list } of [...albums, ...app.library.tracks]) {
-      const used = new Set(
-        (list ?? [])
-          .filter(({ artistId }) => artistId === artist.id)
-          .map(({ creditedAs }) => creditedAs ?? null),
-      );
-      for (const creditedAs of used) {
-        counts.set(creditedAs, (counts.get(creditedAs) ?? 0) + 1);
-      }
-    }
-    return [...counts].map(([creditedAs, count]) => ({
-      creditedAs,
-      count,
-    }));
-  }
 
   /** Drafts credits from the artist's name, using artists of the library where the names match. */
   function suggestedCredits(): CreditDraft[] {
@@ -117,7 +93,7 @@
   export function open() {
     created = {};
     credits = suggestedCredits();
-    wordings = creditWordings();
+    wordings = creditWordings(app.library.contents, artist.id);
     chosen = wordings.some(({ creditedAs }) => creditedAs === null)
       ? [null]
       : wordings.map(({ creditedAs }) => creditedAs);

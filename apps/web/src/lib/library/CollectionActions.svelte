@@ -12,6 +12,7 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { creditWordings } from "#lib/library/artist-credits.ts";
   import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
@@ -73,6 +74,7 @@
   let description = $state("");
   let releaseDate = $state("");
   let aliases = $state<string[]>([]);
+  let wordings = $state.raw<string[]>([]);
   let aliasDraft = $state("");
   let credits = $state<CreditDraft[]>([]);
   let tagNames = $state<string[]>([]);
@@ -168,6 +170,12 @@
     releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
     aliases = [...(collection.aliases ?? [])];
     aliasDraft = "";
+    wordings =
+      collection.kind === "artist"
+        ? creditWordings(app.library.contents, collection.id).flatMap(
+            ({ creditedAs }) => creditedAs ?? [],
+          )
+        : [];
     credits = creditDrafts(collection.credits ?? []);
     tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
@@ -578,6 +586,7 @@
         bind:draft={aliasDraft}
         id={`artist-${instanceId}-alias`}
         artistName={title}
+        {wordings}
       />
     {/if}
     <div {...style("modal-actions")}>
