@@ -664,12 +664,20 @@
       {#if updateReady}
         <a
           {...style(
-            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold actionable:ah:underline",
+            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold max-shell:button-icon-shape max-shell:actionable:ah:bg-hover shell:actionable:ah:underline",
           )}
           href={client.href("/settings#about")}
+          aria-label={$t`Update available`}
+          data-tooltip={mobileViewport ? $t`Update available` : ""}
         >
-          <span {...style("icon-lucide--circle-arrow-up text-sm")} aria-hidden="true"></span>
-          {$t`Update available`}
+          <span
+            {...style("icon-lucide--circle-arrow-up text-sm max-shell:text-xl")}
+            aria-hidden="true"
+          ></span>
+          <!-- Below the shell breakpoint the wordmark is centered in the header, so only the icon fits. -->
+          <span {...style("max-shell:hidden")}>
+            {$t`Update available`}
+          </span>
         </a>
       {/if}
       {#if app.player.current}

@@ -78,7 +78,7 @@ msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
-#: src/lib/shell/AppShell.svelte:720
+#: src/lib/shell/AppShell.svelte:728
 #: src/lib/shell/Shortcuts.svelte:323
 #: src/lib/ui/FeedbackBanner.svelte:44
 #: src/lib/ui/ModalHeader.svelte:30
@@ -376,7 +376,7 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/lib/shell/AppShell.svelte:678
+#: src/lib/shell/AppShell.svelte:686
 #: src/lib/shell/Shortcuts.svelte:286
 msgid "Queue"
 msgstr "Queue"
@@ -504,7 +504,7 @@ msgstr "Streamist closes for the update and opens again."
 msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 msgstr "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 
-#: src/lib/shell/AppShell.svelte:699
+#: src/lib/shell/AppShell.svelte:707
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
@@ -608,7 +608,7 @@ msgstr "This track has no playback version to save offline"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:701
+#: src/lib/shell/AppShell.svelte:709
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -633,7 +633,9 @@ msgstr "Try again"
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
-#: src/lib/shell/AppShell.svelte:672
+#: src/lib/shell/AppShell.svelte:670
+#: src/lib/shell/AppShell.svelte:671
+#: src/lib/shell/AppShell.svelte:679
 msgid "Update available"
 msgstr "Update available"
 

@@ -78,7 +78,7 @@ msgstr "続行するには埋め込みCUEシートの文字コードを選択し
 msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
-#: src/lib/shell/AppShell.svelte:720
+#: src/lib/shell/AppShell.svelte:728
 #: src/lib/shell/Shortcuts.svelte:323
 #: src/lib/ui/FeedbackBanner.svelte:44
 #: src/lib/ui/ModalHeader.svelte:30
@@ -376,7 +376,7 @@ msgstr "メインナビゲーション"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
-#: src/lib/shell/AppShell.svelte:678
+#: src/lib/shell/AppShell.svelte:686
 #: src/lib/shell/Shortcuts.svelte:286
 msgid "Queue"
 msgstr "キュー"
@@ -504,7 +504,7 @@ msgstr "更新のためにStreamistを終了し、もう一度開きます。"
 msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 msgstr "更新のためにStreamistを終了します。完了したら、もう一度開いてください。先にAndroidの設定が開いたら、Streamistによるアプリのインストールを許可してください。"
 
-#: src/lib/shell/AppShell.svelte:699
+#: src/lib/shell/AppShell.svelte:707
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
@@ -608,7 +608,7 @@ msgstr "この曲にはオフライン保存できる再生用ファイルがあ
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:701
+#: src/lib/shell/AppShell.svelte:709
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -633,7 +633,9 @@ msgstr "再試行"
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
-#: src/lib/shell/AppShell.svelte:672
+#: src/lib/shell/AppShell.svelte:670
+#: src/lib/shell/AppShell.svelte:671
+#: src/lib/shell/AppShell.svelte:679
 msgid "Update available"
 msgstr "アップデートがあります"
 
