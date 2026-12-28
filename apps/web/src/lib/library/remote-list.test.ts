@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { RemoteList, STRETCH, type ListStretch, type ReadStretch } from "./remote-list.svelte.ts";
+
+const NO_COUNTS = { album: 0, artist: 0, playlist: 0, track: 0 };
+
+/** A server whose answers wait until `answer` lets them go. */
+function server(total: number) {
+  const state = { total, revision: 1 };
+  const waiting: { offset: number; query: string | undefined; go: (fail?: boolean) => void }[] = [];
+  const read = vi.fn<ReadStretch<string>>(
+    ({ query }, { offset, limit }) =>
+      new Promise<ListStretch<string>>((resolve, reject) => {
+        const answer = {
+          total: state.total,
+          revision: state.revision,
+          counts: { ...NO_COUNTS, track: state.total },
+          items: Array.from(
+            { length: Math.max(0, Math.min(limit, state.total - offset)) },
+            (_, index) => `${query ?? "all"} ${String(offset + index)}`,
+          ),
+        };
+        waiting.push({
+          offset,
+          query,
+          go: (fail) => {
+            if (fail) {
+              reject(new TypeError("Failed to fetch"));
+            } else {
+              resolve(answer);
+            }
+          },
+        });
+      }),
+  );
+  /** Lets the requests under way go, and returns where they started. */
+  const answer = async (fail = false) => {
+    const gone = waiting.splice(0);
+    for (const { go } of gone) {
+      go(fail);
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    return gone.map(({ offset }) => offset);
+  };
+  return { state, read, answer, waiting };
+}
+
+const EVERYTHING = { kinds: ["track"] } as const;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("holds only the stretches that are drawn, and knows how long the list is", async () => {
+  const { read, answer } = server(1_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  expect(list.ready).toBe(false);
+  expect(await answer()).toEqual([0]);
+  expect(list.items).toHaveLength(1_000);
+  expect(list.items[STRETCH - 1]).toBe("all 99");
+  expect(list.items[STRETCH]).toBeUndefined();
+
+  // Passing by reads nothing; staying reads what is drawn and what is near.
+  list.draw(300, 310);
+  list.draw(700, 710);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await answer()).toEqual([600, 700]);
+  expect(list.items[705]).toBe("all 705");
+  expect(list.items[305]).toBeUndefined();
+
+  // What is held is not read again.
+  list.draw(700, 710);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await answer()).toEqual([]);
+});
+
+it("keeps what it shows until another search answers, and drops late answers", async () => {
+  const { read, answer, waiting } = server(10);
+  const list = new RemoteList(read);
+  list.open({ kinds: ["track"], query: "a" });
+  await answer();
+  list.open({ kinds: ["track"], query: "ab" });
+  const [late] = waiting.splice(0);
+  list.open({ kinds: ["track"], query: "abc" });
+  expect(list.changing).toBe(true);
+  expect(list.items[0]).toBe("a 0");
+  await answer();
+  expect(list.changing).toBe(false);
+  late!.go();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(list.items[0]).toBe("abc 0");
+});
+
+it("reads what is drawn again once the library changed", async () => {
+  const { state, read, answer } = server(1_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer();
+  list.draw(500, 510);
+  await vi.advanceTimersByTimeAsync(100);
+  await answer();
+
+  Object.assign(state, { revision: 2, total: 990 });
+  list.refresh();
+  expect(list.items).toHaveLength(1_000);
+  expect(await answer()).toEqual([400, 500]);
+  expect(list.items).toHaveLength(990);
+  // Items may have moved, so none of the others is kept.
+  expect(list.items[0]).toBeUndefined();
+
+  // A stretch of a newer library does not join older ones.
+  state.revision = 3;
+  list.draw(800, 810);
+  await vi.advanceTimersByTimeAsync(100);
+  await answer();
+  expect(await answer()).toEqual([700, 800]);
+  expect(list.items[805]).toBe("all 805");
+  expect(list.items[505]).toBeUndefined();
+});
+
+it("does not ask again and again while the server fails, but when drawn", async () => {
+  const { read, answer } = server(1_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer(true);
+  expect(list.failed).toBe(true);
+  list.open(EVERYTHING);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(read).toHaveBeenCalledTimes(1);
+
+  list.draw(0, 10);
+  await vi.advanceTimersByTimeAsync(100);
+  await answer();
+  expect(list.failed).toBe(false);
+  expect(list.items[0]).toBe("all 0");
+});
+
+it("grows at its end, and asks for few stretches at a time while scrolling fast", async () => {
+  const { read, answer, waiting } = server(5_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer();
+  list.more();
+  list.more();
+  expect(await answer()).toEqual([100]);
+
+  for (let row = 1_000; row < 5_000; row += 100) {
+    list.draw(row, row + 10);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(waiting.length).toBeLessThanOrEqual(6);
+  await answer();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await answer()).toContain(4_900);
+});

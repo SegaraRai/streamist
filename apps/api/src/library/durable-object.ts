@@ -6,7 +6,11 @@ import {
 } from "@streamist/core/api";
 import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
-import type { LibraryView, LibraryViewOptions } from "@streamist/core/library-part";
+import type {
+  LibraryListRequest,
+  LibraryView,
+  LibraryViewOptions,
+} from "@streamist/core/library-part";
 import { LIMITS } from "@streamist/core/limits";
 import {
   LibraryCommandPlanError,
@@ -63,7 +67,7 @@ import {
 import { repair, usage } from "./maintenance.ts";
 import { nativeMediaEntities, resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
-import { contextTrackIds, tagsWithUsage } from "./parts.ts";
+import { contextTrackIds, libraryStretch, tagsWithUsage } from "./parts.ts";
 import {
   listPlays,
   playsAfter,
@@ -336,6 +340,19 @@ export class LibraryDurableObject extends DurableObject<Env> {
         revision: currentRevision(this),
         entities: nativeMediaEntities(entities, caller),
         next,
+      },
+    });
+  }
+
+  /** Reads a stretch of a list or of search results for a page. */
+  list(caller: LibraryCaller, request: LibraryListRequest): Response {
+    const { entities, stretch } = libraryStretch(new LibraryScope(this, caller), request);
+    return Response.json({
+      ok: true,
+      data: {
+        revision: currentRevision(this),
+        ...stretch,
+        entities: nativeMediaEntities(entities, caller),
       },
     });
   }

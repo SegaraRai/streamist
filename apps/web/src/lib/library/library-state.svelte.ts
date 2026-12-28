@@ -28,9 +28,14 @@ import {
   isPendingEntry,
   readableCommands,
 } from "#lib/library/pending-commands.ts";
+import { RemoteList, serverStretches } from "#lib/library/remote-list.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
+import { platform } from "#platform/client";
+
+/** The API sends pages libraries of up to this many entities whole. */
+const WHOLE_LIBRARY_ENTITIES = 300;
 
 type ImageOwner = {
   type: "album" | "artist" | "playlist";
@@ -49,6 +54,7 @@ function requireSentEntries(...entryIds: string[]): void {
 export interface LibraryHost {
   readonly client: ClientContext;
   readonly user: User | null;
+  readonly online: boolean;
   readonly imports: Pick<ImportState, "uploading" | "commit" | "handOver" | "convertsLocally">;
   sync(): Promise<void>;
   /** Flushes queued commands and pulls server updates, surfacing errors in app state. */
@@ -69,12 +75,29 @@ export class LibraryState {
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
   source = $state<"network" | "cache">("network");
 
+  /** Lists of pages, kept so that returning to one shows it where it was left. */
+  readonly trackList: RemoteList<Track>;
+  readonly foundTracks: RemoteList<Track>;
+  readonly foundCollections: RemoteList<Collection>;
+
   readonly #host: LibraryHost;
   /** Cache key for the last rendered IndexedDB state + pending command IDs; see `reload`. */
   #shown: string | null = null;
 
   constructor(host: LibraryHost) {
     this.#host = host;
+    const tracks = serverStretches(
+      () => host.client,
+      (contents) => contents.tracks,
+    );
+    this.trackList = new RemoteList(tracks);
+    this.foundTracks = new RemoteList(tracks);
+    this.foundCollections = new RemoteList(
+      serverStretches(
+        () => host.client,
+        (contents) => contents.collections,
+      ),
+    );
     if (browser && "serviceWorker" in navigator) {
       // Re-publish allowed media paths whenever a new service worker takes control.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -83,6 +106,20 @@ export class LibraryState {
         }
       });
     }
+  }
+
+  /**
+   * Whether pages read lists from the server, a stretch at a time, rather than from `contents`: for
+   * libraries that a page does not get whole, as long as the server is there. The native apps have
+   * the library on the device.
+   */
+  get listsRemotely(): boolean {
+    const { extent, entities } = this.contents;
+    return (
+      platform === "web" &&
+      this.#host.online &&
+      (extent !== "whole" || entities.length > WHOLE_LIBRARY_ENTITIES)
+    );
   }
 
   get tracks(): Track[] {

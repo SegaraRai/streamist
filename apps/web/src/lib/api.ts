@@ -8,6 +8,7 @@ import {
   EntityRedirectResponseSchema,
   GetJobResponseSchema,
   GetSessionResponseSchema,
+  LibraryListResponseSchema,
   ListJobsResponseSchema,
   PullChangesResponseSchema,
   SystemReadinessResponseSchema,
@@ -20,6 +21,7 @@ import {
 } from "@streamist/core/api";
 import type { RetryJobRequest } from "@streamist/core/ingest";
 import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
+import type { LibraryListRequest } from "@streamist/core/library-part";
 import {
   ArtistMergePreviewSchema,
   ArtistSplitPreviewSchema,
@@ -154,6 +156,25 @@ export async function savedLibraryIsCurrent(
 async function fetchLibrary(client: ClientContext) {
   const body = await requestJson(client, "/bootstrap");
   return unwrap(BootstrapResponseSchema.parse(body)).library;
+}
+
+/** Reads a stretch of a list or of search results, with the entities it names. */
+export async function readList(
+  client: ClientContext,
+  { kinds, q, offset, limit }: LibraryListRequest,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    kinds: kinds.join(","),
+    offset: String(offset),
+    limit: String(limit),
+    ...(q !== undefined && { q }),
+  });
+  return unwrap(
+    LibraryListResponseSchema.parse(
+      await requestJson(client, `/library/list?${String(params)}`, signal ? { signal } : {}),
+    ),
+  );
 }
 
 /** Fetches the full library snapshot and caches it in IndexedDB, falling back to cache offline. */

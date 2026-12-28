@@ -1,10 +1,12 @@
 import type { PublicJobDetail, PublicJobSummary } from "@streamist/core/ingest";
 import { EntitySchema } from "@streamist/core/library";
 import {
+  LibraryListRequestSchema,
   LibraryViewSchema,
   libraryIndexOf,
   partOfLibrary,
   selectTracks,
+  stretchOfLibrary,
 } from "@streamist/core/library-part";
 import {
   ArtistSplitRequestSchema,
@@ -81,6 +83,21 @@ export const libraryRoutes = new Hono<FixtureEnv>()
           : { entities }),
         revision: state.revision,
       },
+    });
+  })
+  .get("/library/list", (c) => {
+    const request = LibraryListRequestSchema.safeParse(c.req.query());
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const { entities, stretch } = stretchOfLibrary(
+      fixtureEntitiesFor(c.get("profile")),
+      request.data,
+    );
+    return ok(c, {
+      revision: c.get("state").revision,
+      ...stretch,
+      entities,
     });
   })
   .get("/session", (c) => {

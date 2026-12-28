@@ -6,13 +6,41 @@
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { tracksPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
+  const { trackList: list } = app.library;
 
   const data = $derived(tracksPageData(app.library.contents));
+  const remote = $derived(app.library.listsRemotely);
+  /** Whether the server answered; where it fails, the device does. */
+  const answered = $derived(remote && list.ready && !list.failed);
+  const counted = $derived({
+    total: answered ? list.items.length : data.total,
+  });
+  /** Tracks to show: from the server once it answered, and until then what the page came with. */
+  const shown = $derived(
+    !remote
+      ? data.tracks
+      : answered
+        ? list.items
+        : data.pending
+          ? []
+          : Array.from({ length: data.total }, (_, index) => data.tracks[index]),
+  );
   const tracks = $derived(data.tracks);
+
+  $effect(() => {
+    if (remote) {
+      list.open({
+        kinds: ["track"],
+      });
+    }
+  });
+
+  watchLibrary(app.library, [list]);
 </script>
 
 <svelte:head><title>{$t`Tracks`} · Streamist</title></svelte:head>
@@ -20,7 +48,7 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Tracks`}
-    description={$plural(data.total, {
+    description={$plural(counted.total, {
       one: "# track ready to play.",
       other: "# tracks ready to play.",
     })}
@@ -61,9 +89,15 @@
       </button>
     {/snippet}
   </PageIntro>
-  {#if tracks.length}
+  {#if shown.length}
     <TrackList
-      {tracks}
+      tracks={shown}
+      queue={data.complete ? tracks : undefined}
+      ondraw={(start, end) => {
+        if (remote) {
+          list.draw(start, end);
+        }
+      }}
       source={{
         kind: "library",
         id: null,

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { Track } from "@streamist/client";
   import type { LibrarySearchKind } from "@streamist/core/library";
   import { searchReadings } from "@streamist/core/search";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
@@ -20,11 +21,15 @@
   import { searchPageData } from "#lib/library/page-loads.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
   import { focusSearchField } from "#lib/search/search-field.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { watchStorage } from "#lib/storage-sync.ts";
   import { enterList } from "#lib/ui/arrow-focus.ts";
+
+  /** How long typing rests before the server is asked. */
+  const SEARCH_PAUSE_MS = 150;
 
   const KINDS = ["album", "artist", "playlist", "track"] as const satisfies LibrarySearchKind[];
 
@@ -33,6 +38,7 @@
 
   const app = useApp();
   const client = app.client;
+  const { foundCollections, foundTracks } = app.library;
 
   let query = $state(keptUrl().searchParams.get("q") ?? app.lastSearch);
   let chosenKind = $state(kindIn(keptUrl()));
@@ -40,7 +46,89 @@
   let container = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
 
-  const results = $derived(searchPageData(app.library.contents, query, searchReadings));
+  const remote = $derived(app.library.listsRemotely);
+  /** The search that the server was asked for, which follows typing with a pause. */
+  let sought = $state(untrack(() => query));
+
+  /** Whether results come from the server; where it fails, the device answers. */
+  const answered = $derived(remote && foundTracks.ready && !foundTracks.failed);
+
+  /** Results from the device, or of the search that the page came with. */
+  const local = $derived.by(() => {
+    if (answered) {
+      return null;
+    }
+    return searchPageData(app.library.contents, query, searchReadings);
+  });
+  const results = $derived.by(() => {
+    if (!answered || !foundTracks.counts) {
+      return local;
+    }
+    return query.trim()
+      ? {
+          pending: false,
+          collections: foundCollections.items.filter((item) => item !== undefined),
+          tracks: foundTracks.items,
+          counts: foundTracks.counts,
+        }
+      : null;
+  });
+  /** Whether the results shown are still those of an earlier search. */
+  const searching = $derived(answered && (query !== sought || foundTracks.changing));
+
+  $effect(() => {
+    if (!remote) {
+      return;
+    }
+    const current = query;
+    const timer = setTimeout(
+      () => {
+        sought = current;
+      },
+      current === untrack(() => sought) ? 0 : SEARCH_PAUSE_MS,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  });
+
+  $effect(() => {
+    if (!remote || !sought.trim()) {
+      return;
+    }
+    foundTracks.open({ kinds: ["track"], query: sought });
+    foundCollections.open({
+      kinds: chosenKind && chosenKind !== "track" ? [chosenKind] : ["album", "artist", "playlist"],
+      query: sought,
+    });
+  });
+  watchLibrary(app.library, [foundTracks, foundCollections]);
+
+  /** Everything found, to play on through: the list from the server holds only what was drawn. */
+  function foundQueue(): Track[] {
+    const { contents } = app.library;
+    const found =
+      contents.extent === "whole" ? searchPageData(contents, sought, searchReadings)?.tracks : null;
+    return found ?? foundTracks.items.filter((track) => track !== undefined);
+  }
+
+  /** Reads more collections when the end of those shown comes near. */
+  const readMore: Attachment<HTMLElement> = (element) => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          foundCollections.more();
+        }
+      },
+      {
+        rootMargin: "800px",
+      },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  };
 
   const kindLabels: Record<LibrarySearchKind, string> = $derived({
     album: $t`Albums`,
@@ -311,7 +399,12 @@
         {/each}
       </div>
     {/if}
-    <div {@attach rememberOnUse}>
+    <div
+      {@attach rememberOnUse}
+      {...style("transition-opacity data-[searching=true]:opacity-60")}
+      data-searching={searching}
+      aria-busy={searching}
+    >
       {#if collections.length}
         <section {...style("mt-10")}>
           <header {...style("section-heading-row")}>
@@ -320,6 +413,11 @@
             </h2>
           </header>
           <CollectionGrid {collections} />
+          {#if remote && foundCollections.ready && collections.length < foundCollections.items.length}
+            {#key collections.length}
+              <div {@attach readMore}></div>
+            {/key}
+          {/if}
         </section>
       {/if}
       {#if tracks.length}
@@ -329,7 +427,15 @@
               {$t`Tracks`}
             </h2>
           </header>
-          <TrackList {tracks} />
+          <TrackList
+            {tracks}
+            queue={answered ? foundQueue : undefined}
+            ondraw={(start, end) => {
+              if (remote) {
+                foundTracks.draw(start, end);
+              }
+            }}
+          />
         </section>
       {/if}
     </div>

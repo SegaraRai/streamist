@@ -2,21 +2,38 @@ import { compareAlbums, compareArtists, comparePlaylists } from "../library/coll
 import { isPerformingCredit } from "../library/credits.ts";
 import type { PublicLibraryEntity } from "../library/public-library.ts";
 import { compareLibraryTracks } from "../library/track-order.ts";
-import { MATCH_RANKS } from "../search/index.ts";
+import { MATCH_RANKS, type MatchRank } from "../search/index.ts";
 import { first } from "./first.ts";
 import { isPrimaryCredit, libraryIndexOf, type LibraryIndex } from "./library-index.ts";
 import {
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
+  type LibraryListRequest,
   type LibraryPart,
+  type LibraryStretch,
   type LibraryView,
   type LibraryViewOptions,
+  type ListKind,
   type PageView,
 } from "./schema.ts";
 import { searchIndex, type Found } from "./search.ts";
 import { PartSelection, type LibrarySelection } from "./selection.ts";
 
 const COLLECTION_PREFIX = "collection:";
+
+const COMPARED = {
+  album: compareAlbums,
+  artist: compareArtists,
+  playlist: comparePlaylists,
+  track: compareLibraryTracks,
+} as const;
+
+const KIND_ITEMS = {
+  album: "albums",
+  artist: "artists",
+  playlist: "playlists",
+  track: "tracks",
+} as const;
 
 /** Selects recent albums, initial tracks, and recently played tracks for the `home` view. */
 function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
@@ -35,7 +52,10 @@ function selectTags(part: PartSelection): void {
   const usage: NonNullable<LibraryPart["tagUsage"]> = {};
   for (const { id } of library.tags) {
     part.ids.add(id);
-    usage[id] = { albums: 0, tracks: 0 };
+    usage[id] = {
+      albums: 0,
+      tracks: 0,
+    };
   }
   for (const kind of ["albums", "tracks"] as const) {
     for (const tagId of library[kind].flatMap(({ tagIds }) => tagIds)) {
@@ -219,5 +239,55 @@ export function partOfLibrary(
           : selection.ids.has(entity.id),
     ),
     part,
+  };
+}
+
+/** Reads a stretch of a list from a library in memory. */
+export function stretchOfLibrary(
+  entities: readonly PublicLibraryEntity[],
+  { kinds, q, offset, limit }: LibraryListRequest,
+): { entities: PublicLibraryEntity[]; stretch: LibraryStretch } {
+  const library = libraryIndexOf(entities);
+  const found = q === undefined ? null : searchIndex(library, q);
+  /** The IDs of a kind, all or those of a rank, in the order of its list. */
+  const idsOf = (kind: ListKind, rank?: MatchRank): string[] => {
+    const name = KIND_ITEMS[kind];
+    const items: readonly { id: string }[] =
+      rank === undefined
+        ? library[name]
+        : (found?.[name] ?? []).flatMap((match) => (match.rank === rank ? [match.item] : []));
+    return items
+      .toSorted(COMPARED[kind] as (left: unknown, right: unknown) => number)
+      .map(({ id }) => id);
+  };
+  const ids =
+    q === undefined
+      ? kinds.flatMap((kind) => idsOf(kind))
+      : MATCH_RANKS.flatMap((rank) => kinds.flatMap((kind) => idsOf(kind, rank)));
+  const shown = ids.slice(offset, offset + limit);
+  const part = new PartSelection(library);
+  const wanted = new Set(shown);
+  part.addTracks(library.tracks.filter(({ id }) => wanted.has(id)));
+  part.addAlbums(library.albums.filter(({ id }) => wanted.has(id)));
+  if (kinds.includes("artist")) {
+    part.addArtists(library.artists.filter(({ id }) => wanted.has(id)));
+  }
+  part.addPlaylists(library.playlists.filter(({ id }) => wanted.has(id)));
+  const count = (kind: ListKind) =>
+    q === undefined ? library[KIND_ITEMS[kind]].length : (found?.[KIND_ITEMS[kind]].length ?? 0);
+  return {
+    entities: entities.filter(({ id }) => part.ids.has(id)),
+    stretch: {
+      total: ids.length,
+      counts: {
+        album: count("album"),
+        artist: count("artist"),
+        playlist: count("playlist"),
+        track: count("track"),
+      },
+      ids: shown,
+      trackCounts: part.trackCounts,
+      ...(part.creditedTrackCounts && { creditedTrackCounts: part.creditedTrackCounts }),
+    },
   };
 }

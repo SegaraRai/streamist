@@ -11,7 +11,7 @@ import {
   UploadCheckpointPartSchema,
 } from "../ingest/media.ts";
 import { TrackFileTagsSchema } from "../ingest/media.ts";
-import { LibraryPartSchema } from "../library-part/schema.ts";
+import { LibraryPartSchema, LibraryStretchSchema } from "../library-part/schema.ts";
 import { UserSchema } from "../library/entities.ts";
 import { ProfilesResponseSchema } from "../library/profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "../library/public-library.ts";
@@ -106,6 +106,14 @@ export const ReadEntitiesResponseSchema = apiResult(
     entities: z.array(PublicLibraryEntitySchema),
     /** What to continue after, or null at the end of the list. */
     next: z.string().nullable(),
+  }),
+);
+
+/** A stretch of a list, with the entities that its items are and name. */
+export const LibraryListResponseSchema = apiResult(
+  LibraryStretchSchema.extend({
+    revision: RevisionSchema,
+    entities: z.array(PublicLibraryEntitySchema),
   }),
 );
 

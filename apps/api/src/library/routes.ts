@@ -6,7 +6,7 @@ import {
 } from "@streamist/core/api";
 import { RetryJobRequestSchema, TransformQueueMessageSchema } from "@streamist/core/ingest";
 import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
-import { LibraryViewSchema } from "@streamist/core/library-part";
+import { LibraryListRequestSchema, LibraryViewSchema } from "@streamist/core/library-part";
 import { LibraryQueryRequestSchema } from "@streamist/core/library-sql";
 import {
   AUTO_LOCALE,
@@ -244,6 +244,14 @@ library.post(
   requireScope("library:read"),
   defineAppHandler({ json: ReadEntitiesRequestSchema })(async (context, { json }) =>
     callerLibrary(context).entities(libraryCaller(context), json),
+  ),
+);
+
+library.get(
+  "/list",
+  requireScope("library:read"),
+  defineAppHandler({ query: LibraryListRequestSchema })(async (context, { query }) =>
+    callerLibrary(context).list(libraryCaller(context), query),
   ),
 );
 

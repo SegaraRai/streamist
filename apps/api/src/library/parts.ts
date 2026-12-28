@@ -1,10 +1,14 @@
 import { PERFORMING_CREDIT_ROLES, type PublicLibraryEntity } from "@streamist/core/library";
 import {
+  LIST_KINDS,
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
+  type LibraryListRequest,
   type LibraryPart,
+  type LibraryStretch,
   type LibraryView,
   type LibraryViewOptions,
+  type ListKind,
 } from "@streamist/core/library-part";
 import type { ContextResolver, PlayerLibrary } from "@streamist/core/playback";
 import type { TrackId } from "@streamist/core/primitives";
@@ -12,7 +16,7 @@ import { MATCH_RANKS } from "@streamist/core/search";
 
 import { publicLibraryEntities } from "./public-library.ts";
 import { withVisibleEntries, type LibraryScope, type ScopedType } from "./scope.ts";
-import { searchLibraryTexts } from "./search.ts";
+import { searchLibraryTexts, searchPage } from "./search.ts";
 import { refreshTexts } from "./texts.ts";
 
 const LISTED_TRACKS = "track.album_id, track.disc_number, track.track_number, track.id";
@@ -155,31 +159,34 @@ class PartReader {
     }
   }
 
-  firstAlbums(limit: number): string[] {
+  firstAlbums(limit: number, offset = 0): string[] {
     return this.list(
       `SELECT album.id FROM albums AS album WHERE ${this.scope.sees("album", "album.id")}
-      ORDER BY album.created_at DESC, album.id DESC LIMIT ?3`,
+      ORDER BY album.created_at DESC, album.id DESC LIMIT ?3 OFFSET ?4`,
       limit,
+      offset,
     );
   }
 
-  firstTracks(limit: number): string[] {
+  firstTracks(limit: number, offset = 0): string[] {
     return this.list(
       `SELECT track.id FROM tracks AS track WHERE ${this.scope.seesTrack("track")}
-      ORDER BY ${LISTED_TRACKS} LIMIT ?3`,
+      ORDER BY ${LISTED_TRACKS} LIMIT ?3 OFFSET ?4`,
       limit,
+      offset,
     );
   }
 
   /** Artists or playlists, by name. */
-  firstNamed(type: "artist" | "playlist", limit: number): string[] {
+  firstNamed(type: "artist" | "playlist", limit: number, offset = 0): string[] {
     refreshTexts(this.scope.lib);
     return this.list(
       `SELECT text.id FROM library_texts AS text
       WHERE text.type = '${type}' AND text.sort_key IS NOT NULL
         AND ${this.scope.sees(type, "text.id")}
-      ORDER BY text.sort_key, text.id LIMIT ?3`,
+      ORDER BY text.sort_key, text.id LIMIT ?3 OFFSET ?4`,
       limit,
+      offset,
     );
   }
 
@@ -319,17 +326,21 @@ class PartReader {
     }
   }
 
-  part(view: LibraryView): LibraryPart {
-    const { creditedTrackCounts, tagUsage, search } = this;
+  counts(): LibraryPart["counts"] {
     const count = (type: ScopedType) => this.scope.count(type);
     return {
+      album: count("album"),
+      artist: count("artist"),
+      playlist: count("playlist"),
+      track: count("track"),
+    };
+  }
+
+  part(view: LibraryView): LibraryPart {
+    const { creditedTrackCounts, tagUsage, search } = this;
+    return {
       view,
-      counts: {
-        album: count("album"),
-        artist: count("artist"),
-        playlist: count("playlist"),
-        track: count("track"),
-      },
+      counts: this.counts(),
       trackCounts: this.trackCounts,
       ...(creditedTrackCounts && { creditedTrackCounts }),
       ...(tagUsage && { tagUsage }),
@@ -364,6 +375,76 @@ export function libraryPart(
   return {
     entities: reader.entities(),
     part: reader.part(view),
+  };
+}
+
+/** Reads a stretch of a list of what the profile sees, as `stretchOfLibrary`. */
+export function libraryStretch(
+  scope: LibraryScope,
+  { kinds, q, offset, limit }: LibraryListRequest,
+): {
+  entities: PublicLibraryEntity[];
+  stretch: LibraryStretch;
+} {
+  const reader = new PartReader(scope);
+  let counts: LibraryPart["counts"];
+  const items: {
+    id: string;
+    kind: ListKind;
+  }[] = [];
+  if (q === undefined) {
+    counts = reader.counts();
+    let skipped = offset;
+    for (const kind of kinds) {
+      const room = limit - items.length;
+      if (room > 0 && skipped < counts[kind]) {
+        const ids =
+          kind === "album"
+            ? reader.firstAlbums(room, skipped)
+            : kind === "track"
+              ? reader.firstTracks(room, skipped)
+              : reader.firstNamed(kind, room, skipped);
+        items.push(
+          ...ids.map((id) => ({
+            id,
+            kind,
+          })),
+        );
+      }
+      skipped = Math.max(0, skipped - counts[kind]);
+    }
+  } else {
+    // The page shows how many there are of every kind.
+    const found = searchPage(
+      scope,
+      q,
+      {
+        kinds,
+        offset,
+        limit,
+      },
+      LIST_KINDS,
+    );
+    ({ counts } = found);
+    items.push(...found.page);
+  }
+  const idsOf = (kind: ListKind) => items.flatMap((item) => (item.kind === kind ? [item.id] : []));
+  reader.addTracks(idsOf("track"));
+  reader.addAlbums(idsOf("album"));
+  if (kinds.includes("artist")) {
+    reader.addArtists(idsOf("artist"));
+  }
+  reader.addPlaylists(idsOf("playlist"));
+  const { creditedTrackCounts } = reader;
+  return {
+    entities: reader.entities(),
+    stretch: {
+      total: kinds.reduce((sum, kind) => sum + counts[kind], 0),
+      counts,
+      ids: items.map(({ id }) => id),
+      trackCounts: reader.trackCounts,
+      ...(creditedTrackCounts && { creditedTrackCounts }),
+    },
   };
 }
 

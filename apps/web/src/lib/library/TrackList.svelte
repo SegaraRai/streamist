@@ -42,13 +42,15 @@
     entryIds,
     source = null,
     trackNotes,
+    ondraw,
   }: {
-    tracks: Track[];
+    /** The tracks of the list; those that are `undefined` are still on their way. */
+    tracks: readonly (Track | undefined)[];
     /**
      * Full playback queue to use when playing a track from this list, if larger than `tracks`
-     * (e.g. the entire album when rendering a single disc).
+     * (e.g. the entire album when rendering a single disc). A function is asked when playing.
      */
-    queue?: Track[];
+    queue?: Track[] | (() => Track[]) | undefined;
     /** Playback context metadata identifying the source collection for the player. */
     source?: PlaybackContext | null;
     /** Set to false on album detail pages where every track belongs to the same album. */
@@ -58,6 +60,8 @@
     entryIds?: string[];
     /** Short note shown beside a track's artist line, such as the artist's credit role. */
     trackNotes?: ReadonlyMap<string, string>;
+    /** Called with the range of rows that is drawn. */
+    ondraw?: (start: number, end: number) => void;
   } = $props();
 
   // Show track/entry numbers on album and playlist pages; elsewhere use artwork as the play button.
@@ -66,7 +70,7 @@
     playlistId ? index + 1 : track.trackNumber || index + 1;
   // Size the number column to fit the widest track number without wrapping.
   const numberColumn = $derived(
-    `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track.trackNumber ?? 0))).length)}ch + 0.75rem)`,
+    `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track?.trackNumber ?? 0))).length)}ch + 0.75rem)`,
   );
   /** Playlist ID when drag-and-drop and keyboard reordering are enabled. */
   const reorderedId = $derived(app.canManageLibrary && entryIds ? playlistId : undefined);
@@ -83,9 +87,17 @@
     rows.slice(tracks).map(({ item: track, index }) => ({
       track,
       index,
-      rowId: entryIds?.[index] ?? track.id,
+      rowId: entryIds?.[index] ?? track?.id ?? `waiting-${String(index)}`,
     })),
   );
+  const playQueue = () =>
+    (typeof queue === "function" ? queue() : queue) ??
+    tracks.filter((track) => track !== undefined);
+
+  $effect(() => {
+    const { start, end } = rows.window;
+    ondraw?.(start, end);
+  });
 
   function target(index: number) {
     return {
@@ -225,143 +237,103 @@
     })}
   >
     {#each visible as item (item.rowId)}
-      {const track = $derived(item.track)}
-      {const index = $derived(item.index)}
-      {const rowId = $derived(item.rowId)}
-      {const playing = $derived(app.player.current?.id === track.id && app.player.playing)}
-      {const playLabel = $derived(playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`)}
-      <div
-        {@attach actionMenuOnContextMenu}
-        {@attach tapToPlay(() => {
-          void app.player.toggleTrack(track, queue ?? tracks, { source });
-        })}
-        {...style(
-          trackRow,
-          "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-          "or(hover,has-[:focus-visible],has-[[data-link-menu]]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
-          "press-row track-row-menu",
-          "max-split:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
-          {
-            "or(before,after):":
-              "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
-            "data-[drop=before]:before:": "-top-px bg-accent",
-            "data-[drop=after]:after:": "-bottom-px bg-accent",
-            "--vv-item-offset": `${rows.offset(index)}px`,
-            "--number-column": numberColumn,
-          },
-        )}
-        role="row"
-        tabindex="-1"
-        aria-rowindex={index + 1}
-        data-current={app.player.current?.id === track.id}
-        data-album={showAlbum}
-        data-numbered={numbered}
-        data-dragged={draggedRowId === rowId}
-        data-drop={dropTargetId === rowId ? dropEdge : undefined}
-        data-reorderable={Boolean(reorderedId)}
-        onkeydown={(event) => {
-          moveByKey(event, rowId);
-        }}
-        ondragover={(event) => {
-          updateDropTarget(event, rowId);
-        }}
-        ondrop={(event) => {
-          void drop(event, rowId);
-        }}
-      >
-        {#if reorderedId}
-          <button
-            {...style(
-              "grid h-8 w-6 flex-none place-items-center text-muted bg-transparent rounded-ui-sm touch-none",
-              "actionable:active:cursor-grabbing actionable:afvh:text-ink actionable:afvh:bg-hover",
-            )}
-            type="button"
-            draggable="true"
-            aria-label={$t`Reorder ${track.title}`}
-            aria-describedby={`playlist-reorder-help-${reorderedId}`}
-            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-            ondragstart={(event) => {
-              beginDrag(event, rowId);
-            }}
-            ondragend={() => {
-              finishDrag();
-            }}
-          >
-            <span {...style("icon-lucide--grip-vertical")} aria-hidden="true"></span>
-          </button>
-        {/if}
-        {#if numbered}
-          <button
-            {...style(
-              "grid h-8 w-full flex-none place-items-center text-muted tabular-nums bg-transparent",
-            )}
-            type="button"
-            aria-label={playLabel}
-            data-tooltip={playLabel}
-            onclick={() => {
-              void app.player.toggleTrack(track, queue ?? tracks, {
-                source,
-              });
-            }}
-          >
-            <!-- Show animated playing bars in place of the track number while playing. -->
-            {#if playing}
-              <PlayingBars
-                {...style("text-lg text-accent-text transition-opacity [grid-area:1/1]", {
-                  [trackRow("or(focus-within,hover)")]: "opacity-0",
-                })}
-              />
-            {:else}
-              <span
-                {...style("transition-opacity [grid-area:1/1]", {
-                  [trackRow("or(focus-within,hover)")]: "opacity-0",
-                  [trackRow("data-[current=true]")]: "text-accent-text",
-                })}
-              >
-                {numberOf(track, index)}
-              </span>
-            {/if}
-            <span
+      {#if item.track}
+        {const track = $derived(item.track)}
+        {const index = $derived(item.index)}
+        {const rowId = $derived(item.rowId)}
+        {const playing = $derived(app.player.current?.id === track.id && app.player.playing)}
+        {const playLabel = $derived(playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`)}
+        <div
+          {@attach actionMenuOnContextMenu}
+          {@attach tapToPlay(() => {
+            void app.player.toggleTrack(track, playQueue(), { source });
+          })}
+          {...style(
+            trackRow,
+            "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+            "or(hover,has-[:focus-visible],has-[[data-link-menu]]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+            "press-row track-row-menu",
+            "max-split:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
+            {
+              "or(before,after):":
+                "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
+              "data-[drop=before]:before:": "-top-px bg-accent",
+              "data-[drop=after]:after:": "-bottom-px bg-accent",
+              "--vv-item-offset": `${rows.offset(index)}px`,
+              "--number-column": numberColumn,
+            },
+          )}
+          role="row"
+          tabindex="-1"
+          aria-rowindex={index + 1}
+          data-current={app.player.current?.id === track.id}
+          data-album={showAlbum}
+          data-numbered={numbered}
+          data-dragged={draggedRowId === rowId}
+          data-drop={dropTargetId === rowId ? dropEdge : undefined}
+          data-reorderable={Boolean(reorderedId)}
+          onkeydown={(event) => {
+            moveByKey(event, rowId);
+          }}
+          ondragover={(event) => {
+            updateDropTarget(event, rowId);
+          }}
+          ondrop={(event) => {
+            void drop(event, rowId);
+          }}
+        >
+          {#if reorderedId}
+            <button
               {...style(
-                "inline-block opacity-0 transition-opacity [grid-area:1/1]",
-                playing ? "icon-ui--pause" : "icon-ui--play",
-                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+                "grid h-8 w-6 flex-none place-items-center text-muted bg-transparent rounded-ui-sm touch-none",
+                "actionable:active:cursor-grabbing actionable:afvh:text-ink actionable:afvh:bg-hover",
               )}
-            ></span>
-          </button>
-          <Artwork
-            id={track.albumId ?? track.id}
-            title={track.album}
-            artwork={track.artwork}
-            size="row"
-          />
-        {:else}
-          <button
-            {...style("relative grid p-0 place-items-center bg-transparent rounded-artwork")}
-            type="button"
-            aria-label={playLabel}
-            data-tooltip={playLabel}
-            onclick={() => {
-              void app.player.toggleTrack(track, queue ?? tracks, {
-                source,
-              });
-            }}
-          >
-            <Artwork
-              id={track.albumId ?? track.id}
-              title={track.album}
-              artwork={track.artwork}
-              size="row"
-            />
-            <!-- Artwork overlay: shows play/pause icon on hover/focus and playing bars while active. -->
-            <span
-              {...style(
-                "absolute inset-0 grid place-items-center text-white bg-black/50 rounded-artwork transition-opacity",
-                playing ? "opacity-100" : "opacity-0",
-                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
-              )}
-              aria-hidden="true"
+              type="button"
+              draggable="true"
+              aria-label={$t`Reorder ${track.title}`}
+              aria-describedby={`playlist-reorder-help-${reorderedId}`}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              ondragstart={(event) => {
+                beginDrag(event, rowId);
+              }}
+              ondragend={() => {
+                finishDrag();
+              }}
             >
+              <span {...style("icon-lucide--grip-vertical")} aria-hidden="true"></span>
+            </button>
+          {/if}
+          {#if numbered}
+            <button
+              {...style(
+                "grid h-8 w-full flex-none place-items-center text-muted tabular-nums bg-transparent",
+              )}
+              type="button"
+              aria-label={playLabel}
+              data-tooltip={playLabel}
+              onclick={() => {
+                void app.player.toggleTrack(track, playQueue(), {
+                  source,
+                });
+              }}
+            >
+              <!-- Show animated playing bars in place of the track number while playing. -->
+              {#if playing}
+                <PlayingBars
+                  {...style("text-lg text-accent-text transition-opacity [grid-area:1/1]", {
+                    [trackRow("or(focus-within,hover)")]: "opacity-0",
+                  })}
+                />
+              {:else}
+                <span
+                  {...style("transition-opacity [grid-area:1/1]", {
+                    [trackRow("or(focus-within,hover)")]: "opacity-0",
+                    [trackRow("data-[current=true]")]: "text-accent-text",
+                  })}
+                >
+                  {numberOf(track, index)}
+                </span>
+              {/if}
               <span
                 {...style(
                   "inline-block opacity-0 transition-opacity [grid-area:1/1]",
@@ -369,82 +341,143 @@
                   { [trackRow("or(focus-within,hover)")]: "opacity-100" },
                 )}
               ></span>
-              {#if playing}
-                <PlayingBars
-                  {...style("text-lg transition-opacity [grid-area:1/1]", {
-                    [trackRow("or(focus-within,hover)")]: "opacity-0",
-                  })}
-                />
-              {/if}
-            </span>
-          </button>
-        {/if}
-        <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
-          <button
-            {...style(
-              // Constrain button width to the title text so empty space to the right does not trigger playback.
-              "line-clamp-2 max-w-full p-0 justify-self-start text-left text-ink leading-tight font-bold bg-transparent",
-              { [trackRow("data-[current=true]")]: "text-accent-text" },
-            )}
-            type="button"
-            tabindex="-1"
-            onclick={() => {
-              void app.player.toggleTrack(track, queue ?? tracks, {
-                source,
-              });
-            }}
-          >
-            {track.title}
-          </button>
-          <div {...style("flex min-w-0 items-center gap-2")}>
-            <OfflineMark trackId={track.id} />
-            <span {...style("truncate text-xs text-muted")}>
-              <ArtistLine
-                text={track.artist}
-                credits={track.credits}
-                artistId={track.primaryArtistId}
+            </button>
+            <Artwork
+              id={track.albumId ?? track.id}
+              title={track.album}
+              artwork={track.artwork}
+              size="row"
+            />
+          {:else}
+            <button
+              {...style("relative grid p-0 place-items-center bg-transparent rounded-artwork")}
+              type="button"
+              aria-label={playLabel}
+              data-tooltip={playLabel}
+              onclick={() => {
+                void app.player.toggleTrack(track, playQueue(), {
+                  source,
+                });
+              }}
+            >
+              <Artwork
+                id={track.albumId ?? track.id}
+                title={track.album}
+                artwork={track.artwork}
+                size="row"
               />
-            </span>
-            {#if trackNotes?.get(track.id)}
+              <!-- Artwork overlay: shows play/pause icon on hover/focus and playing bars while active. -->
               <span
                 {...style(
-                  "truncate max-w-48 px-1.5 py-0 flex-none text-[0.68rem] text-muted bg-raised rounded-full border border-line",
+                  "absolute inset-0 grid place-items-center text-white bg-black/50 rounded-artwork transition-opacity",
+                  playing ? "opacity-100" : "opacity-0",
+                  { [trackRow("or(focus-within,hover)")]: "opacity-100" },
                 )}
+                aria-hidden="true"
               >
-                {trackNotes.get(track.id)}
+                <span
+                  {...style(
+                    "inline-block opacity-0 transition-opacity [grid-area:1/1]",
+                    playing ? "icon-ui--pause" : "icon-ui--play",
+                    { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+                  )}
+                ></span>
+                {#if playing}
+                  <PlayingBars
+                    {...style("text-lg transition-opacity [grid-area:1/1]", {
+                      [trackRow("or(focus-within,hover)")]: "opacity-0",
+                    })}
+                  />
+                {/if}
               </span>
-            {/if}
-            <!-- On album pages, album-level tags are already displayed once in the header. -->
-            <TagChips tags={showAlbum ? effectiveTags(track) : (track.tags ?? [])} compact />
+            </button>
+          {/if}
+          <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
+            <button
+              {...style(
+                // Constrain button width to the title text so empty space to the right does not trigger playback.
+                "line-clamp-2 max-w-full p-0 justify-self-start text-left text-ink leading-tight font-bold bg-transparent",
+                { [trackRow("data-[current=true]")]: "text-accent-text" },
+              )}
+              type="button"
+              tabindex="-1"
+              onclick={() => {
+                void app.player.toggleTrack(track, playQueue(), {
+                  source,
+                });
+              }}
+            >
+              {track.title}
+            </button>
+            <div {...style("flex min-w-0 items-center gap-2")}>
+              <OfflineMark trackId={track.id} />
+              <span {...style("truncate text-xs text-muted")}>
+                <ArtistLine
+                  text={track.artist}
+                  credits={track.credits}
+                  artistId={track.primaryArtistId}
+                />
+              </span>
+              {#if trackNotes?.get(track.id)}
+                <span
+                  {...style(
+                    "truncate max-w-48 px-1.5 py-0 flex-none text-[0.68rem] text-muted bg-raised rounded-full border border-line",
+                  )}
+                >
+                  {trackNotes.get(track.id)}
+                </span>
+              {/if}
+              <!-- On album pages, album-level tags are already displayed once in the header. -->
+              <TagChips tags={showAlbum ? effectiveTags(track) : (track.tags ?? [])} compact />
+            </div>
           </div>
-        </div>
-        {#if !showAlbum}
-          <!-- Omit album column on album detail pages. -->
-        {:else if track.albumId}
-          <a
-            {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}
-            {...collectionLink(client, { kind: "album", id: track.albumId })}
+          {#if !showAlbum}
+            <!-- Omit album column on album detail pages. -->
+          {:else if track.albumId}
+            <a
+              {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}
+              {...collectionLink(client, { kind: "album", id: track.albumId })}
+            >
+              {track.album}
+            </a>
+          {:else}
+            <span {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}>
+              {track.album}
+            </span>
+          {/if}
+          <span
+            {...style(
+              "flex-none text-xs text-muted whitespace-nowrap tabular-nums max-split:hidden",
+            )}
           >
-            {track.album}
-          </a>
-        {:else}
-          <span {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}>
-            {track.album}
+            {formatDuration(track.duration)}
           </span>
-        {/if}
-        <span
-          {...style("flex-none text-xs text-muted whitespace-nowrap tabular-nums max-split:hidden")}
+          <TrackActions
+            {track}
+            {playlistId}
+            playlistEntryId={entryIds?.[index]}
+            playlistIndex={playlistId ? index : undefined}
+            playlistLength={playlistId ? tracks.length : undefined}
+          />
+        </div>
+      {:else}
+        <div
+          {...style(
+            "absolute inset-x-0 top-0 flex h-(--vv-row-height) px-2 items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+            { "--vv-item-offset": `${rows.offset(item.index)}px` },
+          )}
+          role="row"
+          tabindex="-1"
+          aria-rowindex={item.index + 1}
+          aria-busy="true"
         >
-          {formatDuration(track.duration)}
-        </span>
-        <TrackActions
-          {track}
-          {playlistId}
-          playlistEntryId={entryIds?.[index]}
-          playlistIndex={playlistId ? index : undefined}
-          playlistLength={playlistId ? tracks.length : undefined}
-        />
-      </div>
+          <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
+          <span {...style("grid flex-1 gap-2")}>
+            <span {...style("h-3 w-2/5 bg-raised rounded-full")}></span>
+            <span {...style("h-2.5 w-1/4 bg-raised rounded-full")}></span>
+          </span>
+        </div>
+      {/if}
     {/each}
   </div>
 </div>

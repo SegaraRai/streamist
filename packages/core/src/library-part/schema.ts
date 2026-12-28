@@ -9,6 +9,12 @@ export const PART_LIST_LENGTH = 96;
 /** Maximum tracks included in a partial response for a single collection. */
 export const PART_COLLECTION_TRACKS = 300;
 
+/** The most items that one request for a stretch of a list returns. */
+export const LIST_STRETCH_MAX = 200;
+
+/** The kinds of things that a list or a search can hold. */
+export const LIST_KINDS = ["album", "artist", "playlist", "track"] as const;
+
 /** Additional inputs needed by specific views beyond the library index. */
 export interface LibraryViewOptions {
   /** Recently played track IDs (newest first) used by the `home` view. */
@@ -86,3 +92,42 @@ export const LibraryPartSchema = z.object({
 });
 
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
+
+const ListKindSchema = z.enum(LIST_KINDS);
+
+export type ListKind = z.infer<typeof ListKindSchema>;
+
+/**
+ * Asks for a stretch of a list: everything of one kind in the order that its page shows, or with
+ * `q` what a search finds of these kinds, the best matches first.
+ */
+export const LibraryListRequestSchema = z.object({
+  kinds: z
+    .string()
+    .transform((value) => value.split(","))
+    .pipe(z.array(ListKindSchema).min(1).max(LIST_KINDS.length)),
+  q: z.string().max(512).optional(),
+  offset: z.coerce.number().int().nonnegative().default(0),
+  limit: z.coerce.number().int().min(1).max(LIST_STRETCH_MAX).default(PART_LIST_LENGTH),
+});
+
+export interface LibraryListRequest {
+  kinds: readonly ListKind[];
+  q?: string | undefined;
+  offset: number;
+  limit: number;
+}
+
+/** A stretch of a list, without the entities that it names. */
+export const LibraryStretchSchema = z.object({
+  /** How many items the whole list has. */
+  total: z.int().nonnegative(),
+  /** How many items of each kind it has; for a search, of every kind, whichever were asked for. */
+  counts: CountsSchema,
+  /** The items from `offset` on, in order. */
+  ids: z.array(z.string()),
+  trackCounts: LibraryPartSchema.shape.trackCounts,
+  creditedTrackCounts: LibraryPartSchema.shape.creditedTrackCounts,
+});
+
+export type LibraryStretch = z.infer<typeof LibraryStretchSchema>;

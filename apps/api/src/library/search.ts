@@ -151,6 +151,49 @@ export function searchLibraryTexts(
   };
 }
 
+/** Returns a stretch of the matches of `kinds`, the best first, and how many there are. */
+export function searchPage(
+  scope: LibraryScope,
+  query: string,
+  {
+    kinds,
+    offset,
+    limit,
+  }: {
+    kinds: readonly SearchedKind[];
+    offset: number;
+    limit: number;
+  },
+  /** Kinds to count besides. */
+  counted: readonly SearchedKind[] = kinds,
+): {
+  total: number;
+  counts: Record<SearchedKind, number>;
+  page: {
+    id: string;
+    kind: SearchedKind;
+  }[];
+} {
+  const found = searchLibraryTexts(scope, query, offset + limit, counted);
+  const counts = Object.fromEntries(
+    SEARCHED_KINDS.map((kind) => [kind, found?.[kind].count ?? 0]),
+  ) as Record<SearchedKind, number>;
+  return {
+    total: kinds.reduce((sum, kind) => sum + counts[kind], 0),
+    counts,
+    page: found
+      ? MATCH_RANKS.flatMap((rank) =>
+          kinds.flatMap((kind) =>
+            found[kind].ids[rank].map((id) => ({
+              id,
+              kind,
+            })),
+          ),
+        ).slice(offset, offset + limit)
+      : [],
+  };
+}
+
 /** Lists the matches of all kinds, the best first, from `offset`. */
 export function searchResults(
   scope: LibraryScope,
@@ -173,14 +216,11 @@ export function searchResults(
   if (!found) {
     return { total: 0, results: [] };
   }
-  const page = MATCH_RANKS.flatMap((rank) =>
-    kinds.flatMap((each) =>
-      found[each].ids[rank].map((id) => ({
-        id,
-        kind: each,
-      })),
-    ),
-  ).slice(offset, offset + limit);
+  const { total, page } = searchPage(scope, query, {
+    kinds,
+    offset,
+    limit,
+  });
   const titles = new Map<string, string>();
   for (const each of kinds) {
     const ids = page.flatMap((result) => (result.kind === each ? [result.id] : []));
@@ -193,7 +233,7 @@ export function searchResults(
     }
   }
   return {
-    total: kinds.reduce((sum, each) => sum + found[each].count, 0),
+    total,
     results: page.map((result) => ({
       ...result,
       title: titles.get(result.id)!,

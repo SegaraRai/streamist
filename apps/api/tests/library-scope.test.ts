@@ -10,6 +10,7 @@ import {
   contextTracksOf,
   libraryIndexOf,
   partOfLibrary,
+  stretchOfLibrary,
   type LibraryPart,
   type LibraryView,
 } from "@streamist/core/library-part";
@@ -24,7 +25,12 @@ import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../src/env.ts";
 import { entitiesWithContents, listEntities, scopedEntities } from "../src/library/contents.ts";
 import { canAccessMedia } from "../src/library/media.ts";
-import { contextTrackIds, libraryPart, playerLibrary } from "../src/library/parts.ts";
+import {
+  contextTrackIds,
+  libraryPart,
+  libraryStretch,
+  playerLibrary,
+} from "../src/library/parts.ts";
 import { projectedLibrary } from "../src/library/profiles.ts";
 import { LibraryScope } from "../src/library/scope.ts";
 import { searchResults, tracksMatching } from "../src/library/search.ts";
@@ -337,6 +343,30 @@ it("selects what every page shows as from a library in memory", { timeout: 30_00
       });
       expect({ name, entities: byId(shown.entities) }).toEqual({
         name,
+        entities: byId(expected.entities),
+      });
+    }
+  }
+});
+
+it("reads stretches of lists and searches as from a library in memory", { timeout: 30_000 }, () => {
+  const requests = [
+    ...(["album", "artist", "playlist", "track"] as const).flatMap((kind) =>
+      [0, 5, 1_000].map((offset) => ({ kinds: [kind], offset, limit: 20 })),
+    ),
+    ...QUERIES.flatMap((q) => [
+      { kinds: ["track"], q, offset: 3, limit: 10 } as const,
+      { kinds: ["album", "artist", "playlist"], q, offset: 0, limit: 10 } as const,
+      { kinds: ["album", "artist", "playlist"], q, offset: 8, limit: 10 } as const,
+    ]),
+  ];
+  for (const { scope, entities } of eachProfile()) {
+    for (const request of requests) {
+      const expected = stretchOfLibrary(entities, request);
+      const read = libraryStretch(scope, request);
+      expect({ request, stretch: read.stretch }).toEqual({ request, stretch: expected.stretch });
+      expect({ request, entities: byId(read.entities) }).toEqual({
+        request,
         entities: byId(expected.entities),
       });
     }

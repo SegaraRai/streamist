@@ -82,8 +82,11 @@ Each stage can be released on its own.
    the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
    page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s. Only `/snapshot` and
    `/sync`, for the present apps and pages, still read the whole library.
-4. **Pages.** First the list of tracks and search, to judge on a phone whether waiting for the server
-   is acceptable; then the other pages. Last, the browser's offline mode.
+4. **Pages.** The list of tracks and search read stretches of 100 items from `/library/list`, as far as
+   they are drawn (`remote-list.svelte.ts`), in browsers that are online and for libraries of more than
+   300 entities. Pages still load the whole library beside that, for everything else and for playing.
+   Next, judge on a phone whether waiting for the server is acceptable. Then the other pages and
+   dialogs, playing without the whole library, and last the browser's offline mode.
 5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
    Measure SQLite and search on an Android device first.
 6. **Removal** of the whole-library responses and caches.
