@@ -23,8 +23,11 @@
   }
 }
 
+/* `data-link-menu` marks a link while the menu opened from it is open (`CollectionLinkMenu.svelte`), so
+   that it keeps looking hovered. */
 @custom-variant ah {
-  &:active {
+  &:active,
+  &[data-link-menu] {
     @slot;
   }
 
@@ -37,7 +40,8 @@
 
 @custom-variant afvh {
   &:active,
-  &:focus-visible {
+  &:focus-visible,
+  &[data-link-menu] {
     @slot;
   }
 

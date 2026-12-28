@@ -101,7 +101,7 @@
               />
               <span {...style("mx-2 text-white/55")}>/</span>
               <a
-                {...style("-outline-offset-2 hover:underline")}
+                {...style("-outline-offset-2 actionable:afvh:underline")}
                 {...track.albumId
                   ? collectionLink(client, { kind: "album", id: track.albumId })
                   : { href: client.href("/tracks") }}

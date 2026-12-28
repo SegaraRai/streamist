@@ -166,7 +166,7 @@
               <strong>
                 {#if albumId}
                   <a
-                    {...style("hover:underline")}
+                    {...style("actionable:afvh:underline")}
                     {...collectionLink(client, { kind: "album", id: albumId })}
                   >
                     {play.trackTitle}

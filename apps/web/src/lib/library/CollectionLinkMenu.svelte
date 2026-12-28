@@ -20,6 +20,9 @@
 
   // One menu serves every album and artist link in the app, retargeted on right-click.
   let collection = $state.raw<Collection>();
+  let source = $state.raw<HTMLElement>();
+  let menuOpen = $state(false);
+  let dialogOpen = $state(false);
   let home = $state<HTMLElement>();
   let menuHost = $state<HTMLElement>();
   /** Dialog around the link. It makes everything outside it inert, so the menu moves inside. */
@@ -46,6 +49,7 @@
     }
     event.preventDefault();
     collection = target;
+    source = link;
     dialog = link.closest("dialog, [role=dialog]");
     await tick();
     const menu = menuHost?.querySelector("[data-action-menu]");
@@ -59,6 +63,18 @@
       openActionMenuFrom(menu, link);
     }
   }
+
+  // Keep the link looking hovered while its menu, or a dialog opened from it, is open.
+  $effect(() => {
+    const link = source;
+    if (!link || !(menuOpen || dialogOpen)) {
+      return;
+    }
+    link.dataset.linkMenu = "";
+    return () => {
+      delete link.dataset.linkMenu;
+    };
+  });
 
   // A dialog that outlives the page, such as a queued track's details, would cover the page that a
   // menu item leads to.
@@ -78,6 +94,13 @@
       (dialog ?? home)?.append(node);
     }}
     {...style("absolute")}
+    ontogglecapture={(event) => {
+      if (event.target instanceof Element && event.target.matches("[data-action-popover]")) {
+        menuOpen = event.newState === "open";
+      } else if (event.target instanceof HTMLDialogElement) {
+        dialogOpen = event.newState === "open";
+      }
+    }}
   >
     {#if collection}
       <CollectionActions {collection} context="link" contextMenu />
