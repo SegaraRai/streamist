@@ -4,6 +4,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink, collectionPath } from "#lib/library/collection-ref.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
@@ -91,7 +92,13 @@
                 [home.at("width >= 32rem")]: "text-lg",
               })}
             >
-              {track.artist}
+              <!-- The hero is dark in both themes, so its links keep the color of the text. -->
+              <ArtistLine
+                {...style("text-inherit -outline-offset-2 actionable:afvh:text-inherit")}
+                text={track.artist}
+                credits={track.credits}
+                artistId={track.primaryArtistId}
+              />
               <span {...style("mx-2 text-white/55")}>/</span>
               <a
                 {...style("-outline-offset-2 hover:underline")}
@@ -133,23 +140,31 @@
             {@attach actionMenuOnContextMenu}
             {...style(
               recentTrack,
-              "flex min-w-0 press-card",
+              "relative flex min-w-0 press-card",
               index === 2 && { [home.at("width < 56.3125rem")]: "hidden" },
               index === 1 && { [home.at("width < 24rem")]: "hidden" },
             )}
           >
+            <!-- The button covers the item and plays it; the artist links lie above it. -->
             <button
-              {...style(
-                "flex overflow-hidden min-w-0 py-2 flex-1 items-center gap-3 text-left actionable:ah:text-accent-text",
-                {
-                  [recentTrack("or(has-[[data-action-popover]:popover-open],has-[dialog[open]])")]:
-                    "text-accent-text",
-                },
-              )}
+              {...style("absolute inset-0 rounded-ui-sm")}
               type="button"
+              aria-label={app.player.playing && app.player.current?.id === track.id
+                ? $t`Pause ${track.title}`
+                : $t`Play ${track.title}`}
               onclick={() => {
                 app.player.toggleTrack(track, recentlyPlayed);
               }}
+            ></button>
+            <div
+              {...style(
+                "relative flex min-w-0 py-2 flex-1 items-center gap-3 text-left pointer-events-none",
+                {
+                  [recentTrack(
+                    "or(has-[>button:hover],has-[>button:active],has-[[data-action-popover]:popover-open],has-[dialog[open]])",
+                  )]: "text-accent-text",
+                },
+              )}
             >
               <Artwork
                 id={track.albumId ?? track.id}
@@ -161,8 +176,14 @@
                 <strong {...style("line-clamp-2 leading-tight")}>
                   {track.title}
                 </strong>
-                <small {...style("truncate text-muted")}>
-                  {track.artist}
+                <!-- The padding keeps truncation from clipping the focus ring of an artist link. -->
+                <small {...style("truncate -m-0.5 p-0.5 text-muted")}>
+                  <ArtistLine
+                    {...style("pointer-events-auto")}
+                    text={track.artist}
+                    credits={track.credits}
+                    artistId={track.primaryArtistId}
+                  />
                 </small>
               </span>
               <span
@@ -172,7 +193,7 @@
                   )]: "text-accent-text",
                 })}
               ></span>
-            </button>
+            </div>
             <TrackActions {track} context="home-recent" contextMenu />
           </div>
         {/each}

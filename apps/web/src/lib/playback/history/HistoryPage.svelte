@@ -6,6 +6,7 @@
 
   import { ApiRequestError } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -154,7 +155,8 @@
   <div {...style("item-list")}>
     {#if plays}
       {#each plays as play (play.playId)}
-        {const albumId = $derived(app.library.track(play.trackId)?.albumId)}
+        {const track = $derived(app.library.track(play.trackId))}
+        {const albumId = $derived(track?.albumId)}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>
             <span {...style("icon-lucide--disc-3")}></span>
@@ -174,7 +176,12 @@
                 {/if}
               </strong>
               <p {...style("item-row-description")}>
-                {play.artistName}
+                <!-- A track still in the library shows its current artists, whom the links lead to. -->
+                <ArtistLine
+                  text={track?.artist ?? play.artistName}
+                  credits={track?.credits}
+                  artistId={track?.primaryArtistId}
+                />
               </p>
             </div>
             <div {...style("tabular-nums item-row-aside")}>
