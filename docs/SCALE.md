@@ -1,0 +1,81 @@
+# Large libraries
+
+The goal is that a library of 100,000 tracks works normally on computers and phones. This document
+holds the design and the order of the work; remove it when the work is done, moving what is still
+worth knowing to [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md).
+
+## Why it does not work yet
+
+Much of Streamist reads or sends the whole library at once. Measured with synthetic libraries on a
+computer (`vp run @streamist/api#scale`):
+
+| Tracks                              | 10,000 | 100,000 | 1,000,000 | Limit                 |
+| ----------------------------------- | ------ | ------- | --------- | --------------------- |
+| Library database                    | 131 MB | 1.3 GB  | 13.2 GB   | 10 GB                 |
+| Whole library in one sync           | 21 MB  | 215 MB  | 2.2 GB    | 32 MiB per RPC        |
+| Whole library in memory             | 31 MB  | 328 MB  | 3.3 GB    | 128 MB per isolate    |
+| Index from which a page is selected | 9 MB   | 94 MB   | 970 MB    | 128 MB per isolate    |
+| Sync of the SQL copy after one edit | 0.45 s | 4.8 s   | 83 s      | 30 s CPU, up to 5 min |
+| 500 tracks read by ID               | 27 ms  | 35 ms   | 128 ms    |                       |
+
+A whole sync passes its limit at about 16,000 tracks. SQLite itself is far from its limits: one
+Durable Object holds about 760,000 tracks, and queries over 100,000 take a fraction of a second. So
+the work is to stop holding the library in memory, not to split its database.
+
+## Design
+
+**Pages ask for what they show.** A page requests its view (`library-part`), including further
+stretches of long lists, and holds nothing else. Who answers differs:
+
+| Client           | Answered by                                                          |
+| ---------------- | -------------------------------------------------------------------- |
+| Browser, online  | The Library Durable Object                                           |
+| Browser, offline | The tracks saved on the device, with their albums, artists and lists |
+| Native apps      | The host, from its SQLite copy of the whole library                  |
+
+- A browser never mixes the two: online it asks the server, offline it shows what was saved.
+- Browsers do not edit offline, which removes the queue of pending commands and its projection over
+  the library. The apps keep offline editing for now; how, is decided with stage 5.
+- SQLite in the browser is not needed. It could later answer the same requests if waiting for the
+  server proves too slow.
+
+**One way to synchronize.** A table holds, for every public entity, the revision that last changed it
+and whether it is deleted. A copy reads the rows after its position, some hundreds at a time, until
+none are left. The first copy, later changes and deletions are the same operation, and an entity that
+changes meanwhile comes again on a later page. Two things need care:
+
+- A change to a file, an image, a rendition or an analysis marks every public entity that shows it.
+- The rules of a managed profile change what is visible without changing entities, so its copies
+  compare the visible IDs as well.
+
+**Selections run in SQL.** Tracks are listed by album, disc and number, and albums by creation, which
+indexes cover. Artists and playlists are ordered by `compareNames`, which needs a stored sort key.
+Profile rules become a condition of the query.
+
+**Search narrows down in SQL first.** Folded texts are stored with the library. SQL finds the
+documents that contain every word, and the existing matcher ranks those, which gave the same results
+as matching everything. Readings of kanji cannot be found that way and are matched once per distinct
+text; in QuickJS that took 1.3 s for 100,000 tracks, so the native host gets a matcher in Rust.
+
+**Playing everything sends no list.** The order of a queue made from the library is resolved where
+the library is, and pages receive the entries around the current one.
+
+## Stages
+
+Each stage can be released on its own.
+
+1. **Operations.** Done. The integrity check compares each page of the bucket's listing with the same
+   range of keys in the database. A compressed backup waits in the database and is streamed from there,
+   and restores already read theirs as a stream. With 100,000 tracks each ran in a heap of 100 MB. A
+   backup is still read in a single turn, so that no write falls between two tables: that took 11 s on
+   a computer, during which the library answers nothing, and has to stay below the 30 s of CPU time
+   that Cloudflare allows. Check this on Cloudflare in the next stage.
+2. **Synchronization.** The table of changes, and the SQL copy synchronized through it.
+   Then measure on Cloudflare.
+3. **Reads on the server.** Pages, search, profiles, playback, media links and the agent tools query
+   the database. Only what still serves the present apps reads the whole library.
+4. **Pages.** First the list of tracks and search, to judge on a phone whether waiting for the server
+   is acceptable; then the other pages. Last, the browser's offline mode.
+5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
+   Measure SQLite and search on an Android device first.
+6. **Removal** of the whole-library responses and caches.

@@ -45,6 +45,12 @@ playback hub in-page with simulated devices so the device menu and remote contro
 are defined in `apps/web/src/lib/preview/scenarios.ts`; add a scenario whenever a change introduces
 a new UI state of this kind.
 
+## Large libraries
+
+`vp run @streamist/api#scale 10000 100000` fills synthetic libraries of those sizes and measures what
+reads much of them, next to Cloudflare's limits. [SCALE.md](SCALE.md) describes how Streamist is being
+made to hold 100,000 tracks.
+
 ## Repository
 
 | Path                                  | Contents                                                                     |

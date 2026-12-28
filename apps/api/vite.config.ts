@@ -90,6 +90,10 @@ export default defineConfig(({ command }) => ({
         command: `cf d1 migrations apply ${LOCAL_ACCOUNTS_ID} --local`,
         cache: false,
       },
+      scale: {
+        command: "node scripts/measure-scale.ts",
+        cache: false,
+      },
       dev: {
         command: "cf dev",
         dependsOn: ["db:prepare", "db:migrate-local"],
