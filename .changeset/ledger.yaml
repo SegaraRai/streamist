@@ -1,3 +1,13 @@
+"@streamist/api@0.10.0":
+  dir: apps/api
+  intents:
+    - doubles-become-one
+    - joins-reach-queries
+    - merged-homes-take-in
+    - one-name-many-artists
+    - questions-find-tables
+    - shelves-know-rules
+    - voices-get-credit
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -152,6 +162,14 @@
     - sheets-come-back
     - tables-know-kin
     - words-find-albums
+"@streamist/cli@0.10.0":
+  dir: packages/cli
+  intents:
+    - joins-reach-queries
+    - one-name-many-artists
+    - questions-find-tables
+    - shelves-know-rules
+    - voices-get-credit
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -243,6 +261,15 @@
     - oklab-dct-placeholders
     - play-queue-entries
     - wait-through-updates
+"@streamist/core@0.10.0":
+  dir: packages/core
+  intents:
+    - doubles-become-one
+    - joins-reach-queries
+    - one-name-many-artists
+    - questions-find-tables
+    - shelves-know-rules
+    - voices-get-credit
 "@streamist/core@0.3.0":
   dir: packages/core
   intents:
@@ -511,6 +538,22 @@
     - windows-fill-screens
     - windows-let-drop
     - words-find-albums
+"@streamist/web@0.10.0":
+  dir: apps/web
+  intents:
+    - credits-change-places
+    - devices-say-where
+    - doubles-become-one
+    - home-names-lead-on
+    - joins-reach-queries
+    - links-know-their-place
+    - lyrics-wait-for-readers
+    - menus-stay-put
+    - one-name-many-artists
+    - pages-name-voices
+    - questions-find-tables
+    - shelves-know-rules
+    - voices-get-credit
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
