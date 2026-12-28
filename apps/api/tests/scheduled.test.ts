@@ -4,14 +4,17 @@ import type { Env } from "../src/env.ts";
 import { runScheduledMaintenance } from "../src/ops/scheduled.ts";
 import { SCHEDULES } from "../src/ops/schedules.config.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
+import { stubFixedLengthStream } from "./fixed-length-stream.ts";
 
 beforeEach(() => {
+  stubFixedLengthStream();
   vi.spyOn(console, "error").mockReturnValue();
   vi.spyOn(console, "warn").mockReturnValue();
   vi.spyOn(console, "info").mockReturnValue();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -30,7 +33,13 @@ function instance() {
   const env = {
     STAGE: "production",
     ACCOUNTS: fakeD1(db),
-    BACKUPS: { put: async () => {} },
+    BACKUPS: {
+      put: async (_key: string, value: unknown) => {
+        if (value instanceof ReadableStream) {
+          await new Response(value).arrayBuffer();
+        }
+      },
+    },
     LIBRARIES: {
       getByName: (name: string) => ({
         discardUncommittedSource: async () => {
@@ -42,7 +51,7 @@ function instance() {
             discarded: 1,
           };
         },
-        backup: async () => new Response("{}"),
+        backup: async () => ({ body: new Response("{}").body, size: 2, sha256: "00" }),
       }),
     },
   } as unknown as Env;

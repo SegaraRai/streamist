@@ -180,6 +180,11 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
         updated_at INTEGER NOT NULL
       )`,
   },
+  {
+    // The integrity check compares artifacts with the bucket's listing, a range of keys at a time.
+    version: 30,
+    sql: "CREATE INDEX artifacts_object ON artifacts(object_key)",
+  },
 ];
 
 /** The schema version of this release. */

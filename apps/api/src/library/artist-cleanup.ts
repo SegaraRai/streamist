@@ -1,8 +1,8 @@
-import type { Entity } from "@streamist/core/library";
 import type { PlannedEntityWrite } from "@streamist/core/management";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import creditedArtistsForOwners from "./queries/artist-cleanup/credited-artists-for-owners.sql";
+import listArtistsMadeBefore from "./queries/artist-cleanup/list-artists-made-before.sql";
 import listTrashedArtists from "./queries/artist-cleanup/list-trashed-artists.sql";
 import listUnusedArtists from "./queries/artist-cleanup/list-unused-artists.sql";
 
@@ -63,17 +63,14 @@ export function unusedArtistIds(lib: LibraryDurableObject, candidates: Iterable<
 }
 
 /** Returns all unused artist IDs in the library older than `UNUSED_ARTIST_GRACE_MS`. */
-export function longUnusedArtistIds(
-  lib: LibraryDurableObject,
-  entities: readonly Entity[],
-): string[] {
-  const madeBefore = Date.now() - UNUSED_ARTIST_GRACE_MS;
+export function longUnusedArtistIds(lib: LibraryDurableObject): string[] {
+  const madeBefore = (Date.now() - UNUSED_ARTIST_GRACE_MS) / 1_000;
   return unusedArtistIds(
     lib,
-    entities.flatMap((entity) =>
-      entity.entityType === "artist" && Date.parse(entity.createdAt) < madeBefore
-        ? [entity.id]
-        : [],
+    idsOf(
+      listArtistsMadeBefore.runSync(lib.sql, {
+        madeBefore,
+      }),
     ),
   );
 }

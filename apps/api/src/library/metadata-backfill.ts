@@ -13,6 +13,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity, materializeEntities } from "./entities.ts";
 import type { CompletedArtifact } from "./ingest.ts";
 import { createJob, type NewJob } from "./jobs.ts";
+import countAudioBackfills from "./queries/maintenance/count-audio-backfills.sql";
 import listAudioBackfills from "./queries/maintenance/list-audio-backfills.sql";
 import listImageBackfills from "./queries/maintenance/list-image-backfills.sql";
 import { bumpLibraryRevision, libraryOwner } from "./store.ts";
@@ -47,7 +48,12 @@ export type OutdatedMetadataItem =
 export function outdatedMetadata(
   lib: LibraryDurableObject,
   excludeImageIds: ReadonlySet<string> = new Set(),
-): OutdatedMetadataItem[] {
+): {
+  /** All of them, also those queued already. */
+  count: number;
+  /** What a repair can queue: every such image, but only the first audio files not queued yet. */
+  items: OutdatedMetadataItem[];
+} {
   const items: OutdatedMetadataItem[] = [];
   const userId = libraryOwner(lib)!;
 
@@ -69,60 +75,38 @@ export function outdatedMetadata(
   }
 
   // 2. Live audio source files with tracks missing `sourceFile.audio` or current audio analysis.
-  const audioRows = listAudioBackfills.runSync(lib.sql);
-
-  const bySource = new Map<
-    string,
-    {
-      name: string;
-      objectKey: string;
-      needsBackfill: boolean;
-      queued: boolean;
-      tracks: {
-        trackId: string;
-        cueRange: FrameCueRange | null;
-      }[];
-    }
-  >();
-  for (const row of audioRows) {
-    let entry = bySource.get(row.source_file_id);
-    if (!entry) {
-      entry = {
+  const algorithm = CURRENT_AUDIO_ANALYSIS_ALGORITHM;
+  const count = items.length + countAudioBackfills.runSync(lib.sql, { algorithm }).count;
+  const bySource = new Map<string, Extract<OutdatedMetadataItem, { kind: "audio" }>>();
+  for (const row of listAudioBackfills.runSync(lib.sql, {
+    algorithm,
+    limit: BACKFILLS_PER_REPAIR,
+  })) {
+    let item = bySource.get(row.source_file_id);
+    if (!item) {
+      item = {
+        kind: "audio",
+        userId,
         name: row.filename,
+        sourceFileId: row.source_file_id,
         objectKey: row.object_key,
-        needsBackfill: !row.source_has_audio_info,
-        queued: row.queued,
         tracks: [],
+        queued: false,
       };
-      bySource.set(row.source_file_id, entry);
+      bySource.set(row.source_file_id, item);
     }
-    if (row.algorithm !== CURRENT_AUDIO_ANALYSIS_ALGORITHM) {
-      entry.needsBackfill = true;
-    }
-    const parsedCueRange = row.cue_range_json
-      ? FrameCueRangeSchema.parse(JSON.parse(row.cue_range_json))
-      : null;
-    entry.tracks.push({
+    item.tracks.push({
       trackId: row.track_id,
-      cueRange: parsedCueRange,
+      cueRange: row.cue_range_json
+        ? FrameCueRangeSchema.parse(JSON.parse(row.cue_range_json))
+        : null,
     });
   }
-  for (const [sourceFileId, entry] of bySource) {
-    if (!entry.needsBackfill || entry.tracks.length === 0) {
-      continue;
-    }
-    items.push({
-      kind: "audio",
-      userId,
-      name: entry.name,
-      sourceFileId,
-      objectKey: entry.objectKey,
-      tracks: entry.tracks,
-      queued: entry.queued,
-    });
-  }
-
-  return items;
+  items.push(...bySource.values());
+  return {
+    count,
+    items,
+  };
 }
 
 /**

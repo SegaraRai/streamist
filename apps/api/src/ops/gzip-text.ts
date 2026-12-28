@@ -11,11 +11,17 @@ const HEADER = new Uint8Array([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff]);
  * member, avoiding multi-member files that some readers (including workerd) reject.
  */
 export class GzipText {
-  readonly #parts: Uint8Array<ArrayBuffer>[] = [HEADER];
+  readonly #write: (part: Uint8Array<ArrayBuffer>) => void;
   readonly #encoder = new TextEncoder();
   #text = "";
   #crc = 0;
   #size = 0;
+
+  /** `write` receives the compressed file in parts, in order. */
+  constructor(write: (part: Uint8Array<ArrayBuffer>) => void) {
+    this.#write = write;
+    write(HEADER);
+  }
 
   write(text: string): void {
     this.#text += text;
@@ -24,14 +30,12 @@ export class GzipText {
     }
   }
 
-  finish(): Blob {
+  finish(): void {
     this.#compress(constants.Z_FINISH);
     const trailer = new DataView(new ArrayBuffer(8));
     trailer.setUint32(0, this.#crc, true);
     trailer.setUint32(4, this.#size >>> 0, true);
-    return new Blob([...this.#parts, trailer], {
-      type: "application/gzip",
-    });
+    this.#write(new Uint8Array(trailer.buffer));
   }
 
   #compress(finishFlush: number): void {
@@ -39,7 +43,7 @@ export class GzipText {
     this.#text = "";
     this.#crc = crc32(bytes, this.#crc);
     this.#size += bytes.byteLength;
-    this.#parts.push(
+    this.#write(
       new Uint8Array(
         deflateRawSync(bytes, {
           level: 1,

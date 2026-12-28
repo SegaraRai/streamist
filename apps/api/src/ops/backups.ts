@@ -16,6 +16,7 @@ import listBackupSchema from "../accounts-db/ops/list-backup-schema.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
 import startBackupRun from "../accounts-db/ops/start-backup-run.sql";
 import type { Env } from "../env.ts";
+import type { LibraryBackup } from "../library/backup.ts";
 import { sha256Hex } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
 import { BACKUP_TIME_UTC } from "./schedules.config.ts";
@@ -168,6 +169,30 @@ export async function writeBackupObject(
   });
 }
 
+/** Passes a library's backup on to R2 without holding it. */
+async function writeLibraryBackup(
+  bucket: R2Bucket,
+  key: string,
+  { body, size, sha256 }: LibraryBackup,
+): Promise<void> {
+  // R2 takes a stream only when it knows the length.
+  const { readable, writable } = new FixedLengthStream(size);
+  await Promise.all([
+    body.pipeTo(writable),
+    bucket.put(key, readable, {
+      // R2 refuses the object when what arrived is something else.
+      sha256,
+      httpMetadata: {
+        contentType: "application/gzip",
+      },
+      customMetadata: {
+        sha256,
+        size: String(size),
+      },
+    }),
+  ]);
+}
+
 export async function writeBackupManifest(
   bucket: R2Bucket,
   key: string,
@@ -256,15 +281,9 @@ async function backUpEverything(
   for (const user of users) {
     const userId = user.id;
     try {
-      const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
-      const body = await response.arrayBuffer();
-      const backup: BackupObject = {
-        body,
-        sha256: await sha256Hex(new Uint8Array(body)),
-        size: body.byteLength,
-      };
+      const backup = await env.LIBRARIES.getByName(user.durable_object_name).backup();
       const key = `${root}/users/${userId}/library/${generation}.json.gz`;
-      await writeBackupObject(env.BACKUPS, key, backup, "application/gzip");
+      await writeLibraryBackup(env.BACKUPS, key, backup);
       objects.push({
         scope: "user",
         userId,

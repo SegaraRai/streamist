@@ -305,14 +305,14 @@ it("numbers untagged tracks by their filenames", async () => {
 });
 
 it("finds nothing missing after an import without embedded artwork", async () => {
-  const { library, userId, finish, entities } = await importFiles("01.flac", "cover.jpg");
+  const { library, userId, finish } = await importFiles("01.flac", "cover.jpg");
   finish("01.flac", { title: "One" });
   finish("cover.jpg");
   const send = vi.fn();
   Object.assign(library, {
     env: { ...library.env, TRANSFORM_QUEUE: { send } },
   });
-  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     terminalJobsMissingEntities: 0,
     unreferencedArtifactObjects: 0,
     requeuedJobs: 0,
@@ -321,7 +321,7 @@ it("finds nothing missing after an import without embedded artwork", async () =>
 });
 
 it("scans all user objects in R2 and requeues jobs with missing variant objects", async () => {
-  const { db, library, userId, finish, find, entities } = await importFiles("01.flac", "02.flac");
+  const { db, library, userId, finish, find } = await importFiles("01.flac", "02.flac");
   finish("01.flac", { title: "One", album: "Album", trackNumber: 1 });
   finish("02.flac", { title: "Two", album: "Album", trackNumber: 2 });
   const variants = find("audioVariant");
@@ -344,7 +344,7 @@ it("scans all user objects in R2 and requeues jobs with missing variant objects"
     },
   });
   db.exec("UPDATE job_items SET cloud_retries = 3");
-  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     missingVariantObjects: 1,
     requeuedJobs: 1,
     objectScanTruncated: false,
@@ -362,8 +362,37 @@ it("scans all user objects in R2 and requeues jobs with missing variant objects"
   expect(records.syncEvents).toBeGreaterThan(0);
 });
 
+it("tells artifacts of deleted variants from variants whose objects are elsewhere", async () => {
+  const { db, library, userId, finish, find } = await importFiles("01.flac");
+  finish("01.flac", { title: "One", album: "Album", trackNumber: 1 });
+  const [deleted, moved] = find("audioVariant");
+  const listed = libraryObjectKeys(db);
+  db.prepare("DELETE FROM audio_variants WHERE id = ?").run(deleted!.id);
+  // Outside the user's part of the bucket, which the check lists.
+  db.prepare("UPDATE audio_variants SET object_key = 'elsewhere' WHERE id = ?").run(moved!.id);
+  Object.assign(library, {
+    env: {
+      ...library.env,
+      MEDIA: listedBucket(() => listed),
+      TRANSFORM_QUEUE: { sendBatch: vi.fn() },
+    },
+  });
+  expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
+    missingVariantObjects: 1,
+    // The object that was moved away from is named by nothing either.
+    unreferencedArtifactObjects: 2,
+    queuedArtifactDeletions: 1,
+  });
+  expect(
+    db
+      .prepare("SELECT object_key FROM deletion_outbox WHERE object_key = ?")
+      .all(deleted!.objectKey),
+  ).toHaveLength(1);
+  db.close();
+});
+
 it("skips requeuing an item already requeued by a concurrent repair", async () => {
-  const { db, library, userId, finish, find, entities } = await importFiles("01.flac");
+  const { db, library, userId, finish, find } = await importFiles("01.flac");
   try {
     finish("01.flac", {
       title: "One",
@@ -372,7 +401,7 @@ it("skips requeuing an item already requeued by a concurrent repair", async () =
     });
     const missing = find("audioVariant")[0]!.objectKey;
     const bucket = listedBucket(() => libraryObjectKeys(db).filter((key) => key !== missing));
-    const repair = () => reconcileIngestIntegrity(library, true, entities(), userId);
+    const repair = () => reconcileIngestIntegrity(library, true, userId);
     let started = false;
     let other: unknown;
     Object.assign(library, {
@@ -382,6 +411,7 @@ it("skips requeuing an item already requeued by a concurrent repair", async () =
           sendBatch: async () => {},
         },
         MEDIA: {
+          ...bucket,
           list: async (options: Parameters<typeof bucket.list>[0]) => {
             if (!started) {
               started = true;
@@ -413,13 +443,12 @@ it("skips requeuing an item already requeued by a concurrent repair", async () =
 });
 
 it("does not flag a file that finishes during the R2 listing as missing tracks", async () => {
-  const { db, library, userId, finish, entities } = await importFiles("01.flac", "02.flac");
+  const { db, library, userId, finish } = await importFiles("01.flac", "02.flac");
   finish("01.flac", {
     title: "One",
     album: "Album",
     trackNumber: 1,
   });
-  const before = entities();
   const bucket = listedBucket(() => libraryObjectKeys(db));
   const send = vi.fn();
   let finished = false;
@@ -427,6 +456,7 @@ it("does not flag a file that finishes during the R2 listing as missing tracks",
     env: {
       ...library.env,
       MEDIA: {
+        ...bucket,
         // The other file finishes while the check waits for the bucket.
         async list(options: { prefix?: string; cursor?: string; limit?: number }) {
           if (!finished) {
@@ -443,7 +473,7 @@ it("does not flag a file that finishes during the R2 listing as missing tracks",
       TRANSFORM_QUEUE: { sendBatch: send },
     },
   });
-  expect(await reconcileIngestIntegrity(library, true, before, userId)).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     terminalJobsMissingEntities: 0,
     unreferencedArtifactObjects: 0,
     requeuedJobs: 0,
@@ -452,7 +482,7 @@ it("does not flag a file that finishes during the R2 listing as missing tracks",
 });
 
 it("detects a completed item missing expected entities using ingest_expectations", async () => {
-  const { db, library, userId, finish, entities } = await importFiles("01.flac");
+  const { db, library, userId, finish } = await importFiles("01.flac");
   finish("01.flac", { title: "One" });
   // The file says it made a track that is not there.
   db.exec(
@@ -460,7 +490,7 @@ it("detects a completed item missing expected entities using ingest_expectations
   );
   const send = vi.fn();
   Object.assign(library, { env: { ...library.env, TRANSFORM_QUEUE: { sendBatch: send } } });
-  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     terminalJobsMissingEntities: 1,
     requeuedJobs: 1,
     jobScanTruncated: false,
@@ -469,14 +499,14 @@ it("detects a completed item missing expected entities using ingest_expectations
 });
 
 it("backfills ingest_expectations for legacy completed items during integrity check", async () => {
-  const { db, library, userId, finish, entities } = await importFiles("01.flac", "cover.jpg");
+  const { db, library, userId, finish } = await importFiles("01.flac", "cover.jpg");
   finish("01.flac", { title: "One", album: "Album" }, "front");
   finish("cover.jpg");
   const recorded = () =>
     db.prepare("SELECT item_id, entities FROM ingest_expectations ORDER BY item_id").all();
   const before = recorded();
   db.exec("DELETE FROM ingest_expectations");
-  expect(await reconcileIngestIntegrity(library, false, entities(), userId)).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, false, userId)).toMatchObject({
     terminalJobsMissingEntities: 0,
     jobScanTruncated: false,
   });

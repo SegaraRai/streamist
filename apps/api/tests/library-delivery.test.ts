@@ -5,6 +5,7 @@ import { LibrarySnapshotResponseSchema } from "@streamist/core/api";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
+import { sha256Hex } from "../src/utils.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -110,10 +111,10 @@ it("backs up every table as one gzip file", async () => {
       CREATE INDEX internal_value ON _cf_KV (value);
       CREATE TABLE __cf_kv (key TEXT PRIMARY KEY, value BLOB);
     `);
-    const response = await lib.backup();
-    const backup = JSON.parse(
-      gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"),
-    ) as {
+    const { body, size, sha256 } = await lib.backup();
+    const file = Buffer.from(await new Response(body).arrayBuffer());
+    expect({ size, sha256 }).toEqual({ size: file.byteLength, sha256: await sha256Hex(file) });
+    const backup = JSON.parse(gunzipSync(file).toString("utf8")) as {
       kind: string;
       schema: { tbl_name: string }[];
       revision: number;

@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
+import { stubFixedLengthStream } from "../../tests/fixed-length-stream.ts";
 import type { Env } from "../env.ts";
 import { backupStatus, exportD1Backup, nextBackupAt, runScheduledBackups } from "./backups.ts";
 
@@ -71,7 +72,10 @@ function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
     STAGE: "production",
     ACCOUNTS: fakeD1(db, refuse),
     BACKUPS: {
-      async put(key: string) {
+      async put(key: string, value: unknown) {
+        if (value instanceof ReadableStream) {
+          await new Response(value).arrayBuffer();
+        }
         written.push(key);
       },
     },
@@ -81,13 +85,18 @@ function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
           if (name === `lib-${broken}`) {
             throw new Error("Durable Object exceeded its CPU time limit and was reset.");
           }
-          return new Response("{}");
+          return { body: new Response("{}").body, size: 2, sha256: "00" };
         },
       }),
     },
   } as unknown as Env;
   return { env, written };
 }
+
+beforeAll(stubFixedLengthStream);
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 it("backs up the accounts database without D1's own tables, so that it restores", async () => {
   const db = new DatabaseSync(":memory:");

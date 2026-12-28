@@ -164,7 +164,8 @@ async function instance() {
   data(original.library.savePolicy({ text: "Keep names as printed.", baseVersion: 0 }));
   const prefix = `backups/production/users/${userId}/library/`;
   const key = `${prefix}one.json.gz`;
-  const backup = async () => new Uint8Array(await (await original.library.backup()).arrayBuffer());
+  const backup = async () =>
+    new Uint8Array(await new Response((await original.library.backup()).body).arrayBuffer());
   backups.set(key, await backup());
 
   const request = async (method: string, path: string, body?: object, token = "restore-token") => {

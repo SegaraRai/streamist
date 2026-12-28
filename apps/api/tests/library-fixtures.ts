@@ -261,6 +261,9 @@ export function createTrack(
  */
 export function listedBucket(keys: () => Iterable<string>) {
   return {
+    async head(key: string) {
+      return [...keys()].includes(key) ? { key, size: 1 } : null;
+    },
     async list({
       prefix = "",
       cursor,

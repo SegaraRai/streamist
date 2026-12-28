@@ -23,6 +23,7 @@ import { structuredLog } from "../ops/observability.ts";
 import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
 import { attachmentRoom } from "./attachments.ts";
+import { backup, type LibraryBackup } from "./backup.ts";
 import {
   previewAlbumMergeChange,
   previewArtistSplitChange,
@@ -52,7 +53,7 @@ import {
   type JobItemFailure,
   type JobPageRequest,
 } from "./jobs.ts";
-import { backup, repair, usage } from "./maintenance.ts";
+import { repair, usage } from "./maintenance.ts";
 import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
 import {
@@ -559,8 +560,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return reconcileObjectDeletions(this);
   }
 
-  /** Streams a gzipped JSON backup as a Response to avoid single-value RPC size limits. */
-  backup(): Promise<Response> {
+  /** Returns a gzipped JSON backup as a stream, which RPC does not limit in size. */
+  backup(): Promise<LibraryBackup> {
     return backup(this);
   }
 

@@ -1,18 +1,17 @@
-import { EntitySchema, entityKey, type Entity } from "@streamist/core/library";
+import { EntitySchema, type Entity } from "@streamist/core/library";
 import { RepairReportSchema, RepairStatusSchema } from "@streamist/core/maintenance";
 import type { PlannedEntityWrite } from "@streamist/core/management";
 
-import { encodeBackupRow } from "../ops/backups.ts";
-import { GzipText } from "../ops/gzip-text.ts";
 import { longUnusedArtistIds } from "./artist-cleanup.ts";
 import { missingAttachments } from "./attachments.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { activeEntities } from "./entities.ts";
+import { libraryEntity } from "./entities.ts";
 import { entityWriter } from "./entity-writes.ts";
 import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
 import { outdatedMetadata, queueMetadataBackfills } from "./metadata-backfill.ts";
+import countDanglingTracks from "./queries/maintenance/count-dangling-tracks.sql";
 import countJobsByStatus from "./queries/maintenance/count-jobs-by-status.sql";
 import countLiveEntitiesByType from "./queries/maintenance/count-live-entities-by-type.sql";
 import countPendingDeletions from "./queries/maintenance/count-pending-deletions.sql";
@@ -20,50 +19,17 @@ import getActiveRepairJob from "./queries/maintenance/get-active-repair-job.sql"
 import getDeletionOutboxSummary from "./queries/maintenance/get-deletion-outbox-summary.sql";
 import getLastRepair from "./queries/maintenance/get-last-repair.sql";
 import getRecordCounts from "./queries/maintenance/get-record-counts.sql";
-import listBackupSchema from "./queries/maintenance/list-backup-schema.sql";
+import listDanglingPlaylists from "./queries/maintenance/list-dangling-playlists.sql";
 import listLocalRepairJobs from "./queries/maintenance/list-local-repair-jobs.sql";
+import listOrphanVariants from "./queries/maintenance/list-orphan-variants.sql";
+import listOwnerlessImages from "./queries/maintenance/list-ownerless-images.sql";
 import setLastRepair from "./queries/maintenance/set-last-repair.sql";
 import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
 import sumLiveVariantBytes from "./queries/maintenance/sum-live-variant-bytes.sql";
 import { ok } from "./result.ts";
+import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { trashUsage } from "./trash.ts";
-
-/**
- * Exports the entire library SQLite database as gzipped JSON. Streams and compresses rows
- * incrementally within a single turn (so no concurrent writes interleave across tables) to stay
- * within the 128 MB Durable Object memory limit.
- */
-export async function backup(lib: LibraryDurableObject): Promise<Response> {
-  const pitrBookmark = await lib.ctx.storage.getCurrentBookmark();
-  const gzip = new GzipText();
-  const schema = listBackupSchema.runSync(lib.sql);
-  const head = JSON.stringify({
-    kind: "streamist.library-backup",
-    schemaVersion: 1,
-    createdAt: new Date().toISOString(),
-    revision: currentRevision(lib),
-    pitrBookmark,
-    schema,
-  });
-  gzip.write(`${head.slice(0, -1)},"tables":[`);
-  for (const [index, table] of schema.filter((entry) => entry.type === "table").entries()) {
-    const { name, sql } = table;
-    gzip.write(
-      `${index > 0 ? "," : ""}{"name":${JSON.stringify(name)},"sql":${JSON.stringify(sql)},"rows":[`,
-    );
-    let first = true;
-    for (const row of lib.sql.exec<{ [key: string]: SqlStorageValue }>(
-      `SELECT * FROM "${name.replaceAll('"', '""')}"`,
-    )) {
-      gzip.write(`${first ? "" : ","}\n${JSON.stringify(encodeBackupRow(row))}`);
-      first = false;
-    }
-    gzip.write("]}");
-  }
-  gzip.write("]}\n");
-  return new Response(gzip.finish());
-}
 
 export function usage(lib: LibraryDurableObject) {
   const entityCounts: Record<string, number> = {};
@@ -141,83 +107,50 @@ export async function repair(
   executor: "cloud" | "local" = "cloud",
   trigger: "manual" | "scheduled" = "manual",
 ) {
-  const entities = activeEntities(lib);
-  const ids = new Set(entities.map((entity) => entityKey(entity.entityType, entity.id)));
-  const repairedEntities = new Map<string, Entity>();
+  // Queries find what is wrong; only entities to repair are loaded, as all would not fit in memory.
+  const repairedEntities: Entity[] = [];
   const deletions: PlannedEntityWrite[] = [];
-  const repairEntity = (entity: Entity, patch: object): void => {
-    const key = entityKey(entity.entityType, entity.id);
-    const current = repairedEntities.get(key) ?? entity;
-    repairedEntities.set(key, EntitySchema.parse({ ...current, ...patch }));
-  };
-  let danglingPlaylistEntries = 0;
-  let danglingImageOwners = 0;
-  let danglingTrackAlbumIds = 0;
-  let danglingTrackArtistIds = 0;
-  let orphanVariants = 0;
-  for (const entity of entities) {
-    if (entity.entityType === "playlist") {
-      const entries = entity.entries.filter(({ trackId }) => ids.has(entityKey("track", trackId)));
-      danglingPlaylistEntries += entity.entries.length - entries.length;
-      if (apply && entries.length !== entity.entries.length) {
-        repairEntity(entity, { entries });
-      }
-    }
-    if (entity.entityType === "image" && !ids.has(entityKey(entity.owner.type, entity.owner.id))) {
-      danglingImageOwners += 1;
-      if (apply) {
-        deletions.push({
-          type: "delete",
-          entityType: "image",
-          entityId: entity.id,
-          objectKey: null,
-        });
-      }
-    }
-    if (entity.entityType === "track") {
-      if (!ids.has(entityKey("album", entity.albumId))) {
-        danglingTrackAlbumIds += 1;
-      }
-      if (entity.credits.some((credit) => !ids.has(entityKey("artist", credit.artistId)))) {
-        danglingTrackArtistIds += 1;
-      }
-    }
-    if (
-      (entity.entityType === "audioVariant" && !ids.has(entityKey("track", entity.trackId))) ||
-      (entity.entityType === "imageVariant" && !ids.has(entityKey("image", entity.imageId)))
-    ) {
-      orphanVariants += 1;
-      if (apply) {
-        deletions.push({
-          type: "delete",
-          entityType: entity.entityType,
-          entityId: entity.id,
-          objectKey: entity.objectKey,
-        });
-      }
-    }
-  }
-  const unattachedFiles = missingAttachments(entities, new Date().toISOString()).map((value) =>
+  const now = new Date();
+
+  const playlists = listDanglingPlaylists.runSync(lib.sql);
+  const ownerlessImages = listOwnerlessImages.runSync(lib.sql);
+  const danglingTracks = countDanglingTracks.runSync(lib.sql);
+  const orphanVariants = listOrphanVariants.runSync(lib.sql);
+  const unattachedFiles = missingAttachments(lib, userId, now.toISOString()).map((value) =>
     EntitySchema.parse(value),
   );
+  const unusedArtists = longUnusedArtistIds(lib);
   if (apply) {
-    for (const attachment of unattachedFiles) {
-      repairedEntities.set(entityKey(attachment.entityType, attachment.id), attachment);
+    for (const { id } of playlists) {
+      const playlist = libraryEntity(lib, "playlist", id)!;
+      repairedEntities.push(
+        EntitySchema.parse({
+          ...playlist,
+          entityType: "playlist",
+          entries: playlist.entries.filter(({ trackId }) => entityExists(lib, "track", trackId)),
+        }),
+      );
     }
-  }
-  const unusedArtists = longUnusedArtistIds(lib, entities);
-  if (apply) {
+    repairedEntities.push(...unattachedFiles);
+    const remove = (entityType: "image" | "artist") => (entityId: string) => ({
+      type: "delete" as const,
+      entityType,
+      entityId,
+      objectKey: null,
+    });
     deletions.push(
-      ...unusedArtists.map((entityId) => ({
+      ...ownerlessImages.map(({ id }) => id).map(remove("image")),
+      ...orphanVariants.map(({ id, entity_type, object_key }) => ({
         type: "delete" as const,
-        entityType: "artist" as const,
-        entityId,
-        objectKey: null,
+        entityType: entity_type,
+        entityId: id,
+        objectKey: object_key,
       })),
+      ...unusedArtists.map(remove("artist")),
     );
   }
   const writes: PlannedEntityWrite[] = [
-    ...[...repairedEntities.values()].map((entity): PlannedEntityWrite => ({
+    ...repairedEntities.map((entity): PlannedEntityWrite => ({
       type: "put",
       entity,
     })),
@@ -236,7 +169,7 @@ export async function repair(
       wakeDeletionConsumer(lib);
     }
   }
-  const integrity = await reconcileIngestIntegrity(lib, apply, entities, userId);
+  const integrity = await reconcileIngestIntegrity(lib, apply, userId);
   // Images rendered before the sizes changed are rendered again from their originals.
   const outdated = outdatedImages(lib);
   const imageRefresh = apply
@@ -250,7 +183,7 @@ export async function repair(
   const outdatedImageIds = new Set(outdated.map(({ imageId }) => imageId));
   const outdatedMeta = outdatedMetadata(lib, outdatedImageIds);
   const metadataBackfill = apply
-    ? await queueMetadataBackfills(lib, outdatedMeta, executor)
+    ? await queueMetadataBackfills(lib, outdatedMeta.items, executor)
     : {
         count: 0,
         jobId: null,
@@ -267,11 +200,11 @@ export async function repair(
       : [];
   const report = RepairReportSchema.parse({
     revision: currentRevision(lib),
-    danglingPlaylistEntries,
-    danglingImageOwners,
-    danglingTrackAlbumIds,
-    danglingTrackArtistIds,
-    orphanVariants,
+    danglingPlaylistEntries: playlists.reduce((sum, { entries }) => sum + entries, 0),
+    danglingImageOwners: ownerlessImages.length,
+    danglingTrackAlbumIds: danglingTracks.without_album,
+    danglingTrackArtistIds: danglingTracks.without_artist,
+    orphanVariants: orphanVariants.length,
     unattachedFiles: unattachedFiles.length,
     unusedArtists: unusedArtists.length,
     applied: apply,
@@ -279,7 +212,7 @@ export async function repair(
     ...integrity,
     outdatedImages: outdated.length,
     queuedImageRefreshes: imageRefresh.count,
-    outdatedMetadata: outdatedMeta.length,
+    outdatedMetadata: outdatedMeta.count,
     queuedMetadataBackfills: metadataBackfill.count,
     localRepairJobIds,
   });

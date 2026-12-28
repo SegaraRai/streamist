@@ -11,10 +11,8 @@ import {
 import {
   ArtistCreditsSchema,
   OfflineMutationEnvelopeSchema,
-  entityKey,
   sameReleaseDate,
   type Album,
-  type Entity,
   type ImagePalette,
   type Track,
 } from "@streamist/core/library";
@@ -48,13 +46,16 @@ import enqueueUnreferencedArtifactDeletion from "./queries/ingest/enqueue-unrefe
 import findImageWithPicture from "./queries/ingest/find-image-with-picture.sql";
 import findRelatedTrackBySource from "./queries/ingest/find-related-track-by-source.sql";
 import findRoleHolder from "./queries/ingest/find-role-holder.sql";
+import getArtifactItem from "./queries/ingest/get-artifact-item.sql";
 import getItemCommand from "./queries/ingest/get-item-command.sql";
-import listDeletedEntityIds from "./queries/ingest/list-deleted-entity-ids.sql";
+import isDeletedEntity from "./queries/ingest/is-deleted-entity.sql";
 import listImportedTracks from "./queries/ingest/list-imported-tracks.sql";
 import listItemsMissingEntities from "./queries/ingest/list-items-missing-entities.sql";
-import listReadyArtifactObjects from "./queries/ingest/list-ready-artifact-objects.sql";
 import listReadyArtifacts from "./queries/ingest/list-ready-artifacts.sql";
 import listUnrecordedSucceededItems from "./queries/ingest/list-unrecorded-succeeded-items.sql";
+import listUnreferencedArtifacts from "./queries/ingest/list-unreferenced-artifacts.sql";
+import listVariantsBetween from "./queries/ingest/list-variants-between.sql";
+import listVariantsOutside from "./queries/ingest/list-variants-outside.sql";
 import requeueItemArtifacts from "./queries/ingest/requeue-item-artifacts.sql";
 import requeueJobItem from "./queries/ingest/requeue-job-item.sql";
 import upsertIngestExpectations from "./queries/ingest/upsert-ingest-expectations.sql";
@@ -135,24 +136,6 @@ export function recordIngestExpectations(
   });
 }
 
-/** Lists all R2 object keys under `users/<userId>/` in pages of 1,000. */
-async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Promise<Set<string>> {
-  const keys = new Set<string>();
-  let cursor: string | undefined;
-  do {
-    const page = await lib.env.MEDIA.list({
-      prefix: `users/${userId}/`,
-      limit: 1_000,
-      ...(cursor ? { cursor } : {}),
-    });
-    for (const object of page.objects) {
-      keys.add(object.key);
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  return keys;
-}
-
 /** Loads and parses the stored transform command for `itemId`, or returns undefined if invalid. */
 function itemCommand(lib: LibraryDurableObject, itemId: string): TransformCommand | undefined {
   const row = getItemCommand.runSync(lib.sql, {
@@ -162,6 +145,90 @@ function itemCommand(lib: LibraryDurableObject, itemId: string): TransformComman
   return parsed?.success ? parsed.data : undefined;
 }
 
+/** Source objects looked up at a time. */
+const HEADS_AT_ONCE = 20;
+
+/** The first key after every key that starts with `prefix`, which ends with a slash. */
+const afterPrefix = (prefix: string) => `${prefix.slice(0, -1)}0`;
+
+/**
+ * Compares the objects that the library names with those in R2, calling `missing` for every
+ * rendition without its object and `unreferenced` for every finished artifact that nothing names.
+ *
+ * R2 lists keys in order, so each page is compared with the same range of keys in the database, and
+ * neither side is ever held whole. Renditions written after the check began are left out, because
+ * their objects may be newer than the page.
+ */
+async function compareObjects(
+  lib: LibraryDurableObject,
+  userId: string,
+  found: {
+    missing(objectKey: string): void;
+    unreferenced(artifact: ReturnType<typeof listUnreferencedArtifacts.runSync>[number]): void;
+  },
+): Promise<void> {
+  const revision = currentRevision(lib);
+  const prefix = `users/${userId}/`;
+  const end = afterPrefix(prefix);
+  // Keys outside the prefix are never listed.
+  for (const { object_key: objectKey } of listVariantsOutside.runSync(lib.sql, {
+    from: prefix,
+    end,
+    revision,
+  })) {
+    found.missing(objectKey);
+  }
+  let after = prefix;
+  let cursor: string | undefined;
+  do {
+    const page = await lib.env.MEDIA.list({
+      prefix,
+      limit: 1_000,
+      ...(cursor ? { cursor } : {}),
+    });
+    cursor = page.truncated ? page.cursor : undefined;
+    const upTo = cursor ? (page.objects.at(-1)?.key ?? after) : end;
+    const stored = new Set(page.objects.map(({ key }) => key));
+    for (const { object_key: objectKey } of listVariantsBetween.runSync(lib.sql, {
+      after,
+      upTo,
+      revision,
+    })) {
+      if (!stored.has(objectKey)) {
+        found.missing(objectKey);
+      }
+    }
+    for (const artifact of listUnreferencedArtifacts.runSync(lib.sql, {
+      after,
+      upTo,
+    })) {
+      if (artifact.object_key !== null && stored.has(artifact.object_key)) {
+        found.unreferenced(artifact);
+      }
+    }
+    after = upTo;
+  } while (cursor);
+}
+
+/** Returns those of `objectKeys` that R2 does not hold. */
+async function missingObjects(
+  lib: LibraryDurableObject,
+  objectKeys: Iterable<string>,
+): Promise<Set<string>> {
+  const keys = [...new Set(objectKeys)];
+  const missing = new Set<string>();
+  for (let start = 0; start < keys.length; start += HEADS_AT_ONCE) {
+    await Promise.all(
+      keys.slice(start, start + HEADS_AT_ONCE).map(async (key) => {
+        if (!(await lib.env.MEDIA.head(key))) {
+          missing.add(key);
+        }
+      }),
+    );
+  }
+  return missing;
+}
+
 /**
  * Reconciles library entities against R2 objects and completed job expectations, optionally
  * requeuing missing outputs and queueing unreferenced artifacts for deletion when `apply` is true.
@@ -169,7 +236,6 @@ function itemCommand(lib: LibraryDurableObject, itemId: string): TransformComman
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
   apply: boolean,
-  entities: readonly Entity[],
   userId: string,
 ): Promise<{
   terminalJobsMissingEntities: number;
@@ -181,29 +247,6 @@ export async function reconcileIngestIntegrity(
   objectScanTruncated: boolean;
   jobScanTruncated: boolean;
 }> {
-  const deletedEntityIds = new Set(
-    listDeletedEntityIds.runSync(lib.sql).map((row) => entityKey(row.entity_type, row.entity_id)),
-  );
-  const activeObjectKeys = new Set(
-    entities
-      .filter(
-        (
-          entity,
-        ): entity is Extract<
-          Entity,
-          { entityType: "sourceFile" | "audioVariant" | "imageVariant" }
-        > =>
-          entity.entityType === "sourceFile" ||
-          entity.entityType === "audioVariant" ||
-          entity.entityType === "imageVariant",
-      )
-      .map((entity) => entity.objectKey)
-      .filter((key): key is string => typeof key === "string"),
-  );
-  // Commands are read only for the few items that need one: they are large.
-  const artifactRows = listReadyArtifactObjects
-    .runSync(lib.sql)
-    .flatMap((row) => (row.object_key === null ? [] : [{ ...row, object_key: row.object_key }]));
   // Files that finished before their expectations were recorded get them now, some at a time.
   const unrecorded = listUnrecordedSucceededItems.runSync(lib.sql, {
     limit: EXPECTATIONS_RECORDED_PER_CHECK + 1,
@@ -216,92 +259,91 @@ export async function reconcileIngestIntegrity(
       recordIngestExpectations(lib, parsed.success ? parsed.data : null, row);
     }
   });
-  const itemsMissingEntities = listItemsMissingEntities.runSync(lib.sql).map((row) => row.item_id);
-  // Read SQL state before listing R2 so items completing concurrently during the R2 listing are
-  // not misclassified as missing or unreferenced.
-  const stored = await storedObjectKeys(lib, userId);
-  const itemByObjectKey = new Map(artifactRows.map((row) => [row.object_key, row.item_id]));
 
-  const commandsToRequeue = new Map<string, TransformCommand>();
-  let unreferencedArtifactObjects = 0;
-  let queuedArtifactDeletions = 0;
-  const deletionKeys: string[] = [];
-  for (const row of artifactRows) {
-    if (activeObjectKeys.has(row.object_key) || !stored.has(row.object_key)) {
-      continue;
-    }
-    unreferencedArtifactObjects += 1;
-    if (row.item_status === "failed" || row.job_status === "failed") {
-      deletionKeys.push(row.object_key);
-      continue;
-    }
-    const command = itemCommand(lib, row.item_id);
-    const planned = command
-      ? plannedArtifacts(command).find(
-          (artifact) => artifact.destinationObjectKey === row.object_key,
-        )
-      : undefined;
-    const plannedEntityType = planned?.spec.kind === "audio" ? "audioVariant" : "imageVariant";
-    if (planned && deletedEntityIds.has(entityKey(plannedEntityType, planned.variantId))) {
-      deletionKeys.push(row.object_key);
-      continue;
-    }
+  // Commands are large, so of those to run again only what is needed below is kept.
+  const itemsToRequeue = new Map<string, { jobId: string; sourceObjectKey: string }>();
+  const requeue = (command: TransformCommand | undefined) => {
     if (command) {
-      commandsToRequeue.set(command.itemId, command);
+      const { itemId, jobId, sourceObjectKey } = command;
+      itemsToRequeue.set(itemId, {
+        jobId,
+        sourceObjectKey,
+      });
     }
+  };
+
+  const itemsMissingEntities = listItemsMissingEntities.runSync(lib.sql);
+  for (const { item_id: itemId } of itemsMissingEntities) {
+    requeue(itemCommand(lib, itemId));
   }
 
   let missingVariantObjects = 0;
-  for (const entity of entities) {
-    if (entity.entityType !== "audioVariant" && entity.entityType !== "imageVariant") {
-      continue;
-    }
-    if (stored.has(entity.objectKey)) {
-      continue;
-    }
-    missingVariantObjects += 1;
-    const itemId = itemByObjectKey.get(entity.objectKey);
-    const command = itemId ? itemCommand(lib, itemId) : undefined;
-    if (command) {
-      commandsToRequeue.set(command.itemId, command);
-    }
-  }
-
-  let terminalJobsMissingEntities = 0;
-  for (const itemId of itemsMissingEntities) {
-    terminalJobsMissingEntities += 1;
-    const command = itemCommand(lib, itemId);
-    if (command) {
-      commandsToRequeue.set(command.itemId, command);
-    }
-  }
+  let unreferencedArtifactObjects = 0;
+  let queuedArtifactDeletions = 0;
+  const deletionKeys: string[] = [];
+  await compareObjects(lib, userId, {
+    missing(objectKey) {
+      missingVariantObjects += 1;
+      const item = getArtifactItem.runSync(lib.sql, {
+        objectKey,
+      });
+      requeue(item ? itemCommand(lib, item.item_id) : undefined);
+    },
+    unreferenced(artifact) {
+      const objectKey = artifact.object_key;
+      unreferencedArtifactObjects += 1;
+      if (artifact.item_status === "failed" || artifact.job_status === "failed") {
+        deletionKeys.push(objectKey);
+        return;
+      }
+      const command = itemCommand(lib, artifact.item_id);
+      const planned = command
+        ? plannedArtifacts(command).find((plan) => plan.destinationObjectKey === objectKey)
+        : undefined;
+      const type = planned?.spec.kind === "audio" ? "audioVariant" : "imageVariant";
+      if (
+        planned &&
+        isDeletedEntity.runSync(lib.sql, {
+          id: planned.variantId,
+          type,
+        })
+      ) {
+        deletionKeys.push(objectKey);
+        return;
+      }
+      requeue(command);
+    },
+  });
 
   let missingSourceObjects = 0;
-  for (const [itemId, command] of commandsToRequeue) {
-    if (stored.has(command.sourceObjectKey)) {
-      continue;
+  const missingSources = await missingObjects(
+    lib,
+    [...itemsToRequeue.values()].map(({ sourceObjectKey }) => sourceObjectKey),
+  );
+  for (const [itemId, { sourceObjectKey }] of itemsToRequeue) {
+    if (missingSources.has(sourceObjectKey)) {
+      itemsToRequeue.delete(itemId);
+      missingSourceObjects += 1;
     }
-    commandsToRequeue.delete(itemId);
-    missingSourceObjects += 1;
   }
 
   let requeuedJobs = 0;
-  if (apply && (commandsToRequeue.size > 0 || deletionKeys.length > 0)) {
+  if (apply && (itemsToRequeue.size > 0 || deletionKeys.length > 0)) {
     lib.ctx.storage.transactionSync(() => {
-      for (const command of commandsToRequeue.values()) {
+      for (const [itemId, { jobId }] of itemsToRequeue) {
         // Skip if another concurrent repair already requeued this item during the R2 listing.
         const requeued = requeueJobItem.runSync(lib.sql, {
           now: Date.now(),
-          itemId: command.itemId,
+          itemId,
         });
         if (!requeued) {
           continue;
         }
         requeuedJobs += 1;
         requeueItemArtifacts.runSync(lib.sql, {
-          itemId: command.itemId,
+          itemId,
         });
-        recomputeJob(lib, command.jobId);
+        recomputeJob(lib, jobId);
       }
       for (const objectKey of new Set(deletionKeys)) {
         enqueueUnreferencedArtifactDeletion.runSync(lib.sql, {
@@ -320,7 +362,7 @@ export async function reconcileIngestIntegrity(
   }
 
   return {
-    terminalJobsMissingEntities,
+    terminalJobsMissingEntities: itemsMissingEntities.length,
     missingVariantObjects,
     missingSourceObjects,
     unreferencedArtifactObjects,

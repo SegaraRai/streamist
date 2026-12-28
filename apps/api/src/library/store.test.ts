@@ -39,6 +39,7 @@ it("initializes a library idempotently from base schema through all migrations",
       { version: 27 },
       { version: 28 },
       { version: 29 },
+      { version: 30 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {

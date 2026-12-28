@@ -10,7 +10,8 @@ const unzipped = async (blob: Blob) => ({
 });
 
 it("produces a single gzip member from incrementally written text", async () => {
-  const gzip = new GzipText();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  const gzip = new GzipText((part) => parts.push(part));
   const lines = Array.from(
     { length: 60_000 },
     (_, index) => `${String(index)} 音楽を整理する 🎵\n`,
@@ -19,14 +20,17 @@ it("produces a single gzip member from incrementally written text", async () => 
     gzip.write(line);
   }
   const text = lines.join("");
-  expect(await unzipped(gzip.finish())).toEqual({
+  gzip.finish();
+  expect(await unzipped(new Blob(parts))).toEqual({
     node: text,
     stream: text,
   });
 });
 
 it("produces a valid empty gzip member when no text is written", async () => {
-  expect(await unzipped(new GzipText().finish())).toEqual({
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  new GzipText((part) => parts.push(part)).finish();
+  expect(await unzipped(new Blob(parts))).toEqual({
     node: "",
     stream: "",
   });
