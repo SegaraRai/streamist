@@ -55,7 +55,7 @@
       )}
     ></span>
     {#if place}
-      <PlaybackRemoteNotice {...style("max-w-[min(22rem,32vw)] text-sm")} icon={false} />
+      <PlaybackRemoteNotice {...style("max-w-[min(22rem,100vw-12rem)] text-sm")} icon={false} />
     {/if}
   {/snippet}
   <div {...style("grid w-72 gap-1 touch:w-full")}>

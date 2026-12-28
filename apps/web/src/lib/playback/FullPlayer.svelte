@@ -29,7 +29,6 @@
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
-  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";
   import { TrackSwipe } from "./track-swipe.svelte.ts";
@@ -362,14 +361,16 @@
           ></span>
         </button>
 
-        <PlaybackRemoteNotice
-          {...style(
-            "mx-2 min-h-8 px-3 self-center bg-surface/80 rounded-full backdrop-blur-xl pointer-events-auto",
-          )}
-        />
         {#if playback.current}
           <div {...style("flex items-center gap-1 pointer-events-auto")}>
-            <PlaybackDevicePicker id="mobile-playback-devices" />
+            <!-- The device name needs a background of its own to stay readable over the lyrics. -->
+            <PlaybackDevicePicker
+              id="mobile-playback-devices"
+              named
+              triggerStyle={style(
+                app.player.hub.target !== "local" && "bg-surface/80 backdrop-blur-xl",
+              )}
+            />
             <TrackActions
               track={playback.current}
               defaultMenu
