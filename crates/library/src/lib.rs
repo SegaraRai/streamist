@@ -1,0 +1,22 @@
+//! Copies of libraries on a device, one for each account and profile, in SQLite. They hold what the
+//! server shows of a library and answer the same requests, with the same JSON, as
+//! `apps/api/src/library/parts.ts` and `search.ts` do.
+
+mod read;
+mod schema;
+mod search;
+mod store;
+
+pub use read::{Kind, Reader, Stretch, StretchRequest};
+pub use schema::SCHEMA;
+pub use store::Store;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Database(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

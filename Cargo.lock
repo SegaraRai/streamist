@@ -2428,6 +2428,9 @@ dependencies = [
  "icu_properties",
  "icu_provider",
  "smallvec",
+ "utf16_iter",
+ "utf8_iter",
+ "write16",
  "zerovec",
 ]
 
@@ -5127,6 +5130,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
+name = "streamist-library"
+version = "0.10.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "streamist-search",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "streamist-media"
 version = "0.10.0"
 dependencies = [
@@ -5201,6 +5215,15 @@ dependencies = [
  "windows-future",
  "windows-native-keyring-store",
  "windows-registry",
+]
+
+[[package]]
+name = "streamist-search"
+version = "0.10.0"
+dependencies = [
+ "icu_normalizer",
+ "icu_properties",
+ "serde_json",
 ]
 
 [[package]]
@@ -6608,6 +6631,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "utf16_iter"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c7de35d9d8757dbc1f5125dc8b51438c68b4430546a735c3a9b91aaaaf9a18a"
+dependencies = [
+ "utf_types",
+]
+
+[[package]]
 name = "utf8_iter"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7309,6 +7341,12 @@ dependencies = [
  "hybrid-array",
  "primefield",
 ]
+
+[[package]]
+name = "write16"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1890f4022759daae28ed4fe62859b1236caebfc61ede2f63ed4e695f3f6d936"
 
 [[package]]
 name = "writeable"

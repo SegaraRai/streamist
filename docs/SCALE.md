@@ -98,8 +98,25 @@ Each stage can be released on its own.
    (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
    profile would show with rules being edited is computed on the server (`visibility-preview.ts`),
    which takes 0.4 s with 100,000 tracks.
-5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
-   The apps can then use `ServerLibrary` too, with the host as the server, which leaves
-   `DeviceLibrary` to what browsers saved.
-   Measure SQLite and search on an Android device first.
+5. **Native apps.** In progress. The host answers the requests of `ServerLibrary` from its SQLite
+   copy, online and offline, so that the apps show pages as browsers do. `crates/search` folds, ranks
+   and sorts names in Rust as `packages/core/src/search` does, with the same tables and test cases.
+   `crates/library` keeps the copy, with columns and indexes to select by, and reads from it.
+
+   Measured with 100,000 tracks on a Pixel 10a (`crates/library/examples/measure.rs`): the first copy
+   takes 7.5 s and 303 MB, a page of a list 7 to 14 ms, a search 18 to 365 ms, and taking over one
+   edit less than 20 ms. The steps:
+
+   1. The remaining requests: views, tracks to play, entities by ID, artists by name, similar names,
+      and `tag:` in searches. Compare them with the answers of `packages/core`.
+   2. A feed of changes for the host, from `entity_changes`, some hundreds of entities at a time, also
+      for the first copy. The host reads it by itself, and pages only learn the new revision. For a
+      managed profile, it includes what becomes visible or hidden.
+   3. The host uses `crates/library`. Its present table of entities is dropped and read again.
+   4. Edits that wait to be sent. The page computes what they make of the entities, with
+      `applyPendingCommands` as now, and gives the results to the host, which shows them in place of
+      its own until they are sent. So lists and search have them too, and offline editing stays.
+   5. The apps use `ServerLibrary`, with the host as the server, which leaves `DeviceLibrary` to what
+      browsers saved.
+
 6. **Removal** of the whole-library responses and caches.

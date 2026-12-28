@@ -270,6 +270,8 @@ export default defineConfig({
             "Cargo.lock",
             "crates/transcoder/src/**",
             "crates/**",
+            // `crates/search` has the tables and test cases of the core.
+            "packages/core/src/search/**",
             "!apps/native/src-tauri/gen/**",
             "crates/transcoder/examples/**",
           ],
@@ -348,6 +350,8 @@ export default defineConfig({
             "Cargo.lock",
             "crates/transcoder/src/**",
             "crates/**",
+            // `crates/search` has the tables and test cases of the core.
+            "packages/core/src/search/**",
             "!apps/native/src-tauri/gen/**",
             "crates/transcoder/examples/**",
           ],
