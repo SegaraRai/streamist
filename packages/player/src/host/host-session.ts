@@ -26,10 +26,8 @@ import type { HostMessage, HostNetwork, HostScope, OpenMessage, PageMessage } fr
 
 /** Prefix for placeholder artwork IDs resolved to data URLs before native player calls. */
 const READY_ARTWORK = "ready:";
-const KEPT_ARTWORK = 16;
 
-/** Max time (ms) a command waits for the host library cache to populate after sign-in. */
-const LIBRARY_WAIT_MILLIS = 20_000;
+const KEPT_ARTWORK = 16;
 
 export interface HostSessionOptions {
   /** Creates an `ApiTransport` for the given host scope. */
@@ -66,7 +64,6 @@ export class HostSession {
   readonly #options: HostSessionOptions;
   readonly #listeners = new Map<string, Set<(payload: never) => void>>();
   readonly #artwork = new Map<string, string>();
-  readonly #libraryWaits = new Set<() => void>();
   readonly #sending = new Map<string, Promise<void>>();
   #open: Open | null = null;
   /** Serialized queue of incoming host/page operations so commands run in arrival order. */
@@ -124,10 +121,7 @@ export class HostSession {
       case "library": {
         const { scope, library } = this.#open ?? {};
         if (scope?.account === event.account && scope.profile === event.profile) {
-          library?.changed();
-          for (const ready of this.#libraryWaits) {
-            ready();
-          }
+          library?.renew();
           this.#changed();
         }
       }
@@ -223,7 +217,6 @@ export class HostSession {
         }
         return;
       case "command":
-        await this.#libraryPresent(open);
         // Do not await: a slow track load must not block subsequent commands.
         void player.command(message.command);
         return;
@@ -283,7 +276,7 @@ export class HostSession {
     await now?.player.leave();
 
     const scope = { account, profile };
-    const library = new HostLibrary(this.#bridge, scope);
+    const library = new HostLibrary(this.#options.api(scope));
     const device = new HostSettingsState(settings, (volume) => {
       this.#publish(scope, {
         type: "volume",
@@ -337,27 +330,11 @@ export class HostSession {
       .then(async () => {
         const kept = this.#bridge.libraryRevision(scope.account, scope.profile);
         if (kept !== null && (revision === null || revision > kept)) {
-          await this.#options.api(scope).request(`/library/sync?after=${String(kept)}`);
+          await this.#options.api(scope).request("/library/revision");
         }
       })
       .catch(() => {});
     return this.#pulling;
-  }
-
-  /** Waits for the host library cache to become available if a command arrives right after sign-in. */
-  #libraryPresent({ library }: Open): Promise<void> | void {
-    if (library.present) {
-      return;
-    }
-    return new Promise((resolve) => {
-      const ready = () => {
-        clearTimeout(timer);
-        this.#libraryWaits.delete(ready);
-        resolve();
-      };
-      const timer = setTimeout(ready, LIBRARY_WAIT_MILLIS);
-      this.#libraryWaits.add(ready);
-    });
   }
 
   #environment(opening: OpenMessage, open: () => Open): PlayerEnvironment {

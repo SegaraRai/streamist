@@ -112,7 +112,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     stretch("tracks of an artist", artist);
     time("order of all tracks", || {
-        Reader::new(&connection, 1).track_ids().unwrap()
+        Reader::new(&connection, 1)
+            .context_tracks(None, "2100-01-01T00:00:00.000Z")
+            .unwrap()
     });
     for query in [
         "夜空",

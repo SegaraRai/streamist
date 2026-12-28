@@ -36,8 +36,10 @@ use crate::{
         sign_out,
     },
     media_store::MediaStore,
-    offline::{Kept, Offline},
-    playback,
+    offline::{
+        Database, LibraryError, Offline,
+        sync::{self, SyncError},
+    },
 };
 
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
@@ -150,6 +152,13 @@ async fn forward_api(
         };
     }
 
+    let library = LibraryRequest::parse(&parts.method, &path, parts.uri.query(), &body);
+    if let Some(request) = library
+        && let Some(response) = host.answer(&scope, &account, &profile, request).await
+    {
+        return response;
+    }
+
     if parts.method == http::Method::GET && host.is_unreachable(&account) {
         let message = "the server could not be reached a moment ago";
         return offline_answer(host.offline, account, profile, &path_and_query, message).await;
@@ -165,29 +174,9 @@ async fn forward_api(
     host.found(&account, !matches!(answer, Err(AuthError::Network(_))));
     match answer {
         Ok((status, headers, body)) => {
-            let body = if status.is_success() && parts.method == http::Method::GET {
-                let (body, kept) = keep_library(
-                    host.offline.clone(),
-                    account.clone(),
-                    profile.clone(),
-                    path_and_query,
-                    &headers,
-                    body,
-                )
-                .await;
-                if !kept {
-                    // Cached library revision fell behind the page's sync delta; refresh full snapshot.
-                    tauri::async_runtime::spawn(read_library(
-                        host.offline,
-                        scope,
-                        account,
-                        profile,
-                    ));
-                }
-                body
-            } else {
-                body
-            };
+            if status.is_success() && path_and_query.starts_with(PAGE_PREFIX) {
+                host.keep_session(&account, &profile, body.clone()).await;
+            }
             let mut response = Response::new(Body::from(body));
             *response.status_mut() = status;
             *response.headers_mut() = headers;
@@ -234,12 +223,9 @@ async fn offline_answer(
     path_and_query: &str,
     message: &str,
 ) -> Response {
-    let saved = if path_and_query == LIBRARY_PATH {
-        saved_library(offline, account, profile, false).await
-    } else if path_and_query.starts_with(PAGE_LIBRARY_PREFIX) {
-        saved_library(offline, account, profile, true).await
-    } else {
-        None
+    let saved = match path_and_query.strip_prefix(PAGE_PREFIX) {
+        Some(query) => saved_page(offline, account, profile, query).await,
+        None => None,
     };
     let mut response = saved.unwrap_or_else(|| api_error(StatusCode::BAD_GATEWAY, message));
     response
@@ -249,115 +235,199 @@ async fn offline_answer(
 }
 
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
-/// Full and partial library bootstrap API paths.
-const LIBRARY_PATH: &str = "/api/bootstrap";
-const PAGE_LIBRARY_PREFIX: &str = "/api/bootstrap?";
-const SYNC_PREFIX: &str = "/api/library/sync?after=";
+/// What pages are rendered from.
+const PAGE_PREFIX: &str = "/api/bootstrap?";
 
-/// Fetches a full `/api/bootstrap` snapshot in the background to resync the offline cache.
-async fn read_library(offline: Offline, scope: Scope, account: String, profile: String) {
-    let answer = scope
-        .api_response(
-            &http::Method::GET,
-            LIBRARY_PATH,
-            &http::HeaderMap::new(),
-            Vec::new(),
-        )
-        .await;
-    if let Ok((status, headers, body)) = answer
-        && status.is_success()
-    {
-        keep_library(
-            offline,
-            account,
-            profile,
-            LIBRARY_PATH.to_owned(),
-            &headers,
-            body,
-        )
-        .await;
+/// A request for the library that the host has something to do with.
+enum LibraryRequest {
+    /// Asked by pages to learn of changes, which the host takes over first.
+    Revision,
+    /// Tells what edits that wait to be sent make of the library.
+    Pending(Bytes),
+    /// Asks for a new copy.
+    CopyAgain,
+    Read(streamist_library::Request),
+}
+
+impl LibraryRequest {
+    fn parse(method: &http::Method, path: &str, query: Option<&str>, body: &Bytes) -> Option<Self> {
+        match (method.as_str(), path) {
+            ("GET", "library/revision") => Some(Self::Revision),
+            ("PUT", "library/pending") => Some(Self::Pending(body.clone())),
+            ("DELETE", "library/copy") => Some(Self::CopyAgain),
+            (method, path) => streamist_library::Request::parse(
+                method,
+                &format!("/{path}"),
+                query.unwrap_or_default(),
+                body,
+            )
+            .map(Self::Read),
+        }
     }
 }
 
-/// Updates the offline library cache from a bootstrap or sync response. Returns the original body
-/// and `false` if a sync delta did not match the cached revision (signaling a full refetch).
-async fn keep_library(
-    offline: Offline,
-    account: String,
-    profile: String,
-    path_and_query: String,
-    _headers: &http::HeaderMap,
-    body: Vec<u8>,
-) -> (Vec<u8>, bool) {
-    let after = path_and_query
-        .strip_prefix(SYNC_PREFIX)
-        .and_then(|after| after.parse::<i64>().ok());
-    let aggregate =
-        path_and_query == LIBRARY_PATH || path_and_query.starts_with(PAGE_LIBRARY_PREFIX);
-    if !aggregate && after.is_none() {
-        return (body, true);
-    }
-    // Wait for the DB write before returning the response so subsequent sync requests see the new revision.
-    let body = Bytes::from(body);
-    let answer = body.clone();
-    let kept = tauri::async_runtime::spawn_blocking(move || {
-        let database = &offline.database;
-        let kept = if aggregate {
-            database.save_aggregate(&account, &profile, &answer)
-        } else {
-            match after {
-                Some(after) => database.save_changes(&account, &profile, after, &answer),
-                None => Ok(Kept::Unchanged),
+impl Host {
+    /// Answers a request from the copy of the library, or returns `None` for the server to answer it,
+    /// as long as the copy is not complete.
+    async fn answer(
+        &self,
+        scope: &Scope,
+        account: &str,
+        profile: &str,
+        request: LibraryRequest,
+    ) -> Option<Response> {
+        match request {
+            LibraryRequest::Revision => self.follow(scope, account, profile).await,
+            LibraryRequest::CopyAgain => {
+                self.with_library(account, profile, Database::copy_again)
+                    .await;
+                Some(json_response(r#"{"ok":true,"data":null}"#))
             }
-        };
-        if matches!(kept, Ok(Kept::Changed)) {
-            playback::library_changed(&account, &profile);
+            LibraryRequest::Pending(body) => {
+                let shown = self
+                    .with_library(account, profile, move |database, account, profile| {
+                        database.set_pending(account, profile, &body)
+                    })
+                    .await;
+                Some(json_response(format!(
+                    r#"{{"ok":true,"data":{{"shown":{}}}}}"#,
+                    shown.unwrap_or(false)
+                )))
+            }
+            LibraryRequest::Read(request) => {
+                let stored = matches!(request, streamist_library::Request::Stored { .. });
+                let answer = self
+                    .with_library(account, profile, move |database, account, profile| {
+                        database.answer(account, profile, &request)
+                    })
+                    .await
+                    .flatten();
+                match answer {
+                    Some(body) => Some(json_response(body)),
+                    // The server does not know this request.
+                    None if stored => Some(api_error(
+                        StatusCode::CONFLICT,
+                        "The library is not on this device yet",
+                    )),
+                    None => None,
+                }
+            }
         }
-        kept
-    })
-    .await;
-    let kept = match kept {
-        Ok(Ok(kept)) => kept != Kept::Missed,
-        Ok(Err(error)) => {
-            eprintln!("could not keep the library for offline use: {error}");
-            true
+    }
+
+    async fn with_library<T: Send + 'static>(
+        &self,
+        account: &str,
+        profile: &str,
+        run: impl FnOnce(&Database, &str, &str) -> Result<T, LibraryError> + Send + 'static,
+    ) -> Option<T> {
+        let offline = self.offline.clone();
+        let (account, profile) = (account.to_owned(), profile.to_owned());
+        tauri::async_runtime::spawn_blocking(move || run(&offline.database, &account, &profile))
+            .await
+            .ok()?
+            .inspect_err(|error| eprintln!("the library on this device failed: {error}"))
+            .ok()
+    }
+
+    /// Brings the copy up to date and answers with its revision. The first copy is made in the
+    /// background, while pages ask the server.
+    async fn follow(&self, scope: &Scope, account: &str, profile: &str) -> Option<Response> {
+        let ready = self
+            .with_library(account, profile, Database::library_revision)
+            .await
+            .flatten()
+            .is_some();
+        if !ready {
+            if !sync::is_running(account, profile) {
+                let (offline, scope) = (self.offline.clone(), scope.clone());
+                let (account, profile) = (account.to_owned(), profile.to_owned());
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = sync::sync(&offline, &scope, &account, &profile).await {
+                        eprintln!("could not copy the library: {error}");
+                    }
+                });
+            }
+            return None;
         }
-        Err(_) => true,
-    };
-    (body.into(), kept)
+        if self.is_unreachable(account) {
+            return None;
+        }
+        let synced = sync::sync(&self.offline, scope, account, profile).await;
+        self.found(
+            account,
+            !matches!(synced, Err(SyncError::Auth(AuthError::Network(_)))),
+        );
+        Some(match synced {
+            Ok(revision) => {
+                json_response(format!(r#"{{"ok":true,"data":{{"revision":{revision}}}}}"#))
+            }
+            Err(SyncError::Refused(status, body)) => {
+                let mut response = json_response(body);
+                *response.status_mut() = status;
+                response
+            }
+            // Asking the server for its revision fails in the same way.
+            Err(SyncError::Auth(_)) => return None,
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+        })
+    }
+
+    async fn keep_session(&self, account: &str, profile: &str, body: Vec<u8>) {
+        self.with_library(account, profile, move |database, account, profile| {
+            database.save_session(account, profile, &body)
+        })
+        .await;
+    }
 }
 
-async fn saved_library(
-    offline: Offline,
-    account: String,
-    profile: String,
-    rendering: bool,
-) -> Option<Response> {
-    let saved = tauri::async_runtime::spawn_blocking(move || {
-        offline
-            .database
-            .saved_bootstrap(&account, &profile, rendering)
-    })
-    .await
-    .ok()?
-    .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
-    .ok()??;
-    // Session and profiles are stored separately from the library entities. Offline playback state
-    // always comes from the device's own IndexedDB cache, never from a stale live session.
-    if !saved.session.starts_with('{') {
-        return None;
-    }
-    let fields = saved.session.strip_suffix('}')?;
-    let library = saved.body.strip_prefix(r#"{"ok":true,"data":"#)?;
-    let body = format!(r#"{{"ok":true,"data":{fields},"playback":null,"library":{library}}}"#);
-    let mut response = Response::new(Body::from(body));
+fn json_response(body: impl Into<Body>) -> Response {
+    let mut response = Response::new(body.into());
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
+}
+
+/// Renders a page from the copy of the library.
+async fn saved_page(
+    offline: Offline,
+    account: String,
+    profile: String,
+    query: &str,
+) -> Option<Response> {
+    let of = |name: &str| {
+        url::form_urlencoded::parse(query.as_bytes())
+            .find(|(each, _)| each == name)
+            .map(|(_, value)| value.into_owned())
+            .unwrap_or_default()
+    };
+    let (view, search) = (of("view"), of("q"));
+    let saved = tauri::async_runtime::spawn_blocking(move || {
+        offline
+            .database
+            .saved_page(&account, &profile, &view, &search)
+    })
+    .await
+    .ok()?
+    .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
+    .ok()??;
+    // Offline playback state always comes from this device, never from a stale live session.
+    let fields = saved.session.strip_suffix('}')?;
+    let library = saved.library;
+    let mut response = json_response(format!(
+        r#"{{"ok":true,"data":{fields},"playback":null,"library":{library}}}}}"#
+    ));
     if let Some(profile_id) = saved.profile_id {
-        headers.insert(PROFILE_HEADER, profile_id.parse().ok()?);
+        response
+            .headers_mut()
+            .insert(PROFILE_HEADER, profile_id.parse().ok()?);
     }
     Some(response)
 }
@@ -637,51 +707,65 @@ mod tests {
             let get = async |path: &str| {
                 forward_api(
                     State(host.clone()),
-                    Path((account.clone(), "owner".into(), path.into())),
-                    Request::new(Body::empty()),
+                    Path((
+                        account.clone(),
+                        "owner".into(),
+                        path.split('?').next().unwrap().into(),
+                    )),
+                    Request::builder()
+                        .uri(format!("/{path}"))
+                        .body(Body::empty())
+                        .unwrap(),
                 )
                 .await
             };
 
-            // Before any library is cached, offline fallback returns HTTP 502.
-            let response = get("bootstrap").await;
-            assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-            assert!(response.headers().contains_key(OFFLINE_HEADER));
+            // Without a copy of the library, nothing can be answered.
+            for path in [
+                "bootstrap?view=settings",
+                "library/part?view=settings",
+                "library/revision",
+            ] {
+                let response = get(path).await;
+                assert_eq!(response.status(), StatusCode::BAD_GATEWAY, "{path}");
+                assert!(response.headers().contains_key(OFFLINE_HEADER));
+            }
 
-            let aggregate = serde_json::json!({"ok":true,"data":{
+            let session = serde_json::json!({"ok":true,"data":{
                 "session":{"revision":3}, "profiles":{"activeProfileId":"owner","profiles":[]},
-                "playback":null,"library":{"revision":3,"entities":[]}
             }});
-            keep_library(
-                host.offline.clone(),
-                account.clone(),
-                "owner".into(),
-                LIBRARY_PATH.into(),
-                &http::HeaderMap::new(),
-                serde_json::to_vec(&aggregate).unwrap(),
-            )
-            .await;
-            let response = get("bootstrap").await;
-            assert_eq!(response.status(), StatusCode::OK);
-            assert!(response.headers().contains_key(OFFLINE_HEADER));
-            let body = axum::body::to_bytes(response.into_body(), 1024)
-                .await
-                .unwrap();
-            assert_eq!(
-                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
-                aggregate
-            );
-            let response =
-                saved_library(host.offline.clone(), account.clone(), "owner".into(), true)
+            host.keep_session(&account, "owner", session.to_string().into_bytes())
+                .await;
+            let step = serde_json::json!({"ok":true,"data":{
+                "copy":"1:a","restart":true,"cursor":1,"revision":3,"more":false,
+                "entities":[{"entityType":"tag","id":"t","name":"Live"}],"deleted":[],"visible":null,
+            }});
+            let step = crate::offline::Step::parse(step.to_string().as_bytes()).unwrap();
+            let database = &host.offline.database;
+            database.apply(&account, "owner", &step).unwrap();
+            database.finish(&account, "owner", &step).unwrap();
+
+            let body = async |path: &str| {
+                let response = get(path).await;
+                assert_eq!(response.status(), StatusCode::OK, "{path}");
+                let offline = response.headers().contains_key(OFFLINE_HEADER);
+                let body = axum::body::to_bytes(response.into_body(), 4096)
                     .await
                     .unwrap();
-            let body = axum::body::to_bytes(response.into_body(), 1024)
-                .await
-                .unwrap();
-            assert_eq!(
-                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
-                aggregate
-            );
+                let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                (body["data"].clone(), offline)
+            };
+            let (page, offline) = body("bootstrap?view=settings").await;
+            assert!(offline);
+            assert_eq!(page["session"]["revision"], 3);
+            assert_eq!(page["library"]["part"]["view"], "settings");
+            assert_eq!(page["library"]["entities"][0]["name"], "Live");
+            // Pages have all of the library here, whether or not the server is there.
+            let (part, offline) = body("library/part?view=settings").await;
+            assert!(!offline);
+            assert_eq!(part["entities"][0]["name"], "Live");
+            let response = get("library/revision").await;
+            assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
 
             let response = get("library/jobs").await;
             assert_eq!(response.status(), StatusCode::BAD_GATEWAY);

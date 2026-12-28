@@ -86,8 +86,37 @@ CREATE TABLE opening (
 );
 ";
 
+/// Copies of libraries, whose entities are in the tables of `streamist_library`. Libraries that were
+/// kept in another form before are read again.
+const COPY_SCHEMA: &str = "
+DROP TABLE entity;
+DROP TABLE library;
+CREATE TABLE copy (
+  n INTEGER PRIMARY KEY,
+  account TEXT NOT NULL,
+  profile TEXT NOT NULL,
+  -- What pages need besides, from the last one that the server rendered.
+  session TEXT,
+  profile_id TEXT,
+  -- Whether all of the library was here once, so that pages can be answered from it.
+  ready INTEGER NOT NULL DEFAULT 0,
+  -- How far it has got; see `LibraryChangesRequestSchema` in `packages/core`.
+  name TEXT NOT NULL DEFAULT '',
+  cursor INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0,
+  seen TEXT NOT NULL DEFAULT '',
+  UNIQUE (account, profile)
+);
+";
+
 /// Ordered schema migrations: a database at `user_version = n` applies `MIGRATIONS[n..]`.
-const MIGRATIONS: [&str; 3] = [SCHEMA, PLAYER_SCHEMA, OPENING_SCHEMA];
+const MIGRATIONS: [&str; 5] = [
+    SCHEMA,
+    PLAYER_SCHEMA,
+    OPENING_SCHEMA,
+    COPY_SCHEMA,
+    streamist_library::SCHEMA,
+];
 
 /// Track queued for offline download.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +128,11 @@ pub struct Waiting {
     pub images: Vec<String>,
 }
 
-pub struct Database(Mutex<Connection>);
+pub struct Database {
+    writer: Mutex<Connection>,
+    /// Reads libraries while another step of one is written; without it, the writer does.
+    reader: Option<Mutex<Connection>>,
+}
 
 type Result<T> = rusqlite::Result<T>;
 
@@ -203,18 +236,22 @@ fn quarantine_corrupt(path: &Path) {
 
 impl Database {
     pub fn open(path: &Path) -> Result<Self> {
-        match Connection::open(path).and_then(Self::prepare) {
-            Ok(database) => Ok(database),
+        let mut database = match Connection::open(path).and_then(Self::prepare) {
+            Ok(database) => database,
             Err(error) if is_corrupt(&error) => {
                 eprintln!(
                     "offline database at {} is corrupt ({error}); recreating",
                     path.display()
                 );
                 quarantine_corrupt(path);
-                Self::prepare(Connection::open(path)?)
+                Self::prepare(Connection::open(path)?)?
             }
-            Err(error) => Err(error),
-        }
+            Err(error) => return Err(error),
+        };
+        let reader = Connection::open(path)?;
+        reader.pragma_update(None, "query_only", true)?;
+        database.reader = Some(Mutex::new(reader));
+        Ok(database)
     }
 
     fn prepare(mut connection: Connection) -> Result<Self> {
@@ -235,12 +272,23 @@ impl Database {
             transaction.pragma_update(None, "user_version", done + 1)?;
             transaction.commit()?;
         }
-        Ok(Self(Mutex::new(connection)))
+        Ok(Self {
+            writer: Mutex::new(connection),
+            reader: None,
+        })
     }
 
     pub(super) fn lock(&self) -> MutexGuard<'_, Connection> {
         // A panic rolls its transaction back, so the connection stays usable.
-        self.0
+        self.writer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(super) fn read(&self) -> MutexGuard<'_, Connection> {
+        self.reader
+            .as_ref()
+            .unwrap_or(&self.writer)
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -477,7 +525,8 @@ impl Database {
     pub fn forget_account(&self, account: &str) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        for table in ["library", "entity", "track", "player", "play", "opening"] {
+        super::library::forget(&transaction, account)?;
+        for table in ["track", "player", "play", "opening"] {
             transaction.execute(
                 &format!("DELETE FROM {table} WHERE account = ?1"),
                 [account],

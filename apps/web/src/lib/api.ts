@@ -1,9 +1,8 @@
-import { browser, version } from "$app/env";
+import { browser } from "$app/env";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
   ArtistsNamedResponseSchema,
-  BootstrapResponseSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
   EntityRedirectResponseSchema,
@@ -13,7 +12,6 @@ import {
   LibraryPartResponseSchema,
   LibraryRevisionResponseSchema,
   ListJobsResponseSchema,
-  PullChangesResponseSchema,
   ReadEntitiesResponseSchema,
   SimilarCollectionsResponseSchema,
   SystemReadinessResponseSchema,
@@ -26,7 +24,7 @@ import {
   type Session,
 } from "@streamist/core/api";
 import type { RetryJobRequest } from "@streamist/core/ingest";
-import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import type { LibraryListRequest, LibraryView } from "@streamist/core/library-part";
 import {
   ArtistMergePreviewSchema,
@@ -43,10 +41,14 @@ import { unpackIds, type TrackIdsRequest } from "@streamist/core/playback";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts";
+import {
+  entitiesToEdit,
+  pendingChanges,
+  type PendingChanges,
+} from "#lib/library/pending-commands.ts";
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
-import { platform } from "#platform/client";
 import { purgeOfflineFiles } from "#platform/offline-store";
 
 export class ApiRequestError extends LocalizedError {
@@ -148,24 +150,6 @@ export async function getSystemReadiness(client: ClientContext) {
   );
 }
 
-/**
- * Returns whether the locally cached library can be updated incrementally: it must have been
- * written by the current release and under the active profile's current policy revision.
- */
-export async function savedLibraryIsCurrent(
-  client: ClientContext,
-  userId: string,
-  policyRevision: number,
-): Promise<boolean> {
-  const state = await databaseFor(client, userId).state.get("sync");
-  return state?.release === version && state.policyRevision === policyRevision;
-}
-
-async function fetchLibrary(client: ClientContext) {
-  const body = await requestJson(client, "/bootstrap");
-  return unwrap(BootstrapResponseSchema.parse(body)).library;
-}
-
 /** Reads a stretch of a list or of search results, with the entities it names. */
 export async function readList(
   client: ClientContext,
@@ -259,151 +243,67 @@ export async function readArtistsNamed(client: ClientContext, names: readonly st
   ).artists;
 }
 
-/** Fetches the full library snapshot and caches it in IndexedDB, falling back to cache offline. */
-export async function loadSnapshot(
-  client: ClientContext,
-  userId: string,
-  policyRevision: number | null,
-): Promise<{
-  entities: PublicLibraryEntity[];
-  revision: number;
-}> {
-  const db = databaseFor(client, userId);
-  try {
-    const snapshot = await fetchLibrary(client);
-    await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
-    return snapshot;
-  } catch (error) {
-    // Only an actual connectivity failure may fall back to cached user data.
-    // Authentication, server and schema failures must remain visible.
-    if (!(error instanceof TypeError)) {
-      throw error;
-    }
-    const state = await db.state.get("sync");
-    const cached = await db.entities.toArray();
-    if (state && cached.length) {
-      return {
-        entities: cached.map(({ value }) => value),
-        revision: state.revision,
-      };
-    }
-    throw error;
-  }
-}
-
 /**
- * Fetches the full library snapshot from the server without falling back to the local cache,
- * replacing the cached copy only after the request succeeds.
- */
-export async function refreshSnapshot(
-  client: ClientContext,
-  userId: string,
-  policyRevision: number | null,
-): Promise<{
-  entities: PublicLibraryEntity[];
-  revision: number;
-}> {
-  const snapshot = await fetchLibrary(client);
-  await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
-  return snapshot;
-}
-
-export async function cacheLibrarySnapshot(
-  client: ClientContext,
-  userId: string,
-  snapshot: { entities: PublicLibraryEntity[]; revision: number },
-  policyRevision: number | null,
-): Promise<void> {
-  const db = databaseFor(client, userId);
-  await db.transaction("rw", db.entities, db.state, async () => {
-    await db.entities.clear();
-    await db.entities.bulkPut(
-      snapshot.entities.map((entity) => ({
-        key: entityKey(entity.entityType, entity.id),
-        value: entity,
-      })),
-    );
-    await db.state.put({
-      key: "sync",
-      userId,
-      revision: snapshot.revision,
-      updatedAt: new Date().toISOString(),
-      release: version,
-      policyRevision,
-    });
-  });
-}
-
-/** Syncs the locally cached library with the server. Returns whether any data changed. */
-export async function pullChanges(client: ClientContext, userId: string): Promise<boolean> {
-  // Another tab or initial page load may update the local library while a sync request is in flight.
-  let outrun = false;
-  for (;;) {
-    const pulled = await pullOnce(client, userId);
-    if (pulled !== "outrun") {
-      return pulled === "changed" || outrun;
-    }
-    outrun = true;
-  }
-}
-
-/** Performs one sync pull; returns `"outrun"` if the local revision changed while in flight. */
-async function pullOnce(
-  client: ClientContext,
-  userId: string,
-): Promise<"changed" | "unchanged" | "outrun"> {
-  const db = databaseFor(client, userId);
-  const revision = (await db.state.get("sync"))?.revision ?? 0;
-  const data = unwrap(
-    PullChangesResponseSchema.parse(await requestJson(client, `/library/sync?after=${revision}`)),
-  );
-  if (!data.changed) {
-    return "unchanged";
-  }
-  return db.transaction("rw", db.entities, db.state, async () => {
-    const saved = await db.state.get("sync");
-    if (data.mode === "delta" && (saved?.revision ?? 0) !== revision) {
-      return "outrun";
-    }
-    if (data.mode === "snapshot") {
-      await db.entities.clear();
-    } else {
-      await db.entities.bulkDelete(
-        data.deleted.map(({ entityType, id }) => entityKey(entityType, id)),
-      );
-    }
-    await db.entities.bulkPut(
-      data.entities.map((entity) => ({
-        key: entityKey(entity.entityType, entity.id),
-        value: entity,
-      })),
-    );
-    await db.state.put({
-      ...saved,
-      key: "sync",
-      userId,
-      revision: data.revision,
-      updatedAt: new Date().toISOString(),
-    });
-    return "changed";
-  });
-}
-
-/**
- * Follows the library on the server: a native app copies what changed, and a browser, which asks the
- * server for what it shows, only notes the revision. Returns whether the library changed.
+ * Follows the library on the server. The host of a native app brings its copy of the library up to
+ * date before it answers. Returns whether the library changed.
  */
 export async function followLibrary(client: ClientContext, userId: string): Promise<boolean> {
-  if (platform !== "web") {
-    return pullChanges(client, userId);
-  }
   const { revision } = unwrap(
     LibraryRevisionResponseSchema.parse(await requestJson(client, "/library/revision")),
   );
   return noteRevision(client, userId, revision);
 }
 
-/** Notes the revision that a browser shows; returns whether it is another than before. */
+/** Has the host of a native app copy the library again from the start. */
+export async function forgetLibraryCopy(client: ClientContext): Promise<void> {
+  await requestJson(client, "/library/copy", {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Gives the host of a native app what edits that wait to be sent make of the library. Returns false
+ * as long as it has no copy of the library that could show them.
+ */
+export async function givePendingEdits(
+  client: ClientContext,
+  commands: readonly LibraryCommandEnvelope[],
+): Promise<boolean> {
+  let changed: PendingChanges = {
+    entities: [],
+    deleted: [],
+  };
+  if (commands.length > 0) {
+    let stored;
+    try {
+      stored = unwrap(
+        ReadEntitiesResponseSchema.parse(
+          await requestJson(client, "/library/pending/entities", {
+            method: "POST",
+            body: JSON.stringify(entitiesToEdit(commands)),
+          }),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        return false;
+      }
+      throw error;
+    }
+    changed = pendingChanges(stored.entities, commands);
+  }
+  const answer = (await requestJson(client, "/library/pending", {
+    method: "PUT",
+    body: JSON.stringify(changed),
+  })) as {
+    data: {
+      shown: boolean;
+    };
+  };
+  return answer.data.shown;
+}
+
+/** Notes the revision that this device shows; returns whether it is another than before. */
 export async function noteRevision(
   client: ClientContext,
   userId: string,
@@ -426,7 +326,7 @@ export async function noteRevision(
   });
 }
 
-/** Returns the library revision currently cached on this device. */
+/** Returns the revision of the library that this device last heard of. */
 export async function savedLibraryRevision(client: ClientContext, userId: string): Promise<number> {
   return (await databaseFor(client, userId).state.get("sync"))?.revision ?? 0;
 }

@@ -120,6 +120,53 @@ export const LibraryRevisionResponseSchema = apiResult(
   }),
 );
 
+/** Asks for what a device has to do so that its copy of the library is up to date. */
+export const LibraryChangesRequestSchema = z.object({
+  /** Which library the copy is of, as an earlier answer named it; empty for a new copy. */
+  copy: z.string().max(128).default(""),
+  /** The last change that it holds. */
+  cursor: z.coerce.number().int().nonnegative().default(0),
+  /** The revision for which it is complete, or 0. */
+  revision: z.coerce.number().int().nonnegative().default(0),
+  /** What a managed profile saw then, as `visible.seen` named it. */
+  seen: z.string().max(128).default(""),
+});
+
+export type LibraryChangesRequest = z.infer<typeof LibraryChangesRequestSchema>;
+
+/** One step of `LibraryChangesRequestSchema`. The native apps read it, in Rust. */
+export const LibraryChangesResponseSchema = apiResult(
+  z.object({
+    copy: z.string(),
+    /** Whether to empty the copy first, since it is of another library or in another form. */
+    restart: z.boolean(),
+    cursor: z.int().nonnegative(),
+    revision: RevisionSchema,
+    /** Whether to ask again, as the copy is not complete with this step. */
+    more: z.boolean(),
+    entities: z.array(PublicLibraryEntitySchema),
+    /** IDs of entities that are no more. */
+    deleted: z.array(z.string()),
+    /** For a managed profile, instead of entities, which it reads by ID; null if nothing changed. */
+    visible: z
+      .object({
+        seen: z.string(),
+        /** All that it sees, in the form of `packIds`; null if that is the same as before. */
+        ids: z.string().nullable(),
+        /** Entities to read again if the copy has them. */
+        changed: z.array(z.string()),
+      })
+      .nullable(),
+  }),
+);
+
+export type LibraryChanges = Extract<
+  z.infer<typeof LibraryChangesResponseSchema>,
+  {
+    ok: true;
+  }
+>["data"];
+
 /** A stretch of a list, with the entities that its items are and name. */
 export const LibraryListResponseSchema = apiResult(
   LibraryStretchSchema.extend({

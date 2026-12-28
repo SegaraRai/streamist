@@ -4,6 +4,11 @@ import { fileURLToPath } from "node:url";
 
 import { CUE_FRAMES_PER_SECOND } from "@streamist/core/cue";
 import { MAX_PALETTE_SWATCHES } from "@streamist/core/library";
+import {
+  LIST_STRETCH_MAX,
+  PART_COLLECTION_TRACKS,
+  PART_LIST_LENGTH,
+} from "@streamist/core/library-part";
 import { LIMITS } from "@streamist/core/limits";
 import {
   CURRENT_AUDIO_ANALYSIS_ALGORITHM,
@@ -59,6 +64,10 @@ it.each([
   [`${analysis}/silence.rs`, "MAX_GAPS", MAX_SILENCE_GAPS],
   [`${analysis}/waveform.rs`, "POINTS", MAX_WAVEFORM_POINTS],
   [`${host}/device_name.rs`, "MAX_UNITS", DEVICE_NAME_MAX_LENGTH],
+  ["crates/library/src/request.rs", "LIST_LENGTH", PART_LIST_LENGTH],
+  ["crates/library/src/request.rs", "STRETCH_MAX", LIST_STRETCH_MAX],
+  ["crates/library/src/read.rs", "COLLECTION_TRACKS", PART_COLLECTION_TRACKS],
+  ["crates/library/src/answer.rs", "PLAYED_TRACKS", LIMITS.playlistTracks],
 ])("has the same value in Rust and in the shared core: %s %s", (path, name, shared) => {
   expect(constant(path, name)).toBe(shared);
 });

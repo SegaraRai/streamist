@@ -2,7 +2,13 @@ import type { PublicLibraryEntity } from "@streamist/core/library";
 import type { LibraryCommand, LibraryCommandEnvelope } from "@streamist/core/management";
 import { expect, it } from "vite-plus/test";
 
-import { applyPendingCommands, isPendingEntry, readableCommands } from "./pending-commands.ts";
+import {
+  applyPendingCommands,
+  entitiesToEdit,
+  isPendingEntry,
+  pendingChanges,
+  readableCommands,
+} from "./pending-commands.ts";
 
 const library = [
   {
@@ -163,4 +169,39 @@ it("filters out queued commands that do not match the current schema", () => {
   const known = queued({ type: "tag.create", tagId: id(3), name: "BGM" });
   const old = queued({ type: "playlist.tracks.add", playlistId: id(3), trackId: id(4) });
   expect(readableCommands([old, known])).toEqual([known]);
+});
+
+it("tells what edits change, given what they need", () => {
+  const at = "2024-01-01T00:00:00.000Z";
+  const entity = (value: object) =>
+    ({ ...value, createdAt: at, updatedAt: at, revision: 1 }) as unknown as PublicLibraryEntity;
+  const track = entity({ entityType: "track", id: "t", albumId: "a", tagIds: ["g"], credits: [] });
+  const other = entity({ entityType: "track", id: "u", albumId: "b", tagIds: [], credits: [] });
+  const tag = entity({ entityType: "tag", id: "g", name: "Live" });
+  const list = entity({
+    entityType: "playlist",
+    id: "p",
+    title: "Set",
+    entries: [{ id: "1", trackId: "t" }],
+  });
+  const pending = [
+    { type: "tag.delete", tagId: "g" },
+    { type: "track.batchUpdate", trackIds: ["t"], patch: { genre: "Pop" } },
+    { type: "playlist.tracks.add", playlistId: "p", trackIds: ["u"] },
+    { type: "playlist.create", playlistId: "q", title: "New", trackIds: [] },
+  ].map((command, index) => ({
+    commandId: String(index),
+    createdAt: at,
+    baseRevision: 1,
+    command,
+  })) as unknown as LibraryCommandEnvelope[];
+
+  expect(entitiesToEdit(pending)).toEqual({ ids: ["g", "t", "p", "q"], referred: ["g"] });
+  const { entities, deleted } = pendingChanges([track, other, tag, list], pending);
+  expect(deleted).toEqual(["g"]);
+  expect(entities).toMatchObject([
+    { id: "t", tagIds: [], genre: "Pop" },
+    { id: "p", entries: [{ trackId: "t" }, { trackId: "u" }] },
+    { id: "q", title: "New" },
+  ]);
 });

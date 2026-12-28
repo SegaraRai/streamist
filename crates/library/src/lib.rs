@@ -2,12 +2,18 @@
 //! server shows of a library and answer the same requests, with the same JSON, as
 //! `apps/api/src/library/parts.ts` and `search.ts` do.
 
+mod answer;
+mod ids;
 mod read;
+mod request;
 mod schema;
 mod search;
 mod store;
 
+pub use answer::{answer, page};
+pub use ids::unpack_ids;
 pub use read::{Kind, Reader, Stretch, StretchRequest};
+pub use request::{Besides, Played, Request};
 pub use schema::SCHEMA;
 pub use store::Store;
 

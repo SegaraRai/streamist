@@ -157,33 +157,26 @@ class Hub {
   }
 }
 
-const libraryLines = JSON.stringify({
-  tracks: TRACKS.map((id, index) => [id, "album", 1, index + 1, null, [["artist", "primary"]]]),
-  albums: { album: ["artist"] },
-});
-
-const entities = (id: string) =>
-  JSON.stringify([
-    {
-      entityType: "track",
-      id,
-      albumId: "album",
-      title: `Track ${id}`,
-      durationMs: 100_000,
-      credits: [],
-      analysis: {},
-      variants: [
-        {
-          path: address(id),
-          format: "opus",
-          purpose: "stream",
-          mediaType: "audio/webm; codecs=opus",
-          bitrateKbps: 192,
-          byteSize: 1_000,
-        },
-      ],
-    },
-  ]);
+const entities = (ids: readonly string[]) =>
+  ids.map((id) => ({
+    entityType: "track",
+    id,
+    albumId: "album",
+    title: `Track ${id}`,
+    durationMs: 100_000,
+    credits: [],
+    analysis: {},
+    variants: [
+      {
+        path: address(id),
+        format: "opus",
+        purpose: "stream",
+        mediaType: "audio/webm; codecs=opus",
+        bitrateKbps: 192,
+        byteSize: 1_000,
+      },
+    ],
+  }));
 
 /** Builds a `HostSession` and `HostLink` harness wired like the Tauri app. */
 function app() {
@@ -210,7 +203,7 @@ function app() {
     message: null,
     plays: true,
   };
-  let library: string | null = libraryLines;
+  let answers = true;
   let page: ((message: HostMessage) => void) | null = null;
   const bridge: HostBridge = {
     invoke: player.invoke,
@@ -221,7 +214,7 @@ function app() {
       return page !== null;
     },
     playsWhenClosed: () => opened.plays,
-    libraryRevision: () => (library ? 7 : null),
+    libraryRevision: () => 7,
     loadOpening: () => opened.message,
     saveOpening: (_account, _profile, message) => {
       opened.message = message;
@@ -229,9 +222,6 @@ function app() {
     forgetOpening: () => {
       opened.message = null;
     },
-    libraryLines: () => library,
-    trackEntities: (_account, _profile, id) =>
-      library && TRACKS.includes(id as TrackId) ? entities(id) : "[]",
     savedTrack: () => null,
     loadPlayer: (account) => saved.get(account) ?? null,
     savePlayer: (account, _profile, json) => void saved.set(account, json),
@@ -251,7 +241,18 @@ function app() {
     new HostSession(bridge, {
       api: ({ account }) =>
         ({
-          request: async (path: string) => {
+          request: async (path: string, init?: RequestInit) => {
+            if (path === "/library/entities") {
+              if (!answers) {
+                throw new TypeError("offline");
+              }
+              const { ids } = JSON.parse(init!.body as string) as { ids: TrackId[] };
+              return Response.json({
+                data: {
+                  entities: entities(ids.filter((id) => TRACKS.includes(id))),
+                },
+              });
+            }
             sent.push(`${account} ${path}`);
             return new Response();
           },
@@ -333,8 +334,8 @@ function app() {
       return host;
     },
     opened,
-    setLibrary: (lines: string | null) => {
-      library = lines;
+    setLibraryAnswers: (value: boolean) => {
+      answers = value;
     },
   };
 }
@@ -493,17 +494,18 @@ it("restores and plays the last local queue when the hub is unreachable", async 
   expect(again.state()?.playing).toBe(true);
 });
 
-it("waits for the host library cache to populate before executing a command", async () => {
-  const { receive, player, openPage, setLibrary } = app();
-  setLibrary(null);
+it("plays once the library answers", async () => {
+  const { player, openPage, setLibraryAnswers } = app();
+  setLibraryAnswers(false);
   const page = openPage("one");
   await settle();
   void page.link.command(play);
   await settle(1_000);
-  expect(player.log).toEqual([]);
+  expect(player.snapshot.playing).toBe(false);
 
-  setLibrary(libraryLines);
-  receive({ from: "library", account: "one", profile: "owner" });
+  player.log = [];
+  setLibraryAnswers(true);
+  void page.link.command(play);
   await settle();
   expect(player.log).toEqual(["load one a", "play"]);
 });
@@ -664,7 +666,7 @@ describe("without an open page", () => {
     hubs.one.handlers.onLibrary(7);
     hubs.one.handlers.onLibrary(8);
     await settle();
-    expect(sent.filter((path) => path.includes("library"))).toEqual(["one /library/sync?after=7"]);
+    expect(sent.filter((path) => path.includes("library"))).toEqual(["one /library/revision"]);
 
     const page = openPage("one");
     await settle();

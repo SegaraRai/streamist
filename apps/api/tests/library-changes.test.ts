@@ -1,8 +1,10 @@
 import { randomUUIDv7 } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import type { LibraryChanges } from "@streamist/core/api";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { librarySqlRows, type LibrarySqlRow } from "@streamist/core/library-sql";
+import { unpackIds } from "@streamist/core/playback";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
@@ -100,14 +102,85 @@ function expectedRows(library: LibraryDurableObject, caller: LibraryCaller): Row
   return sorted(rows);
 }
 
+/** A copy as the native apps keep it, following the steps for devices as `sync.rs` does. */
+function openDevice(library: LibraryDurableObject, caller: LibraryCaller) {
+  const entities = new Map<string, PublicLibraryEntity>();
+  let position = { copy: "", cursor: 0, revision: 0, seen: "" };
+  const put = (list: readonly PublicLibraryEntity[]) => {
+    for (const entity of list) {
+      entities.set(entity.id, entity);
+    }
+  };
+  return {
+    entities,
+    /** Returns how many entities it took. */
+    async catchUp(libraryName = "library"): Promise<number> {
+      for (let taken = 0; ;) {
+        const response = await library.changes(caller, libraryName, position);
+        const { data: step } = await response.json<{ data: LibraryChanges }>();
+        if (step.restart) {
+          entities.clear();
+        }
+        put(step.entities);
+        taken += step.entities.length;
+        for (const id of step.deleted) {
+          entities.delete(id);
+        }
+        if (step.visible) {
+          const { ids, changed } = step.visible;
+          const visible = new Set(ids === null ? entities.keys() : unpackIds(ids));
+          for (const id of [...entities.keys()].filter((held) => !visible.has(held))) {
+            entities.delete(id);
+          }
+          const wanted = [...new Set([...changed, ...visible])].filter(
+            (id) => changed.includes(id) || !entities.has(id),
+          );
+          if (wanted.length > 0) {
+            const { data: answer } = await library
+              .entities(caller, { ids: wanted })
+              .json<{ data: { entities: PublicLibraryEntity[] } }>();
+            // An image without renditions is not shown.
+            for (const id of wanted) {
+              entities.delete(id);
+            }
+            put(answer.entities);
+            taken += answer.entities.length;
+          }
+        }
+        position = {
+          copy: step.copy,
+          cursor: step.cursor,
+          revision: step.more ? 0 : step.revision,
+          seen: step.visible?.seen ?? position.seen,
+        };
+        if (!step.more) {
+          return taken;
+        }
+      }
+    },
+  };
+}
+
 /** Copies for the owner and every managed profile, compared with the library on each `check`. */
 function openCopies(library: LibraryDurableObject, owner: LibraryCaller) {
   const copies = data(library.profiles(owner)).profiles.map(({ id, kind }) => {
     const caller = kind === "owner" ? owner : { ...owner, profileId: id };
-    return { caller, ...openSandbox(library) };
+    return { caller, device: openDevice(library, caller), ...openSandbox(library) };
   });
   return async () => {
-    for (const { caller, db, sandbox } of copies) {
+    for (const { caller, device, db, sandbox } of copies) {
+      await device.catchUp();
+      library.publicSnapshotCache = null;
+      expect(device.entities).toEqual(
+        new Map(
+          projectedLibrary(library, requestedProfile(library, caller)).map((entity) => [
+            entity.id,
+            entity,
+          ]),
+        ),
+      );
+      expect(await device.catchUp()).toBe(0);
+
       const revision = await sandbox.catchUp({ library: "library", caller });
       expect(revision).toBe(library.revision());
       const tables = db
@@ -276,6 +349,15 @@ it(
     db.close();
   },
 );
+
+it("copies the library again to a device once it is another one", async () => {
+  const { db, library, owner } = await openFixture();
+  const device = openDevice(library, owner);
+  const all = await device.catchUp();
+  expect(all).toBeGreaterThan(5);
+  expect(await device.catchUp("restored")).toBe(all);
+  db.close();
+});
 
 it("compares a managed profile's copy again when the library changes meanwhile", async () => {
   const { db, library, owner, execute, ofType } = await openFixture();

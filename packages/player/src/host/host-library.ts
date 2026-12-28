@@ -1,102 +1,70 @@
-import type { Track } from "@streamist/client/library";
+import type { ApiTransport } from "@streamist/client/api-transport";
 import { viewLibrary } from "@streamist/client/library-view";
-import type { ContextTrack, CreditRole, PublicLibraryEntity } from "@streamist/core/library";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import { unpackIds } from "@streamist/core/playback";
 
+import { plainCell } from "../cell.ts";
 import type { PlayerLibrary } from "../environment.ts";
-import type { HostBridge } from "./bridge.ts";
-import type { HostScope } from "./protocol.ts";
+import { FetchedTracks } from "../fetched-tracks.ts";
 
-/** Maximum number of full `Track` objects retained in the LRU cache. */
-const KEPT_TRACKS = 200;
-
-type Credit = readonly [artistId: string, role: CreditRole];
-
-/** Compact representation of library track ordering and artist credits to minimize memory use. */
-interface LibraryLines {
-  readonly tracks: readonly (readonly [
-    id: string,
-    albumId: string,
-    discNumber: number | null,
-    trackNumber: number | null,
-    createdAt: string | null,
-    credits: readonly Credit[],
-  ])[];
-  /** Primary artist IDs for each album ID. */
-  readonly albums: Readonly<Record<string, readonly string[]>>;
+async function read<T>(answer: Promise<Response>): Promise<T> {
+  const response = await answer;
+  if (!response.ok) {
+    throw new Error(`The library answered with status ${String(response.status)}`);
+  }
+  return ((await response.json()) as { data: T }).data;
 }
 
 /**
- * Host-backed library view. Holds only compact sort/context metadata in memory and loads full
- * `Track` entities on demand with an LRU cache to stay within mobile memory limits.
+ * The library as the host's player sees it. It asks as pages do, so that the host answers from this
+ * device or, as long as the library is not here, has the server answer.
  */
-export class HostLibrary implements PlayerLibrary {
-  readonly #bridge: HostBridge;
-  readonly #scope: HostScope;
-  /** Cached compact track list; null when invalidated and awaiting reload from the host. */
-  #lines: ContextTrack[] | null = null;
-  #ids: ReadonlySet<string> = new Set();
-  #present = false;
-  readonly #kept = new Map<string, Track | null>();
+export class HostLibrary extends FetchedTracks implements PlayerLibrary {
+  /** Not held in memory; `fetcher` gets those that are played. */
+  readonly tracks = [];
+  readonly fetcher = this;
 
-  constructor(bridge: HostBridge, scope: HostScope) {
-    this.#bridge = bridge;
-    this.#scope = scope;
-  }
-
-  get tracks(): readonly ContextTrack[] {
-    if (!this.#lines) {
-      const json = this.#bridge.libraryLines(this.#scope.account, this.#scope.profile);
-      const { tracks, albums } = json
-        ? (JSON.parse(json) as LibraryLines)
-        : { tracks: [], albums: {} };
-      this.#present = json !== null;
-      this.#lines = tracks.map(([id, albumId, disc, number, createdAt, credits]) => ({
-        id,
-        albumId,
-        discNumber: disc ?? undefined,
-        trackNumber: number ?? undefined,
-        createdAt: createdAt ?? undefined,
-        credits: credits.map(([artistId, role]) => ({
-          artistId,
-          role,
-        })),
-        albumPrimaryArtistIds: albums[albumId],
-      }));
-      this.#ids = new Set(tracks.map(([id]) => id));
-    }
-    return this.#lines;
-  }
-
-  /** Returns whether the host has loaded the library (may still be syncing after sign-in). */
-  get present(): boolean {
-    return this.tracks.length > 0 || this.#present;
+  constructor(api: ApiTransport) {
+    super(
+      {
+        tracks: async (ids) => {
+          const { entities } = await read<{ entities: PublicLibraryEntity[] }>(
+            api.request("/library/entities", {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                ids,
+                names: true,
+              }),
+            }),
+          );
+          return viewLibrary(entities).tracks;
+        },
+        ids: async (request) => {
+          const parameters = new URLSearchParams(Object.entries(request) as [string, string][]);
+          const { startedAt, ids } = await read<{ startedAt: string; ids: string }>(
+            api.request(`/library/track-ids?${String(parameters)}`),
+          );
+          return {
+            startedAt,
+            ids: unpackIds(ids),
+          };
+        },
+      },
+      {
+        // Little, as phones give the player little memory.
+        step: 50,
+        kept: 200,
+        cell: plainCell,
+        map: () => new Map(),
+        untrack: (value) => value(),
+      },
+    );
   }
 
   has(id: string): boolean {
-    return this.tracks.length > 0 && this.#ids.has(id);
-  }
-
-  track(id: string): Track | null {
-    let track = this.#kept.get(id);
-    if (track === undefined) {
-      const entities = JSON.parse(
-        this.#bridge.trackEntities(this.#scope.account, this.#scope.profile, id),
-      ) as PublicLibraryEntity[];
-      track = viewLibrary(entities).tracks[0] ?? null;
-    } else {
-      this.#kept.delete(id);
-    }
-    // Refresh LRU order so the most recently accessed track is evicted last.
-    this.#kept.set(id, track);
-    if (this.#kept.size > KEPT_TRACKS) {
-      this.#kept.delete(this.#kept.keys().next().value as string);
-    }
-    return track;
-  }
-
-  /** Invalidates cached library metadata and tracks after a host library update. */
-  changed(): void {
-    this.#lines = null;
-    this.#kept.clear();
+    return !this.misses(id);
   }
 }

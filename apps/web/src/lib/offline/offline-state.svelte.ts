@@ -210,8 +210,8 @@ export class OfflineState {
   }
 
   /**
-   * Removes offline copies of tracks that are no longer in the library, and in browsers reads again
-   * what is kept to show the others, unless that is as the library is now. Never starts downloads.
+   * Removes offline copies of tracks that are no longer in the library, and reads again what is kept
+   * about the others, unless that is as the library is now. Never starts downloads.
    */
   async update({ force = false }: { force?: boolean } = {}): Promise<void> {
     if (this.#host.library.status !== "ready") {
@@ -220,7 +220,7 @@ export class OfflineState {
     const { library } = this.#host;
     clearTimeout(this.#later);
     const pause = this.#updatedAt + UPDATE_PAUSE_MS - performance.now();
-    if (library.saved && !force && pause > 0) {
+    if (!force && pause > 0) {
       this.#later = setTimeout(() => void this.update().catch(() => {}), pause);
       return;
     }

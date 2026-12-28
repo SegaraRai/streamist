@@ -16,12 +16,8 @@ export interface SyncState {
   userId: string;
   revision: number;
   updatedAt: string;
-  /** App release version that cached the full library snapshot (used to detect schema additions). */
-  release?: string;
-  /** Profile policy revision when cached (policy changes do not increment the library revision). */
-  policyRevision?: number | null;
   /**
-   * In browsers, the revision and policy at which the saved tracks were last read. Without it,
+   * The release, revision and policy at which the saved tracks were last read. Without it,
    * `entities` is the whole library that earlier versions kept.
    */
   savedAt?: string;

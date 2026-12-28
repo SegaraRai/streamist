@@ -35,7 +35,7 @@ stretches of long lists, and holds nothing else. Who answers differs:
 
 - A browser never mixes the two: online it asks the server, offline it shows what was saved.
 - Browsers do not edit offline. Their queue of commands only spans the moment until the server
-  answers. The apps keep offline editing for now; how, is decided with stage 5.
+  answers. The apps keep offline editing.
 - SQLite in the browser is not needed. It could later answer the same requests if waiting for the
   server proves too slow.
 
@@ -92,31 +92,22 @@ Each stage can be released on its own.
    waits for the library.
    Components take what they show from the functions of `watch-library.svelte.ts`, `page-list.svelte.ts`
    and `collection-page.svelte.ts`, which also have it read, whichever side holds the library.
-   They ask `LibraryState`, which has a `LibraryReader` answer: `ServerLibrary` in browsers that are
-   online, `DeviceLibrary` in the apps and for what a browser saved.
+   They ask `LibraryState`, which has a `LibraryReader` answer: `ServerLibrary`, or `DeviceLibrary` for
+   what a browser saved.
    Browsers no longer load the library. Offline they show the saved tracks and what surrounds them
    (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
    profile would show with rules being edited is computed on the server (`visibility-preview.ts`),
    which takes 0.4 s with 100,000 tracks.
-5. **Native apps.** In progress. The host answers the requests of `ServerLibrary` from its SQLite
-   copy, online and offline, so that the apps show pages as browsers do. `crates/search` folds, ranks
-   and sorts names in Rust as `packages/core/src/search` does, with the same tables and test cases.
-   `crates/library` keeps the copy, with columns and indexes to select by, and reads from it.
+5. **Native apps.** Done, but for measuring the first copy from Cloudflare. The host answers what
+   `ServerLibrary` asks from its SQLite copy, online and offline, so that the apps show pages as
+   browsers do. `crates/search` folds, ranks and sorts names in Rust as `packages/core/src/search`
+   does, with the same tables and test cases. `crates/library` keeps the copy and reads from it; its
+   answers are compared with those of `packages/core`. The copy follows `/library/changes` in steps of
+   2,000 entities (`offline/sync.rs`). The player in the host asks for tracks as pages do.
 
-   Measured with 100,000 tracks on a Pixel 10a (`crates/library/examples/measure.rs`): the first copy
-   takes 7.5 s and 303 MB, a page of a list 7 to 14 ms, a search 18 to 365 ms, and taking over one
-   edit less than 20 ms. The steps:
+   Measured with 100,000 tracks on a Pixel 10a (`crates/library/examples/measure.rs`): writing the
+   first copy takes 7.5 s and 303 MB, a page of a list 7 to 14 ms, a search 18 to 365 ms, and taking
+   over one edit less than 20 ms.
 
-   1. The remaining requests: views, tracks to play, entities by ID, artists by name, similar names,
-      and `tag:` in searches. Compare them with the answers of `packages/core`.
-   2. A feed of changes for the host, from `entity_changes`, some hundreds of entities at a time, also
-      for the first copy. The host reads it by itself, and pages only learn the new revision. For a
-      managed profile, it includes what becomes visible or hidden.
-   3. The host uses `crates/library`. Its present table of entities is dropped and read again.
-   4. Edits that wait to be sent. The page computes what they make of the entities, with
-      `applyPendingCommands` as now, and gives the results to the host, which shows them in place of
-      its own until they are sent. So lists and search have them too, and offline editing stays.
-   5. The apps use `ServerLibrary`, with the host as the server, which leaves `DeviceLibrary` to what
-      browsers saved.
-
-6. **Removal** of the whole-library responses and caches.
+6. **Removal** of the whole-library responses and caches: `/library/sync`, `/library/snapshot` and
+   `/bootstrap` without a view, once no installed app asks for them.

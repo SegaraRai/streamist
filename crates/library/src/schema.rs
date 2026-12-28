@@ -49,6 +49,13 @@ CREATE TABLE entry (
   PRIMARY KEY (playlist, position)
 ) WITHOUT ROWID;
 CREATE INDEX entry_track ON entry (track);
+-- What edits that wait to be sent hide: the entity as the server has it, or NULL if it has none.
+CREATE TABLE hidden (
+  copy INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  value TEXT,
+  PRIMARY KEY (copy, id)
+) WITHOUT ROWID;
 -- What is searched for, one line for each text of an item.
 CREATE TABLE searched (
   n INTEGER PRIMARY KEY REFERENCES item (n) ON DELETE CASCADE,

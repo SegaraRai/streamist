@@ -299,9 +299,9 @@ condition changes, not simply because an alternative becomes popular.
   a whole library offline. Revisit if SQLite in browsers becomes worth its size.
 - **The native host stores downloaded media and a library cache in SQLite; pending offline edits
   stay in Dexie.** The host must render pages and run downloads offline regardless of which page
-  is open, which WebView storage cannot support. The SQLite library cache is populated passively
-  from proxied API responses, requiring no extra page logic. Pending edits are validated, applied
-  optimistically, and flushed by code shared with the web app. Revisit if offline edits must
+  is open, which WebView storage cannot support. Pending edits are validated, applied
+  optimistically, and flushed by code shared with the web app, which gives the host the resulting
+  entities to show in lists and searches; so the host has no second implementation of edits. Revisit if offline edits must
   flush while no page is open or be visible in Android Auto.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.

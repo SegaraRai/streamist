@@ -11,10 +11,6 @@ export interface HostBridge {
   /** Returns whether playback should continue after the user closes the app window. */
   playsWhenClosed(): boolean;
 
-  /** Returns compact local library metadata as serialized `LibraryLines`, or null if unavailable. */
-  libraryLines(account: string, profile: string): string | null;
-  /** Returns serialized public entities for a track along with its album, artists, and tags. */
-  trackEntities(account: string, profile: string, id: string): string;
   /** Returns the local file URL for a downloaded track, or null if not cached. */
   savedTrack(account: string, profile: string, id: string): string | null;
 

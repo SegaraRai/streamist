@@ -11,6 +11,7 @@ export type {
   SavedPlayerSnapshot,
   TrackFetcher,
 } from "./environment.ts";
+export { FetchedTracks, type FetchedTracksOptions, type TrackSource } from "./fetched-tracks.ts";
 export { PlaybackHub, type PlaybackTarget } from "./hub.ts";
 export { postPlays } from "./plays-api.ts";
 export { PlayerCore, type PlayerFollower, type PlayerParts } from "./player-core.ts";

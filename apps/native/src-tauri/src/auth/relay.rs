@@ -1,6 +1,10 @@
-use std::time::Duration;
+use std::{io::Read, time::Duration};
 
-use reqwest::{StatusCode, header::HeaderMap};
+use flate2::read::GzDecoder;
+use reqwest::{
+    StatusCode,
+    header::{CONTENT_ENCODING, HeaderMap},
+};
 use url::Url;
 
 use super::{AuthError, manager::AuthManager, network_error};
@@ -43,6 +47,14 @@ fn rate_limit_wait(response: &reqwest::Response) -> Option<Duration> {
         .parse::<u64>()
         .ok()?;
     (seconds <= 60).then(|| Duration::from_secs(seconds.max(1)))
+}
+
+fn unzip(body: &[u8]) -> Result<Vec<u8>, AuthError> {
+    let mut plain = Vec::with_capacity(body.len() * 8);
+    GzDecoder::new(body)
+        .read_to_end(&mut plain)
+        .map_err(|error| AuthError::InvalidResponse(error.to_string()))?;
+    Ok(plain)
 }
 
 impl AuthManager {
@@ -112,6 +124,7 @@ impl AuthManager {
         if !path_and_query.starts_with("/api/") || path_and_query.contains("..") {
             return Err(AuthError::InvalidResponse("Invalid API path".into()));
         }
+        let large = path_and_query.starts_with("/api/library/");
         let token = self.access_token().await?;
         let url = self
             .profile
@@ -121,8 +134,8 @@ impl AuthManager {
             .request(method.clone(), url)
             .bearer_auth(token)
             .header("sec-streamist-native", "1")
-            // Responses are buffered and returned whole to the page, so disable transit compression.
-            .header("accept-encoding", "identity");
+            // Pages need no compression, but a library is many times smaller with it.
+            .header("accept-encoding", if large { "gzip" } else { "identity" });
         let mut forwarded: HeaderMap = headers
             .iter()
             .filter(|(name, _)| FORWARDED_REQUEST_HEADERS.contains(&name.as_str()))
@@ -145,10 +158,14 @@ impl AuthManager {
             let _ = self.delete_refresh_token();
         }
         let mut headers = response.headers().clone();
+        let zipped = headers
+            .get(CONTENT_ENCODING)
+            .is_some_and(|coding| coding == "gzip");
         for name in DROPPED_RESPONSE_HEADERS {
             headers.remove(*name);
         }
         let body = response.bytes().await.map_err(network_error)?.to_vec();
+        let body = if zipped { unzip(&body)? } else { body };
         Ok((status, headers, body))
     }
 

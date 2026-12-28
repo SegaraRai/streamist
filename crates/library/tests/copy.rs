@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use streamist_library::{Kind, Reader, SCHEMA, Store, Stretch, StretchRequest};
+use streamist_library::{Kind, Reader, Request, SCHEMA, Store, Stretch, StretchRequest, answer};
 
 const ALL: [Kind; 4] = [Kind::Track, Kind::Album, Kind::Artist, Kind::Playlist];
 
@@ -25,6 +25,30 @@ impl Library {
             .apply(entities.iter().map(String::as_str), deleted.iter().copied())
             .unwrap();
         transaction.commit().unwrap();
+    }
+
+    fn set_pending(&mut self, copy: i64, entities: &[Value], deleted: &[&str]) {
+        let entities: Vec<_> = entities.iter().map(Value::to_string).collect();
+        let transaction = self.0.transaction().unwrap();
+        Store::new(&transaction, copy)
+            .set_pending(entities.iter().map(String::as_str), deleted.iter().copied())
+            .unwrap();
+        transaction.commit().unwrap();
+    }
+
+    fn ask(&self, path: &str, body: &Value) -> Value {
+        let request = Request::parse("POST", path, "", body.to_string().as_bytes()).unwrap();
+        let answered = answer(&self.0, 1, 1, &request).unwrap();
+        serde_json::from_str::<Value>(&answered).unwrap()["data"].clone()
+    }
+
+    fn ids_of(&self, path: &str, body: &Value) -> Vec<String> {
+        self.ask(path, body)["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|each| each["id"].as_str().unwrap().to_owned())
+            .collect()
     }
 
     fn read(&self, copy: i64, request: StretchRequest<'_>) -> Stretch {
@@ -140,4 +164,76 @@ fn keeps_copies_apart_and_forgets_what_is_gone() {
     assert_eq!(entries(1), ["one"]);
     assert_eq!(entries(2), ["two", "one"]);
     assert_eq!(library.found(1, "two"), Vec::<String>::new());
+}
+
+#[test]
+fn reads_entities_with_what_goes_with_them() {
+    let mut library = Library::new();
+    library.apply(
+        1,
+        &[
+            artist("x", "Aoi"),
+            artist("y", "Haru"),
+            album("a", "Morning", "y"),
+            track("one", "a", 1, "x", "composer"),
+            track("two", "a", 2, "x", "vocalist"),
+            json!({ "entityType": "image", "id": "i", "owner": { "type": "album", "id": "a" } }),
+            json!({ "entityType": "attachment", "id": "f", "albumId": "a" }),
+            json!({ "entityType": "playlist", "id": "p", "title": "Set",
+                "entries": [{ "id": "1", "trackId": "two" }] }),
+        ],
+        &[],
+    );
+    let read = |ids: Value, besides: &str| {
+        library.ids_of("/library/entities", &json!({ "ids": ids, besides: true }))
+    };
+    assert_eq!(read(json!(["one", "gone"]), "other"), ["one"]);
+    assert_eq!(read(json!(["one"]), "names"), ["a", "one", "x", "y"]);
+    assert_eq!(read(json!(["two"]), "around"), ["a", "p", "two", "x", "y"]);
+    assert_eq!(
+        read(json!(["p"]), "contents"),
+        ["a", "f", "i", "p", "two", "x", "y"]
+    );
+    assert_eq!(
+        library.ask("/library/artists/named", &json!({ "names": ["ＡＯＩ"] }))["artists"],
+        json!([{ "id": "x", "title": "Aoi", "aliases": [], "credits": 2 }])
+    );
+}
+
+#[test]
+fn shows_edits_that_wait_in_place_of_what_the_server_has() {
+    let mut library = Library::new();
+    library.apply(
+        1,
+        &[
+            artist("x", "Aoi"),
+            album("a", "Morning", "x"),
+            track("one", "a", 1, "x", "primary"),
+            json!({ "entityType": "playlist", "id": "p", "title": "Set",
+                "entries": [{ "id": "1", "trackId": "one" }] }),
+        ],
+        &[],
+    );
+    library.set_pending(1, &[artist("x", "Haru"), artist("new", "Sora")], &["one"]);
+    assert_eq!(library.found(1, "haru"), ["a", "x"]);
+    assert_eq!(library.found(1, "sora"), ["new"]);
+    assert!(library.found(1, "one").is_empty());
+
+    // The server has none of it yet, which computing the edits again starts from.
+    let stored = library.ask(
+        "/library/pending/entities",
+        &json!({ "ids": ["x", "new"], "referred": ["a"] }),
+    );
+    let stored = stored["entities"].as_array().unwrap();
+    let ids: Vec<_> = stored.iter().map(|each| &each["id"]).collect();
+    assert_eq!(ids, ["one", "p", "x"]);
+    assert_eq!(stored[2]["name"], "Aoi");
+    assert_eq!(library.found(1, "haru"), ["a", "x"]);
+
+    // Changes on the server stay behind the edits until these are gone.
+    library.apply(1, &[artist("x", "Umi"), album("a", "Evening", "x")], &[]);
+    assert_eq!(library.found(1, "haru evening"), ["a"]);
+    library.set_pending(1, &[], &[]);
+    assert_eq!(library.found(1, "umi"), ["one", "a", "x"]);
+    assert!(library.found(1, "sora").is_empty());
 }

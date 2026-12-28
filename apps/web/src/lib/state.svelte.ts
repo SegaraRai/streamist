@@ -10,17 +10,13 @@ import { getContext, setContext, untrack } from "svelte";
 import { AppUpdate } from "#lib/about/app-update.svelte.ts";
 import {
   ApiRequestError,
-  cacheLibrarySnapshot,
   flushLibraryCommands,
   followLibrary,
+  forgetLibraryCopy,
   getJobs,
   getSession,
   getSystemReadiness,
-  loadSnapshot,
-  pullChanges,
-  refreshSnapshot,
   rememberSession,
-  savedLibraryIsCurrent,
   savedLibraryRevision,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -219,7 +215,7 @@ export class AppState {
     return (this.#initialising ??= this.#start(data));
   }
 
-  async #start({ session: initialSession, librarySnapshot: initialLibrary }: LayoutRouteData) {
+  async #start({ session: initialSession }: LayoutRouteData) {
     if (!browser) {
       return;
     }
@@ -300,48 +296,9 @@ export class AppState {
           console.error("Earlier uploads are unavailable", error);
         });
       }
-      const policyRevision = this.activeProfile?.policyRevision ?? null;
-      if (platform === "web") {
-        await library.open();
-        this.loaded = true;
-        await player.restore();
-        void player.connect();
-        void this.#trySync();
-        return;
-      }
-      if (
-        initialLibrary &&
-        !initialLibrary.part &&
-        (!initialLibrary.profileId || initialLibrary.profileId === this.activeProfileId)
-      ) {
-        library.load(initialLibrary.entities);
-        await player.restore();
-        void player.connect();
-        void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary, policyRevision)
-          .then(async () => {
-            // Apply pending offline commands immediately rather than waiting for the server.
-            await library.reload();
-            await this.#trySync();
-          })
-          .catch((error: unknown) => {
-            this.error = errorMessage(error, msg`Unable to load library`);
-          });
-        return;
-      }
-      if (
-        policyRevision !== null &&
-        (await savedLibraryIsCurrent(this.client, session.user.id, policyRevision))
-      ) {
-        // Pull changes before reloading if the local cache is behind the SSR snapshot revision.
-        const saved = await savedLibraryRevision(this.client, session.user.id);
-        if (saved < (initialLibrary?.revision ?? 0)) {
-          await pullChanges(this.client, session.user.id);
-        }
-        await library.reload();
-      } else {
-        const result = await loadSnapshot(this.client, session.user.id, policyRevision);
-        library.load(result.entities);
-      }
+      await library.open();
+      this.loaded = true;
+      await library.reload();
       await player.restore();
       void player.connect();
       void this.#trySync();
@@ -385,7 +342,7 @@ export class AppState {
   /** Shows what this device keeps, now that the server is out of reach. */
   #disconnected(): void {
     this.online = false;
-    void this.library.saved?.load();
+    void this.library.saved.load();
   }
 
   /** Called when a page or dialog could not read the library from the server. */
@@ -398,31 +355,23 @@ export class AppState {
   }
 
   /**
-   * Fetches a fresh full snapshot from the server and atomically replaces the cached library on
-   * this device. If the network request fails, existing cached data remains intact.
-   * Offline audio files remain untouched.
+   * Reads everything that this device shows and keeps of the library from the server again. Audio
+   * files that are saved offline stay.
    */
   async reloadLibraryFromServer(): Promise<void> {
     if (!this.user) {
       return;
     }
-    const userId = this.user.id;
-    await flushLibraryCommands(this.client, userId);
-    if (platform === "web") {
-      this.library.server.changed();
-      await this.offline.update({
-        force: true,
-      });
-      await this.refreshJobs();
-      return;
+    await flushLibraryCommands(this.client, this.user.id);
+    if (platform !== "web") {
+      await forgetLibraryCopy(this.client);
+      await followLibrary(this.client, this.user.id);
     }
-    const policyRevision = this.activeProfile?.policyRevision ?? null;
-    const result = await refreshSnapshot(this.client, userId, policyRevision);
-    this.library.load(result.entities);
     await this.library.reload();
-    if (this.online) {
-      await this.offline.update();
-    }
+    this.library.server.changed();
+    await this.offline.update({
+      force: true,
+    });
     await this.refreshJobs();
   }
 

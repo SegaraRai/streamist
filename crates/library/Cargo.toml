@@ -7,6 +7,7 @@ description = "A copy of a library on a device, which answers what pages ask of 
 publish.workspace = true
 
 [dependencies]
+form_urlencoded = "1.2.1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }

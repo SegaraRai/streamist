@@ -10,9 +10,13 @@ mod library;
 mod model;
 mod player;
 mod service;
+pub mod sync;
 
+pub use database::Database;
 pub use error::OfflineError;
-pub use library::Kept;
+pub use library::LibraryError;
+#[cfg(test)]
+pub use library::Step;
 pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
 pub use player::Opening;
 pub use service::{Offline, file_name, safe_id, start, tell_pages_of};

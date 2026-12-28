@@ -5133,6 +5133,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 name = "streamist-library"
 version = "0.10.0"
 dependencies = [
+ "form_urlencoded",
  "rusqlite",
  "serde",
  "serde_json",
@@ -5181,6 +5182,7 @@ dependencies = [
  "fetchlet",
  "fetchlet-http",
  "fetchlet-net",
+ "flate2",
  "fs4",
  "ico",
  "jni 0.21.1",
@@ -5196,6 +5198,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "streamist-library",
  "tauri",
  "tauri-build",
  "tauri-plugin-deep-link",

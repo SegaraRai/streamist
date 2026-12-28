@@ -3,6 +3,7 @@ import {
   type ArtistsNamedRequest,
   type EntityRedirectType,
   type LibrarySearchRequest,
+  type LibraryChangesRequest,
   type ReadEntitiesRequest,
   type SimilarCollectionsRequest,
 } from "@streamist/core/api";
@@ -44,7 +45,7 @@ import {
   previewArtistSplitChange,
   previewTrackBatchChange,
 } from "./change-previews.ts";
-import { copyEntities, copyStep, type CopyPosition, type CopyStep } from "./changes.ts";
+import { copyEntities, copyStep, deviceStep, type CopyPosition, type CopyStep } from "./changes.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import { entitiesWithContents, listEntities, scopedEntities } from "./contents.ts";
@@ -361,6 +362,22 @@ export class LibraryDurableObject extends DurableObject<Env> {
         revision: currentRevision(this),
         entities: nativeMediaEntities(entities, caller),
         next,
+      },
+    });
+  }
+
+  /** Tells a device what to do so that its copy of the library is up to date. */
+  async changes(
+    caller: LibraryCaller,
+    library: string,
+    request: LibraryChangesRequest,
+  ): Promise<Response> {
+    const step = await deviceStep(this, caller, library, request);
+    return Response.json({
+      ok: true,
+      data: {
+        ...step,
+        entities: nativeMediaEntities(step.entities, caller),
       },
     });
   }

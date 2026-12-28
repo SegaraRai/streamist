@@ -1,6 +1,9 @@
+import type { LibraryChanges, LibraryChangesRequest } from "@streamist/core/api";
 import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
 import type { LibrarySqlExtras } from "@streamist/core/library-sql";
+import { packIds } from "@streamist/core/playback";
 
+import { sha256 } from "../utils.ts";
 import { refreshAlbumAnalyses } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicEntitiesByIds, readSqlExtras } from "./public-library.ts";
@@ -15,6 +18,14 @@ export const COPY_STEP = 500;
 
 /** Playlists in one answer: one of 10,000 tracks is about 1 MB. */
 const PLAYLISTS_PER_STEP = 10;
+
+/** Devices take more at once: answers to them are streams, and the number of requests is limited. */
+const DEVICE_STEP = 2_000;
+
+const PLAYLISTS_PER_DEVICE_STEP = 40;
+
+/** Raise it when what public entities hold changes; the native apps then copy the library again. */
+const DEVICE_COPY_VERSION = 1;
 
 /** How far a copy of the library has got. */
 export interface CopyPosition {
@@ -57,6 +68,21 @@ function copied(lib: LibraryDurableObject, ids: readonly string[]): CopiedEntity
   return publicEntitiesByIds(lib, ids).map((entity) => ({ entity, extras: extras[entity.id] }));
 }
 
+/** The next changes of the whole library, and how far they go. */
+function changesAfter(
+  lib: LibraryDurableObject,
+  cursor: number,
+  limit = COPY_STEP,
+  playlists = PLAYLISTS_PER_STEP,
+) {
+  const rows = listChanges.runSync(lib.sql, {
+    after: cursor,
+    limit,
+  });
+  const last = rows.filter(({ type }) => type === "playlist")[playlists - 1];
+  return last ? rows.filter(({ seq }) => seq <= last.seq) : rows;
+}
+
 /** Answers a copy of the library at `position` with what it has to do next. */
 export function copyStep(
   lib: LibraryDurableObject,
@@ -85,12 +111,7 @@ export function copyStep(
       },
     };
   }
-  const rows = listChanges.runSync(lib.sql, {
-    after: cursor,
-    limit: COPY_STEP,
-  });
-  const tenth = rows.filter(({ type }) => type === "playlist")[PLAYLISTS_PER_STEP - 1];
-  const step = tenth ? rows.filter(({ seq }) => seq <= tenth.seq) : rows;
+  const step = changesAfter(lib, cursor);
   const end = step.at(-1)?.seq ?? latest;
   const entities = copied(
     lib,
@@ -144,4 +165,71 @@ export function copyRequests<T extends { key: string }>(wanted: readonly T[]): T
     ),
     ...chunks(wanted.filter(isPlaylist), PLAYLISTS_PER_STEP),
   ];
+}
+
+/** The same for a device, which keeps the public entities themselves. */
+export async function deviceStep(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  /** Tells the library from others, such as the one that a restored backup replaced. */
+  library: string,
+  request: LibraryChangesRequest,
+): Promise<LibraryChanges> {
+  const copy = `${String(DEVICE_COPY_VERSION)}:${library}`;
+  const restart = request.copy !== copy;
+  const { cursor, revision, seen } = restart ? { cursor: 0, revision: 0, seen: "" } : request;
+  // Measuring albums may record changes.
+  refreshAlbumAnalyses(lib);
+  const { seq: latest } = getLatestChange.runSync(lib.sql);
+  const answer: LibraryChanges = {
+    copy,
+    restart,
+    cursor: latest,
+    revision: currentRevision(lib),
+    more: false,
+    entities: [],
+    deleted: [],
+    visible: null,
+  };
+  const current = cursor === latest && revision === answer.revision;
+  const scope = new LibraryScope(lib, caller);
+  if (!scope.isOwner) {
+    // Rules can change without the library doing so.
+    const rules = `${String(scope.profile.policyRevision)}:`;
+    if (current && seen.startsWith(rules)) {
+      return answer;
+    }
+    const visible = visibleEntities(scope).toSorted((left, right) => (left.id < right.id ? -1 : 1));
+    const ids = packIds(visible.map(({ id }) => id));
+    const now = rules + (await sha256(ids));
+    const same = now.slice(rules.length) === seen.slice(seen.indexOf(":") + 1);
+    return {
+      ...answer,
+      visible: {
+        seen: now,
+        ids: same ? null : ids,
+        changed: visible.flatMap(({ type, id, seq }) =>
+          // The tracks that a playlist shows depend on the rules too.
+          seq > cursor || (!same && type === "playlist") ? [id] : [],
+        ),
+      },
+    };
+  }
+  if (current) {
+    return answer;
+  }
+  const step = changesAfter(lib, cursor, DEVICE_STEP, PLAYLISTS_PER_DEVICE_STEP);
+  const entities = publicEntitiesByIds(
+    lib,
+    step.flatMap(({ id, deleted }) => (deleted ? [] : [id])),
+  );
+  const found = new Set<string>(entities.map(({ id }) => id));
+  const end = step.at(-1)?.seq ?? latest;
+  return {
+    ...answer,
+    cursor: end,
+    more: end < latest,
+    entities,
+    deleted: step.flatMap(({ id }) => (found.has(id) ? [] : [id])),
+  };
 }

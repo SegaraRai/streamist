@@ -116,7 +116,7 @@ impl<'a> Store<'a> {
 
     pub fn clear(&self) -> Result<()> {
         // Without the rest, which goes by the foreign keys, one row at a time.
-        for table in ["searched", "credit", "tagged"] {
+        for table in ["hidden", "searched", "credit", "tagged"] {
             self.transaction
                 .execute(&format!("DELETE FROM {table} WHERE copy = ?1"), [self.copy])?;
         }
@@ -125,8 +125,100 @@ impl<'a> Store<'a> {
         Ok(())
     }
 
-    /// Takes over a change: entities that are new or different, and the IDs of those that are gone.
+    /// Takes over a change on the server: entities that are new or different, and the IDs of those
+    /// that are gone. Edits that wait to be sent stay in front of it.
     pub fn apply<'v>(
+        &self,
+        entities: impl IntoIterator<Item = &'v str>,
+        deleted: impl IntoIterator<Item = &'v str>,
+    ) -> Result<()> {
+        let pending = self.pending()?;
+        self.reveal()?;
+        self.write(entities, deleted)?;
+        self.hide(
+            pending.iter().filter_map(|(_, value)| value.as_deref()),
+            pending
+                .iter()
+                .filter(|(_, value)| value.is_none())
+                .map(|(id, _)| id.as_str()),
+        )
+    }
+
+    /// Compares what the copy has with the IDs of all that it should have. Returns those it lacks, and
+    /// those it has besides. Edits that wait to be sent do not count.
+    pub fn compare(&self, ids: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+        let mut statement = self.transaction.prepare_cached(
+            "SELECT id FROM entity WHERE copy = ?1
+               AND id NOT IN (SELECT id FROM hidden WHERE copy = ?1)
+             UNION ALL SELECT id FROM hidden WHERE copy = ?1 AND value IS NOT NULL",
+        )?;
+        let mut held = statement
+            .query_map([self.copy], |row| row.get(0))?
+            .collect::<rusqlite::Result<HashSet<String>>>()?;
+        let missing = ids.iter().filter(|id| !held.remove(*id)).cloned().collect();
+        Ok((missing, held.into_iter().collect()))
+    }
+
+    /// Shows these entities, and none for these IDs, in place of what the server has, instead of
+    /// those given before.
+    pub fn set_pending<'v>(
+        &self,
+        entities: impl IntoIterator<Item = &'v str>,
+        deleted: impl IntoIterator<Item = &'v str>,
+    ) -> Result<()> {
+        self.reveal()?;
+        self.hide(entities, deleted)
+    }
+
+    /// What is shown in place of hidden entities.
+    fn pending(&self) -> Result<Vec<(String, Option<String>)>> {
+        let mut statement = self.transaction.prepare_cached(
+            "SELECT hidden.id, entity.value FROM hidden
+             LEFT JOIN entity ON entity.copy = hidden.copy AND entity.id = hidden.id
+             WHERE hidden.copy = ?1",
+        )?;
+        let rows = statement.query_map([self.copy], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Shows what the server has again.
+    pub fn reveal(&self) -> Result<()> {
+        let hidden = self
+            .transaction
+            .prepare_cached("DELETE FROM hidden WHERE copy = ?1 RETURNING id, value")?
+            .query_map([self.copy], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<(String, Option<String>)>>>()?;
+        self.write(
+            hidden.iter().filter_map(|(_, value)| value.as_deref()),
+            hidden
+                .iter()
+                .filter(|(_, value)| value.is_none())
+                .map(|(id, _)| id.as_str()),
+        )
+    }
+
+    fn hide<'v>(
+        &self,
+        entities: impl IntoIterator<Item = &'v str>,
+        deleted: impl IntoIterator<Item = &'v str>,
+    ) -> Result<()> {
+        let entities: Vec<&str> = entities.into_iter().collect();
+        let deleted: Vec<&str> = deleted.into_iter().collect();
+        let mut hide = self.transaction.prepare_cached(
+            "INSERT OR IGNORE INTO hidden (copy, id, value)
+             VALUES (?1, ?2, (SELECT value FROM entity WHERE copy = ?1 AND id = ?2))",
+        )?;
+        for value in &entities {
+            let entity: Entity<'_> = serde_json::from_str(value)?;
+            hide.execute(params![self.copy, entity.id])?;
+        }
+        for id in &deleted {
+            hide.execute(params![self.copy, id])?;
+        }
+        self.write(entities, deleted)
+    }
+
+    fn write<'v>(
         &self,
         entities: impl IntoIterator<Item = &'v str>,
         deleted: impl IntoIterator<Item = &'v str>,

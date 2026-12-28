@@ -66,18 +66,6 @@ pub(super) fn functions(
             Ok(pages.publish(message))
         })
         .sync_typed(
-            "libraryLines",
-            database!(|database, account: String, profile: String| {
-                database.library_lines(&account, &profile)
-            }),
-        )
-        .sync_typed(
-            "trackEntities",
-            database!(|database, account: String, profile: String, id: String| {
-                database.track_entities(&account, &profile, &id)
-            }),
-        )
-        .sync_typed(
             "savedTrack",
             move |(account, profile, id): (String, String, String)| {
                 // Return the canonical server URL; `MediaStore` resolves the offline file transparently.

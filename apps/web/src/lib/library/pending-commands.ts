@@ -10,6 +10,16 @@ type PlaylistEntry = PublicPlaylist["entries"][number];
 
 const PENDING_ENTRY = "pending-";
 
+/** Fields of commands that name what they edit. */
+const EDITED: ReadonlySet<string> = new Set([
+  "albumId",
+  "artistId",
+  "attachmentId",
+  "playlistId",
+  "tagId",
+  "trackId",
+]);
+
 /** Returns whether `entryId` is a client-generated placeholder awaiting a server-assigned ID. */
 export function isPendingEntry(entryId: string): boolean {
   return entryId.startsWith(PENDING_ENTRY);
@@ -38,6 +48,66 @@ export function applyPendingCommands(
     (library, envelope) => applyCommand(library, envelope.command, envelope),
     [...entities],
   );
+}
+
+/** What edits make of entities: those that are new or different, and the IDs of those that are gone. */
+export interface PendingChanges {
+  readonly entities: readonly PublicLibraryEntity[];
+  readonly deleted: readonly string[];
+}
+
+/** Returns what `pending` changes in `entities`, which `entitiesToEdit` selected. */
+export function pendingChanges(
+  entities: readonly PublicLibraryEntity[],
+  pending: readonly LibraryCommandEnvelope[],
+): PendingChanges {
+  const before = new Map<string, PublicLibraryEntity>(entities.map((each) => [each.id, each]));
+  const after = applyPendingCommands(entities, pending);
+  const left = new Set<string>(after.map(({ id }) => id));
+  return {
+    entities: after.filter((entity) => before.get(entity.id) !== entity),
+    deleted: [...before.keys()].filter((id) => !left.has(id)),
+  };
+}
+
+/**
+ * Selects the entities that `pendingChanges` needs: `ids`, and what belongs to, carries or lists one
+ * of `referred`.
+ */
+export function entitiesToEdit(pending: readonly LibraryCommandEnvelope[]): {
+  ids: string[];
+  referred: string[];
+} {
+  const ids = new Set<string>();
+  const referred = new Set<string>();
+  for (const { command } of pending) {
+    switch (command.type) {
+      case "track.delete":
+        referred.add(command.trackId);
+        break;
+      case "album.delete":
+      case "album.tags.moveToTracks":
+        referred.add(command.albumId);
+        break;
+      case "tag.delete":
+        referred.add(command.tagId);
+        break;
+      default:
+    }
+    for (const [name, value] of Object.entries(command)) {
+      if (command.type === "track.batchUpdate" && name === "trackIds") {
+        for (const id of command.trackIds) {
+          ids.add(id);
+        }
+      } else if (EDITED.has(name) && typeof value === "string") {
+        ids.add(value);
+      }
+    }
+  }
+  return {
+    ids: [...ids],
+    referred: [...referred],
+  };
 }
 
 function applyCommand(

@@ -335,9 +335,8 @@ mod tests {
             let accounts =
                 Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
             let offline = Offline::open(&directory, accounts.clone(), |_, _, _| {}).unwrap();
-            let library = json!({ "data": {
-                "session": {}, "profiles": { "activeProfileId": null },
-                "library": { "revision": 1, "entities": [{
+            // The host answers this from its copy of the library.
+            let library = json!({ "data": { "revision": 1, "next": null, "entities": [{
                     "entityType": "track", "id": TRACK, "albumId": "b", "title": "One",
                     "durationMs": 60_000, "credits": [], "analysis": {}, "tagIds": [],
                     "variants": [{
@@ -345,18 +344,19 @@ mod tests {
                         "purpose": "stream", "mediaType": "audio/webm; codecs=opus",
                         "bitrateKbps": 192, "byteSize": 1000,
                     }],
-                }] },
+                }],
             } });
-            offline
-                .database
-                .save_aggregate(&account, "owner", library.to_string().as_bytes())
-                .unwrap();
 
             let ticket = json!({ "data": { "url": "wss://streamist.example/hub?ticket=1" } });
-            let api = Router::new().route(
-                &format!("/a/{account}/p/owner/api/playback/tickets"),
-                post(async || Json(ticket)),
-            );
+            let api = Router::new()
+                .route(
+                    &format!("/a/{account}/p/owner/api/playback/tickets"),
+                    post(async || Json(ticket)),
+                )
+                .route(
+                    &format!("/a/{account}/p/owner/api/library/entities"),
+                    post(async || Json(library)),
+                );
             let (said, mut heard) = mpsc::unbounded_channel();
             let around = Around {
                 said,

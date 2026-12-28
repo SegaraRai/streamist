@@ -12,9 +12,10 @@ import {
   type User,
 } from "@streamist/core/library";
 import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
+import type { LibraryCommandEnvelope } from "@streamist/core/management";
 import { SvelteMap } from "svelte/reactivity";
 
-import { enqueueLibraryCommand, readEntities, uuidV7 } from "#lib/api.ts";
+import { enqueueLibraryCommand, givePendingEdits, readEntities, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { DeviceLibrary } from "#lib/library/device-library.svelte.ts";
@@ -31,11 +32,7 @@ import type {
   NamedArtist,
   PlayedRequest,
 } from "#lib/library/library-reader.ts";
-import {
-  applyPendingCommands,
-  isPendingEntry,
-  readableCommands,
-} from "#lib/library/pending-commands.ts";
+import { isPendingEntry, readableCommands } from "#lib/library/pending-commands.ts";
 import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
@@ -78,8 +75,8 @@ export interface LibraryHost {
  * The active profile's library as the app sees it. Pages, dialogs and the player ask it, and it has
  * the server or this device answer. It also takes edits, and follows the library as it changes.
  *
- * Native apps keep the whole library on the device. Browsers ask the server, and offline show what
- * they saved.
+ * In native apps the host takes the place of the server: it has the whole library, online and offline.
+ * Browsers that are offline show what they saved.
  */
 export class LibraryState {
   /** Import job summaries (tracked separately from library entities). */
@@ -87,20 +84,21 @@ export class LibraryState {
   /** Whether what this device has of the library is loaded. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
 
-  /** Answers in browsers that are online. */
+  /** Answers in native apps, and in browsers that are online. */
   readonly server: ServerLibrary;
-  /** What a browser keeps for showing saved tracks offline; null in native apps. */
-  readonly saved: SavedLibrary | null;
+  /** What is kept about tracks that are saved offline. */
+  readonly saved: SavedLibrary;
 
-  /** Answers in native apps, and in browsers that are offline. */
+  /** Answers in browsers that are offline. */
   readonly #device: DeviceLibrary;
-  /** The library that native apps keep. */
-  #whole = $state.raw<LibraryContents>(NO_LIBRARY);
   /** Names of artists that dialogs offered or show, by ID. */
   readonly #artistNames = new SvelteMap<string, string>();
   /** Commands that wait to be sent, as of the last `reload`. */
   #unsent: ReadonlySet<string> = new Set();
   #revision = 0;
+  /** The edits that the host of a native app was last given, and at which revision. */
+  #given: string | null = null;
+  #giving: Promise<"changed" | "same" | null> = Promise.resolve(null);
 
   readonly #host: LibraryHost;
   /** Cache key for the last rendered IndexedDB state + pending command IDs; see `reload`. */
@@ -124,11 +122,10 @@ export class LibraryState {
         );
       },
     });
-    this.saved =
-      platform === "web"
-        ? new SavedLibrary(this.#savedStorage(), (ids) => readEntities(host.client, ids, "around"))
-        : null;
-    this.#device = new DeviceLibrary(() => (this.saved ? this.#offline : this.#whole));
+    this.saved = new SavedLibrary(this.#savedStorage(), (ids) =>
+      readEntities(host.client, ids, "around"),
+    );
+    this.#device = new DeviceLibrary(() => this.#offline);
     if (browser && "serviceWorker" in navigator) {
       // Re-publish allowed media paths whenever a new service worker takes control.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -139,9 +136,9 @@ export class LibraryState {
     }
   }
 
-  /** Whether the server answers, as it does in browsers for as long as it is there. */
+  /** Whether the server answers, or the host in native apps, which is always there. */
   get remote(): boolean {
-    return platform === "web" && this.#host.online;
+    return platform !== "web" || this.#host.online;
   }
 
   get #reader(): LibraryReader {
@@ -152,16 +149,14 @@ export class LibraryState {
   readonly #offline = $derived.by(() =>
     libraryContents(
       savedEntities(
-        this.saved?.entities ?? [],
+        this.saved.entities,
         (id) => !this.#host.offline.available || this.#host.offline.isSaved(id),
       ),
     ),
   );
 
   /** What this device knows of tracks to save, or that are saved. */
-  readonly keptContents: LibraryContents = $derived.by(() =>
-    this.saved ? libraryContents(this.saved.entities) : this.#whole,
-  );
+  readonly keptContents: LibraryContents = $derived.by(() => libraryContents(this.saved.entities));
 
   /** Counts the times that the library is known to have changed. */
   get version(): number {
@@ -176,30 +171,25 @@ export class LibraryState {
     if (this.status !== "idle") {
       return;
     }
-    if (this.saved && !part) {
+    if (!part) {
       // The page for offline use passes on what this device keeps.
       this.saved.entities = entities;
       return;
     }
-    const contents = libraryContents(entities, part);
-    if (this.saved) {
-      this.server.seed = contents;
-    } else {
-      this.#whole = contents;
-    }
+    this.server.seed = libraryContents(entities, part);
     this.#revision = revision;
   }
 
-  /** Takes up what a browser keeps, before the server is asked for anything. */
+  /** Takes up what this device keeps, before the server is asked for anything. */
   async open(): Promise<void> {
-    await this.saved?.load();
+    await this.saved.load();
     this.status = "ready";
     this.#publishProfileMediaAccess();
   }
 
   /** Has tracks at hand that are to be saved, along with those that are. */
   async keepTracks(ids: readonly string[]): Promise<void> {
-    await this.saved?.keep(ids);
+    await this.saved.keep(ids);
     this.#publishProfileMediaAccess();
   }
 
@@ -212,8 +202,8 @@ export class LibraryState {
     { force = false }: { force?: boolean } = {},
   ): Promise<((id: string) => boolean) | null> {
     const user = this.#host.user;
-    if (!this.saved || !user) {
-      return (id) => this.#device.has(id);
+    if (!user) {
+      return null;
     }
     const { state } = databaseFor(this.#host.client, user.id);
     const noted = await state.get("sync");
@@ -242,80 +232,83 @@ export class LibraryState {
     };
   }
 
-  /** Takes up the whole library in a native app. */
-  load(entities: readonly PublicLibraryEntity[]): void {
-    this.#show(entities);
-    this.server.changed();
-  }
-
   /** Resets library state on sign-out. */
   clear(): void {
-    this.#whole = NO_LIBRARY;
     this.server.seed = NO_LIBRARY;
     this.jobs = [];
     this.status = "idle";
     this.#shown = null;
+    this.#given = null;
   }
 
-  /** Transitions status to `"error"` unless a full library snapshot is already loaded. */
+  /** Transitions status to `"error"` unless `open` succeeded. */
   fail(): void {
     if (this.status !== "ready") {
       this.status = "error";
     }
   }
 
-  /** Reloads entities from IndexedDB with pending offline commands applied optimistically. */
+  /** Shows edits that wait to be sent, and has pages ask again once the library changed. */
   async reload(): Promise<void> {
     const user = this.#host.user;
     if (!user) {
       return;
     }
     const db = databaseFor(this.#host.client, user.id);
-    const [records, pending, state] = await db.transaction(
-      "r",
-      db.entities,
-      db.commands,
-      db.state,
-      () =>
-        Promise.all([
-          // Only native apps keep the library to show it.
-          this.saved ? [] : db.entities.toArray(),
-          db.commands.orderBy("createdAt").toArray(),
-          db.state.get("sync"),
-        ]),
+    const [pending, state] = await db.transaction("r", db.commands, db.state, () =>
+      Promise.all([db.commands.orderBy("createdAt").toArray(), db.state.get("sync")]),
     );
     const shown = [state?.updatedAt, ...pending.map(({ commandId }) => commandId)].join();
-    if (shown === this.#shown) {
+    // The host shows edits only once it has a copy of the library.
+    if (shown === this.#shown && (platform === "web" || this.#given !== null)) {
       return;
     }
-    const commands = readableCommands(pending);
-    if (!this.saved) {
-      this.#show(
-        applyPendingCommands(
-          records.map(({ value }) => value),
-          commands,
-        ),
-      );
-    }
     this.#shown = shown;
-    this.server.edited(commands);
+    const commands = readableCommands(pending);
+    const given = await this.#givePending(commands, state?.revision ?? 0);
+    this.server.edited(given ? [] : commands);
     const unsent = new Set<string>(pending.map(({ commandId }) => commandId));
     const sent = [...this.#unsent].some((commandId) => !unsent.has(commandId));
     this.#unsent = unsent;
     const revision = state?.revision ?? 0;
-    if (sent || revision !== this.#revision) {
+    if (sent || given === "changed" || revision !== this.#revision) {
       this.#revision = revision;
       this.server.changed();
     }
   }
 
-  #show(entities: readonly PublicLibraryEntity[]): void {
-    // Skip rebuilding if the exact same full entity array is already displayed.
-    if (this.#whole.extent !== "whole" || this.#whole.entities !== entities) {
-      this.#whole = libraryContents(entities);
-    }
-    this.status = "ready";
-    this.#publishProfileMediaAccess();
+  /**
+   * Has the host of a native app show what edits that wait to be sent make of the library, also in
+   * lists and to searches. Otherwise only the open page shows them. Returns whether the host does.
+   */
+  #givePending(
+    commands: readonly LibraryCommandEnvelope[],
+    revision: number,
+  ): Promise<"changed" | "same" | null> {
+    // One after the other, so that the last ones stay.
+    this.#giving = this.#giving
+      .catch(() => {})
+      .then(async () => {
+        if (platform === "web") {
+          return null;
+        }
+        const now = commands.length
+          ? [revision, ...commands.map(({ commandId }) => commandId)].join()
+          : "";
+        if (now === this.#given) {
+          return "same";
+        }
+        try {
+          if (await givePendingEdits(this.#host.client, commands)) {
+            this.#given = now;
+            return "changed";
+          }
+        } catch (error) {
+          console.error("The edits that wait to be sent are not shown in lists", error);
+        }
+        return null;
+      });
+    return this.#giving;
   }
 
   /** Notifies the service worker of `/media/` paths accessible to the active profile. */
@@ -353,7 +346,7 @@ export class LibraryState {
 
   /** Browsers keep too little of the library to edit it offline. */
   #requireServer(): void {
-    if (this.saved && !this.#host.online) {
+    if (platform === "web" && !this.#host.online) {
       throw new LocalizedError(msg`You are offline. Connect to the internet to edit your library.`);
     }
   }

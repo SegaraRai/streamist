@@ -27,8 +27,8 @@
   transcoding.
 - **Web app** (`apps/web`): one SvelteKit application, built for Workers (Web and PWA) and for
   the fetchlet runtime inside the Tauri host. Pages read data through remote functions. The
-  client keeps the metadata of saved tracks in Dexie (the apps, of the whole library), an opt-in Cache API media store, and an offline
-  mutation queue.
+  client keeps the metadata of saved tracks in Dexie, an opt-in Cache API media store, and an
+  offline mutation queue.
 - **Native apps** (`apps/native`): Windows and Android shells with native playback, OS media
   sessions, system-browser OAuth, secure refresh-token storage, and app-private offline media.
   The native build selects `src/platform/native` through the `native` import condition; only
@@ -108,12 +108,11 @@ library, a partial slice, or nothing yet, and renders an empty state only when t
 is loaded. The bootstrap response also includes the current player view, fetched once from the
 Playback Durable Object during SSR (not during client-side navigation).
 
-After that, browsers ask the server for each view they show, again whenever the library changes, and
-offline show the tracks they saved. The native apps load the full library from their local cache and
-fetch incremental changes since the cached revision. They perform a full reload if the cache was
-written by a different release or if the active profile's visibility rules changed, since neither
-increments the library revision. `LibraryState` hides the difference: a `LibraryReader` answers,
-either `ServerLibrary` or `DeviceLibrary`.
+After that, pages ask for each view they show, again whenever the library changes. In the native
+apps the host answers these requests, online and offline, from its copy of the whole library; it
+passes them on to the server as long as the first copy is not complete. Browsers ask the server, and
+offline show the tracks they saved. `LibraryState` hides the difference: a `LibraryReader` answers,
+either `ServerLibrary` or, in browsers that are offline, `DeviceLibrary`.
 
 Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
 Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and
@@ -131,9 +130,10 @@ When offline, the web service worker responds to all navigations with a single c
 the requested route; library pages themselves are never cached, preventing stale snapshots.
 A browser keeps only the
 saved tracks with their albums, artists, tags and playlists (`SavedLibrary`), read again once the
-library changed, and does not edit offline. The native apps keep the whole library, and queue
-offline edits in the command queue, applied optimistically over the Dexie copy for display. The app shell is cached per release, and the previous release's cache is retained until
-the new cache is complete. Cached media is served only to pages whose active profile is
+library changed, and does not edit offline. In the native apps, edits wait in the command queue: the
+page computes what they make of the entities, and the host shows that in place of its own until they
+are sent. The app shell is cached per release, and the previous release's cache is retained until the
+new cache is complete. Cached media is served only to pages whose active profile is
 authorized to read it, enforced via an allow-list that the page sends to the service worker.
 
 Offline media downloads go through a single interface, `OfflineStore`, implemented per platform
@@ -145,10 +145,15 @@ recorded as pending before their files are fetched so interrupted downloads resu
 In the native apps, the Tauri host manages all offline storage (`src/offline`): metadata is
 stored in SQLite (`offline.db`), and media files are stored alongside it in the app data
 directory under one per-account folder shared across profiles. Downloads continue regardless of
-which page is open. The host also caches each profile's library from the bootstrap and sync
-responses it proxies, performing a full fetch if it misses incremental changes. When the server
-is unreachable, the host serves `/api/bootstrap` from its local cache so pages render normally,
-tagging synthetic responses with `x-streamist-offline`. The API transport converts tagged
+which page is open.
+
+The host also keeps a copy of the library that each profile sees, in tables that `crates/library`
+selects and searches. When a page asks for the revision, the host first reads `/library/changes` step
+by step (`offline/sync.rs`) from where its copy is. The owner's copy gets the entities that changed; a
+managed profile's gets the IDs of all that it sees whenever that differs, and reads what it lacks.
+The server starts a copy anew when it is of another library or when what entities hold changed. For
+pages to render while the server is unreachable, the host answers `/api/bootstrap` from its copy with
+the last session, and tags what it cannot answer with `x-streamist-offline`. The API transport converts tagged
 responses into the same `TypeError` that a failed browser `fetch` throws, so both platforms share
 the same offline handling. The host also keeps played music and shown images, including originals,
 in two size-limited disk caches (`src/media_store`), since WebViews do not cache what custom

@@ -25,6 +25,7 @@ axum = { version = "0.8.9", default-features = false }
 fetchlet = { version = "0.3.0", default-features = false, features = ["quickjs", "web-apis"] }
 fetchlet-http = { version = "0.3.0", features = ["axum"] }
 fetchlet-net = { version = "0.3.0", default-features = false, features = ["websocket"] }
+flate2 = "1.1.11"
 fs4 = "1.1.1"
 keyring-core = "1.1.0"
 oauth2 = { version = "5.0.0", default-features = false }
@@ -33,6 +34,7 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 semver = { version = "1.0.27", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
+streamist-library = { path = "../../../crates/library" }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-deep-link = "2.6.3"

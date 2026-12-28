@@ -3,6 +3,7 @@ import {
   EntityRedirectTypeSchema,
   LibrarySearchRequestSchema,
   MatchTracksRequestSchema,
+  LibraryChangesRequestSchema,
   ReadEntitiesRequestSchema,
   SimilarCollectionsRequestSchema,
 } from "@streamist/core/api";
@@ -46,7 +47,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import type { PlaybackOverview } from "../playback/durable-object.ts";
-import { jsonError } from "../utils.ts";
+import { jsonError, sha256 } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
 import { JobPageRequestSchema } from "./jobs.ts";
 import { querySandboxName } from "./query-sandbox.ts";
@@ -243,6 +244,15 @@ const redirectParam = orNotFound(
   z.object({
     entityType: EntityRedirectTypeSchema,
     entityId: z.union([AlbumIdSchema, ArtistIdSchema]),
+  }),
+);
+
+library.get(
+  "/changes",
+  requireScope("library:read"),
+  defineAppHandler({ query: LibraryChangesRequestSchema })(async (context, { query }) => {
+    const name = await sha256(context.var.principal.user.durableObjectName);
+    return callerLibrary(context).changes(libraryCaller(context), name, query);
   }),
 );
 
