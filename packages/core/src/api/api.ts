@@ -31,6 +31,9 @@ import {
 } from "../primitives.ts";
 import { ERROR_MESSAGE_MAX_LENGTH, TEXT_MAX_LENGTH } from "../text/text.ts";
 
+/** Names that one request looks up. */
+export const ARTISTS_NAMED_MAX = 200;
+
 const success = <T extends z.ZodType>(data: T) =>
   z.object({
     ok: z.literal(true),
@@ -103,7 +106,10 @@ export const ReadEntitiesResponseSchema = apiResult(
   z.object({
     revision: RevisionSchema,
     entities: z.array(PublicLibraryEntitySchema),
-    /** What to continue after, or null at the end of the list. */
+    /**
+     * For a type, what to continue after. For IDs alone, the first that is not answered: ask again
+     * for it and those behind it. Null at the end.
+     */
     next: z.string().nullable(),
   }),
 );
@@ -221,7 +227,7 @@ export const SimilarCollectionsResponseSchema = apiResult(
 
 /** Asks for the artists that have one of these names, as an import matches them. */
 export const ArtistsNamedRequestSchema = z.strictObject({
-  names: z.array(z.string().max(TEXT_MAX_LENGTH)).min(1).max(200),
+  names: z.array(z.string().max(TEXT_MAX_LENGTH)).min(1).max(ARTISTS_NAMED_MAX),
 });
 
 export type ArtistsNamedRequest = z.infer<typeof ArtistsNamedRequestSchema>;
@@ -470,6 +476,8 @@ const MediaLinkSchema = z.object({
   expiresAt: z.string(),
 });
 
+export type MediaLink = z.infer<typeof MediaLinkSchema>;
+
 export const CreateMediaLinksResponseSchema = apiResult(
   z.object({
     links: z.array(MediaLinkSchema),
@@ -484,6 +492,8 @@ export const CreateMediaArchiveRequestSchema = z.object({
   quality: MediaQualitySchema,
 });
 
+export type CreateMediaArchiveRequest = z.infer<typeof CreateMediaArchiveRequestSchema>;
+
 /** Short-lived pre-authorized download link for the generated ZIP archive. */
 export const MediaArchiveLinkSchema = z.object({
   url: z.url(),
@@ -495,8 +505,6 @@ export const MediaArchiveLinkSchema = z.object({
   expiresAt: z.string(),
 });
 
-export const CreateMediaArchiveResponseSchema = apiResult(MediaArchiveLinkSchema);
-
-export type CreateMediaArchiveRequest = z.infer<typeof CreateMediaArchiveRequestSchema>;
 export type MediaArchiveLink = z.infer<typeof MediaArchiveLinkSchema>;
-export type MediaLink = z.infer<typeof MediaLinkSchema>;
+
+export const CreateMediaArchiveResponseSchema = apiResult(MediaArchiveLinkSchema);

@@ -49,8 +49,11 @@ fn rate_limit_wait(response: &reqwest::Response) -> Option<Duration> {
     (seconds <= 60).then(|| Duration::from_secs(seconds.max(1)))
 }
 
+/// How many times smaller entities of a library are with gzip, to make room for them at once.
+const ZIPPED: usize = 15;
+
 fn unzip(body: &[u8]) -> Result<Vec<u8>, AuthError> {
-    let mut plain = Vec::with_capacity(body.len() * 8);
+    let mut plain = Vec::with_capacity(body.len() * ZIPPED);
     GzDecoder::new(body)
         .read_to_end(&mut plain)
         .map_err(|error| AuthError::InvalidResponse(error.to_string()))?;

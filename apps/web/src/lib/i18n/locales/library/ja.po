@@ -73,29 +73,29 @@ msgid "{0, plural, one {and # more} other {and # more}}"
 msgstr "{0, plural, other {ほか#曲}}"
 
 #. placeholder {0}: part.name
-#: src/lib/library/ArtistSplitDialog.svelte:224
+#: src/lib/library/ArtistSplitDialog.svelte:234
 msgid "{0} already exists. Choose the existing artist to avoid a duplicate."
 msgstr "{0}はすでに存在します。重複を避けるには、既存のアーティストを選んでください。"
 
 #. placeholder {0}: part.name
 #. placeholder {1}: part.conflicts.map(({ name }) => name).join(", ")
-#: src/lib/library/ArtistSplitDialog.svelte:225
+#: src/lib/library/ArtistSplitDialog.svelte:235
 msgid "{0} shares a name or alias with {1}."
 msgstr "{0}の名前または別名は{1}でも使われています。"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:255
+#: src/lib/library/ArtistSplitDialog.svelte:265
 msgid "{0} will be deleted."
 msgstr "{0}は削除されます。"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:256
+#: src/lib/library/ArtistSplitDialog.svelte:266
 msgid "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
 msgstr "{0}は、クレジット、別名、画像、説明、ゴミ箱のいずれかで使われているため、ライブラリに残ります。"
 
 #. placeholder {0}: part.name
 #. placeholder {1}: leftOutText(part.leftOutOf)
-#: src/lib/library/ArtistSplitDialog.svelte:230
+#: src/lib/library/ArtistSplitDialog.svelte:240
 msgid "{0} will not be added to these credits: {1}"
 msgstr "{0}は次のクレジットには追加されません: {1}"
 
@@ -269,7 +269,7 @@ msgid "Artist"
 msgstr "アーティスト"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:205
+#: src/lib/library/ArtistSplitDialog.svelte:215
 msgid "Artist name ({0})"
 msgstr "アーティスト名（{0}）"
 
@@ -328,7 +328,7 @@ msgid "By name"
 msgstr "名前順"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:213
-#: src/lib/library/ArtistSplitDialog.svelte:268
+#: src/lib/library/ArtistSplitDialog.svelte:278
 #: src/lib/library/AttachmentSection.svelte:266
 #: src/lib/library/AttachmentSection.svelte:306
 #: src/lib/library/CollectionActions.svelte:641
@@ -342,7 +342,7 @@ msgstr "キャンセル"
 
 #. placeholder {0}: app.formatCount(changedLines.length)
 #. placeholder {1}: app.formatCount(affected.length)
-#: src/lib/library/ArtistSplitDialog.svelte:236
+#: src/lib/library/ArtistSplitDialog.svelte:246
 msgid "Changed artist lines ({0} of {1})"
 msgstr "アーティスト名の表示が変わるもの（{1}件中{0}件）"
 
@@ -436,7 +436,7 @@ msgstr "ファイルを書き出せませんでした"
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
 
-#: src/lib/library/ArtistSplitDialog.svelte:121
+#: src/lib/library/ArtistSplitDialog.svelte:131
 msgid "Could not load the artist's credits"
 msgstr "アーティストのクレジットを読み込めませんでした"
 
@@ -464,7 +464,7 @@ msgstr "タグを移動できませんでした"
 msgid "Could not read the file"
 msgstr "ファイルを読み込めませんでした"
 
-#: src/lib/library/ArtistSplitDialog.svelte:164
+#: src/lib/library/ArtistSplitDialog.svelte:174
 #: src/lib/library/CollectionActions.svelte:345
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
@@ -488,7 +488,7 @@ msgstr "変更を保存できませんでした"
 msgid "Could not save track"
 msgstr "トラックを保存できませんでした"
 
-#: src/lib/library/ArtistSplitDialog.svelte:174
+#: src/lib/library/ArtistSplitDialog.svelte:184
 msgid "Could not split the artist."
 msgstr "アーティストを分割できませんでした。"
 
@@ -522,7 +522,7 @@ msgstr "インポート時にこのアーティストと結びつかないクレ
 msgid "Credits"
 msgstr "クレジット"
 
-#: src/lib/library/ArtistSplitDialog.svelte:199
+#: src/lib/library/ArtistSplitDialog.svelte:209
 msgid "Credits to split"
 msgstr "分割するクレジット"
 
@@ -1024,7 +1024,7 @@ msgstr "次の画像"
 msgid "Next image (])"
 msgstr "次の画像 (])"
 
-#: src/lib/library/ArtistSplitDialog.svelte:249
+#: src/lib/library/ArtistSplitDialog.svelte:259
 msgid "No album or track artist lines will change."
 msgstr "アーティスト名の表示が変わるアルバムや曲はありません。"
 
@@ -1187,7 +1187,7 @@ msgstr "プレイリストが見つかりません"
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/library/ArtistSplitDialog.svelte:275
+#: src/lib/library/ArtistSplitDialog.svelte:285
 msgid "Preview"
 msgstr "プレビュー"
 
@@ -1277,7 +1277,7 @@ msgstr "添付ファイルの名前を変更"
 msgid "Reorder {0}"
 msgstr "{0}を並べ替え"
 
-#: src/lib/library/ArtistSplitDialog.svelte:193
+#: src/lib/library/ArtistSplitDialog.svelte:203
 msgid "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
 msgstr "このアーティストのクレジットを、以下のアーティストに置き換えます。最初のメインアーティストが元の役割と区切り文字を引き継ぎます。この操作は元に戻せません。"
 
@@ -1413,12 +1413,12 @@ msgstr "並べ替え用タイトル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/lib/library/ArtistSplitDialog.svelte:275
+#: src/lib/library/ArtistSplitDialog.svelte:285
 msgid "Split"
 msgstr "分割"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:190
+#: src/lib/library/ArtistSplitDialog.svelte:200
 msgid "Split {0}"
 msgstr "{0}を分割"
 
@@ -1637,7 +1637,7 @@ msgstr "歌唱"
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "オフラインです。ライブラリを編集するには、インターネットに接続してください。"
 
-#: src/lib/library/ArtistSplitDialog.svelte:156
+#: src/lib/library/ArtistSplitDialog.svelte:166
 msgid "Your library changed. Preview the split again."
 msgstr "ライブラリが更新されました。もう一度プレビューしてください。"
 

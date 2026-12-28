@@ -1,10 +1,12 @@
 import type { LibraryChanges, LibraryChangesRequest } from "@streamist/core/api";
 import { entityKey, type PublicLibraryEntity } from "@streamist/core/library";
 import type { LibrarySqlExtras } from "@streamist/core/library-sql";
+import { LIMITS } from "@streamist/core/limits";
 import { packIds } from "@streamist/core/playback";
 
 import { sha256 } from "../utils.ts";
 import { refreshAlbumAnalyses } from "./analysis.ts";
+import { ENTRIES_AT_ONCE, fittingAtOnce } from "./contents.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicEntitiesByIds, readSqlExtras } from "./public-library.ts";
 import getLatestChange from "./queries/changes/get-latest-change.sql";
@@ -16,13 +18,11 @@ import type { LibraryCaller } from "./types.ts";
 /** Entities in one answer; RPC takes 32 MiB, and one is about 2 KB. */
 export const COPY_STEP = 500;
 
-/** Playlists in one answer: one of 10,000 tracks is about 1 MB. */
-const PLAYLISTS_PER_STEP = 10;
+/** Playlists that the copy of a managed profile asks for at once; see `ENTRIES_AT_ONCE`. */
+const PLAYLISTS_PER_REQUEST = ENTRIES_AT_ONCE / LIMITS.playlistTracks;
 
 /** Devices take more at once: answers to them are streams, and the number of requests is limited. */
 const DEVICE_STEP = 2_000;
-
-const PLAYLISTS_PER_DEVICE_STEP = 40;
 
 /** Raise it when what public entities hold changes; the native apps then copy the library again. */
 const DEVICE_COPY_VERSION = 1;
@@ -65,22 +65,19 @@ export type CopyStep =
 
 function copied(lib: LibraryDurableObject, ids: readonly string[]): CopiedEntity[] {
   const extras = readSqlExtras(lib, ids);
-  return publicEntitiesByIds(lib, ids).map((entity) => ({ entity, extras: extras[entity.id] }));
+  return publicEntitiesByIds(lib, ids).map((entity) => ({
+    entity,
+    extras: extras[entity.id],
+  }));
 }
 
 /** The next changes of the whole library, and how far they go. */
-function changesAfter(
-  lib: LibraryDurableObject,
-  cursor: number,
-  limit = COPY_STEP,
-  playlists = PLAYLISTS_PER_STEP,
-) {
+function changesAfter(lib: LibraryDurableObject, cursor: number, limit = COPY_STEP) {
   const rows = listChanges.runSync(lib.sql, {
     after: cursor,
     limit,
   });
-  const last = rows.filter(({ type }) => type === "playlist")[playlists - 1];
-  return last ? rows.filter(({ seq }) => seq <= last.seq) : rows;
+  return rows.slice(0, fittingAtOnce(rows.map(({ entries }) => entries)));
 }
 
 /** Answers a copy of the library at `position` with what it has to do next. */
@@ -163,7 +160,7 @@ export function copyRequests<T extends { key: string }>(wanted: readonly T[]): T
       wanted.filter((item) => !isPlaylist(item)),
       COPY_STEP,
     ),
-    ...chunks(wanted.filter(isPlaylist), PLAYLISTS_PER_STEP),
+    ...chunks(wanted.filter(isPlaylist), PLAYLISTS_PER_REQUEST),
   ];
 }
 
@@ -218,7 +215,7 @@ export async function deviceStep(
   if (current) {
     return answer;
   }
-  const step = changesAfter(lib, cursor, DEVICE_STEP, PLAYLISTS_PER_DEVICE_STEP);
+  const step = changesAfter(lib, cursor, DEVICE_STEP);
   const entities = publicEntitiesByIds(
     lib,
     step.flatMap(({ id, deleted }) => (deleted ? [] : [id])),

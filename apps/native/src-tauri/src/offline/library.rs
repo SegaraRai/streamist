@@ -15,7 +15,7 @@ pub enum LibraryError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Library(#[from] streamist_library::Error),
-    #[error("the list of visible entities is damaged")]
+    #[error("the server answered with IDs that do not fit the request")]
     Ids,
 }
 
@@ -79,6 +79,8 @@ impl Step {
 struct Entities {
     revision: i64,
     entities: Vec<Box<RawValue>>,
+    /// The first ID that is not answered.
+    next: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -208,15 +210,26 @@ impl Database {
         Ok(wanted)
     }
 
-    /// Takes over entities that a step asked for. Returns the revision they are of.
+    /// Takes over entities that a step asked for. Returns the revision they are of, and how many of the
+    /// IDs were answered: long playlists take several requests.
     pub fn apply_entities(
         &self,
         account: &str,
         profile: &str,
         asked: &[String],
         body: &[u8],
-    ) -> Result<i64> {
+    ) -> Result<(i64, usize)> {
         let Answer { data } = serde_json::from_slice::<Answer<Entities>>(body)?;
+        let answered = match &data.next {
+            // Some have to be answered, or asking would not end.
+            Some(next) => asked
+                .iter()
+                .position(|id| id == next)
+                .filter(|&answered| answered > 0)
+                .ok_or(LibraryError::Ids)?,
+            None => asked.len(),
+        };
+        let asked = &asked[..answered];
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         let copy = copy_of(&transaction, account, profile)?;
@@ -224,7 +237,7 @@ impl Database {
         Store::new(&transaction, copy)
             .apply(texts(&data.entities), asked.iter().map(String::as_str))?;
         transaction.commit()?;
-        Ok(data.revision)
+        Ok((data.revision, answered))
     }
 
     /// Notes how far a step took the copy.

@@ -101,15 +101,27 @@ export function agentClient(runtime: AgentToolRuntime) {
   }
 
   /** Reads entities by ID; with `contents`, also what collections contain and what tracks name. */
-  const entities = async (ids: readonly string[], { contents = false } = {}) =>
-    data(
-      ReadEntitiesResponseSchema.parse(
-        await request("/library/entities", {
-          ids,
-          contents,
-        }),
-      ),
-    );
+  const entities = async (ids: readonly string[], { contents = false } = {}) => {
+    const read = async (asked: readonly string[]) =>
+      data(
+        ReadEntitiesResponseSchema.parse(
+          await request("/library/entities", {
+            ids: asked,
+            contents,
+          }),
+        ),
+      );
+    let answer = await read(ids);
+    const found = [...answer.entities];
+    while (answer.next !== null) {
+      answer = await read(ids.slice(ids.indexOf(answer.next)));
+      found.push(...answer.entities);
+    }
+    return {
+      ...answer,
+      entities: found,
+    };
+  };
 
   /** Sends a mutation for a single record, returning `{ found: false }` on 404 instead of throwing. */
   async function change(path: string, method: Method, body?: unknown) {

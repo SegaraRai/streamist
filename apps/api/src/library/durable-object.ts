@@ -9,6 +9,7 @@ import {
 } from "@streamist/core/api";
 import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
+import type { PublicLibraryEntity } from "@streamist/core/library";
 import type { VisibilityPreviewRequest } from "@streamist/core/library";
 import type {
   LibraryListRequest,
@@ -47,7 +48,7 @@ import {
 import { copyEntities, copyStep, deviceStep, type CopyPosition, type CopyStep } from "./changes.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
-import { entitiesWithContents, listEntities, scopedEntities } from "./contents.ts";
+import { entitiesByIds, entitiesWithContents, listEntities } from "./contents.ts";
 import {
   processDeletionOutbox,
   reconcileObjectDeletions,
@@ -315,19 +316,20 @@ export class LibraryDurableObject extends DurableObject<Env> {
   /** Reads entities by ID, with what they contain if `contents` is set, or the next of a type. */
   entities(caller: LibraryCaller, request: ReadEntitiesRequest): Response {
     const scope = new LibraryScope(this, caller);
+    const all = (entities: PublicLibraryEntity[]) => ({
+      entities,
+      next: null,
+    });
     const { entities, next } =
       "type" in request
         ? listEntities(scope, request.type, request.after)
-        : {
-            entities: request.contents
-              ? entitiesWithContents(scope, request.ids)
-              : request.names
-                ? entitiesWithNames(scope, request.ids)
-                : request.around
-                  ? entitiesAround(scope, request.ids)
-                  : scopedEntities(scope, request.ids),
-            next: null,
-          };
+        : request.contents
+          ? all(entitiesWithContents(scope, request.ids))
+          : request.names
+            ? all(entitiesWithNames(scope, request.ids))
+            : request.around
+              ? all(entitiesAround(scope, request.ids))
+              : entitiesByIds(scope, request.ids);
     // A stream, as RPC limits the size of values.
     return Response.json({
       ok: true,

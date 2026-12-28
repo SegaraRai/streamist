@@ -1,10 +1,49 @@
 import type { PublicLibraryEntity } from "@streamist/core/library";
 
 import { publicEntitiesByIds } from "./public-library.ts";
+import countPlaylistEntries from "./queries/public/count-playlist-entries.sql";
 import { withVisibleEntries, type LibraryScope, type ScopedType } from "./scope.ts";
 
 /** Entities built at a time. */
 const STEP = 2_000;
+
+/**
+ * Entries of playlists in one answer, about 95 bytes each. Building an answer takes several times its
+ * size, of the 128 MB that the object has.
+ */
+export const ENTRIES_AT_ONCE = 100_000;
+
+/** Returns how many of these playlists, from the first on, one answer can hold: at least one. */
+export function fittingAtOnce(entries: readonly number[]): number {
+  let sum = 0;
+  const over = entries.findIndex((count) => (sum += count) > ENTRIES_AT_ONCE);
+  return over < 0 ? entries.length : Math.max(over, 1);
+}
+
+/**
+ * Returns those of these entities that the profile sees, and the ID to ask for next if the playlists
+ * among them are too long for one answer.
+ */
+export function entitiesByIds(
+  scope: LibraryScope,
+  ids: readonly string[],
+): {
+  entities: PublicLibraryEntity[];
+  next: string | null;
+} {
+  const entries = new Map(
+    countPlaylistEntries
+      .runSync(scope.lib.sql, {
+        idsJson: JSON.stringify(ids),
+      })
+      .map((row) => [row.id, row.entries]),
+  );
+  const fitting = fittingAtOnce(ids.map((id) => entries.get(id) ?? 0));
+  return {
+    entities: scopedEntities(scope, ids.slice(0, fitting)),
+    next: ids[fitting] ?? null,
+  };
+}
 
 /** Returns those of these entities that the profile sees. */
 export function scopedEntities(scope: LibraryScope, ids: readonly string[]): PublicLibraryEntity[] {

@@ -61,6 +61,7 @@ import { z } from "zod";
 
 import type { Api } from "../auth/session.ts";
 
+/** The most that `ReadEntitiesRequestSchema` takes. */
 const ENTITIES_PER_REQUEST = 1_000;
 
 const UUIDS = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gu;
@@ -114,11 +115,8 @@ export class StreamistClient {
     const known = [...new Set(ids)].filter((id) => z.uuid().safeParse(id).success);
     const found = new Map<string, PublicLibraryEntity>();
     let revision = 0;
-    for (let start = 0; start === 0 || start < known.length; start += ENTITIES_PER_REQUEST) {
+    for (let start = 0; start < known.length;) {
       const page = known.slice(start, start + ENTITIES_PER_REQUEST);
-      if (page.length === 0) {
-        break;
-      }
       const answer = await this.#readEntities({
         ids: page,
         contents,
@@ -127,6 +125,7 @@ export class StreamistClient {
       for (const entity of answer.entities) {
         found.set(entity.id, entity);
       }
+      start = answer.next === null ? start + page.length : known.indexOf(answer.next);
     }
     return {
       entities: [...found.values()],

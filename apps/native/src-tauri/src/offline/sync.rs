@@ -143,14 +143,15 @@ impl<S: Server> Copy<'_, S> {
     /// Reads the entities that a step asked for. Returns whether they are of the same revision.
     async fn read(&self, step: &Step, wanted: Vec<String>) -> Result<bool> {
         let mut same = true;
-        for ids in wanted.chunks(ENTITIES) {
+        let mut rest = wanted.as_slice();
+        while !rest.is_empty() {
+            let ids = rest[..rest.len().min(ENTITIES)].to_vec();
             let asked = serde_json::json!({ "ids": ids }).to_string().into_bytes();
             let body = self
                 .server
                 .ask(&Method::POST, "/api/library/entities", asked)
                 .await?;
-            let ids = ids.to_vec();
-            let revision = self
+            let (revision, answered) = self
                 .write(move |offline, account, profile| {
                     offline
                         .database
@@ -158,6 +159,7 @@ impl<S: Server> Copy<'_, S> {
                 })
                 .await?;
             same &= revision == step.revision;
+            rest = &rest[answered..];
         }
         Ok(same)
     }
@@ -327,5 +329,29 @@ mod tests {
         );
         assert_eq!(asked.len(), 4);
         assert_eq!(shown.unwrap()["entities"][0]["name"], "Rain");
+    }
+
+    #[test]
+    fn asks_on_where_an_answer_ends() {
+        const TWO: &str = "0298ad68-0e00-7000-8000-000000000002";
+        let visible = json!({
+            "seen": "0:s", "changed": [],
+            "ids": "ApitaA4AcACAAAAAAAAAAQKYrWgOAHAAgAAAAAAAAAI=",
+        });
+        let answer = |entity: Value, next: Value| json!({ "revision": 7, "entities": [entity], "next": next });
+        let (synced, asked, shown) = run(
+            "kids",
+            vec![
+                step(false, 1, 7, json!([]), visible),
+                answer(tag(ONE, "Live"), json!(TWO)),
+                answer(tag(TWO, "Rain"), Value::Null),
+            ],
+        );
+        assert_eq!(synced.unwrap(), 7);
+        assert_eq!(
+            asked[2],
+            format!(r#"POST /api/library/entities {{"ids":["{TWO}"]}}"#)
+        );
+        assert_eq!(shown.unwrap()["entities"].as_array().unwrap().len(), 2);
     }
 }

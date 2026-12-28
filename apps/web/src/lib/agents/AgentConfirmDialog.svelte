@@ -12,7 +12,14 @@
 
   import type { AgentConfirmation, AgentConfirmations } from "./agent-confirmations.svelte.ts";
 
-  let { confirmations }: { confirmations: AgentConfirmations } = $props();
+  /** Entities to look up the names of: more than anyone reads in a dialog. */
+  const NAMED = 200;
+
+  let {
+    confirmations,
+  }: {
+    confirmations: AgentConfirmations;
+  } = $props();
 
   const app = useApp();
 
@@ -60,7 +67,7 @@
     const ids = JSON.stringify(shown?.input ?? null).match(
       /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gu,
     );
-    void app.library.fetchTitles([...new Set(ids)].slice(0, 200)).catch(() => {});
+    void app.library.fetchTitles([...new Set(ids)].slice(0, NAMED)).catch(() => {});
   });
 
   /** Display names of the replacement artists in a split operation. */

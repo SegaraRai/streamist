@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Collection } from "@streamist/client";
+  import { ARTISTS_NAMED_MAX } from "@streamist/core/api";
   import { artistNameKey } from "@streamist/core/library";
   import type { ArtistSplitPreview } from "@streamist/core/management";
   import { msg, t } from "lingui-for-svelte/macro";
@@ -19,10 +20,19 @@
   import CreditEditor from "./CreditEditor.svelte";
   import { followReplacement } from "./follow-replacement.ts";
 
+  /** Each round looks up names that the last one led to; more than a few find nothing new. */
+  const LOOKUP_ROUNDS = 4;
+
   const app = useApp();
   const client = app.client;
 
-  let { artist, id }: { artist: Collection; id: string } = $props();
+  let {
+    artist,
+    id,
+  }: {
+    artist: Collection;
+    id: string;
+  } = $props();
 
   let element = $state<HTMLDialogElement>();
   let credits = $state<CreditDraft[]>([]);
@@ -59,7 +69,7 @@
     let others: Awaited<ReturnType<typeof app.library.artistsNamed>> = [];
     let parts: SuggestedPart[] | null = null;
     // Which names to look up shows as the split tries them, and what is found leads to others.
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round < LOOKUP_ROUNDS; round += 1) {
       const names = new Set(
         others.flatMap(({ title, aliases }) => [title, ...aliases].map(artistNameKey)),
       );
@@ -74,7 +84,7 @@
       if (asked.size === before) {
         break;
       }
-      others = (await app.library.artistsNamed([...asked].slice(0, 200))).filter(
+      others = (await app.library.artistsNamed([...asked].slice(0, ARTISTS_NAMED_MAX))).filter(
         (other) => other.id !== artist.id,
       );
     }

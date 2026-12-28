@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { LibraryChanges } from "@streamist/core/api";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { librarySqlRows, type LibrarySqlRow } from "@streamist/core/library-sql";
+import { LIMITS } from "@streamist/core/limits";
 import { unpackIds } from "@streamist/core/playback";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -357,6 +358,38 @@ it("copies the library again to a device once it is another one", async () => {
   expect(await device.catchUp("restored")).toBe(all);
   db.close();
 });
+
+it("answers with long playlists in several steps, and says where to go on", async () => {
+  const { db, library, owner, execute, ofType } = await openFixture();
+  const [track] = ofType("track");
+  const ids = Array.from({ length: 12 }, () => randomUUIDv7());
+  for (const [index, playlistId] of ids.entries()) {
+    execute({
+      type: "playlist.create",
+      playlistId,
+      title: `Long ${String(index)}`,
+      trackIds: Array.from({ length: LIMITS.playlistTracks }, () => track!.id),
+    });
+  }
+  const read = async (asked: string[]) => {
+    const { data: answer } = await library
+      .entities(owner, { ids: asked })
+      .json<{ data: { entities: PublicLibraryEntity[]; next: string | null } }>();
+    return {
+      found: answer.entities.length,
+      next: answer.next,
+    };
+  };
+  expect(await read([track!.id, ...ids])).toEqual({ found: 11, next: ids[10] });
+  expect(await read(ids.slice(10))).toEqual({ found: 2, next: null });
+
+  const changes = vi.spyOn(library, "changes");
+  const device = openDevice(library, owner);
+  await device.catchUp();
+  expect(changes.mock.calls.length).toBeGreaterThan(1);
+  expect(ids.every((id) => device.entities.has(id))).toBe(true);
+  db.close();
+}, 30_000);
 
 it("compares a managed profile's copy again when the library changes meanwhile", async () => {
   const { db, library, owner, execute, ofType } = await openFixture();

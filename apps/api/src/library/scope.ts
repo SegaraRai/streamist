@@ -6,6 +6,9 @@ import type { LibraryCaller } from "./types.ts";
 
 export type ScopedType = "album" | "artist" | "attachment" | "image" | "playlist" | "tag" | "track";
 
+/** IDs in one bound value: 39 bytes each in JSON, and a value holds at most 2 MB. */
+const IDS_AT_ONCE = 20_000;
+
 const TABLES: Record<ScopedType, string> = {
   album: "albums",
   artist: "artists",
@@ -129,13 +132,12 @@ export class LibraryScope {
   /** Returns those of `ids` that exist and that the profile sees. */
   visible(type: ScopedType, ids: readonly string[]): Set<string> {
     const found = new Set<string>();
-    // One bound value holds at most 2 MB.
-    for (let start = 0; start < ids.length; start += 20_000) {
+    for (let start = 0; start < ids.length; start += IDS_AT_ONCE) {
       for (const { id } of this.rows<{ id: string }>(
         `SELECT entity.id FROM ${TABLES[type]} AS entity
         WHERE entity.id IN (SELECT value FROM json_each(?3))
           AND ${type === "track" ? this.seesTrack("entity") : this.sees(type, "entity.id")}`,
-        JSON.stringify(ids.slice(start, start + 20_000)),
+        JSON.stringify(ids.slice(start, start + IDS_AT_ONCE)),
       )) {
         found.add(id);
       }

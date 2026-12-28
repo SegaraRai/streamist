@@ -13,8 +13,8 @@ import { ownerProfiles, profileRules } from "./profiles.ts";
 import type { LibraryScope } from "./scope.ts";
 import { searchPage } from "./search.ts";
 
-/** More than any library holds. */
-const ALL = 1_000_000_000;
+/** No limit, in SQLite. */
+const ALL = -1;
 
 /** What a profile shows as it is saved; undefined if there is no such profile. */
 function savedPolicy({ lib }: LibraryScope, profileId: string | undefined) {
@@ -72,7 +72,7 @@ export function visibilityPreview(
     const { page } = searchPage(scope, q, {
       kinds: [type as Exclude<typeof type, "tag">],
       offset: 0,
-      limit: ALL,
+      limit: Number.POSITIVE_INFINITY,
     });
     found = new Set(page.map(({ id }) => id));
   }

@@ -54,8 +54,9 @@ export class HostLibrary extends FetchedTracks implements PlayerLibrary {
         },
       },
       {
-        // Little, as phones give the player little memory.
-        step: 50,
+        // Little, as phones give the player little memory, but one request for what the queue fetches
+        // at once.
+        step: 100,
         kept: 200,
         cell: plainCell,
         map: () => new Map(),
