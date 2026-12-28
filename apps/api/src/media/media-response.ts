@@ -10,7 +10,6 @@ export function mediaObjectResponse(
   range: string | null,
   object: R2ObjectBody,
   mediaType: string,
-  cacheable: boolean,
   attachment?: {
     filename: string;
   },
@@ -29,11 +28,9 @@ export function mediaObjectResponse(
   headers.set("content-security-policy", "sandbox; default-src 'none'");
   headers.set("etag", object.httpEtag);
   headers.set("accept-ranges", "bytes");
-  headers.set("vary", "cookie, x-streamist-profile, sec-streamist-native");
-  headers.set(
-    "cache-control",
-    cacheable ? "private, max-age=31536000, immutable" : "private, no-store",
-  );
+  // Stored files never change under their ID and are the same for everyone who may see them. Do not
+  // vary by cookie: bound session cookies change every few minutes, which would empty the cache.
+  headers.set("cache-control", "private, max-age=31536000, immutable");
 
   if (range && object.range) {
     const returned = object.range as { offset: number; length: number };

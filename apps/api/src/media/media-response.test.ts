@@ -18,7 +18,6 @@ describe("mediaObjectResponse", () => {
       null,
       objectWithReturnedRange(),
       "audio/webm; codecs=opus",
-      true,
     );
 
     expect(response.status).toBe(200);
@@ -31,7 +30,6 @@ describe("mediaObjectResponse", () => {
       "bytes=0-4",
       objectWithReturnedRange(),
       "audio/webm; codecs=opus",
-      true,
     );
 
     expect(response.status).toBe(206);
@@ -40,7 +38,7 @@ describe("mediaObjectResponse", () => {
   });
 
   it("keeps media from running as a page on the app's origin", () => {
-    const response = mediaObjectResponse(null, objectWithReturnedRange(), "image/png", true);
+    const response = mediaObjectResponse(null, objectWithReturnedRange(), "image/png");
 
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
@@ -52,7 +50,6 @@ describe("mediaObjectResponse", () => {
       null,
       objectWithReturnedRange(),
       "application/octet-stream",
-      false,
       { filename: "notes.html" },
     );
 

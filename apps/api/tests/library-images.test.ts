@@ -502,3 +502,41 @@ it("records the last repair summary and active local repair job progress in usag
     db.close();
   }
 });
+
+it("lets browsers cache original files", async () => {
+  const { library } = await openLibrary({
+    env: {
+      MEDIA: {
+        get: async () => ({
+          size: 4,
+          body: new Blob(["file"]).stream(),
+          httpEtag: '"etag"',
+          writeHttpMetadata() {},
+        }),
+      } as unknown as Env["MEDIA"],
+    },
+  });
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const sourceId = randomUUIDv7();
+  const sourceFileId = randomUUIDv7();
+  data(
+    library.storeUploadedFile(caller, {
+      sourceId,
+      sourceFileId,
+      kind: "image",
+      filename: "scan.png",
+      mediaType: "image/png",
+      byteSize: 4,
+      sha256: "a".repeat(64),
+      crc32: 0,
+      objectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
+      cueBinding: null,
+    }),
+  );
+  const response = await library.media(caller, `/media/source/${sourceFileId}`, null);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  // Session cookies change every few minutes, so varying by them would defeat the cache.
+  expect(response.headers.get("vary")).toBeNull();
+});

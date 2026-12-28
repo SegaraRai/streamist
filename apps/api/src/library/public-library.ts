@@ -442,13 +442,12 @@ export async function servePublicMedia(
       range,
       row.object_key,
       isUploadMediaType(row.media_type) ? row.media_type : UNKNOWN_MEDIA_TYPE,
-      false,
       {
         filename: typeof row.filename === "string" ? row.filename : id,
       },
     );
   }
-  return serveMediaObject(lib, range, row.object_key, row.media_type, true);
+  return serveMediaObject(lib, range, row.object_key, row.media_type);
 }
 
 /**

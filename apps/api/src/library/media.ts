@@ -262,7 +262,6 @@ export async function serveMediaObject(
   range: string | null,
   objectKey: string,
   mediaType: string,
-  cacheable: boolean,
   attachment?: {
     filename: string;
   },
@@ -279,5 +278,5 @@ export async function serveMediaObject(
     );
     return jsonError("Not found", 404);
   }
-  return mediaObjectResponse(range, object, mediaType, cacheable, attachment);
+  return mediaObjectResponse(range, object, mediaType, attachment);
 }
