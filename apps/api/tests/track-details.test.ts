@@ -10,6 +10,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { libraryEntity } from "../src/library/entities.ts";
 import { storeSourceFileTags } from "../src/library/ingest.ts";
+import { readSqlExtras } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
@@ -88,7 +89,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
     });
 
     const { signal } = audioAnalysis();
-    expect(library.sqlExtras([trackId, randomUUIDv7()])).toEqual({
+    expect(readSqlExtras(library, [trackId, randomUUIDv7()])).toEqual({
       [trackId]: {
         sha256: null,
         crc32: null,
@@ -105,7 +106,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       trackId,
       patch: { comment: null, lyrics: "[00:01.00]First line\n[00:02.00]Second line" },
     });
-    expect(library.sqlExtras([trackId])[trackId]?.track).toEqual({
+    expect(readSqlExtras(library, [trackId])[trackId]?.track).toEqual({
       lyricsKind: "lrc",
       hasComment: false,
       sourceTags: null,

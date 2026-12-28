@@ -45,6 +45,7 @@ import {
 } from "./entities.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
+import listShownOwners from "./queries/changes/list-shown-owners.sql";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
 import getPublicImage from "./queries/public/get-public-image.sql";
 import getPublicSource from "./queries/public/get-public-source.sql";
@@ -236,10 +237,30 @@ export function publicLibraryPart(
   };
 }
 
+/** Builds the public entities with these IDs, of any type; IDs that name none are left out. */
+export function publicEntitiesByIds(
+  lib: LibraryDurableObject,
+  ids: readonly string[],
+): PublicLibraryEntity[] {
+  // Files and renditions are looked up by the owner of an image and the album of an attachment.
+  const owners = listShownOwners.runSync(lib.sql, {
+    idsJson: JSON.stringify(ids),
+  });
+  const wanted = new Set<string>(ids);
+  return publicLibraryEntities(lib, {
+    ids: new Set([...ids, ...owners.flatMap(({ id }) => (id === null ? [] : [id]))]),
+    imageOwnerId: null,
+    images: wanted,
+  }).filter(({ id }) => wanted.has(id));
+}
+
 /** Builds public library entities for the full library, or for `selection` when provided. */
 export function publicLibraryEntities(
   lib: LibraryDurableObject,
-  selection?: LibrarySelection,
+  selection?: LibrarySelection & {
+    /** Images to include, besides all those of `imageOwnerId`. */
+    images?: ReadonlySet<string>;
+  },
 ): PublicLibraryEntity[] {
   const only = selection ? JSON.stringify([...selection.ids]) : null;
   const variantsByTrack = publicAudioVariants(lib, only);
@@ -248,7 +269,7 @@ export function publicLibraryEntities(
   // revision, so a snapshot cached for a revision never holds a stale album.
   refreshAlbumAnalyses(lib);
   const trackAnalyses = trackAnalysisSummaries(lib, selection?.ids);
-  const albumAnalyses = albumAnalysisSummaries(lib);
+  const albumAnalyses = albumAnalysisSummaries(lib, selection?.ids);
   const trackAnalysis = (trackId: string) => {
     const analysis = trackAnalyses.get(trackId);
     if (!analysis) {
@@ -384,7 +405,9 @@ export function publicLibraryEntities(
   };
   if (selection) {
     return [
-      ...images.filter(({ owner }) => owner.id === selection.imageOwnerId),
+      ...images.filter(
+        ({ id, owner }) => owner.id === selection.imageOwnerId || selection.images?.has(id),
+      ),
       ...storedValues(lib, [
         // The owner may be an artist or a playlist, which have no attachments.
         ...(selection.imageOwnerId
@@ -455,8 +478,7 @@ export async function servePublicMedia(
 }
 
 /**
- * Reads what the SQL tables show of tracks, images and attachments beyond the snapshot, used by the
- * query sandbox for entities already returned by sync.
+ * Reads what the SQL tables show of tracks, images and attachments beyond their public entities.
  */
 export function readSqlExtras(
   lib: LibraryDurableObject,

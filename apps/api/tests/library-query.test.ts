@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Env } from "../src/env.ts";
 import { app } from "../src/index.ts";
+import type { CopyPosition, CopyStep } from "../src/library/changes.ts";
 import type { HistoryCursor, playsAfter } from "../src/library/plays.ts";
 import { LibraryQuerySandbox, querySandboxName } from "../src/library/query-sandbox.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
@@ -150,9 +151,9 @@ function sandboxState(db: DatabaseSync, name = "library/owner") {
 }
 
 type Changes = {
-  mode: "delta" | "snapshot";
   entities: PublicLibraryEntity[];
-  deleted: { entityType: string; id: string }[];
+  /** Keys of deleted entities. */
+  gone: string[];
   revision: number;
 };
 
@@ -161,10 +162,8 @@ let db: DatabaseSync;
 let alarm: number | null;
 let writes: string[];
 let changes: Changes;
-let sync: ReturnType<typeof vi.fn>;
+let copyStep: ReturnType<typeof vi.fn>;
 let extras: Record<string, LibrarySqlExtras>;
-const sqlExtras = async (ids: readonly string[]) =>
-  Object.fromEntries(Object.entries(extras).filter(([entityId]) => ids.includes(entityId)));
 let env: Env;
 let sandbox: LibraryQuerySandbox;
 
@@ -174,19 +173,31 @@ beforeEach(() => {
   const made = sandboxState(db);
   writes = made.writes;
   changes = {
-    mode: "snapshot",
     entities: [artist, bgm, live, album, opening, encore],
-    deleted: [],
+    gone: [],
     revision: 5,
   };
   extras = {};
-  sync = vi.fn(async (_caller: LibraryCaller, cursor: { after: number }) =>
-    cursor.after === changes.revision
-      ? { ok: true, data: { mode: "delta", entities: [], deleted: [], revision: changes.revision } }
-      : { ok: true, data: changes },
+  copyStep = vi.fn(async (_caller: LibraryCaller, { cursor }: CopyPosition): Promise<CopyStep> =>
+    cursor === changes.revision
+      ? {
+          kind: "unchanged",
+        }
+      : {
+          kind: "changes",
+          entities: changes.entities.map((entity) => ({ entity, extras: extras[entity.id] })),
+          gone: changes.gone,
+          position: {
+            cursor: changes.revision,
+            revision: changes.revision,
+          },
+          more: false,
+        },
   );
   env = {
-    LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync, sqlExtras } : null) },
+    LIBRARIES: {
+      getByName: (name: string) => (name === "library" ? { copyStep } : null),
+    },
   } as unknown as Env;
   sandbox = new LibraryQuerySandbox(made.state, env);
 });
@@ -215,7 +226,10 @@ describe("library query sandbox", () => {
     const answer = await rows(
       "SELECT id AS track_id, release_year, release_date_from_album FROM tracks ORDER BY track_number",
     );
-    expect(sync).toHaveBeenCalledWith(caller, { after: 0, limit: 1_000 });
+    expect(copyStep).toHaveBeenCalledWith(caller, {
+      cursor: 0,
+      revision: 0,
+    });
     expect(answer).toEqual({
       revision: 5,
       columns: ["track_id", "release_year", "release_date_from_album"],
@@ -287,10 +301,18 @@ describe("library query sandbox", () => {
       });
     const without = "SELECT count(*) FROM albums WHERE artwork_id IS NULL";
     expect((await rows(without)).rows).toEqual([[1]]);
-    changes = { mode: "delta", entities: [image("artwork")], deleted: [], revision: 6 };
+    changes = {
+      entities: [image("artwork")],
+      gone: [],
+      revision: 6,
+    };
     expect((await rows(without)).rows).toEqual([[0]]);
     expect((await rows("SELECT width FROM images")).rows).toEqual([[600]]);
-    changes = { mode: "delta", entities: [image(null)], deleted: [], revision: 7 };
+    changes = {
+      entities: [image(null)],
+      gone: [],
+      revision: 7,
+    };
     expect((await rows(without)).rows).toEqual([[1]]);
   });
 
@@ -319,7 +341,11 @@ describe("library query sandbox", () => {
         track: { lyricsKind: "plain", hasComment: false, sourceTags: null, signal: null },
       },
     };
-    changes = { mode: "delta", entities: [opening], deleted: [], revision: 6 };
+    changes = {
+      entities: [opening],
+      gone: [],
+      revision: 6,
+    };
     expect((await rows(sql)).rows[0]).toEqual(["plain", 0, null]);
   });
 
@@ -392,33 +418,20 @@ describe("library query sandbox", () => {
     await rows("SELECT 1");
     writes.length = 0;
     changes = {
-      mode: "delta",
       entities: [track("20", { title: "Renamed", revision: 2 })],
-      deleted: [{ entityType: "track", id: encore.id }],
+      gone: [`track:${encore.id}`],
       revision: 6,
     };
     expect((await rows("SELECT title FROM tracks")).rows).toEqual([["Renamed"]]);
     expect(writes.some((sql) => sql.includes("INTO album_rows"))).toBe(false);
-
-    // A profile's library always comes whole: unchanged records are not written again.
-    writes.length = 0;
-    changes = {
-      mode: "snapshot",
-      entities: [artist, album, opening],
-      deleted: [],
-      revision: 7,
-    };
-    expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[0]]);
-    expect(writes.some((sql) => sql.includes("INTO album_rows"))).toBe(false);
-    expect(writes.some((sql) => sql.includes("INTO track_rows"))).toBe(true);
   });
 
   it("skips rewriting sandbox tables when the library revision has not changed", async () => {
     await rows("SELECT 1");
     await rows("SELECT 2");
-    expect(sync).toHaveBeenLastCalledWith(caller, {
-      after: 5,
-      limit: 1_000,
+    expect(copyStep).toHaveBeenLastCalledWith(caller, {
+      cursor: 5,
+      revision: 5,
     });
     expect(writes.filter((sql) => sql.includes("UPDATE sandbox_state"))).toHaveLength(1);
   });
@@ -457,9 +470,9 @@ describe("library query sandbox", () => {
     await rows("SELECT 1");
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
     expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[2]]);
-    expect(sync).toHaveBeenLastCalledWith(caller, {
-      after: 5,
-      limit: 1_000,
+    expect(copyStep).toHaveBeenLastCalledWith(caller, {
+      cursor: 5,
+      revision: 5,
     });
   });
 
@@ -497,9 +510,9 @@ describe("library query sandbox", () => {
     `);
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
     expect((await rows("SELECT name, language FROM artists")).rows).toEqual([["Artist", null]]);
-    expect(sync).toHaveBeenLastCalledWith(caller, {
-      after: 0,
-      limit: 1_000,
+    expect(copyStep).toHaveBeenLastCalledWith(caller, {
+      cursor: 0,
+      revision: 0,
     });
     expect((await rows("SELECT count(*) FROM tracks")).rows).toEqual([[2]]);
   });
@@ -521,7 +534,6 @@ describe("library query sandbox", () => {
     const range = (length: number) => Array.from({ length }, (_, index) => index);
     const entity = (kind: number, index: number) => id(`${kind}${String(index).padStart(6, "0")}`);
     changes = {
-      mode: "snapshot",
       entities: [
         ...range(911).map((index) => ({ ...artist, id: entity(1, index) })),
         ...range(318).map((index) => ({ ...album, id: entity(2, index) })),
@@ -531,7 +543,7 @@ describe("library query sandbox", () => {
           albumId: entity(2, index % 318),
         })),
       ] as PublicLibraryEntity[],
-      deleted: [],
+      gone: [],
       revision: 39_402,
     };
     expect(await rows("SELECT count(*) AS artists FROM artists")).toMatchObject({
@@ -577,8 +589,7 @@ describe("library query sandbox with play history", () => {
     steps = [];
     playsAfterCalls = [];
     const library = {
-      sync,
-      sqlExtras,
+      copyStep,
       playsAfter: async (_caller: LibraryCaller, from: HistoryCursor) => {
         playsAfterCalls.push(from);
         return (
@@ -773,7 +784,7 @@ describe("POST /library/query", () => {
   });
 
   it("returns 503 query_unavailable instead of invalid_query when catchUp fails", async () => {
-    sync.mockRejectedValueOnce(new Error("table artists has no column named language"));
+    copyStep.mockRejectedValueOnce(new Error("table artists has no column named language"));
     expect(await post("SELECT count(*) FROM artists")).toMatchObject({
       status: 503,
       body: { error: { code: "query_unavailable" } },

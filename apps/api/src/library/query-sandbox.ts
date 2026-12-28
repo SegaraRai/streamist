@@ -13,7 +13,6 @@ import {
   librarySqlVersion,
   playSqlRow,
   type LibraryQueryResult,
-  type LibrarySqlExtras,
   type LibrarySqlTableName,
 } from "@streamist/core/library-sql";
 import { DurableObject } from "cloudflare:workers";
@@ -22,17 +21,28 @@ import type { Env } from "../env.ts";
 import deleteFingerprint from "../sandbox-db/delete-fingerprint.sql";
 import getFingerprint from "../sandbox-db/get-fingerprint.sql";
 import getHistoryCursor from "../sandbox-db/get-history-cursor.sql";
-import getSandboxRevision from "../sandbox-db/get-sandbox-revision.sql";
+import getSandboxPosition from "../sandbox-db/get-sandbox-position.sql";
 import getSandboxVersion from "../sandbox-db/get-sandbox-version.sql";
 import hasSandboxState from "../sandbox-db/has-sandbox-state.sql";
 import initSandboxState from "../sandbox-db/init-sandbox-state.sql";
 import listFingerprintKeys from "../sandbox-db/list-fingerprint-keys.sql";
 import listSandboxObjects from "../sandbox-db/list-sandbox-objects.sql";
-import { SANDBOX_HISTORY_SCHEMA, SANDBOX_STATE_SCHEMA } from "../sandbox-db/schema.ts";
+import {
+  SANDBOX_HISTORY_SCHEMA,
+  SANDBOX_STATE_SCHEMA,
+  SANDBOX_VERSION,
+} from "../sandbox-db/schema.ts";
 import updateHistoryCursor from "../sandbox-db/update-history-cursor.sql";
-import updateSandboxRevision from "../sandbox-db/update-sandbox-revision.sql";
+import updateSandboxPosition from "../sandbox-db/update-sandbox-position.sql";
 import upsertFingerprint from "../sandbox-db/upsert-fingerprint.sql";
-import { SYNC_DELTA_LIMIT } from "../sync/sync-history.ts";
+import {
+  copyRequests,
+  type CopiedEntity,
+  type copyEntities,
+  type CopyPosition,
+  type CopyStep,
+} from "./changes.ts";
+import type { LibraryDurableObject } from "./durable-object.ts";
 import type { playsAfter } from "./plays.ts";
 import { fail, ok, queryUnavailable, type LibraryResult } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -40,8 +50,8 @@ import type { LibraryCaller } from "./types.ts";
 /** Maximum serialized response size in characters, in addition to the row limit. */
 const MAX_ANSWER_CHARACTERS = 512 * 1024;
 
-/** Number of entities fetched per `sqlExtras` batch to avoid holding the library DO for long. */
-const EXTRAS_STEP = 500;
+/** How often a changing library is compared with a managed profile's copy before a query gives up. */
+const MAX_COMPARISONS = 10;
 
 /** Idle retention duration (ms) before an unused sandbox deletes its local SQLite copy. */
 const UNUSED_COPY_MS = 24 * 60 * 60 * 1000;
@@ -51,16 +61,6 @@ const HISTORY_SUFFIX = "/history";
 const ROLLBACK = Symbol("rollback");
 
 type SqlValue = string | number | null;
-
-interface LibraryChanges {
-  mode: "delta" | "snapshot";
-  entities: PublicLibraryEntity[];
-  deleted: {
-    entityType: string;
-    id: string;
-  }[];
-  revision: number;
-}
 
 /**
  * Builds the sandbox Durable Object name for a profile. Callers with `history:read` use a
@@ -131,6 +131,8 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         code: "invalid_query",
       };
     }
+    // Another caller's changes may be half copied.
+    await this.#catchingUp?.catch(() => {});
     const revision = this.#revision();
     if (revision < request.revision) {
       return queryUnavailable();
@@ -160,7 +162,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     const tables = {
       history: this.#history,
     };
-    const version = librarySqlVersion(tables);
+    const version = `${String(SANDBOX_VERSION)}:${librarySqlVersion(tables)}`;
     if (
       hasSandboxState.runSync(this.#sql) &&
       getSandboxVersion.runSync(this.#sql)?.version === version
@@ -187,7 +189,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   #revision(): number {
-    return getSandboxRevision.runSync(this.#sql)?.revision ?? 0;
+    return getSandboxPosition.runSync(this.#sql)?.revision ?? 0;
   }
 
   async #catchUp(library: string, caller: LibraryCaller): Promise<number> {
@@ -226,37 +228,93 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     }
   }
 
-  /** Applies library delta or snapshot updates since this sandbox's current revision. */
-  async #catchUpLibrary(library: string, caller: LibraryCaller): Promise<number> {
-    const after = this.#revision();
-    const result = await this.env.LIBRARIES.getByName(library).sync(caller, {
-      after,
-      limit: SYNC_DELTA_LIMIT,
-    });
-    const changes = result.data as LibraryChanges;
-    if (changes.revision === after) {
-      return after;
+  /** Copies what changed since this sandbox's position, in steps that each fit in memory. */
+  async #catchUpLibrary(name: string, caller: LibraryCaller): Promise<number> {
+    const library = this.env.LIBRARIES.getByName(name);
+    let comparisons = 0;
+    for (;;) {
+      const position = getSandboxPosition.runSync(this.#sql)!;
+      const step = (await library.copyStep(caller, position)) as CopyStep;
+      if (step.kind === "unchanged") {
+        return position.revision;
+      }
+      if (step.kind === "changes") {
+        this.#apply(step.entities, step.gone, {
+          cursor: step.position.cursor,
+          revision: step.more ? 0 : step.position.revision,
+        });
+        if (!step.more) {
+          return step.position.revision;
+        }
+        continue;
+      }
+      if (comparisons === MAX_COMPARISONS) {
+        throw new Error("The library keeps changing while it is copied");
+      }
+      comparisons += 1;
+      if (await this.#compare(library, caller, step)) {
+        return step.position.revision;
+      }
     }
-    // An entity that changes before its extras are read comes again with the next catch-up.
-    const extras = await this.#extras(library, changes.entities);
+  }
+
+  /**
+   * Makes the copy hold exactly what a managed profile sees. Returns whether it is complete, which
+   * it is not when the library changed meanwhile.
+   */
+  async #compare(
+    library: DurableObjectStub<LibraryDurableObject>,
+    caller: LibraryCaller,
+    { visible, position }: Extract<CopyStep, { kind: "visible" }>,
+  ): Promise<boolean> {
+    const held = new Set(listFingerprintKeys.runSync(this.#sql).map(({ key }) => key));
+    const { cursor } = getSandboxPosition.runSync(this.#sql)!;
+    // The tracks that a playlist shows depend on the rules too.
+    const wanted = visible.filter(
+      ({ key, changed }) => changed || !held.has(key) || key.startsWith("playlist:"),
+    );
+    for (const { key } of visible) {
+      held.delete(key);
+    }
+    this.#apply([], [...held], { cursor, revision: 0 });
+    let complete = true;
+    for (const request of copyRequests(wanted)) {
+      const { entities, revision } = (await library.copyEntities(
+        caller,
+        request.map(({ id }) => id),
+      )) as ReturnType<typeof copyEntities>;
+      complete &&= revision === position.revision;
+      // An image without renditions is not shown.
+      const found = new Set<string>(entities.map(({ entity }) => entity.id));
+      this.#apply(
+        entities,
+        request.flatMap(({ id, key }) => (found.has(id) ? [] : [key])),
+        {
+          cursor,
+          revision: 0,
+        },
+      );
+    }
+    this.#apply([], [], {
+      cursor: position.cursor,
+      revision: complete ? position.revision : 0,
+    });
+    return complete;
+  }
+
+  #apply(entities: readonly CopiedEntity[], gone: readonly string[], position: CopyPosition): void {
     this.ctx.storage.transactionSync(() => {
-      const incoming = new Set<string>();
-      for (const entity of changes.entities) {
-        const owned = LIBRARY_SQL_OWNED[entity.entityType];
-        if (!owned) {
+      for (const { entity, extras } of entities) {
+        if (!LIBRARY_SQL_OWNED[entity.entityType]) {
           continue;
         }
         const key = entityKey(entity.entityType, entity.id);
-        incoming.add(key);
-        const rows = librarySqlRows(entity, extras.get(entity.id));
+        const rows = librarySqlRows(entity, extras);
         const fingerprint = librarySqlFingerprint(rows);
-        const stored = getFingerprint.runSync(this.#sql, {
-          key,
-        })?.fingerprint;
-        if (stored === fingerprint) {
+        if (getFingerprint.runSync(this.#sql, { key })?.fingerprint === fingerprint) {
           continue;
         }
-        this.#remove(entity.entityType, entity.id);
+        this.#remove(key);
         for (const [table, tableRows] of Object.entries(rows)) {
           this.#insert(table as LibrarySqlTableName, tableRows);
         }
@@ -265,51 +323,21 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
           fingerprint,
         });
       }
-      const gone =
-        changes.mode === "snapshot"
-          ? listFingerprintKeys
-              .runSync(this.#sql)
-              .map(({ key }) => key)
-              .filter((key) => !incoming.has(key))
-          : changes.deleted.map(({ entityType, id }) => entityKey(entityType, id));
       for (const key of gone) {
-        const separator = key.indexOf(":");
-        this.#remove(key.slice(0, separator), key.slice(separator + 1));
+        this.#remove(key);
       }
-      updateSandboxRevision.runSync(this.#sql, {
-        revision: changes.revision,
-      });
+      updateSandboxPosition.runSync(this.#sql, position);
     });
-    return changes.revision;
   }
 
-  async #extras(
-    library: string,
-    entities: readonly PublicLibraryEntity[],
-  ): Promise<Map<string, LibrarySqlExtras>> {
-    const ids = entities.flatMap(({ entityType, id }) =>
-      entityType === "track" || entityType === "image" || entityType === "attachment" ? [id] : [],
-    );
-    const extras = new Map<string, LibrarySqlExtras>();
-    for (let index = 0; index < ids.length; index += EXTRAS_STEP) {
-      const step = await this.env.LIBRARIES.getByName(library).sqlExtras(
-        ids.slice(index, index + EXTRAS_STEP),
-      );
-      for (const [id, extra] of Object.entries(step)) {
-        extras.set(id, extra);
-      }
-    }
-    return extras;
-  }
-
-  #remove(entityType: string, id: string): void {
-    for (const { table, key } of LIBRARY_SQL_OWNED[
-      entityType as PublicLibraryEntity["entityType"]
-    ] ?? []) {
-      this.#sql.exec(`DELETE FROM ${table} WHERE ${key} = ?`, id);
+  #remove(key: string): void {
+    const separator = key.indexOf(":");
+    const entityType = key.slice(0, separator) as PublicLibraryEntity["entityType"];
+    for (const { table, key: column } of LIBRARY_SQL_OWNED[entityType] ?? []) {
+      this.#sql.exec(`DELETE FROM ${table} WHERE ${column} = ?`, key.slice(separator + 1));
     }
     deleteFingerprint.runSync(this.#sql, {
-      key: entityKey(entityType, id),
+      key,
     });
   }
 

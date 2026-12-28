@@ -172,7 +172,14 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
     }
   };
   sql.exec("PRAGMA defer_foreign_keys = ON");
-  for (const { type, name } of listBackupSchema.runSync(sql)) {
+  const replaced = listBackupSchema.runSync(sql);
+  // Dropping a table deletes the rows that refer to it, whose triggers may need one dropped before.
+  for (const { type, name } of replaced) {
+    if (type === "trigger" && name) {
+      sql.exec(`DROP TRIGGER ${quote(name)}`);
+    }
+  }
+  for (const { type, name } of replaced) {
     if (type === "table" && name && !name.startsWith(STAGED)) {
       sql.exec(`DROP TABLE ${quote(name)}`);
     }

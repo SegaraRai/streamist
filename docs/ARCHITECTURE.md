@@ -15,7 +15,8 @@
   playback position anchored to its server clock, and each device's name and volume.
 - **Query sandbox Durable Object**: one per account and profile. It stores a copy of only the
   data visible to that profile and executes the read-only SQL for `streamist library query` and
-  the `query_library` agent tool, isolating queries from the primary Library Durable Object. It
+  the `query_library` agent tool, isolating queries from the primary Library Durable Object. Before
+  each query it copies what changed since the last one, following the library's `entity_changes`. It
   expires and deletes itself one day after the last query.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.

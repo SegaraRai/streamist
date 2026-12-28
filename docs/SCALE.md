@@ -15,7 +15,7 @@ computer (`vp run @streamist/api#scale`):
 | Whole library in one sync           | 21 MB  | 215 MB  | 2.2 GB    | 32 MiB per RPC        |
 | Whole library in memory             | 31 MB  | 328 MB  | 3.3 GB    | 128 MB per isolate    |
 | Index from which a page is selected | 9 MB   | 94 MB   | 970 MB    | 128 MB per isolate    |
-| Sync of the SQL copy after one edit | 0.45 s | 4.8 s   | 83 s      | 30 s CPU, up to 5 min |
+| Sync after one edit                 | 0.45 s | 4.8 s   | 83 s      | 30 s CPU, up to 5 min |
 | 500 tracks read by ID               | 27 ms  | 35 ms   | 128 ms    |                       |
 
 A whole sync passes its limit at about 16,000 tracks. SQLite itself is far from its limits: one
@@ -70,8 +70,11 @@ Each stage can be released on its own.
    backup is still read in a single turn, so that no write falls between two tables: that took 11 s on
    a computer, during which the library answers nothing, and has to stay below the 30 s of CPU time
    that Cloudflare allows. Check this on Cloudflare in the next stage.
-2. **Synchronization.** The table of changes, and the SQL copy synchronized through it.
-   Then measure on Cloudflare.
+2. **Synchronization.** Done, but for measuring it on Cloudflare. Triggers fill the table of changes
+   (`changes-schema.ts`), and the SQL copy follows it in steps of 500 entities (`changes.ts`). With
+   100,000 tracks, the copy follows one edit in 3 ms instead of 4.8 s. What a managed profile sees is
+   computed in SQL (`visibility.ts`). The apps and browsers still synchronize as before, through
+   `sync_events`.
 3. **Reads on the server.** Pages, search, profiles, playback, media links and the agent tools query
    the database. Only what still serves the present apps reads the whole library.
 4. **Pages.** First the list of tracks and search, to judge on a phone whether waiting for the server

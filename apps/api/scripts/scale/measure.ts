@@ -12,8 +12,8 @@ import {
 } from "../../src/library/public-library.ts";
 import type { LibraryCaller } from "../../src/library/types.ts";
 import { data, libraryObjectKeys, openLibrary } from "../../tests/library-fixtures.ts";
+import { openSandbox } from "../../tests/sandbox-fixtures.ts";
 import { fillLibrary } from "./library.ts";
-import { openSandbox } from "./sandbox.ts";
 
 /** One line of the report. `limit` is Cloudflare's, in the same unit. */
 export interface Measurement {
@@ -156,21 +156,23 @@ export async function measure(tracks: number): Promise<Measurement[]> {
     unit: "MB",
     limit: DATABASE_LIMIT_MB,
   });
-  data(
-    library.execute(caller, {
-      commandId: randomUUIDv7(),
-      userId,
-      baseRevision: library.revision(),
-      createdAt: new Date().toISOString(),
-      command: {
-        type: "track.update",
-        trackId,
-        patch: {
-          title: "Renamed",
+  const edit = (title: string) =>
+    data(
+      library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: library.revision(),
+        createdAt: new Date().toISOString(),
+        command: {
+          type: "track.update",
+          trackId,
+          patch: {
+            title,
+          },
         },
-      },
-    }),
-  );
+      }),
+    );
+  edit("Renamed");
   await time("SQL copy: sync after one edit", catchUp);
   const revision = library.revision();
   await time("SQL copy: query", async () =>
@@ -181,9 +183,18 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       }),
     ),
   );
-  library.publicSnapshotCache = null;
-
   copy.close();
+
+  const { id: profileId } = data(
+    library.createProfile(caller, { name: "Profile", defaultVisibility: "visible" }),
+  );
+  const profile = openSandbox(library);
+  const catchUpProfile = () =>
+    profile.sandbox.catchUp({ library: "library", caller: { ...caller, profileId } });
+  await time("SQL copy of a profile: first sync", catchUpProfile);
+  edit("Renamed again");
+  await time("SQL copy of a profile: sync after one edit", catchUpProfile);
+  profile.db.close();
 
   Object.assign(library.env.MEDIA, bucketOf(libraryObjectKeys(db)));
   await time("integrity check", async () => data(await library.repair(false, userId)));

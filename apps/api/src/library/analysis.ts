@@ -14,6 +14,7 @@ import deleteDirtyAlbum from "./queries/analysis/delete-dirty-album.sql";
 import getAlbumAnalysis from "./queries/analysis/get-album-analysis.sql";
 import getTrackAnalysis from "./queries/analysis/get-track-analysis.sql";
 import insertAnalysisChange from "./queries/analysis/insert-analysis-change.sql";
+import listAlbumAnalysesByIds from "./queries/analysis/list-album-analyses-by-ids.sql";
 import listAlbumAnalyses from "./queries/analysis/list-album-analyses.sql";
 import listAlbumMemberAnalyses from "./queries/analysis/list-album-member-analyses.sql";
 import listAnalysisChangesAfter from "./queries/analysis/list-analysis-changes-after.sql";
@@ -167,9 +168,16 @@ export const EMPTY_ALBUM_ANALYSIS: AlbumAnalysisSummary = {
 
 export function albumAnalysisSummaries(
   lib: LibraryDurableObject,
+  /** Only these albums; other IDs are ignored. */
+  ids?: ReadonlySet<string>,
 ): Map<string, AlbumAnalysisSummary> {
+  const rows = ids
+    ? listAlbumAnalysesByIds.runSync(lib.sql, {
+        ids: JSON.stringify([...ids]),
+      })
+    : listAlbumAnalyses.runSync(lib.sql);
   return new Map(
-    listAlbumAnalyses.runSync(lib.sql).flatMap((row) =>
+    rows.flatMap((row) =>
       row.album_id === null
         ? []
         : [

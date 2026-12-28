@@ -1,8 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import type { Env } from "../../src/env.ts";
-import type { LibraryDurableObject } from "../../src/library/durable-object.ts";
-import { LibraryQuerySandbox } from "../../src/library/query-sandbox.ts";
+import type { Env } from "../src/env.ts";
+import type { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { LibraryQuerySandbox } from "../src/library/query-sandbox.ts";
 
 /** Opens a query sandbox over in-memory SQLite that copies `library`. */
 export function openSandbox(library: LibraryDurableObject) {

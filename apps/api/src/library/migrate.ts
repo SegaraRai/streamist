@@ -1,3 +1,4 @@
+import { ENTITY_CHANGES_MIGRATION } from "./changes-schema.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { JOBS_SCHEMA_MIGRATION } from "./jobs-schema.ts";
 import { RELATIONAL_SCHEMA_MIGRATION } from "./relational-schema.ts";
@@ -184,6 +185,10 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     // The integrity check compares artifacts with the bucket's listing, a range of keys at a time.
     version: 30,
     sql: "CREATE INDEX artifacts_object ON artifacts(object_key)",
+  },
+  {
+    version: 31,
+    sql: ENTITY_CHANGES_MIGRATION,
   },
 ];
 

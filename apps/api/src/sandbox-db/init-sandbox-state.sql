@@ -1,1 +1,1 @@
-INSERT INTO sandbox_state (version, revision) VALUES (:version, 0);
+INSERT INTO sandbox_state (version, revision, cursor) VALUES (:version, 0, 0);

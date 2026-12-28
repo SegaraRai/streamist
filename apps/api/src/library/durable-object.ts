@@ -29,6 +29,7 @@ import {
   previewArtistSplitChange,
   previewTrackBatchChange,
 } from "./change-previews.ts";
+import { copyEntities, copyStep, type CopyPosition, type CopyStep } from "./changes.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
@@ -77,7 +78,6 @@ import {
 import {
   libraryIndex,
   readTrackDetails,
-  readSqlExtras,
   readTrackFileTags,
   servePublicMedia,
 } from "./public-library.ts";
@@ -366,9 +366,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(404, "Track not found");
   }
 
-  /** Returns what the query sandbox stores of synced entities beyond the snapshot. */
-  sqlExtras(ids: readonly string[]) {
-    return readSqlExtras(this, ids);
+  /** Tells the query sandbox at `position` what to copy next. */
+  copyStep(caller: LibraryCaller, position: CopyPosition): CopyStep {
+    return copyStep(this, caller, position);
+  }
+
+  /** Returns entities that `copyStep` listed for a managed profile. */
+  copyEntities(caller: LibraryCaller, ids: readonly string[]) {
+    return copyEntities(this, caller, ids);
   }
 
   entityRedirect(caller: LibraryCaller, entityType: EntityRedirectType, entityId: string) {
