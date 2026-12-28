@@ -1,5 +1,8 @@
+-- The replaced cookie never outlives its own expiry.
 UPDATE sessions
-SET token_hash = :newTokenHash, token_expires_at = :tokenExpiresAt,
+SET previous_token_hash = token_hash,
+    previous_token_expires_at = MIN(token_expires_at, :previousTokenExpiresAt),
+    token_hash = :newTokenHash, token_expires_at = :tokenExpiresAt,
     device_challenge = :challenge, device_challenge_expires_at = :challengeExpiresAt,
     last_seen_at = :now
 WHERE id = :id AND device_key IS NOT NULL AND device_challenge = :usedChallenge

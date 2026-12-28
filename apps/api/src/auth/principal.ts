@@ -105,11 +105,6 @@ export function readCookie(request: Request, name: string): string | undefined {
     .find(([key]) => key === name)?.[1];
 }
 
-export async function currentSessionHash(request: Request): Promise<string | null> {
-  const token = readCookie(request, "streamist_session");
-  return token ? sha256(token) : null;
-}
-
 /** Resolves the browser session from the request's session cookie, returning its user and session ID. */
 async function browserSession(
   request: Request,

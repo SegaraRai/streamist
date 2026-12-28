@@ -148,7 +148,6 @@ describe("device-bound sessions", () => {
       expect(challengeOf(response)).toBeTruthy();
 
       const bound = cookieToken(response)!;
-      expect(await principalFor(env, longToken)).toBeNull();
       expect(await principalFor(env, bound)).toMatchObject({
         user: { id: "u1" },
         credential: "session:s1",
@@ -179,7 +178,6 @@ describe("device-bound sessions", () => {
       await signIn(db);
       const prove = await browserKey();
       const registered = await register(env, await prove("registration-challenge", true));
-      const first = cookieToken(registered)!;
       const challenge = challengeOf(registered)!;
 
       // Without a proof, return the existing open challenge rather than rotating it.
@@ -196,12 +194,73 @@ describe("device-bound sessions", () => {
       expect(renewed.status).toBe(200);
       const second = cookieToken(renewed)!;
       expect(await principalFor(env, second)).not.toBeNull();
-      expect(await principalFor(env, first)).toBeNull();
 
       // The same proof does not renew it twice.
       const replayed = await refresh(env, proof);
       expect(replayed.status).toBe(403);
       expect(challengeOf(replayed)).toBe(challengeOf(renewed));
+    } finally {
+      db.close();
+    }
+  });
+
+  it("accepts a replaced cookie for a minute", async () => {
+    const { db, env } = accounts();
+    try {
+      vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+      await signIn(db);
+      const prove = await browserKey();
+      const registered = await register(env, await prove("registration-challenge", true));
+      const first = cookieToken(registered)!;
+      vi.advanceTimersByTime(59_000);
+      expect(await principalFor(env, longToken)).toMatchObject({ credential: "session:s1" });
+      vi.advanceTimersByTime(1_000);
+      expect(await principalFor(env, longToken)).toBeNull();
+
+      const renewed = await refresh(env, await prove(challengeOf(registered)!, false));
+      vi.advanceTimersByTime(59_000);
+      expect(await principalFor(env, first)).toMatchObject({ credential: "session:s1" });
+      vi.advanceTimersByTime(1_000);
+      expect(await principalFor(env, first)).toBeNull();
+      expect(await principalFor(env, cookieToken(renewed)!)).not.toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("does not extend a replaced cookie past its own expiry", async () => {
+    const { db, env } = accounts();
+    try {
+      vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+      await signIn(db);
+      const prove = await browserKey();
+      const registered = await register(env, await prove("registration-challenge", true));
+      const first = cookieToken(registered)!;
+      // The server accepts a bound cookie for a minute past its Max-Age.
+      vi.advanceTimersByTime((DEVICE_TOKEN_SECONDS + 50) * 1_000);
+      await refresh(env, await prove(challengeOf(registered)!, false));
+      expect(await principalFor(env, first)).not.toBeNull();
+      vi.advanceTimersByTime(10_000);
+      expect(await principalFor(env, first)).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("signs out both cookies, whichever one the request carries", async () => {
+    const { db, env } = accounts();
+    try {
+      await signIn(db);
+      const prove = await browserKey();
+      const bound = cookieToken(await register(env, await prove("registration-challenge", true)))!;
+      const response = await auth.request(
+        "/logout",
+        { method: "POST", headers: { cookie: `streamist_session=${longToken}` } },
+        env,
+      );
+      expect(response.status).toBe(204);
+      expect(await principalFor(env, longToken)).toBeNull();
+      expect(await principalFor(env, bound)).toBeNull();
     } finally {
       db.close();
     }

@@ -1,9 +1,14 @@
+/** Whether `credential`, that of the request's principal, is this browser session. */
+export function isCurrentSession(session: { id: string }, credential: string): boolean {
+  return credential === `session:${session.id}`;
+}
+
 /** Comparator placing the caller's current session first, followed by others by most recent activity. */
-export function currentSessionFirst(currentHash: string | null) {
+export function currentSessionFirst(credential: string) {
   return (
-    left: { token_hash: string | null; last_seen_at: number },
-    right: { token_hash: string | null; last_seen_at: number },
+    left: { id: string; last_seen_at: number },
+    right: { id: string; last_seen_at: number },
   ) =>
-    Number(right.token_hash === currentHash) - Number(left.token_hash === currentHash) ||
+    Number(isCurrentSession(right, credential)) - Number(isCurrentSession(left, credential)) ||
     right.last_seen_at - left.last_seen_at;
 }

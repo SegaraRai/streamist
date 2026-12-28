@@ -63,7 +63,6 @@ import { instance } from "../auth/members.ts";
 import { changeGrantScope, endGrant, grantClient, optionalScopes } from "../auth/oauth.ts";
 import {
   authenticate,
-  currentSessionHash,
   defineAppHandler,
   optionalJsonBody,
   orNotFound,
@@ -71,7 +70,7 @@ import {
   type AppEnv,
 } from "../auth/principal.ts";
 import { OFFLINE_ACCESS } from "../auth/scopes.ts";
-import { currentSessionFirst } from "../auth/session-order.ts";
+import { currentSessionFirst, isCurrentSession } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { GUIDES, renderGuide } from "../library/guides.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
@@ -480,14 +479,13 @@ management.patch(
 );
 
 management.get("/account/sessions", requireScope("signins:read"), async (context) => {
-  const user = context.var.principal.user;
-  const currentHash = await currentSessionHash(context.req.raw);
+  const { user, credential } = context.var.principal;
   const rows = await listUserSessions.run(context.env.ACCOUNTS, {
     userId: user.id,
     now: Date.now(),
   });
   // Place the current browser session first, followed by other sessions by most recent activity.
-  const sessions = rows.toSorted(currentSessionFirst(currentHash)).map((row) =>
+  const sessions = rows.toSorted(currentSessionFirst(credential)).map((row) =>
     SessionSummarySchema.parse({
       id: row.id,
       createdAt: new Date(row.created_at).toISOString(),
@@ -495,7 +493,7 @@ management.get("/account/sessions", requireScope("signins:read"), async (context
       expiresAt: new Date(row.expires_at).toISOString(),
       // Truncate legacy user-agent strings stored before the length cap was enforced.
       userAgent: row.user_agent?.slice(0, USER_AGENT_MAX_LENGTH) ?? null,
-      current: row.token_hash === currentHash,
+      current: isCurrentSession(row, credential),
     }),
   );
   return context.json({
@@ -510,8 +508,7 @@ management.delete(
   "/account/sessions/:sessionId",
   requireScope("signins:write"),
   defineAppHandler({ param: sessionParam })(async (context, { param }) => {
-    const user = context.var.principal.user;
-    const currentHash = await currentSessionHash(context.req.raw);
+    const { user, credential } = context.var.principal;
     const session = await deleteUserSession.run(context.env.ACCOUNTS, {
       sessionId: param.sessionId,
       userId: user.id,
@@ -522,7 +519,7 @@ management.delete(
     return context.json({
       ok: true,
       data: SessionRevokeResultSchema.parse({
-        revokedCurrent: session.token_hash === currentHash,
+        revokedCurrent: isCurrentSession(session, credential),
       }),
     });
   }),

@@ -35,6 +35,12 @@ export const DBSC_ALGORITHMS = ["ES384", "ES256", "RS256"] as const;
 /** Server-side grace window past cookie expiry to tolerate clock skew. */
 const DEVICE_TOKEN_GRACE_MILLIS = 60 * 1_000;
 
+/**
+ * How long a replaced cookie keeps working. Browsers renew ahead of expiry without holding back
+ * other requests, so some still carry the replaced cookie when they arrive.
+ */
+const PREVIOUS_TOKEN_MILLIS = 60 * 1_000;
+
 /** Lifetime of a renewal challenge; issued alongside each cookie so renewal takes one request. */
 const RENEWAL_CHALLENGE_MILLIS = 60 * 60 * 1_000;
 
@@ -108,6 +114,7 @@ function nextToken(now: number) {
   return {
     token: randomToken(),
     tokenExpiresAt: now + DEVICE_TOKEN_SECONDS * 1_000 + DEVICE_TOKEN_GRACE_MILLIS,
+    previousTokenExpiresAt: now + PREVIOUS_TOKEN_MILLIS,
     challenge: randomToken(),
     challengeExpiresAt: now + RENEWAL_CHALLENGE_MILLIS,
   };
@@ -138,6 +145,7 @@ deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (contex
   const bound = await bindSession.run(context.env.ACCOUNTS, {
     newTokenHash: await sha256(next.token),
     tokenExpiresAt: next.tokenExpiresAt,
+    previousTokenExpiresAt: next.previousTokenExpiresAt,
     deviceKey: JSON.stringify(key),
     challenge: next.challenge,
     challengeExpiresAt: next.challengeExpiresAt,
@@ -200,6 +208,7 @@ deviceSession.post(
     const renewed = await renewBoundSession.run(context.env.ACCOUNTS, {
       newTokenHash: await sha256(next.token),
       tokenExpiresAt: next.tokenExpiresAt,
+      previousTokenExpiresAt: next.previousTokenExpiresAt,
       challenge: next.challenge,
       challengeExpiresAt: next.challengeExpiresAt,
       now,
