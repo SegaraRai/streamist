@@ -18,6 +18,15 @@ export function operationHeaders(context: OperationContext): Headers {
   return new Headers({ "x-correlation-id": context.correlationId });
 }
 
+/**
+ * The `operation` to log for a request: its method and path, without the tokens that some paths
+ * carry. `randomToken` returns at least 43 characters; no ID in a path is that long.
+ */
+export function requestOperation(request: Request): string {
+  const path = new URL(request.url).pathname.replace(/[A-Za-z0-9_-]{43,}/gu, "[redacted]");
+  return `${request.method} ${path}`;
+}
+
 export interface LogFields {
   correlationId?: string | undefined;
   userId?: string | undefined;

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { randomToken } from "../utils.ts";
 import {
   operationContext,
   operationHeaders,
   recordOperation,
+  requestOperation,
   shouldLogCompletedRequest,
   structuredLog,
 } from "./observability.ts";
@@ -49,6 +51,23 @@ describe("operation observability", () => {
       outcome: "success",
     });
     expect(log).not.toHaveProperty("userId");
+  });
+
+  it("names a request without the tokens in its path or its query", () => {
+    const operation = (method: string, path: string) =>
+      requestOperation(new Request(`https://example.test${path}`, { method }));
+    const token = randomToken();
+    expect(operation("GET", `/api/media/archives/${token}`)).toBe(
+      "GET /api/media/archives/[redacted]",
+    );
+    expect(operation("POST", `/oauth/request/${token}/decision`)).toBe(
+      "POST /oauth/request/[redacted]/decision",
+    );
+    expect(operation("GET", `/api/playback/connect?ticket=${token}`)).toBe(
+      "GET /api/playback/connect",
+    );
+    const track = "/api/library/tracks/019fb612-839d-7704-b54e-e95567e5380e/details";
+    expect(operation("GET", track)).toBe(`GET ${track}`);
   });
 
   it("never serializes undefined fields", () => {

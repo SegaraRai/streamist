@@ -19,6 +19,7 @@ import {
   operationContext,
   operationHeaders,
   recordOperation,
+  requestOperation,
   shouldLogCompletedRequest,
   structuredLog,
 } from "./ops/observability.ts";
@@ -77,7 +78,7 @@ app.use("*", async (context, next) => {
   if (shouldLogCompletedRequest(context.req.path, context.res.status, operation.correlationId)) {
     console.info(
       recordOperation(operation, "request.completed", {
-        operation: `${context.req.method} ${context.req.path}`,
+        operation: requestOperation(context.req.raw),
         outcome: String(context.res.status),
       }),
     );
@@ -131,7 +132,7 @@ app.onError((error, context) => {
     console.error(
       structuredLog("error", "request.failed", {
         correlationId: context.get("operation")?.correlationId,
-        operation: `${context.req.method} ${context.req.path}`,
+        operation: requestOperation(context.req.raw),
         errorCode: error.name,
       }),
     );

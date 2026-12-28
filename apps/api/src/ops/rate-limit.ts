@@ -4,7 +4,7 @@ import { defineMiddleware } from "hono/handler";
 
 import type { AppEnv, Principal } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
-import { structuredLog } from "./observability.ts";
+import { requestOperation, structuredLog } from "./observability.ts";
 import { DAILY_REQUESTS, RATE_LIMIT_PERIOD_SECONDS } from "./rate-limits.config.ts";
 
 /*
@@ -132,7 +132,7 @@ export function rateLimitedResponse(retryAfterSeconds = RATE_LIMIT_PERIOD_SECOND
 function logRefusal(request: Request, binding: RateLimitBinding): void {
   console.warn(
     structuredLog("warn", "request.rate_limited", {
-      operation: `${request.method} ${new URL(request.url).pathname}`,
+      operation: requestOperation(request),
       errorCode: binding,
     }),
   );
