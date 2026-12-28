@@ -65,7 +65,10 @@ export const LibraryPartSchema = z.object({
   view: LibraryViewSchema,
   /** Total entity counts across the full library. */
   counts: CountsSchema,
-  /** Total playable track count per included collection (may exceed the tracks present in the partial response). */
+  /**
+   * Total playable track count per included collection. It may exceed the tracks in the response, and
+   * playlists come without entries unless the view is of one.
+   */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
   /**
    * Total tracks crediting each listed artist in any role (directly or via the track's album).

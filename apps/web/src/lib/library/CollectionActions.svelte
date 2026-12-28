@@ -503,7 +503,7 @@
       label={$t`Export files`}
       shortcut="x"
       icon={style("icon-lucide--hard-drive-download")}
-      disabled={!collection.trackIds.length}
+      disabled={!app.library.isPlayable(collection)}
     >
       <button
         {...style("action-menu-item")}

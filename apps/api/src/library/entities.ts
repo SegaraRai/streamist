@@ -45,177 +45,233 @@ const READ_STEP = 5_000;
 const json = (value: string | null): unknown => (value === null ? null : JSON.parse(value));
 
 const releaseDate = (row: { release_date: string | null; release_precision: string | null }) =>
-  row.release_date === null ? null : { value: row.release_date, precision: row.release_precision };
+  row.release_date === null
+    ? null
+    : {
+        value: row.release_date,
+        precision: row.release_precision,
+      };
+
+interface ReadOptions {
+  withTexts: boolean;
+  /** The only playlist to read the entries of; null reads those of all. */
+  entriesOf: string | null;
+}
 
 /** Per-type table loaders returning type-specific fields for a batch of entity IDs. */
 const readers: Partial<
   Record<
     string,
-    (lib: LibraryDurableObject, idsJson: string, withTexts: boolean) => { id: string }[]
+    (lib: LibraryDurableObject, idsJson: string, options: ReadOptions) => { id: string }[]
   >
 > = {
   artist: (lib, idsJson) =>
-    readArtists.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      name: row.name,
-      sortName: row.sort_name,
-      language: row.language,
-      description: row.description,
-      aliases: row.aliases_json,
-      createdAt: row.created_at,
-    })),
+    readArtists
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        sortName: row.sort_name,
+        language: row.language,
+        description: row.description,
+        aliases: row.aliases_json,
+        createdAt: row.created_at,
+      })),
   tag: (lib, idsJson) =>
-    readTags.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      name: row.name,
-      createdAt: row.created_at,
-    })),
+    readTags
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        createdAt: row.created_at,
+      })),
   source: (lib, idsJson) =>
-    readSources.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      filename: row.filename,
-      createdAt: row.created_at,
-    })),
+    readSources
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        filename: row.filename,
+        createdAt: row.created_at,
+      })),
   album: (lib, idsJson) =>
-    readAlbums.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      title: row.title,
-      sortTitle: row.sort_title,
-      language: row.language,
-      description: row.description,
-      releaseDate: releaseDate(row),
-      discs: row.discs_json,
-      credits: row.credits_json,
-      tagIds: row.tag_ids_json,
-      createdAt: row.created_at,
-    })),
-  track: (lib, idsJson, withTexts) => {
-    const texts = new Map(
-      withTexts ? readTrackTexts.runSync(lib.sql, { idsJson }).map((row) => [row.id, row]) : [],
-    );
-    return readTracks.runSync(lib.sql, { idsJson }).map((row) => {
-      const text = texts.get(row.id);
-      return {
+    readAlbums
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
         id: row.id,
         title: row.title,
         sortTitle: row.sort_title,
         language: row.language,
-        albumId: row.album_id,
-        credits: row.credits_json,
-        sourceFileId: row.source_file_id,
-        discNumber: row.disc_number,
-        trackNumber: row.track_number,
-        durationMs: row.duration_ms,
+        description: row.description,
         releaseDate: releaseDate(row),
-        genre: row.genre,
-        bpm: row.bpm,
-        isrc: row.isrc,
-        cueRange: json(row.cue_range_json),
-        cueFlags: json(row.cue_flags_json),
-        pregapFrames: row.pregap_frames,
-        postgapFrames: row.postgap_frames,
+        discs: row.discs_json,
+        credits: row.credits_json,
         tagIds: row.tag_ids_json,
-        ...(withTexts && {
-          comment: text?.comment ?? null,
-          lyrics: text?.lyrics ?? null,
-          sourceTags: json(text?.source_tags_json ?? null),
-        }),
         createdAt: row.created_at,
-      };
-    });
+      })),
+  track: (lib, idsJson, { withTexts }) => {
+    const texts = new Map(
+      withTexts ? readTrackTexts.runSync(lib.sql, { idsJson }).map((row) => [row.id, row]) : [],
+    );
+    return readTracks
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => {
+        const text = texts.get(row.id);
+        return {
+          id: row.id,
+          title: row.title,
+          sortTitle: row.sort_title,
+          language: row.language,
+          albumId: row.album_id,
+          credits: row.credits_json,
+          sourceFileId: row.source_file_id,
+          discNumber: row.disc_number,
+          trackNumber: row.track_number,
+          durationMs: row.duration_ms,
+          releaseDate: releaseDate(row),
+          genre: row.genre,
+          bpm: row.bpm,
+          isrc: row.isrc,
+          cueRange: json(row.cue_range_json),
+          cueFlags: json(row.cue_flags_json),
+          pregapFrames: row.pregap_frames,
+          postgapFrames: row.postgap_frames,
+          tagIds: row.tag_ids_json,
+          ...(withTexts && {
+            comment: text?.comment ?? null,
+            lyrics: text?.lyrics ?? null,
+            sourceTags: json(text?.source_tags_json ?? null),
+          }),
+          createdAt: row.created_at,
+        };
+      });
   },
-  playlist: (lib, idsJson) =>
-    readPlaylists.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      title: row.title,
-      description: row.description,
-      entries: row.entries_json,
-      createdAt: row.created_at,
-    })),
+  playlist: (lib, idsJson, { entriesOf }) =>
+    readPlaylists
+      .runSync(lib.sql, {
+        idsJson,
+        entriesOf,
+      })
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        entries: row.entries_json,
+        createdAt: row.created_at,
+      })),
   image: (lib, idsJson) =>
-    readImages.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      name: row.name,
-      owner:
-        row.album_id !== null
-          ? { type: "album", id: row.album_id }
-          : row.artist_id !== null
-            ? { type: "artist", id: row.artist_id }
-            : { type: "playlist", id: row.playlist_id },
-      role: row.role,
-      sourceFileId: row.source_file_id,
-      width: row.width,
-      height: row.height,
-      palette: json(row.palette_json),
-      ...(row.placeholder === null ? {} : { placeholder: row.placeholder }),
-      createdAt: row.created_at,
-    })),
+    readImages
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        owner:
+          row.album_id !== null
+            ? { type: "album", id: row.album_id }
+            : row.artist_id !== null
+              ? { type: "artist", id: row.artist_id }
+              : { type: "playlist", id: row.playlist_id },
+        role: row.role,
+        sourceFileId: row.source_file_id,
+        width: row.width,
+        height: row.height,
+        palette: json(row.palette_json),
+        ...(row.placeholder === null ? {} : { placeholder: row.placeholder }),
+        createdAt: row.created_at,
+      })),
   attachment: (lib, idsJson) =>
-    readAttachments.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      name: row.name,
-      albumId: row.album_id,
-      sourceFileId: row.source_file_id,
-      createdAt: row.created_at,
-    })),
+    readAttachments
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        albumId: row.album_id,
+        sourceFileId: row.source_file_id,
+        createdAt: row.created_at,
+      })),
   sourceFile: (lib, idsJson) =>
-    readSourceFiles.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      sourceId: row.source_id,
-      kind: row.kind,
-      filename: row.filename,
-      mediaType: row.media_type,
-      byteSize: row.byte_size,
-      sha256: row.sha256,
-      crc32: row.crc32,
-      objectKey: row.object_key,
-      parentSourceFileId: row.parent_source_file_id,
-      cueSheetFileId: row.cue_sheet_file_id,
-      cueFileIndex: row.cue_file_index,
-      cueFileName: row.cue_file_name,
-      ...(json(row.media_info_json) as object | null),
-      createdAt: row.created_at,
-    })),
+    readSourceFiles
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        sourceId: row.source_id,
+        kind: row.kind,
+        filename: row.filename,
+        mediaType: row.media_type,
+        byteSize: row.byte_size,
+        sha256: row.sha256,
+        crc32: row.crc32,
+        objectKey: row.object_key,
+        parentSourceFileId: row.parent_source_file_id,
+        cueSheetFileId: row.cue_sheet_file_id,
+        cueFileIndex: row.cue_file_index,
+        cueFileName: row.cue_file_name,
+        ...(json(row.media_info_json) as object | null),
+        createdAt: row.created_at,
+      })),
   audioVariant: (lib, idsJson) =>
-    readAudioVariants.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      trackId: row.track_id,
-      purpose: row.purpose,
-      format: row.format,
-      mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
-      objectKey: row.object_key,
-      byteSize: row.byte_size,
-      sha256: row.sha256,
-      crc32: row.crc32,
-      durationMs: row.duration_ms,
-      createdAt: row.created_at,
-    })),
+    readAudioVariants
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        trackId: row.track_id,
+        purpose: row.purpose,
+        format: row.format,
+        mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
+        objectKey: row.object_key,
+        byteSize: row.byte_size,
+        sha256: row.sha256,
+        crc32: row.crc32,
+        durationMs: row.duration_ms,
+        createdAt: row.created_at,
+      })),
   imageVariant: (lib, idsJson) =>
-    readImageVariants.runSync(lib.sql, { idsJson }).map((row) => ({
-      id: row.id,
-      imageId: row.image_id,
-      purpose: row.purpose,
-      format: row.format,
-      mediaType: row.media_type,
-      objectKey: row.object_key,
-      byteSize: row.byte_size,
-      sha256: row.sha256,
-      crc32: row.crc32,
-      width: row.width,
-      height: row.height,
-      createdAt: row.created_at,
-    })),
+    readImageVariants
+      .runSync(lib.sql, {
+        idsJson,
+      })
+      .map((row) => ({
+        id: row.id,
+        imageId: row.image_id,
+        purpose: row.purpose,
+        format: row.format,
+        mediaType: row.media_type,
+        objectKey: row.object_key,
+        byteSize: row.byte_size,
+        sha256: row.sha256,
+        crc32: row.crc32,
+        width: row.width,
+        height: row.height,
+        createdAt: row.created_at,
+      })),
 };
 
 /**
  * Loads raw unvalidated entity records in `refs` order. When `withTexts` is false, tracks omit
- * `comment`, `lyrics`, and `sourceTags`.
+ * `comment`, `lyrics`, and `sourceTags`. With `entriesOf`, other playlists have no entries.
  */
 export function entityValues(
   lib: LibraryDurableObject,
   refs: readonly EntityRef[],
-  { withTexts = true }: { withTexts?: boolean } = {},
+  { withTexts = true, entriesOf = null }: Partial<ReadOptions> = {},
 ): { entityType: string; id: string }[] {
   if (refs.length === 0) {
     return [];
@@ -225,7 +281,7 @@ export function entityValues(
   for (const [type, ofType] of Map.groupBy(refs, (ref) => ref.type)) {
     for (let start = 0; start < ofType.length; start += READ_STEP) {
       const ids = ofType.slice(start, start + READ_STEP).map(({ id }) => id);
-      for (const value of readers[type]!(lib, JSON.stringify(ids), withTexts)) {
+      for (const value of readers[type]!(lib, JSON.stringify(ids), { withTexts, entriesOf })) {
         values.set(value.id, value);
       }
     }

@@ -18,9 +18,6 @@ import { RemoteTracks } from "./remote-tracks.svelte.ts";
 /** Collections offered for a name typed. */
 const FOUND_COLLECTIONS = 50;
 
-/** Playlists come with all their entries. */
-const FOUND_PLAYLISTS = 20;
-
 /** Playlists read for menus, which offer fewer. */
 const RECENT_PLAYLISTS = 10;
 
@@ -168,7 +165,7 @@ export class ServerLibrary implements LibraryReader {
     } = await readList(this.#host.client, {
       kinds: [kind],
       offset: 0,
-      limit: kind === "playlist" ? FOUND_PLAYLISTS : FOUND_COLLECTIONS,
+      limit: FOUND_COLLECTIONS,
       ...(q ? { q } : kind === "playlist" ? { order: "recent" } : {}),
     });
     const { collections } = libraryContents(entities, {

@@ -174,8 +174,15 @@ type Only = string | null;
  * Loads raw entity rows without track text fields (`comment`, `lyrics`, `sourceTags`).
  * Validated downstream by the public entity schemas.
  */
-const storedValues = (lib: LibraryDurableObject, refs: readonly EntityRef[]) =>
-  entityValues(lib, refs, { withTexts: false }) as unknown as Entity[];
+const storedValues = (
+  lib: LibraryDurableObject,
+  refs: readonly EntityRef[],
+  entriesOf: string | null = null,
+) =>
+  entityValues(lib, refs, {
+    withTexts: false,
+    entriesOf,
+  }) as unknown as Entity[];
 
 /** Builds the public entities with these IDs, of any type; IDs that name none are left out. */
 export function publicEntitiesByIds(
@@ -200,6 +207,8 @@ export function publicLibraryEntities(
   selection?: LibrarySelection & {
     /** Images to include, besides all those of `imageOwnerId`. */
     images?: ReadonlySet<string>;
+    /** The only playlist to read the entries of; by default those of all are. */
+    entriesOf?: string;
   },
 ): PublicLibraryEntity[] {
   const only = selection ? JSON.stringify([...selection.ids]) : null;
@@ -348,15 +357,21 @@ export function publicLibraryEntities(
       ...images.filter(
         ({ id, owner }) => owner.id === selection.imageOwnerId || selection.images?.has(id),
       ),
-      ...storedValues(lib, [
-        // The owner may be an artist or a playlist, which have no attachments.
-        ...(selection.imageOwnerId
-          ? listAlbumAttachments.runSync(lib.sql, { albumId: selection.imageOwnerId })
-          : []),
-        ...refsOfIds(lib, selection.ids).filter(
-          ({ type }) => type !== "image" && (PUBLIC_TYPES as readonly string[]).includes(type),
-        ),
-      ]),
+      ...storedValues(
+        lib,
+        [
+          // The owner may be an artist or a playlist, which have no attachments.
+          ...(selection.imageOwnerId
+            ? listAlbumAttachments.runSync(lib.sql, {
+                albumId: selection.imageOwnerId,
+              })
+            : []),
+          ...refsOfIds(lib, selection.ids).filter(
+            ({ type }) => type !== "image" && (PUBLIC_TYPES as readonly string[]).includes(type),
+          ),
+        ],
+        selection.entriesOf,
+      ),
     ].flatMap(publicEntities);
   }
   const refs = refsOfTypes(lib, PUBLIC_TYPES);

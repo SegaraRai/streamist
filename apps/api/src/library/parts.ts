@@ -368,6 +368,8 @@ export class PartReader {
     const entities = publicLibraryEntities(this.scope.lib, {
       ids: this.ids,
       imageOwnerId: this.imageOwnerId,
+      // Lists show how long playlists are; all of their entries together may be too much.
+      entriesOf: this.imageOwnerId ?? "",
     });
     withVisibleEntries(this.scope, entities);
     return entities;

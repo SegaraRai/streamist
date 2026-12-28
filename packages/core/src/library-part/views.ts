@@ -235,6 +235,21 @@ export function selectLibraryPart(
   return part.finish(view);
 }
 
+/** Takes out what lists do not show: the entries of playlists other than the one that a page is of. */
+function asListed(
+  entities: readonly PublicLibraryEntity[],
+  shownId: string | null = null,
+): PublicLibraryEntity[] {
+  return entities.map((entity) =>
+    entity.entityType === "playlist" && entity.id !== shownId
+      ? {
+          ...entity,
+          entries: [],
+        }
+      : entity,
+  );
+}
+
 /** Filters a profile-scoped entity list down to the subset required by `view`. */
 export function partOfLibrary(
   entities: readonly PublicLibraryEntity[],
@@ -243,12 +258,15 @@ export function partOfLibrary(
 ): { entities: PublicLibraryEntity[]; part: LibraryPart } {
   const { part, selection } = selectLibraryPart(libraryIndexOf(entities), view, options);
   return {
-    entities: entities.filter((entity) =>
-      entity.entityType === "image"
-        ? entity.owner.id === selection.imageOwnerId
-        : entity.entityType === "attachment"
-          ? entity.albumId === selection.imageOwnerId
-          : selection.ids.has(entity.id),
+    entities: asListed(
+      entities.filter((entity) =>
+        entity.entityType === "image"
+          ? entity.owner.id === selection.imageOwnerId
+          : entity.entityType === "attachment"
+            ? entity.albumId === selection.imageOwnerId
+            : selection.ids.has(entity.id),
+      ),
+      selection.imageOwnerId,
     ),
     part,
   };
@@ -308,7 +326,7 @@ export function stretchOfLibrary(
         ? library[KIND_ITEMS[kind]].length
         : (found?.[KIND_ITEMS[kind]].length ?? 0);
   return {
-    entities: entities.filter(({ id }) => part.ids.has(id)),
+    entities: asListed(entities.filter(({ id }) => part.ids.has(id))),
     stretch: {
       total: ids.length,
       counts: {

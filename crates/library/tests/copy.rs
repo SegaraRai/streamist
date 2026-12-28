@@ -161,6 +161,24 @@ fn keeps_copies_apart_and_forgets_what_is_gone() {
             )
             .ids
     };
+    // Lists count the tracks of playlists instead of naming them.
+    let listed = library.read(
+        2,
+        StretchRequest {
+            kinds: &[Kind::Playlist],
+            ..StretchRequest::default()
+        },
+    );
+    let playlist: Value = serde_json::from_str(listed.entities[0].get()).unwrap();
+    assert_eq!(playlist["entries"], json!([]));
+    assert_eq!(listed.track_counts["p"], 2);
+    let page = Reader::new(&library.0, 2).part("collection:p", "").unwrap();
+    let own = page
+        .entities
+        .iter()
+        .find(|each| each.get().contains("trackId"));
+    assert!(own.is_some());
+
     assert_eq!(entries(1), ["one"]);
     assert_eq!(entries(2), ["two", "one"]);
     assert_eq!(library.found(1, "two"), Vec::<String>::new());

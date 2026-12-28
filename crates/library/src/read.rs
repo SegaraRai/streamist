@@ -454,7 +454,7 @@ impl<'a> Reader<'a> {
             }
         }
         Ok(Part {
-            entities: self.entities()?,
+            entities: self.listed(view.strip_prefix("collection:"))?,
             part: PartDescription {
                 view: view.to_owned(),
                 counts: self.counts()?,
@@ -614,7 +614,7 @@ impl<'a> Reader<'a> {
         Ok(Stretch {
             total: request.kinds.iter().map(|&kind| counts.of(kind)).sum(),
             counts,
-            entities: self.entities()?,
+            entities: self.listed(None)?,
             ids: items.into_iter().map(|(_, id)| id).collect(),
             track_counts: self.track_counts,
             credited_track_counts: self.credited_track_counts,
@@ -622,13 +622,28 @@ impl<'a> Reader<'a> {
     }
 
     fn entities(&self) -> Result<Vec<Box<RawValue>>> {
-        let mut statement = self
-            .connection
-            .prepare_cached("SELECT value FROM entity WHERE copy = ?1 AND id = ?2")?;
+        self.read(
+            "SELECT value FROM entity WHERE copy = ?1 AND id = ?2 AND ?3 IS NULL",
+            None,
+        )
+    }
+
+    /// The same for lists, with the entries of no playlist but the one that a page is of.
+    fn listed(&self, shown: Option<&str>) -> Result<Vec<Box<RawValue>>> {
+        self.read(
+            "SELECT IIF(item.type = 'playlist' AND item.id IS NOT ?3,
+               json_set(entity.value, '$.entries', json('[]')), entity.value)
+             FROM entity CROSS JOIN item USING (n) WHERE entity.copy = ?1 AND entity.id = ?2",
+            shown,
+        )
+    }
+
+    fn read(&self, sql: &str, shown: Option<&str>) -> Result<Vec<Box<RawValue>>> {
+        let mut statement = self.connection.prepare_cached(sql)?;
         let mut entities = Vec::with_capacity(self.ids.len());
         for id in &self.ids {
             let value: Option<String> = statement
-                .query_row(params![self.copy, id], |row| row.get(0))
+                .query_row(params![self.copy, id, shown], |row| row.get(0))
                 .optional()?;
             if let Some(value) = value {
                 entities.push(RawValue::from_string(value)?);
