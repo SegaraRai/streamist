@@ -77,25 +77,31 @@ msgid "{0, plural, one {Find a playlist for this track, or type a new name to cr
 msgstr "{0, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
 
 #. placeholder {0}: part.name
-#: src/lib/library/ArtistSplitDialog.svelte:193
+#: src/lib/library/ArtistSplitDialog.svelte:204
 msgid "{0} already exists. Choose the existing artist to avoid a duplicate."
 msgstr "{0} already exists. Choose the existing artist to avoid a duplicate."
 
 #. placeholder {0}: part.name
 #. placeholder {1}: part.conflicts.map(({ name }) => name).join(", ")
-#: src/lib/library/ArtistSplitDialog.svelte:194
+#: src/lib/library/ArtistSplitDialog.svelte:205
 msgid "{0} shares a name or alias with {1}."
 msgstr "{0} shares a name or alias with {1}."
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:219
+#: src/lib/library/ArtistSplitDialog.svelte:235
 msgid "{0} will be deleted."
 msgstr "{0} will be deleted."
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:220
+#: src/lib/library/ArtistSplitDialog.svelte:236
 msgid "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
 msgstr "{0} will be kept because it is still referenced by credits, aliases, images, a description, or the trash."
+
+#. placeholder {0}: part.name
+#. placeholder {1}: leftOutText(part.leftOutOf)
+#: src/lib/library/ArtistSplitDialog.svelte:210
+msgid "{0} will not be added to these credits: {1}"
+msgstr "{0} will not be added to these credits: {1}"
 
 #: src/lib/library/FileManager.svelte:127
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
@@ -267,7 +273,7 @@ msgid "Artist"
 msgstr "Artist"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:174
+#: src/lib/library/ArtistSplitDialog.svelte:185
 msgid "Artist name ({0})"
 msgstr "Artist name ({0})"
 
@@ -326,7 +332,7 @@ msgid "By name"
 msgstr "By name"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:201
-#: src/lib/library/ArtistSplitDialog.svelte:232
+#: src/lib/library/ArtistSplitDialog.svelte:248
 #: src/lib/library/AttachmentSection.svelte:262
 #: src/lib/library/AttachmentSection.svelte:305
 #: src/lib/library/CollectionActions.svelte:600
@@ -340,7 +346,7 @@ msgstr "Cancel"
 
 #. placeholder {0}: app.formatCount(changedLines.length)
 #. placeholder {1}: app.formatCount(affected.length)
-#: src/lib/library/ArtistSplitDialog.svelte:200
+#: src/lib/library/ArtistSplitDialog.svelte:216
 msgid "Changed artist lines ({0} of {1})"
 msgstr "Changed artist lines ({0} of {1})"
 
@@ -441,7 +447,7 @@ msgstr "Could not move the tags"
 msgid "Could not read the file"
 msgstr "Could not read the file"
 
-#: src/lib/library/ArtistSplitDialog.svelte:133
+#: src/lib/library/ArtistSplitDialog.svelte:144
 #: src/lib/library/CollectionActions.svelte:288
 msgid "Could not refresh the library."
 msgstr "Could not refresh the library."
@@ -461,7 +467,7 @@ msgstr "Could not reorder the playlist"
 msgid "Could not save track"
 msgstr "Could not save track"
 
-#: src/lib/library/ArtistSplitDialog.svelte:143
+#: src/lib/library/ArtistSplitDialog.svelte:154
 msgid "Could not split the artist."
 msgstr "Could not split the artist."
 
@@ -491,7 +497,7 @@ msgstr "Credited names that an import would not match to this artist:"
 msgid "Credits"
 msgstr "Credits"
 
-#: src/lib/library/ArtistSplitDialog.svelte:168
+#: src/lib/library/ArtistSplitDialog.svelte:179
 msgid "Credits to split"
 msgstr "Credits to split"
 
@@ -992,7 +998,7 @@ msgstr "Next image"
 msgid "Next image (])"
 msgstr "Next image (])"
 
-#: src/lib/library/ArtistSplitDialog.svelte:213
+#: src/lib/library/ArtistSplitDialog.svelte:229
 msgid "No album or track artist lines will change."
 msgstr "No album or track artist lines will change."
 
@@ -1140,7 +1146,7 @@ msgstr "Playlist not found"
 msgid "Playlists"
 msgstr "Playlists"
 
-#: src/lib/library/ArtistSplitDialog.svelte:239
+#: src/lib/library/ArtistSplitDialog.svelte:255
 msgid "Preview"
 msgstr "Preview"
 
@@ -1230,7 +1236,7 @@ msgstr "Rename attachment"
 msgid "Reorder {0}"
 msgstr "Reorder {0}"
 
-#: src/lib/library/ArtistSplitDialog.svelte:162
+#: src/lib/library/ArtistSplitDialog.svelte:173
 msgid "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
 msgstr "Replaces this artist's credits with the artists below. The first primary artist inherits the original role and separator. This cannot be undone."
 
@@ -1370,12 +1376,12 @@ msgstr "Sort title"
 msgid "Source"
 msgstr "Source"
 
-#: src/lib/library/ArtistSplitDialog.svelte:239
+#: src/lib/library/ArtistSplitDialog.svelte:255
 msgid "Split"
 msgstr "Split"
 
 #. placeholder {0}: artist.title
-#: src/lib/library/ArtistSplitDialog.svelte:159
+#: src/lib/library/ArtistSplitDialog.svelte:170
 msgid "Split {0}"
 msgstr "Split {0}"
 
@@ -1582,7 +1588,7 @@ msgstr "Vocalist for"
 msgid "Vocalists"
 msgstr "Vocalists"
 
-#: src/lib/library/ArtistSplitDialog.svelte:125
+#: src/lib/library/ArtistSplitDialog.svelte:136
 msgid "Your library changed. Preview the split again."
 msgstr "Your library changed. Preview the split again."
 

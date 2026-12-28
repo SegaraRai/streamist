@@ -1,28 +1,39 @@
-import { isArtistLineCredit, type ArtistCredit } from "../../library/credits.ts";
+import { isArtistLineCredit, type ArtistCredit, type CreditRole } from "../../library/credits.ts";
 import { LIMITS, LIMIT_EXCEEDED } from "../../limits.ts";
 import type { ArtistSplitPart } from "../management.ts";
 import { replaceCredits } from "./credits.ts";
 import { LibraryCommandPlanError, unique, type CommandOf, type PlanDraft } from "./draft.ts";
 
+/** Returns the role that `part` gets in place of `credit`, or null if it is left out there. */
+export function splitRole(
+  credit: Pick<ArtistCredit, "role">,
+  part: Pick<ArtistSplitPart, "role">,
+): CreditRole | null {
+  const inLine = isArtistLineCredit(credit);
+  // A featured credit has no primary part, and a composer credit neither primary nor featured.
+  const role =
+    part.role === undefined || part.role === "primary" || (part.role === "featured" && !inLine)
+      ? credit.role
+      : part.role;
+  // Whoever sings, for example, did not compose: such parts belong to the artist line only. An
+  // "other" part, such as the group a composer belongs to, applies to every credit.
+  return inLine || role === credit.role || role === "other" ? role : null;
+}
+
 /** Returns the credits that replace `credit` when its artist is split into `parts`. */
 function splitCredit(credit: ArtistCredit, parts: readonly ArtistSplitPart[]): ArtistCredit[] {
   const inLine = isArtistLineCredit(credit);
   return parts.flatMap((part, index) => {
-    // A featured credit has no primary part, and a composer credit neither primary nor featured.
-    const role =
-      part.role === undefined || part.role === "primary" || (part.role === "featured" && !inLine)
-        ? credit.role
-        : part.role;
-    // Whoever sings, for example, did not compose: such parts belong to the artist line only.
-    if (!inLine && role !== credit.role) {
+    const role = splitRole(credit, part);
+    if (role === null) {
       return [];
     }
-    const inherited = role === credit.role ? credit.roleLabel : null;
+    const inherits = role === credit.role && (!inLine || part.roleLabel === undefined);
     return [
       {
         artistId: part.artistId,
         role,
-        roleLabel: inLine && part.roleLabel !== undefined ? part.roleLabel : inherited,
+        roleLabel: inherits ? credit.roleLabel : (part.roleLabel ?? null),
         creditedAs: part.creditedAs ?? null,
         leadingJoin: index === 0 ? credit.leadingJoin : inLine ? (part.leadingJoin ?? null) : null,
       },

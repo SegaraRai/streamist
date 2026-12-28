@@ -131,7 +131,7 @@ export function artistSplitLines(preview: ArtistSplitPreview): string[] {
       .map(({ name, created }) => (created ? `${name} (new)` : name))
       .join(", ")}, on ${count(albums.length, "album")} and ${count(tracks.length, "track")}.`,
   ];
-  for (const { name, addedAliases, conflicts } of artists) {
+  for (const { name, addedAliases, conflicts, leftOutOf } of artists) {
     if (addedAliases.length > 0) {
       lines.push(`${name} gets the aliases ${addedAliases.join(", ")}.`);
     }
@@ -139,6 +139,16 @@ export function artistSplitLines(preview: ArtistSplitPreview): string[] {
       lines.push(
         `${name} shares a name or alias with ${conflicts
           .map((artist) => `${artist.name} (${artist.id})`)
+          .join(", ")}.`,
+      );
+    }
+    if (leftOutOf.length > 0) {
+      lines.push(
+        `${name} is not added to these credits: ${leftOutOf
+          .map(
+            (left) =>
+              `${left.role} (${count(left.albums, "album")}, ${count(left.tracks, "track")})`,
+          )
           .join(", ")}.`,
       );
     }

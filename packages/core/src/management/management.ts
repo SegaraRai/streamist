@@ -246,7 +246,7 @@ export const ArtistSplitPartSchema = z.object({
     .unwrap()
     .optional()
     .describe(
-      "Role of this artist, such as featured or vocalist, where the split credit is primary or featured; omit to inherit the split credit's role. Where the split credit has another role (e.g., composer), primary/featured parts inherit that role and parts with any other role are left out.",
+      "Role of this artist, such as featured or vocalist, where the split credit is primary or featured; omit to inherit the split credit's role. Where the split credit has another role (e.g., composer), primary/featured parts inherit that role, parts with role `other` (e.g., an affiliation) are added as they are, and parts with any other role are left out.",
     ),
   roleLabel: splitCredit.roleLabel.unwrap().optional(),
   creditedAs: splitCredit.creditedAs.unwrap().optional(),

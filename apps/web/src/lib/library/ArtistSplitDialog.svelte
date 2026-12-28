@@ -7,6 +7,7 @@
 
   import { applyArtistSplit, getArtistSplitPreview, uuidV7 } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import type { CreditDraft } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
@@ -88,6 +89,16 @@
         ...part,
       };
     });
+  }
+
+  /** Formats credit roles with their numbers of albums and tracks, such as "Composer (3)". */
+  function leftOutText(roles: ArtistSplitPreview["artists"][number]["leftOutOf"]) {
+    return roles
+      .map(
+        ({ role, albums, tracks }) =>
+          `${$t(creditRoleNames[role])} (${app.formatCount(albums + tracks)})`,
+      )
+      .join(", ");
   }
 
   export function open() {
@@ -192,6 +203,11 @@
             {part.created
               ? $t`${part.name} already exists. Choose the existing artist to avoid a duplicate.`
               : $t`${part.name} shares a name or alias with ${part.conflicts.map(({ name }) => name).join(", ")}.`}
+          </p>
+        {/if}
+        {#if part.leftOutOf.length > 0}
+          <p {...style("text-sm")}>
+            {$t`${part.name} will not be added to these credits: ${leftOutText(part.leftOutOf)}`}
           </p>
         {/if}
       {/each}

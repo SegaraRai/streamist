@@ -100,12 +100,16 @@ the credit rather than in the character's artist name.
 
 **Affiliation:** `Kei Tsukishiro (Lumen Works)` as the composer
 
-| Artist         | Role       | `creditedAs`                   |
-| -------------- | ---------- | ------------------------------ |
-| Kei Tsukishiro | `composer` | `Kei Tsukishiro (Lumen Works)` |
+| Artist         | Role       | `creditedAs`                   | `roleLabel`   |
+| -------------- | ---------- | ------------------------------ | ------------- |
+| Kei Tsukishiro | `composer` | `Kei Tsukishiro (Lumen Works)` |               |
+| Lumen Works    | `other`    |                                | `Affiliation` |
 
-Normally, only the individual is credited here, though a library may also credit the group if
-it wants to browse works by affiliation.
+Always credit the individual. Credit the group as well if the library has works under the group's own
+name, so that its page also lists what its members made. Use `other` rather than the individual's
+role, which would name the group twice, even in the artist line if the individual is `primary`. If
+the name only ever appears as an affiliation, such as a company or studio, leave out the second
+credit.
 
 ## Cleaning up an existing library
 
@@ -115,6 +119,11 @@ it wants to browse works by affiliation.
 - **One artist entry containing multiple artists:** split it using **Split** on the artist page,
   `streamist artist split`, or the `preview_artist_split` and `split_artist` agent tools. Credits
   are replaced in place, leaving composers and other credits unchanged.
+- **An affiliation in an artist's name, such as "Kei Tsukishiro (Lumen Works)":** if the group should
+  be credited as well, split the entry into the individual, with the printed name as `creditedAs`,
+  and the group as `other`. The group is then added to composer and similar credits too; the preview
+  tells where other roles, such as `vocalist`, are left out. Otherwise merge the entry into the
+  individual's own, creating that first if needed. Renaming the entry would lose the printed name.
 - **Different spellings of the same combination:** split each entry into the same target artists.
   You do not need to merge them first.
 - **Check the preview.** The preview lists any artist lines that will change first; a split that

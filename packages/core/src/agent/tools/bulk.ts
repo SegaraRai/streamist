@@ -119,7 +119,7 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      'Dry run only. Preview replacing credits for a combined artist entry ("A feat. B & C", "Character (CV. Actor)") with individual artist credits in place. Put exact separators in leadingJoin (e.g., " feat." or " & "). Read the credits guide via read_guide for parenthetical text and uncredited vocalists. Search for existing artists first; specify createName instead of artistId only for new artists. creditedAs in the result lists each credited spelling; pass the spellings to include. Changes that alter artistLine appear first (a clean split usually alters none). Check conflicts for existing artists, then pass the returned parts and creditedAs to split_artist. ' +
+      'Dry run only. Preview replacing credits for a combined artist entry ("A feat. B & C", "Character (CV. Actor)") with individual artist credits in place. Put exact separators in leadingJoin (e.g., " feat." or " & "). Read the credits guide via read_guide for parenthetical text and uncredited vocalists. Search for existing artists first; specify createName instead of artistId only for new artists. creditedAs in the result lists each credited spelling; pass the spellings to include. Changes that alter artistLine appear first (a clean split usually alters none). Check conflicts for existing artists. leftOutOf lists roles of the split credits (e.g., composer) to which an artist will not be added; tell the user when it is not empty. Then pass the returned parts and creditedAs to split_artist. ' +
       FOLLOW_POLICY,
     input: {
       sourceArtistId: splitSource,

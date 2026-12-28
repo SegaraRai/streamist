@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import { artistNameKey } from "../library/artist-name-key.ts";
-import { ArtistCreditsSchema, formatArtistCredits, type ArtistCredit } from "../library/credits.ts";
+import {
+  ArtistCreditSchema,
+  ArtistCreditsSchema,
+  formatArtistCredits,
+  type ArtistCredit,
+  type CreditRole,
+} from "../library/credits.ts";
 import {
   AlbumSchema,
   ArtistSchema,
@@ -14,6 +20,7 @@ import {
 import { entityKey } from "../library/entity-key.ts";
 import { ImageIdSchema, NonEmptyTextSchema, RevisionSchema } from "../primitives.ts";
 import type { AlbumMergeCommandSchema, ArtistSplitCommandSchema } from "./management.ts";
+import { splitRole } from "./plan/artist-split.ts";
 import { LibraryCommandPlanError, type PlannedEntityWrite } from "./plan/draft.ts";
 
 /*
@@ -150,6 +157,17 @@ export const ArtistSplitPreviewSchema = z.object({
        * ambiguous to imports.
        */
       conflicts: z.array(namedArtist),
+      /**
+       * Roles of split credits that this artist is left out of, with the number of works, such as
+       * the composer credits of a voice actor.
+       */
+      leftOutOf: z.array(
+        z.object({
+          role: ArtistCreditSchema.shape.role.unwrap(),
+          albums: z.int().nonnegative(),
+          tracks: z.int().nonnegative(),
+        }),
+      ),
     }),
   ),
   albums: z.array(splitChange.extend({ id: AlbumSchema.shape.id })),
@@ -337,20 +355,36 @@ export function previewArtistSplit(
     }));
 
   const wordings = new Map<string | null, { albums: number; tracks: number }>();
+  /** Number of works by the role of the credits to split. */
+  const splitRoles = new Map<CreditRole, { albums: number; tracks: number }>();
+  const add = <Key>(
+    counts: Map<
+      Key,
+      {
+        albums: number;
+        tracks: number;
+      }
+    >,
+    keys: ReadonlySet<Key>,
+    { entityType }: Entity,
+  ) => {
+    for (const key of keys) {
+      const count = counts.get(key) ?? {
+        albums: 0,
+        tracks: 0,
+      };
+      count[entityType === "album" ? "albums" : "tracks"] += 1;
+      counts.set(key, count);
+    }
+  };
   for (const entity of entities) {
     if (entity.entityType !== "album" && entity.entityType !== "track") {
       continue;
     }
-    const used = new Set(
-      entity.credits.flatMap(({ artistId, creditedAs }) =>
-        artistId === source.id ? [creditedAs] : [],
-      ),
-    );
-    for (const creditedAs of used) {
-      const count = wordings.get(creditedAs) ?? { albums: 0, tracks: 0 };
-      count[entity.entityType === "album" ? "albums" : "tracks"] += 1;
-      wordings.set(creditedAs, count);
-    }
+    const credits = entity.credits.filter(({ artistId }) => artistId === source.id);
+    add(wordings, new Set(credits.map(({ creditedAs }) => creditedAs)), entity);
+    const covered = credits.filter(({ creditedAs }) => split.creditedAs.includes(creditedAs));
+    add(splitRoles, new Set(covered.map(({ role }) => role)), entity);
   }
 
   const deleted = writes.some((write) => write.type === "delete" && write.entityId === source.id);
@@ -367,7 +401,8 @@ export function previewArtistSplit(
       ...count,
       split: split.creditedAs.includes(creditedAs),
     })),
-    artists: split.parts.map(({ artistId }) => {
+    artists: split.parts.map((part) => {
+      const { artistId } = part;
       const artist = next.get(artistId)!;
       const old = artists.get(artistId);
       const addedAliases = artist.aliases.filter((alias) => !old?.aliases.includes(alias));
@@ -383,6 +418,9 @@ export function previewArtistSplit(
               id !== artistId && [name, ...aliases].some((held) => added.has(artistNameKey(held))),
           )
           .map(({ id, name }) => ({ id, name })),
+        leftOutOf: [...splitRoles].flatMap(([role, count]) =>
+          splitRole({ role }, part) === null ? [{ role, ...count }] : [],
+        ),
       };
     }),
     albums: changes(changesOf(before, writes, "album")),

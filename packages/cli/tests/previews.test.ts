@@ -167,8 +167,20 @@ it("lists changed artist lines, name conflicts, and unsplit credits in an artist
   const preview = {
     sourceArtist: { name: "A & B", deleted: false },
     artists: [
-      { name: "A", created: false, addedAliases: ["A & B"], conflicts: [] },
-      { name: "B", created: true, addedAliases: [], conflicts: [{ id: "b", name: "b" }] },
+      {
+        name: "A",
+        created: false,
+        addedAliases: ["A & B"],
+        conflicts: [],
+        leftOutOf: [],
+      },
+      {
+        name: "B",
+        created: true,
+        addedAliases: [],
+        conflicts: [{ id: "b", name: "b" }],
+        leftOutOf: [{ role: "composer", albums: 0, tracks: 1 }],
+      },
     ],
     creditedAs: [
       { creditedAs: null, albums: 1, tracks: 2, split: true },
@@ -181,6 +193,7 @@ it("lists changed artist lines, name conflicts, and unsplit credits in an artist
     "Split A & B into A, B (new), on 1 album and 1 track.",
     "A gets the aliases A & B.",
     "B shares a name or alias with b (b).",
+    "B is not added to these credits: composer (0 albums, 1 track).",
     "Song: A & B → A, B",
     'Not split: "A and B" (0 albums, 1 track).',
     "A & B will be kept (still referenced).",

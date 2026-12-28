@@ -115,7 +115,7 @@ describe("artist split", () => {
   });
 
   it("gives every artist the role of a writing credit and leaves out its singers", () => {
-    const { creditsOf } = split(
+    const { creditsOf, preview } = split(
       [
         ...artists("A feat.B (CV. C)"),
         track("20", [
@@ -135,6 +135,53 @@ describe("artist split", () => {
       { artistId: a, role: "lyricist", roleLabel: "Words", creditedAs: null, leadingJoin: null },
       { artistId: b, role: "lyricist", roleLabel: "Words", creditedAs: null, leadingJoin: null },
     ]);
+    expect(preview.artists.map(({ leftOutOf }) => leftOutOf)).toEqual([
+      [],
+      [],
+      [{ role: "lyricist", albums: 0, tracks: 1 }],
+    ]);
+  });
+
+  it("credits an affiliation once beside performing and writing credits", () => {
+    const name = "A (B)";
+    const { creditsOf, preview } = split(
+      [
+        ...artists(name),
+        track("20", [
+          { artistId: joint },
+          { artistId: joint, role: "composer", roleLabel: "Music" },
+          { artistId: joint, role: "arranger" },
+        ]),
+        track("21", [{ artistId: other }, { artistId: joint, role: "composer" }]),
+      ],
+      {
+        parts: [
+          { artistId: a, creditedAs: name },
+          { artistId: b, role: "other", roleLabel: "Affiliation" },
+        ],
+      },
+    );
+    const member = {
+      artistId: a,
+      roleLabel: null,
+      creditedAs: name,
+      leadingJoin: null,
+    };
+    const group = {
+      artistId: b,
+      role: "other",
+      roleLabel: "Affiliation",
+      creditedAs: null,
+      leadingJoin: null,
+    };
+    expect(creditsOf("20")).toEqual([
+      { ...member, role: "primary" },
+      group,
+      { ...member, role: "composer", roleLabel: "Music" },
+      { ...member, role: "arranger" },
+    ]);
+    expect(creditsOf("21").slice(1)).toEqual([{ ...member, role: "composer" }, group]);
+    expect(preview.artists.flatMap(({ leftOutOf }) => leftOutOf)).toEqual([]);
   });
 
   it("keeps the whole name on a character, credits the voice actor and passes on the names", () => {
