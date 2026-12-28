@@ -77,7 +77,7 @@ condition changes, not simply because an alternative becomes popular.
 - **Ceilings and rate limits protect the instance; they are not quotas.** Streamist has no plans,
   so every limit is one fixed value for all accounts, chosen far above personal use and kept in
   one place (`LIMITS`, `rate-limits.config.ts`). They bound what makes the instance slow or
-  expensive: snapshot size (images, playlists, tags), Durable Object storage, and request volume.
+  expensive: how much a library shows (images, playlists, tags), Durable Object storage, and request volume.
   Do not turn them into per-user settings; raise the global constant instead if legitimate usage
   reaches a limit.
 - **Registration only through single-use links.** The setup link avoids entering
@@ -92,12 +92,10 @@ condition changes, not simply because an alternative becomes popular.
 
 ## Caching
 
-- **Snapshot keys are immutable.** KV keys contain the library revision (and, for signed
-  snapshots, a four-hour window), so KV's eventual consistency can never serve revision N−1 for
-  N and nothing needs invalidation. The Durable Object's memory is only a hot cache because
-  hibernation discards it.
-- **Signed URL lifetimes overlap.** R2 URLs live six hours and signed snapshots are reused for
-  four, so any URL handed out has at least two hours left.
+- **Nothing answers with, or caches, a whole library.** One of 16,000 tracks no longer fits into an
+  RPC, and one of 100,000 not into the memory of an isolate. Pages read what they show, and copies
+  follow `entity_changes`, which holds the last change of each entity instead of every change, so
+  that a first copy, a late one and a recent one are the same operation.
 - **Media bytes are never stored in KV.** The Worker reads them from R2, including
   byte ranges, and serves them from the app's origin; presigned R2 URLs are only for downloads and
   transcoding. Cache Storage is the only offline media
@@ -113,8 +111,7 @@ condition changes, not simply because an alternative becomes popular.
   table can silently cascade-delete child rows. Each library belongs to a single account, stored
   once in `library_state`.
 - **Playlist order uses private Fraci keys** stored as SQLite BLOBs, so a move writes one row.
-  Snapshots expose ordered ID arrays and sync events expose anchors, so clients never depend on
-  the key encoding.
+  Entities expose ordered ID arrays, so clients never depend on the key encoding.
 - **Playlists order entries, not tracks.** A track may appear more than once, so each
   appearance has its own entry ID, and removing or moving one leaves the other appearances in
   place.

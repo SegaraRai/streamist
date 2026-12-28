@@ -54,7 +54,7 @@ import listTrackExtras from "./queries/public/list-track-extras.sql";
 import { fail, ok } from "./result.ts";
 import { LibraryScope } from "./scope.ts";
 import { currentRevision } from "./store.ts";
-import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
+import type { LibraryCaller } from "./types.ts";
 
 /** Entity types exposed to clients. */
 const PUBLIC_TYPES = [
@@ -68,25 +68,6 @@ const PUBLIC_TYPES = [
 ] as const satisfies readonly EntityType[];
 
 type PublicImage = Extract<Entity, { entityType: "image" }>;
-
-/**
- * Returns the cached public library snapshot for the current revision. To stay within the 128 MB
- * Durable Object memory limit, internal entities (source files and variants) are queried on demand
- * via SQL rather than held in memory.
- */
-export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
-  const revision = currentRevision(lib);
-  if (lib.publicSnapshotCache?.revision === revision) {
-    return lib.publicSnapshotCache;
-  }
-  // Release the previous snapshot before allocating the new one.
-  lib.publicSnapshotCache = null;
-  lib.publicSnapshotCache = {
-    revision,
-    entities: publicLibraryEntities(lib),
-  };
-  return lib.publicSnapshotCache;
-}
 
 const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 
@@ -225,7 +206,7 @@ export function publicLibraryEntities(
   const variantsByTrack = publicAudioVariants(lib, only);
   const sourceFiles = publicSourceFiles(lib, only);
   // Album analysis is derived lazily. Every write that marks an album also bumps the
-  // revision, so a snapshot cached for a revision never holds a stale album.
+  // revision, so clients never keep a stale album.
   refreshAlbumAnalyses(lib);
   const trackAnalyses = trackAnalysisSummaries(lib, selection?.ids);
   const albumAnalyses = albumAnalysisSummaries(lib, selection?.ids);
@@ -463,7 +444,7 @@ export function readSqlExtras(
   ]) as Record<string, LibrarySqlExtras>;
 }
 
-/** Reads full track detail fields (`comment`, `lyrics`) omitted from the library snapshot. */
+/** Reads full track detail fields (`comment`, `lyrics`) that public tracks leave out. */
 export function readTrackDetails(lib: LibraryDurableObject, trackId: string) {
   const track = libraryEntity(lib, "track", trackId);
   if (track?.entityType !== "track") {

@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { PullChangesResponseSchema } from "@streamist/core/api";
+import type { LibraryChanges } from "@streamist/core/api";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { TrackAnalysisResponseSchema } from "@streamist/core/media";
@@ -84,15 +84,13 @@ it("projects track analysis and measures albums as one programme across moves", 
       });
       revision = data(response).revision;
     }
-    async function pull(after: number) {
-      const response = library.sync(caller, {
-        after,
-      });
-      const parsed = PullChangesResponseSchema.parse(response);
-      if (!parsed.ok) {
-        throw new Error(parsed.error.message);
-      }
-      return parsed.data;
+    // As a device follows the library.
+    let position = { copy: "", cursor: 0, revision: 0, seen: "" };
+    async function pull() {
+      const response = await library.changes(caller, "library", position);
+      const { data: step } = await response.json<{ data: LibraryChanges }>();
+      position = { ...position, copy: step.copy, cursor: step.cursor, revision: step.revision };
+      return step;
     }
 
     const artistId = randomUUIDv7();
@@ -112,7 +110,7 @@ it("projects track analysis and measures albums as one programme across moves", 
     const before = revision;
     await putTrack(unanalysed, firstAlbum);
     expect(revision).toBe(before);
-    expect((await pull(0)).entities.some((entity) => entity.id === unanalysed)).toBe(false);
+    expect((await pull()).entities.some((entity) => entity.id === unanalysed)).toBe(false);
 
     for (const [id, analysis] of [
       [loud, audioAnalysis(-8, 1_800, 0.4)],
@@ -126,7 +124,7 @@ it("projects track analysis and measures albums as one programme across moves", 
       });
     }
 
-    const full = await pull(0);
+    const full = await pull();
     expect(byId(full.entities, loud)).toMatchObject({
       analysis: {
         integratedLufs: -8,
@@ -139,14 +137,10 @@ it("projects track analysis and measures albums as one programme across moves", 
     expect(byId(full.entities, firstAlbum)).toMatchObject({
       analysis: { integratedLufs: -7.95, truePeakDbtp: 0.4, trackCount: 2 },
     });
-    expect(byId(full.entities, secondAlbum)).toMatchObject({
-      analysis: { integratedLufs: null, truePeakDbtp: null, trackCount: 0 },
-    });
 
-    const beforeMove = revision;
     await putTrack(quiet, secondAlbum);
-    const delta = await pull(beforeMove);
-    expect(delta.mode).toBe("delta");
+    const delta = await pull();
+    expect(delta.restart).toBe(false);
     expect(byId(delta.entities, firstAlbum)).toMatchObject({
       analysis: { integratedLufs: -7.95, truePeakDbtp: 0.4, trackCount: 1 },
     });

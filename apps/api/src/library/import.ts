@@ -20,8 +20,7 @@ import listImages from "./queries/import/list-images.sql";
 import listLiveTags from "./queries/import/list-live-tags.sql";
 import listRecordsOfOtherTypes from "./queries/import/list-records-of-other-types.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
-import { currentRevision, setLibraryRevision } from "./store.ts";
+import { currentRevision, entityExists, setLibraryRevision } from "./store.ts";
 
 /** Returns the entity keys referenced by `entity` that must exist before it is persisted. */
 function references(entity: LibraryImportEntity): EntityKey[] {
@@ -285,8 +284,7 @@ async function missingObjects(
 }
 
 /**
- * Applies an import batch atomically as a single library revision without emitting sync events,
- * causing clients to perform a full snapshot reload instead of replaying per-entity events.
+ * Applies an import batch atomically as a single library revision.
  */
 export async function importLibraryBatch(
   lib: LibraryDurableObject,

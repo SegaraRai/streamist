@@ -2,6 +2,7 @@ import { randomUUIDv7 } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
+import type { LibraryChanges } from "@streamist/core/api";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
@@ -220,9 +221,6 @@ function contents({ db }: Opened) {
   };
 }
 
-const pull = (library: LibraryDurableObject, caller: LibraryCaller, after = 0) =>
-  library.sync(caller, { after }).data;
-
 it("restores a backup into a new library identically and supports activating and rolling back", async () => {
   const t = await instance();
   const before = contents(t.original);
@@ -285,12 +283,18 @@ it("restores a backup into a new library identically and supports activating and
   });
   expect(t.inUse()).toBe(t.restoredName);
   expect(t.disconnected).toContain(t.userId);
-  // A device that was ahead of the backup loads the restored library whole.
-  const pulled = pull(t.restored.library, t.caller, seen);
-  expect(pulled).toMatchObject({
-    mode: "snapshot",
-    changed: true,
+  // A device with a copy of the other library starts anew, however far it was.
+  const position = { copy: "", cursor: 0, revision: 0, seen: "" };
+  const step = async (library: LibraryDurableObject, name: string, from: typeof position) =>
+    (await (await library.changes(t.caller, name, from)).json<{ data: LibraryChanges }>()).data;
+  const { copy, cursor } = await step(t.original.library, "original", position);
+  const pulled = await step(t.restored.library, "restored", {
+    ...position,
+    copy,
+    cursor: cursor + 1_000,
+    revision: seen,
   });
+  expect(pulled.restart).toBe(true);
   expect(pulled.entities.some(({ id }) => id === t.trackId)).toBe(true);
   expect(pulled.entities.some((e) => e.entityType === "artist" && e.name === "Later")).toBe(false);
 

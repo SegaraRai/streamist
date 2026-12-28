@@ -32,7 +32,6 @@ it("assigns sequential revisions and sync events, queueing R2 deletions only whe
     }),
   );
   const start = library.revision();
-  const mutationId = randomUUIDv7();
   const remove = (objectKey: string) => ({
     type: "delete" as const,
     entityType: "artist" as const,
@@ -40,7 +39,7 @@ it("assigns sequential revisions and sync events, queueing R2 deletions only whe
     objectKey,
   });
   library.ctx.storage.transactionSync(() => {
-    const writer = entityWriter(library, mutationId);
+    const writer = entityWriter(library);
     writer.write({ type: "put", entity: kept! });
     writer.write({ type: "put", entity: deleted! });
     writer.write(remove("stays"));
@@ -51,20 +50,6 @@ it("assigns sequential revisions and sync events, queueing R2 deletions only whe
   expect(library.revision()).toBe(start + 4);
   const keys = [kept!, deleted!].map(({ id }) => ({ entityType: "artist" as const, entityId: id }));
   expect(entitiesByKeys(library, keys)).toMatchObject([{ name: "Kept", revision: start + 1 }]);
-  expect(
-    db
-      .prepare(
-        `SELECT revision, mutation_id AS mutationId, json_extract(operation, '$.type') AS type
-          FROM sync_events ORDER BY revision`,
-      )
-      .all(),
-  ).toEqual(
-    ["put", "put", "delete", "delete"].map((type, index) => ({
-      revision: start + index + 1,
-      mutationId,
-      type,
-    })),
-  );
   expect(db.prepare("SELECT object_key AS key, reason FROM deletion_outbox").all()).toEqual([
     { key: "goes", reason: "test" },
   ]);

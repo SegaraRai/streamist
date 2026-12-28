@@ -7,7 +7,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import countByAlbum from "./queries/attachments/count-by-album.sql";
 import listUnattachedBySource from "./queries/attachments/list-unattached-by-source.sql";
 import listUnattachedFiles from "./queries/attachments/list-unattached-files.sql";
-import { entityExists } from "./snapshot.ts";
+import { entityExists } from "./store.ts";
 
 /** Builds an unvalidated attachment entity payload before schema parsing and persistence. */
 export function newAttachment(attachment: {

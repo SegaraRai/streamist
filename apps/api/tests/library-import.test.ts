@@ -1,12 +1,12 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { PullChangesResponseSchema } from "@streamist/core/api";
 import { LibraryImportResultSchema } from "@streamist/core/ingest";
 import { RepairReportSchema } from "@streamist/core/maintenance";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, data, listedBucket, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -206,15 +206,10 @@ async function importer() {
 }
 
 it("imports a full library regardless of entity order and preserves timestamps", async () => {
-  const { db, lib, objects, userId, caller, send } = await importer();
+  const { db, lib, objects, userId, send } = await importer();
   try {
     const data0 = library(userId);
     data0.objects.forEach((size, key) => objects.set(key, size));
-    const before = PullChangesResponseSchema.parse(
-      lib.sync(caller, {
-        after: 0,
-      }),
-    );
     const result = LibraryImportResultSchema.parse(
       data(
         await send("batch-1", {
@@ -231,17 +226,8 @@ it("imports a full library regardless of entity order and preserves timestamps",
     );
     expect(result).toEqual({ outcome: "applied", revision: 1, count: 12 });
 
-    const synced = PullChangesResponseSchema.parse(
-      lib.sync(caller, {
-        after: 0,
-      }),
-    );
-    if (!synced.ok || !before.ok) {
-      throw new Error("sync failed");
-    }
-    // Bulk import emits no sync events, forcing clients to load a full snapshot.
-    expect(synced.data.mode).toBe("snapshot");
-    const track = synced.data.entities.find((entity) => entity.id === data0.track.id);
+    const entities = wholeLibrary(lib);
+    const track = entities.find((entity) => entity.id === data0.track.id);
     expect(track).toMatchObject({
       createdAt: data0.record.createdAt,
       updatedAt: data0.record.updatedAt,
@@ -259,10 +245,10 @@ it("imports a full library regardless of entity order and preserves timestamps",
     });
     expect(track?.entityType === "track" && track.variants).toHaveLength(1);
     // An uploaded image carries its own file; embedded artwork would carry none.
-    expect(synced.data.entities.find((entity) => entity.id === data0.image.id)).toMatchObject({
+    expect(entities.find((entity) => entity.id === data0.image.id)).toMatchObject({
       sourceFile: { filename: "cover.png", kind: "image", byteSize: 10 },
     });
-    expect(synced.data.entities.find((entity) => entity.id === data0.album.id)).toMatchObject({
+    expect(entities.find((entity) => entity.id === data0.album.id)).toMatchObject({
       artwork: { sources: [{ width: 10 }] },
       tagIds: [expect.any(String)],
     });

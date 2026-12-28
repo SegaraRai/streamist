@@ -7,7 +7,7 @@ import repointEntityRedirects from "./queries/redirects/repoint-entity-redirects
 import upsertEntityRedirect from "./queries/redirects/upsert-entity-redirect.sql";
 import { ok, type LibraryResult } from "./result.ts";
 import { LibraryScope } from "./scope.ts";
-import { entityExists } from "./snapshot.ts";
+import { entityExists } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
 /** Cap stored merge redirects so the table stays bounded even over years of merges. */

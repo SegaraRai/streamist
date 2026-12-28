@@ -16,12 +16,12 @@ import type { Env } from "../src/env.ts";
 import { persistEntity } from "../src/library/entity-writes.ts";
 import { materializeIngest } from "../src/library/ingest.ts";
 import { canAccessMedia } from "../src/library/media.ts";
-import { publicLibrarySnapshot } from "../src/library/public-library.ts";
 import { LibraryScope } from "../src/library/scope.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { sha256, sha256Hex } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -88,8 +88,8 @@ async function openAccount() {
   return { ...opened, userId, caller, execute, albumId, otherAlbumId };
 }
 
-const attachments = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
-  publicLibrarySnapshot(library).entities.filter(
+const attachments = (library: Parameters<typeof wholeLibrary>[0]) =>
+  wholeLibrary(library).filter(
     (entity): entity is PublicAttachment => entity.entityType === "attachment",
   );
 
@@ -469,7 +469,7 @@ async function importWithFiles() {
   return { db, library, caller, userId, finish };
 }
 
-const names = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
+const names = (library: Parameters<typeof wholeLibrary>[0]) =>
   attachments(library)
     .map(({ name }) => name)
     .toSorted();
@@ -477,9 +477,7 @@ const names = (library: Parameters<typeof publicLibrarySnapshot>[0]) =>
 it("attaches supplemental import files (including lyrics) to the imported album", async () => {
   const { library, caller, userId, finish } = await importWithFiles();
   expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
-  const album = publicLibrarySnapshot(library).entities.find(
-    ({ entityType }) => entityType === "album",
-  )!;
+  const album = wholeLibrary(library).find(({ entityType }) => entityType === "album")!;
   expect(attachments(library).every(({ albumId }) => albumId === album.id)).toBe(true);
   const exported = (quality: "original" | "encoded") =>
     data(library.mediaArchive(caller, { ids: [album.id], quality })).files.map(({ name }) =>
@@ -516,7 +514,6 @@ it("backfills attachments for earlier imports during repair", async () => {
   const repair = async (apply: boolean) =>
     RepairReportSchema.parse(data(await library.repair(apply, userId))).unattachedFiles;
   expect(await repair(false)).toBe(3);
-  library.publicSnapshotCache = null;
   expect(names(library)).toEqual([]);
   expect(await repair(true)).toBe(3);
   expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);
@@ -538,7 +535,7 @@ it("retains imported supplemental files until their album is deleted, not when t
       ),
     ).toMatchObject({ outcome: "applied" });
   const idOf = (type: string) =>
-    publicLibrarySnapshot(library).entities.find(({ entityType }) => entityType === type)!.id;
+    wholeLibrary(library).find(({ entityType }) => entityType === type)!.id;
   const files = () =>
     db
       .prepare("SELECT filename FROM source_files ORDER BY filename")
@@ -559,7 +556,6 @@ it("retains imported supplemental files until their album is deleted, not when t
 it("attaches all supplemental files from an import even when the album is at the manual attachment limit", async () => {
   const { db, library, userId, finish } = await importWithFiles();
   forgetAttachments(db);
-  library.publicSnapshotCache = null;
   const { id: albumId } = db.prepare("SELECT id FROM albums").get() as { id: string };
   const { id: sourceId } = db.prepare("SELECT id FROM sources").get() as { id: string };
   const record = {

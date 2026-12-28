@@ -60,8 +60,7 @@ import requeueItemArtifacts from "./queries/ingest/requeue-item-artifacts.sql";
 import requeueJobItem from "./queries/ingest/requeue-job-item.sql";
 import upsertIngestExpectations from "./queries/ingest/upsert-ingest-expectations.sql";
 import upsertSourceFileTags from "./queries/ingest/upsert-source-file-tags.sql";
-import { entityExists } from "./snapshot.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, entityExists } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
 /** Deduplicates artist credits after name normalization (matching artistId, role, creditedAs, and roleLabel). */

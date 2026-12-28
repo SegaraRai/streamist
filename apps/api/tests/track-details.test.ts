@@ -1,10 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  PullChangesResponseSchema,
-  TrackDetailsResponseSchema,
-  TrackFileTagsResponseSchema,
-} from "@streamist/core/api";
+import { TrackDetailsResponseSchema, TrackFileTagsResponseSchema } from "@streamist/core/api";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -13,6 +9,7 @@ import { storeSourceFileTags } from "../src/library/ingest.ts";
 import { readSqlExtras } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -68,15 +65,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       patch: { comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
-    const snapshot = PullChangesResponseSchema.parse(
-      library.sync(caller, {
-        after: 0,
-      }),
-    );
-    if (!snapshot.ok) {
-      throw new Error(snapshot.error.message);
-    }
-    const track = snapshot.data.entities.find((entity) => entity.id === trackId);
+    const track = wholeLibrary(library).find((entity) => entity.id === trackId);
     expect(track).toBeDefined();
     expect(track).not.toHaveProperty("lyrics");
     expect(track).not.toHaveProperty("comment");

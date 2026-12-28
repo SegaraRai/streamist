@@ -78,16 +78,17 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     const state = c.get("state");
     const entities = fixtureEntitiesFor(profile);
     const view = LibraryViewSchema.safeParse(c.req.query("view"));
-    const partial = view.success;
+    if (!view.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
     const overview = fixtureOverview(
       c.get("scenario"),
       entities,
       getCookie(c, pageCookies.device) ?? null,
     );
     const index = libraryIndexOf(entities);
-    const player =
-      overview && view.success ? playerView(overview, playerLibraryOf(index)) : undefined;
-    if (player && partial) {
+    const player = overview ? playerView(overview, playerLibraryOf(index)) : undefined;
+    if (player) {
       const shown = selectTracks(index, playerViewTrackIds(player));
       player.entities = entities.filter(({ id }) => shown.has(id));
     }
@@ -104,14 +105,9 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       playback: overview ? playbackSummary(overview.session) : null,
       player,
       library: {
-        // Return only the subset required by the requested page view, matching the API.
-        ...(partial
-          ? partOfLibrary(entities, view.data, {
-              query: c.req.query("q"),
-            })
-          : {
-              entities,
-            }),
+        ...partOfLibrary(entities, view.data, {
+          query: c.req.query("q"),
+        }),
         revision: state.revision,
       },
     });
@@ -229,18 +225,6 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       revision: c.get("state").revision,
     }),
   )
-  .get("/library/sync", (c) => {
-    const profile = c.get("profile");
-    const state = c.get("state");
-    const after = Number(c.req.query("after") ?? "0");
-    return ok(c, {
-      mode: "snapshot",
-      entities: after >= state.revision ? [] : fixtureEntitiesFor(profile),
-      deleted: [],
-      revision: state.revision,
-      changed: after < state.revision,
-    });
-  })
   .get("/system/readiness", (c) => {
     const mode = c.get("scenario").uploads;
     if (mode === "degraded") {

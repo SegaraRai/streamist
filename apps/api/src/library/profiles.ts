@@ -10,7 +10,6 @@ import {
   type Profile,
   type ProfileVisibilityRule,
   type ProfileVisibilitySubjectType,
-  type PublicLibraryEntity,
 } from "@streamist/core/library";
 import { LIMITS } from "@streamist/core/limits";
 import { PROFILE_NAME_MAX_LENGTH, clipLine } from "@streamist/core/text";
@@ -20,7 +19,6 @@ import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { entitiesByKeys } from "./entities.ts";
 import { deletePlaysOfProfile } from "./plays.ts";
-import { publicLibrarySnapshot } from "./public-library.ts";
 import bumpProfilePolicyRevision from "./queries/profiles/bump-profile-policy-revision.sql";
 import countProfiles from "./queries/profiles/count-profiles.sql";
 import deleteProfileRules from "./queries/profiles/delete-profile-rules.sql";
@@ -35,8 +33,7 @@ import listProfileRules from "./queries/profiles/list-profile-rules.sql";
 import listProfilesQuery from "./queries/profiles/list-profiles.sql";
 import updateProfile from "./queries/profiles/update-profile.sql";
 import { fail, limitExceeded, ok } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
-import { bumpLibraryRevision } from "./store.ts";
+import { bumpLibraryRevision, entityExists } from "./store.ts";
 import type { LibraryCaller, ProfileRow } from "./types.ts";
 
 const RESERVED_NAME = `"${OWNER_PROFILE_SELECTOR}" names the owner's profile; choose another name`;
@@ -361,81 +358,4 @@ export function hideRevealedTracks(
       }
     }
   }
-}
-
-export function projectedLibrary(
-  lib: LibraryDurableObject,
-  profile: Profile,
-): PublicLibraryEntity[] {
-  const { entities } = publicLibrarySnapshot(lib);
-  if (profile.kind === "owner") {
-    return entities;
-  }
-  const tracks = entities.filter((entity) => entity.entityType === "track");
-  const albums = entities.filter((entity) => entity.entityType === "album");
-  const { visibleTrackIds, visibleAlbumIds, visiblePlaylistIds } = projectProfileVisibility({
-    defaultVisibility: profile.defaultVisibility,
-    rules: profileRules(lib, profile.id),
-    tracks,
-    albumIds: albums.map(({ id }) => id),
-    albumTagIds: new Map(albums.map((album) => [album.id, album.tagIds])),
-    playlistIds: entities.filter((entity) => entity.entityType === "playlist").map(({ id }) => id),
-  });
-  // Album and artist rows are derived navigation. Do not expose an empty
-  // collection after track-level overrides remove its final visible track.
-  const visibleArtistIds = new Set<string>();
-  for (const track of tracks) {
-    if (visibleTrackIds.has(track.id)) {
-      for (const credit of track.credits) {
-        visibleArtistIds.add(credit.artistId);
-      }
-    }
-  }
-  for (const entity of entities) {
-    if (entity.entityType === "album" && visibleAlbumIds.has(entity.id)) {
-      for (const credit of entity.credits) {
-        visibleArtistIds.add(credit.artistId);
-      }
-    }
-  }
-  // Name only the tags that something visible carries.
-  const visibleTagIds = new Set<string>();
-  for (const entity of entities) {
-    if (
-      (entity.entityType === "track" && visibleTrackIds.has(entity.id)) ||
-      (entity.entityType === "album" && visibleAlbumIds.has(entity.id))
-    ) {
-      for (const tagId of entity.tagIds) {
-        visibleTagIds.add(tagId);
-      }
-    }
-  }
-  const ownerVisible = (owner: { type: "album" | "artist" | "playlist"; id: string }) =>
-    owner.type === "album"
-      ? visibleAlbumIds.has(owner.id)
-      : owner.type === "artist"
-        ? visibleArtistIds.has(owner.id)
-        : visiblePlaylistIds.has(owner.id);
-  const projected: PublicLibraryEntity[] = [];
-  for (const entity of entities) {
-    if (entity.entityType === "track" && visibleTrackIds.has(entity.id)) {
-      projected.push(entity);
-    } else if (entity.entityType === "album" && visibleAlbumIds.has(entity.id)) {
-      projected.push(entity);
-    } else if (entity.entityType === "artist" && visibleArtistIds.has(entity.id)) {
-      projected.push(entity);
-    } else if (entity.entityType === "playlist" && visiblePlaylistIds.has(entity.id)) {
-      projected.push({
-        ...entity,
-        entries: entity.entries.filter(({ trackId }) => visibleTrackIds.has(trackId)),
-      });
-    } else if (entity.entityType === "image" && ownerVisible(entity.owner)) {
-      projected.push(entity);
-    } else if (entity.entityType === "attachment" && visibleAlbumIds.has(entity.albumId)) {
-      projected.push(entity);
-    } else if (entity.entityType === "tag" && visibleTagIds.has(entity.id)) {
-      projected.push(entity);
-    }
-  }
-  return projected;
 }

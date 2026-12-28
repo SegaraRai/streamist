@@ -44,10 +44,10 @@ describe("scoped API transport", () => {
   it("sends the browser's selected profile as a header", async () => {
     const fetch = stubFetch();
     const profileId = "0198f4ec-7bb9-7000-8000-000000000021";
-    await createApiTransport(browserScope, () => profileId).request("/library/snapshot");
+    await createApiTransport(browserScope, () => profileId).request("/library/revision");
 
     const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(url).toBe("/api/library/snapshot");
+    expect(url).toBe("/api/library/revision");
     expect(new Headers(init?.headers).get("x-streamist-profile")).toBe(profileId);
   });
 

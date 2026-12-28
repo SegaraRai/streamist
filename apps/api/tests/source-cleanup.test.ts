@@ -10,9 +10,9 @@ import { libraryEntity } from "../src/library/entities.ts";
 import { persistEntity } from "../src/library/entity-writes.ts";
 import { discardObjects, materializeIngest } from "../src/library/ingest.ts";
 import { recomputeJob } from "../src/library/jobs.ts";
-import { publicLibrarySnapshot } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -231,13 +231,9 @@ it("exposes an audio file's embedded picture as the image's downloadable origina
     ingest: true,
   });
   try {
-    const image = publicLibrarySnapshot(library).entities.find(
-      (entity) => entity.entityType === "image",
-    );
+    const image = wholeLibrary(library).find((entity) => entity.entityType === "image");
     expect(image).toMatchObject({ entityType: "image", downloadPath: expect.any(String) });
-    const track = publicLibrarySnapshot(library).entities.find(
-      (entity) => entity.entityType === "track",
-    );
+    const track = wholeLibrary(library).find((entity) => entity.entityType === "track");
     expect(track).toMatchObject({
       sourceFile: {
         downloadPath: expect.any(String),

@@ -34,7 +34,6 @@ export function registerMaintenance(program: Command) {
           ["import files", String(usage.records.jobItems)],
           ["import outputs", String(usage.records.artifacts)],
           ["import commands", formatBytes(usage.records.commandBytes)],
-          ["sync history", String(usage.records.syncEvents)],
           ["playback history", String(usage.records.plays)],
         ]);
       });

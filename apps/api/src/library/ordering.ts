@@ -42,7 +42,7 @@ export function applyReorder(
   lib: LibraryDurableObject,
   operation: Reorder,
   revision: number,
-): Reorder {
+): void {
   const { entityId: playlistId, itemId: entryId } = operation;
   if (!entryPosition(lib, playlistId, entryId)) {
     throw new Error("Ordered item was not found");
@@ -64,7 +64,6 @@ export function applyReorder(
     updatedAt: Date.now(),
     id: playlistId,
   });
-  return operation;
 }
 
 function entryPosition(lib: LibraryDurableObject, playlistId: string, entryId: string) {

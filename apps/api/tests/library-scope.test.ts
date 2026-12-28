@@ -44,12 +44,13 @@ import {
   similarCollections,
   trackIds as listTrackIds,
 } from "../src/library/parts.ts";
-import { profileRules, projectedLibrary } from "../src/library/profiles.ts";
+import { profileRules } from "../src/library/profiles.ts";
 import { LibraryScope } from "../src/library/scope.ts";
 import { searchResults, tracksMatching } from "../src/library/search.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { visibilityPreview } from "../src/library/visibility-preview.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { projectedLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {

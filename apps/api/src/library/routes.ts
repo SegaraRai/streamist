@@ -52,7 +52,6 @@ import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
 import { JobPageRequestSchema } from "./jobs.ts";
 import { querySandboxName } from "./query-sandbox.ts";
 import { failureResponse, queryUnavailable, resultResponse } from "./result.ts";
-import { SyncRequestSchema } from "./sync.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
   const { user } = context.var.principal;
@@ -74,7 +73,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
   };
 }
 
-/** Session and bootstrap routes returning account identity and initial library snapshots. */
+/** Who is signed in, and what a page is rendered from. */
 export const session = new Hono<AppEnv>();
 
 session.get("/session", authenticate, requireIdentity, async (context) => {
@@ -94,7 +93,7 @@ export type BootstrapMetadata = {
 };
 
 const BootstrapQuerySchema = z.object({
-  view: LibraryViewSchema.optional(),
+  view: LibraryViewSchema,
   /** Search query string used when `view` is `"search"`. */
   q: z.string().max(SEARCH_QUERY_MAX_LENGTH).optional(),
 });
@@ -106,27 +105,23 @@ session.get(
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
     const caller = libraryCaller(context);
-    // Include playback hub state only for SSR view renders when the caller holds `playback` scope.
-    const snapshotResponse = await callerLibrary(context).bootstrap(
+    const page = await callerLibrary(context).bootstrap(
       caller,
       query.view,
       sessionData(context, 0),
-      query.view !== undefined && context.var.principal.scopes.has("playback"),
+      context.var.principal.scopes.has("playback"),
       query.q,
     );
-    if (!snapshotResponse.ok) {
-      return snapshotResponse;
+    if (!page.ok) {
+      return page;
     }
     const finishedAt = performance.now();
-    const headers = new Headers(snapshotResponse.headers);
-    const snapshotTiming = headers.get("server-timing");
+    const headers = new Headers(page.headers);
+    const pageTiming = headers.get("server-timing");
     const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
-    headers.set(
-      "server-timing",
-      snapshotTiming ? `${libraryTiming}, ${snapshotTiming}` : libraryTiming,
-    );
-    return new Response(snapshotResponse.body, {
-      status: snapshotResponse.status,
+    headers.set("server-timing", pageTiming ? `${libraryTiming}, ${pageTiming}` : libraryTiming);
+    return new Response(page.body, {
+      status: page.status,
       headers,
     });
   }),
@@ -137,19 +132,6 @@ export const library = new Hono<AppEnv>();
 
 library.use("*", authenticate);
 
-library.get("/snapshot", requireScope("library:read"), (context) =>
-  callerLibrary(context).snapshot(libraryCaller(context)),
-);
-
-library.get(
-  "/sync",
-  requireScope("library:read"),
-  defineAppHandler({ query: SyncRequestSchema })(async (context, { query }) =>
-    resultResponse(await callerLibrary(context).sync(libraryCaller(context), query)),
-  ),
-);
-
-// Lightweight revision check for optimistic concurrency without fetching the library snapshot.
 library.get("/revision", requireScope("library:read"), async (context) =>
   context.json({
     ok: true,

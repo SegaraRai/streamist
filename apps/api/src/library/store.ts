@@ -2,6 +2,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import bumpRevision from "./queries/store/bump-revision.sql";
 import getOwner from "./queries/store/get-owner.sql";
 import getRevision from "./queries/store/get-revision.sql";
+import hasLiveEntity from "./queries/store/has-live-entity.sql";
 import setOwner from "./queries/store/set-owner.sql";
 import setRevision from "./queries/store/set-revision.sql";
 
@@ -22,8 +23,6 @@ export function bumpLibraryRevision(lib: LibraryDurableObject, now = Date.now())
   bumpRevision.runSync(lib.sql, {
     now,
   });
-  lib.publicSnapshotCache = null;
-  lib.deliveredSnapshotCache = null;
   lib.announceChange();
 }
 
@@ -40,4 +39,17 @@ export function assertLibraryOwner(lib: LibraryDurableObject, userId: string): v
   } else if (owner !== userId) {
     throw new Error("The entity belongs to another account than the library");
   }
+}
+
+export function entityExists(
+  lib: LibraryDurableObject,
+  entityType: string,
+  entityId: string,
+): boolean {
+  return (
+    hasLiveEntity.runSync(lib.sql, {
+      entityType,
+      entityId,
+    })?.present === 1
+  );
 }

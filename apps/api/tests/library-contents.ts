@@ -4,15 +4,11 @@ import { readTrackAnalysis } from "../src/library/analysis.ts";
 import type { LibraryDurableObject } from "../src/library/durable-object.ts";
 import { activeEntities } from "../src/library/entities.ts";
 import { libraryPart } from "../src/library/parts.ts";
-import { projectedLibrary } from "../src/library/profiles.ts";
-import {
-  publicLibrarySnapshot,
-  readSqlExtras,
-  readTrackDetails,
-} from "../src/library/public-library.ts";
+import { readSqlExtras, readTrackDetails } from "../src/library/public-library.ts";
 import { LibraryScope } from "../src/library/scope.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data } from "./library-fixtures.ts";
+import { projectedLibrary, wholeLibrary } from "./whole-library.ts";
 
 /** Number of albums sampled for page/archive checks (reading all albums would be too slow). */
 const SAMPLED_ALBUMS = 20;
@@ -67,7 +63,7 @@ async function* read(
     yield [`stored ${entity.entityType} ${entity.id}`, entity];
   }
 
-  const entities = byId(publicLibrarySnapshot(library).entities);
+  const entities = byId(wholeLibrary(library));
   for (const entity of entities) {
     yield [`public ${entity.entityType} ${entity.id}`, entity];
   }
@@ -125,7 +121,5 @@ async function* read(
     yield [`trash ${entry.id}`, { entry, originals: library.trashOriginals(owner, entry.id) }];
   }
 
-  const revision = library.revision();
-  yield ["last changes", library.sync(owner, { after: Math.max(0, revision - 10) })];
   yield ["check", data(await library.repair(false, owner.userId))];
 }

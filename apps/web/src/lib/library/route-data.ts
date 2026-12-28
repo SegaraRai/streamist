@@ -12,7 +12,7 @@ export type LibrarySnapshotData = {
   entities: PublicLibraryEntity[];
   revision: number;
   profileId?: string | null;
-  /** Present when SSR delivered only a partial slice of a large library. */
+  /** What the page shows; absent on the page for offline use, which has what the browser keeps. */
   part?: LibraryPart | undefined;
 };
 

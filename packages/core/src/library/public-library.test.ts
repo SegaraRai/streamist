@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { LibrarySnapshotResponseSchema } from "../api/api.ts";
+import { ReadEntitiesResponseSchema } from "../api/api.ts";
 import { FLAC_MEDIA_TYPE, OPUS_WEBM_MEDIA_TYPE } from "../media/media-types.ts";
 import {
   PublicAudioVariantSchema,
@@ -12,11 +12,12 @@ import {
 } from "./public-library.ts";
 
 describe("public library contract", () => {
-  it("does not admit internal storage entities into snapshot responses", () => {
-    const result = LibrarySnapshotResponseSchema.safeParse({
+  it("does not admit internal storage entities into responses", () => {
+    const result = ReadEntitiesResponseSchema.safeParse({
       ok: true,
       data: {
         revision: 1,
+        next: null,
         entities: [
           {
             entityType: "sourceFile",

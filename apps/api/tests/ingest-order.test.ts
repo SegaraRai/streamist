@@ -359,7 +359,6 @@ it("scans all user objects in R2 and requeues jobs with missing variant objects"
   const { records } = data(library.usage());
   expect(records).toMatchObject({ jobItems: 2, artifacts: 4 });
   expect(records.commandBytes).toBeGreaterThan(1_000);
-  expect(records.syncEvents).toBeGreaterThan(0);
 });
 
 it("tells artifacts of deleted variants from variants whose objects are elsewhere", async () => {

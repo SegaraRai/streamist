@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { serialize, setFlagsFromString } from "node:v8";
+import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
 import { packIds } from "@streamist/core/playback";
@@ -14,7 +14,7 @@ import {
   similarCollections,
   trackIds,
 } from "../../src/library/parts.ts";
-import { publicLibraryEntities, publicLibrarySnapshot } from "../../src/library/public-library.ts";
+import { publicLibraryEntities } from "../../src/library/public-library.ts";
 import { LibraryScope } from "../../src/library/scope.ts";
 import { refreshTexts } from "../../src/library/texts.ts";
 import type { LibraryCaller } from "../../src/library/types.ts";
@@ -33,9 +33,6 @@ export interface Measurement {
 
 const DATABASE_LIMIT_MB = 10_000;
 const MEMORY_LIMIT_MB = 128;
-const RPC_LIMIT_MB = 33.5;
-/** Entities serialized at a time: a large library whole passes the limits of V8's buffers. */
-const SERIALIZED_AT_ONCE = 20_000;
 
 setFlagsFromString("--expose-gc");
 const collectGarbage = runInNewContext("gc") as () => void;
@@ -124,19 +121,6 @@ export async function measure(tracks: number): Promise<Measurement[]> {
     unit: "MB",
     limit: DATABASE_LIMIT_MB,
   });
-
-  const { entities } = await hold("whole library", () => publicLibrarySnapshot(library));
-  let bytes = 0;
-  for (let start = 0; start < entities.length; start += SERIALIZED_AT_ONCE) {
-    bytes += serialize(entities.slice(start, start + SERIALIZED_AT_ONCE)).byteLength;
-  }
-  results.push({
-    name: "whole sync",
-    value: bytes / 1e6,
-    unit: "MB",
-    limit: RPC_LIMIT_MB,
-  });
-  library.publicSnapshotCache = null;
 
   const scope = new LibraryScope(library, caller);
   await time("search texts: written first", () => refreshTexts(library));

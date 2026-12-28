@@ -1,12 +1,18 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibrarySnapshotResponseSchema, PullChangesResponseSchema } from "@streamist/core/api";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { requestedProfile } from "../src/library/profiles.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { projectedLibrary } from "./whole-library.ts";
+
+/** What a caller sees of the library. */
+const projected = (library: LibraryDurableObject, caller: LibraryCaller) =>
+  projectedLibrary(library, requestedProfile(library, caller));
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -16,13 +22,6 @@ vi.mock("cloudflare:workers", () => ({
     }
   },
 }));
-
-function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: { message: string } }): T {
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
-  return result.data;
-}
 
 const byType = <T extends PublicLibraryEntity["entityType"]>(
   entities: readonly PublicLibraryEntity[],
@@ -68,18 +67,8 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
         },
       });
     }
-    async function pull(profileId?: string) {
-      const response = library.sync(
-        {
-          ...caller,
-          profileId: profileId ?? null,
-        },
-        {
-          after: 0,
-        },
-      );
-      return unwrap(PullChangesResponseSchema.parse(response)).entities;
-    }
+    const pull = (profileId?: string) =>
+      projected(library, { ...caller, profileId: profileId ?? null });
 
     const artistId = randomUUIDv7();
     const albumId = randomUUIDv7();
@@ -111,7 +100,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       "applied",
     );
 
-    const owned = await pull();
+    const owned = pull();
     expect(
       byType(owned, "tag")
         .map(({ name }) => name)
@@ -139,11 +128,10 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       { subject_type: "tag" },
     ]);
 
-    const snapshot = await library.snapshot({ ...caller, profileId: profileId });
-    const projected = unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities;
-    expect(byType(projected, "track").map(({ id }) => id)).toEqual([plainTrack]);
+    const seen = projected(library, { ...caller, profileId });
+    expect(byType(seen, "track").map(({ id }) => id)).toEqual([plainTrack]);
     // A tag carried only by hidden music is not named to the profile.
-    expect(byType(projected, "tag").map(({ name }) => name)).toEqual(["BGM"]);
+    expect(byType(seen, "tag").map(({ name }) => name)).toEqual(["BGM"]);
 
     // Saving profile rules advances the library revision.
     revision = library.revision();
@@ -152,7 +140,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     expect(db.prepare("SELECT subject_id FROM profile_visibility_rules").all()).toEqual([
       { subject_id: r18 },
     ]);
-    const remaining = await pull();
+    const remaining = pull();
     expect(byType(remaining, "tag").map(({ name }) => name)).toEqual(["R18"]);
     expect(byType(remaining, "album")[0]?.tagIds).toEqual([]);
     expect((await apply({ type: "tag.delete", tagId: r18 })).outcome).toBe("applied");
@@ -277,20 +265,16 @@ it.each<{
           },
         }),
       );
-      const visibleTracks = async () => {
-        const snapshot = await library.snapshot({ ...caller, profileId });
-        return byType(
-          unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities,
-          "track",
-        ).map(({ id }) => id);
+      const visibleTracks = () => {
+        return byType(projected(library, { ...caller, profileId }), "track").map(({ id }) => id);
       };
-      expect(await visibleTracks()).toEqual([albums[visible].track]);
+      expect(visibleTracks()).toEqual([albums[visible].track]);
       apply({
         type: "album.merge",
         sourceAlbumId: albums.source.album,
         targetAlbumId: albums.target.album,
       });
-      expect(await visibleTracks()).toEqual([albums[visible].track]);
+      expect(visibleTracks()).toEqual([albums[visible].track]);
     } finally {
       db.close();
     }
@@ -366,27 +350,23 @@ it("keeps a merged album's profile rules on its tracks", async () => {
       }),
     );
     revision = library.revision();
-    const visibleTracks = async () => {
-      const snapshot = await library.snapshot({ ...caller, profileId });
-      return byType(
-        unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities,
-        "track",
-      )
+    const visibleTracks = () => {
+      return byType(projected(library, { ...caller, profileId }), "track")
         .map(({ id }) => id)
         .toSorted();
     };
-    expect(await visibleTracks()).toEqual([ruledTrack]);
+    expect(visibleTracks()).toEqual([ruledTrack]);
 
     expect(apply({ type: "album.merge", sourceAlbumId: hidden, targetAlbumId: plain })).toBe(
       "applied",
     );
     // The hidden album's track stays hidden; the track with its own rule keeps it.
-    expect(await visibleTracks()).toEqual([ruledTrack]);
+    expect(visibleTracks()).toEqual([ruledTrack]);
     // A target with the same rule needs no track rules.
     expect(apply({ type: "album.merge", sourceAlbumId: shown, targetAlbumId: plain })).toBe(
       "applied",
     );
-    expect(await visibleTracks()).toEqual([ruledTrack]);
+    expect(visibleTracks()).toEqual([ruledTrack]);
     expect(
       db
         .prepare(

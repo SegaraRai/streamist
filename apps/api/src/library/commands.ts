@@ -217,7 +217,7 @@ export function commitCommandPlan(
         recordEntityRedirect(lib, "artist", sourceArtistId, parts[0]!.artistId);
       }
     }
-    const writer = entityWriter(lib, envelope.commandId);
+    const writer = entityWriter(lib);
     for (const write of writes) {
       eventIds.push(writer.write(write, trashed ? undefined : "entity_deleted"));
     }

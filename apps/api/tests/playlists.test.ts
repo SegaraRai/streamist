@@ -1,12 +1,12 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { PullChangesResponseSchema } from "@streamist/core/api";
 import type { PublicPlaylist } from "@streamist/core/library";
 import { LibraryCommandReceiptSchema } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -40,15 +40,8 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
       revision = receipt.revision;
       expect(receipt).toMatchObject({ outcome: "applied" });
     }
-    async function entries() {
-      const response = library.sync(caller, {
-        after: 0,
-      });
-      const result = PullChangesResponseSchema.parse(response);
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-      const playlist = result.data.entities.find(
+    function entries() {
+      const playlist = wholeLibrary(library).find(
         (entity): entity is PublicPlaylist => entity.entityType === "playlist",
       );
       return playlist?.entries ?? [];
@@ -71,7 +64,7 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
 
     await apply({ type: "playlist.create", playlistId, title: "Mix", trackIds: [a, b] });
     await apply({ type: "playlist.tracks.add", playlistId, trackIds: [a] });
-    const [first, second, repeat] = await entries();
+    const [first, second, repeat] = entries();
     expect([first?.trackId, second?.trackId, repeat?.trackId]).toEqual([a, b, a]);
     expect(new Set([first?.id, second?.id, repeat?.id]).size).toBe(3);
 
@@ -81,13 +74,13 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
       entryId: repeat!.id,
       afterId: first!.id,
     });
-    expect((await entries()).map(({ id }) => id)).toEqual([first!.id, repeat!.id, second!.id]);
+    expect(entries().map(({ id }) => id)).toEqual([first!.id, repeat!.id, second!.id]);
 
     await apply({ type: "playlist.entries.remove", playlistId, entryIds: [first!.id] });
-    expect(await entries()).toEqual([repeat, second]);
+    expect(entries()).toEqual([repeat, second]);
 
     await apply({ type: "track.delete", trackId: a });
-    expect(await entries()).toEqual([second]);
+    expect(entries()).toEqual([second]);
   } finally {
     db.close();
   }

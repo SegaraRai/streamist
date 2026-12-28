@@ -8,7 +8,7 @@
   and upload records (retained for one week after an import commits, after which only the Library
   Durable Object tracks the files).
 - **Library Durable Object**: one SQLite-backed object per account holding library metadata,
-  sessions, monotonic sync events, mutations, jobs, artifacts, and tombstones.
+  the last change of each entity, mutations, jobs, artifacts, and tombstones.
 - **Playback Durable Object**: one per account and profile, acting as the hub for that profile's
   devices. Each open client maintains a hibernatable WebSocket connection; one connection acts as
   the active player while the others control it remotely. The hub stores the playback queue, the
@@ -128,8 +128,7 @@ inline script in `<head>` without needing a cookie.
 
 When offline, the web service worker responds to all navigations with a single cached page,
 `/offline`. That page loads what the browser keeps from Dexie into the initial app query and navigates to
-the requested route; library pages themselves are never cached, preventing stale snapshots.
-A browser keeps only the
+the requested route; library pages themselves are never cached, so that they are not stale. A browser keeps only the
 saved tracks with their albums, artists, tags and playlists (`SavedLibrary`), read again once the
 library changed, and does not edit offline. In the native apps, edits wait in the command queue: the
 page computes what they make of the entities, and the host shows that in place of its own until they

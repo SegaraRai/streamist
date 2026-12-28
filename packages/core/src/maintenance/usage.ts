@@ -29,8 +29,6 @@ export const LibraryUsageSchema = z.object({
     artifacts: z.int().nonnegative(),
     /** Total stored bytes of serialized transform commands across all import items. */
     commandBytes: z.int().nonnegative(),
-    /** Number of retained sync event log entries. */
-    syncEvents: z.int().nonnegative(),
     /** Number of stored play-session records. */
     plays: z.int().nonnegative().default(0),
   }),

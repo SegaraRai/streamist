@@ -10,11 +10,12 @@ import { expect, it, vi } from "vite-plus/test";
 import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";
 import type { LibraryDurableObject } from "../src/library/durable-object.ts";
-import { projectedLibrary, requestedProfile } from "../src/library/profiles.ts";
-import { publicLibrarySnapshot, readSqlExtras } from "../src/library/public-library.ts";
+import { requestedProfile } from "../src/library/profiles.ts";
+import { readSqlExtras } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
 import { openSandbox } from "./sandbox-fixtures.ts";
+import { projectedLibrary, wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -53,7 +54,7 @@ async function openFixture() {
       ),
     ).toMatchObject({ outcome: "applied" });
   const ofType = <T extends PublicLibraryEntity["entityType"]>(type: T) =>
-    publicLibrarySnapshot(library).entities.filter(
+    wholeLibrary(library).filter(
       (entity): entity is Extract<PublicLibraryEntity, { entityType: T }> =>
         entity.entityType === type,
     );
@@ -87,7 +88,6 @@ const sorted = (rows: Rows): Rows =>
 
 /** The rows that a copy must hold, made from the whole library at once. */
 function expectedRows(library: LibraryDurableObject, caller: LibraryCaller): Rows {
-  library.publicSnapshotCache = null;
   const entities = projectedLibrary(library, requestedProfile(library, caller));
   const extras = readSqlExtras(
     library,
@@ -170,7 +170,6 @@ function openCopies(library: LibraryDurableObject, owner: LibraryCaller) {
   return async () => {
     for (const { caller, device, db, sandbox } of copies) {
       await device.catchUp();
-      library.publicSnapshotCache = null;
       expect(device.entities).toEqual(
         new Map(
           projectedLibrary(library, requestedProfile(library, caller)).map((entity) => [

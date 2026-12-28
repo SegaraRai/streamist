@@ -214,6 +214,13 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX tracks_listed ON tracks(album_id, disc_number, track_number, id);
       CREATE INDEX albums_listed ON albums(created_at, id)`,
   },
+  {
+    // Copies follow `entity_changes` instead.
+    version: 33,
+    sql: `
+      DROP TABLE sync_events;
+      DROP TABLE analysis_changes`,
+  },
 ];
 
 /** The schema version of this release. */

@@ -27,8 +27,7 @@ import setLastRepair from "./queries/maintenance/set-last-repair.sql";
 import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
 import sumLiveVariantBytes from "./queries/maintenance/sum-live-variant-bytes.sql";
 import { ok } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, entityExists } from "./store.ts";
 import { trashUsage } from "./trash.ts";
 
 export function usage(lib: LibraryDurableObject) {
@@ -91,7 +90,6 @@ export function usage(lib: LibraryDurableObject) {
       jobItems: records.jobItems ?? 0,
       artifacts: records.artifacts ?? 0,
       commandBytes: records.commandBytes ?? 0,
-      syncEvents: records.syncEvents ?? 0,
       plays: records.plays ?? 0,
     },
     lastRepair,

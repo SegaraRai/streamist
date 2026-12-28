@@ -24,10 +24,7 @@ import { PlayerViewSchema } from "../playback/player-view.ts";
 import {
   AlbumIdSchema,
   ApiErrorSchema,
-  ArtistIdSchema,
   AttachmentIdSchema,
-  ImageIdSchema,
-  PlaylistIdSchema,
   RevisionSchema,
   TagIdSchema,
   TrackIdSchema,
@@ -66,15 +63,7 @@ export type Session = z.infer<typeof SessionSchema>;
 
 export const GetSessionResponseSchema = apiResult(SessionSchema);
 
-const LibrarySnapshotSchema = z.object({
-  revision: RevisionSchema,
-  entities: z.array(PublicLibraryEntitySchema),
-  /** Present when the response contains only a partial subset of entities for a single view. */
-  part: LibraryPartSchema.optional(),
-});
-
-export const LibrarySnapshotResponseSchema = apiResult(LibrarySnapshotSchema);
-
+/** All that a page is rendered from. */
 export const BootstrapResponseSchema = apiResult(
   z.object({
     session: SessionSchema,
@@ -82,7 +71,12 @@ export const BootstrapResponseSchema = apiResult(
     playback: PlaybackSummarySchema.nullable(),
     /** Current player view; null when idle, or omitted when playback state is unavailable. */
     player: PlayerViewSchema.nullish(),
-    library: LibrarySnapshotSchema,
+    /** What the page shows of the library. */
+    library: z.object({
+      revision: RevisionSchema,
+      entities: z.array(PublicLibraryEntitySchema),
+      part: LibraryPartSchema,
+    }),
   }),
 );
 
@@ -299,24 +293,6 @@ export const TagUsageResponseSchema = apiResult(
 export const TrackDetailsResponseSchema = apiResult(TrackDetailsSchema);
 
 export const TrackFileTagsResponseSchema = apiResult(TrackFileTagsSchema);
-
-export const PullChangesResponseSchema = apiResult(
-  z.object({
-    mode: z.enum(["delta", "snapshot"]),
-    entities: z.array(PublicLibraryEntitySchema),
-    deleted: z.array(
-      z.discriminatedUnion("entityType", [
-        z.object({ entityType: z.literal("artist"), id: ArtistIdSchema }),
-        z.object({ entityType: z.literal("album"), id: AlbumIdSchema }),
-        z.object({ entityType: z.literal("track"), id: TrackIdSchema }),
-        z.object({ entityType: z.literal("playlist"), id: PlaylistIdSchema }),
-        z.object({ entityType: z.literal("image"), id: ImageIdSchema }),
-      ]),
-    ),
-    revision: RevisionSchema,
-    changed: z.boolean(),
-  }),
-);
 
 export const PushMutationsRequestSchema = z.object({
   mutations: z.array(OfflineMutationEnvelopeSchema).min(1).max(100),

@@ -1,12 +1,12 @@
 # Large libraries
 
 The goal is that a library of 100,000 tracks works normally on computers and phones. This document
-holds the design and the order of the work; remove it when the work is done, moving what is still
-worth knowing to [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md).
+holds the design and the order of the work; remove it once the last measurements are made, moving what
+is still worth knowing to [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md).
 
-## Why it does not work yet
+## Why it did not work
 
-Much of Streamist reads or sends the whole library at once. Measured with synthetic libraries on a
+Much of Streamist read or sent the whole library at once. Measured with synthetic libraries on a
 computer (`vp run @streamist/api#scale`):
 
 | Tracks                              | 10,000 | 100,000 | 1,000,000 | Limit                 |
@@ -18,9 +18,9 @@ computer (`vp run @streamist/api#scale`):
 | Sync after one edit                 | 0.45 s | 4.8 s   | 83 s      | 30 s CPU, up to 5 min |
 | 500 tracks read by ID               | 27 ms  | 35 ms   | 128 ms    |                       |
 
-A whole sync passes its limit at about 16,000 tracks. SQLite itself is far from its limits: one
+A whole sync passed its limit at about 16,000 tracks. SQLite itself is far from its limits: one
 Durable Object holds about 760,000 tracks, and queries over 100,000 take a fraction of a second. So
-the work is to stop holding the library in memory, not to split its database.
+the work was to stop holding the library in memory, not to split its database.
 
 ## Design
 
@@ -73,15 +73,13 @@ Each stage can be released on its own.
 2. **Synchronization.** Done, but for measuring it on Cloudflare. Triggers fill the table of changes
    (`changes-schema.ts`), and the SQL copy follows it in steps of 500 entities (`changes.ts`). With
    100,000 tracks, the copy follows one edit in 3 ms instead of 4.8 s. What a managed profile sees is
-   computed in SQL (`scope.ts`). The apps and browsers still synchronize as before, through
-   `sync_events`.
+   computed in SQL (`scope.ts`).
 3. **Reads on the server.** Done, but for measuring it on Cloudflare. What a profile sees is a condition
    in SQL (`scope.ts`), with which pages, contexts to play (`parts.ts`), search (`search.ts`), media
    and the play history query the database. Folded texts to search and keys to sort names by are kept in
    `library_texts`, which follows `entity_changes` when it is read (`texts.ts`). The agent tools and
    the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
-   page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s. Only `/snapshot` and
-   `/sync`, for the present apps and pages, still read the whole library.
+   page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s.
 4. **Pages.** Done, but for measuring them on Cloudflare. In browsers that are online, pages and
    dialogs ask the server for what they show. Judged on a phone in December 2026, waiting for it is
    acceptable. Lists read stretches of 100 items from `/library/list`, as far as they are drawn
@@ -109,5 +107,8 @@ Each stage can be released on its own.
    first copy takes 7.5 s and 303 MB, a page of a list 7 to 14 ms, a search 18 to 365 ms, and taking
    over one edit less than 20 ms.
 
-6. **Removal** of the whole-library responses and caches: `/library/sync`, `/library/snapshot` and
-   `/bootstrap` without a view, once no installed app asks for them.
+6. **Removal.** Done. The server no longer has `/library/sync`, `/library/snapshot` and `/bootstrap`
+   without a view, nor `sync_events` and the caches behind them. Apps from before stage 5 ask for these:
+   they have to be updated before or right after the server.
+
+What is left is to measure a large library on Cloudflare: a page, a first copy and a backup.

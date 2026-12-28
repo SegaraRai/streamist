@@ -8,8 +8,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity } from "./entities.ts";
 import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
 import { fail, ok } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, entityExists } from "./store.ts";
 import { pushMutations } from "./sync.ts";
 import type { LibraryCaller } from "./types.ts";
 

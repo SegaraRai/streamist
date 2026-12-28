@@ -104,7 +104,7 @@ describe("API proxy", () => {
         headers: { "set-cookie": "streamist_session=test; Path=/; HttpOnly" },
       }),
     );
-    const request = new Request("https://music.example.com/api/library/sync?after=7", {
+    const request = new Request("https://music.example.com/api/library/changes?cursor=7", {
       method: "POST",
       headers: {
         cookie: "streamist_session=existing",
@@ -121,7 +121,7 @@ describe("API proxy", () => {
 
     expect(bindingFetch).toHaveBeenCalledOnce();
     const forwarded = bindingFetch.mock.calls[0]?.[0] as Request;
-    expect(forwarded.url).toBe("https://streamist-api.internal/api/library/sync?after=7");
+    expect(forwarded.url).toBe("https://streamist-api.internal/api/library/changes?cursor=7");
     expect(forwarded.method).toBe("POST");
     expect(forwarded.headers.get("cookie")).toBe("streamist_session=existing");
     expect(await forwarded.json()).toEqual({ value: 1 });

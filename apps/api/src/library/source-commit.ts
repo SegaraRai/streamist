@@ -27,7 +27,7 @@ import { createJob, jobFiles, jobSummary, type NewJob } from "./jobs.ts";
 import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
 import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
+import { entityExists } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 import { recordCueBindings } from "./uploads.ts";
 
@@ -328,12 +328,27 @@ export function commitSource(
       ...commandBase(itemId, file),
       artifacts: variants,
       ...(!owner
-        ? { ingestPlan: { useSourceMetadata: false, ...destination, album, tracks: [] } }
+        ? {
+            ingestPlan: {
+              useSourceMetadata: false,
+              ...destination,
+              album,
+              tracks: [],
+            },
+          }
         : {}),
       imageIngestPlan: {
         imageId,
         artifactIds: variants.map(({ artifactId }) => artifactId),
-        owner: owner ? { type: owner.type, id: owner.id } : { type: "album", id: album.id },
+        owner: owner
+          ? {
+              type: owner.type,
+              id: owner.id,
+            }
+          : {
+              type: "album",
+              id: album.id,
+            },
         name: owner?.name ?? nameFromFilename(file.filename),
         role: owner ? owner.role : "artwork",
       },

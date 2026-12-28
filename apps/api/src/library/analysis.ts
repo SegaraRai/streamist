@@ -13,18 +13,15 @@ import deleteAlbumAnalysis from "./queries/analysis/delete-album-analysis.sql";
 import deleteDirtyAlbum from "./queries/analysis/delete-dirty-album.sql";
 import getAlbumAnalysis from "./queries/analysis/get-album-analysis.sql";
 import getTrackAnalysis from "./queries/analysis/get-track-analysis.sql";
-import insertAnalysisChange from "./queries/analysis/insert-analysis-change.sql";
 import listAlbumAnalysesByIds from "./queries/analysis/list-album-analyses-by-ids.sql";
 import listAlbumAnalyses from "./queries/analysis/list-album-analyses.sql";
 import listAlbumMemberAnalyses from "./queries/analysis/list-album-member-analyses.sql";
-import listAnalysisChangesAfter from "./queries/analysis/list-analysis-changes-after.sql";
 import listDirtyAlbums from "./queries/analysis/list-dirty-albums.sql";
 import listTrackAnalysesByIds from "./queries/analysis/list-track-analyses-by-ids.sql";
 import listTrackAnalyses from "./queries/analysis/list-track-analyses.sql";
 import upsertAlbumAnalysis from "./queries/analysis/upsert-album-analysis.sql";
 import upsertTrackAnalysis from "./queries/analysis/upsert-track-analysis.sql";
 import { fail, ok } from "./result.ts";
-import { currentRevision } from "./store.ts";
 
 /** Record a track's analysis; its album is marked for recomputation by trigger. */
 export function storeTrackAnalysis(
@@ -47,25 +44,11 @@ export function storeTrackAnalysis(
     analysis: JSON.stringify(analysis),
     measuredAt: now,
   });
-  recordAnalysisChange(lib, "track", trackId);
-}
-
-function recordAnalysisChange(
-  lib: LibraryDurableObject,
-  entityType: "album" | "track",
-  entityId: string,
-): void {
-  insertAnalysisChange.runSync(lib.sql, {
-    revision: currentRevision(lib),
-    entityType,
-    entityId,
-  });
 }
 
 /**
  * Recompute every album a trigger marked. An album is measured as one programme: the gating
- * blocks of its tracks are gated together. Albums whose values change are recorded so that
- * incremental sync delivers them.
+ * blocks of its tracks are gated together.
  */
 export function refreshAlbumAnalyses(lib: LibraryDurableObject, now = Date.now()): void {
   const dirty = listDirtyAlbums.runSync(lib.sql);
@@ -94,7 +77,6 @@ function refreshAlbumAnalysis(lib: LibraryDurableObject, albumId: string, now: n
       deleteAlbumAnalysis.runSync(lib.sql, {
         albumId,
       });
-      recordAnalysisChange(lib, "album", albumId);
     }
     return;
   }
@@ -124,7 +106,6 @@ function refreshAlbumAnalysis(lib: LibraryDurableObject, albumId: string, now: n
     trackCount: next.track_count,
     updatedAt: now,
   });
-  recordAnalysisChange(lib, "album", albumId);
 }
 
 export function trackAnalysisSummaries(
@@ -192,20 +173,6 @@ export function albumAnalysisSummaries(
           ],
     ),
   );
-}
-
-/** Albums and tracks whose analysis changed after `revision`, for incremental sync. */
-export function analysisChangesAfter(
-  lib: LibraryDurableObject,
-  revision: number,
-): {
-  entityType: "album" | "track";
-  entityId: string;
-}[] {
-  return listAnalysisChangesAfter.runSync(lib.sql, { revision }).map((row) => ({
-    entityType: row.entity_type as "album" | "track",
-    entityId: row.entity_id,
-  }));
 }
 
 /** The full analysis of a track, including its waveform, for the owner's library. */

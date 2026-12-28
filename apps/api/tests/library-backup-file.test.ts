@@ -1,10 +1,8 @@
 import { randomUUIDv7 } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
-import { LibrarySnapshotResponseSchema } from "@streamist/core/api";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { LibraryCaller } from "../src/library/types.ts";
 import { sha256Hex } from "../src/utils.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
@@ -17,23 +15,11 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-/** A library with enough text to be sent in several parts, and the cache it is kept in. */
+/** A library with enough text to be sent in several parts. */
 async function largeLibrary() {
   const { db, library: lib } = await openLibrary();
-  const cache = new Map<string, ArrayBuffer>();
-  const pending: Promise<unknown>[] = [];
-  Object.assign(lib, {
-    env: {
-      LIBRARY_CACHE: {
-        get: async (key: string) => cache.get(key) ?? null,
-        put: async (key: string, value: ArrayBuffer) => void cache.set(key, value),
-      },
-    },
-  });
-  Object.assign(lib.ctx, { waitUntil: (work: Promise<unknown>) => void pending.push(work) });
   Object.assign(lib.ctx.storage, { getCurrentBookmark: async () => "bookmark" });
   const userId = randomUUIDv7();
-  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
   const record = {
     userId,
     revision: 0,
@@ -69,39 +55,8 @@ async function largeLibrary() {
     track: { id: trackId, albumId, artistId },
     analysis: audioAnalysis(),
   });
-  return { db, lib, caller, cache, pending, description, trackId };
+  return { db, lib, trackId };
 }
-
-const entitiesOf = (json: unknown) => {
-  const parsed = LibrarySnapshotResponseSchema.parse(json);
-  return parsed.ok ? parsed.data.entities : [];
-};
-
-it("streams a large library snapshot in chunks identically from origin, memory, and KV cache", async () => {
-  const { db, lib, caller, cache, pending, description } = await largeLibrary();
-  try {
-    const first = await lib.snapshot(caller);
-    const text = await first.text();
-    expect(first.headers.get("x-streamist-snapshot-cache")).toBe("origin");
-    expect(entitiesOf(JSON.parse(text))).toHaveLength(83);
-    expect(lib.deliveredSnapshotCache?.parts.length).toBeGreaterThan(1);
-
-    expect(await (await lib.snapshot(caller)).text()).toBe(text);
-    await Promise.all(pending);
-    expect(cache.size).toBe(1);
-    lib.deliveredSnapshotCache = null;
-    const cached = await lib.snapshot(caller);
-    expect(cached.headers.get("x-streamist-snapshot-cache")).toBe("kv");
-    expect(await cached.text()).toBe(text);
-
-    const native = await lib.snapshot({ ...caller, mediaOrigin: "https://music.example" });
-    const album = entitiesOf(await native.json()).find(({ entityType }) => entityType === "album");
-    // Rewrite only standalone JSON strings starting with `/media/`, not inline prose mentions.
-    expect(album).toMatchObject({ description });
-  } finally {
-    db.close();
-  }
-});
 
 it("backs up every table as one gzip file", async () => {
   const { db, lib, trackId } = await largeLibrary();

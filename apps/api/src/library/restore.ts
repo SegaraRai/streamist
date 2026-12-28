@@ -69,12 +69,10 @@ export async function releaseLibrary(lib: LibraryDurableObject): Promise<void> {
   await scheduleDeletionAlarm(lib);
 }
 
-/** Advances the library revision past `seen` by `REVISION_JUMP` and invalidates snapshot caches. */
+/** Advances the library revision past `seen` by `REVISION_JUMP`. */
 export function raiseRevision(lib: LibraryDurableObject, seen: number): number {
   const revision = Math.max(currentRevision(lib), seen) + REVISION_JUMP;
   setLibraryRevision(lib, revision);
-  lib.publicSnapshotCache = null;
-  lib.deliveredSnapshotCache = null;
   return revision;
 }
 

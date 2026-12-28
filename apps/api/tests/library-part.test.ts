@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { BootstrapResponseSchema, LibrarySnapshotResponseSchema } from "@streamist/core/api";
+import { BootstrapResponseSchema } from "@streamist/core/api";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import {
   PART_LIST_LENGTH,
@@ -11,9 +11,11 @@ import { EMPTY_SESSION, startSharedQueue } from "@streamist/core/playback";
 import type { DeviceId, TrackId } from "@streamist/core/primitives";
 import { expect, it, vi } from "vite-plus/test";
 
+import { servePage } from "../src/library/page.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import type { PlaybackOverview } from "../src/playback/durable-object.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
+import { wholeLibrary } from "./whole-library.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -27,7 +29,6 @@ vi.mock("cloudflare:workers", () => ({
 /** A library of `count` albums with two tracks each, a playlist and a tag. */
 async function libraryOf(count: number) {
   const { db, library: lib } = await openLibrary();
-  Object.assign(lib, { env: { LIBRARY_CACHE: { get: async () => null, put: async () => {} } } });
   const userId = randomUUIDv7();
   const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
   const record = {
@@ -88,23 +89,15 @@ async function libraryOf(count: number) {
     }),
   );
   const read = async (
-    view?: LibraryView,
+    view: LibraryView,
     profileId: string | null = null,
-    options?: LibraryViewOptions,
+    options: LibraryViewOptions = {},
   ) => {
-    const response = await lib.snapshot(
-      {
-        ...caller,
-        profileId,
-      },
-      view,
-      options,
-    );
-    const parsed = LibrarySnapshotResponseSchema.parse(await response.json());
-    if (!parsed.ok) {
-      throw new Error("The snapshot was refused");
-    }
-    return parsed.data;
+    const response = servePage(lib, { ...caller, profileId }, view, options, {
+      session: bootstrapSession(caller.userId),
+      overview: null,
+    });
+    return parseBootstrap(await response.json()).library;
   };
   return { db, lib, caller, artists, albums, tag, tracks, playlistId, read };
 }
@@ -112,12 +105,10 @@ async function libraryOf(count: number) {
 const ids = (entities: readonly PublicLibraryEntity[], type: PublicLibraryEntity["entityType"]) =>
   entities.filter(({ entityType }) => entityType === type).map(({ id }) => id as string);
 
-it("returns view-specific partial snapshots for a large library matching the full snapshot", async () => {
-  const { db, albums, artists, tag, tracks, playlistId, read } = await libraryOf(100);
+it("returns what each view shows of a large library", async () => {
+  const { db, lib, albums, artists, tag, tracks, playlistId, read } = await libraryOf(100);
   try {
-    const whole = await read();
-    expect(whole.part).toBeUndefined();
-    const wholeById = new Map(whole.entities.map((entity) => [entity.id as string, entity]));
+    const wholeById = new Map(wholeLibrary(lib).map((entity) => [entity.id as string, entity]));
     const counts = { album: 100, artist: 70, playlist: 1, track: 200 };
 
     const listed = await read("albums");
@@ -213,7 +204,8 @@ it("excludes profile-hidden entities from partial snapshots and player state", a
     );
     const hiddenTrack = tracks.at(-1)!.id as TrackId;
     const visibleTrack = tracks[135]!.id as TrackId;
-    const response = await lib.snapshot(
+    const response = servePage(
+      lib,
       { ...caller, profileId: profile.id },
       "home",
       { recent: [hiddenTrack, visibleTrack] },
@@ -282,29 +274,31 @@ function bootstrapSession(id: string) {
   };
 }
 
-it("streams metadata separately from the library, which is whole without a view", async () => {
-  const { db, lib, caller, read } = await libraryOf(3);
+it("names one revision, and media by address for the native apps", async () => {
+  const { db, lib, caller } = await libraryOf(3);
   try {
-    const response = await lib.snapshot(caller, undefined, undefined, {
-      session: bootstrapSession(caller.userId),
-      overview: null,
-    });
-    const reader = response.body!.getReader();
-    const prefix = new TextDecoder().decode((await reader.read()).value);
-    expect(prefix.endsWith('"library":')).toBe(true);
-    let json = prefix;
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) {
-        break;
-      }
-      json += new TextDecoder().decode(chunk.value);
-    }
-    const result = parseBootstrap(JSON.parse(json));
-    expect(result.library).toEqual(await read());
-    expect(result.session.revision).toBe(result.library.revision);
-    expect(result.session.user.revision).toBe(result.library.revision);
-    expect(result.library.part).toBeUndefined();
+    // Stands for the paths of images and files, which these artists have none of.
+    db.exec("UPDATE artists SET description = '/media/image/one'");
+    const read = async (mediaOrigin: string | null) => {
+      const response = servePage(
+        lib,
+        { ...caller, mediaOrigin },
+        "artists",
+        {},
+        {
+          session: bootstrapSession(caller.userId),
+          overview: null,
+        },
+      );
+      return response.text();
+    };
+    const page = parseBootstrap(JSON.parse(await read(null)));
+    expect(page.session.revision).toBe(page.library.revision);
+    expect(page.session.user.revision).toBe(page.library.revision);
+    expect(await read(null)).toContain('"/media/');
+    const native = await read("https://music.example");
+    expect(native).toContain('"https://music.example/media/');
+    expect(native).not.toContain('"/media/');
   } finally {
     db.close();
   }
@@ -360,16 +354,20 @@ function overviewOf(
   };
 }
 
-it("includes active playback state and surrounding queue tracks in partial bootstrap snapshots", async () => {
+it("includes what plays and the tracks around it in what a page is rendered from", async () => {
   const { db, lib, caller, tracks } = await libraryOf(100);
   try {
     const read = async (view: LibraryView, overview: PlaybackOverview | null) =>
       parseBootstrap(
-        await (
-          await lib.snapshot(caller, view, undefined, {
+        await servePage(
+          lib,
+          caller,
+          view,
+          {},
+          {
             session: bootstrapSession(caller.userId),
             overview,
-          })
+          },
         ).json(),
       );
     const order = lib.contextTrackIds(

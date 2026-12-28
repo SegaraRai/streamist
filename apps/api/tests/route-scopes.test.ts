@@ -143,7 +143,7 @@ describe("route scopes", () => {
 
   it("restricts bearer tokens to routes permitted by their granted scopes", async () => {
     const read = "library:read signins:read offline_access";
-    const reading = request(read, "GET", "/api/library/snapshot");
+    const reading = request(read, "GET", "/api/library/revision");
     expect((await reading.response).status).toBe(200);
     expect(reading.library).toHaveBeenCalledOnce();
 
@@ -253,7 +253,7 @@ describe("route scopes", () => {
       expect(response.status, `${method} ${path}`).toBe(403);
       expect(denied.library, `${method} ${path}`).toHaveBeenCalledOnce();
     }
-    const reading = request(every, "GET", "/api/library/snapshot", true, managed);
+    const reading = request(every, "GET", "/api/library/revision", true, managed);
     expect((await reading.response).status).toBe(200);
     // Without a profile the owner views the library, and no one is asked.
     const owner = request(every, "POST", "/api/manage/library/repair");
@@ -269,7 +269,7 @@ describe("route scopes", () => {
 
   it("rejects unknown or malformed bearer tokens without falling back to session cookies", async () => {
     const response = await app.request(
-      "https://streamist.example/api/library/snapshot",
+      "https://streamist.example/api/library/revision",
       { headers: { authorization: "Bearer short", cookie: "streamist_session=x" } },
       {},
     );

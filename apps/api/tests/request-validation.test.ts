@@ -5,7 +5,6 @@ import { USER_AGENT_MAX_LENGTH } from "@streamist/core/text";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { app } from "../src/index.ts";
-import { SYNC_DELTA_LIMIT } from "../src/sync/sync-history.ts";
 import { sha256 } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 import { browserRequest } from "./http-fixtures.ts";
@@ -144,40 +143,6 @@ describe("endpoints with optional JSON bodies", () => {
       expect(await send(repair, { body })).toEqual({ status: 400, calls: [] });
     },
   );
-});
-
-describe("GET /library/sync", () => {
-  const sync = async (opened: Awaited<ReturnType<typeof account>>, query: string) => {
-    const { status, body } = await browserRequest(opened, "GET", `/library/sync${query}`);
-    const answer = body.data as { mode: string; entities: unknown[] } | undefined;
-    return answer ? [status, answer.mode, answer.entities.length] : [status];
-  };
-
-  it("validates the `after` revision query parameter", async () => {
-    const opened = await account(3);
-    expect(await sync(opened, "?after=1")).toEqual([200, "delta", 2]);
-    expect(await sync(opened, "?after=3")).toEqual([200, "delta", 0]);
-    expect(await sync(opened, "")).toEqual([200, "delta", 3]);
-    expect(await sync(opened, "?after=")).toEqual([200, "delta", 3]);
-    for (const after of ["-1", "1.5", "abc", "1e400", "9007199254740993"]) {
-      expect(await sync(opened, `?after=${after}`), after).toEqual([400]);
-    }
-  });
-
-  it("falls back to the default limit for missing or invalid `limit` values", async () => {
-    // One more change than the default takes, so that the default answers the whole library.
-    const opened = await account(251);
-    expect(await sync(opened, "?after=0&limit=251")).toEqual([200, "delta", 251]);
-    expect(await sync(opened, `?after=0&limit=${String(SYNC_DELTA_LIMIT * 5)}`)).toEqual([
-      200,
-      "delta",
-      251,
-    ]);
-    for (const query of ["", "&limit=", "&limit=0", "&limit=-1", "&limit=1.5", "&limit=x"]) {
-      expect(await sync(opened, `?after=0${query}`), query).toEqual([200, "snapshot", 251]);
-      expect(await sync(opened, `?after=1${query}`), query).toEqual([200, "delta", 250]);
-    }
-  });
 });
 
 it("GET /library/jobs rejects invalid limit or cursor parameters", async () => {

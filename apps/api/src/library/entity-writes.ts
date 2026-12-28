@@ -21,7 +21,6 @@ import insertAlbumCredits from "./queries/entity-writes/insert-album-credits.sql
 import insertAlbumDiscs from "./queries/entity-writes/insert-album-discs.sql";
 import insertAlbumTags from "./queries/entity-writes/insert-album-tags.sql";
 import insertArtistAliases from "./queries/entity-writes/insert-artist-aliases.sql";
-import insertSyncEvent from "./queries/entity-writes/insert-sync-event.sql";
 import insertTrackCredits from "./queries/entity-writes/insert-track-credits.sql";
 import insertTrackTags from "./queries/entity-writes/insert-track-tags.sql";
 import markEntityDeleted from "./queries/entity-writes/mark-entity-deleted.sql";
@@ -38,18 +37,10 @@ import upsertSource from "./queries/entity-writes/upsert-source.sql";
 import upsertTag from "./queries/entity-writes/upsert-tag.sql";
 import upsertTrackTexts from "./queries/entity-writes/upsert-track-texts.sql";
 import upsertTrack from "./queries/entity-writes/upsert-track.sql";
-import getVariantImage from "./queries/media/get-variant-image.sql";
-import getVariantTrack from "./queries/media/get-variant-track.sql";
 import { ENTITY_TABLES } from "./relational-schema.ts";
 import { assertLibraryOwner, currentRevision, setLibraryRevision } from "./store.ts";
 
 type Operation = OfflineMutationEnvelope["operation"];
-
-/**
- * Sync history operation payload. Deleted variants include `variantOf` (the parent track or image
- * ID, or null if also deleted) because the variant row no longer exists to look it up.
- */
-export type RecordedOperation = Operation & { variantOf?: string | null };
 
 export type EntityWrite =
   | Extract<PlannedEntityWrite, { type: "put" | "delete" }>
@@ -58,7 +49,7 @@ export type EntityWrite =
 /** Writes entities as synced changes, one revision each. */
 export interface EntityWriter {
   /**
-   * Applies one change and records its sync event, returning the event ID. When `objectReason` is
+   * Applies one change and returns an ID for it, which receipts name. When `objectReason` is
    * provided on a delete, queues the entity's R2 object for deletion; otherwise leaves it in R2.
    */
   write(change: EntityWrite, objectReason?: string): string;
@@ -67,28 +58,16 @@ export interface EntityWriter {
 }
 
 /**
- * Creates a transactional writer that assigns sequential revisions and sync events to entity
- * changes. Must be called inside a transaction and finalized with `finish()`.
+ * Creates a transactional writer that assigns sequential revisions to entity changes. Must be called inside a transaction and finalized with `finish()`.
  */
-export function entityWriter(
-  lib: LibraryDurableObject,
-  /** Originating command or mutation ID, or null for internal maintenance writes. */
-  mutationId: string | null = null,
-): EntityWriter {
+export function entityWriter(lib: LibraryDurableObject): EntityWriter {
   let revision = currentRevision(lib);
   const occurredAt = new Date().toISOString();
   return {
     write(change, objectReason) {
       revision += 1;
-      const eventId = crypto.randomUUID();
-      insertSyncEvent.runSync(lib.sql, {
-        revision,
-        eventId,
-        mutationId,
-        operation: JSON.stringify(applyWrite(lib, change, revision, occurredAt, objectReason)),
-        occurredAt,
-      });
-      return eventId;
+      applyWrite(lib, change, revision, occurredAt, objectReason);
+      return crypto.randomUUID();
     },
     finish() {
       setLibraryRevision(lib, revision, Date.now());
@@ -103,9 +82,10 @@ function applyWrite(
   revision: number,
   occurredAt: string,
   objectReason: string | undefined,
-): RecordedOperation {
+): void {
   if (change.type === "reorder") {
-    return applyReorder(lib, change, revision);
+    applyReorder(lib, change, revision);
+    return;
   }
   if (change.type === "put") {
     const value = EntitySchema.parse({
@@ -114,30 +94,13 @@ function applyWrite(
       updatedAt: occurredAt,
     });
     persistEntity(lib, value, revision, Date.now());
-    return {
-      type: "put",
-      entityType: value.entityType,
-      entityId: value.id,
-      value,
-    };
+    return;
   }
   const { entityType, entityId, objectKey } = change;
-  const variantOf =
-    entityType === "audioVariant"
-      ? (getVariantTrack.runSync(lib.sql, { id: entityId })?.track_id ?? null)
-      : entityType === "imageVariant"
-        ? (getVariantImage.runSync(lib.sql, { id: entityId })?.image_id ?? null)
-        : undefined;
   deleteEntity(lib, entityType, entityId, revision);
   if (objectKey && objectReason) {
     enqueueObjectDeletion(lib, objectKey, objectReason);
   }
-  return {
-    type: "delete",
-    entityType,
-    entityId,
-    ...(variantOf === undefined ? {} : { variantOf }),
-  };
 }
 
 /** Queues a stored object for deletion; wake the deletion consumer once it is committed. */
@@ -155,8 +118,8 @@ export function enqueueObjectDeletion(
 }
 
 /**
- * Persists an entity without emitting a sync event. Used directly only by full-library imports
- * (which trigger a full client reload); all other writes must use `entityWriter`.
+ * Persists an entity at a revision that the caller sets. Used directly only by full-library imports,
+ * which write a batch at one revision; all other writes must use `entityWriter`.
  */
 export function persistEntity(
   lib: LibraryDurableObject,

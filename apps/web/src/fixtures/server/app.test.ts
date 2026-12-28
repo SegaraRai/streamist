@@ -253,7 +253,9 @@ describe("fixture Hono server", () => {
     );
     expect(receipt.outcome).toBe("applied");
 
-    const snapRes = await fixtureApp.request("/api/bootstrap", { headers: cookie("alone") });
+    const snapRes = await fixtureApp.request("/api/bootstrap?view=artists", {
+      headers: cookie("alone"),
+    });
     const snap = BootstrapResponseSchema.parse(await snapRes.json());
     const artists = snap.ok
       ? snap.data.library.entities.filter((e) => e.entityType === "artist")

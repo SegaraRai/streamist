@@ -14,7 +14,6 @@ import type {
   LibraryListRequest,
   LibraryPartRequest,
   LibraryView,
-  LibraryViewOptions,
 } from "@streamist/core/library-part";
 import { LIMITS } from "@streamist/core/limits";
 import {
@@ -74,6 +73,7 @@ import {
 import { repair, usage } from "./maintenance.ts";
 import { nativeMediaEntities, resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
+import { servePage } from "./page.ts";
 import {
   artistsNamed,
   contextTrackIds,
@@ -116,21 +116,15 @@ import {
   restoreState,
 } from "./restore.ts";
 import { fail, ok } from "./result.ts";
-import type { BootstrapMetadata, BootstrapSession } from "./routes.ts";
+import type { BootstrapSession } from "./routes.ts";
 import { LibraryScope } from "./scope.ts";
 import { searchResults, tracksMatching } from "./search.ts";
-import { entityExists, serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
-import { currentRevision } from "./store.ts";
-import { pruneSyncHistory, pullChanges, pushMutations, type SyncRequest } from "./sync.ts";
+import { currentRevision, entityExists } from "./store.ts";
+import { pruneReceipts, pushMutations } from "./sync.ts";
 import { listTrash, purgeTrash, restoreTrash, trashOriginals } from "./trash.ts";
-import type {
-  DeliveredSnapshotCache,
-  LibraryCaller,
-  PublicSnapshotCache,
-  SnapshotLoadResult,
-} from "./types.ts";
+import type { LibraryCaller } from "./types.ts";
 import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 import { visibilityPreview } from "./visibility-preview.ts";
 
@@ -150,13 +144,6 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   readonly sql: SqlStorage;
 
-  publicSnapshotCache: PublicSnapshotCache | null = null;
-  deliveredSnapshotCache: DeliveredSnapshotCache | null = null;
-  deliveredSnapshotInFlight: {
-    key: string;
-    value: Promise<SnapshotLoadResult>;
-  } | null = null;
-
   #announcing = false;
   #announcingJobs = false;
 
@@ -166,7 +153,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     this.sql = state.storage.sql;
     void state.blockConcurrencyWhile(async () => {
       migrate(this);
-      pruneSyncHistory(this);
+      pruneReceipts(this);
       pruneEntityRedirects(this);
       await scheduleDeletionAlarm(this);
     });
@@ -266,30 +253,20 @@ export class LibraryDurableObject extends DurableObject<Env> {
     }, ANNOUNCE_JOBS_DELAY_MILLIS);
   }
 
-  // Library reads, as the caller's profile sees them. The snapshot and media stay Responses:
+  // Library reads, as the caller's profile sees them. Pages and media stay Responses:
   // their headers and streamed bodies are the point.
 
   revision(): number {
     return currentRevision(this);
   }
 
-  snapshot(
-    caller: LibraryCaller,
-    view?: LibraryView,
-    options?: LibraryViewOptions,
-    bootstrap?: BootstrapMetadata,
-  ): Promise<Response> {
-    return serveSnapshot(this, caller, view, options, bootstrap);
-  }
-
   /**
-   * Builds a bootstrap response combining the library snapshot, session metadata, and (when
-   * `playback` is true) playback hub state for the caller's profile so partial snapshots include
-   * currently/recently played tracks.
+   * Answers with what rendering a page takes. With `playback`, that includes what the caller's profile
+   * plays and played last.
    */
   async bootstrap(
     caller: LibraryCaller,
-    view: LibraryView | undefined,
+    view: LibraryView,
     session: BootstrapSession,
     playback: boolean,
     query?: string,
@@ -301,7 +278,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
             .overview()
             .catch(() => null)
         : null;
-    return serveSnapshot(
+    return servePage(
       this,
       caller,
       view,
@@ -328,10 +305,6 @@ export class LibraryDurableObject extends DurableObject<Env> {
   /** Whether `profileId` names a managed profile of the library, which has a playback hub. */
   hasManagedProfile(profileId: string): boolean {
     return ownerProfiles(this).some(({ id, kind }) => id === profileId && kind === "managed");
-  }
-
-  sync(caller: LibraryCaller, request: SyncRequest) {
-    return pullChanges(this, caller, request);
   }
 
   /** Resolves a playback context that queues refer to, such as the whole library, into its tracks. */
