@@ -13,7 +13,7 @@
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
-  import { splitRequest, suggestSplit, type SuggestedPart } from "./artist-split.ts";
+  import { artistNamed, splitRequest, suggestSplit, type SuggestedPart } from "./artist-split.ts";
   import CreditEditor from "./CreditEditor.svelte";
   import { followReplacement } from "./follow-replacement.ts";
 
@@ -25,9 +25,17 @@
   let element = $state<HTMLDialogElement>();
   let credits = $state<CreditDraft[]>([]);
   let created = $state<Record<string, string>>({});
-  let wordings = $state.raw<{ creditedAs: string | null; count: number }[]>([]);
+  let wordings = $state.raw<
+    {
+      creditedAs: string | null;
+      count: number;
+    }[]
+  >([]);
   let chosen = $state<(string | null)[]>([]);
-  let reviewed = $state.raw<{ key: string; preview: ArtistSplitPreview }>();
+  let reviewed = $state.raw<{
+    key: string;
+    preview: ArtistSplitPreview;
+  }>();
   let error = $state<UiMessage | null>(null);
   let busy = $state(false);
 
@@ -65,32 +73,50 @@
         counts.set(creditedAs, (counts.get(creditedAs) ?? 0) + 1);
       }
     }
-    return [...counts].map(([creditedAs, count]) => ({ creditedAs, count }));
+    return [...counts].map(([creditedAs, count]) => ({
+      creditedAs,
+      count,
+    }));
   }
 
-  function draft({ name, ...part }: SuggestedPart, index: number): CreditDraft {
-    const nameKey = artistNameKey(name);
+  /** Drafts credits from the artist's name, using artists of the library where the names match. */
+  function suggestedCredits(): CreditDraft[] {
     const others = app.library.collections.filter(
       (other) => other.kind === "artist" && other.id !== artist.id,
     );
-    const existing =
-      others.find(({ title }) => artistNameKey(title) === nameKey) ??
-      others.find(({ aliases }) => aliases?.some((alias) => artistNameKey(alias) === nameKey));
-    const newId = existing || !name ? "" : uuidV7();
-    if (newId) {
-      created[newId] = name;
+    const counts = new Map<string, number>();
+    const albums = app.library.collections.filter(({ kind }) => kind === "album");
+    for (const { credits: list } of [...albums, ...app.library.tracks]) {
+      for (const { artistId } of list ?? []) {
+        counts.set(artistId, (counts.get(artistId) ?? 0) + 1);
+      }
     }
-    return { key: `${id}-part-${String(index)}`, artistId: existing?.id ?? newId, ...part };
+    const names = new Set(
+      others.flatMap(({ title, aliases }) => [title, ...(aliases ?? [])].map(artistNameKey)),
+    );
+    const parts: SuggestedPart[] = suggestSplit(artist.title, (name) =>
+      names.has(artistNameKey(name)),
+    ) ?? [
+      { name: "", role: "primary" },
+      { name: "", role: "primary" },
+    ];
+    return parts.map(({ name, ...part }, index) => {
+      const existing = name ? artistNamed(name, others, counts) : undefined;
+      const newId = existing || !name ? "" : uuidV7();
+      if (newId) {
+        created[newId] = name;
+      }
+      return {
+        key: `${id}-part-${String(index)}`,
+        artistId: existing?.id ?? newId,
+        ...part,
+      };
+    });
   }
 
   export function open() {
     created = {};
-    credits = (
-      suggestSplit(artist.title) ?? [
-        { name: "", role: "primary" as const },
-        { name: "", role: "primary" as const },
-      ]
-    ).map(draft);
+    credits = suggestedCredits();
     wordings = creditWordings();
     chosen = wordings.some(({ creditedAs }) => creditedAs === null)
       ? [null]
@@ -109,7 +135,10 @@
     try {
       if (!preview) {
         const key = requestKey;
-        reviewed = { key, preview: await getArtistSplitPreview(client, request) };
+        reviewed = {
+          key,
+          preview: await getArtistSplitPreview(client, request),
+        };
         return;
       }
       if (!app.user) {
