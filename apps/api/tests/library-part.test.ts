@@ -243,12 +243,13 @@ it("excludes profile-hidden entities from partial snapshots and player state", a
   }
 });
 
-it("returns the full snapshot for a small library regardless of the requested view", async () => {
+it("returns what a view shows of a small library too", async () => {
   const { db, read } = await libraryOf(3);
   try {
     const answer = await read("albums");
-    expect(answer.part).toBeUndefined();
-    expect(ids(answer.entities, "track")).toHaveLength(6);
+    expect(answer.part?.view).toBe("albums");
+    expect(ids(answer.entities, "album")).toHaveLength(3);
+    expect(ids(answer.entities, "track")).toEqual([]);
   } finally {
     db.close();
   }
@@ -281,10 +282,10 @@ function bootstrapSession(id: string) {
   };
 }
 
-it("streams metadata separately and reuses the original full library for legacy readers", async () => {
+it("streams metadata separately from the library, which is whole without a view", async () => {
   const { db, lib, caller, read } = await libraryOf(3);
   try {
-    const response = await lib.snapshot(caller, "home", undefined, {
+    const response = await lib.snapshot(caller, undefined, undefined, {
       session: bootstrapSession(caller.userId),
       overview: null,
     });
@@ -409,22 +410,6 @@ it("includes active playback state and surrounding queue tracks in partial boots
     expect(
       (await read("albums", { ...idle, session: { ...idle.session, state: null } })).player,
     ).toBeNull();
-  } finally {
-    db.close();
-  }
-});
-
-it("does not send the player's tracks twice beside a whole library", async () => {
-  const { db, lib, caller, tracks } = await libraryOf(3);
-  try {
-    const response = await lib.snapshot(caller, "albums", undefined, {
-      session: bootstrapSession(caller.userId),
-      overview: overviewOf([tracks[1]!.id as TrackId], 0),
-    });
-    const { player, library } = parseBootstrap(await response.json());
-    expect(player?.current.trackId).toBe(tracks[1]!.id);
-    expect(player?.entities).toBeUndefined();
-    expect(ids(library.entities, "track")).toContain(tracks[1]!.id);
   } finally {
     db.close();
   }

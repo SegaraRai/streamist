@@ -480,7 +480,7 @@
         {$t`Your library is close at hand.`}
       </h2>
       <p>
-        {$t`Search across locally cached music, even when you are offline.`}
+        {$t`Offline, this finds the music saved on this device.`}
       </p>
     </div>
   {/if}

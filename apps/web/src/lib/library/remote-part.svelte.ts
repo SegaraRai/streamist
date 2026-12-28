@@ -12,6 +12,7 @@ import { readList, readPart } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { libraryContents, type LibraryContents } from "#lib/library/library-contents.ts";
 import { applyPendingCommands } from "#lib/library/pending-commands.ts";
+import type { ReportFailure } from "#lib/library/remote-list.svelte.ts";
 
 /** Views kept so that returning to one shows it at once, while it is read again. */
 const KEPT_VIEWS = 8;
@@ -76,6 +77,7 @@ export function serverViews(client: () => ClientContext): ReadView {
 /** What the page of a view shows of a library that stays on the server. */
 export class RemotePart {
   readonly #read: ReadView;
+  readonly #onfail: ReportFailure | undefined;
   #view = $state<LibraryView | null>(null);
   #base = $state.raw<(PartAnswer & { view: LibraryView }) | null>(null);
   /** Edits that `#base` may not have yet, which it shows already. */
@@ -96,8 +98,9 @@ export class RemotePart {
       : null;
   });
 
-  constructor(read: ReadView) {
+  constructor(read: ReadView, onfail?: ReportFailure) {
     this.#read = read;
+    this.#onfail = onfail;
   }
 
   /** What `view` shows, or null until it is read. */
@@ -112,6 +115,9 @@ export class RemotePart {
 
   open(view: LibraryView): void {
     if (view === untrack(() => this.#view)) {
+      if (untrack(() => this.failed)) {
+        void this.#load();
+      }
       return;
     }
     this.#view = view;
@@ -181,8 +187,9 @@ export class RemotePart {
           this.#kept.delete(this.#kept.keys().next().value!);
         }
       }
-    } catch {
+    } catch (error) {
       if (!abort.signal.aborted) {
+        this.#onfail?.(error);
         this.failed = true;
       }
     }

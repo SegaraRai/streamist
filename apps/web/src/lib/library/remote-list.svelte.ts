@@ -29,22 +29,22 @@ export interface ListSubject {
 /** A stretch of a list as pages show it. */
 export interface ListStretch<T> {
   total: number;
-  counts: LibraryPart["counts"];
+  counts?: LibraryPart["counts"];
   revision: number;
   items: readonly T[];
 }
 
-export type ReadStretch<T> = (
-  subject: ListSubject,
+/** Told of requests that failed. */
+export type ReportFailure = (error: unknown) => void;
+
+export type ReadStretch<T, S = ListSubject> = (
+  subject: S,
   at: {
     offset: number;
     limit: number;
   },
   signal: AbortSignal,
 ) => Promise<ListStretch<T>>;
-
-const keyOf = ({ kinds, query, order }: ListSubject) =>
-  JSON.stringify([kinds, query ?? null, order ?? null]);
 
 /** Reads stretches from the server, picking the items out of what came with them. */
 export function serverStretches<T extends { id: string }>(
@@ -86,10 +86,11 @@ export function serverStretches<T extends { id: string }>(
  * A list that stays on the server: it knows how long it is, and holds only the stretches that were
  * drawn. What it does not hold yet is `undefined`.
  */
-export class RemoteList<T> {
-  readonly #read: ReadStretch<T>;
+export class RemoteList<T, S extends object = ListSubject> {
+  readonly #read: ReadStretch<T, S>;
   readonly #stretch: number;
-  #subject: ListSubject | null = null;
+  readonly #onfail: ReportFailure | undefined;
+  #subject: S | null = null;
   #key = $state<string | null>(null);
   /** Numbers what is on its way, so that answers for an earlier list are dropped. */
   #generation = 0;
@@ -100,6 +101,8 @@ export class RemoteList<T> {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #revision = 0;
   #reading = 0;
+  /** Whether the first answer leaves the other items as they are. */
+  #stays = false;
 
   items = $state.raw<readonly (T | undefined)[]>([]);
   counts = $state.raw<LibraryPart["counts"] | null>(null);
@@ -107,7 +110,11 @@ export class RemoteList<T> {
   #shown = $state<string | null>(null);
   failed = $state(false);
 
-  constructor(read: ReadStretch<T>, stretch = STRETCH) {
+  constructor(
+    read: ReadStretch<T, S>,
+    { stretch = STRETCH, onfail }: { stretch?: number; onfail?: ReportFailure } = {},
+  ) {
+    this.#onfail = onfail;
     this.#read = read;
     this.#stretch = stretch;
   }
@@ -122,17 +129,24 @@ export class RemoteList<T> {
     return this.#shown !== null;
   }
 
-  /** Shows `subject`, keeping what is shown until its first items arrive. */
-  open(subject: ListSubject): void {
-    const key = keyOf(subject);
-    if (key === untrack(() => this.#key)) {
+  /**
+   * Shows `subject`, keeping what is shown until its first items arrive. With `stay`, the list shows
+   * the same items in another light: it stays where it is, and they are shown until they are read.
+   */
+  open(subject: S, { stay = false }: { stay?: boolean } = {}): void {
+    const key = JSON.stringify(subject);
+    // Opened again, a list that could not be read is tried again.
+    if (key === untrack(() => this.#key) && !untrack(() => this.failed)) {
       return;
     }
     this.#subject = subject;
     this.#key = key;
     this.#restart();
-    this.#window = { start: 0, end: 0 };
-    void this.#load(0);
+    this.#stays = stay;
+    if (!stay) {
+      this.#window = { start: 0, end: 0 };
+    }
+    void this.#load(Math.floor(this.#window.start / this.#stretch));
   }
 
   /** Reads what is drawn again, after the library changed. */
@@ -218,8 +232,9 @@ export class RemoteList<T> {
         },
         this.#abort.signal,
       );
-    } catch {
+    } catch (error) {
       if (generation === this.#generation) {
+        this.#onfail?.(error);
         // Drawing it again tries again.
         this.#asked.delete(index);
         this.failed = true;
@@ -240,13 +255,13 @@ export class RemoteList<T> {
       return;
     }
     this.#revision = stretch.revision;
-    const held = joins ? this.items : [];
+    const held = joins || this.#stays ? this.items : [];
     const items = Array.from({ length: stretch.total }, (_, at): T | undefined => held[at]);
     for (const [at, item] of stretch.items.entries()) {
       items[offset + at] = item;
     }
     this.items = items;
-    this.counts = stretch.counts;
+    this.counts = stretch.counts ?? null;
     this.#shown = this.#key;
     if (!joins && this.#window.end > 0) {
       // It may have been scrolled on while this was on its way.

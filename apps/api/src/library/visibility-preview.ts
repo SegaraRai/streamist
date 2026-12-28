@@ -1,0 +1,113 @@
+import {
+  previewVisibility,
+  tagNameKey,
+  type PublicLibraryEntity,
+  type VisibilityPreview,
+  type VisibilityPreviewRequest,
+} from "@streamist/core/library";
+import type { LibraryPart } from "@streamist/core/library-part";
+import { compareNames } from "@streamist/core/text";
+
+import { PartReader, entitiesWithNames, tagsWithUsage } from "./parts.ts";
+import { ownerProfiles, profileRules } from "./profiles.ts";
+import type { LibraryScope } from "./scope.ts";
+import { searchPage } from "./search.ts";
+
+/** More than any library holds. */
+const ALL = 1_000_000_000;
+
+/** What a profile shows as it is saved; undefined if there is no such profile. */
+function savedPolicy({ lib }: LibraryScope, profileId: string | undefined) {
+  const profile = ownerProfiles(lib).find(({ id }) => id === profileId);
+  return (
+    profile && {
+      defaultVisibility: profile.defaultVisibility,
+      rules: profileRules(lib, profile.id),
+    }
+  );
+}
+
+/** The tags of each album or track itself. */
+function tagsOf(scope: LibraryScope, owner: "album" | "track"): Map<string, string[]> {
+  const tags = new Map<string, string[]>();
+  for (const { id, tagId } of scope.rows<{ id: string; tagId: string }>(
+    `SELECT ${owner}_id AS id, tag_id AS tagId FROM ${owner}_tags`,
+  )) {
+    const listed = tags.get(id);
+    if (listed) {
+      listed.push(tagId);
+    } else {
+      tags.set(id, [tagId]);
+    }
+  }
+  return tags;
+}
+
+/** Tells what a profile would show with rules that are not saved yet, as `previewVisibility`. */
+export function visibilityPreview(
+  scope: LibraryScope,
+  request: VisibilityPreviewRequest,
+): VisibilityPreview & {
+  entities: PublicLibraryEntity[];
+  tagUsage?: LibraryPart["tagUsage"];
+} {
+  const { type } = request;
+  const q = request.q?.trim();
+  const reader = new PartReader(scope);
+  const tags = tagsWithUsage(scope).toSorted((left, right) => compareNames(left.name, right.name));
+  const albumTags = tagsOf(scope, "album");
+  const trackTags = tagsOf(scope, "track");
+  const albumIds = new Map(
+    scope
+      .rows<{ id: string; albumId: string }>("SELECT id, album_id AS albumId FROM tracks")
+      .toArray()
+      .map(({ id, albumId }) => [id, albumId]),
+  );
+
+  let found: ReadonlySet<string> | undefined;
+  if (q && type === "tag") {
+    const key = tagNameKey(q);
+    found = new Set(tags.flatMap(({ id, name }) => (tagNameKey(name).includes(key) ? [id] : [])));
+  } else if (q) {
+    const { page } = searchPage(scope, q, {
+      kinds: [type as Exclude<typeof type, "tag">],
+      offset: 0,
+      limit: ALL,
+    });
+    found = new Set(page.map(({ id }) => id));
+  }
+
+  const preview = previewVisibility(
+    {
+      album: reader.firstAlbums(ALL).map((id) => ({
+        id,
+        tagIds: albumTags.get(id) ?? [],
+      })),
+      track: reader.firstTracks(ALL).map((id) => ({
+        id,
+        albumId: albumIds.get(id)!,
+        tagIds: trackTags.get(id) ?? [],
+      })),
+      playlist: reader.firstNamed("playlist", ALL).map((id) => ({ id })),
+      tag: tags,
+    },
+    request,
+    {
+      found,
+      saved: savedPolicy(scope, request.orderedBy),
+    },
+  );
+
+  const shown = new Set(preview.items.map(({ id }) => id));
+  return {
+    ...preview,
+    entities: entitiesWithNames(scope, [...shown]),
+    ...(type === "tag" && {
+      tagUsage: Object.fromEntries(
+        tags.flatMap(({ id, albums, tracks }) =>
+          shown.has(id) ? [[id, { albums, tracks }] as const] : [],
+        ),
+      ),
+    }),
+  };
+}

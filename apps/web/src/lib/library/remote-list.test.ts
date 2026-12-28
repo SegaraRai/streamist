@@ -124,13 +124,14 @@ it("reads what is drawn again once the library changed", async () => {
 
 it("does not ask again and again while the server fails, but when drawn", async () => {
   const { read, answer } = server(1_000);
-  const list = new RemoteList(read);
+  const onfail = vi.fn();
+  const list = new RemoteList(read, { onfail });
   list.open(EVERYTHING);
   await answer(true);
   expect(list.failed).toBe(true);
-  list.open(EVERYTHING);
   await vi.advanceTimersByTimeAsync(10_000);
   expect(read).toHaveBeenCalledTimes(1);
+  expect(onfail).toHaveBeenCalledTimes(1);
 
   list.draw(0, 10);
   await vi.advanceTimersByTimeAsync(100);
@@ -156,4 +157,35 @@ it("grows at its end, and asks for few stretches at a time while scrolling fast"
   await answer();
   await vi.advanceTimersByTimeAsync(100);
   expect(await answer()).toContain(4_900);
+});
+
+it("tries a list that failed again when it is opened again", async () => {
+  const { read, answer } = server(1_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer(true);
+  list.open(EVERYTHING);
+  await answer();
+  expect(list.items[0]).toBe("all 0");
+  list.open(EVERYTHING);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("stays where it is while the same items show in another light", async () => {
+  const { read, answer } = server(1_000);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer();
+  list.draw(500, 510);
+  await vi.advanceTimersByTimeAsync(100);
+  await answer();
+
+  list.open({ kinds: ["track"], query: "lit" }, { stay: true });
+  expect(list.items[505]).toBe("all 505");
+  expect(await answer()).toEqual([500]);
+  expect(list.items[505]).toBe("lit 505");
+  // The others are read as well, and shown as they were until then.
+  expect(list.items[495]).toBe("all 495");
+  expect(await answer()).toEqual([400]);
+  expect(list.items[495]).toBe("lit 495");
 });

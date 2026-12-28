@@ -17,6 +17,7 @@ import { ProfilesResponseSchema } from "../library/profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "../library/public-library.ts";
 import { SEARCH_QUERY_MAX_LENGTH } from "../library/search.ts";
 import { OfflineMutationEnvelopeSchema } from "../library/sync.ts";
+import { VisibilityPreviewSchema } from "../library/visibility-preview.ts";
 import { LIMITS } from "../limits.ts";
 import { PlaybackSummarySchema } from "../playback/playback.ts";
 import { PlayerViewSchema } from "../playback/player-view.ts";
@@ -93,6 +94,8 @@ export const ReadEntitiesRequestSchema = z.union([
     contents: z.boolean().optional(),
     /** Also what they name: the albums of tracks, and the artists and tags of both. */
     names: z.boolean().optional(),
+    /** The same, and the playlists that tracks are in: what a device needs to show saved tracks. */
+    around: z.boolean().optional(),
   }),
   z.strictObject({
     type: z.enum(["album", "artist", "playlist", "tag"]),
@@ -108,6 +111,12 @@ export const ReadEntitiesResponseSchema = apiResult(
     entities: z.array(PublicLibraryEntitySchema),
     /** What to continue after, or null at the end of the list. */
     next: z.string().nullable(),
+  }),
+);
+
+export const LibraryRevisionResponseSchema = apiResult(
+  z.object({
+    revision: RevisionSchema,
   }),
 );
 
@@ -127,6 +136,14 @@ export const LibraryPartResponseSchema = apiResult(
     entities: z.array(PublicLibraryEntitySchema),
   }),
 );
+
+/** What a profile would show; see `VisibilityPreviewRequestSchema`. */
+export const VisibilityPreviewAnswerSchema = VisibilityPreviewSchema.extend({
+  revision: RevisionSchema,
+  entities: z.array(PublicLibraryEntitySchema),
+  /** How many albums and tracks carry the tags, for a list of these. */
+  tagUsage: LibraryPartSchema.shape.tagUsage,
+});
 
 /** The answer to `TrackIdsRequestSchema`. */
 export const TrackIdsResponseSchema = apiResult(

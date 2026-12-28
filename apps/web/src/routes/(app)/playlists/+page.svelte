@@ -33,7 +33,7 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Playlists`} description={$t`Small collections for particular moments.`}>
     {#snippet actions()}
-      {#if app.canManageLibrary}
+      {#if app.canEditLibrary}
         <button
           {...style("button-secondary")}
           type="button"
@@ -56,7 +56,7 @@
       <h2>
         {$t`No playlists yet.`}
       </h2>
-      {#if app.canManageLibrary}
+      {#if app.canEditLibrary}
         <p>
           {$t`Gather tracks for a moment, a mood, or a trip.`}
         </p>

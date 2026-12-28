@@ -8,7 +8,7 @@ export const ProfileIdSchema = z.uuid();
 
 const ProfileKindSchema = z.enum(["owner", "managed"]);
 
-const ProfileDefaultVisibilitySchema = z.enum(["visible", "hidden"]);
+export const ProfileDefaultVisibilitySchema = z.enum(["visible", "hidden"]);
 
 const ProfileVisibilityEffectSchema = z
   .enum(["include", "exclude"])

@@ -19,6 +19,7 @@ import {
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
   ProfileIdSchema,
+  VisibilityPreviewRequestSchema,
 } from "@streamist/core/library";
 import {
   AUTO_LOCALE,
@@ -186,6 +187,15 @@ management.post(
       },
     });
   }),
+);
+
+management.post(
+  "/profiles/visibility-preview",
+  requireScope("library:read"),
+  requireOwnerView,
+  defineAppHandler({ json: VisibilityPreviewRequestSchema })(async (context, { json }) =>
+    callerLibrary(context).visibilityPreview(libraryCaller(context), json),
+  ),
 );
 
 management.get(

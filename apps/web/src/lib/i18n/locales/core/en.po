@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:697
+#: src/lib/api.ts:736
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -119,7 +119,7 @@ msgstr "Continue with passkey"
 msgid "Copy"
 msgstr "Copy"
 
-#: src/lib/offline/offline-state.svelte.ts:207
+#: src/lib/offline/offline-state.svelte.ts:243
 msgid "Could not change the music saved offline"
 msgstr "Could not change the music saved offline"
 
@@ -272,7 +272,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:492
+#: src/lib/state.svelte.ts:524
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -385,7 +385,7 @@ msgstr "Queue"
 msgid "Recently added"
 msgstr "Recently added"
 
-#: src/lib/offline/OfflineMenuItems.svelte:63
+#: src/lib/offline/OfflineMenuItems.svelte:65
 msgid "Remove offline copy"
 msgstr "Remove offline copy"
 
@@ -414,7 +414,7 @@ msgstr "Resume listening"
 msgid "Return home"
 msgstr "Return home"
 
-#: src/lib/offline/OfflineMenuItems.svelte:38
+#: src/lib/offline/OfflineMenuItems.svelte:40
 msgid "Save offline"
 msgstr "Save offline"
 
@@ -487,7 +487,7 @@ msgstr "Something went wrong"
 msgid "Space"
 msgstr "Space"
 
-#: src/lib/offline/OfflineMenuItems.svelte:51
+#: src/lib/offline/OfflineMenuItems.svelte:53
 msgid "Stop saving offline"
 msgstr "Stop saving offline"
 
@@ -520,7 +520,7 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
-#: src/lib/state.svelte.ts:420
+#: src/lib/state.svelte.ts:452
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -570,8 +570,8 @@ msgstr "The requested item was not found."
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
-#: src/lib/api.ts:83
-#: src/lib/api.ts:526
+#: src/lib/api.ts:85
+#: src/lib/api.ts:565
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -600,7 +600,7 @@ msgstr "This is the latest version."
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
-#: src/lib/offline/offline-state.svelte.ts:164
+#: src/lib/offline/offline-state.svelte.ts:185
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
@@ -628,8 +628,9 @@ msgstr "Trash"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/lib/state.svelte.ts:308
-#: src/lib/state.svelte.ts:342
+#: src/lib/state.svelte.ts:327
+#: src/lib/state.svelte.ts:351
+#: src/lib/state.svelte.ts:396
 msgid "Unable to load library"
 msgstr "Unable to load library"
 

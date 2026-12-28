@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
-  import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "@streamist/core/library";
+  import {
+    formatReleaseDate,
+    hasPlayableAudio,
+    releaseDateFromText,
+    sameReleaseDate,
+  } from "@streamist/core/library";
   import { LIMITS } from "@streamist/core/limits";
   import { DEFAULT_LOCALE } from "@streamist/core/locale";
   import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
@@ -365,7 +370,7 @@
     <span {...style("icon-lucide--step-forward")}></span>
     {app.player.current?.id === track.id ? $t`Play again next` : $t`Play next`}
   </button>
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <ActionSubmenu
       id={`track-playlist-${instanceId}`}
       label={$t`Add to playlist`}
@@ -381,7 +386,7 @@
       />
     </ActionSubmenu>
   {/if}
-  <OfflineMenuItems tracks={[track]} />
+  <OfflineMenuItems ids={hasPlayableAudio(track) ? [track.id] : []} />
   <ActionSubmenu
     id={`track-save-${instanceId}`}
     label={$t`Export file`}
@@ -424,7 +429,7 @@
     <span {...style("icon-lucide--info")}></span>
     {$t`Details`}
   </button>
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <button
       {...style("action-menu-item")}
       aria-keyshortcuts="e"
@@ -437,13 +442,13 @@
       {$t`Edit`}
     </button>
   {/if}
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <a {...style("action-menu-item")} aria-keyshortcuts="v" href={client.href("/profiles")}>
       <span {...style("icon-lucide--users-round")}></span>
       {$t`Profile visibility`}
     </a>
   {/if}
-  {#if app.canManageLibrary && playlistId && playlistEntryId}
+  {#if app.canEditLibrary && playlistId && playlistEntryId}
     <div {...style("action-menu-divider")} role="separator"></div>
     <button
       {...style("action-menu-item")}
@@ -482,7 +487,7 @@
       {$t`Remove from this playlist`}
     </button>
   {/if}
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
     <button
       {...style("text-danger action-menu-item")}

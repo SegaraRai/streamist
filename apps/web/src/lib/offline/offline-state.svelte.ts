@@ -1,5 +1,4 @@
 import { msg } from "@lingui/core/macro";
-import type { Track } from "@streamist/client";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -14,6 +13,9 @@ import { createOfflineStore } from "#platform/offline-store";
 import { nextProgress, type OfflineProgress } from "./offline-progress.ts";
 import type { OfflineSnapshot, OfflineStore, OfflineTrack, SavedTrack } from "./offline-store.ts";
 import { offlineTracks } from "./offline-tracks.ts";
+
+/** Browsers do not read what they keep again more often than this while the library changes. */
+const UPDATE_PAUSE_MS = 60_000;
 
 function canonicalMediaPath(url: string): string {
   const pathname = url.startsWith("/") ? url : new URL(url).pathname;
@@ -51,6 +53,10 @@ export class OfflineState {
   readonly #host: OfflineHost;
   /** Non-reactive map of saved track URLs for the player so saving another track does not re-trigger playback effects. */
   #urls: ReadonlyMap<string, string> = new Map();
+  #kept = 0;
+  /** When what is kept of saved tracks was last read again. */
+  #updatedAt = -Infinity;
+  #later: ReturnType<typeof setTimeout> | undefined;
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
 
@@ -59,7 +65,7 @@ export class OfflineState {
     if (this.#saved.size === 0 || this.#host.library.status !== "ready") {
       return [] as OfflineTrack[];
     }
-    const find = offlineTracks(this.#host.library, {
+    const find = offlineTracks(this.#host.library.keptContents, {
       audioQuality: this.audioQuality,
       imageMaxWidth: this.imageMaxWidth,
     });
@@ -149,6 +155,20 @@ export class OfflineState {
     this.#host.device.set("offlineImageMaxWidth", width);
   }
 
+  /** The tracks that are saved or wait for it. */
+  get #ids(): string[] {
+    return [...new Set([...this.#saved.keys(), ...this.#waiting])];
+  }
+
+  /** Drops what is kept for tracks that are not saved any more. */
+  #forgetRemoved(): void {
+    const { size } = new Set(this.#ids);
+    if (this.#store && size < this.#kept) {
+      void this.#host.library.keepTracks(this.#ids).catch(() => {});
+    }
+    this.#kept = size;
+  }
+
   #options() {
     return {
       audioQuality: this.audioQuality,
@@ -156,9 +176,10 @@ export class OfflineState {
     };
   }
 
-  async save(tracks: readonly Track[]): Promise<void> {
+  async save(tracks: readonly { id: string }[]): Promise<void> {
     await this.#change(async (store) => {
-      const find = offlineTracks(this.#host.library, this.#options());
+      await this.#host.library.keepTracks([...this.#ids, ...tracks.map(({ id }) => id)]);
+      const find = offlineTracks(this.#host.library.keptContents, this.#options());
       const resolved = tracks.flatMap(({ id }) => find(id) ?? []);
       if (resolved.length === 0) {
         throw new LocalizedError(msg`This track has no playback version to save offline`);
@@ -176,7 +197,7 @@ export class OfflineState {
     await this.#change((store) => store.save(outdated));
   }
 
-  async remove(tracks: readonly Track[]): Promise<void> {
+  async remove(tracks: readonly { id: string }[]): Promise<void> {
     await this.#change((store) => store.remove(tracks.map(({ id }) => id)));
   }
 
@@ -188,13 +209,28 @@ export class OfflineState {
     await this.#store?.clear();
   }
 
-  /** Removes offline copies of tracks that are no longer in the library. Never starts downloads. */
-  async update(): Promise<void> {
+  /**
+   * Removes offline copies of tracks that are no longer in the library, and in browsers reads again
+   * what is kept to show the others, unless that is as the library is now. Never starts downloads.
+   */
+  async update({ force = false }: { force?: boolean } = {}): Promise<void> {
     if (this.#host.library.status !== "ready") {
       return;
     }
-    const ids = new Set(this.#host.library.tracks.map(({ id }) => id));
-    await this.#store?.update((id) => ids.has(id));
+    const { library } = this.#host;
+    clearTimeout(this.#later);
+    const pause = this.#updatedAt + UPDATE_PAUSE_MS - performance.now();
+    if (library.saved && !force && pause > 0) {
+      this.#later = setTimeout(() => void this.update().catch(() => {}), pause);
+      return;
+    }
+    const still = await library.refreshTracks(this.#ids, {
+      force,
+    });
+    if (still) {
+      this.#updatedAt = performance.now();
+      await this.#store?.update(still);
+    }
   }
 
   async #change(action: (store: OfflineStore) => Promise<void>): Promise<void> {
@@ -213,5 +249,6 @@ export class OfflineState {
     this.#urls = new Map(saved.map(({ id, url }) => [id, url]));
     this.#waiting = new Set(waiting);
     this.progress = nextProgress(this.progress, waiting.length);
+    this.#forgetRemoved();
   }
 }

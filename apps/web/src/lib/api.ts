@@ -11,6 +11,7 @@ import {
   GetSessionResponseSchema,
   LibraryListResponseSchema,
   LibraryPartResponseSchema,
+  LibraryRevisionResponseSchema,
   ListJobsResponseSchema,
   PullChangesResponseSchema,
   ReadEntitiesResponseSchema,
@@ -45,6 +46,7 @@ import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts"
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
+import { platform } from "#platform/client";
 import { purgeOfflineFiles } from "#platform/offline-store";
 
 export class ApiRequestError extends LocalizedError {
@@ -199,7 +201,7 @@ export async function readPart(client: ClientContext, view: LibraryView, signal?
 export async function readEntities(
   client: ClientContext,
   ids: readonly string[],
-  besides: "names" | "contents",
+  besides: "names" | "contents" | "around",
 ): Promise<PublicLibraryEntity[]> {
   return unwrap(
     ReadEntitiesResponseSchema.parse(
@@ -390,6 +392,43 @@ async function pullOnce(
       updatedAt: new Date().toISOString(),
     });
     return "changed";
+  });
+}
+
+/**
+ * Follows the library on the server: a native app copies what changed, and a browser, which asks the
+ * server for what it shows, only notes the revision. Returns whether the library changed.
+ */
+export async function followLibrary(client: ClientContext, userId: string): Promise<boolean> {
+  if (platform !== "web") {
+    return pullChanges(client, userId);
+  }
+  const { revision } = unwrap(
+    LibraryRevisionResponseSchema.parse(await requestJson(client, "/library/revision")),
+  );
+  return noteRevision(client, userId, revision);
+}
+
+/** Notes the revision that a browser shows; returns whether it is another than before. */
+export async function noteRevision(
+  client: ClientContext,
+  userId: string,
+  revision: number,
+): Promise<boolean> {
+  const db = databaseFor(client, userId);
+  return db.transaction("rw", db.state, async () => {
+    const saved = await db.state.get("sync");
+    if (saved?.revision === revision) {
+      return false;
+    }
+    await db.state.put({
+      ...saved,
+      key: "sync",
+      userId,
+      revision,
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
   });
 }
 
@@ -663,7 +702,7 @@ export async function flushLibraryCommands(client: ClientContext, userId: string
         completed++;
       }
     }
-    await pullChanges(client, userId);
+    await followLibrary(client, userId);
   } catch (error) {
     // The rejected command has already been removed from the queue, so surface its error now.
     throw refused ?? error;
@@ -719,7 +758,7 @@ async function sendLibraryCommand(
     if (attempt > 0) {
       throw new LocalizedError(errorCodeMessage(receipt.errorCode));
     }
-    await pullChanges(client, userId);
+    await followLibrary(client, userId);
     candidate.baseRevision = (await db.state.get("sync"))?.revision ?? receipt.revision;
     await db.commands.put(candidate);
   }

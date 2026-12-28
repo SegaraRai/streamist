@@ -34,8 +34,8 @@ stretches of long lists, and holds nothing else. Who answers differs:
 | Native apps      | The host, from its SQLite copy of the whole library                  |
 
 - A browser never mixes the two: online it asks the server, offline it shows what was saved.
-- Browsers do not edit offline, which removes the queue of pending commands and its projection over
-  the library. The apps keep offline editing for now; how, is decided with stage 5.
+- Browsers do not edit offline. Their queue of commands only spans the moment until the server
+  answers. The apps keep offline editing for now; how, is decided with stage 5.
 - SQLite in the browser is not needed. It could later answer the same requests if waiting for the
   server proves too slow.
 
@@ -82,7 +82,7 @@ Each stage can be released on its own.
    the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
    page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s. Only `/snapshot` and
    `/sync`, for the present apps and pages, still read the whole library.
-4. **Pages.** In browsers that are online, and for libraries of more than 300 entities, pages and
+4. **Pages.** Done, but for measuring them on Cloudflare. In browsers that are online, pages and
    dialogs ask the server for what they show. Judged on a phone in December 2026, waiting for it is
    acceptable. Lists read stretches of 100 items from `/library/list`, as far as they are drawn
    (`remote-list.svelte.ts`). Home and the pages of collections read `/library/part`, with all tracks
@@ -93,8 +93,10 @@ Each stage can be released on its own.
    Components take what they show from the functions of `watch-library.svelte.ts`, `page-list.svelte.ts`
    and `collection-page.svelte.ts`, which also have it read, whichever side holds the library.
 
-   The library still loads whole beside that. To stop it, the editor of profile rules, saving music
-   offline and checking whether it is up to date, and the browser's offline mode have to do without.
+   Browsers no longer load the library. Offline they show the saved tracks and what surrounds them
+   (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
+   profile would show with rules being edited is computed on the server (`visibility-preview.ts`),
+   which takes 0.4 s with 100,000 tracks.
 
 5. **Native apps.** The host answers views from SQLite. Until then the apps keep the whole library.
    Measure SQLite and search on an Android device first.

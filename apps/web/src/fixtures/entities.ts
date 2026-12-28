@@ -206,7 +206,7 @@ function snapshotToEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
         {
           purpose: "stream",
           format: "opus",
-          mediaType: "audio/webm",
+          mediaType: "audio/webm; codecs=opus",
           byteSize: 1_539,
           durationMs,
           bitrateKbps: 192,
@@ -217,7 +217,7 @@ function snapshotToEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
         {
           purpose: "stream",
           format: "opus",
-          mediaType: "audio/webm",
+          mediaType: "audio/webm; codecs=opus",
           byteSize: 1_539,
           durationMs,
           bitrateKbps: 96,

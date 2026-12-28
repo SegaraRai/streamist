@@ -20,6 +20,11 @@ export interface SyncState {
   release?: string;
   /** Profile policy revision when cached (policy changes do not increment the library revision). */
   policyRevision?: number | null;
+  /**
+   * In browsers, the revision and policy at which the saved tracks were last read. Without it,
+   * `entities` is the whole library that earlier versions kept.
+   */
+  savedAt?: string;
 }
 
 export interface StoredEntity {

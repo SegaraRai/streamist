@@ -51,7 +51,7 @@
         {$t`You are offline`}
       </h1>
       <p>
-        {$t`Open Streamist once with a connection to keep your library on this device.`}
+        {$t`Open Streamist once with a connection, and save music to listen to it offline.`}
       </p>
       <div {...style("flex mt-6 flex-wrap gap-2.5")}>
         <button

@@ -8,6 +8,7 @@ import {
   SessionRevokeResultSchema,
   SessionSummarySchema,
 } from "@streamist/core/account";
+import { VisibilityPreviewAnswerSchema } from "@streamist/core/api";
 import {
   LibraryPolicySchema,
   type LibraryPolicy,
@@ -20,6 +21,9 @@ import {
   ProfileSchema,
   ProfileVisibilityRuleSchema,
   ProfilesResponseSchema,
+  VisibilityPreviewRequestSchema,
+  type ProfileVisibilitySubjectType,
+  type VisibilityPreviewRequest,
 } from "@streamist/core/library";
 import {
   LibraryUsageSchema,
@@ -227,6 +231,13 @@ export async function deleteLibraryProfile(
   });
 }
 
+/** A rule as the editor has it. */
+export interface EditedRule {
+  subjectType: ProfileVisibilitySubjectType;
+  subjectId: string;
+  effect: "include" | "exclude";
+}
+
 export async function getProfileRules(client: ClientContext, profileId: string) {
   const body = data<{ rules: unknown[] }>(
     await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}/rules`),
@@ -237,11 +248,7 @@ export async function getProfileRules(client: ClientContext, profileId: string) 
 export async function replaceProfileRules(
   client: ClientContext,
   profileId: string,
-  rules: Array<{
-    subjectType: "album" | "track" | "playlist" | "tag";
-    subjectId: string;
-    effect: "include" | "exclude";
-  }>,
+  rules: readonly EditedRule[],
 ): Promise<void> {
   const body = LibraryProfileRulesReplaceRequestSchema.parse({
     rules,
@@ -250,6 +257,23 @@ export async function replaceProfileRules(
     method: "PUT",
     body: JSON.stringify(body),
   });
+}
+
+/** Asks what a profile would show with rules that are not saved yet. */
+export async function previewVisibility(
+  client: ClientContext,
+  request: Omit<VisibilityPreviewRequest, "rules"> & { rules: readonly EditedRule[] },
+  signal: AbortSignal,
+) {
+  return VisibilityPreviewAnswerSchema.parse(
+    data(
+      await requestJson(client, "/manage/profiles/visibility-preview", {
+        method: "POST",
+        body: JSON.stringify(VisibilityPreviewRequestSchema.parse(request)),
+        signal,
+      }),
+    ),
+  );
 }
 
 export async function selectProfile(client: ClientContext, profileId: string): Promise<void> {

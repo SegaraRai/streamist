@@ -27,7 +27,7 @@
   transcoding.
 - **Web app** (`apps/web`): one SvelteKit application, built for Workers (Web and PWA) and for
   the fetchlet runtime inside the Tauri host. Pages read data through remote functions. The
-  client maintains a Dexie metadata cache, an opt-in Cache API media store, and an offline
+  client keeps the metadata of saved tracks in Dexie (the apps, of the whole library), an opt-in Cache API media store, and an offline
   mutation queue.
 - **Native apps** (`apps/native`): Windows and Android shells with native playback, OS media
   sessions, system-browser OAuth, secure refresh-token storage, and app-private offline media.
@@ -124,10 +124,12 @@ read `localStorage` immediately on load. Theme selection is applied before first
 inline script in `<head>` without needing a cookie.
 
 When offline, the web service worker responds to all navigations with a single cached page,
-`/offline`. That page loads the library from Dexie into the initial app query and navigates to
+`/offline`. That page loads what the browser keeps from Dexie into the initial app query and navigates to
 the requested route; library pages themselves are never cached, preventing stale snapshots.
-Offline edits are queued in the command queue and applied optimistically over the Dexie copy for
-display. The app shell is cached per release, and the previous release's cache is retained until
+A browser keeps only the
+saved tracks with their albums, artists, tags and playlists (`SavedLibrary`), read again once the
+library changed, and does not edit offline. The native apps keep the whole library, and queue
+offline edits in the command queue, applied optimistically over the Dexie copy for display. The app shell is cached per release, and the previous release's cache is retained until
 the new cache is complete. Cached media is served only to pages whose active profile is
 authorized to read it, enforced via an allow-list that the page sends to the service worker.
 

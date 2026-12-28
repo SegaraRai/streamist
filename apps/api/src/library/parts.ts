@@ -62,7 +62,7 @@ export function tagsWithUsage(scope: LibraryScope): {
  * Collects what a page shows, as `selectLibraryPart` does for a library in memory. A query for each
  * thing reads only that, however large the library is.
  */
-class PartReader {
+export class PartReader {
   readonly scope: LibraryScope;
   readonly ids = new Set<string>();
   readonly trackCounts: Record<string, number> = {};
@@ -629,6 +629,20 @@ export function similarCollections(
         title: item.title,
       })),
   };
+}
+
+/** The same, with the playlists that tracks are in. */
+export function entitiesAround(scope: LibraryScope, ids: readonly string[]): PublicLibraryEntity[] {
+  const playlistIds = scope
+    .rows<{ id: string }>(
+      `SELECT DISTINCT entry.playlist_id AS id FROM playlist_entries AS entry
+      WHERE entry.track_id IN (SELECT value FROM json_each(?3))
+        AND ${scope.sees("playlist", "entry.playlist_id")}`,
+      JSON.stringify([...scope.visible("track", ids)]),
+    )
+    .toArray()
+    .map(({ id }) => id);
+  return entitiesWithNames(scope, [...new Set([...ids, ...playlistIds])]);
 }
 
 /** The tracks of a context that queues refer to instead of listing, as `referencedContextTrackIds`. */

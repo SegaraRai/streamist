@@ -78,7 +78,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     const state = c.get("state");
     const entities = fixtureEntitiesFor(profile);
     const view = LibraryViewSchema.safeParse(c.req.query("view"));
-    const partial = view.success && entities.length > 300;
+    const partial = view.success;
     const overview = fixtureOverview(
       c.get("scenario"),
       entities,
@@ -104,7 +104,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       playback: overview ? playbackSummary(overview.session) : null,
       player,
       library: {
-        // For large libraries, return only the subset required by the requested page view, matching the API.
+        // Return only the subset required by the requested page view, matching the API.
         ...(partial
           ? partOfLibrary(entities, view.data, {
               query: c.req.query("q"),
@@ -164,7 +164,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     if (!request.success || !("ids" in request.data)) {
       return fail(c, 400, "BAD_REQUEST", "Bad request");
     }
-    const { ids, contents } = request.data;
+    const { ids, contents, around } = request.data;
     const entities = fixtureEntitiesFor(c.get("profile"));
     const wanted = new Set<string>(ids);
     const tracks = entities.filter(
@@ -182,7 +182,10 @@ export const libraryRoutes = new Hono<FixtureEnv>()
         (entity) =>
           wanted.has(entity.id) ||
           named.has(entity.id) ||
-          (contents && entity.entityType === "image" && wanted.has(entity.owner.id)),
+          (contents && entity.entityType === "image" && wanted.has(entity.owner.id)) ||
+          (around &&
+            entity.entityType === "playlist" &&
+            entity.entries.some(({ trackId }) => wanted.has(trackId))),
       ),
       next: null,
     });
@@ -221,6 +224,11 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     }
     return ok(c, c.get("state").session);
   })
+  .get("/library/revision", (c) =>
+    ok(c, {
+      revision: c.get("state").revision,
+    }),
+  )
   .get("/library/sync", (c) => {
     const profile = c.get("profile");
     const state = c.get("state");

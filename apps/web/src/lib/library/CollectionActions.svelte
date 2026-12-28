@@ -143,6 +143,7 @@
   let preview = $state.raw<ArtistMergePreview>();
   let invalidCredits = $state(false);
   let saving = $state(false);
+  let saveError = $state<UiMessage | null>(null);
   let mergeError = $state<UiMessage | null>(null);
   let submitting = $state(false);
 
@@ -205,6 +206,7 @@
 
   function edit() {
     invalidCredits = false;
+    saveError = null;
     title = collection.title;
     sortName = collection.sortTitle ?? collection.sortName ?? "";
     language = collection.language ?? "";
@@ -240,6 +242,8 @@
     try {
       await saveCollection();
       dialog?.close();
+    } catch (cause) {
+      saveError = errorMessage(cause, msg`Could not save the changes`);
     } finally {
       saving = false;
     }
@@ -415,7 +419,7 @@
   {#if contextMenu && platform !== "native"}
     <LinkMenuItems href={client.href(collectionPath(collection))} />
   {/if}
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <button
       {...style("action-menu-item")}
       type="button"
@@ -521,7 +525,7 @@
       {$t`Encoded`}
     </button>
   </ActionSubmenu>
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <ActionSubmenu
       id={`collection-merge-${instanceId}`}
       label={$t`Merge`}
@@ -618,6 +622,11 @@
         artistName={title}
         {wordings}
       />
+    {/if}
+    {#if saveError}
+      <p {...style("text-sm text-danger")} role="alert">
+        {typeof saveError === "string" ? saveError : $t(saveError)}
+      </p>
     {/if}
     <div {...style("modal-actions")}>
       <button

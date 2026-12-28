@@ -1,6 +1,4 @@
 <script lang="ts">
-  import type { Track } from "@streamist/client";
-  import { hasPlayableAudio } from "@streamist/core/library";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -9,18 +7,22 @@
   const app = useApp();
 
   let {
-    tracks,
+    ids,
   }: {
-    /** Single track or all tracks in a collection. */
-    tracks: Track[];
+    /** The track, or all tracks of a collection; null while they are on their way. */
+    ids: readonly string[] | null;
   } = $props();
 
-  const playable = $derived(tracks.filter(hasPlayableAudio));
+  const tracks = $derived(
+    (ids ?? []).map((id) => ({
+      id,
+    })),
+  );
   const waiting = $derived(tracks.filter(({ id }) => app.offline.isWaiting(id)));
   const saved = $derived(tracks.filter(({ id }) => app.offline.isSaved(id)));
   const complete = $derived(
-    playable.length > 0 &&
-      playable.every(({ id }) => app.offline.isSaved(id) || app.offline.isWaiting(id)),
+    tracks.length > 0 &&
+      tracks.every(({ id }) => app.offline.isSaved(id) || app.offline.isWaiting(id)),
   );
 </script>
 
@@ -29,7 +31,7 @@
     {...style("action-menu-item")}
     type="button"
     aria-keyshortcuts="o"
-    disabled={!app.offline.available || !playable.length}
+    disabled={!app.offline.available || !app.canSaveOffline || !tracks.length}
     onclick={() => {
       void app.offline.save(tracks);
     }}

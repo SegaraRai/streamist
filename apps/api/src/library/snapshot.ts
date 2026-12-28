@@ -12,7 +12,6 @@ import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { libraryPart, entitiesWithNames, playerLibrary } from "./parts.ts";
 import { listProfiles, projectedLibrary } from "./profiles.ts";
 import { publicLibrarySnapshot, readTrackDetails } from "./public-library.ts";
-import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
 import getLibraryState from "./queries/snapshot/get-library-state.sql";
 import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
 import type { BootstrapMetadata } from "./routes.ts";
@@ -27,9 +26,6 @@ import {
 
 /** Target chunk size (characters) for streaming and native-URL rewriting of library snapshots. */
 const PART_CHARACTERS = 512 * 1024;
-
-/** Entity count threshold below which the full library is returned even when `view` is specified. */
-const WHOLE_LIBRARY_ENTITIES = 300;
 
 const NEWLINE = "\n".charCodeAt(0);
 
@@ -46,10 +42,7 @@ export function currentSnapshotState(lib: LibraryDurableObject): {
   };
 }
 
-/**
- * Streams the library snapshot as JSON. When `view` is provided for SSR and the library exceeds
- * `WHOLE_LIBRARY_ENTITIES`, returns only the partial slice needed for that view.
- */
+/** Streams the library snapshot as JSON: for a page, only the slice that its `view` needs. */
 export async function serveSnapshot(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -79,8 +72,8 @@ export async function serveSnapshot(
         player: undefined as PlayerView | null | undefined,
       }
     : null;
-  /** Populates `metadata.player`; a page that has the whole library needs no entities with it. */
-  const addPlayer = (whole: boolean) => {
+  /** Populates `metadata.player`. */
+  const addPlayer = () => {
     const overview = bootstrap?.overview;
     if (!metadata || !overview) {
       return;
@@ -90,9 +83,7 @@ export async function serveSnapshot(
     if (!player) {
       return;
     }
-    if (!whole) {
-      player.entities = entitiesWithNames(scope, playerViewTrackIds(player));
-    }
+    player.entities = entitiesWithNames(scope, playerViewTrackIds(player));
     if (view === "now-playing") {
       const details = readTrackDetails(lib, player.current.trackId);
       if (details.ok) {
@@ -129,15 +120,10 @@ export async function serveSnapshot(
       trackIds: trackIds.filter((id) => visible.has(id)),
     };
   }
-  if (view && isLarge(lib)) {
-    addPlayer(false);
+  if (view) {
+    addPlayer();
     const shown = libraryPart(scope, view, options);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
-  }
-  if (metadata && bootstrap?.overview?.session.state) {
-    addPlayer(true);
-  } else if (metadata && bootstrap?.overview) {
-    metadata.player = null;
   }
   if (!scope.isOwner) {
     return respond(snapshotParts(revision, projectedLibrary(lib, profile)), "profile");
@@ -190,13 +176,6 @@ async function loadDeliveredSnapshot(
     );
   }
   return { parts, source: "origin" };
-}
-
-function isLarge(lib: LibraryDurableObject): boolean {
-  const { count } = countLibraryEntities.runSync(lib.sql, {
-    maxRows: WHOLE_LIBRARY_ENTITIES + 1,
-  });
-  return count > WHOLE_LIBRARY_ENTITIES;
 }
 
 /** Serializes the library as newline-delimited JSON chunks without allocating one full string. */

@@ -1,4 +1,4 @@
-import { browser } from "$app/env";
+import { browser, version as release } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Collection, Job, TagView, Track } from "@streamist/client";
 import {
@@ -45,11 +45,10 @@ import { RemotePart, serverViews } from "#lib/library/remote-part.svelte.ts";
 import { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
+import { savedEntities } from "#lib/offline/saved-entities.ts";
+import { SavedLibrary, type SavedLibraryStorage } from "#lib/offline/saved-library.svelte.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { platform } from "#platform/client";
-
-/** The API sends pages libraries of up to this many entities whole. */
-const WHOLE_LIBRARY_ENTITIES = 300;
 
 /** Collections offered for a name typed. */
 const FOUND_COLLECTIONS = 50;
@@ -76,11 +75,15 @@ export interface LibraryHost {
   readonly client: ClientContext;
   readonly user: User | null;
   readonly online: boolean;
+  readonly activeProfile: { readonly policyRevision: number } | null;
+  readonly offline: { readonly available: boolean; isSaved(trackId: string): boolean };
   readonly imports: Pick<ImportState, "uploading" | "commit" | "handOver" | "convertsLocally">;
   sync(): Promise<void>;
   /** Flushes queued commands and pulls server updates, surfacing errors in app state. */
   syncInBackground(): void;
   refreshMediaReadiness(): Promise<boolean>;
+  /** Told of a request that failed, whether the server is out of reach or could not answer. */
+  readFailed(error: unknown): void;
 }
 
 /**
@@ -88,11 +91,14 @@ export interface LibraryHost {
  * and hydration, then backed by the local IndexedDB cache and kept in sync with the server.
  */
 export class LibraryState {
-  /** Current library snapshot read by pages and dialogs; replaced atomically on updates. */
-  contents = $state.raw<LibraryContents>(NO_LIBRARY);
+  /**
+   * In native apps the whole library. In browsers, what the page came with, for as long as the server
+   * has not answered.
+   */
+  #held = $state.raw<LibraryContents>(NO_LIBRARY);
   /** Import job summaries (tracked separately from library entities). */
   jobs = $state<Job[]>([]);
-  /** Load status of the full local library; `contents` may hold an SSR slice earlier. */
+  /** Whether what this device has of the library is loaded. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
   source = $state<"network" | "cache">("network");
 
@@ -106,6 +112,8 @@ export class LibraryState {
   readonly collectionLists: Readonly<Record<Collection["kind"], RemoteList<Collection>>>;
   /** What the open page shows, apart from lists. */
   readonly page: RemotePart;
+  /** What a browser keeps for showing saved tracks offline; null in native apps. */
+  readonly saved: SavedLibrary | null;
 
   readonly #tagPart: RemotePart;
   readonly #recentPlaylists: RemoteList<Collection>;
@@ -127,23 +135,32 @@ export class LibraryState {
   constructor(host: LibraryHost) {
     this.#host = host;
     const client = () => host.client;
-    const tracks = serverStretches(client, (contents) => contents.tracks);
-    this.trackList = new RemoteList(tracks);
-    this.foundTracks = new RemoteList(tracks);
-    const collections = serverStretches(client, (contents) => contents.collections);
-    this.foundCollections = new RemoteList(collections);
-    this.collectionLists = {
-      album: new RemoteList(collections),
-      artist: new RemoteList(collections),
-      playlist: new RemoteList(collections),
+    const onfail = (error: unknown) => {
+      host.readFailed(error);
     };
-    this.#recentPlaylists = new RemoteList(collections, RECENT_PLAYLISTS);
-    this.page = new RemotePart(serverViews(client));
+    const tracks = serverStretches(client, (contents) => contents.tracks);
+    this.trackList = new RemoteList(tracks, { onfail });
+    this.foundTracks = new RemoteList(tracks, { onfail });
+    const collections = serverStretches(client, (contents) => contents.collections);
+    this.foundCollections = new RemoteList(collections, { onfail });
+    this.collectionLists = {
+      album: new RemoteList(collections, { onfail }),
+      artist: new RemoteList(collections, { onfail }),
+      playlist: new RemoteList(collections, { onfail }),
+    };
+    this.#recentPlaylists = new RemoteList(collections, {
+      stretch: RECENT_PLAYLISTS,
+    });
+    this.page = new RemotePart(serverViews(client), onfail);
     this.#tagPart = new RemotePart(serverViews(client));
     this.#fetched = new RemoteTracks({
       tracks: async (ids) => libraryContents(await readEntities(client(), ids, "names")).tracks,
       ids: (request) => readTrackIds(client(), request),
     });
+    this.saved =
+      platform === "web"
+        ? new SavedLibrary(this.#savedStorage(), (ids) => readEntities(client(), ids, "around"))
+        : null;
     if (browser && "serviceWorker" in navigator) {
       // Re-publish allowed media paths whenever a new service worker takes control.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -155,18 +172,32 @@ export class LibraryState {
   }
 
   /**
-   * Whether pages and dialogs ask the server for what they show rather than `contents`: for
-   * libraries that a page does not get whole, as long as the server is there. The native apps have
-   * the library on the device.
+   * Whether pages and dialogs ask the server for what they show rather than `contents`: in browsers,
+   * as long as the server is there. The native apps have the library on the device.
    */
   get remote(): boolean {
-    const { extent, entities } = this.contents;
-    return (
-      platform === "web" &&
-      this.#host.online &&
-      (extent !== "whole" || entities.length > WHOLE_LIBRARY_ENTITIES)
-    );
+    return platform === "web" && this.#host.online;
   }
+
+  /** What browsers show offline: tracks that are saved, not those still waiting for it. */
+  readonly #offline = $derived.by(() =>
+    libraryContents(
+      savedEntities(
+        this.saved?.entities ?? [],
+        (id) => !this.#host.offline.available || this.#host.offline.isSaved(id),
+      ),
+    ),
+  );
+
+  /** What to show where the server is not asked, or has not answered. */
+  get contents(): LibraryContents {
+    return this.saved && !this.remote ? this.#offline : this.#held;
+  }
+
+  /** What this device knows of tracks to save, or that are saved. */
+  readonly keptContents: LibraryContents = $derived.by(() =>
+    this.saved ? libraryContents(this.saved.entities) : this.#held,
+  );
 
   get tracks(): Track[] {
     return this.contents.tracks;
@@ -183,7 +214,7 @@ export class LibraryState {
 
   /** Fetches tracks for playback while the library is not on this device. */
   get fetcher(): RemoteTracks | null {
-    return this.remote && this.contents.extent !== "whole" ? this.#fetched : null;
+    return this.remote ? this.#fetched : null;
   }
 
   /** What to show for a view: from the server where that has it, or else from this device. */
@@ -199,10 +230,72 @@ export class LibraryState {
   }
 
   /** Populates initial SSR/route data while `status` is still `"idle"`. */
-  seed(entities: readonly PublicLibraryEntity[], part?: LibraryPart): void {
-    if (this.status === "idle") {
-      this.contents = libraryContents(entities, part);
+  seed(
+    entities: readonly PublicLibraryEntity[],
+    { part, revision }: { part?: LibraryPart | undefined; revision: number },
+  ): void {
+    if (this.status !== "idle") {
+      return;
     }
+    if (this.saved && !part) {
+      // The page for offline use passes on what this device keeps.
+      this.saved.entities = entities;
+      return;
+    }
+    this.#held = libraryContents(entities, part);
+    this.#revision = revision;
+  }
+
+  /** Takes up what a browser keeps, before the server is asked for anything. */
+  async open(): Promise<void> {
+    await this.saved?.load();
+    this.status = "ready";
+    this.#publishProfileMediaAccess();
+  }
+
+  /** Has tracks at hand that are to be saved, along with those that are. */
+  async keepTracks(ids: readonly string[]): Promise<void> {
+    await this.saved?.keep(ids);
+    this.#publishProfileMediaAccess();
+  }
+
+  /**
+   * Reads what is kept of saved tracks again if the library has changed since. Returns which tracks
+   * the library still has, or null if nothing was read.
+   */
+  async refreshTracks(
+    ids: readonly string[],
+    { force = false }: { force?: boolean } = {},
+  ): Promise<((id: string) => boolean) | null> {
+    const user = this.#host.user;
+    if (!this.saved || !user) {
+      return (id) => this.#trackLookup.has(id);
+    }
+    const { state } = databaseFor(this.#host.client, user.id);
+    const noted = await state.get("sync");
+    const now = [release, noted?.revision, this.#host.activeProfile?.policyRevision].join(":");
+    if (!force && noted?.savedAt === now) {
+      return null;
+    }
+    const asked = new Set(ids);
+    const left = await this.saved.refresh(ids);
+    await state.update("sync", { savedAt: now });
+    this.#publishProfileMediaAccess();
+    return (id) => !asked.has(id) || left.has(id);
+  }
+
+  #savedStorage(): SavedLibraryStorage {
+    const database = () => databaseFor(this.#host.client, this.#host.user!.id);
+    return {
+      read: async () => (await database().entities.toArray()).map(({ value }) => value),
+      replace: async (records) => {
+        const db = database();
+        await db.transaction("rw", db.entities, async () => {
+          await db.entities.clear();
+          await db.entities.bulkPut([...records]);
+        });
+      },
+    };
   }
 
   /** Loads a full library snapshot from the given source. */
@@ -214,7 +307,7 @@ export class LibraryState {
 
   /** Resets library state on sign-out. */
   clear(): void {
-    this.contents = NO_LIBRARY;
+    this.#held = NO_LIBRARY;
     this.jobs = [];
     this.status = "idle";
     this.#shown = null;
@@ -241,7 +334,8 @@ export class LibraryState {
       db.state,
       () =>
         Promise.all([
-          db.entities.toArray(),
+          // Only native apps keep the library to show it.
+          this.saved ? [] : db.entities.toArray(),
           db.commands.orderBy("createdAt").toArray(),
           db.state.get("sync"),
         ]),
@@ -251,8 +345,7 @@ export class LibraryState {
       return;
     }
     const commands = readableCommands(pending);
-    // Without a state, the library has not arrived on this device yet.
-    if (state) {
+    if (!this.saved) {
       this.#show(
         applyPendingCommands(
           records.map(({ value }) => value),
@@ -275,14 +368,22 @@ export class LibraryState {
 
   #show(entities: readonly PublicLibraryEntity[]): void {
     // Skip rebuilding if the exact same full entity array is already displayed.
-    if (this.contents.extent !== "whole" || this.contents.entities !== entities) {
-      this.contents = libraryContents(entities);
+    if (this.#held.extent !== "whole" || this.#held.entities !== entities) {
+      this.#held = libraryContents(entities);
     }
     this.status = "ready";
     this.#publishProfileMediaAccess();
   }
 
+  /** Has everything that is shown read from the server again. */
+  askAgain(): void {
+    this.#changed();
+  }
+
   #changed(): void {
+    if (this.saved) {
+      this.#held = NO_LIBRARY;
+    }
     this.#fetched.renew();
     this.version += 1;
   }
@@ -313,11 +414,18 @@ export class LibraryState {
         }
       }
     };
-    visit(this.contents.entities);
+    visit(this.keptContents.entities);
     navigator.serviceWorker.controller?.postMessage({
       type: "PROFILE_MEDIA_ACCESS",
       urls: [...urls],
     });
+  }
+
+  /** Browsers keep too little of the library to edit it offline. */
+  #requireServer(): void {
+    if (this.saved && !this.#host.online) {
+      throw new LocalizedError(msg`You are offline. Connect to the internet to edit your library.`);
+    }
   }
 
   /** Enqueues a library command for the signed-in user and triggers background sync. */
@@ -326,6 +434,7 @@ export class LibraryState {
     if (!user) {
       return false;
     }
+    this.#requireServer();
     // Apply optimistically from the queue and sync asynchronously so dialogs close immediately.
     // Rejected commands are removed from the queue and cleared on the next reload.
     await enqueueLibraryCommand(this.#host.client, user.id, command);
@@ -964,6 +1073,7 @@ export class LibraryState {
    * not yet exist so edit dialogs can create tags inline.
    */
   async resolveTagIds(names: readonly string[]): Promise<string[]> {
+    this.#requireServer();
     const user = this.#host.user;
     if (!user) {
       return [];

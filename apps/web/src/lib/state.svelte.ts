@@ -12,6 +12,7 @@ import {
   ApiRequestError,
   cacheLibrarySnapshot,
   flushLibraryCommands,
+  followLibrary,
   getJobs,
   getSession,
   getSystemReadiness,
@@ -37,7 +38,7 @@ import { FileUploads } from "#lib/upload/file-uploads.svelte.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";
-import { openProfile } from "#platform/client";
+import { openProfile, platform } from "#platform/client";
 
 /** Initial delay before pulling after a hub change notice; doubles while notices continue arriving. */
 const NOTICE_PAUSE_MS = 2_000;
@@ -100,7 +101,7 @@ export class AppState {
   error = $state<UiMessage | null>(null);
   jobsNextCursor = $state<string | null>(null);
   jobsHaveMore = $state(false);
-  online = $state(true);
+  online = $state(browser ? navigator.onLine : true);
   mediaTransformAvailable = $state(false);
   /** Server-provided reason when media conversion is unavailable. */
   mediaTransformMessage = $state<UiMessage | null>(null);
@@ -162,6 +163,16 @@ export class AppState {
     return this.profiles.find(({ kind }) => kind === "owner") ?? null;
   }
 
+  /** Whether tracks can be saved offline now: browsers have to read what surrounds them. */
+  get canSaveOffline(): boolean {
+    return platform !== "web" || this.online;
+  }
+
+  /** Whether the library can be edited here and now: browsers need the server for that. */
+  get canEditLibrary(): boolean {
+    return this.canManageLibrary && (platform !== "web" || this.online);
+  }
+
   get canManageLibrary(): boolean {
     return this.activeProfile?.kind !== "managed";
   }
@@ -193,7 +204,7 @@ export class AppState {
         }
       : null;
     if (librarySnapshot) {
-      this.library.seed(librarySnapshot.entities, librarySnapshot.part);
+      this.library.seed(librarySnapshot.entities, librarySnapshot);
     }
     this.wideScreen = data.wideScreen ?? false;
     if (data.settings) {
@@ -228,7 +239,7 @@ export class AppState {
       }
     });
     window.addEventListener("offline", () => {
-      this.online = false;
+      this.#disconnected();
     });
     // Persist browser time zone in a cookie so SSR formats dates identically to hydration.
     writePageCookie(pageCookies.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -290,6 +301,14 @@ export class AppState {
         });
       }
       const policyRevision = this.activeProfile?.policyRevision ?? null;
+      if (platform === "web") {
+        await library.open();
+        this.loaded = true;
+        await player.restore();
+        void player.connect();
+        void this.#trySync();
+        return;
+      }
       if (
         initialLibrary &&
         !initialLibrary.part &&
@@ -309,14 +328,6 @@ export class AppState {
           });
         return;
       }
-      // Where the server answers for what is shown, playing need not wait for the library.
-      const early = library.remote;
-      if (early) {
-        this.loaded = true;
-        await player.restore();
-        void player.connect();
-      }
-      // SSR delivered a partial snapshot of a large library; either sync the cached copy or fetch all.
       if (
         policyRevision !== null &&
         (await savedLibraryIsCurrent(this.client, session.user.id, policyRevision))
@@ -331,10 +342,8 @@ export class AppState {
         const result = await loadSnapshot(this.client, session.user.id, policyRevision);
         library.load(result.entities, result.source);
       }
-      if (!early) {
-        await player.restore();
-        void player.connect();
-      }
+      await player.restore();
+      void player.connect();
       void this.#trySync();
     } catch (error) {
       library.fail();
@@ -356,7 +365,7 @@ export class AppState {
     }
     try {
       await flushLibraryCommands(this.client, this.user.id);
-      await pullChanges(this.client, this.user.id);
+      await followLibrary(this.client, this.user.id);
       this.online = navigator.onLine;
     } catch (error) {
       if (!(error instanceof TypeError)) {
@@ -364,13 +373,28 @@ export class AppState {
         await this.library.reload();
         throw error;
       }
-      this.online = false;
+      this.#disconnected();
     }
     await this.library.reload();
     if (this.online) {
       await this.offline.update();
     }
     await this.refreshJobs();
+  }
+
+  /** Shows what this device keeps, now that the server is out of reach. */
+  #disconnected(): void {
+    this.online = false;
+    void this.library.saved?.load();
+  }
+
+  /** Called when a page or dialog could not read the library from the server. */
+  readFailed(error: unknown): void {
+    if (error instanceof TypeError) {
+      this.#disconnected();
+    } else {
+      this.error = errorMessage(error, msg`Unable to load library`);
+    }
   }
 
   /**
@@ -384,6 +408,14 @@ export class AppState {
     }
     const userId = this.user.id;
     await flushLibraryCommands(this.client, userId);
+    if (platform === "web") {
+      this.library.askAgain();
+      await this.offline.update({
+        force: true,
+      });
+      await this.refreshJobs();
+      return;
+    }
     const policyRevision = this.activeProfile?.policyRevision ?? null;
     const result = await refreshSnapshot(this.client, userId, policyRevision);
     this.library.load(result.entities, result.source);
@@ -450,7 +482,7 @@ export class AppState {
         !["queued", "running"].includes(job.status),
     );
     if (completed) {
-      await pullChanges(this.client, this.user.id);
+      await followLibrary(this.client, this.user.id);
       await library.reload();
       library.jobs = merged;
     }
@@ -530,7 +562,7 @@ export class AppState {
         if (revision <= (await savedLibraryRevision(this.client, user.id))) {
           continue;
         }
-        if (await pullChanges(this.client, user.id)) {
+        if (await followLibrary(this.client, user.id)) {
           await this.library.reload();
           await this.offline.update();
           await this.refreshJobs();

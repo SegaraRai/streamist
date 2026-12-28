@@ -220,7 +220,7 @@
           {$t`Remove all offline copies`}
         </strong>
         <small {...style("settings-preference-description")}>
-          {$t`Frees ${bytes(app.offline.bytes)}. Your library stays on this device.`}
+          {$t`Frees ${bytes(app.offline.bytes)}. Your library itself does not change.`}
         </small>
       </div>
       <button

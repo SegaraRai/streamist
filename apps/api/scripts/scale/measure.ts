@@ -18,6 +18,7 @@ import { publicLibraryEntities, publicLibrarySnapshot } from "../../src/library/
 import { LibraryScope } from "../../src/library/scope.ts";
 import { refreshTexts } from "../../src/library/texts.ts";
 import type { LibraryCaller } from "../../src/library/types.ts";
+import { visibilityPreview } from "../../src/library/visibility-preview.ts";
 import { data, libraryObjectKeys, openLibrary } from "../../tests/library-fixtures.ts";
 import { openSandbox } from "../../tests/sandbox-fixtures.ts";
 import { fillLibrary } from "./library.ts";
@@ -188,6 +189,15 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       }),
     );
   }
+  await time("rules of a profile previewed", () =>
+    visibilityPreview(scope, {
+      defaultVisibility: "hidden",
+      rules: [],
+      type: "track",
+      offset: 0,
+      limit: 100,
+    }),
+  );
   await time("artists by name", () => artistsNamed(scope, ["love", "夜空"]));
   const ids = db.prepare("SELECT id FROM tracks ORDER BY id LIMIT 500").all() as { id: string }[];
   await time("500 tracks by ID", () =>

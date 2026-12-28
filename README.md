@@ -42,8 +42,8 @@ sign-up, no plan and no subscription to Streamist; you pay Cloudflare for what y
   normalization, if you turn it on, evens out loud and quiet albums.
 - **Sing along.** Timed lyrics, from the tags or from LRC files, follow the music. Click a line to
   play from there.
-- **Listen offline.** Save tracks, albums and playlists on a device. The library itself is always
-  there, and edits you make offline are sent when you are back online.
+- **Listen offline.** Save tracks, albums and playlists on a device. In the apps the
+  whole library is always there, and edits you make offline are sent when you are back online.
 - **Look back.** Streamist remembers what you played, on every device and offline too. It is yours
   alone to see, and to erase; an agent reads it only if you allow it.
 

@@ -8,6 +8,7 @@ import {
 } from "@streamist/core/api";
 import type { LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 import type { RetryJobRequest } from "@streamist/core/ingest";
+import type { VisibilityPreviewRequest } from "@streamist/core/library";
 import type {
   LibraryListRequest,
   LibraryPartRequest,
@@ -75,6 +76,7 @@ import { migrate } from "./migrate.ts";
 import {
   artistsNamed,
   contextTrackIds,
+  entitiesAround,
   entitiesWithNames,
   libraryPart,
   libraryStretch,
@@ -129,6 +131,7 @@ import type {
   SnapshotLoadResult,
 } from "./types.ts";
 import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
+import { visibilityPreview } from "./visibility-preview.ts";
 
 /** Debounce window (ms) before broadcasting library revision updates to connected clients. */
 const ANNOUNCE_DELAY_MILLIS = 200;
@@ -346,7 +349,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
               ? entitiesWithContents(scope, request.ids)
               : request.names
                 ? entitiesWithNames(scope, request.ids)
-                : scopedEntities(scope, request.ids),
+                : request.around
+                  ? entitiesAround(scope, request.ids)
+                  : scopedEntities(scope, request.ids),
             next: null,
           };
     // A stream, as RPC limits the size of values.
@@ -370,6 +375,19 @@ export class LibraryDurableObject extends DurableObject<Env> {
       data: {
         revision: currentRevision(this),
         part,
+        entities: nativeMediaEntities(entities, caller),
+      },
+    });
+  }
+
+  /** Tells what a profile would show with rules that are not saved yet. */
+  visibilityPreview(caller: LibraryCaller, request: VisibilityPreviewRequest): Response {
+    const { entities, ...preview } = visibilityPreview(new LibraryScope(this, caller), request);
+    return Response.json({
+      ok: true,
+      data: {
+        revision: currentRevision(this),
+        ...preview,
         entities: nativeMediaEntities(entities, caller),
       },
     });

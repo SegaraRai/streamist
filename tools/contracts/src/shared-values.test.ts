@@ -66,12 +66,6 @@ it.each([
 it.each([
   ["web.rs", "REQUEST_BODY_BYTES", "apps/api/src/ops/body-limit.ts", "BODY_BYTES"],
   [
-    "offline/library.rs",
-    "WHOLE_LIBRARY_ENTITIES",
-    "apps/api/src/library/snapshot.ts",
-    "WHOLE_LIBRARY_ENTITIES",
-  ],
-  [
     "auth/relay.rs",
     "MAX_RATE_LIMIT_RETRIES",
     "packages/core/src/request-retry.ts",

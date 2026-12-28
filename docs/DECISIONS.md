@@ -293,6 +293,10 @@ condition changes, not simply because an alternative becomes popular.
   displays the document's host as the verified identity. Documents are cached in D1 rather than
   the Cache API because Cache API entries are per-datacenter and token renewals would repeatedly
   refetch them. Revisit if a required MCP client only supports dynamic registration.
+- **Browsers keep only saved tracks and what surrounds them, and do not edit offline.** A phone's
+  browser can neither hold nor synchronize a library of 100,000 tracks. Offline edits would need the
+  parts of the library that are not there, such as other albums to move a track to. Use the apps for
+  a whole library offline. Revisit if SQLite in browsers becomes worth its size.
 - **The native host stores downloaded media and a library cache in SQLite; pending offline edits
   stay in Dexie.** The host must render pages and run downloads offline regardless of which page
   is open, which WebView storage cannot support. The SQLite library cache is populated passively

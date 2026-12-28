@@ -6,6 +6,7 @@ import {
   collectionTrackIds,
   planMediaDownloads,
   type PublicLibraryEntity,
+  type VisibilityPreviewRequest,
 } from "@streamist/core/library";
 import {
   contextTracksOf,
@@ -35,6 +36,7 @@ import { canAccessMedia } from "../src/library/media.ts";
 import {
   artistsNamed,
   contextTrackIds,
+  entitiesAround,
   entitiesWithNames,
   libraryPart,
   libraryStretch,
@@ -42,10 +44,11 @@ import {
   similarCollections,
   trackIds as listTrackIds,
 } from "../src/library/parts.ts";
-import { projectedLibrary } from "../src/library/profiles.ts";
+import { profileRules, projectedLibrary } from "../src/library/profiles.ts";
 import { LibraryScope } from "../src/library/scope.ts";
 import { searchResults, tracksMatching } from "../src/library/search.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
+import { visibilityPreview } from "../src/library/visibility-preview.ts";
 import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -490,13 +493,95 @@ it("finds the likest names and what entities name", () => {
   }
 });
 
+it("reads what surrounds saved tracks", () => {
+  const { tracks } = made;
+  const saved = tracks.slice(0, 12);
+  for (const { scope, entities } of eachProfile()) {
+    const held = new Set(entities.map(({ id }) => id as string));
+    const around = entitiesAround(scope, saved);
+    const playlists = entities.filter(
+      (entity) =>
+        entity.entityType === "playlist" &&
+        entity.entries.some(({ trackId }) => saved.includes(trackId) && held.has(trackId)),
+    );
+    expect(byId(around)).toEqual(
+      byId(entitiesWithNames(scope, [...saved, ...playlists.map(({ id }) => id)])),
+    );
+    expect(around.filter(({ entityType }) => entityType === "playlist")).toHaveLength(
+      playlists.length,
+    );
+  }
+});
+
+it("previews what a profile shows as the profile then does", { timeout: 30_000 }, () => {
+  const [owner, ...managed] = eachProfile();
+  const kinds = { album: "album", track: "track", playlist: "playlist" } as const;
+  for (const { scope, entities } of managed) {
+    const { defaultVisibility } = scope.profile;
+    const rules = profileRules(made.library, scope.profile.id).map(
+      ({ subjectType, subjectId, effect }) => ({
+        subjectType,
+        subjectId,
+        effect,
+      }),
+    ) as VisibilityPreviewRequest["rules"];
+    for (const type of Object.values(kinds)) {
+      const request = {
+        defaultVisibility,
+        rules,
+        type,
+        orderedBy: scope.profile.id,
+        offset: 0,
+        limit: 200,
+      };
+      const all = visibilityPreview(owner!.scope, request);
+      const visible = visibilityPreview(owner!.scope, {
+        ...request,
+        only: "visible",
+      });
+      const expected = entities
+        .filter(({ entityType }) => entityType === type)
+        .map(({ id }) => id as string);
+      expect(visible.items.map(({ id }) => id).toSorted()).toEqual(expected.toSorted());
+      expect(all.visible).toBe(expected.length);
+      expect(all.total).toBe(all.counts[type]);
+      // What the saved rules show comes first.
+      expect(all.items.slice(0, expected.length).every((item) => item.visible)).toBe(true);
+      const overrides = visibilityPreview(owner!.scope, {
+        ...request,
+        only: "override",
+      });
+      expect(overrides.total).toBe(rules.filter(({ subjectType }) => subjectType === type).length);
+      const found = visibilityPreview(owner!.scope, {
+        ...request,
+        q: "love",
+      });
+      expect(found.total).toBe(
+        searchResults(owner!.scope, "love", {
+          kind: type,
+          offset: 0,
+          limit: 1,
+        }).total,
+      );
+      expect(found.entities.length).toBeGreaterThan(0);
+    }
+  }
+});
+
 it("lists search results by rank, page by page", { timeout: 30_000 }, () => {
   for (const { scope } of eachProfile()) {
     for (const query of QUERIES) {
-      const all = searchResults(scope, query, { offset: 0, limit: 1_000 });
+      const all = searchResults(scope, query, {
+        offset: 0,
+        limit: 1_000,
+      });
       expect(all.results).toHaveLength(all.total);
       const pages = [0, 7, 14].flatMap(
-        (offset) => searchResults(scope, query, { offset, limit: 7 }).results,
+        (offset) =>
+          searchResults(scope, query, {
+            offset,
+            limit: 7,
+          }).results,
       );
       expect(pages).toEqual(all.results.slice(0, 21));
       expect(searchResults(scope, query, { kind: "track", offset: 0, limit: 1_000 }).total).toBe(

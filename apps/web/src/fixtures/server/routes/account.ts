@@ -1,10 +1,19 @@
 import { LibraryPolicyUpdateRequestSchema, POLICY_CONFLICT } from "@streamist/core/guidance";
-import type { Profile, ProfileVisibilityRule } from "@streamist/core/library";
+import {
+  VisibilityPreviewRequestSchema,
+  previewVisibility,
+  type Profile,
+  type ProfileVisibilityRule,
+} from "@streamist/core/library";
+import { libraryIndexOf, selectTracks } from "@streamist/core/library-part";
 import { acceptedLanguages, localeSetting, resolveLocale } from "@streamist/core/locale";
 import { createUuidV7 } from "@streamist/core/primitives";
 import { isTokenScope, withImplied } from "@streamist/core/scopes";
 import { Hono } from "hono";
 
+import { libraryContents } from "#lib/library/library-contents.ts";
+
+import { fixtureEntitiesFor } from "../../entities.ts";
 import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
 
 export const accountRoutes = new Hono<FixtureEnv>()
@@ -104,6 +113,85 @@ export const accountRoutes = new Hono<FixtureEnv>()
     c.get("state").profileRules.set(id, rules);
     return ok(c, {
       rules,
+    });
+  })
+  .post("/profiles/visibility-preview", async (c) => {
+    const request = VisibilityPreviewRequestSchema.safeParse(await readJsonBody(c));
+    if (!request.success) {
+      return fail(c, 400, "BAD_REQUEST", "Bad request");
+    }
+    const state = c.get("state");
+    const entities = fixtureEntitiesFor(c.get("profile"));
+    const { q, type, orderedBy } = request.data;
+    const { tracks, collections, tags } = libraryContents(entities);
+    const tagIds = (item: { tags?: readonly { id: string }[] | undefined }) =>
+      (item.tags ?? []).map(({ id }) => id);
+    const profile = state.profiles.find(({ id }) => id === orderedBy);
+    const named = [
+      ...tracks.map(({ id, title }) => ({
+        id,
+        name: title,
+      })),
+      ...collections.map(({ id, title }) => ({
+        id,
+        name: title,
+      })),
+      ...tags,
+    ];
+    const preview = previewVisibility(
+      {
+        album: collections
+          .filter(({ kind }) => kind === "album")
+          .map((album) => ({
+            id: album.id,
+            tagIds: tagIds(album),
+          })),
+        track: tracks.map((track) => ({
+          id: track.id,
+          albumId: track.albumId!,
+          tagIds: tagIds(track),
+        })),
+        playlist: collections.filter(({ kind }) => kind === "playlist"),
+        tag: tags,
+      },
+      request.data,
+      {
+        found: q
+          ? new Set(
+              named.flatMap(({ id, name }) =>
+                name.toLowerCase().includes(q.toLowerCase()) ? [id] : [],
+              ),
+            )
+          : undefined,
+        saved: profile && {
+          defaultVisibility: profile.defaultVisibility,
+          rules: state.profileRules.get(profile.id) ?? [],
+        },
+      },
+    );
+    const shown = new Set(preview.items.map(({ id }) => id));
+    const surroundings = selectTracks(
+      libraryIndexOf(entities),
+      tracks.flatMap(({ id }) => (shown.has(id) ? [id] : [])),
+    );
+    return ok(c, {
+      ...preview,
+      revision: state.revision,
+      entities: entities.filter(
+        ({ id, entityType }) =>
+          shown.has(id) || surroundings.has(id) || (type === "album" && entityType === "artist"),
+      ),
+      ...(type === "tag" && {
+        tagUsage: Object.fromEntries(
+          tags.map(({ id }) => [
+            id,
+            {
+              albums: collections.filter((item) => tagIds(item).includes(id)).length,
+              tracks: tracks.filter((item) => tagIds(item).includes(id)).length,
+            },
+          ]),
+        ),
+      }),
     });
   })
   .post("/profiles/active", async (c) => {

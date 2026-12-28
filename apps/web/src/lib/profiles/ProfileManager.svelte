@@ -1,16 +1,16 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
-  import type { ArtworkSource } from "@streamist/client";
   import {
     isProfileNameTaken,
     isReservedProfileName,
-    projectProfileVisibility,
     type ProfileVisibilitySubjectType,
   } from "@streamist/core/library";
   import { PROFILE_NAME_MAX_LENGTH } from "@streamist/core/text";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { untrack } from "svelte";
 
+  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
   import {
     createLibraryProfile,
     deleteLibraryProfile,
@@ -18,6 +18,7 @@
     getProfiles,
     replaceProfileRules,
     updateLibraryProfile,
+    type EditedRule,
     type LibraryProfile,
   } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -28,6 +29,10 @@
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
   import { profileAvatarId } from "./avatar.ts";
+  import { VisibilityList, type VisibilitySubject } from "./visibility-list.svelte.ts";
+
+  /** How long rules and filters rest before the server is asked. */
+  const ASK_PAUSE_MS = 150;
 
   const app = useApp();
   const client = app.client;
@@ -35,16 +40,6 @@
   type SubjectType = ProfileVisibilitySubjectType;
   type RuleEffect = "inherit" | "include" | "exclude";
   type VisibilityFilter = "all" | "visible" | "hidden" | "override";
-
-  interface VisibilitySubject {
-    type: SubjectType;
-    id: string;
-    label: string;
-    /** Secondary metadata values displayed separately (e.g. artist and album). */
-    details: string[];
-    accent: string;
-    artwork?: ArtworkSource | undefined;
-  }
 
   let selectedId = $state<string | null>(null);
   // The owner profile is selectable to explain that it always has full visibility, with no editable rules.
@@ -55,7 +50,6 @@
   let query = $state("");
   let activeType = $state<SubjectType>("album");
   let visibilityFilter = $state<VisibilityFilter>("all");
-  let subjectOrder = $state<Record<string, number>>({});
   let message = $state<MessageDescriptor | null>(null);
   let busy = $state(false);
 
@@ -71,132 +65,75 @@
       (!selected || name.trim() !== selected.name) &&
       isProfileNameTaken(app.profiles, name, selected?.id),
   );
-  const tagUsage = $derived(app.library.tagUsage());
-  const allSubjects = $derived.by(() => {
-    const albums = new Map(
-      app.library.collections
-        .filter(({ kind }) => kind === "album")
-        .map((collection) => [collection.id, collection]),
-    );
-    return [
-      ...app.library.collections
-        .filter(({ kind }) => kind === "album" || kind === "playlist")
-        .map((collection) => ({
-          type: collection.kind as "album" | "playlist",
-          id: collection.id,
-          label: collection.title,
-          details:
-            collection.kind === "album"
-              ? [collection.artist, collection.year].filter((detail) => detail != null)
-              : [$t`Playlist`],
-          accent: collection.accent,
-          artwork: collection.artwork,
-        })),
-      ...app.library.tracks.map((track) => {
-        const album = track.albumId ? albums.get(track.albumId) : undefined;
-        return {
-          type: "track" as const,
-          id: track.id,
-          label: track.title,
-          details: [track.artist, track.album],
-          accent: track.accent || album?.accent || "#64748b",
-          artwork: track.artwork ?? album?.artwork,
-        };
-      }),
-      ...app.library.tags.map((tag) => {
-        const count = tagUsage.get(tag.id) ?? { albums: 0, tracks: 0 };
-        return {
-          type: "tag" as const,
-          id: tag.id,
-          label: tag.name,
-          details: [
-            $plural(count.albums, { one: "# album", other: "# albums" }),
-            $plural(count.tracks, { one: "# track", other: "# tracks" }),
-          ],
-          accent: "#64748b",
-        };
-      }),
-    ] as VisibilitySubject[];
-  });
-  const projection = $derived.by(() =>
-    projectProfileVisibility({
+
+  /** The subjects of rules, from the server: their visibility follows from the whole library. */
+  const list = new VisibilityList(
+    () => client,
+    (error) => {
+      app.readFailed(error);
+    },
+  );
+  const subjects = $derived(list.items);
+  const numbers = $derived(list.numbers);
+  const subjectCount = $derived(numbers?.counts[activeType] ?? 0);
+
+  /** What was asked last, but for the rules. */
+  let askedFor = "";
+
+  $effect(() => {
+    if (!selectedId) {
+      return;
+    }
+    const question = {
       defaultVisibility,
-      rules: Object.entries(rules).flatMap(([key, effect]) => {
-        if (effect === "inherit") {
-          return [];
-        }
-        const [subjectType, subjectId] = key.split(":");
-        if (!subjectId || !isSubjectType(subjectType)) {
-          return [];
-        }
-        return [{ subjectType, subjectId, effect }];
-      }),
-      tracks: app.library.tracks.map((track) => ({
-        id: track.id,
-        albumId: track.albumId,
-        tagIds: (track.tags ?? []).map(({ id }) => id),
-      })),
-      albumIds: app.library.collections.filter(({ kind }) => kind === "album").map(({ id }) => id),
-      albumTagIds: new Map(
-        app.library.collections
-          .filter(({ kind }) => kind === "album")
-          .map((album) => [album.id, (album.tags ?? []).map(({ id }) => id)]),
-      ),
-      playlistIds: app.library.collections
-        .filter(({ kind }) => kind === "playlist")
-        .map(({ id }) => id),
-    }),
-  );
-  const normalizedQuery = $derived(query.trim().toLocaleLowerCase());
-  const subjectsForType = $derived(allSubjects.filter(({ type }) => type === activeType));
-  const subjects = $derived(
-    subjectsForType
-      .filter((subject) => {
-        const effect = ruleFor(subject);
-        const visible = isSubjectVisible(subject);
-        return (
-          (visibilityFilter === "all" ||
-            (visibilityFilter === "visible" && visible) ||
-            (visibilityFilter === "hidden" && !visible) ||
-            (visibilityFilter === "override" && effect !== "inherit")) &&
-          (!normalizedQuery ||
-            `${subject.label} ${subject.details.join(" ")}`
-              .toLocaleLowerCase()
-              .includes(normalizedQuery))
-        );
-      })
-      .toSorted(
-        (left, right) =>
-          (subjectOrder[subjectKey(left)] ?? Number.MAX_SAFE_INTEGER) -
-          (subjectOrder[subjectKey(right)] ?? Number.MAX_SAFE_INTEGER),
-      ),
-  );
-  const visibleCount = $derived(
-    subjectsForType.filter((subject) => isSubjectVisible(subject)).length,
-  );
-  const hiddenCount = $derived(subjectsForType.length - visibleCount);
-  const overrideCount = $derived(
-    subjectsForType.filter((subject) => ruleFor(subject) !== "inherit").length,
-  );
-  const typeCounts = $derived({
-    album: allSubjects.filter(({ type }) => type === "album").length,
-    playlist: allSubjects.filter(({ type }) => type === "playlist").length,
-    track: allSubjects.filter(({ type }) => type === "track").length,
-    tag: allSubjects.filter(({ type }) => type === "tag").length,
+      rules: serializedRules(),
+      type: activeType,
+      orderedBy: selectedId,
+      ...(visibilityFilter !== "all" && { only: visibilityFilter }),
+      ...(query.trim() && { q: query.trim() }),
+    };
+    const about = JSON.stringify({
+      ...question,
+      rules: null,
+      defaultVisibility: null,
+    });
+    const stay = about === askedFor;
+    const timer = setTimeout(
+      () => {
+        askedFor = about;
+        list.open(question, {
+          stay,
+        });
+      },
+      untrack(() => list.ready) ? ASK_PAUSE_MS : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
   });
+
+  watchLibrary(app.library, [list]);
 
   const viewType = $derived(activeType === "track" || activeType === "tag" ? "list" : "grid");
   const grid = new MeasuredGrid({
     kind: () => `profile-${viewType}`,
-    keys: () => subjects.map(subjectKey),
+    keys: () =>
+      subjects.map((subject, index) =>
+        subject ? subjectKey(subject) : `waiting-${String(index)}`,
+      ),
   });
   const drawn = $derived(grid.window);
   const windowedSubjects = $derived(
     subjects.slice(drawn.start, drawn.end).map((subject, offset) => ({
+      key: subject ? subjectKey(subject) : `waiting-${String(drawn.start + offset)}`,
       subject,
       index: drawn.start + offset,
     })),
   );
+
+  $effect(() => {
+    list.draw(drawn.start, drawn.end);
+  });
 
   function isSubjectType(value: string | undefined): value is SubjectType {
     return value === "album" || value === "track" || value === "playlist" || value === "tag";
@@ -210,23 +147,16 @@
     return rules[subjectKey(subject)] ?? "inherit";
   }
 
+  /** The rule of the subject itself shows at once; the others once the server answered. */
   function isSubjectVisible(subject: VisibilitySubject) {
-    if (subject.type === "track") {
-      return projection.visibleTrackIds.has(subject.id);
-    }
-    if (subject.type === "album") {
-      return projection.visibleAlbumIds.has(subject.id);
-    }
-    if (subject.type === "tag") {
-      // Tags do not have intrinsic visibility; reflect the effective rule for the tag itself.
-      const effect = ruleFor(subject);
-      return effect === "inherit" ? defaultVisibility === "visible" : effect === "include";
-    }
-    return projection.visiblePlaylistIds.has(subject.id);
+    const effect = ruleFor(subject);
+    return effect === "inherit" || subject.type === "album"
+      ? subject.visible
+      : effect === "include";
   }
 
   function visibilityReason(subject: VisibilitySubject): string | null {
-    switch (projection.visibilityReasons.get(subjectKey(subject))) {
+    switch (subject.reason) {
       case "track-shown-by-album-rule-despite-profile-default":
         return $t`This track is shown because its album is set to show.`;
       case "track-hidden-by-album-rule-despite-profile-default":
@@ -246,6 +176,25 @@
     }
   }
 
+  /** Secondary metadata shown beside the label, such as artist and album. */
+  function detailsOf({ about }: VisibilitySubject): string[] {
+    switch (about.kind) {
+      case "track":
+        return [about.track.artist, about.track.album];
+      case "tag":
+        return [
+          $plural(about.albums, { one: "# album", other: "# albums" }),
+          $plural(about.tracks, { one: "# track", other: "# tracks" }),
+        ];
+      default: {
+        const { kind, artist, year } = about.collection;
+        return kind === "playlist"
+          ? [$t`Playlist`]
+          : [artist, year].flatMap((detail) => (detail == null ? [] : [String(detail)]));
+      }
+    }
+  }
+
   function visibilityReasonLabel(subject: VisibilitySubject, visible: boolean): string {
     if (subject.type === "track") {
       return visible ? $t`Why this track is shown` : $t`Why this track is hidden`;
@@ -255,14 +204,6 @@
 
   function setRule(subject: VisibilitySubject, effect: RuleEffect) {
     rules[subjectKey(subject)] = effect;
-  }
-
-  function captureSubjectOrder() {
-    subjectOrder = Object.fromEntries(
-      allSubjects
-        .toSorted((left, right) => Number(isSubjectVisible(right)) - Number(isSubjectVisible(left)))
-        .map((subject, index) => [subjectKey(subject), index]),
-    );
   }
 
   function resetFilters() {
@@ -304,7 +245,6 @@
     rules = Object.fromEntries(
       loaded.map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
     );
-    captureSubjectOrder();
   }
 
   async function createProfile() {
@@ -323,11 +263,7 @@
     }
   }
 
-  function serializedRules(): Array<{
-    subjectType: SubjectType;
-    subjectId: string;
-    effect: "include" | "exclude";
-  }> {
+  function serializedRules(): EditedRule[] {
     return Object.entries(rules).flatMap(([key, effect]) => {
       if (effect === "inherit") {
         return [];
@@ -518,7 +454,6 @@
         name = "";
         defaultVisibility = "hidden";
         rules = {};
-        subjectOrder = {};
         activeType = "album";
         resetFilters();
       }}
@@ -622,13 +557,13 @@
             >
               {typeLabel(type as SubjectType)}
               <span {...style("chip")}>
-                {app.formatCount(typeCounts[type as SubjectType])}
+                {app.formatCount(numbers?.counts[type as SubjectType] ?? 0)}
               </span>
             </button>
           {/each}
         </div>
 
-        {#if subjectsForType.length}
+        {#if subjectCount}
           <div {...style("grid gap-3 split:grid-cols-[minmax(15rem,1fr)_auto] split:items-end")}>
             <label {...style("form-field")}>
               {$t`Find music`}
@@ -657,20 +592,20 @@
           </strong>
           <span {...style("inline-flex items-center gap-1.5")}>
             <span {...style("size-2 bg-accent rounded-full")}></span>
-            {$t`${app.formatCount(visibleCount)} visible`}
+            {$t`${app.formatCount(numbers?.visible ?? 0)} visible`}
           </span>
           <span {...style("inline-flex items-center gap-1.5 text-muted")}>
             <span {...style("size-2 bg-subtle rounded-full")}></span>
-            {$t`${app.formatCount(hiddenCount)} hidden`}
+            {$t`${app.formatCount(subjectCount - (numbers?.visible ?? 0))} hidden`}
           </span>
           <span {...style("inline-block text-muted")}>
-            {$plural(overrideCount, { one: "# override", other: "# overrides" })}
+            {$plural(numbers?.overrides ?? 0, { one: "# override", other: "# overrides" })}
           </span>
         </div>
 
-        {#if app.library.contents.extent !== "whole"}
-          <ListPlaceholder failed={app.library.status === "error"} />
-        {:else if !subjectsForType.length}
+        {#if !list.ready}
+          <ListPlaceholder failed={list.failed || !app.online} />
+        {:else if !subjectCount}
           <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
             <div {...style("grid justify-items-center gap-2")}>
               <span {...style("icon-lucide--package-open text-2xl text-muted")}></span>
@@ -698,126 +633,134 @@
               )}
               role="list"
             >
-              {#each windowedSubjects as entry (subjectKey(entry.subject))}
-                {const subject = $derived(entry.subject)}
-                {const effect = $derived(ruleFor(subject))}
-                {const visible = $derived(isSubjectVisible(subject))}
-                {const reason = $derived(visibilityReason(subject))}
-                {#if viewType === "list"}
-                  <article
-                    {...style(
-                      visibilityItem,
-                      "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-split:grid-cols-[3.5rem_minmax(0,1fr)]",
-                    )}
-                    role="listitem"
-                    aria-posinset={entry.index + 1}
-                    aria-setsize={subjects.length}
-                    data-visible={visible}
-                  >
-                    <div
-                      {...style("overflow-hidden", {
-                        [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                      })}
+              {#each windowedSubjects as entry (entry.key)}
+                {#if entry.subject}
+                  {const subject = $derived(entry.subject)}
+                  {const effect = $derived(ruleFor(subject))}
+                  {const visible = $derived(isSubjectVisible(subject))}
+                  {const reason = $derived(visibilityReason(subject))}
+                  {#if viewType === "list"}
+                    <article
+                      {...style(
+                        visibilityItem,
+                        "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-split:grid-cols-[3.5rem_minmax(0,1fr)]",
+                      )}
+                      role="listitem"
+                      aria-posinset={entry.index + 1}
+                      aria-setsize={subjects.length}
+                      data-visible={visible}
                     >
-                      {#if subject.type === "tag"}
-                        <span
-                          {...style(
-                            "grid size-14 place-items-center text-muted bg-raised rounded-ui-sm",
-                          )}
-                        >
-                          <span {...style("icon-lucide--tag text-xl")} aria-hidden="true"></span>
-                        </span>
-                      {:else}
-                        <Artwork
-                          id={subject.id}
-                          title={subject.label}
-                          artwork={subject.artwork}
-                          kind="album"
-                          size="row"
-                        />
-                      {/if}
-                    </div>
-                    <div {...style("min-w-0")}>
-                      <div {...style("flex min-w-0 items-start gap-3")}>
-                        <strong
-                          {...style("line-clamp-2 min-w-0 leading-tight select-text", {
+                      <div
+                        {...style("overflow-hidden", {
+                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                        })}
+                      >
+                        {#if subject.type === "tag"}
+                          <span
+                            {...style(
+                              "grid size-14 place-items-center text-muted bg-raised rounded-ui-sm",
+                            )}
+                          >
+                            <span {...style("icon-lucide--tag text-xl")} aria-hidden="true"></span>
+                          </span>
+                        {:else}
+                          <Artwork
+                            id={subject.id}
+                            title={subject.label}
+                            artwork={subject.artwork}
+                            kind="album"
+                            size="row"
+                          />
+                        {/if}
+                      </div>
+                      <div {...style("min-w-0")}>
+                        <div {...style("flex min-w-0 items-start gap-3")}>
+                          <strong
+                            {...style("line-clamp-2 min-w-0 leading-tight select-text", {
+                              [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                            })}
+                            data-tooltip-if-cut
+                          >
+                            {subject.label}
+                          </strong>
+                          {@render visibilityTag(subject, visible, "ghost", "xs", "inline", reason)}
+                        </div>
+                        <small
+                          {...style("flex min-w-0 gap-4 text-muted select-text", {
                             [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
                           })}
-                          data-tooltip-if-cut
                         >
-                          {subject.label}
-                        </strong>
-                        {@render visibilityTag(subject, visible, "ghost", "xs", "inline", reason)}
-                      </div>
-                      <small
-                        {...style("flex min-w-0 gap-4 text-muted select-text", {
-                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                        })}
-                      >
-                        {#each subject.details as detail}
-                          <span {...style("truncate min-w-0")} data-tooltip-if-cut>
-                            {detail}
-                          </span>
-                        {/each}
-                      </small>
-                    </div>
-                    <div {...style("max-split:col-span-full")}>
-                      {@render visibilityControl(subject, effect)}
-                    </div>
-                  </article>
-                {:else}
-                  <article
-                    {...style(visibilityItem, "flex min-w-0 flex-col")}
-                    role="listitem"
-                    aria-posinset={entry.index + 1}
-                    aria-setsize={subjects.length}
-                    data-visible={visible}
-                  >
-                    <div {...style("relative")}>
-                      <div
-                        {...style({
-                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                        })}
-                      >
-                        <Artwork
-                          id={subject.id}
-                          title={subject.label}
-                          artwork={subject.artwork}
-                          kind={subject.type === "playlist" ? "playlist" : "album"}
-                        />
-                      </div>
-                      {@render visibilityTag(subject, visible, "solid", "s", "overlay", reason)}
-                    </div>
-                    <div {...style("flex pt-2 flex-1 flex-col gap-3")}>
-                      <div
-                        {...style("min-w-0", {
-                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                        })}
-                      >
-                        <strong
-                          {...style("line-clamp-2 leading-tight select-text")}
-                          data-tooltip-if-cut
-                        >
-                          {subject.label}
-                        </strong>
-                        <small
-                          {...style("flex min-w-0 justify-between gap-3 text-muted select-text")}
-                        >
-                          {#each subject.details as detail}
-                            <span
-                              {...style("truncate min-w-0 last:max-w-full last:flex-none")}
-                              data-tooltip-if-cut
-                            >
+                          {#each detailsOf(subject) as detail}
+                            <span {...style("truncate min-w-0")} data-tooltip-if-cut>
                               {detail}
                             </span>
                           {/each}
                         </small>
                       </div>
-                      <div {...style("mt-auto")}>
+                      <div {...style("max-split:col-span-full")}>
                         {@render visibilityControl(subject, effect)}
                       </div>
-                    </div>
-                  </article>
+                    </article>
+                  {:else}
+                    <article
+                      {...style(visibilityItem, "flex min-w-0 flex-col")}
+                      role="listitem"
+                      aria-posinset={entry.index + 1}
+                      aria-setsize={subjects.length}
+                      data-visible={visible}
+                    >
+                      <div {...style("relative")}>
+                        <div
+                          {...style({
+                            [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                          })}
+                        >
+                          <Artwork
+                            id={subject.id}
+                            title={subject.label}
+                            artwork={subject.artwork}
+                            kind={subject.type === "playlist" ? "playlist" : "album"}
+                          />
+                        </div>
+                        {@render visibilityTag(subject, visible, "solid", "s", "overlay", reason)}
+                      </div>
+                      <div {...style("flex pt-2 flex-1 flex-col gap-3")}>
+                        <div
+                          {...style("min-w-0", {
+                            [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                          })}
+                        >
+                          <strong
+                            {...style("line-clamp-2 leading-tight select-text")}
+                            data-tooltip-if-cut
+                          >
+                            {subject.label}
+                          </strong>
+                          <small
+                            {...style("flex min-w-0 justify-between gap-3 text-muted select-text")}
+                          >
+                            {#each detailsOf(subject) as detail}
+                              <span
+                                {...style("truncate min-w-0 last:max-w-full last:flex-none")}
+                                data-tooltip-if-cut
+                              >
+                                {detail}
+                              </span>
+                            {/each}
+                          </small>
+                        </div>
+                        <div {...style("mt-auto")}>
+                          {@render visibilityControl(subject, effect)}
+                        </div>
+                      </div>
+                    </article>
+                  {/if}
+                {:else}
+                  <div
+                    {...style(viewType === "list" ? "min-h-16" : "min-h-64")}
+                    role="listitem"
+                    aria-busy="true"
+                  ></div>
                 {/if}
               {/each}
             </div>

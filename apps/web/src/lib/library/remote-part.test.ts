@@ -126,9 +126,8 @@ it("tells when the server cannot be read, and recovers", async () => {
   part.open(VIEW);
   await answer(true);
   await vi.waitFor(() => expect(part.failed).toBe(true));
-  part.open(VIEW);
   expect(read).toHaveBeenCalledTimes(1);
-  part.refresh();
+  part.open(VIEW);
   await answer();
   expect(part.failed).toBe(false);
   expect(titleOf(part)).toBe("Rain");

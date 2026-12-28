@@ -117,7 +117,7 @@
       {$t`Encoded`}
     </button>
   </ActionSubmenu>
-  {#if app.canManageLibrary}
+  {#if app.canEditLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
     <button
       {...style("action-menu-item")}

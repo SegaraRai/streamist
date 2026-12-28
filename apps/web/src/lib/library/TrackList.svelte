@@ -75,7 +75,7 @@
     `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track?.trackNumber ?? 0))).length)}ch + 0.75rem)`,
   );
   /** Playlist ID when drag-and-drop and keyboard reordering are enabled. */
-  const reorderedId = $derived(app.canManageLibrary && entryIds ? playlistId : undefined);
+  const reorderedId = $derived(app.canEditLibrary && entryIds ? playlistId : undefined);
   let list = $state<HTMLDivElement>();
   const rows = new FixedRows({
     count: () => tracks.length,

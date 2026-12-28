@@ -376,8 +376,8 @@ msgid "One person with the link can join this Streamist within {INVITATION_EXPIR
 msgstr "リンクを受け取った1人が、{INVITATION_EXPIRY_DAYS}日以内にこのStreamistに参加できます。"
 
 #: src/routes/(public)/(web)/offline/+page.svelte:54
-msgid "Open Streamist once with a connection to keep your library on this device."
-msgstr "一度オンラインでStreamistを開くと、ライブラリがこの端末に保存されます。"
+msgid "Open Streamist once with a connection, and save music to listen to it offline."
+msgstr "一度オンラインでStreamistを開き、オフラインで聴く音楽を保存してください。"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:32
 #: src/routes/(public)/(web)/oauth/error/+page.svelte:54

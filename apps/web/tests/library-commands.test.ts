@@ -16,6 +16,7 @@ vi.mock("#lib/offline/db.ts", () => ({
       delete: async (id: string) => void queue.delete(id),
     },
     state: { get: async () => ({ revision: 1 }) },
+    transaction: async (...args: unknown[]) => (args.at(-1) as () => Promise<unknown>)(),
   }),
 }));
 
@@ -28,11 +29,11 @@ function serve(answer: (commandId: string) => Response | Promise<Response>): str
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("/library/sync")) {
-        requests.push("sync");
+      if (url.includes("/library/revision")) {
+        requests.push("revision");
         return Response.json({
           ok: true,
-          data: { mode: "delta", entities: [], deleted: [], revision: 1, changed: false },
+          data: { revision: 1 },
         });
       }
       const { commandId } = JSON.parse(init?.body as string) as { commandId: string };
@@ -56,11 +57,11 @@ beforeEach(() => {
   }
 });
 
-it("drops a 400-rejected command, continues flushing remaining commands, and syncs", async () => {
+it("drops a 400-rejected command, continues flushing remaining commands, and asks for the revision", async () => {
   const requests = serve((id) => (id === ids[0] ? unreadable() : receipt(id, "applied")));
 
   await expect(flushLibraryCommands(client, "user")).rejects.toThrow();
-  expect(requests).toEqual([...ids, "sync"]);
+  expect(requests).toEqual([...ids, "revision"]);
   expect(queue.size).toBe(0);
 
   await expect(flushLibraryCommands(client, "user")).resolves.toBe(0);
@@ -72,7 +73,7 @@ it("drops a server-rejected command and continues flushing remaining commands", 
   );
 
   await expect(flushLibraryCommands(client, "user")).rejects.toThrow();
-  expect(requests).toEqual([...ids, "sync"]);
+  expect(requests).toEqual([...ids, "revision"]);
   expect(queue.size).toBe(0);
 });
 

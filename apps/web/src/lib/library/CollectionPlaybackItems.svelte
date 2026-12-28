@@ -3,6 +3,7 @@
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useAnswer } from "#lib/answer.svelte.ts";
   import { errorMessage } from "#lib/i18n.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -35,6 +36,7 @@
   );
 
   const list = () => app.library.tracksToPlay(collection);
+  const listed = useAnswer(() => (app.offline.available ? collection.id : null), list);
 
   async function enqueue(next: boolean) {
     try {
@@ -106,7 +108,7 @@
   <span {...style("icon-lucide--list-end")}></span>
   {$t`Add to queue`}
 </button>
-{#if app.canManageLibrary}
+{#if app.canEditLibrary}
   <ActionSubmenu
     id={`${menuId}-playlist`}
     label={$t`Add to playlist`}
@@ -125,5 +127,5 @@
 {/if}
 {#if app.offline.available}
   <div {...style("action-menu-divider")} role="separator"></div>
-  <OfflineMenuItems {tracks} />
+  <OfflineMenuItems ids={listed.value?.map(({ id }) => id) ?? null} />
 {/if}
