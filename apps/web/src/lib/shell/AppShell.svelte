@@ -14,6 +14,7 @@
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
   import { collectionKey } from "#lib/library/collection-ref.ts";
+  import CollectionLinkMenu from "#lib/library/CollectionLinkMenu.svelte";
   import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import Player from "#lib/playback/Player.svelte";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
@@ -736,4 +737,5 @@
   {/if}
   <Shortcuts panelCoversPage={playbackSidebarOverlay} />
   <AgentConfirmDialog confirmations={agentConfirmations} />
+  <CollectionLinkMenu />
 </div>

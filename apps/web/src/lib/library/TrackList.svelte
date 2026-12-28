@@ -6,7 +6,7 @@
   import { style } from "stillwind/svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
-  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
   import OfflineMark from "#lib/offline/OfflineMark.svelte";
@@ -423,7 +423,7 @@
         {:else if track.albumId}
           <a
             {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}
-            href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
+            {...collectionLink(client, { kind: "album", id: track.albumId })}
           >
             {track.album}
           </a>

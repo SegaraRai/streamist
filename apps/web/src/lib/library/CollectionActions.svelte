@@ -13,7 +13,7 @@
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { creditWordings } from "#lib/library/artist-credits.ts";
-  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
+  import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -32,6 +32,7 @@
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { fileUploadLabel } from "#lib/upload/status-label.ts";
+  import { platform } from "#platform/client";
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import AliasEditor from "./AliasEditor.svelte";
@@ -41,6 +42,7 @@
   import { deleteAndLeave } from "./delete-and-leave.ts";
   import { followReplacement } from "./follow-replacement.ts";
   import LanguageField from "./LanguageField.svelte";
+  import LinkMenuItems from "./LinkMenuItems.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -357,6 +359,9 @@
     }}
   />
   <div {...style("action-menu-divider")} role="separator"></div>
+  {#if contextMenu && platform !== "native"}
+    <LinkMenuItems href={client.href(collectionPath(collection))} />
+  {/if}
   {#if app.canManageLibrary}
     <button
       {...style("action-menu-item")}

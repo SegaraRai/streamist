@@ -6,7 +6,7 @@
 
   import { ApiRequestError } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
-  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -165,7 +165,7 @@
                 {#if albumId}
                   <a
                     {...style("hover:underline")}
-                    href={client.href(collectionPath({ kind: "album", id: albumId }))}
+                    {...collectionLink(client, { kind: "album", id: albumId })}
                   >
                     {play.trackTitle}
                   </a>

@@ -1,6 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
-import { collectionFilesPath, collectionKey, collectionPath } from "./collection-ref.ts";
+import {
+  collectionFilesPath,
+  collectionKey,
+  collectionLink,
+  collectionPath,
+  linkedCollection,
+} from "./collection-ref.ts";
 import { detailCollectionTarget } from "./collection-view-transition.ts";
 
 it("builds detail and file-management paths for each collection kind", () => {
@@ -16,4 +22,12 @@ it("round-trips collection keys through detail page paths", () => {
     const ref = { kind, id: "a/b c" };
     expect(detailCollectionTarget(collectionPath(ref))).toBe(collectionKey(ref));
   }
+});
+
+it("marks a link so its collection can be read back", () => {
+  const link = collectionLink({ href: (path) => `/app${path}` }, { kind: "artist", id: "a:b/c" });
+  expect(link.href).toBe("/app/artists/a%3Ab%2Fc");
+  expect(linkedCollection(link["data-collection-link"])).toEqual({ kind: "artist", id: "a:b/c" });
+  expect(linkedCollection(undefined)).toBeUndefined();
+  expect(linkedCollection("playlist:p1")).toBeUndefined();
 });

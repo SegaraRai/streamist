@@ -15,10 +15,12 @@
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
+  import { platform } from "#platform/client";
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
+  import LinkMenuItems from "./LinkMenuItems.svelte";
 
   const app = useApp();
   const client = app.client;
@@ -84,6 +86,9 @@
     }}
   />
   <div {...style("action-menu-divider")} role="separator"></div>
+  {#if contextMenu && platform !== "native"}
+    <LinkMenuItems href={client.href(collectionPath(collection))} />
+  {/if}
   <ActionSubmenu
     id={`playlist-export-${instanceId}`}
     label={$t`Export files`}

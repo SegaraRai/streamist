@@ -3,7 +3,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
-  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionLink } from "#lib/library/collection-ref.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -40,7 +40,7 @@
             <dt {...style("text-[1.25em] font-semibold wrap-break-word")}>
               <a
                 {...style("link")}
-                href={app.client.href(collectionPath({ kind: "artist", id: credit.artistId }))}
+                {...collectionLink(app.client, { kind: "artist", id: credit.artistId })}
               >
                 {credit.creditedAs ?? credit.artistName}
               </a>

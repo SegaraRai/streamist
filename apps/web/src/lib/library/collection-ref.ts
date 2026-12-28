@@ -20,3 +20,24 @@ export function collectionPath({ kind, id }: CollectionRef, subpage: CollectionS
 export function collectionFilesPath(collection: CollectionRef) {
   return collectionPath(collection, collection.kind === "album" ? "/files" : "/images");
 }
+
+/**
+ * Returns the attributes of a link to a collection's page. The marker makes right-click open the
+ * collection's own menu (see `CollectionLinkMenu.svelte`) rather than that of the row or card
+ * around the link.
+ */
+export function collectionLink(
+  client: { href: (path: string) => string },
+  collection: CollectionRef & { kind: "album" | "artist" },
+) {
+  return {
+    href: client.href(collectionPath(collection)),
+    "data-collection-link": collectionKey(collection),
+  };
+}
+
+/** Reads the marker that `collectionLink` puts on a link. */
+export function linkedCollection(marker: string | undefined) {
+  const [, kind, id] = /^(album|artist):(.+)$/.exec(marker ?? "") ?? [];
+  return kind && id ? { kind: kind as "album" | "artist", id } : undefined;
+}

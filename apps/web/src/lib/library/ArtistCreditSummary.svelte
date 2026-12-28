@@ -4,7 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import { creditWordings, vocalPartners, type VocalPartner } from "#lib/library/artist-credits.ts";
-  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionLink } from "#lib/library/collection-ref.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -27,7 +27,7 @@
       {#each list as { id, name, roleLabels }, index (id)}
         {#if index > 0}<span>{", "}</span>{/if}<a
           {...style("text-ink underline-offset-[0.2em] actionable:afvh:underline")}
-          href={client.href(collectionPath({ kind: "artist", id }))}
+          {...collectionLink(client, { kind: "artist", id })}
         >
           {name}
         </a>{#if roleLabels.length}<span {...style("text-xs")}>

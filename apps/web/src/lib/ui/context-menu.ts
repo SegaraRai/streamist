@@ -39,7 +39,7 @@ const ownMenu = [
 ].join(", ");
 
 /** Returns whether the pointer coordinates fall inside the current text selection. */
-function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
+export function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
   const selection = getSelection();
   if (!selection || selection.isCollapsed || !selection.rangeCount) {
     return false;
@@ -62,6 +62,7 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
       event.defaultPrevented ||
       !(target instanceof Element) ||
       !isPointerContextMenu(event) ||
+      wantsBrowserMenu(event) ||
       target.closest(ownMenu) ||
       isOverSelection(event)
     ) {
@@ -120,6 +121,14 @@ export function openActionMenuOnPress(menu: Element, { x, y, pointerId }: LongPr
 /** Returns true for mouse/keyboard contextmenu events (touch long-press is handled by `onLongPress`). */
 export function isPointerContextMenu(event: MouseEvent) {
   return !(event instanceof PointerEvent && event.pointerType === "touch");
+}
+
+/**
+ * Returns whether a right-click with Shift asks for the browser's own menu, as Firefox always
+ * treats it. Shift+F10 is not a right-click, and the native app has no browser menu to show.
+ */
+export function wantsBrowserMenu(event: MouseEvent) {
+  return platform !== "native" && event.button === 2 && event.shiftKey;
 }
 
 /** Dispatches an open request anchoring `menu` below `source`. */

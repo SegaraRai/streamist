@@ -1,0 +1,86 @@
+<script lang="ts">
+  import { onNavigate } from "$app/navigation";
+  import type { Collection } from "@streamist/client";
+  import { style } from "stillwind/svelte";
+  import { tick } from "svelte";
+
+  import { linkedCollection } from "#lib/library/collection-ref.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import {
+    isOverSelection,
+    isPointerContextMenu,
+    openActionMenuAt,
+    openActionMenuFrom,
+    wantsBrowserMenu,
+  } from "#lib/ui/context-menu.ts";
+
+  import CollectionActions from "./CollectionActions.svelte";
+
+  const app = useApp();
+
+  // One menu serves every album and artist link in the app, retargeted on right-click.
+  let collection = $state.raw<Collection>();
+  let home = $state<HTMLElement>();
+  let menuHost = $state<HTMLElement>();
+  /** Dialog around the link. It makes everything outside it inert, so the menu moves inside. */
+  let dialog = $state.raw<Element | null>(null);
+
+  // Listens in the capture phase so a link's menu takes precedence over that of its row or card.
+  async function oncontextmenu(event: MouseEvent) {
+    const link =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-collection-link]")
+        : null;
+    if (
+      !link ||
+      !isPointerContextMenu(event) ||
+      wantsBrowserMenu(event) ||
+      isOverSelection(event)
+    ) {
+      return;
+    }
+    const ref = linkedCollection(link.dataset.collectionLink);
+    const target = ref && app.library.collectionById(ref.kind, ref.id);
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    collection = target;
+    dialog = link.closest("dialog, [role=dialog]");
+    await tick();
+    const menu = menuHost?.querySelector("[data-action-menu]");
+    if (!menu) {
+      return;
+    }
+    // The context menu key and Shift+F10 anchor the menu to the link rather than the pointer.
+    if (event.button === 2) {
+      openActionMenuAt(menu, event);
+    } else {
+      openActionMenuFrom(menu, link);
+    }
+  }
+
+  // A dialog that outlives the page, such as a queued track's details, would cover the page that a
+  // menu item leads to.
+  onNavigate(() => {
+    if (dialog instanceof HTMLDialogElement) {
+      dialog.close();
+    }
+  });
+</script>
+
+<svelte:window oncontextmenucapture={oncontextmenu} />
+
+<div bind:this={home} {...style("contents")}>
+  <div
+    bind:this={menuHost}
+    {@attach (node) => {
+      (dialog ?? home)?.append(node);
+    }}
+    {...style("absolute")}
+  >
+    {#if collection}
+      <CollectionActions {collection} context="link" contextMenu />
+    {/if}
+  </div>
+</div>

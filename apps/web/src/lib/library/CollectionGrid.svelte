@@ -25,6 +25,7 @@
     openActionMenuAt,
     openActionMenuFrom,
     openActionMenuOnPress,
+    wantsBrowserMenu,
   } from "#lib/ui/context-menu.ts";
   import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
@@ -79,7 +80,7 @@
   );
 
   async function openMenu(event: MouseEvent, item: Collection) {
-    if (event.defaultPrevented || !isPointerContextMenu(event)) {
+    if (event.defaultPrevented || !isPointerContextMenu(event) || wantsBrowserMenu(event)) {
       return;
     }
     event.preventDefault();
