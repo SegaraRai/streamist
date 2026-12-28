@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     fs::File,
-    path::PathBuf,
+    path::Path,
     sync::{Arc, Mutex, Weak},
 };
 
@@ -13,6 +13,7 @@ use super::{
     MediaError, MediaReader, MediaRef,
     cache::Cache,
     fetch::{Fetch, Purpose, Turns, WHOLE},
+    images::{Image, Images},
     reader::Data,
     source::{Library, Source},
 };
@@ -24,9 +25,13 @@ const CACHE_BYTES: u64 = if cfg!(target_os = "android") {
     1_000_000_000
 };
 
+/// Maximum disk cache size for images, which is separate so that they do not push out music.
+const IMAGE_CACHE_BYTES: u64 = CACHE_BYTES / 2;
+
 pub struct Inner<S> {
     source: Arc<S>,
     cache: Arc<Cache>,
+    images: Images,
     /// In-flight fetches keyed by `(account, path)`, kept alive by active readers.
     fetches: Mutex<HashMap<(String, String), Weak<Fetch>>>,
     turns: Arc<Turns>,
@@ -53,14 +58,20 @@ impl<S> Clone for MediaStore<S> {
 }
 
 impl<S: Source> MediaStore<S> {
-    pub(super) fn open_with(source: S, folder: PathBuf, limit: u64) -> std::io::Result<Self> {
-        Ok(Self(Arc::new(Inner {
+    pub(super) fn open_with(source: S, cache: Cache, images: Images) -> Self {
+        Self(Arc::new(Inner {
             source: Arc::new(source),
-            cache: Arc::new(Cache::open(folder, limit)?),
+            cache: Arc::new(cache),
+            images,
             fetches: Mutex::default(),
             turns: Arc::default(),
             ahead: Mutex::default(),
-        })))
+        }))
+    }
+
+    /// Returns an image whole, from the disk cache or the server. Does not look in offline storage.
+    pub async fn image(&self, media: &MediaRef) -> Result<Image, MediaError> {
+        self.0.images.get(&*self.0.source, media).await
     }
 
     /// Opens a reader for `media` without blocking on the server; remote files stream on demand
@@ -157,20 +168,25 @@ impl<S: Source> MediaStore<S> {
         for fetch in fetches {
             fetch.fail(MediaError::SignedOut);
         }
-        self.0.cache.forget(account)
+        self.0.cache.forget(account)?;
+        self.0.images.forget(account)
     }
 }
 
 /// Initializes the application's `MediaStore`, caching files under `folder`.
-pub fn start(folder: PathBuf, accounts: Accounts, offline: Offline) -> std::io::Result<MediaStore> {
-    MediaStore::open_with(Library { accounts, offline }, folder, CACHE_BYTES)
+pub fn start(folder: &Path, accounts: Accounts, offline: Offline) -> std::io::Result<MediaStore> {
+    Ok(MediaStore::open_with(
+        Library { accounts, offline },
+        Cache::open(folder.join("media"), CACHE_BYTES)?,
+        Images::open(folder.join("images"), IMAGE_CACHE_BYTES)?,
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use std::{
         collections::VecDeque,
-        path::Path,
+        path::PathBuf,
         sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         time::{Duration, Instant},
     };
@@ -194,6 +210,7 @@ mod tests {
     struct Server {
         address: String,
         body: Arc<Vec<u8>>,
+        content_type: Mutex<&'static str>,
         saved: Mutex<Option<PathBuf>>,
         away: AtomicBool,
         gone: AtomicBool,
@@ -219,8 +236,9 @@ mod tests {
             let size = self.body.len();
             let head = format!(
                 "HTTP/1.1 206 Partial Content\r\nconnection: close\r\ncontent-length: {}\r\n\
-                 content-range: bytes {from}-{}/{size}\r\n\r\n",
+                 content-type: {}\r\ncontent-range: bytes {from}-{}/{size}\r\n\r\n",
                 size - from,
+                self.content_type.lock().unwrap(),
                 size - 1,
             );
             stream.write_all(head.as_bytes()).await.ok()?;
@@ -259,6 +277,19 @@ mod tests {
         }
     }
 
+    /// Opens a store that keeps music in `folder` and images beside it.
+    fn open(server: &Arc<Server>, folder: &Path, limit: u64) -> MediaStore<Arc<Server>> {
+        MediaStore::open_with(
+            server.clone(),
+            Cache::open(folder.to_owned(), limit).unwrap(),
+            Images::open(images(folder), limit).unwrap(),
+        )
+    }
+
+    fn images(folder: &Path) -> PathBuf {
+        folder.with_extension("images")
+    }
+
     struct Device {
         server: Arc<Server>,
         store: MediaStore<Arc<Server>>,
@@ -272,6 +303,7 @@ mod tests {
             let server = Arc::new(Server {
                 address: format!("http://{}", listener.local_addr().unwrap()),
                 body: Arc::new((0..size).map(|index| (index / 7 % 251) as u8).collect()),
+                content_type: Mutex::new("image/png"),
                 saved: Mutex::default(),
                 away: AtomicBool::new(false),
                 gone: AtomicBool::new(false),
@@ -289,7 +321,7 @@ mod tests {
                 }
             });
             let folder = std::env::temp_dir().join(oauth2::CsrfToken::new_random().secret());
-            let store = MediaStore::open_with(server.clone(), folder.clone(), CACHE_BYTES).unwrap();
+            let store = open(&server, &folder, CACHE_BYTES);
             Self {
                 server,
                 store,
@@ -327,6 +359,15 @@ mod tests {
             self.server.requests.lock().unwrap().clone()
         }
 
+        fn image(&self, path: &str) -> Result<Image, MediaError> {
+            let media = MediaRef::image("a", "owner", path).unwrap();
+            tauri::async_runtime::block_on(self.store.image(&media))
+        }
+
+        fn kept_image(&self, name: &str) -> PathBuf {
+            images(&self.folder).join("a").join(name)
+        }
+
         fn kept(&self, id: &str) -> PathBuf {
             self.folder.join(format!("a/{id}.media"))
         }
@@ -335,6 +376,7 @@ mod tests {
     impl Drop for Device {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.folder);
+            let _ = std::fs::remove_dir_all(images(&self.folder));
         }
     }
 
@@ -459,7 +501,7 @@ mod tests {
     fn prefetches_nothing_that_cannot_be_kept() {
         let device = Device::new(2 * BLOCK as usize);
         let folder = device.folder.join("full");
-        let store = MediaStore::open_with(device.server.clone(), folder, 10).unwrap();
+        let store = open(&device.server, &folder, 10);
         let media = MediaRef::new("a", "owner", "/media/audio/one").unwrap();
         store.prefetch(vec![(media.clone(), 2 * BLOCK)]);
         device.store.prefetch(vec![(media, WHOLE + 1)]);
@@ -583,6 +625,74 @@ mod tests {
     }
 
     #[test]
+    fn keeps_images_apart_from_music() {
+        let device = Device::new(2 * BLOCK as usize);
+        for (path, name) in [
+            ("/media/image/one", "one.image"),
+            ("/media/source/one", "one.source"),
+        ] {
+            let image = device.image(path).unwrap();
+            assert_eq!(image.content_type, "image/png");
+            assert_eq!(image.bytes, *device.server.body);
+            eventually(|| device.kept_image(name).exists());
+        }
+        device.server.away.store(true, Ordering::SeqCst);
+        let image = device.image("/media/source/one").unwrap();
+        assert_eq!(image.content_type, "image/png");
+        assert_eq!(image.bytes, *device.server.body);
+        assert_eq!(device.requests(), [0, 0]);
+        assert!(is_empty(&device.folder));
+
+        device.store.forget("a").unwrap();
+        assert!(is_empty(&images(&device.folder)));
+        let gone = device.image("/media/image/one");
+        assert_eq!(gone, Err(MediaError::Unreachable));
+    }
+
+    #[test]
+    fn loads_an_image_once_for_everyone_who_waits() {
+        let device = Device::new(2 * BLOCK as usize);
+        device.server.pace.store(50, Ordering::SeqCst);
+        let media = MediaRef::image("a", "owner", "/media/source/one").unwrap();
+        let (first, second) = tauri::async_runtime::block_on(async {
+            tokio::join!(device.store.image(&media), device.store.image(&media))
+        });
+        assert_eq!(first, second);
+        assert_eq!(device.requests(), [0]);
+    }
+
+    #[test]
+    fn does_not_keep_partial_images_or_other_files() {
+        let device = Device::new(2 * BLOCK as usize);
+        device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
+        let cut = device.image("/media/image/one");
+        assert_eq!(cut, Err(MediaError::Unreachable));
+        *device.server.content_type.lock().unwrap() = "text/html";
+        for _ in 0..2 {
+            assert_eq!(
+                device.image("/media/image/one").unwrap().content_type,
+                "text/html"
+            );
+        }
+        assert_eq!(device.requests(), [0, 0, 0]);
+        assert!(is_empty(&images(&device.folder)));
+    }
+
+    #[test]
+    fn does_not_keep_an_image_that_loads_during_a_sign_out() {
+        let device = Device::new(2 * BLOCK as usize);
+        device.server.pace.store(100, Ordering::SeqCst);
+        let store = device.store.clone();
+        let media = MediaRef::image("a", "owner", "/media/image/one").unwrap();
+        let loading = tauri::async_runtime::spawn(async move { store.image(&media).await });
+        eventually(|| !device.requests().is_empty());
+        device.store.forget("a").unwrap();
+        assert!(tauri::async_runtime::block_on(loading).unwrap().is_ok());
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(is_empty(&images(&device.folder)));
+    }
+
+    #[test]
     fn a_track_that_is_skipped_makes_way() {
         let device = Device::new(3 * BLOCK as usize);
         device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
@@ -613,7 +723,7 @@ mod tests {
     fn plays_without_room_to_keep_anything() {
         let device = Device::new(2 * BLOCK as usize);
         let folder = device.folder.join("full");
-        let store = MediaStore::open_with(device.server.clone(), folder.clone(), 10).unwrap();
+        let store = open(&device.server, &folder, 10);
         let reader = store.open(MediaRef::new("a", "owner", "/media/audio/one").unwrap());
         assert!(device.reads(&reader, 0, 2 * BLOCK as usize));
         reader.close();
@@ -647,6 +757,21 @@ mod tests {
             "/api/library",
         ] {
             assert_eq!(MediaRef::new("a", "owner", path), None, "{path}");
+        }
+        assert!(MediaRef::image("a", "owner", "/media/image/cover_01-test").is_some());
+        assert!(MediaRef::image("a", "owner", "/media/source/scan_01-test").is_some());
+        for path in [
+            "/media/audio/track",
+            "/media/image/",
+            "/media/image/../secret",
+            "/media/image/cover/variant",
+            "/media/source/../secret",
+            // Encoded paths are rejected, not repaired.
+            "/%2Fmedia%2Fimage%2Fcover",
+            "/media%2Fimage%2Fcover",
+            "/%252Fmedia%252Fimage%252Fcover",
+        ] {
+            assert_eq!(MediaRef::image("a", "owner", path), None, "{path}");
         }
     }
 

@@ -40,7 +40,7 @@ pub fn open(config: &tauri::Config, data: &Path, cache: &Path) -> Result<Backend
         .map_err(|error| format!("native authentication is unavailable: {error}"))?;
     let offline = offline::start(data, accounts.clone())
         .map_err(|error| format!("offline storage is unavailable: {error}"))?;
-    let media = media_store::start(cache.join("media"), accounts.clone(), offline.clone())
+    let media = media_store::start(cache, accounts.clone(), offline.clone())
         .map_err(|error| format!("media storage is unavailable: {error}"))?;
     let opened = Backend {
         api: web::api(accounts.clone(), offline.clone(), media.clone()),

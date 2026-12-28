@@ -144,8 +144,10 @@ responses it proxies, performing a full fetch if it misses incremental changes. 
 is unreachable, the host serves `/api/bootstrap` from its local cache so pages render normally,
 tagging synthetic responses with `x-streamist-offline`. The API transport converts tagged
 responses into the same `TypeError` that a failed browser `fetch` throws, so both platforms share
-the same offline handling. Signing out deletes the account's offline records, cached library, and
-media files.
+the same offline handling. The host also keeps played music and shown images, including originals,
+in two size-limited disk caches (`src/media_store`), since WebViews do not cache what custom
+protocols serve across restarts, and on Android not at all. Signing out deletes the account's
+offline records, cached library, and media files.
 
 Exported files use self-authorized URLs so external download managers can fetch them: single
 files use presigned R2 URLs, and collections use `/api/media/archives/{token}`. Archive links

@@ -15,7 +15,7 @@ pub use error::OfflineError;
 pub use library::Kept;
 pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
 pub use player::Opening;
-pub use service::{Offline, file_name, start, tell_pages_of};
+pub use service::{Offline, file_name, safe_id, start, tell_pages_of};
 
 /// Minimum free disk space reserved on the storage volume (in bytes).
 pub const RESERVED_BYTES: u64 = 500_000_000;

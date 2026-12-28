@@ -631,9 +631,7 @@ mod tests {
             let accounts =
                 Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
             let offline = Offline::open(&directory, accounts.clone(), |_, _, _| {}).unwrap();
-            let media =
-                media_store::start(directory.join("media"), accounts.clone(), offline.clone())
-                    .unwrap();
+            let media = media_store::start(&directory, accounts.clone(), offline.clone()).unwrap();
             let host = Host::new(accounts, offline, media);
             host.found(&account, false);
             let get = async |path: &str| {

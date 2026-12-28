@@ -33,7 +33,7 @@ const HELD: usize = 24 * 1024 * 1024 / BLOCK as usize;
 const NEAR: u64 = 16;
 
 /// Idle timeout before a stalled HTTP stream is treated as disconnected.
-const STALL_TIMEOUT: Duration = Duration::from_secs(20);
+pub const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Exponential backoff delays (in seconds) before retrying a lost connection.
 const RETRY_DELAYS: [u64; 5] = [1, 2, 5, 10, 30];

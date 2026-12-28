@@ -1,8 +1,9 @@
 //! Unified media file access for playback, abstracting offline files, local cache, and
-//! authenticated on-demand streaming from the server.
+//! authenticated on-demand streaming from the server. Pages get whole images from here too.
 
 mod cache;
 mod fetch;
+mod images;
 mod reader;
 mod source;
 mod store;
@@ -10,7 +11,7 @@ mod store;
 pub use reader::{MediaReader, Read};
 pub use store::{MediaStore, start};
 
-use crate::offline::file_name;
+use crate::offline::{file_name, safe_id};
 
 /// Immutable reference to an account's audio or image file accessed under a specific profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,15 +19,34 @@ pub struct MediaRef {
     account: String,
     profile: String,
     path: String,
+    /// File name in the disk cache.
+    name: String,
 }
 
 impl MediaRef {
     /// Constructs a `MediaRef`, returning `None` unless `path` is a valid media path (e.g. `/media/audio/{id}`).
     pub fn new(account: &str, profile: &str, path: &str) -> Option<Self> {
-        file_name(path).is_some().then(|| Self {
+        file_name(path).map(|name| Self {
             account: account.into(),
             profile: profile.into(),
             path: path.into(),
+            name,
+        })
+    }
+
+    /// Constructs a reference to an image that pages show: `/media/image/{id}`, or the original
+    /// file `/media/source/{id}`. Returns `None` for any other path.
+    pub fn image(account: &str, profile: &str, path: &str) -> Option<Self> {
+        let name = match path.strip_prefix("/media/source/") {
+            Some(id) => safe_id(id).then(|| format!("{id}.source"))?,
+            None if path.starts_with("/media/image/") => file_name(path)?,
+            None => return None,
+        };
+        Some(Self {
+            account: account.into(),
+            profile: profile.into(),
+            path: path.into(),
+            name,
         })
     }
 }

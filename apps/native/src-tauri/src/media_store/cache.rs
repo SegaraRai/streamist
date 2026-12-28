@@ -1,4 +1,4 @@
-//! Disk cache for played media files to avoid re-fetching them. Files are stored atomically
+//! Disk cache for played media files and shown images to avoid re-fetching them. Files are stored atomically
 //! (complete or absent) with modification timestamps tracking last playback time for LRU eviction.
 
 use std::{
@@ -9,7 +9,7 @@ use std::{
     time::SystemTime,
 };
 
-use crate::offline::{RESERVED_BYTES, file_name};
+use crate::offline::RESERVED_BYTES;
 
 use super::MediaRef;
 
@@ -46,9 +46,8 @@ impl Cache {
         Ok(cache)
     }
 
-    fn path(&self, media: &MediaRef) -> Option<PathBuf> {
-        let name = file_name(&media.path)?;
-        Some(self.folder.join(&media.account).join(name))
+    fn path(&self, media: &MediaRef) -> PathBuf {
+        self.folder.join(&media.account).join(&media.name)
     }
 
     fn files(&self) -> Vec<Kept> {
@@ -69,7 +68,7 @@ impl Cache {
     /// Opens a cached file and updates its mtime for LRU tracking. The open handle remains readable
     /// even if the file is evicted concurrently.
     pub fn get(&self, media: &MediaRef) -> Option<File> {
-        let path = self.path(media)?;
+        let path = self.path(media);
         let file = File::options().read(true).write(true).open(path).ok()?;
         let _ = file.set_modified(SystemTime::now());
         Some(file)
@@ -82,9 +81,7 @@ impl Cache {
         blocks: &[Arc<Vec<u8>>],
         wanted: impl Fn() -> bool,
     ) -> Result<()> {
-        let Some(path) = self.path(media) else {
-            return Ok(());
-        };
+        let path = self.path(media);
         let _changing = self.changing.lock().expect("no change panics");
         let bytes = blocks.iter().map(|block| block.len() as u64).sum();
         let free = self.free()?;
@@ -177,7 +174,7 @@ mod tests {
                 .put(&media(id), &[Arc::new(vec![0; bytes])], || true)
                 .unwrap();
         };
-        let kept = |id: &str| cache.path(&media(id)).unwrap().exists();
+        let kept = |id: &str| cache.path(&media(id)).exists();
         for (age, id) in [(30, "one"), (20, "two")] {
             put(id, 4);
             let file = cache.get(&media(id)).unwrap();
