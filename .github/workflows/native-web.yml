@@ -1,7 +1,7 @@
 name: Native web build
 
-# Builds the web application for the native apps once. It is the same for every platform, and
-# the build takes minutes, longest on Windows. The result is a cache entry keyed by its content
+# Builds the web application for the native apps, for each platform, in one place: the build takes
+# minutes, longest on Windows. The result is a cache entry keyed by its content
 # hash, which the jobs of Test and Build restore with .github/actions/native-web.
 on:
   workflow_call:
@@ -28,11 +28,16 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: |
-            apps/web/dist/native/fetchlet.json
-            apps/web/dist/native/server.js
-            apps/web/dist/native/assets.flpk
-            apps/web/dist/native/playback/fetchlet.json
-            apps/web/dist/native/playback/server.js
+            apps/web/dist/native/android/fetchlet.json
+            apps/web/dist/native/android/server.js
+            apps/web/dist/native/android/assets.flpk
+            apps/web/dist/native/android/playback/fetchlet.json
+            apps/web/dist/native/android/playback/server.js
+            apps/web/dist/native/windows/fetchlet.json
+            apps/web/dist/native/windows/server.js
+            apps/web/dist/native/windows/assets.flpk
+            apps/web/dist/native/windows/playback/fetchlet.json
+            apps/web/dist/native/windows/playback/server.js
           key: native-web-${{ steps.hashes.outputs.native_web_hash }}
           enableCrossOsArchive: true
           lookup-only: true
@@ -52,10 +57,15 @@ jobs:
         uses: actions/cache/save@v6.1.0
         with:
           path: |
-            apps/web/dist/native/fetchlet.json
-            apps/web/dist/native/server.js
-            apps/web/dist/native/assets.flpk
-            apps/web/dist/native/playback/fetchlet.json
-            apps/web/dist/native/playback/server.js
+            apps/web/dist/native/android/fetchlet.json
+            apps/web/dist/native/android/server.js
+            apps/web/dist/native/android/assets.flpk
+            apps/web/dist/native/android/playback/fetchlet.json
+            apps/web/dist/native/android/playback/server.js
+            apps/web/dist/native/windows/fetchlet.json
+            apps/web/dist/native/windows/server.js
+            apps/web/dist/native/windows/assets.flpk
+            apps/web/dist/native/windows/playback/fetchlet.json
+            apps/web/dist/native/windows/playback/server.js
           key: native-web-${{ steps.hashes.outputs.native_web_hash }}
           enableCrossOsArchive: true

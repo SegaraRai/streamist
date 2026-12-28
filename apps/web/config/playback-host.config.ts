@@ -8,7 +8,7 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /**
  * Single-module bundle for the headless playback host run by the native app without a WebView.
- * `fetchlet build` packages this artifact alongside the pages; see `build:native`.
+ * `fetchlet build` packages this artifact alongside the pages; see `build:windows`.
  */
 export default defineConfig({
   root: at(".."),

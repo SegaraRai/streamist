@@ -31,8 +31,9 @@
   offline mutation queue.
 - **Native apps** (`apps/native`): Windows and Android shells with native playback, OS media
   sessions, system-browser OAuth, secure refresh-token storage, and app-private offline media.
-  The native build selects `src/platform/native` through the `native` import condition; only
-  login, the API proxy, secure storage, media transport, and OS playback differ.
+  The web application is built for each platform, which selects `src/platform/native` through the import
+  conditions `native`, `windows` and `android`; only login, the API proxy, secure storage, media
+  transport, and OS playback differ.
 - **CLI** (`packages/cli`): authentication, local files, imports, downloads, and local
   transcoding. Only the CLI accesses local filesystem paths.
 

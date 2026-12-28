@@ -1,13 +1,13 @@
 import { defineConfig } from "vite-plus";
 
-// The native frontend is apps/web built with `--mode native` (dist/native), which the Tauri host
+// The native frontend is apps/web built for each platform (dist/native/*), which the Tauri host
 // in src-tauri embeds and renders in-process with fetchlet. This package owns the Tauri commands.
 export default defineConfig({
   run: {
     tasks: {
       build: {
         command: "",
-        dependsOn: ["@streamist/web#build:native"],
+        dependsOn: ["@streamist/web#build:windows"],
       },
       // Runs a Tauri command with the debug or the production profile:
       // `vp run tauri android init`, `vp run tauri:production build --bundles nsis`.

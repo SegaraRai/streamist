@@ -34,7 +34,7 @@
       "default": "./src/platform/web/ContextMenu.svelte"
     },
     "#platform/HistoryButtons.svelte": {
-      "native": "./src/platform/native/HistoryButtons.svelte",
+      "windows": "./src/platform/native/HistoryButtons.svelte",
       "default": "./src/platform/web/Nothing.svelte"
     },
     "#platform/LoginPage.svelte": {
@@ -42,11 +42,11 @@
       "default": "./src/platform/web/LoginPage.svelte"
     },
     "#platform/TitleBar.svelte": {
-      "native": "./src/platform/native/TitleBar.svelte",
+      "windows": "./src/platform/native/TitleBar.svelte",
       "default": "./src/platform/web/Nothing.svelte"
     },
     "#platform/WindowButtons.svelte": {
-      "native": "./src/platform/native/WindowButtons.svelte",
+      "windows": "./src/platform/native/WindowButtons.svelte",
       "default": "./src/platform/web/Nothing.svelte"
     },
     "#platform/client": {
@@ -61,6 +61,10 @@
       "native": "./src/platform/native/playback-host.ts",
       "default": "./src/platform/web/playback-host.ts"
     },
+    "#platform/request": {
+      "android": "./src/platform/native/request.android.ts",
+      "default": "./src/platform/web/request.ts"
+    },
     "#platform/scope": {
       "native": "./src/platform/native/scope.ts",
       "default": "./src/platform/web/scope.ts"
@@ -68,6 +72,11 @@
     "#platform/server": {
       "native": "./src/platform/native/server.ts",
       "default": "./src/platform/web/server.ts"
+    },
+    "#platform/target": {
+      "windows": "./src/platform/native/target.windows.ts",
+      "android": "./src/platform/native/target.android.ts",
+      "default": "./src/platform/web/target.ts"
     }
   },
   "dependencies": {

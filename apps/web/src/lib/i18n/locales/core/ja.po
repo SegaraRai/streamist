@@ -95,7 +95,7 @@ msgstr "そのまま閉じる"
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
-#: src/platform/native/LoginPage.svelte:120
+#: src/platform/native/LoginPage.svelte:127
 msgid "Connect"
 msgstr "接続"
 
@@ -103,11 +103,11 @@ msgstr "接続"
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "インターネットにつないで、もう一度お試しください。オフライン保存した音楽は再生できます。"
 
-#: src/platform/native/LoginPage.svelte:128
+#: src/platform/native/LoginPage.svelte:135
 msgid "Connect to your server"
 msgstr "サーバーに接続"
 
-#: src/platform/native/LoginPage.svelte:194
+#: src/platform/native/LoginPage.svelte:201
 msgid "Continue in browser"
 msgstr "ブラウザで続行"
 
@@ -442,7 +442,7 @@ msgstr "検索"
 msgid "Selected text"
 msgstr "選択中の文字"
 
-#: src/platform/native/LoginPage.svelte:173
+#: src/platform/native/LoginPage.svelte:180
 msgid "Server URL"
 msgstr "サーバーのURL"
 
@@ -676,7 +676,7 @@ msgstr "すべて表示"
 msgid "Volume up or down"
 msgstr "音量を上げる・下げる"
 
-#: src/platform/native/LoginPage.svelte:194
+#: src/platform/native/LoginPage.svelte:201
 msgid "Waiting for browser…"
 msgstr "ブラウザでの操作を待っています…"
 

@@ -376,8 +376,8 @@ export default defineConfig({
             "apps/native/src-tauri/Cargo.toml",
             "Cargo.toml",
             "Cargo.lock",
-            "apps/native/src-tauri/src/**",
             "apps/native/src-tauri/build.rs",
+            "apps/native/src-tauri/src/**",
             "apps/web/src/lib/i18n/locales/native/*.json",
             "crates/library/**",
             "crates/search/**",
@@ -395,7 +395,7 @@ export default defineConfig({
       "test:native-web": {
         command:
           "cargo test --manifest-path apps/native/src-tauri/Cargo.toml -- --include-ignored web::tests:: playback::session::",
-        dependsOn: ["@streamist/web#build:native", "test:native-rust"],
+        dependsOn: ["@streamist/web#build:windows", "test:native-rust"],
         cache: {
           output: [],
           input: [
@@ -403,10 +403,10 @@ export default defineConfig({
             "apps/native/src-tauri/Cargo.toml",
             "Cargo.toml",
             "Cargo.lock",
-            "apps/native/src-tauri/src/**",
             "apps/native/src-tauri/build.rs",
+            "apps/native/src-tauri/src/**",
+            "apps/web/dist/native/windows/**",
             "apps/web/src/lib/i18n/locales/native/*.json",
-            "apps/web/dist/native/**",
             "crates/library/**",
             "crates/search/**",
             "crates/tauri-plugin-streamist-playback/**",

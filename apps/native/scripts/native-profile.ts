@@ -49,23 +49,24 @@ if (isAndroidInit) {
 }
 
 // During development the host serves each new web build (`vp run --filter @streamist/web
-// build:native`) instead of the embedded one, and reloads the window.
+// build:windows`, or `build:android`) instead of the embedded one, and reloads the window.
 const isDev = command[0] === "dev" || (command[0] === "android" && command[1] === "dev");
 if (isDev && !command.includes("--features")) {
   command.push("--features", "dev");
 }
 
-// CI builds the web application once for every platform (.github/workflows/native-web.yml).
-const configs = [config];
-if (process.env.STREAMIST_NATIVE_WEB_PREBUILT === "true") {
-  configs.push(
-    JSON.stringify({
-      build: {
-        beforeBuildCommand: null,
-      },
-    }),
-  );
-}
+// The web application is built for each platform. CI does that in one place
+// (.github/workflows/native-web.yml).
+const buildWeb = `vp run --filter @streamist/web build:${command[0] === "android" ? "android" : "windows"}`;
+const configs = [
+  config,
+  JSON.stringify({
+    build: {
+      beforeDevCommand: buildWeb,
+      beforeBuildCommand: process.env.STREAMIST_NATIVE_WEB_PREBUILT === "true" ? null : buildWeb,
+    },
+  }),
+];
 
 // The Windows release bundles the transcoder next to the app for local import conversion.
 // Other builds omit it; development builds use target/release if already built.

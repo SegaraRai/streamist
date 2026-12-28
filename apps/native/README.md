@@ -41,12 +41,13 @@ The Windows app is not signed yet, so Windows may warn before it opens.
 ## Development
 
 The apps are a Tauri 2 shell around the web application (`apps/web`), built with
-`vp build --mode native` into `apps/web/dist/native` for
+`vp build --mode windows` or `--mode android` into `apps/web/dist/native/{platform}` for
 [fetchlet](https://github.com/SegaraRai/fetchlet). The host embeds that build and renders it
 in-process with QuickJS; the window loads it over the `streamist` URI scheme
-(`http://streamist.localhost`) without opening a TCP port. The `native` import condition
-(`#platform/*` in `apps/web/package.json`) selects what differs from the Web; do not add platform
-checks to the shared Svelte components. How sign-in and offline storage work is in
+(`http://streamist.localhost`) without opening a TCP port. The import conditions `native`, `windows`
+and `android` (`#platform/*` in `apps/web/package.json`) select what differs from the Web or between
+the apps. A small difference can go by the constant `target` of `#platform/target`; never look at the
+user agent for it. How sign-in and offline storage work is in
 [Architecture](../../docs/ARCHITECTURE.md).
 
 ### Run and build
@@ -56,11 +57,11 @@ vp run @streamist/native#build
 vp run @streamist/native#tauri:dev
 ```
 
-`tauri:dev` serves each new build of `apps/web/dist/native` and reloads the window, so run
-`vp run @streamist/web#build:native` after a change.
+`tauri:dev` serves each new build of `apps/web/dist/native/windows` and reloads the window, so run
+`vp run @streamist/web#build:windows` after a change.
 
 The same task builds the player, which the host runs without a page, into
-`apps/web/dist/native/playback`; see [Playback](../../docs/PLAYBACK.md#in-the-native-apps). It has no
+`apps/web/dist/native/{platform}/playback`; see [Playback](../../docs/PLAYBACK.md#in-the-native-apps). It has no
 reload: build and start the app again after a change to it.
 
 What the host shows by itself, such as the menu of its icon and the buttons of the taskbar, is listed in
@@ -71,7 +72,7 @@ so commit those too.
 The `lint:native-rust` task (Clippy, which also checks the types) and `test:native-rust` build
 the host with `STREAMIST_NATIVE_WEB_STUB=1`, which embeds empty files instead of the web build,
 so they need no web build and do not rerun when it changes. `test:native-web` runs the tests that serve the
-real pages and run the real player against `apps/web/dist/native`.
+real pages and run the real player against `apps/web/dist/native/windows`.
 
 Android also needs JDK 17, Android SDK 36 and NDK 29:
 

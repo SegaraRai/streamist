@@ -8,6 +8,7 @@
   import AuthLayout from "#lib/ui/AuthLayout.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
+  import { target } from "#platform/target";
 
   import { accounts, openAccount, type Account } from "./client.ts";
 
@@ -23,7 +24,11 @@
     pending = true;
     error = null;
     try {
-      if (!(await invoke<boolean>("native_auth_status", { account: account.id }))) {
+      if (
+        !(await invoke<boolean>("native_auth_status", {
+          account: account.id,
+        }))
+      ) {
         server = account.origin;
         await connect();
         return;
@@ -48,7 +53,7 @@
   }
 
   async function completeAndroidRedirect() {
-    if (completing || !/Android/u.test(navigator.userAgent)) {
+    if (completing || target !== "android") {
       return;
     }
     completing = true;
@@ -106,7 +111,9 @@
     try {
       // Windows completes in this command. Android completes through the registered
       // application callback above.
-      const path = await invoke<string | null>("native_auth_login", { server: server.trim() });
+      const path = await invoke<string | null>("native_auth_login", {
+        server: server.trim(),
+      });
       if (path) {
         open(path);
       }

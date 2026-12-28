@@ -250,7 +250,7 @@ jobs:
         run: |
           cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --all --check
           if [[ "${STREAMIST_NATIVE_WEB_PREBUILT:-}" != true ]]; then
-            vp run --filter @streamist/web build:native
+            vp run --filter @streamist/web build:windows
             export STREAMIST_NATIVE_WEB_PREBUILT=true
           fi
           cargo clippy --manifest-path apps/native/src-tauri/Cargo.toml --all-targets -- -D warnings

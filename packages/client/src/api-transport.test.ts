@@ -76,6 +76,18 @@ describe("scoped API transport", () => {
     }
   });
 
+  it("sends through another function where there is one", async () => {
+    const fetch = stubFetch();
+    const send = vi.fn(async () => new Response());
+    const transport = createApiTransport(browserScope, () => null, undefined, send);
+    await transport.request("/plays", { method: "POST", body: "{}" });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      "/api/plays",
+      expect.objectContaining({ method: "POST", body: "{}" }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("keeps browser keys and paths unchanged and partitions native ones", () => {
     expect(scopedStorageKey(browserScope, "streamist:profiles")).toBe("streamist:profiles");
     expect(scopedHref(browserScope, "/albums")).toBe("/albums");

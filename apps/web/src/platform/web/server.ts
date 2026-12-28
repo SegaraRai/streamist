@@ -5,6 +5,9 @@ import { fixtureApiRequest } from "#fixtures/server";
 
 const DECODED_RESPONSE_HEADERS = ["content-encoding", "content-length", "transfer-encoding"];
 
+/** Whether pages draw the title bar of their window. */
+export const drawsTitleBar: boolean = false;
+
 export type WebBindings = (typeof import("cloudflare:workers"))["env"];
 
 /**
@@ -61,11 +64,6 @@ export async function proxyApiRequest(
 /** Always null on web because browsers do not expose the OS device name in requests. */
 export function systemDeviceName(_request: Request): string | null {
   return null;
-}
-
-/** Always false on web because browsers render their own window chrome. */
-export function drawsTitleBar(_request: Request): boolean {
-  return false;
 }
 
 /** Handles Web Worker-only endpoints before SvelteKit route resolution. */

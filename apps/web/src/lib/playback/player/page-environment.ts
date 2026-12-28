@@ -10,10 +10,9 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
-import { playbackDeviceKind } from "#lib/playback/device.ts";
 import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
-import { platform } from "#platform/client";
+import { target } from "#platform/target";
 
 import { failureMessages } from "./failure-messages.ts";
 import type { PlayerMetadata } from "./metadata.svelte.ts";
@@ -34,14 +33,13 @@ export function pageEnvironment(
 ): PlayerEnvironment {
   const deviceId = (userId: string) => storedDeviceId(host.client, userId) as DeviceId;
   return {
+    deviceKind: target,
+    deviceId,
+
     cell: reactiveCell,
     failed: (failure) => {
       host.error = failureMessages[failure];
     },
-    get deviceKind() {
-      return playbackDeviceKind(platform, navigator.userAgent);
-    },
-    deviceId,
     isOnline: () => navigator.onLine,
 
     openBackend: () => createPlaybackBackend(),

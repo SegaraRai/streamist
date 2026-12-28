@@ -11,7 +11,7 @@ import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { ArtworkPrefetcher } from "#lib/playback/artwork-prefetch.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
 import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
-import { platform } from "#platform/client";
+import { target } from "#platform/target";
 
 export interface MetadataHost {
   readonly client: ClientContext;
@@ -156,10 +156,7 @@ export class PlayerMetadata {
       return;
     }
     const neighbors = queueNeighbors(source.queue(), source.currentIndex(), source.upcoming());
-    const convertForSmtc =
-      platform === "native" &&
-      typeof navigator !== "undefined" &&
-      /Windows/iu.test(navigator.userAgent);
+    const convertForSmtc = target === "windows";
     const key = JSON.stringify([
       track.title,
       track.artist,

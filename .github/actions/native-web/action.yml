@@ -17,11 +17,16 @@ runs:
       uses: actions/cache/restore@v6.1.0
       with:
         path: |
-          apps/web/dist/native/fetchlet.json
-          apps/web/dist/native/server.js
-          apps/web/dist/native/assets.flpk
-          apps/web/dist/native/playback/fetchlet.json
-          apps/web/dist/native/playback/server.js
+          apps/web/dist/native/android/fetchlet.json
+          apps/web/dist/native/android/server.js
+          apps/web/dist/native/android/assets.flpk
+          apps/web/dist/native/android/playback/fetchlet.json
+          apps/web/dist/native/android/playback/server.js
+          apps/web/dist/native/windows/fetchlet.json
+          apps/web/dist/native/windows/server.js
+          apps/web/dist/native/windows/assets.flpk
+          apps/web/dist/native/windows/playback/fetchlet.json
+          apps/web/dist/native/windows/playback/server.js
         key: native-web-${{ inputs.hash }}
         enableCrossOsArchive: true
     - if: steps.web.outputs.cache-hit == 'true'

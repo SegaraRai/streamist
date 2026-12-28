@@ -23,6 +23,8 @@ mod playback;
 mod profile;
 #[cfg(target_os = "windows")]
 mod proxy;
+#[cfg(any(target_os = "android", test))]
+mod request_bodies;
 #[cfg(target_os = "windows")]
 mod title_bar;
 #[cfg(target_os = "android")]
@@ -224,6 +226,8 @@ pub fn run() {
             offline::commands::offline_save,
             offline::commands::offline_remove,
             playback::session::playback_session,
+            #[cfg(target_os = "android")]
+            request_bodies::request_body,
             update::commands::update_supported,
             update::commands::update_check,
             update::commands::update_install,

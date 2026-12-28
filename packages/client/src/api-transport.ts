@@ -1,5 +1,11 @@
 import { retryAfter, type RetryReason } from "@streamist/core/request-retry";
 
+/** Header set by the native host on synthetic responses when the server is unreachable. */
+const OFFLINE_HEADER = "x-streamist-offline";
+
+/** Profile header value used when a browser page views the library as the owner. */
+export const OWNER_PROFILE_HEADER = "owner";
+
 /**
  * Account and profile scope passed into API requests, storage keys, and native calls.
  *
@@ -21,8 +27,8 @@ export interface ApiTransport {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
-/** Header set by the native host on synthetic responses when the server is unreachable. */
-const OFFLINE_HEADER = "x-streamist-offline";
+/** Sends one request, as `fetch` does, which it is in browsers. */
+export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Pending retry delay and reason for an API request. */
 export type RetryWait = {
@@ -39,25 +45,25 @@ function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<
         clearTimeout(timer);
         reject(signal.reason);
       },
-      { once: true },
+      {
+        once: true,
+      },
     );
   });
 }
-
-/** Profile header value used when a browser page views the library as the owner. */
-export const OWNER_PROFILE_HEADER = "owner";
 
 /**
  * Sends API requests for `scope`. Browsers authenticate via the session cookie and send the
  * selected profile in `x-streamist-profile`; in the native app, the URI-scheme host attaches the
  * access token and path-encoded profile. Retryable responses (rate limits or server updates)
  * wait according to `retryAfter`, notify `onWaiting`, and retry. Offline responses throw
- * `TypeError` to match `fetch`.
+ * `TypeError` to match `fetch`. `send` stands in for `fetch` where that does not do.
  */
 export function createApiTransport(
   scope: ClientScope,
   selectedProfile: () => string | null,
   onWaiting?: (wait: RetryWait, waiting: boolean) => void,
+  send: SendRequest = (url, init) => fetch(url, init),
 ): ApiTransport {
   return {
     scope,
@@ -70,7 +76,7 @@ export function createApiTransport(
       }
       let waited = 0;
       for (let attempt = 0; ; attempt += 1) {
-        const response = await fetch(`${scope.prefix}/api${path}`, {
+        const response = await send(`${scope.prefix}/api${path}`, {
           ...init,
           credentials: "include",
           headers,

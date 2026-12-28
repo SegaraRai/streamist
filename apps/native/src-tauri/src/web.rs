@@ -64,10 +64,6 @@ const OFFLINE_HEADER: HeaderName = HeaderName::from_static("x-streamist-offline"
 /// Request header passing the UTF-8 percent-encoded OS device name to SSR (`platform/native/server.ts`).
 const DEVICE_NAME_HEADER: HeaderName = HeaderName::from_static("x-streamist-device-name");
 
-/// Request header informing SSR that the page renders a custom title bar (`platform/native/server.ts`).
-#[cfg(target_os = "windows")]
-const TITLE_BAR_HEADER: HeaderName = HeaderName::from_static("x-streamist-title-bar");
-
 /// Cooldown window during which GET requests serve offline fallbacks immediately after a network
 /// failure, avoiding repeated connection timeouts across concurrent page requests.
 const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
@@ -443,7 +439,7 @@ fn api_error(status: StatusCode, message: &str) -> Response {
     response
 }
 
-/// The embedded SvelteKit build (`vp run --filter @streamist/web build:native`).
+/// The embedded SvelteKit build (`build:windows` or `build:android` of `@streamist/web`).
 fn server() -> Server {
     let server = Server::from_artifact(
         fetchlet_http::include_artifact!(env!("STREAMIST_WEB_ARTIFACT"))
@@ -529,11 +525,9 @@ pub fn handle<R: Runtime>(
     #[cfg(target_os = "android")]
     let navigates = accepts_html(&request);
     let mut request = with_device_name(request, crate::device_name::get());
+    #[cfg(target_os = "android")]
+    crate::request_bodies::restore(&mut request);
     crate::device_languages::ask_for(request.headers_mut());
-    #[cfg(target_os = "windows")]
-    request
-        .headers_mut()
-        .insert(TITLE_BAR_HEADER, HeaderValue::from_static("1"));
     tauri::async_runtime::spawn(async move {
         #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut response = webview.respond(request).await;

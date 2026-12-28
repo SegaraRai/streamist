@@ -88,7 +88,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Loads the embedded playback session bundle (`vp run --filter @streamist/web build:native`).
+/// Loads the embedded playback session bundle (`build:windows` or `build:android` of `@streamist/web`).
 fn artifact() -> Result<Artifact, String> {
     Artifact::embedded(
         include_bytes!(concat!(

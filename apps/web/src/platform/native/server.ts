@@ -2,6 +2,8 @@ import { getRequestEvent } from "$app/server";
 import { installMediaUrlResolver } from "@streamist/client/media";
 import type { RequestEvent } from "@sveltejs/kit";
 
+import { target } from "#platform/target";
+
 import { resolveNativeMediaUrl } from "./media-url.ts";
 import { scopeFromPath } from "./scope.ts";
 
@@ -11,13 +13,12 @@ import { scopeFromPath } from "./scope.ts";
  */
 const HOST_API_ORIGIN = "https://streamist.internal";
 
-// Svelte preserves SSR image URLs during hydration, so resolve them to the native media protocol
-// on the server. A single process serves all accounts, so read the scope prefix per request.
-installMediaUrlResolver((source, purpose) => {
-  const { locals, url } = getRequestEvent();
-  const prefix = scopeFromPath((locals.pageUrl ?? url).pathname)?.prefix ?? "";
-  return resolveNativeMediaUrl(source, purpose, prefix);
-});
+// Registration and browser OAuth consent belong to the Web origin only: they live in the (web)
+// route group.
+const WEB_ONLY_ROUTE_PREFIX = "/(public)/(web)/";
+
+/** Whether pages draw the title bar of their window. */
+export const drawsTitleBar: boolean = target === "windows";
 
 export async function proxyApiRequest(
   request: Request,
@@ -33,19 +34,18 @@ export function systemDeviceName(request: Request): string | null {
   return name ? decodeURIComponent(name) : null;
 }
 
-/** Returns whether the page renders a custom window title bar, per the native host request header. */
-export function drawsTitleBar(request: Request): boolean {
-  return request.headers.has("x-streamist-title-bar");
-}
-
 export async function platformResponse(_event: RequestEvent): Promise<Response | null> {
   return null;
 }
 
-// Registration and browser OAuth consent belong to the Web origin only: they live in the (web)
-// route group.
-const WEB_ONLY_ROUTE_PREFIX = "/(public)/(web)/";
-
 export function isRouteAvailable(routeId: string | null): boolean {
   return !routeId?.startsWith(WEB_ONLY_ROUTE_PREFIX);
 }
+
+// Svelte preserves SSR image URLs during hydration, so resolve them to the native media protocol
+// on the server. A single process serves all accounts, so read the scope prefix per request.
+installMediaUrlResolver((source, purpose) => {
+  const { locals, url } = getRequestEvent();
+  const prefix = scopeFromPath((locals.pageUrl ?? url).pathname)?.prefix ?? "";
+  return resolveNativeMediaUrl(source, purpose, prefix);
+});

@@ -86,7 +86,7 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
     : isForAccount(event.route.id)
       ? await accountLocale(event)
       : requestLocale(event.request);
-  const titleBar = drawsTitleBar(event.request) ? " data-title-bar" : "";
+  const titleBar = drawsTitleBar ? " data-title-bar" : "";
   const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
       html

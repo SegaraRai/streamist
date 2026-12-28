@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, relative, resolve, sep } from "node:path";
 
 // One SvelteKit route tree serves the Web and the native app (apps/web, built with
-// `--mode native` for the Tauri host). This check keeps its structural rules:
+// `--mode windows` or `--mode android` for the Tauri host). This check keeps its structural rules:
 //
 // - every page lives in the (app) or (public) group, which decides authentication;
 // - pages read data through remote functions, so `load` files are exceptions;

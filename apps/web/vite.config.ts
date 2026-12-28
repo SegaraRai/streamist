@@ -14,8 +14,9 @@ import { streamistThemePrelude } from "./config/theme-prelude.ts";
 import packageJson from "./package.json" with { type: "json" };
 
 // One SvelteKit application serves both clients. `vp build` produces the Cloudflare Worker;
-// `vp build --mode native` produces the fetchlet artifact that the Tauri host runs in-process.
-// Platform differences are package imports (`#platform/*`) selected by the `native` condition.
+// `vp build --mode windows` and `--mode android` produce the fetchlet artifacts that the Tauri host
+// runs in-process. Platform differences are package imports (`#platform/*`), selected by the condition
+// `native` or that of the platform.
 const cacheExcludes = [
   "!node_modules/**",
   "!.svelte-kit/**",
@@ -25,8 +26,39 @@ const cacheExcludes = [
   ...buildOutputExcludes,
 ];
 
+type NativePlatform = "windows" | "android";
+
+/** Builds the pages that the host for a platform embeds. */
+const nativePages = (platform: NativePlatform) => ({
+  command: `vp build --mode ${platform}`,
+  dependsOn: ["build"],
+  cache: {
+    input: [{ auto: true as const }, ...cacheExcludes],
+    output: [
+      `.svelte-kit-native/${platform}/**`,
+      `dist/native/${platform}/**`,
+      `!dist/native/${platform}/playback/**`,
+    ],
+  },
+});
+
+/**
+ * Packages all that the host for a platform embeds. Building the pages clears their directory, so the
+ * playback host bundle is written alongside them afterwards. Kept as a separate task because it
+ * consumes build outputs excluded from other tasks' inputs.
+ */
+const nativeApp = (platform: NativePlatform) => ({
+  command: `fetchlet build dist/playback-host/player.mjs --out dist/native/${platform}/playback --backend quickjs --require crypto`,
+  dependsOn: [`build:${platform}-pages`, "build:native-player"],
+  cache: {
+    input: [{ auto: true as const }, "!node_modules/**", "!dist/native/**"],
+    output: [`dist/native/${platform}/playback/**`],
+  },
+});
+
 export default defineConfig(({ command, mode }) => {
-  const target = mode === "native" ? "native" : "web";
+  const platform = mode === "windows" || mode === "android" ? mode : null;
+  const target = platform ? "native" : "web";
   // Fixtures are only for local UI development (`vp dev`), never tests or builds.
   const fixturesEnabled =
     command === "serve" &&
@@ -35,7 +67,7 @@ export default defineConfig(({ command, mode }) => {
     target === "web" &&
     process.env.STREAMIST_USE_FIXTURES === "true";
   const conditions = [
-    ...(target === "native" ? ["native"] : []),
+    ...(platform ? [platform, "native"] : []),
     ...(fixturesEnabled ? ["streamist-fixtures"] : []),
   ];
   const testsBuild = process.env.STREAMIST_TEST_BUILT === "true";
@@ -91,28 +123,27 @@ export default defineConfig(({ command, mode }) => {
         experimental: {
           remoteFunctions: true,
         },
-        adapter:
-          target === "native"
-            ? fetchletAdapter({
-                out: "dist/native",
-                backend: "quickjs",
-                rendering: "async",
-                assets: true,
-                // QuickJS has no Intl of its own.
-                requirements: [
-                  "Intl.DateTimeFormat",
-                  "Intl.NumberFormat",
-                  "Intl.PluralRules",
-                  "Intl.Segmenter",
-                ],
-                intl: {
-                  locales: [...LOCALES],
-                  timeZoneData: "golden",
-                },
-              })
-            : adapterCloudflare(),
+        adapter: platform
+          ? fetchletAdapter({
+              out: `dist/native/${platform}`,
+              backend: "quickjs",
+              rendering: "async",
+              assets: true,
+              // QuickJS has no Intl of its own.
+              requirements: [
+                "Intl.DateTimeFormat",
+                "Intl.NumberFormat",
+                "Intl.PluralRules",
+                "Intl.Segmenter",
+              ],
+              intl: {
+                locales: [...LOCALES],
+                timeZoneData: "golden",
+              },
+            })
+          : adapterCloudflare(),
         // Native builds use a separate outDir so they do not overwrite the Worker build.
-        outDir: target === "native" ? ".svelte-kit-native" : ".svelte-kit",
+        outDir: platform ? `.svelte-kit-native/${platform}` : ".svelte-kit",
         // kit.files is deprecated in favor of separate packages, but one app serves both targets:
         // native builds exclude the web service worker.
         // oxlint-disable typescript/no-deprecated
@@ -165,14 +196,8 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         // Serialized after the Worker build: both write SvelteKit's generated tsconfig.
-        "build:native-pages": {
-          command: "vp build --mode native",
-          dependsOn: ["build"],
-          cache: {
-            input: [{ auto: true }, ...cacheExcludes],
-            output: [".svelte-kit-native/**", "dist/native/**", "!dist/native/playback/**"],
-          },
-        },
+        "build:windows-pages": nativePages("windows"),
+        "build:android-pages": nativePages("android"),
         // Headless playback host bundled as a single module for the native app.
         "build:native-player": {
           command: "vp build --config config/playback-host.config.ts",
@@ -182,17 +207,12 @@ export default defineConfig(({ command, mode }) => {
             output: ["dist/playback-host/**"],
           },
         },
-        // Packages all native assets embedded by the host. Runs after `build:native-pages` (which
-        // clears `dist/native`) so the playback host bundle is written alongside the pages. Kept as
-        // a separate task because it consumes build outputs excluded from other tasks' inputs.
+        "build:windows": nativeApp("windows"),
+        "build:android": nativeApp("android"),
+        // One after the other, for the same reason.
         "build:native": {
-          command:
-            "fetchlet build dist/playback-host/player.mjs --out dist/native/playback --backend quickjs --require crypto",
-          dependsOn: ["build:native-pages", "build:native-player"],
-          cache: {
-            input: [{ auto: true }, "!node_modules/**", "!dist/native/**"],
-            output: ["dist/native/playback/**"],
-          },
+          command: "vp run build:windows && vp run build:android",
+          cache: false,
         },
         "verify:product": {
           command: "streamist-verify-web-release .cloudflare/output/v1/workers/default",

@@ -1,7 +1,7 @@
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
-import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
+import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
 import { watchStorage } from "#lib/storage-sync.ts";
-import { platform } from "#platform/client";
+import { target } from "#platform/target";
 
 import {
   DEFAULT_DEVICE_SETTINGS,
@@ -19,7 +19,7 @@ export interface DeviceSettingsScope {
 
 /** Returns the default device name derived from platform and user agent. */
 export function defaultDeviceName(userAgent: string): string {
-  return defaultPlaybackDeviceName(playbackDeviceKind(platform, userAgent), userAgent);
+  return defaultPlaybackDeviceName(target, userAgent);
 }
 
 /**

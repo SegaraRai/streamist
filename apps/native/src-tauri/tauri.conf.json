@@ -4,10 +4,6 @@
   "mainBinaryName": "streamist-debug",
   "version": "0.10.0",
   "identifier": "app.streamist.player.debug",
-  "build": {
-    "beforeDevCommand": "vp run --filter @streamist/web build:native",
-    "beforeBuildCommand": "vp run --filter @streamist/web build:native"
-  },
   "app": {
     "windows": [
       {

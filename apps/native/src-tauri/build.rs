@@ -125,10 +125,17 @@ fn embed_web_artifact() {
         return;
     }
     let manifest_directory = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    let artifact = std::path::Path::new(&manifest_directory).join("../../web/dist/native");
+    // Checks of the host on other systems take the pages for Windows.
+    let platform = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("android") => "android",
+        _ => "windows",
+    };
+    let artifact = std::path::Path::new(&manifest_directory)
+        .join("../../web/dist/native")
+        .join(platform);
     let artifact = artifact.canonicalize().unwrap_or_else(|_| {
         panic!(
-            "{} has no web build: run `vp run --filter @streamist/web build:native` first",
+            "{} has no web build: run `vp run --filter @streamist/web build:{platform}` first",
             artifact.display()
         )
     });
@@ -137,7 +144,7 @@ fn embed_web_artifact() {
         println!("cargo::rerun-if-changed={}", path.display());
         assert!(
             path.is_file(),
-            "{} is missing: run `vp run --filter @streamist/web build:native` first",
+            "{} is missing: run `vp run --filter @streamist/web build:{platform}` first",
             path.display()
         );
     }

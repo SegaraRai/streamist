@@ -9,6 +9,7 @@ import {
 import type { RetryReason } from "@streamist/core/request-retry";
 import { getContext, setContext } from "svelte";
 
+import { sendRequest } from "#platform/request";
 import { scopeFromPath } from "#platform/scope";
 
 /** Scope used for native pages outside any signed-in account (e.g. the sign-in screen). */
@@ -56,6 +57,7 @@ export class ClientContext {
           this.waitingRequests[reason] + (waiting ? 1 : -1),
         );
       },
+      sendRequest,
     );
   }
 
