@@ -1,10 +1,14 @@
-/** Hold duration (ms) after user scroll input while auto-following is active. */
-const READING_MS = 4_000;
-
-/** Shorter hold duration (ms) when user scrolls while auto-following is inactive. */
-const ARRIVING_MS = 600;
+/** Quiet time (ms) without user input or scrolling after which a user's scroll counts as finished. */
+const SETTLE_MS = 600;
 
 const SCROLL_KEYS = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
+
+export interface ScrollHoldCallbacks {
+  /** Invoked for each scroll by the user that began while auto-follow was active. */
+  onscroll: () => void;
+  /** Invoked once the user's scroll has finished. */
+  onsettle: () => void;
+}
 
 /**
  * Detects user-initiated scrolling on an auto-scrolling container so programmatic scrolling pauses
@@ -12,19 +16,20 @@ const SCROLL_KEYS = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDo
  * this tracks wheel, touch, keyboard, and scrollbar-drag inputs.
  */
 export class ScrollHold {
-  readonly #onrelease: () => void;
+  readonly #callbacks: ScrollHoldCallbacks;
   #timer: ReturnType<typeof setTimeout> | null = null;
-  #duration = READING_MS;
+  /** Whether the current hold began while auto-scrolling, rather than on the way to the content. */
+  #reports = false;
 
-  constructor(onrelease: () => void) {
-    this.#onrelease = onrelease;
+  constructor(callbacks: ScrollHoldCallbacks) {
+    this.#callbacks = callbacks;
   }
 
   get held(): boolean {
     return this.#timer !== null;
   }
 
-  /** Cancels the hold immediately without invoking `onrelease`. */
+  /** Cancels the hold immediately without invoking `onsettle`. */
   release(): void {
     if (this.#timer !== null) {
       clearTimeout(this.#timer);
@@ -36,7 +41,7 @@ export class ScrollHold {
   watch(scroller: HTMLElement, following: () => boolean): () => void {
     const hold = () => {
       if (!this.held) {
-        this.#duration = following() ? READING_MS : ARRIVING_MS;
+        this.#reports = following();
       }
       this.#extend();
     };
@@ -59,21 +64,23 @@ export class ScrollHold {
       },
       options,
     );
-    scroller.addEventListener(
-      "pointerdown",
-      (event) => {
-        if ((event.target as Element).closest(".scrollbar-thumb")) {
-          hold();
-        }
-      },
-      options,
-    );
-    // Extend an active hold during inertial scrolling or scrollbar drags.
+    const drag = (event: PointerEvent) => {
+      if (event.buttons && (event.target as Element).closest(".scrollbar-thumb")) {
+        hold();
+      }
+    };
+    scroller.addEventListener("pointerdown", drag, options);
+    scroller.addEventListener("pointermove", drag, options);
     scroller.addEventListener(
       "scroll",
       () => {
-        if (this.held) {
-          this.#extend();
+        if (!this.held) {
+          return;
+        }
+        // Extend an active hold during inertial scrolling or scrollbar drags.
+        this.#extend();
+        if (this.#reports) {
+          this.#callbacks.onscroll();
         }
       },
       options,
@@ -88,7 +95,7 @@ export class ScrollHold {
     this.release();
     this.#timer = setTimeout(() => {
       this.#timer = null;
-      this.#onrelease();
-    }, this.#duration);
+      this.#callbacks.onsettle();
+    }, SETTLE_MS);
   }
 }

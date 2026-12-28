@@ -246,6 +246,20 @@
     linear-gradient(to left, black 0.75rem, transparent 0.75rem);
 }
 
+/* The space between lyric lines scales with their text. A translation sits closer to its line than
+   the next line does, and wrapped text stays closest. */
+@utility lyrics-line {
+  padding-block: 0.38em;
+}
+
+@utility lyrics-line-part {
+  display: block;
+
+  &:not(:first-child) {
+    margin-top: 0.2em;
+  }
+}
+
 /* A page that grows with its content past one screen, leaving room for the dock below it. */
 @utility now-playing-grow {
   @apply now-playing-docked;

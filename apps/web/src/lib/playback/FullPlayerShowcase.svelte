@@ -14,6 +14,7 @@
 
   import type { FullPlayerView } from "./full-player.ts";
   import Lyrics from "./Lyrics.svelte";
+  import LyricsSyncButton from "./LyricsSyncButton.svelte";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -43,6 +44,7 @@
 
   let queueOpen = $state(false);
   let idle = $state(false);
+  let lyricsDetached = $state(false);
   let root = $state<HTMLElement>();
   let stage = $state<HTMLElement>();
 
@@ -230,23 +232,35 @@
             </div>
           </div>
         {:else}
-          <div
-            bind:this={stage}
-            {@attach scrollbar()}
-            {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
-          >
-            {#if view === "lyrics" && playback.lyrics}
-              <Lyrics
-                {...style(
-                  "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight",
-                )}
-                lyrics={playback.lyrics}
-                scrollRoot={stage}
-              />
-            {:else if view !== "lyrics"}
-              <NowPlayingDetails
-                {...style("max-w-[40em] text-[clamp(1rem,1.15vw,1.75rem)]")}
-                {view}
+          <div {...style("relative min-w-0")}>
+            <div
+              bind:this={stage}
+              {@attach scrollbar()}
+              {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
+            >
+              {#if view === "lyrics" && playback.lyrics}
+                <Lyrics
+                  {...style(
+                    "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight",
+                  )}
+                  lyrics={playback.lyrics}
+                  scrollRoot={stage}
+                  bind:detached={lyricsDetached}
+                />
+              {:else if view !== "lyrics"}
+                <NowPlayingDetails
+                  {...style("max-w-[40em] text-[clamp(1rem,1.15vw,1.75rem)]")}
+                  {view}
+                />
+              {/if}
+            </div>
+            <!-- Outside the scroller, whose mask fades out its bottom edge. -->
+            {#if lyricsDetached}
+              <LyricsSyncButton
+                {...style("absolute bottom-8 left-1/2 -translate-x-1/2")}
+                onclick={() => {
+                  lyricsDetached = false;
+                }}
               />
             {/if}
           </div>

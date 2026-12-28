@@ -21,6 +21,7 @@
   import { WIDE_PLAYER_QUERY, type FullPlayerView } from "./full-player.ts";
   import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
   import Lyrics from "./Lyrics.svelte";
+  import LyricsSyncButton from "./LyricsSyncButton.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import NowPlayingMini from "./NowPlayingMini.svelte";
@@ -66,6 +67,7 @@
 
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
+  let lyricsDetached = $state(false);
   let showcaseView = $state(untrack(() => initialView));
   let detailView = $state<"lyrics" | "credits" | "file">("lyrics");
 
@@ -657,6 +659,7 @@
                 lyrics={playback.lyrics}
                 scrollRoot={scroller}
                 follow={!preview && activePage === 1}
+                bind:detached={lyricsDetached}
               />
             {:else}
               <p {...style("pt-10 text-center text-base text-muted")}>
@@ -687,6 +690,14 @@
           inert={activePage === 0}
           data-hidden={activePage === 0}
         >
+          {#if lyricsDetached}
+            <LyricsSyncButton
+              {...style("absolute bottom-full left-1/2 mb-3 -translate-x-1/2")}
+              onclick={() => {
+                lyricsDetached = false;
+              }}
+            />
+          {/if}
           <NowPlayingMini
             {...style(
               "mx-auto max-w-player-column p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",

@@ -11,42 +11,56 @@ afterEach(() => {
 });
 
 function watched(following: boolean) {
-  const onrelease = vi.fn();
-  const hold = new ScrollHold(onrelease);
+  const onscroll = vi.fn();
+  const onsettle = vi.fn();
+  const hold = new ScrollHold({ onscroll, onsettle });
   const scroller = new EventTarget();
   const stop = hold.watch(scroller as HTMLElement, () => following);
   return {
     hold,
-    onrelease,
+    onscroll,
+    onsettle,
     stop,
     does: (type: string) => scroller.dispatchEvent(new Event(type)),
   };
 }
 
-it("holds auto-scroll during user input and releases after scrolling settles", () => {
-  const { hold, onrelease, does } = watched(true);
-  does("scroll");
-  expect(hold.held).toBe(false);
+it("reports user scrolls and settles after scrolling stops", () => {
+  const { hold, onscroll, onsettle, does } = watched(true);
   does("touchmove");
-  vi.advanceTimersByTime(3_000);
+  vi.advanceTimersByTime(500);
   does("scroll");
-  vi.advanceTimersByTime(3_999);
+  expect(onscroll).toHaveBeenCalled();
+  vi.advanceTimersByTime(599);
   expect(hold.held).toBe(true);
-  expect(onrelease).not.toHaveBeenCalled();
+  expect(onsettle).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
   expect(hold.held).toBe(false);
-  expect(onrelease).toHaveBeenCalledOnce();
+  expect(onsettle).toHaveBeenCalledOnce();
 });
 
-it("uses the shorter hold duration when auto-follow is inactive", () => {
-  const { onrelease, does } = watched(false);
+it("does not report script scrolls or input that moves nothing", () => {
+  const { hold, onscroll, onsettle, does } = watched(true);
+  does("scroll");
+  expect(hold.held).toBe(false);
   does("wheel");
   vi.advanceTimersByTime(600);
-  expect(onrelease).toHaveBeenCalledOnce();
+  does("scroll");
+  expect(onscroll).not.toHaveBeenCalled();
+  expect(onsettle).toHaveBeenCalledOnce();
 });
 
-it("does not invoke onrelease after manual release or cleanup", () => {
-  const { hold, onrelease, stop, does } = watched(true);
+it("does not report scrolls that began while auto-follow was inactive", () => {
+  const { onscroll, onsettle, does } = watched(false);
+  does("wheel");
+  does("scroll");
+  vi.advanceTimersByTime(600);
+  expect(onscroll).not.toHaveBeenCalled();
+  expect(onsettle).toHaveBeenCalledOnce();
+});
+
+it("does not invoke onsettle after manual release or cleanup", () => {
+  const { hold, onsettle, stop, does } = watched(true);
   does("wheel");
   hold.release();
   expect(hold.held).toBe(false);
@@ -54,5 +68,5 @@ it("does not invoke onrelease after manual release or cleanup", () => {
   stop();
   does("wheel");
   vi.advanceTimersByTime(10_000);
-  expect(onrelease).not.toHaveBeenCalled();
+  expect(onsettle).not.toHaveBeenCalled();
 });
