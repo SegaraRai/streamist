@@ -89,34 +89,36 @@
   {#if contextMenu && platform !== "native"}
     <LinkMenuItems href={client.href(collectionPath(collection))} />
   {/if}
-  <ActionSubmenu
-    id={`playlist-export-${instanceId}`}
-    label={$t`Export files`}
-    shortcut="x"
-    icon={style("icon-lucide--hard-drive-download")}
-    disabled={!collection.trackIds.length}
-  >
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        void exportFiles("original");
-      }}
+  {#if app.canExport}
+    <ActionSubmenu
+      id={`playlist-export-${instanceId}`}
+      label={$t`Export files`}
+      shortcut="x"
+      icon={style("icon-lucide--hard-drive-download")}
+      disabled={!collection.trackIds.length}
     >
-      <span {...style("icon-lucide--file")}></span>
-      {$t`Original`}
-    </button>
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        void exportFiles("encoded");
-      }}
-    >
-      <span {...style("icon-lucide--file-down")}></span>
-      {$t`Encoded`}
-    </button>
-  </ActionSubmenu>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          void exportFiles("original");
+        }}
+      >
+        <span {...style("icon-lucide--file")}></span>
+        {$t`Original`}
+      </button>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          void exportFiles("encoded");
+        }}
+      >
+        <span {...style("icon-lucide--file-down")}></span>
+        {$t`Encoded`}
+      </button>
+    </ActionSubmenu>
+  {/if}
   {#if app.canEditLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
     <button

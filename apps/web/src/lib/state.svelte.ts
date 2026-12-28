@@ -164,6 +164,11 @@ export class AppState {
     return platform !== "web" || this.online;
   }
 
+  /** Whether files can be exported now: the server makes the links to them, for the apps too. */
+  get canExport(): boolean {
+    return this.online;
+  }
+
   /** Whether the library can be edited here and now: browsers need the server for that. */
   get canEditLibrary(): boolean {
     return this.canManageLibrary && (platform !== "web" || this.online);

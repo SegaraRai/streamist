@@ -497,34 +497,36 @@
       }}
     />
   {/if}
-  <ActionSubmenu
-    id={`collection-save-${instanceId}`}
-    label={$t`Export files`}
-    shortcut="x"
-    icon={style("icon-lucide--hard-drive-download")}
-    disabled={!collection.trackIds.length}
-  >
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        void saveFiles("original");
-      }}
+  {#if app.canExport}
+    <ActionSubmenu
+      id={`collection-save-${instanceId}`}
+      label={$t`Export files`}
+      shortcut="x"
+      icon={style("icon-lucide--hard-drive-download")}
+      disabled={!collection.trackIds.length}
     >
-      <span {...style("icon-lucide--file")}></span>
-      {$t`Original`}
-    </button>
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        void saveFiles("encoded");
-      }}
-    >
-      <span {...style("icon-lucide--file-down")}></span>
-      {$t`Encoded`}
-    </button>
-  </ActionSubmenu>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          void saveFiles("original");
+        }}
+      >
+        <span {...style("icon-lucide--file")}></span>
+        {$t`Original`}
+      </button>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          void saveFiles("encoded");
+        }}
+      >
+        <span {...style("icon-lucide--file-down")}></span>
+        {$t`Encoded`}
+      </button>
+    </ActionSubmenu>
+  {/if}
   {#if app.canEditLibrary}
     <ActionSubmenu
       id={`collection-merge-${instanceId}`}

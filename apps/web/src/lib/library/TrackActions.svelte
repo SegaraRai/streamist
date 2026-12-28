@@ -387,36 +387,38 @@
     </ActionSubmenu>
   {/if}
   <OfflineMenuItems ids={hasPlayableAudio(track) ? [track.id] : []} />
-  <ActionSubmenu
-    id={`track-save-${instanceId}`}
-    label={$t`Export file`}
-    shortcut="x"
-    icon={style("icon-lucide--hard-drive-download")}
-    disabled={!track.sourceFile?.downloadPath && !track.variants?.length}
-  >
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      disabled={!track.sourceFile?.downloadPath}
-      onclick={() => {
-        void saveFile("original");
-      }}
+  {#if app.canExport}
+    <ActionSubmenu
+      id={`track-save-${instanceId}`}
+      label={$t`Export file`}
+      shortcut="x"
+      icon={style("icon-lucide--hard-drive-download")}
+      disabled={!track.sourceFile?.downloadPath && !track.variants?.length}
     >
-      <span {...style("icon-lucide--file")}></span>
-      {$t`Original`}
-    </button>
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      disabled={!track.variants?.length}
-      onclick={() => {
-        void saveFile("encoded");
-      }}
-    >
-      <span {...style("icon-lucide--file-down")}></span>
-      {$t`Encoded`}
-    </button>
-  </ActionSubmenu>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        disabled={!track.sourceFile?.downloadPath}
+        onclick={() => {
+          void saveFile("original");
+        }}
+      >
+        <span {...style("icon-lucide--file")}></span>
+        {$t`Original`}
+      </button>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        disabled={!track.variants?.length}
+        onclick={() => {
+          void saveFile("encoded");
+        }}
+      >
+        <span {...style("icon-lucide--file-down")}></span>
+        {$t`Encoded`}
+      </button>
+    </ActionSubmenu>
+  {/if}
   <div {...style("action-menu-divider")} role="separator"></div>
   <button
     {...style("action-menu-item")}
@@ -656,7 +658,7 @@
                     {formatSourceAudioInfo(track.sourceFile.audio)}
                   </span>
                 {/if}
-                {#if track.sourceFile.downloadPath}
+                {#if app.canExport && track.sourceFile.downloadPath}
                   <button
                     {...style("mt-2 button-secondary")}
                     type="button"
@@ -685,7 +687,7 @@
                 <span {...style("block text-sm text-muted tabular-nums")}>
                   {bytes.format(cueSheet.byteSize)}
                 </span>
-                {#if cueSheet.downloadPath}
+                {#if app.canExport && cueSheet.downloadPath}
                   {const path = $derived(cueSheet.downloadPath)}
                   <button
                     {...style("mt-2 button-secondary")}

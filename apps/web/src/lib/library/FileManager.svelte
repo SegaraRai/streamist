@@ -285,96 +285,100 @@
 {/snippet}
 
 {#snippet imageMenu(image: PublicImage, withRoles: boolean)}
-  <ActionMenu id={`image-actions-${image.id}`} label={$t`Image actions`}>
-    {#snippet trigger()}
-      <span {...style("icon-lucide--ellipsis text-lg")}></span>
-    {/snippet}
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        viewerIndex = images.indexOf(image);
-      }}
-    >
-      <span {...style("icon-lucide--maximize-2")}></span>
-      {$t`View`}
-    </button>
-    <div {...style("action-menu-divider")}></div>
-    {#if manages && withRoles}
-      {#if image.role !== "artwork"}
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          onclick={() => {
-            void setRole(image, "artwork");
-          }}
-        >
-          <span {...style("icon-lucide--image")}></span>
-          {$t`Use as artwork`}
-        </button>
-      {/if}
-      {#if owner.type === "artist" && image.role !== "heroBackground"}
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          onclick={() => {
-            void setRole(image, "heroBackground");
-          }}
-        >
-          <span {...style("icon-lucide--image-up")}></span>
-          {$t`Use as header background`}
-        </button>
-      {/if}
-      {#if image.role}
-        <button
-          {...style("action-menu-item")}
-          type="button"
-          onclick={() => {
-            void setRole(image, "");
-          }}
-        >
-          <span {...style("icon-lucide--circle-off")}></span>
-          {$t`Stop using`}
-        </button>
-      {/if}
-      <div {...style("action-menu-divider")}></div>
-    {/if}
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      disabled={!image.downloadPath}
-      onclick={() => {
-        void saveImage(image.id, "original");
-      }}
-    >
-      <span {...style("icon-lucide--download")}></span>
-      {$t`Export original`}
-    </button>
-    <button
-      {...style("action-menu-item")}
-      type="button"
-      onclick={() => {
-        void saveImage(image.id, "encoded");
-      }}
-    >
-      <span {...style("icon-lucide--file-down")}></span>
-      {$t`Export encoded`}
-    </button>
-    {#if manages}
-      <div {...style("action-menu-divider")}></div>
+  {#if manages || app.canExport}
+    <ActionMenu id={`image-actions-${image.id}`} label={$t`Image actions`}>
+      {#snippet trigger()}
+        <span {...style("icon-lucide--ellipsis text-lg")}></span>
+      {/snippet}
       <button
-        {...style("text-danger action-menu-item")}
+        {...style("action-menu-item")}
         type="button"
         onclick={() => {
-          pendingDeleteId = image.id;
-          deleteDialog?.showModal();
+          viewerIndex = images.indexOf(image);
         }}
       >
-        <span {...style("icon-lucide--trash-2")}></span>
-        {$t`Delete`}
+        <span {...style("icon-lucide--maximize-2")}></span>
+        {$t`View`}
       </button>
-    {/if}
-  </ActionMenu>
+      <div {...style("action-menu-divider")} role="separator"></div>
+      {#if manages && withRoles}
+        {#if image.role !== "artwork"}
+          <button
+            {...style("action-menu-item")}
+            type="button"
+            onclick={() => {
+              void setRole(image, "artwork");
+            }}
+          >
+            <span {...style("icon-lucide--image")}></span>
+            {$t`Use as artwork`}
+          </button>
+        {/if}
+        {#if owner.type === "artist" && image.role !== "heroBackground"}
+          <button
+            {...style("action-menu-item")}
+            type="button"
+            onclick={() => {
+              void setRole(image, "heroBackground");
+            }}
+          >
+            <span {...style("icon-lucide--image-up")}></span>
+            {$t`Use as header background`}
+          </button>
+        {/if}
+        {#if image.role}
+          <button
+            {...style("action-menu-item")}
+            type="button"
+            onclick={() => {
+              void setRole(image, "");
+            }}
+          >
+            <span {...style("icon-lucide--circle-off")}></span>
+            {$t`Stop using`}
+          </button>
+        {/if}
+        <div {...style("action-menu-divider")} role="separator"></div>
+      {/if}
+      {#if app.canExport}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          disabled={!image.downloadPath}
+          onclick={() => {
+            void saveImage(image.id, "original");
+          }}
+        >
+          <span {...style("icon-lucide--download")}></span>
+          {$t`Export original`}
+        </button>
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          onclick={() => {
+            void saveImage(image.id, "encoded");
+          }}
+        >
+          <span {...style("icon-lucide--file-down")}></span>
+          {$t`Export encoded`}
+        </button>
+      {/if}
+      {#if manages}
+        <div {...style("action-menu-divider")} role="separator"></div>
+        <button
+          {...style("text-danger action-menu-item")}
+          type="button"
+          onclick={() => {
+            pendingDeleteId = image.id;
+            deleteDialog?.showModal();
+          }}
+        >
+          <span {...style("icon-lucide--trash-2")}></span>
+          {$t`Delete`}
+        </button>
+      {/if}
+    </ActionMenu>
+  {/if}
 {/snippet}
 
 {#snippet viewSwitch()}

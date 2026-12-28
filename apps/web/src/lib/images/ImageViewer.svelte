@@ -455,7 +455,7 @@
   >
     1:1
   </button>
-  {#if image.downloadPath}
+  {#if app.canExport && image.downloadPath}
     <button
       {...style(
         "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
