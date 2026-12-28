@@ -8,6 +8,14 @@ import {
   type MatchRank,
 } from "@streamist/core/search";
 
+import listTagNames from "./queries/search/list-tag-names.sql";
+import listTitles from "./queries/search/list-titles.sql";
+import listTracksToMatch from "./queries/search/list-tracks-to-match.sql";
+import searchAlbums from "./queries/search/search-albums.sql";
+import searchArtists from "./queries/search/search-artists.sql";
+import searchPlaylists from "./queries/search/search-playlists.sql";
+import searchTracks from "./queries/search/search-tracks.sql";
+import { eachRow } from "./rows.ts";
 import type { LibraryScope } from "./scope.ts";
 import { refreshTexts } from "./texts.ts";
 
@@ -22,60 +30,56 @@ export interface KindMatches {
   ids: Record<Exclude<MatchRank, 0>, string[]>;
 }
 
-const LISTED: Record<SearchedKind, { from: string; order: string }> = {
-  album: { from: "albums", order: "entity.created_at DESC, entity.id DESC" },
-  artist: { from: "artists", order: "text.sort_key, text.id" },
-  playlist: { from: "playlists", order: "text.sort_key, text.id" },
-  track: {
-    from: "tracks",
-    order: "entity.album_id, entity.disc_number, entity.track_number, entity.id",
-  },
-};
-
-/** An SQL string; SQLite would end the statement at a NUL. */
-const quoted = (text: string) => `'${text.replaceAll("\0", "").replaceAll("'", "''")}'`;
-
 /**
- * Conditions that every match of `text` fulfils, so that the matcher sees few others. Each word is in
- * some field with punctuation left out, or can be read there, which needs characters with readings.
+ * What every match of `text` fulfils, for the queries, so that the matcher sees few others. Each word
+ * is in some field with punctuation left out, or can be read there, which needs characters with
+ * readings.
  */
-function narrowing(text: string): string {
+function narrowing(text: string): {
+  symbols: string;
+  wordsJson: string;
+} {
   const needle = foldText(text).trim();
   const words = needle
     .split(/\s+/u)
     .map(lettersOf)
     .filter((letters) => letters !== "");
-  if (words.length === 0) {
+  return {
     // Only punctuation: found as it is, within one field unless it has spaces.
-    return needle === "" || /\s/u.test(needle)
-      ? "TRUE"
-      : `instr(text.folded, ${quoted(needle)}) > 0`;
-  }
-  return words
-    .map((letters) => {
-      const written = `instr(text.letters, ${quoted(letters)}) > 0`;
-      const read = searchReadings.some((language) => language.matcher(letters) !== null);
-      return read ? `(${written} OR text.readable = 1)` : written;
-    })
-    .join(" AND ");
+    symbols: words.length === 0 && !/\s/u.test(needle) ? needle : "",
+    wordsJson: JSON.stringify(
+      words.map((letters) => [
+        letters,
+        searchReadings.some((language) => language.matcher(letters) !== null),
+      ]),
+    ),
+  };
 }
 
-/** The condition that an album or track has, itself or from its album, a tag with one of these names. */
-function tagged(scope: LibraryScope, kind: "album" | "track", names: readonly string[]): string {
-  const wanted = new Set(names);
-  const ids = scope.lib.sql
-    .exec<{ id: string; name: string }>("SELECT id, name FROM tags")
-    .toArray()
-    .flatMap(({ id, name }) => (wanted.has(tagNameKey(name)) ? [quoted(id)] : []));
-  if (ids.length === 0) {
-    return "FALSE";
-  }
-  const on = (owner: "album" | "track", id: string) =>
-    `EXISTS (SELECT 1 FROM ${owner}_tags AS tagged
-      WHERE tagged.${owner}_id = ${id} AND tagged.tag_id IN (${ids.join(", ")}))`;
-  return kind === "album"
-    ? on("album", "entity.id")
-    : `(${on("track", "entity.id")} OR ${on("album", "entity.album_id")})`;
+/** The tags that albums and tracks need, themselves or from the album, and those they must not have. */
+function tagFilter(
+  scope: LibraryScope,
+  includeTags: readonly string[],
+  excludeTags: readonly string[],
+): {
+  includedNames: number;
+  includedJson: string;
+  excludedJson: string;
+} {
+  const included = [...new Set(includeTags)];
+  const tags = listTagNames.runSync(scope.lib.sql).map(({ id, name }) => ({
+    id,
+    key: tagNameKey(name),
+  }));
+  return {
+    includedNames: included.length,
+    includedJson: JSON.stringify(
+      tags.flatMap(({ id, key }) => (included.includes(key) ? [[key, id]] : [])),
+    ),
+    excludedJson: JSON.stringify(
+      tags.flatMap(({ id, key }) => (excludeTags.includes(key) ? [id] : [])),
+    ),
+  };
 }
 
 /**
@@ -96,33 +100,30 @@ export function searchLibraryTexts(
   }
   refreshTexts(scope.lib);
   const rankOf = textMatcher(text, searchReadings);
-  const narrowed = narrowing(text);
+  const { sql } = scope.lib;
+  const named = {
+    profileId: scope.profile.id,
+    ...narrowing(text),
+  };
+  const filtered = {
+    ...named,
+    ...tagFilter(scope, includeTags, excludeTags),
+  };
+  const rowsOf = {
+    album: () => eachRow(sql, searchAlbums, filtered),
+    artist: () => eachRow(sql, searchArtists, named),
+    playlist: () => eachRow(sql, searchPlaylists, named),
+    track: () => eachRow(sql, searchTracks, filtered),
+  };
   const search = (kind: SearchedKind): KindMatches => {
     const matches: KindMatches = { count: 0, ids: { 1: [], 2: [], 3: [], 4: [] } };
     // Artists and playlists have no tags to filter by.
     if (!kinds.includes(kind) || (byTag && (kind === "artist" || kind === "playlist"))) {
       return matches;
     }
-    const { from, order } = LISTED[kind];
-    const filters =
-      kind === "album" || kind === "track"
-        ? [
-            ...includeTags.map((name) => tagged(scope, kind, [name])),
-            ...(excludeTags.length > 0 ? [`NOT ${tagged(scope, kind, excludeTags)}`] : []),
-          ]
-        : [];
     // Fields repeat, such as the album of its tracks, and the matcher remembers those it has seen.
     const known = new Map<string, { folded: string; letters: string }>();
-    for (const row of scope.rows<{ id: string; folded: string; letters: string }>(
-      `SELECT entity.id, text.folded, text.letters
-      FROM ${from} AS entity CROSS JOIN library_texts AS text ON text.id = entity.id
-      WHERE ${[
-        narrowed,
-        ...filters,
-        kind === "track" ? scope.seesTrack("entity") : scope.sees(kind, "entity.id"),
-      ].join(" AND ")}
-      ORDER BY ${order}`,
-    )) {
+    for (const row of rowsOf[kind]()) {
       const letters = row.letters.split("\n");
       const each = row.folded.split("\n").map((folded, index) => {
         let field = known.get(folded);
@@ -209,29 +210,32 @@ export function searchResults(
   },
 ): {
   total: number;
-  results: { id: string; kind: SearchedKind; title: string }[];
+  results: {
+    id: string;
+    kind: SearchedKind;
+    title: string;
+  }[];
 } {
   const kinds: readonly SearchedKind[] = kind ? [kind] : SEARCHED_KINDS;
   const found = searchLibraryTexts(scope, query, offset + limit, kinds);
   if (!found) {
-    return { total: 0, results: [] };
+    return {
+      total: 0,
+      results: [],
+    };
   }
   const { total, page } = searchPage(scope, query, {
     kinds,
     offset,
     limit,
   });
-  const titles = new Map<string, string>();
-  for (const each of kinds) {
-    const ids = page.flatMap((result) => (result.kind === each ? [result.id] : []));
-    for (const row of scope.lib.sql.exec<{ id: string; title: string }>(
-      `SELECT id, ${each === "artist" ? "name" : "title"} AS title FROM ${LISTED[each].from}
-      WHERE id IN (SELECT value FROM json_each(?))`,
-      JSON.stringify(ids),
-    )) {
-      titles.set(row.id, row.title);
-    }
-  }
+  const titles = new Map<string, string>(
+    listTitles
+      .runSync(scope.lib.sql, {
+        idsJson: JSON.stringify(page.map(({ id }) => id)),
+      })
+      .map((row) => [row.id, row.title]),
+  );
   return {
     total,
     results: page.map((result) => ({
@@ -260,34 +264,14 @@ export function tracksMatching(
     return { total: 0, trackIds: [] };
   }
   refreshTexts(scope.lib);
-  const conditions = [
-    // Folding only makes texts more alike, so this keeps every match.
-    needle ? `instr(text.folded, ${quoted(foldText(text).trim())}) > 0` : "TRUE",
-    ...includeTags.map((name) => tagged(scope, "track", [name])),
-    ...(excludeTags.length > 0 ? [`NOT ${tagged(scope, "track", excludeTags)}`] : []),
-    scope.seesTrack("entity"),
-  ];
   let total = 0;
   const trackIds: string[] = [];
-  for (const { id, title, names } of scope.rows<{ id: string; title: string; names: string }>(
-    `SELECT entity.id, entity.title, (
-        SELECT json_group_array(name) FROM (
-          SELECT credit.credited_as AS name FROM track_credits AS credit
-          WHERE credit.track_id = entity.id AND credit.credited_as IS NOT NULL
-          UNION ALL
-          SELECT artist.name FROM track_credits AS credit
-          JOIN artists AS artist ON artist.id = credit.artist_id WHERE credit.track_id = entity.id
-          UNION ALL
-          SELECT alias.name FROM track_credits AS credit
-          JOIN artist_aliases AS alias ON alias.artist_id = credit.artist_id
-          WHERE credit.track_id = entity.id
-        )
-      ) AS names
-    FROM tracks AS entity JOIN library_texts AS text ON text.id = entity.id
-    WHERE ${conditions.join(" AND ")}
-    ORDER BY ${LISTED.track.order}`,
-  )) {
-    const texts = [title, ...(JSON.parse(names) as string[])];
+  for (const { id, title, names_json: names } of eachRow(scope.lib.sql, listTracksToMatch, {
+    profileId: scope.profile.id,
+    folded: needle ? foldText(text).trim() : "",
+    ...tagFilter(scope, includeTags, excludeTags),
+  })) {
+    const texts = [title, ...names];
     if (texts.some((name) => tagNameKey(name).includes(needle))) {
       total += 1;
       if (trackIds.length < limit) {

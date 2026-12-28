@@ -10,6 +10,9 @@ import { compareNames } from "@streamist/core/text";
 
 import { PartReader, entitiesWithNames, tagsWithUsage } from "./parts.ts";
 import { ownerProfiles, profileRules } from "./profiles.ts";
+import listTagsOfAlbums from "./queries/related-entities/list-tags-of-albums.sql";
+import listTagsOfTracks from "./queries/related-entities/list-tags-of-tracks.sql";
+import listTrackAlbums from "./queries/related-entities/list-track-albums.sql";
 import type { LibraryScope } from "./scope.ts";
 import { searchPage } from "./search.ts";
 
@@ -30,9 +33,8 @@ function savedPolicy({ lib }: LibraryScope, profileId: string | undefined) {
 /** The tags of each album or track itself. */
 function tagsOf(scope: LibraryScope, owner: "album" | "track"): Map<string, string[]> {
   const tags = new Map<string, string[]>();
-  for (const { id, tagId } of scope.rows<{ id: string; tagId: string }>(
-    `SELECT ${owner}_id AS id, tag_id AS tagId FROM ${owner}_tags`,
-  )) {
+  const query = owner === "album" ? listTagsOfAlbums : listTagsOfTracks;
+  for (const { id, tag_id: tagId } of query.runSync(scope.lib.sql)) {
     const listed = tags.get(id);
     if (listed) {
       listed.push(tagId);
@@ -57,11 +59,8 @@ export function visibilityPreview(
   const tags = tagsWithUsage(scope).toSorted((left, right) => compareNames(left.name, right.name));
   const albumTags = tagsOf(scope, "album");
   const trackTags = tagsOf(scope, "track");
-  const albumIds = new Map(
-    scope
-      .rows<{ id: string; albumId: string }>("SELECT id, album_id AS albumId FROM tracks")
-      .toArray()
-      .map(({ id, albumId }) => [id, albumId]),
+  const albumIds = new Map<string, string>(
+    listTrackAlbums.runSync(scope.lib.sql).map((row) => [row.id, row.album_id]),
   );
 
   let found: ReadonlySet<string> | undefined;

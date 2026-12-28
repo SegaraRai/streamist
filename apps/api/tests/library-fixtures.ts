@@ -16,7 +16,21 @@ import { persistEntity } from "../src/library/entity-writes.ts";
 import type { LibraryFailure } from "../src/library/result.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
 
-/** A library Durable Object over in-memory SQLite. Tests mock `cloudflare:workers` first. */
+/**
+ * What SQLite takes in a Durable Object, from `sqlite-policy.h` of workerd. By itself it takes far
+ * more, so that a query could pass here only.
+ */
+export const DURABLE_OBJECT_LIMITS = {
+  sqlLength: 100_000,
+  column: 100,
+  exprDepth: 100,
+  compoundSelect: 5,
+  functionArg: 127,
+  likePatternLength: 50,
+  variableNumber: 100,
+  triggerDepth: 10,
+};
+
 /** The data of a library result, failing the test when the library refused. */
 export function data<R extends { ok: true; data: unknown } | LibraryFailure>(
   result: R,
@@ -27,13 +41,16 @@ export function data<R extends { ok: true; data: unknown } | LibraryFailure>(
   return (result as Extract<R, { ok: true }>).data;
 }
 
+/** A library Durable Object over in-memory SQLite. Tests mock `cloudflare:workers` first. */
 export async function openLibrary(
   options: {
     env?: Partial<Env>;
     name?: string;
   } = {},
 ) {
-  const db = new DatabaseSync(":memory:");
+  const db = new DatabaseSync(":memory:", {
+    limits: DURABLE_OBJECT_LIMITS,
+  });
   const kv = new Map<string, unknown>();
   let ready: Promise<void> | undefined;
   let depth = 0;
@@ -74,10 +91,6 @@ export async function openLibrary(
       sql: {
         databaseSize: 0,
         exec(sql: string, ...args: SQLInputValue[]) {
-          // Node's SQLite takes thousands, so a query that grows with the library passes here only.
-          if (args.length > 100) {
-            throw new Error("too many SQL variables: a Durable Object takes at most 100");
-          }
           const body = sql.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*/u, "");
           const reads = /^\s*(SELECT|WITH|PRAGMA)\b/iu.test(body);
           const returnsRows = reads || /\bRETURNING\b/iu.test(body);

@@ -7,6 +7,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import getLatestChange from "./queries/changes/get-latest-change.sql";
 import listChanges from "./queries/changes/list-changes.sql";
 import deleteText from "./queries/texts/delete-text.sql";
+import deleteTexts from "./queries/texts/delete-texts.sql";
 import getTextsState from "./queries/texts/get-texts-state.sql";
 import listAlbumsToWrite from "./queries/texts/list-albums-to-write.sql";
 import listArtistsToWrite from "./queries/texts/list-artists-to-write.sql";
@@ -187,7 +188,7 @@ export function refreshTexts(lib: LibraryDurableObject): void {
   }
   lib.ctx.storage.transactionSync(() => {
     if (!current) {
-      lib.sql.exec("DELETE FROM library_texts");
+      deleteTexts.runSync(lib.sql);
     }
     let cursor = current ? state.cursor : 0;
     const writer = new TextWriter(lib);

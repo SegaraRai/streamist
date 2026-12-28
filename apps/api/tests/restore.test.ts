@@ -74,10 +74,14 @@ async function instance() {
     Object.assign(opened.library.ctx.storage, {
       getCurrentBookmark: async () => "bookmark",
       deleteAll: async () => {
-        for (const { name: table } of opened.db
-          .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")
-          .all() as { name: string }[]) {
-          opened.db.exec(`PRAGMA foreign_keys=OFF; DROP TABLE "${table}"; PRAGMA foreign_keys=ON`);
+        for (const { type, name: dropped } of opened.db
+          .prepare(
+            "SELECT type, name FROM sqlite_schema WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'",
+          )
+          .all() as { type: string; name: string }[]) {
+          opened.db.exec(
+            `PRAGMA foreign_keys=OFF; DROP ${type} "${dropped}"; PRAGMA foreign_keys=ON`,
+          );
         }
         opened.library.ctx.storage.kv.delete("restore");
       },

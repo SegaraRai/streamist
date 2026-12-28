@@ -173,8 +173,8 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
   const replaced = listBackupSchema.runSync(sql);
   // Dropping a table deletes the rows that refer to it, whose triggers may need one dropped before.
   for (const { type, name } of replaced) {
-    if (type === "trigger" && name) {
-      sql.exec(`DROP TRIGGER ${quote(name)}`);
+    if ((type === "trigger" || type === "view") && name) {
+      sql.exec(`DROP ${type.toUpperCase()} ${quote(name)}`);
     }
   }
   for (const { type, name } of replaced) {

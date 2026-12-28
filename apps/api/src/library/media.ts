@@ -14,7 +14,9 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import getArchiveAudio from "./queries/media/get-archive-audio.sql";
 import getArchiveImage from "./queries/media/get-archive-image.sql";
 import getArchiveSource from "./queries/media/get-archive-source.sql";
+import getImageName from "./queries/media/get-image-name.sql";
 import getSourceAttachment from "./queries/media/get-source-attachment.sql";
+import getTrackTitle from "./queries/media/get-track-title.sql";
 import getVariantImage from "./queries/media/get-variant-image.sql";
 import getVariantTrack from "./queries/media/get-variant-track.sql";
 import listCueTracks from "./queries/media/list-cue-tracks.sql";
@@ -113,10 +115,8 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
 }
 
 function nameOf(lib: LibraryDurableObject, table: "images" | "tracks", id: string): string {
-  const column = table === "images" ? "name" : "title";
-  return lib.sql
-    .exec<{ name: string }>(`SELECT ${column} AS name FROM ${table} WHERE id = ?`, id)
-    .toArray()[0]!.name;
+  const query = table === "images" ? getImageName : getTrackTitle;
+  return query.runSync(lib.sql, { id })!.name;
 }
 
 /** Resolves `/media/{resource}/{id}` to its R2 object metadata and download filename. */

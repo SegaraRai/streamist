@@ -2,16 +2,24 @@ import type { PublicLibraryEntity } from "@streamist/core/library";
 
 import { publicEntitiesByIds } from "./public-library.ts";
 import countPlaylistEntries from "./queries/public/count-playlist-entries.sql";
-import { withVisibleEntries, type LibraryScope, type ScopedType } from "./scope.ts";
-
-/** Entities built at a time. */
-const STEP = 2_000;
+import listContents from "./queries/related-entities/list-contents.sql";
+import listCreditsAndFiles from "./queries/related-entities/list-credits-and-files.sql";
+import listSeenAfter from "./queries/seen/list-seen-after.sql";
+import { IDS_AT_ONCE, SCOPED_TYPES, withVisibleEntries, type LibraryScope } from "./scope.ts";
 
 /**
  * Entries of playlists in one answer, about 95 bytes each. Building an answer takes several times its
  * size, of the 128 MB that the object has.
  */
 export const ENTRIES_AT_ONCE = 100_000;
+
+/** Entities built at a time. */
+const STEP = 2_000;
+
+/** Entities in one page of `listEntities`. */
+const PAGE = 500;
+
+export type ListedType = "album" | "artist" | "playlist" | "tag";
 
 /** Returns how many of these playlists, from the first on, one answer can hold: at least one. */
 export function fittingAtOnce(entries: readonly number[]): number {
@@ -47,18 +55,9 @@ export function entitiesByIds(
 
 /** Returns those of these entities that the profile sees. */
 export function scopedEntities(scope: LibraryScope, ids: readonly string[]): PublicLibraryEntity[] {
-  const types: ScopedType[] = [
-    "album",
-    "artist",
-    "attachment",
-    "image",
-    "playlist",
-    "tag",
-    "track",
-  ];
   const visible = scope.isOwner
     ? new Set(ids)
-    : new Set(types.flatMap((type) => [...scope.visible(type, ids)]));
+    : new Set(SCOPED_TYPES.flatMap((type) => [...scope.visible(type, ids)]));
   const wanted = [...visible];
   const entities: PublicLibraryEntity[] = [];
   for (let start = 0; start < wanted.length; start += STEP) {
@@ -77,55 +76,22 @@ export function entitiesWithContents(
   scope: LibraryScope,
   ids: readonly string[],
 ): PublicLibraryEntity[] {
-  const rows = scope.lib.sql.exec<{ id: string }>(
-    `WITH
-      asked AS (SELECT value AS id FROM json_each(?1)),
-      listed_tracks AS MATERIALIZED (
-        SELECT id FROM tracks WHERE id IN (SELECT id FROM asked)
-        UNION SELECT id FROM tracks WHERE album_id IN (SELECT id FROM asked)
-        UNION SELECT track_id FROM track_credits WHERE artist_id IN (SELECT id FROM asked)
-        UNION SELECT track_id FROM playlist_entries WHERE playlist_id IN (SELECT id FROM asked)
-      ),
-      listed_albums AS MATERIALIZED (
-        SELECT id FROM albums WHERE id IN (SELECT id FROM asked)
-        UNION SELECT album_id FROM tracks WHERE id IN (SELECT id FROM listed_tracks)
-      ),
-      owners AS MATERIALIZED (
-        SELECT id FROM asked UNION SELECT id FROM listed_albums
-      )
-    SELECT id FROM (
-      SELECT id FROM asked
-      UNION SELECT id FROM listed_tracks
-      UNION SELECT id FROM listed_albums
-    )
-    UNION SELECT id FROM (
-      SELECT artist_id AS id FROM track_credits WHERE track_id IN (SELECT id FROM listed_tracks)
-      UNION SELECT artist_id FROM album_credits WHERE album_id IN (SELECT id FROM listed_albums)
-    )
-    UNION SELECT id FROM (
-      SELECT id FROM images
-        WHERE COALESCE(album_id, artist_id, playlist_id) IN (SELECT id FROM owners)
-      UNION SELECT id FROM attachments WHERE album_id IN (SELECT id FROM listed_albums)
-    )`,
-    JSON.stringify(ids),
-  );
-  return scopedEntities(
-    scope,
-    rows.toArray().map(({ id }) => id),
-  );
+  const { sql } = scope.lib;
+  const listed = listContents
+    .runSync(sql, {
+      idsJson: JSON.stringify(ids),
+    })
+    .map(({ id }) => id);
+  const found = new Set(listed);
+  for (let start = 0; start < listed.length; start += IDS_AT_ONCE) {
+    for (const { id } of listCreditsAndFiles.runSync(sql, {
+      idsJson: JSON.stringify(listed.slice(start, start + IDS_AT_ONCE)),
+    })) {
+      found.add(id);
+    }
+  }
+  return scopedEntities(scope, [...found]);
 }
-
-/** Entities in one page of `listEntities`. */
-const PAGE = 500;
-
-const LISTED = {
-  album: "albums",
-  artist: "artists",
-  playlist: "playlists",
-  tag: "tags",
-} as const;
-
-export type ListedType = keyof typeof LISTED;
 
 /** Returns the next entities of a type in the order of their IDs, which is that of their creation. */
 export function listEntities(
@@ -135,14 +101,13 @@ export function listEntities(
 ): { entities: PublicLibraryEntity[]; next: string | null } {
   // Playlists may be long.
   const limit = type === "playlist" ? 10 : PAGE;
-  const ids = scope
-    .rows<{ id: string }>(
-      `SELECT entity.id FROM ${LISTED[type]} AS entity
-      WHERE entity.id > ?3 AND ${scope.sees(type, "entity.id")} ORDER BY entity.id LIMIT ?4`,
+  const ids = listSeenAfter
+    .runSync(scope.lib.sql, {
+      profileId: scope.profile.id,
+      type,
       after,
       limit,
-    )
-    .toArray()
+    })
     .map(({ id }) => id);
   const entities = new Map(
     scopedEntities(scope, ids).map((entity) => [entity.id as string, entity]),

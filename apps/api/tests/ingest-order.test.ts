@@ -914,12 +914,12 @@ it("adopts the four stopped pre-scheduler Workflows on upgrade without resending
     // Recreate the pre-scheduler schema where jobs were stored as JSON.
     const { jobId } = command;
     const now = new Date().toISOString();
-    const tables = db.prepare(
-      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%'",
+    const old = db.prepare(
+      "SELECT type, name FROM sqlite_schema WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite%'",
     );
     db.exec("PRAGMA foreign_keys = OFF");
-    for (const { name } of tables.all()) {
-      db.exec(`DROP TABLE "${String(name)}"`);
+    for (const { type, name } of old.all()) {
+      db.exec(`DROP ${String(type)} "${String(name)}"`);
     }
     db.exec("PRAGMA foreign_keys = ON");
     migrate(library, 22);

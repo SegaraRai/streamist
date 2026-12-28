@@ -3,6 +3,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { JOBS_SCHEMA_MIGRATION } from "./jobs-schema.ts";
 import { RELATIONAL_SCHEMA_MIGRATION } from "./relational-schema.ts";
 import { LIBRARY_SCHEMA } from "./schema.ts";
+import { SEEN_VIEWS_MIGRATION } from "./seen-schema.ts";
 
 /** The schema version `LIBRARY_SCHEMA` creates. */
 const BASE_VERSION = 16;
@@ -220,6 +221,11 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     sql: `
       DROP TABLE sync_events;
       DROP TABLE analysis_changes`,
+  },
+  {
+    // What each profile sees, for the queries that read the library.
+    version: 34,
+    sql: SEEN_VIEWS_MIGRATION,
   },
 ];
 

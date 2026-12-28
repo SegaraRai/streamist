@@ -81,6 +81,7 @@ export default defineConfig(({ command }) => ({
             "src/library/schema.ts",
             "src/library/migrate.ts",
             "src/library/relational-schema.ts",
+            "src/library/seen-schema.ts",
             "src/sync/ordered-relations.ts",
           ],
           output: [".reylo-dev/**"],

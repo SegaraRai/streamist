@@ -28,13 +28,34 @@ import { sortByNameSimilarity } from "@streamist/core/text";
 
 import { scopedEntities } from "./contents.ts";
 import { publicLibraryEntities } from "./public-library.ts";
+import getLastTrackCreation from "./queries/related-entities/get-last-track-creation.sql";
+import listAlbumsOfTracks from "./queries/related-entities/list-albums-of-tracks.sql";
+import listNamedByAlbums from "./queries/related-entities/list-named-by-albums.sql";
+import listNamedByTracks from "./queries/related-entities/list-named-by-tracks.sql";
+import countAlbumTracks from "./queries/seen/count-album-tracks.sql";
+import countArtistCredits from "./queries/seen/count-artist-credits.sql";
+import countArtistTracks from "./queries/seen/count-artist-tracks.sql";
+import countPlaylistTracks from "./queries/seen/count-playlist-tracks.sql";
+import listAlbumTitles from "./queries/seen/list-album-titles.sql";
+import listAlbumTracks from "./queries/seen/list-album-tracks.sql";
+import listAlbums from "./queries/seen/list-albums.sql";
+import listArtistAlbums from "./queries/seen/list-artist-albums.sql";
+import listArtistContext from "./queries/seen/list-artist-context.sql";
+import listArtistNames from "./queries/seen/list-artist-names.sql";
+import listArtistTracks from "./queries/seen/list-artist-tracks.sql";
+import listArtists from "./queries/seen/list-artists.sql";
+import listLastChanged from "./queries/seen/list-last-changed.sql";
+import listLibraryContext from "./queries/seen/list-library-context.sql";
+import listPlaylistTracks from "./queries/seen/list-playlist-tracks.sql";
+import listPlaylistsOfTracks from "./queries/seen/list-playlists-of-tracks.sql";
+import listPlaylists from "./queries/seen/list-playlists.sql";
+import listTagsWithUsage from "./queries/seen/list-tags-with-usage.sql";
+import listTracks from "./queries/seen/list-tracks.sql";
 import { withVisibleEntries, type LibraryScope, type ScopedType } from "./scope.ts";
 import { searchLibraryTexts, searchPage } from "./search.ts";
 import { refreshTexts } from "./texts.ts";
 
-const LISTED_TRACKS = "track.album_id, track.disc_number, track.track_number, track.id";
-
-const PERFORMING = [...PERFORMING_CREDIT_ROLES].map((role) => `'${role}'`).join(", ");
+const PERFORMING_ROLES_JSON = JSON.stringify([...PERFORMING_CREDIT_ROLES]);
 
 const COLLECTION = "collection:";
 
@@ -45,18 +66,12 @@ export function tagsWithUsage(scope: LibraryScope): {
   albums: number;
   tracks: number;
 }[] {
-  return scope
-    .rows<{ id: string; name: string; albums: number; tracks: number }>(
-      `SELECT tag.id, tag.name,
-        (SELECT COUNT(*) FROM album_tags AS tagged
-          WHERE tagged.tag_id = tag.id AND ${scope.sees("album", "tagged.album_id")}) AS albums,
-        (SELECT COUNT(*) FROM track_tags AS tagged
-          JOIN tracks AS track ON track.id = tagged.track_id
-          WHERE tagged.tag_id = tag.id AND ${scope.seesTrack("track")}) AS tracks
-      FROM tags AS tag WHERE ${scope.sees("tag", "tag.id")} ORDER BY tag.id`,
-    )
-    .toArray();
+  return listTagsWithUsage.runSync(scope.lib.sql, {
+    profileId: scope.profile.id,
+  });
 }
+
+const rowIds = (rows: readonly { id: string }[]): string[] => rows.map(({ id }) => id);
 
 /**
  * Collects what a page shows, as `selectLibraryPart` does for a library in memory. A query for each
@@ -75,14 +90,6 @@ export class PartReader {
     this.scope = scope;
   }
 
-  /** The first column of a query, which must be `id`. */
-  list(sql: string, ...params: (string | number)[]): string[] {
-    return this.scope
-      .rows<{ id: string }>(sql, ...params)
-      .toArray()
-      .map(({ id }) => id);
-  }
-
   #add(ids: readonly string[]): void {
     for (const id of ids) {
       this.ids.add(id);
@@ -92,14 +99,12 @@ export class PartReader {
   /** Adds albums or tracks with the artists and tags they name. */
   #addNamed(owner: "album" | "track", ids: readonly string[]): void {
     this.#add(ids);
+    const query = owner === "album" ? listNamedByAlbums : listNamedByTracks;
     this.#add(
-      this.list(
-        `SELECT artist_id AS id FROM ${owner}_credits
-          WHERE ${owner}_id IN (SELECT value FROM json_each(?3))
-        UNION
-        SELECT tag_id AS id FROM ${owner}_tags
-          WHERE ${owner}_id IN (SELECT value FROM json_each(?3))`,
-        JSON.stringify(ids),
+      rowIds(
+        query.runSync(this.scope.lib.sql, {
+          idsJson: JSON.stringify(ids),
+        }),
       ),
     );
   }
@@ -112,22 +117,20 @@ export class PartReader {
   /** Adds tracks with their albums, and returns the IDs of these. */
   addTracks(ids: readonly string[]): string[] {
     this.#addNamed("track", ids);
-    const albumIds = this.list(
-      "SELECT DISTINCT album_id AS id FROM tracks WHERE id IN (SELECT value FROM json_each(?3))",
-      JSON.stringify(ids),
+    const albumIds = rowIds(
+      listAlbumsOfTracks.runSync(this.scope.lib.sql, {
+        idsJson: JSON.stringify(ids),
+      }),
     );
     this.#addNamed("album", albumIds);
     return albumIds;
   }
 
   countAlbumTracks(ids: readonly string[]): void {
-    for (const { id, count } of this.scope.rows<{ id: string; count: number }>(
-      `SELECT value AS id, (
-        SELECT COUNT(*) FROM tracks AS track
-        WHERE track.album_id = value AND ${this.scope.seesTrack("track")}
-      ) AS count FROM json_each(?3)`,
-      JSON.stringify(ids),
-    )) {
+    for (const { id, count } of countAlbumTracks.runSync(this.scope.lib.sql, {
+      profileId: this.scope.profile.id,
+      idsJson: JSON.stringify(ids),
+    })) {
       this.trackCounts[id] = count;
     }
   }
@@ -135,25 +138,12 @@ export class PartReader {
   /** Adds artists, and counts the tracks they perform and those that credit them in any role. */
   addArtists(ids: readonly string[]): void {
     this.#add(ids);
-    const sees = this.scope.seesTrack("track");
-    const count = (onTrack: string, onAlbum: string) => `(
-        SELECT COUNT(*) FROM (
-          SELECT track.id FROM track_credits AS credit JOIN tracks AS track ON track.id = credit.track_id
-          WHERE credit.artist_id = asked.value AND ${onTrack} AND ${sees}
-          UNION
-          SELECT track.id FROM album_credits AS credit
-          JOIN tracks AS track ON track.album_id = credit.album_id
-          WHERE credit.artist_id = asked.value AND ${onAlbum} AND ${sees}
-        )
-      )`;
     this.creditedTrackCounts = {};
-    for (const row of this.scope.rows<{ id: string; performed: number; credited: number }>(
-      `SELECT asked.value AS id,
-        ${count(`credit.role IN (${PERFORMING})`, "credit.role = 'primary'")} AS performed,
-        ${count("TRUE", "TRUE")} AS credited
-      FROM json_each(?3) AS asked`,
-      JSON.stringify(ids),
-    )) {
+    for (const row of countArtistTracks.runSync(this.scope.lib.sql, {
+      profileId: this.scope.profile.id,
+      idsJson: JSON.stringify(ids),
+      performingRolesJson: PERFORMING_ROLES_JSON,
+    })) {
       this.trackCounts[row.id] = row.performed;
       this.creditedTrackCounts[row.id] = row.credited;
     }
@@ -161,55 +151,55 @@ export class PartReader {
 
   addPlaylists(ids: readonly string[]): void {
     this.#add(ids);
-    for (const { id, count } of this.scope.rows<{ id: string; count: number }>(
-      `SELECT value AS id, (
-        SELECT COUNT(*) FROM playlist_entries AS entry JOIN tracks AS track ON track.id = entry.track_id
-        WHERE entry.playlist_id = value AND ${this.scope.seesTrack("track")}
-      ) AS count FROM json_each(?3)`,
-      JSON.stringify(ids),
-    )) {
+    for (const { id, count } of countPlaylistTracks.runSync(this.scope.lib.sql, {
+      profileId: this.scope.profile.id,
+      idsJson: JSON.stringify(ids),
+    })) {
       this.trackCounts[id] = count;
     }
   }
 
   firstAlbums(limit: number, offset = 0): string[] {
-    return this.list(
-      `SELECT album.id FROM albums AS album WHERE ${this.scope.sees("album", "album.id")}
-      ORDER BY album.created_at DESC, album.id DESC LIMIT ?3 OFFSET ?4`,
-      limit,
-      offset,
+    return rowIds(
+      listAlbums.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        limit,
+        offset,
+      }),
     );
   }
 
   firstTracks(limit: number, offset = 0): string[] {
-    return this.list(
-      `SELECT track.id FROM tracks AS track WHERE ${this.scope.seesTrack("track")}
-      ORDER BY ${LISTED_TRACKS} LIMIT ?3 OFFSET ?4`,
-      limit,
-      offset,
+    return rowIds(
+      listTracks.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        limit,
+        offset,
+      }),
     );
   }
 
   lastChanged(kind: ListKind, limit: number, offset = 0): string[] {
-    const sees = kind === "track" ? this.scope.seesTrack("item") : this.scope.sees(kind, "item.id");
-    return this.list(
-      `SELECT item.id FROM ${kind}s AS item JOIN records AS record ON record.id = item.id
-      WHERE ${sees} ORDER BY record.updated_at DESC, item.id DESC LIMIT ?3 OFFSET ?4`,
-      limit,
-      offset,
+    return rowIds(
+      listLastChanged.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        type: kind,
+        limit,
+        offset,
+      }),
     );
   }
 
   /** Artists or playlists, by name. */
   firstNamed(type: "artist" | "playlist", limit: number, offset = 0): string[] {
     refreshTexts(this.scope.lib);
-    return this.list(
-      `SELECT text.id FROM library_texts AS text
-      WHERE text.type = '${type}' AND text.sort_key IS NOT NULL
-        AND ${this.scope.sees(type, "text.id")}
-      ORDER BY text.sort_key, text.id LIMIT ?3 OFFSET ?4`,
-      limit,
-      offset,
+    const query = type === "artist" ? listArtists : listPlaylists;
+    return rowIds(
+      query.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        limit,
+        offset,
+      }),
     );
   }
 
@@ -258,20 +248,25 @@ export class PartReader {
   }
 
   /** The tracks that the page of an album, artist or playlist shows, in its order. */
-  collectionTracks(type: "album" | "artist" | "playlist", id: string, limit: number, offset = 0) {
-    const sees = this.scope.seesTrack("track");
-    const from = {
-      album: `tracks AS track WHERE track.album_id = ?3 AND ${sees} ORDER BY ${LISTED_TRACKS}`,
-      playlist: `playlist_entries AS entry JOIN tracks AS track ON track.id = entry.track_id
-        WHERE entry.playlist_id = ?3 AND ${sees} ORDER BY entry.position`,
-      artist: `tracks AS track WHERE track.id IN (
-          SELECT track_id FROM track_credits WHERE artist_id = ?3
-          UNION ALL
-          SELECT made.id FROM album_credits AS credit
-          JOIN tracks AS made ON made.album_id = credit.album_id WHERE credit.artist_id = ?3
-        ) AND ${sees} ORDER BY ${LISTED_TRACKS}`,
+  collectionTracks(
+    type: "album" | "artist" | "playlist",
+    id: string,
+    limit: number,
+    offset = 0,
+  ): string[] {
+    const query = {
+      album: listAlbumTracks,
+      artist: listArtistTracks,
+      playlist: listPlaylistTracks,
     }[type];
-    return this.list(`SELECT track.id FROM ${from} LIMIT ?4 OFFSET ?5`, id, limit, offset);
+    return rowIds(
+      query.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        id,
+        limit,
+        offset,
+      }),
+    );
   }
 
   collectionType(id: string) {
@@ -293,10 +288,11 @@ export class PartReader {
       this.addTracks(tracks);
     } else {
       this.addArtists([id]);
-      const albumIds = this.list(
-        `SELECT DISTINCT credit.album_id AS id FROM album_credits AS credit
-        WHERE credit.artist_id = ?3 AND ${this.scope.sees("album", "credit.album_id")}`,
-        id,
+      const albumIds = rowIds(
+        listArtistAlbums.runSync(this.scope.lib.sql, {
+          profileId: this.scope.profile.id,
+          artistId: id,
+        }),
       );
       this.#addNamed("album", albumIds);
       const shown = this.addTracks(tracks);
@@ -524,9 +520,7 @@ export function trackIds(
   scope: LibraryScope,
   request: TrackIdsRequest,
 ): { startedAt: string; ids: string[] } {
-  const latest = scope
-    .rows<{ at: string | null }>("SELECT MAX(created_at) AS at FROM tracks")
-    .toArray()[0]!.at;
+  const { created_at: latest } = getLastTrackCreation.runSync(scope.lib.sql);
   const startedAt =
     ("startedAt" in request && request.startedAt) ||
     contextStartTime(latest === null ? [] : [{ createdAt: latest }]);
@@ -568,21 +562,16 @@ export function trackIds(
 /** Lists the artists that have one of these names, or an alias alike. */
 export function artistsNamed(scope: LibraryScope, names: readonly string[]) {
   const wanted = new Set(names.map(artistNameKey));
-  const credits = (owner: "album" | "track") =>
-    `(SELECT COUNT(DISTINCT credit.${owner}_id) FROM ${owner}_credits AS credit
-      WHERE credit.artist_id = ?3 AND ${scope.sees(owner, `credit.${owner}_id`)})`;
   return namesOf(scope, "artist")
     .filter(({ title, aliases }) =>
       [title, ...aliases].some((name) => wanted.has(artistNameKey(name))),
     )
     .map((artist) => ({
       ...artist,
-      credits: scope
-        .rows<{ count: number }>(
-          `SELECT ${credits("album")} + ${credits("track")} AS count`,
-          artist.id,
-        )
-        .toArray()[0]!.count,
+      credits: countArtistCredits.runSync(scope.lib.sql, {
+        profileId: scope.profile.id,
+        artistId: artist.id,
+      }).count,
     }));
 }
 
@@ -591,21 +580,19 @@ function namesOf(
   scope: LibraryScope,
   kind: "album" | "artist",
 ): { id: string; title: string; aliases: string[] }[] {
-  return scope
-    .rows<{ id: string; title: string; aliases: string }>(
-      kind === "album"
-        ? `SELECT item.id, item.title, '[]' AS aliases FROM albums AS item
-          WHERE ${scope.sees("album", "item.id")} ORDER BY item.id`
-        : `SELECT item.id, item.name AS title,
-            (SELECT json_group_array(alias.name) FROM artist_aliases AS alias
-              WHERE alias.artist_id = item.id) AS aliases
-          FROM artists AS item WHERE ${scope.sees("artist", "item.id")} ORDER BY item.id`,
-    )
-    .toArray()
-    .map(({ aliases, ...item }) => ({
-      ...item,
-      aliases: JSON.parse(aliases) as string[],
-    }));
+  const { sql } = scope.lib;
+  const params = {
+    profileId: scope.profile.id,
+  };
+  return kind === "album"
+    ? listAlbumTitles.runSync(sql, params).map((row) => ({
+        ...row,
+        aliases: [],
+      }))
+    : listArtistNames.runSync(sql, params).map(({ aliases_json: aliases, ...row }) => ({
+        ...row,
+        aliases,
+      }));
 }
 
 /** The other albums or artists, those with the likest names first. */
@@ -635,15 +622,12 @@ export function similarCollections(
 
 /** The same, with the playlists that tracks are in. */
 export function entitiesAround(scope: LibraryScope, ids: readonly string[]): PublicLibraryEntity[] {
-  const playlistIds = scope
-    .rows<{ id: string }>(
-      `SELECT DISTINCT entry.playlist_id AS id FROM playlist_entries AS entry
-      WHERE entry.track_id IN (SELECT value FROM json_each(?3))
-        AND ${scope.sees("playlist", "entry.playlist_id")}`,
-      JSON.stringify([...scope.visible("track", ids)]),
-    )
-    .toArray()
-    .map(({ id }) => id);
+  const playlistIds = rowIds(
+    listPlaylistsOfTracks.runSync(scope.lib.sql, {
+      profileId: scope.profile.id,
+      idsJson: JSON.stringify([...scope.visible("track", ids)]),
+    }),
+  );
   return entitiesWithNames(scope, [...new Set([...ids, ...playlistIds])]);
 }
 
@@ -652,31 +636,24 @@ export function contextTrackIds(
   scope: LibraryScope,
   ...[context, startedAt]: Parameters<ContextResolver>
 ): TrackId[] {
-  if (context.kind !== "library" && (context.kind !== "artist" || context.id === null)) {
-    return [];
+  const { sql } = scope.lib;
+  const params = {
+    profileId: scope.profile.id,
+    startedAt: Date.parse(startedAt),
+  };
+  if (context.kind === "library") {
+    return rowIds(listLibraryContext.runSync(sql, params)) as TrackId[];
   }
-  const played =
-    context.kind === "library"
-      ? "TRUE"
-      : `track.id IN (
-          SELECT track_id FROM track_credits WHERE artist_id = ?4 AND role IN (${PERFORMING})
-          UNION ALL
-          SELECT made.id FROM album_credits AS credit
-          JOIN tracks AS made ON made.album_id = credit.album_id
-          WHERE credit.artist_id = ?4 AND credit.role = 'primary'
-        )`;
-  return scope
-    .rows<{ id: TrackId }>(
-      `SELECT track.id FROM tracks AS track
-      WHERE ${played} AND ${scope.seesTrack("track")}
-        -- To the millisecond, which the fraction of a second is not.
-        AND COALESCE(ROUND(unixepoch(track.created_at, 'subsec') * 1000), 0) <= ?3
-      ORDER BY ${LISTED_TRACKS}`,
-      Date.parse(startedAt),
-      ...(context.kind === "artist" ? [context.id!] : []),
-    )
-    .toArray()
-    .map(({ id }) => id);
+  if (context.kind === "artist" && context.id !== null) {
+    return rowIds(
+      listArtistContext.runSync(sql, {
+        ...params,
+        artistId: context.id,
+        performingRolesJson: PERFORMING_ROLES_JSON,
+      }),
+    ) as TrackId[];
+  }
+  return [];
 }
 
 export function playerLibrary(scope: LibraryScope): PlayerLibrary {
