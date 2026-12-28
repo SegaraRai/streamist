@@ -1,5 +1,23 @@
 # @streamist/core
 
+## 0.10.0
+
+### Minor Changes
+
+- Library SQL queries return the text that joins each credit to the one before it (`credits.leading_join`) and whether a track's language comes from its album (`tracks.language_from_album`), so agents can edit credits and languages from query results without losing separators or overriding inherited values.
+
+- An artist whose name holds several, such as "A feat. B", can be split: its credits are replaced in place by credits of each artist, after a preview that shows every artist line that would change. Use Split on the artist page, `streamist artist split`, or the agent tools `preview_artist_split` and `split_artist`. The browser fills in the artists it finds in the name, such as those joined by "&", "/" or "×" and singers given as "(CV. Actor)". Split is unavailable for an artist that no album or track credits.
+
+- A guide explains how to query the library with SQL: the tables and columns, the limits, common mistakes and examples. Read it with `streamist guide queries`, or as an agent with `read_guide`. It replaces `streamist library query --schema` and the agent tool `get_library_schema`.
+
+- Settings hold a library policy: how you want your library organized, in your own words. Agents read it before they edit, with `get_library_policy`, and can read guides such as the one on crediting artists with `read_guide`; only you can change it, in your browser. `streamist policy` and `streamist guide` print them.
+
+- Credits have a vocalist role for those who sing without being named in the artist line, such as the voice actor of a character. Their tracks are listed and played on their artist page like those of a featured artist.
+
+### Patch Changes
+
+- Merging artists no longer leaves the artist credited twice on albums and tracks that credited both in the same role. One credit remains, with the credited name if either had one. The same goes for splitting an artist and for restoring items from the trash after a merge.
+
 ## 0.9.0
 
 ### Minor Changes

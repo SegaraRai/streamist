@@ -1,5 +1,42 @@
 # @streamist/web
 
+## 0.10.0
+
+### Minor Changes
+
+- The credits of an album or a track can be reordered with buttons or Alt and the arrow keys, and the editor shows the artist line that results.
+
+- Library SQL queries return the text that joins each credit to the one before it (`credits.leading_join`) and whether a track's language comes from its album (`tracks.language_from_album`), so agents can edit credits and languages from query results without losing separators or overriding inherited values.
+
+- Right-clicking a link to an album or artist opens the menu of that album or artist, wherever the link is: in a track list, on an album card, in the credits, or in the player. The link stays highlighted while its menu is open. In the browser, the menus also offer to open the page in a new tab and to copy its link, and right-clicking with Shift held opens the browser's own menu.
+
+- Scrolling through timed lyrics no longer jumps back to the current line. The lyrics stay where you scrolled until you press "Sync lyrics", choose a line, scroll back toward the current line, or the music catches up, and they follow the music again when another track starts. The lines also have more space between them.
+
+- An artist whose name holds several, such as "A feat. B", can be split: its credits are replaced in place by credits of each artist, after a preview that shows every artist line that would change. Use Split on the artist page, `streamist artist split`, or the agent tools `preview_artist_split` and `split_artist`. The browser fills in the artists it finds in the name, such as those joined by "&", "/" or "×" and singers given as "(CV. Actor)". Split is unavailable for an artist that no album or track credits.
+
+- Artist pages link a character or group to its vocalists and vocalists to those they sing for. They also show the names that albums and tracks credit the artist by, in place of its aliases. Aliases stay in the edit dialog, which offers credited names that an import would not match to the artist.
+
+- A guide explains how to query the library with SQL: the tables and columns, the limits, common mistakes and examples. Read it with `streamist guide queries`, or as an agent with `read_guide`. It replaces `streamist library query --schema` and the agent tool `get_library_schema`.
+
+- Settings hold a library policy: how you want your library organized, in your own words. Agents read it before they edit, with `get_library_policy`, and can read guides such as the one on crediting artists with `read_guide`; only you can change it, in your browser. `streamist policy` and `streamist guide` print them.
+
+- Credits have a vocalist role for those who sing without being named in the artist line, such as the voice actor of a character. Their tracks are listed and played on their artist page like those of a featured artist.
+
+### Patch Changes
+
+- On small screens, Now Playing shows which device is playing inside the device button at the top right, as it already did on large screens. Tapping the name opens the list of devices.
+
+- Merging artists no longer leaves the artist credited twice on albums and tracks that credited both in the same role. One credit remains, with the credited name if either had one. The same goes for splitting an artist and for restoring items from the trash after a merge.
+
+- The artists of the featured and recently played tracks on the home page link to their pages, and so do those in the listening history.
+
+- Merging or splitting from a menu in search results or a list no longer leaves that page. Only the page of an album or artist that ceases to exist moves on to the one that replaced it, and trying to delete an artist that is still credited no longer leaves its page.
+
+- Updated dependencies:
+  - @streamist/client@0.10.0
+  - @streamist/core@0.10.0
+  - @streamist/player@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
