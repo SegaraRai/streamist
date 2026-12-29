@@ -135,6 +135,14 @@ fetches it with the account's access token, which the players never see. A track
 fetched whole, one after another, and goes on after a lost connection. It plays before all of it has
 arrived: on Android at once, on Windows after the first 256 KB, which Windows insists on.
 
+### Data
+
+- **Windows:** `%LOCALAPPDATA%\{application ID}`. `data` holds the accounts, the library, the saved
+  music unless the user chose another folder, and the originals waiting for conversion; `media` and
+  `images` are the caches. Nothing goes in `%APPDATA%`, which roaming profiles synchronize.
+  `src/data_folder.rs` moves the data of versions up to 0.12 from there.
+- **Android:** the app's internal storage.
+
 ### Logs
 
 The host logs with the macros of `log`, and `src/logging` keeps what they write along with panics and

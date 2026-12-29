@@ -5,6 +5,8 @@ mod backend;
 mod closing;
 #[cfg(target_os = "windows")]
 mod conversion;
+#[cfg(target_os = "windows")]
+mod data_folder;
 mod device_languages;
 mod device_name;
 mod history;
@@ -164,14 +166,14 @@ pub fn run() {
                 app.handle().plugin(update::init())?;
             }
             offline::tell_pages_of(app.handle());
-            let backend = backend::open(
-                app.config(),
-                &app.path().app_data_dir()?,
-                &app.path().app_cache_dir()?,
-            )?;
+            #[cfg(target_os = "windows")]
+            let data = data_folder::open(app.handle())?;
+            #[cfg(not(target_os = "windows"))]
+            let data = app.path().app_data_dir()?;
+            let backend = backend::open(app.config(), &data, &app.path().app_cache_dir()?)?;
             #[cfg(target_os = "windows")]
             app.manage(
-                conversion::start(&app.path().app_data_dir()?, backend.accounts.clone())
+                conversion::start(&data, backend.accounts.clone())
                     .map_err(|error| format!("conversion storage is unavailable: {error}"))?,
             );
             // Start the in-process SSR runtime before opening the window.

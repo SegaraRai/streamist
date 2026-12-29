@@ -16,8 +16,8 @@ use super::{OfflineError, RESERVED_BYTES};
 /// Dedicated subdirectory created inside a user-selected folder to isolate app-managed files.
 const NAME: &str = "Streamist Offline";
 
-/// Ownership marker file containing this installation's data directory path, preventing collisions
-/// with other installations and detecting when a removable drive is disconnected.
+/// Ownership marker file identifying this installation, preventing collisions with other
+/// installations and detecting when a removable drive is disconnected.
 const MARKER: &str = ".streamist";
 
 const CONFIG: &str = "offline-folder.json";
@@ -28,6 +28,35 @@ struct Config {
     chosen: Option<PathBuf>,
     /// Previous storage folders pending cleanup after a relocation.
     left: Vec<PathBuf>,
+    /// Content of this installation's ownership markers; `None` for the path of its data directory.
+    /// Set when that directory moves, since a marker on a disconnected drive cannot be rewritten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    marker: Option<String>,
+}
+
+impl Config {
+    fn read(data: &Path) -> std::io::Result<Self> {
+        match std::fs::read(data.join(CONFIG)) {
+            // Fall back to default config on corruption so the app can still start.
+            Ok(config) => Ok(serde_json::from_slice(&config).unwrap_or_else(|error| {
+                log::warn!("could not read {CONFIG}: {error}");
+                Self::default()
+            })),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Writes atomically via temp file + rename so a crash never leaves a truncated config.
+    fn write(&self, data: &Path) -> std::io::Result<()> {
+        let path = data.join(CONFIG);
+        let unfinished = path.with_added_extension("new");
+        let mut file = std::fs::File::create(&unfinished)?;
+        file.write_all(&serde_json::to_vec(self)?)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&unfinished, &path)
+    }
 }
 
 /// Byte progress of an active folder relocation.
@@ -49,20 +78,38 @@ pub fn is_media(file: &Path) -> bool {
     matches!(extension, Some("media" | "image" | "download"))
 }
 
+/// Returns the default storage folder of the app data directory `data`.
+fn default_folder(data: &Path) -> PathBuf {
+    data.join("offline")
+}
+
+/// Returns the marker of an installation whose app data directory is and always was `data`.
+fn default_marker(data: &Path) -> String {
+    data.to_string_lossy().into_owned()
+}
+
+/// Prepares the app data directory `from` for its move to `to`, so that this installation still owns
+/// a user-selected folder afterwards. Harmless if the move then fails.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn prepare_data_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !from.join(CONFIG).exists() {
+        return Ok(());
+    }
+    let mut config = Config::read(from)?;
+    config.marker.get_or_insert_with(|| default_marker(from));
+    for left in &mut config.left {
+        if *left == default_folder(from) {
+            *left = default_folder(to);
+        }
+    }
+    config.write(from)
+}
+
 impl Folder {
     pub fn open(data: &Path) -> std::io::Result<Self> {
-        let config = match std::fs::read(data.join(CONFIG)) {
-            // Fall back to default config on corruption so the app can still start.
-            Ok(config) => serde_json::from_slice(&config).unwrap_or_else(|error| {
-                log::warn!("could not read {CONFIG}: {error}");
-                Config::default()
-            }),
-            Err(error) if error.kind() == ErrorKind::NotFound => Config::default(),
-            Err(error) => return Err(error),
-        };
         let folder = Self {
             data: data.to_owned(),
-            config: RwLock::new(config),
+            config: RwLock::new(Config::read(data)?),
             moving: Mutex::default(),
         };
         if !folder.is_chosen() {
@@ -72,7 +119,7 @@ impl Folder {
     }
 
     fn default(&self) -> PathBuf {
-        self.data.join("offline")
+        default_folder(&self.data)
     }
 
     pub fn is_chosen(&self) -> bool {
@@ -91,15 +138,20 @@ impl Folder {
     /// Returns `true` if the configured storage folder is currently accessible and owned by this install.
     pub fn is_available(&self) -> bool {
         let config = self.config.read().expect("no change panics");
-        config.chosen.as_ref().is_none_or(|path| self.owns(path))
+        config
+            .chosen
+            .as_ref()
+            .is_none_or(|path| self.owns(&config, path))
     }
 
-    fn marker(&self) -> Vec<u8> {
-        self.data.to_string_lossy().into_owned().into_bytes()
+    fn marker(&self, config: &Config) -> String {
+        let marker = config.marker.clone();
+        marker.unwrap_or_else(|| default_marker(&self.data))
     }
 
-    fn owns(&self, path: &Path) -> bool {
-        std::fs::read(path.join(MARKER)).is_ok_and(|marker| marker == self.marker())
+    fn owns(&self, config: &Config, path: &Path) -> bool {
+        std::fs::read(path.join(MARKER))
+            .is_ok_and(|marker| marker == self.marker(config).as_bytes())
     }
 
     /// Creates and marks the target offline folder inside `parent`, or prepares the default folder if `None`.
@@ -109,16 +161,17 @@ impl Folder {
             std::fs::create_dir_all(&path)?;
             return Ok(path);
         };
-        if self.owns(parent) {
+        let config = self.config.read().expect("no change panics");
+        if self.owns(&config, parent) {
             return Ok(parent.to_owned());
         }
         let path = parent.join(NAME);
-        if !self.owns(&path) {
+        if !self.owns(&config, &path) {
             std::fs::create_dir_all(&path)?;
             if std::fs::read_dir(&path)?.next().is_some() {
                 return Err(OfflineError::InUse);
             }
-            std::fs::write(path.join(MARKER), self.marker())?;
+            std::fs::write(path.join(MARKER), self.marker(&config))?;
         }
         Ok(path)
     }
@@ -135,16 +188,18 @@ impl Folder {
 
     /// Attempts to clean up previously abandoned storage folders.
     pub fn clear_left(&self) {
-        let left = self.config.read().expect("no change panics").left.clone();
-        if left.is_empty() {
+        let config = self.config.read().expect("no change panics").clone();
+        if config.left.is_empty() {
             return;
         }
-        let remaining: Vec<_> = left
-            .into_iter()
+        let remaining: Vec<_> = config
+            .left
+            .iter()
             .filter(|path| {
                 // Keep entries on disconnected drives queued until the drive reconnects.
-                !(*path == self.default() || self.owns(path)) || !self.clear(path)
+                !(**path == self.default() || self.owns(&config, path)) || !self.clear(path)
             })
+            .cloned()
             .collect();
         if let Err(error) = self.change(|config| config.left = remaining) {
             log::error!("could not record the offline folder: {error}");
@@ -180,14 +235,7 @@ impl Folder {
         let mut config = self.config.write().expect("no change panics");
         let mut changed = config.clone();
         change(&mut changed);
-        // Write atomically via temp file + rename so a crash never leaves a truncated config.
-        let path = self.data.join(CONFIG);
-        let unfinished = path.with_added_extension("new");
-        let mut file = std::fs::File::create(&unfinished)?;
-        file.write_all(&serde_json::to_vec(&changed)?)?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&unfinished, &path)?;
+        changed.write(&self.data)?;
         *config = changed;
         Ok(())
     }
@@ -243,5 +291,48 @@ impl Folder {
         }
         *self.moving.lock().expect("no move panics") = Some(progress);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owns_a_chosen_folder_after_the_data_moves() {
+        let root = std::env::temp_dir().join(oauth2::CsrfToken::new_random().secret());
+        let (before, after) = (root.join("before"), root.join("after"));
+        let (drive, unplugged) = (root.join("drive"), root.join("unplugged"));
+        for path in [&before, &drive] {
+            std::fs::create_dir_all(path).unwrap();
+        }
+        let folder = Folder::open(&before).unwrap();
+        let chosen = folder.prepare(Some(&drive)).unwrap();
+        folder.switch(&chosen).unwrap();
+        // A file that was playing when the user chose the folder.
+        std::fs::create_dir_all(before.join("offline/a")).unwrap();
+        std::fs::write(before.join("offline/a/f1.media"), "one").unwrap();
+
+        // The drive can be missing while the data moves.
+        std::fs::rename(&drive, &unplugged).unwrap();
+        prepare_data_move(&before, &after).unwrap();
+        std::fs::rename(&before, &after).unwrap();
+        let folder = Folder::open(&after).unwrap();
+        assert!(!folder.is_available());
+        std::fs::rename(&unplugged, &drive).unwrap();
+        assert!(folder.is_available());
+        assert_eq!(folder.path(), chosen);
+
+        folder.clear_left();
+        assert!(!after.join("offline").exists());
+        assert!(folder.config.read().unwrap().left.is_empty());
+
+        // The same installation still recognizes and marks folders alike.
+        assert_eq!(folder.prepare(Some(&drive)).unwrap(), chosen);
+        let other = root.join("other");
+        let other = folder.prepare(Some(&other)).unwrap();
+        folder.switch(&other).unwrap();
+        assert!(Folder::open(&after).unwrap().is_available());
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

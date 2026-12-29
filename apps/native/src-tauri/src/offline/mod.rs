@@ -15,6 +15,8 @@ pub mod sync;
 
 pub use database::Database;
 pub use error::OfflineError;
+#[cfg(target_os = "windows")]
+pub use folder::prepare_data_move;
 pub use library::LibraryError;
 #[cfg(test)]
 pub use library::Step;
