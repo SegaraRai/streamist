@@ -22,7 +22,7 @@
 <!-- Hidden on Android, where system back gestures and buttons handle navigation. -->
 <div {...style("hidden -ml-2 flex-none title-bar:flex")}>
   <button
-    {...style("button-icon")}
+    {...style("button-icon title-bar-button-colors")}
     type="button"
     disabled={!canGoBack}
     aria-label={$t`Back`}
@@ -34,7 +34,7 @@
     <span {...style("icon-lucide--chevron-left text-xl")}></span>
   </button>
   <button
-    {...style("button-icon")}
+    {...style("button-icon title-bar-button-colors")}
     type="button"
     disabled={!canGoForward}
     aria-label={$t`Forward`}

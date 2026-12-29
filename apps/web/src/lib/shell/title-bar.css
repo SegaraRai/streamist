@@ -81,20 +81,28 @@
   }
 }
 
-/* A button right beside the window's own takes their shape and colors. */
-@utility title-bar-button {
+/* A button in the title bar takes the colors of the window's own, also while the window is inactive. */
+@utility title-bar-button-colors {
   :root[data-title-bar] & {
     --hover: color-mix(in srgb, currentColor 10%, transparent);
 
-    width: 46px;
-    height: 48px;
-    border-radius: 0;
     color: var(--ink);
-    outline-offset: -2px;
   }
 
   :root[data-title-bar][data-window-active="false"] &:not(:hover, :focus-visible) > * {
     opacity: 0.45;
+  }
+}
+
+/* One right beside the window's own takes their shape too. */
+@utility title-bar-button {
+  @apply title-bar-button-colors;
+
+  :root[data-title-bar] & {
+    width: 46px;
+    height: 48px;
+    border-radius: 0;
+    outline-offset: -2px;
   }
 }
 

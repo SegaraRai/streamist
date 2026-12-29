@@ -617,7 +617,7 @@
       hidden={playbackRoute}
     >
       <button
-        {...style("button-icon shell:hidden")}
+        {...style("button-icon title-bar-button-colors shell:hidden")}
         aria-label={$t`Open navigation`}
         onclick={() => {
           app.player.ui.queueOpen = false;
