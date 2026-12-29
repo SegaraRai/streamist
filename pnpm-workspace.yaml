@@ -21,9 +21,9 @@ catalog:
   "@napi-rs/keyring": ^2.1.3
   "@simplewebauthn/browser": ^14.2.0
   "@simplewebauthn/server": ^14.2.1
-  "@stillwind/cli": ^0.20.1
-  "@stillwind/integration": ^0.20.1
-  "@stillwind/plugin-iconify": ^0.20.1
+  "@stillwind/cli": ^0.20.2
+  "@stillwind/integration": ^0.20.2
+  "@stillwind/plugin-iconify": ^0.20.2
   "@sveltejs/adapter-cloudflare": ^10.0.1
   "@sveltejs/adapter-static": ^4.0.1
   "@sveltejs/kit": ^3.5.3
@@ -44,7 +44,7 @@ catalog:
   open: ^11.0.4
   picocolors: ^1.1.1
   reylo: ^0.13.0
-  stillwind: ^0.20.1
+  stillwind: ^0.20.2
   svelte: ^5.62.0
   svelte-check: ^4.8.1
   svelte2tsx: ^0.7.67
