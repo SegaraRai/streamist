@@ -41,7 +41,7 @@ msgstr "Albums"
 msgid "Artists"
 msgstr "Artists"
 
-#: src/platform/web/LoginPage.svelte:28
+#: src/platform/web/LoginPage.svelte:38
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
@@ -111,7 +111,7 @@ msgstr "Connect to your server"
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:69
+#: src/platform/web/LoginPage.svelte:79
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -468,7 +468,7 @@ msgstr "Show this list"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/platform/web/LoginPage.svelte:35
+#: src/platform/web/LoginPage.svelte:45
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -619,7 +619,7 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/platform/web/LoginPage.svelte:72
+#: src/platform/web/LoginPage.svelte:82
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
@@ -675,7 +675,7 @@ msgstr "Updating…"
 msgid "Use the default folder"
 msgstr "Use the default folder"
 
-#: src/platform/web/LoginPage.svelte:60
+#: src/platform/web/LoginPage.svelte:70
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
@@ -700,7 +700,7 @@ msgstr "Volume up or down"
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/platform/web/LoginPage.svelte:69
+#: src/platform/web/LoginPage.svelte:79
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 
@@ -708,7 +708,7 @@ msgstr "Waiting for passkey…"
 msgid "Waiting to be saved offline"
 msgstr "Waiting to be saved offline"
 
-#: src/platform/web/LoginPage.svelte:57
+#: src/platform/web/LoginPage.svelte:67
 msgid "Welcome back"
 msgstr "Welcome back"
 

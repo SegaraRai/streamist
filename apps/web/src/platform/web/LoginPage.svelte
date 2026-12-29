@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { onMount } from "svelte";
 
   import { loginWithPasskey } from "#lib/auth.ts";
   import { useClient } from "#lib/client-context.svelte.ts";
@@ -16,6 +17,15 @@
 
   let pending = $state(false);
   let error = $state<UiMessage | null>(null);
+
+  // Browsers withhold the session cookie (`SameSite=Strict`) when a link in another site or app opens
+  // the page, so the server sends even a signed-in user here. Requests of this page do carry it.
+  onMount(async () => {
+    const session = await fetch("/api/session").catch(() => null);
+    if (session?.ok && !pending) {
+      window.location.replace(safeReturnTo(returnTo));
+    }
+  });
 
   async function submit() {
     pending = true;
