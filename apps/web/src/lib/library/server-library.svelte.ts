@@ -157,7 +157,7 @@ export class ServerLibrary implements LibraryReader {
           onanswer: ({ counts }) => {
             this.counts = counts;
           },
-          // Tag views include entity counts when loaded.
+          // Components that show tags report failures themselves, so do not report them globally.
           onfail: name === "settings" ? undefined : onfail,
           get pending() {
             return pending();

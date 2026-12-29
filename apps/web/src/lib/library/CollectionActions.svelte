@@ -138,7 +138,10 @@
     }
   });
 
-  /** Refreshes the collection contents when opening a dialog, if available. */
+  /**
+   * Refreshes the collection contents when opening a dialog, if available. Failures are not thrown
+   * because the dialogs work without the contents.
+   */
   function readContents(done?: (contents: WholeContents) => void) {
     const { id } = collection;
     void read.load(() => app.library.collectionContents(id), {

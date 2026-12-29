@@ -15,7 +15,8 @@ pub struct Match {
     pub rank: MatchRank,
 }
 
-/// SQL pre-filter predicates to narrow candidate rows before running the full matcher.
+/// SQL pre-filter predicates to narrow candidate rows before running the full matcher. Every match
+/// must satisfy them, or it would be lost here.
 fn narrowing(needle: &str, parameters: &mut Vec<Value>) -> String {
     let words: Vec<String> = needle
         .split_whitespace()

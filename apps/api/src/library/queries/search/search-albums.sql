@@ -11,7 +11,8 @@ WITH
 SELECT album.id, text.folded, text.letters
 FROM seen_albums AS album CROSS JOIN library_texts AS text ON text.id = album.id
 WHERE album.profile_id = :profileId
-  -- Prefilter candidates so the JS matcher inspects minimal non-matching rows.
+  -- Prefilter candidates so the JS matcher inspects minimal non-matching rows. Every match must
+  -- satisfy these conditions, or it would be lost here.
   AND instr(text.folded, :symbols) > 0
   AND NOT EXISTS (
     SELECT 1 FROM word
