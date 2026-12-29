@@ -26,6 +26,15 @@
     - queries-know-files
     - reads-ask-the-database
     - servers-send-no-whole-library
+"@streamist/api@0.12.0":
+  dir: apps/api
+  intents:
+    - albums-line-up
+    - backups-on-demand
+    - databases-start-at-eleven
+    - hash-local-audio
+    - late-files-follow-merges
+    - shelves-change-daily
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -193,6 +202,13 @@
   intents:
     - reads-ask-the-database
     - servers-send-no-whole-library
+"@streamist/cli@0.12.0":
+  dir: packages/cli
+  intents:
+    - backups-on-demand
+    - chosen-tracks-say-so
+    - hash-local-audio
+    - sign-in-says-what-it-does
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -293,6 +309,10 @@
     - questions-find-tables
     - shelves-know-rules
     - voices-get-credit
+"@streamist/core@0.12.0":
+  dir: packages/core
+  intents:
+    - backups-on-demand
 "@streamist/core@0.3.0":
   dir: packages/core
   intents:
@@ -373,6 +393,22 @@
     - pages-skip-own-links
     - pages-stay-at-hand
     - troubles-leave-traces
+"@streamist/native@0.12.0":
+  dir: apps/native
+  intents:
+    - albums-line-up
+    - backups-on-demand
+    - dialogs-keep-their-track
+    - edits-ask-before-leaving
+    - even-panel-headers
+    - late-files-follow-merges
+    - loading-shows-the-logo
+    - lower-web-logo
+    - merges-name-artists
+    - panels-keep-the-focus
+    - shelves-change-daily
+    - sign-in-says-what-it-does
+    - tracks-lead-into-albums
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -618,6 +654,23 @@
     - reads-stay-current
     - spicy-moons-arrive
     - updates-shrink-to-fit
+"@streamist/web@0.12.0":
+  dir: apps/web
+  intents:
+    - albums-line-up
+    - backups-on-demand
+    - dialogs-keep-their-track
+    - edits-ask-before-leaving
+    - even-panel-headers
+    - late-files-follow-merges
+    - loading-shows-the-logo
+    - lower-web-logo
+    - merges-name-artists
+    - panels-keep-the-focus
+    - search-engines-stay-out
+    - shelves-change-daily
+    - sign-in-says-what-it-does
+    - tracks-lead-into-albums
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:

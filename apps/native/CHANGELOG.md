@@ -1,5 +1,37 @@
 # @streamist/native
 
+## 0.12.0
+
+### Minor Changes
+
+- The page of all albums can be sorted by the date added, title, artist or release date, each in both directions, and the page of all playlists by title in both directions or by the last update. Each device remembers the choice. By artist, the albums of each are listed with the latest release first, and albums without a release date always come last among those sorted by it.
+
+- The instance owner can back up the accounts and every library at any time, not only once a day: with "Back up now" on the Instance page, `streamist backups run`, or the `start_backup` agent tool. A backup cannot be started while another one runs, nor from 15 minutes before the daily one until 5 minutes after it.
+
+- The home page shows two rows of albums picked at random from the whole library, in place of the first five tracks. They change every day, and a profile sees the same ones on all its devices.
+
+- Playing a track from the search results, the recently played tracks on the home page or the player's history now continues with the rest of its album, instead of every other track found or listed. "Your tracks" on the home page continues with the rest of the library instead of stopping after five tracks. Tracks played from within a playlist are recorded in the playback history as played from that playlist.
+
+### Patch Changes
+
+- The menu of the playing track, and the dialogs opened from it, keep their track when the next one starts. Before, they switched to the track that had started: saving an edit wrote the title, lyrics and the rest to it, and adding to a playlist or deleting acted on it. When an agent asks for confirmation while the full player is open, its buttons can be pressed.
+
+- Closing a dialog in which you edit a track, album or artist, or split an artist, asks before it discards your changes. So do going to another page and closing the page or the Windows app while such changes are not saved. In the Android app, the back button closes an open dialog instead of leaving the page behind it.
+
+- The heading of the playback panel stays in one row with the page's header in a narrow window too, and with the window's buttons in the Windows app, whether the panel shows what is playing or the queue. So does the logo in the navigation on phones. The sidebar no longer slides away over an open playback panel when the window gets too narrow for it. In a low window only the links in the sidebar scroll, so the profile switcher is no longer behind the player.
+
+- Merging an album while files for it are still being uploaded or converted no longer brings the merged album back with the files that finish later. Tracks, images and attachments go to the album that was kept, whose title and artwork stay as they are. Images added to an artist that is merged meanwhile go to the other artist too, instead of failing.
+
+- The sign-in and registration pages show the passkey icon only on the button that uses a passkey, and the passkeys in Settings have the same icon. While a whole page loads, the logo pulses as it does when the apps start, instead of the spinning disc that also stands for tracks.
+
+- The page's header is a little taller on large screens, so the logo in the sidebar no longer sits too close to the top, and the page's artwork in it is larger. The Windows app keeps both sizes, as the header is its title bar. The page's name in the header is larger everywhere.
+
+- Merging an album shows the artist of each album you can merge it into, in the menu, in the search, and before you confirm, so albums with the same title can be told apart.
+
+- While the navigation or the playback panel lies over the page on a small screen, the keyboard no longer reaches what is behind it. The focus moves into the panel as it opens and back as it closes, and Escape closes the navigation as it does the playback panel.
+
+- The sign-in page says what Streamist does: "Play your music anywhere." It no longer calls playback lossless, since music streams as compact Opus versions. In Japanese, its text breaks between phrases in browsers that support it. The descriptions of the installable web app and of the CLI package on npm are clearer too.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -1,5 +1,26 @@
 # @streamist/api
 
+## 0.12.0
+
+### Minor Changes
+
+- The page of all albums can be sorted by the date added, title, artist or release date, each in both directions, and the page of all playlists by title in both directions or by the last update. Each device remembers the choice. By artist, the albums of each are listed with the latest release first, and albums without a release date always come last among those sorted by it.
+
+- The instance owner can back up the accounts and every library at any time, not only once a day: with "Back up now" on the Instance page, `streamist backups run`, or the `start_backup` agent tool. A backup cannot be started while another one runs, nor from 15 minutes before the daily one until 5 minutes after it.
+
+- An instance has to run v0.11.0 before it can be updated to this release: one that is older stops the deployment without being changed. Library backups made before the instance ran v0.11.0 have to be converted before they can be restored; deploy/RESTORE.md says how.
+
+### Patch Changes
+
+- `streamist hash PATH` prints the hash of the decoded audio of local files, for each track that importing them would make. It is the `pcm_sha256` that the library records, so you can look up whether the library already has the same audio. The `queries` guide now says how the hash is made and how to reproduce it with FFmpeg.
+
+- Merging an album while files for it are still being uploaded or converted no longer brings the merged album back with the files that finish later. Tracks, images and attachments go to the album that was kept, whose title and artwork stay as they are. Images added to an artist that is merged meanwhile go to the other artist too, instead of failing.
+
+- The home page shows two rows of albums picked at random from the whole library, in place of the first five tracks. They change every day, and a profile sees the same ones on all its devices.
+
+- Updated dependencies:
+  - @streamist/core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
