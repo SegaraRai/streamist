@@ -1,5 +1,31 @@
 # @streamist/native
 
+## 0.11.0
+
+### Minor Changes
+
+- The Windows and Android apps no longer hold the whole library in memory, so that libraries of 100,000 tracks work on phones. The library is still on the device for browsing, searching and editing offline. After updating, the apps perform one full library sync from the server; downloaded offline music is preserved.
+
+- Album, artist, and playlist pages now prefetch their data on link hover. Direct page loads (including lists and search results) no longer fetch data twice, and revisiting a page renders cached data immediately even after library changes.
+
+- The trash, playback history, settings, imports, and instance pages now open without blocking on the server and immediately display cached data when revisited. Individual lists on the settings and instance pages that fail to load can be retried separately.
+
+### Patch Changes
+
+- The Android app now forwards request bodies (such as metadata edits) from the WebView instead of dropping them and causing the server to reject requests.
+
+- The Windows and Android apps show the Streamist logo while they start, instead of an empty window.
+
+- The native apps now cache loaded images on disk across restarts, so covers and scans open faster and use less data. Signing out clears the cache. On Android, large scans that time out after 30 seconds now load on retry.
+
+- The image viewer now loads original images from a stable URL, so previously viewed images open from cache instead of being re-downloaded.
+
+- Artist pages now immediately display the track count regardless of where they were navigated from, and render the exact number of album placeholders. The tags list does the same.
+
+- Artist and album pages no longer link to themselves: in their lists and track details, the page's own artist or album is plain text. On touch screens, tapping that name in a track row now plays the track.
+
+- The Windows and Android apps now keep a log of errors to help find the cause of a problem. Windows writes it to `%LOCALAPPDATA%\app.streamist.player\logs`, up to about 2 MB, and Android to the system log under the tag `streamist`.
+
 ## 0.10.0
 
 ## 0.9.0

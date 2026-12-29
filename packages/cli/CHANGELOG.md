@@ -1,5 +1,21 @@
 # @streamist/cli
 
+## 0.11.0
+
+### Minor Changes
+
+- Pages, search, agent tools and CLI commands read only what they need from the library, so they stay fast in large libraries. Search results from agents and the CLI now match the search page, including by release year and artist line. The CLI needs a server of this version.
+
+### Patch Changes
+
+- The server no longer sends a whole library at once: `GET /api/library/snapshot` and `GET /api/library/sync` are gone, and `GET /api/bootstrap` needs a `view`. Update the Windows and Android apps along with the server: older ones cannot load the library from it. `streamist library usage` no longer lists the sync history, which is not kept any more.
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.11.0
+  - @streamist/cli-linux-arm64@0.11.0
+  - @streamist/cli-linux-x64@0.11.0
+  - @streamist/cli-win32-x64@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

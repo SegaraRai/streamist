@@ -1,5 +1,66 @@
 # @streamist/web
 
+## 0.11.0
+
+### Minor Changes
+
+- The Windows and Android apps no longer hold the whole library in memory, so that libraries of 100,000 tracks work on phones. The library is still on the device for browsing, searching and editing offline. After updating, the apps perform one full library sync from the server; downloaded offline music is preserved.
+
+- The web app no longer loads the whole library, whatever its size. Offline, it shows the music saved on the device with its albums, artists and playlists, and editing needs a connection. The apps keep the whole library and offline editing.
+
+- In large libraries, the web track list and search now fetch only the visible items from the server, so they load immediately without waiting for the full library.
+
+- In large libraries, list, album, artist, and playlist pages as well as edit dialogs on the web now fetch only the data they display from the server, and playback starts without waiting for the entire library to load.
+
+- Album, artist, and playlist pages now prefetch their data on link hover. Direct page loads (including lists and search results) no longer fetch data twice, and revisiting a page renders cached data immediately even after library changes.
+
+- The trash, playback history, settings, imports, and instance pages now open without blocking on the server and immediately display cached data when revisited. Individual lists on the settings and instance pages that fail to load can be retried separately.
+
+### Patch Changes
+
+- The app now detects network reconnection within seconds regardless of how long the connection was lost, even when a VPN prevents the browser from reporting offline/online state changes.
+
+- Menus of playlists and of albums or artists to merge into, when opened with the keyboard, focus their first item once it has loaded.
+
+- Editing an album, artist, or track now fetches the latest data from the library instead of using cached list data. Splitting and merging now include all tracks in paginated collections, and lists that fail to refresh display a stale-data warning.
+
+- "Export files" can be chosen again in the menus of albums, artists and playlists in lists.
+
+- Exporting files is no longer offered while there is no connection, as the server prepares the files.
+
+- Failed profile and name saves now display an error message, and lists on the settings pages, trash, and playback history that fail to load can be retried.
+
+- Without a connection, the web app opens the music saved on the device at once, even when requests hang instead of failing, as they do behind a VPN.
+
+- Library changes made on another device now update in every open browser tab, not just the first tab to receive the notification.
+
+- The settings no longer say that browsers keep the whole library, or that the apps are a browser.
+
+- A browser that opens Streamist while a new version is being deployed no longer remembers a script as missing, which could keep pages from loading afterwards.
+
+- The image viewer now loads original images from a stable URL, so previously viewed images open from cache instead of being re-downloaded.
+
+- Artist pages now immediately display the track count regardless of where they were navigated from, and render the exact number of album placeholders. The tags list does the same.
+
+- Pages, search results, menus, and playback history now display loading placeholders, and failed page loads can be retried. Profile visibility can only be saved after its rules have finished loading.
+
+- Artist and album pages no longer link to themselves: in their lists and track details, the page's own artist or album is plain text. On touch screens, tapping that name in a track row now plays the track.
+
+- Loading placeholders for lists now match the layout and columns of the album, artist, playlist, and track rows they replace.
+
+- Loading placeholders now appear in menus and align with track rows in lists and the playback queue. Forms indicate when they are not yet editable, and artists and profiles no longer display zero while counts are loading.
+
+- Lists, pages, menus, and the player now invalidate cached data when the library changes while retaining displayed data if a refresh fails. Starting playback from a list no longer overwrites a list selected more recently.
+
+- Opening Streamist from a link in another app or site no longer asks a signed-in user to sign in again.
+
+- On small screens, the header shows an available app update as an icon, which no longer overlaps the Streamist logo.
+
+- Updated dependencies:
+  - @streamist/client@0.11.0
+  - @streamist/core@0.11.0
+  - @streamist/player@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
