@@ -1,5 +1,18 @@
 # @streamist/api
 
+## 0.12.1
+
+### Patch Changes
+
+- Changes to the display name, language, profiles, library policy, connected apps, sign-ins, passkeys, trash, and erased history show on other devices at once. What is being edited there is kept: for the library policy and the visibility of a profile, a notice says that something else was saved and offers to show it.
+
+- The list of connected apps always starts with the app it is shown in. An app that had renewed its access more recently could come before it.
+
+- Saving the visibility of a profile no longer overwrites what was saved on another device since the page was opened.
+
+- Updated dependencies:
+  - @streamist/core@0.12.1
+
 ## 0.12.0
 
 ### Minor Changes

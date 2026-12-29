@@ -1,5 +1,15 @@
 # @streamist/cli
 
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.12.1
+  - @streamist/cli-linux-arm64@0.12.1
+  - @streamist/cli-linux-x64@0.12.1
+  - @streamist/cli-win32-x64@0.12.1
+
 ## 0.12.0
 
 ### Minor Changes

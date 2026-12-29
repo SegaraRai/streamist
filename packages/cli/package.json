@@ -1,6 +1,6 @@
 {
   "name": "@streamist/cli",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Manage a self-hosted Streamist library from the command line",
   "license": "MIT",
   "repository": {

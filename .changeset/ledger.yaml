@@ -35,6 +35,12 @@
     - hash-local-audio
     - late-files-follow-merges
     - shelves-change-daily
+"@streamist/api@0.12.1":
+  dir: apps/api
+  intents:
+    - account-changes-everywhere
+    - own-app-first
+    - profile-edits-conflict
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -409,6 +415,17 @@
     - shelves-change-daily
     - sign-in-says-what-it-does
     - tracks-lead-into-albums
+"@streamist/native@0.12.1":
+  dir: apps/native
+  intents:
+    - account-changes-everywhere
+    - disabled-buttons-do-not-react
+    - header-fills-its-height
+    - profile-edits-conflict
+    - seek-bar-leaves-buttons
+    - settings-lines
+    - title-bar-buttons-one-color
+    - windows-data-in-local
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -671,6 +688,16 @@
     - shelves-change-daily
     - sign-in-says-what-it-does
     - tracks-lead-into-albums
+"@streamist/web@0.12.1":
+  dir: apps/web
+  intents:
+    - account-changes-everywhere
+    - disabled-buttons-do-not-react
+    - header-fills-its-height
+    - profile-edits-conflict
+    - seek-bar-leaves-buttons
+    - settings-lines
+    - title-bar-buttons-one-color
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
