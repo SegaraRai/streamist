@@ -7,21 +7,25 @@ use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("local")) {
-        return match streamist_transcoder::convert_local().await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("{error}");
-                ExitCode::FAILURE
-            }
-        };
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let result = match args.first().and_then(|command| command.to_str()) {
+        Some("local") => streamist_transcoder::convert_local().await,
+        Some("hash") => streamist_transcoder::hash_local(&args[1..]),
+        _ => return serve().await,
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
     }
-    serve().await
 }
 
 #[cfg(not(feature = "server"))]
 async fn serve() -> ExitCode {
     eprintln!("usage: streamist-transcoder local INPUT < request.json > result.json");
+    eprintln!("{}", streamist_transcoder::HASH_USAGE);
     ExitCode::from(2)
 }
 

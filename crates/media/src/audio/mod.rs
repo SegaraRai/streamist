@@ -13,7 +13,7 @@ pub use analysis::Analysis;
 pub use decode::{Container, Decoder};
 pub use encode::opus::SAMPLE_RATE;
 pub use job::{Encoded, Job, Limits, Range, Variant};
-pub use pipeline::{Input, encode};
+pub use pipeline::{Input, encode, hash_pcm};
 
 use encode::opus::Encoder;
 use resample::Resampler;

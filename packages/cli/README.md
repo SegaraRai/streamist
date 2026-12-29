@@ -89,6 +89,23 @@ On other platforms, build the converter from a checkout with
 `cargo build --release -p streamist-transcoder --no-default-features`, and name it with
 `--transcoder PATH` or the `STREAMIST_TRANSCODER` environment variable.
 
+### Checking files against the library
+
+```sh
+streamist hash "D:\Music\Album"
+streamist library query "SELECT id, title, file_name FROM tracks WHERE pcm_sha256 = 'HASH'"
+```
+
+`hash` prints the SHA-256 of the decoded audio of each track that importing the path would make, cut
+with the CUE sheet if there is one. The library records the same hash as `pcm_sha256`, so you can find
+out whether it already has the audio, even with other tags or in another lossless format. It runs on
+your computer and needs no sign-in. `--cue-encoding` works as for `upload`, and
+`--ignore-embedded-cue` hashes a file as one track although it holds a CUE sheet.
+
+Lossy files, such as MP3, decode slightly differently in every decoder, so their hashes match only
+those from Streamist itself, and another version of it may give others. `streamist guide queries`
+says how the hash is made.
+
 ## Download music
 
 ```sh

@@ -84,6 +84,24 @@ GROUP BY pcm_sha256
 HAVING count(*) > 1
 ```
 
+`pcm_sha256` is the SHA-256 of the track's decoded samples before any downmixing or resampling, as
+little-endian 32-bit floats (full scale is 1.0) interleaved in the file's channel order. To see
+whether local files are already in the library, run `streamist hash PATH` with the CLI, which
+hashes each track that importing the path would make, and look up the results:
+
+```sql
+SELECT id AS track_id, title, file_name FROM tracks WHERE pcm_sha256 IN ('…', '…')
+```
+
+Without the CLI, FFmpeg gives the same hash for a lossless file that is one track:
+`ffmpeg -v error -i song.flac -map 0:a:0 -f f32le -c:a pcm_f32le - | sha256sum`. Two cases need care:
+
+- Lossy files, such as MP3 and AAC, decode slightly differently in every decoder. Only Streamist
+  gives the same hash, and another version of it may not, so a different hash does not prove that
+  the audio differs. For the same file, compare `sha256` in `source_files` instead.
+- Tracks split with a CUE sheet run from their `INDEX 01` to that of the next track. The first one
+  starts at the beginning of the file. Silence that `PREGAP` and `POSTGAP` add is left out.
+
 **Missing values are represented as `NULL` or absent rows.** For example, an album without artwork
 has `artwork_id IS NULL`.
 

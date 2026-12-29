@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from "node:crypto";
+import { basename } from "node:path";
 
 import { Option, type Command } from "@commander-js/extra-typings";
 import { CUE_TEXT_ENCODINGS } from "@streamist/core/cue";
@@ -7,6 +8,7 @@ import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";
 import { intUpTo } from "../shared/options.ts";
+import { binaryHasher, hashTracks } from "./hash.ts";
 import { locateTranscoder } from "./transcoder.ts";
 import { binaryTranscoder, planSources, uploadSource } from "./upload.ts";
 
@@ -59,6 +61,40 @@ export function registerUpload(program: Command) {
           log: (message) => ctx.out.info(message),
         });
         process.stdout.write(JSON.stringify(outcome) + "\n");
+      }
+    });
+}
+
+export function registerHash(program: Command) {
+  program
+    .command("hash")
+    .description("Print the pcm_sha256 that importing local audio would record for each track")
+    .argument("<path>", "CUE sheet, audio file or directory")
+    .option("--transcoder <path>", "Transcoder binary instead of the bundled one")
+    .option("--ignore-embedded-cue", "Hash files with an embedded CUE sheet as one track")
+    .addOption(
+      new Option(
+        "--cue-encoding <encoding>",
+        "Text encoding for CUE sheets when auto-detection fails",
+      ).choices(CUE_TEXT_ENCODINGS),
+    )
+    .action(async (input, options, command) => {
+      const ctx = contextOf(command);
+      const binary = locateTranscoder({
+        explicit: options.transcoder ?? process.env.STREAMIST_TRANSCODER,
+      });
+      const tracks = await hashTracks(input, binaryHasher(binary), options);
+      ctx.out.data(tracks, () => {
+        ctx.out.table(tracks, [
+          { header: "PCM SHA-256", value: (t) => t.pcmSha256 },
+          { header: "TRACK", value: (t) => t.trackNumber },
+          { header: "FILE", value: (t) => basename(t.path) },
+        ]);
+      });
+      if (tracks.some(({ lossless }) => !lossless)) {
+        ctx.out.warn(
+          "Hashes of lossy files depend on the decoder: only Streamist gives the same ones, and another version may not.",
+        );
       }
     });
 }

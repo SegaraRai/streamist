@@ -16,7 +16,7 @@ pub use loudness::{
     HISTOGRAM_BINS, HISTOGRAM_FLOOR, HISTOGRAM_STEP, Loudness, integrated_from_histogram,
 };
 pub use silence::{Gap, Silence};
-pub use source::{SourceAnalysis, SourceAnalyzer};
+pub use source::{PcmHasher, SourceAnalysis, SourceAnalyzer};
 pub use spectrum::{SPECTRUM_BINS, SPECTRUM_CEIL_DB, SPECTRUM_FLOOR_DB, Spectrum};
 pub use waveform::Waveform;
 

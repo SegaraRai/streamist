@@ -367,6 +367,14 @@ async fn frame_ranges_add_directive_silence_to_every_bitrate() {
     // The tone repeats exactly every second, so only ranges of other lengths hash apart.
     assert_eq!(second.signal.pcm_sha256, padded.signal.pcm_sha256);
     assert_ne!(second.signal.pcm_sha256, tail.signal.pcm_sha256);
+    // The `hash` command reproduces them from the file.
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), sine_wav(2.0, 44_100)).unwrap();
+    let hashed = crate::hash::hash_file(file.path(), &[(75, Some(150)), (120, None)]).unwrap();
+    assert_eq!(
+        hashed.pcm_sha256,
+        [&*second.signal.pcm_sha256, &*tail.signal.pcm_sha256]
+    );
     // The padded range starts with one second of directive silence.
     let start = padded.silence.audible_start_ms.unwrap();
     assert!((990..=1_010).contains(&start), "{start}");

@@ -13,7 +13,7 @@ import { registerMembers } from "../members/commands.ts";
 import { registerPlayback } from "../playback/commands.ts";
 import { registerProfiles } from "../profiles/commands.ts";
 import { registerSignins } from "../signins/commands.ts";
-import { registerJobs, registerUpload } from "../upload/commands.ts";
+import { registerHash, registerJobs, registerUpload } from "../upload/commands.ts";
 import { registerUser } from "../user/commands.ts";
 
 export function createProgram() {
@@ -45,6 +45,7 @@ Run streamist <command> --help for details.`,
   registerUpload(program);
   registerJobs(program);
   registerDownload(program);
+  registerHash(program);
   program.commandsGroup("Library:");
   registerLibrary(program);
   registerCollections(program);

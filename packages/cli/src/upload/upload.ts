@@ -57,7 +57,7 @@ export interface PlannedSource {
  * Resolves the text encoding for a CUE sheet: uses `requested` if given, or the detected encoding
  * when confident. Throws with candidate decoded previews if detection is ambiguous.
  */
-function cueEncoding(
+export function cueEncoding(
   name: string,
   bytes: Uint8Array,
   requested: CueTextEncoding | undefined,
@@ -308,7 +308,8 @@ export interface Transcoder {
   run(input: string | null, request: unknown): Promise<unknown>;
 }
 
-function collect(command: string, args: string[], stdin: string): Promise<string> {
+/** Run the transcoder and return what it prints. */
+export function runTranscoder(command: string, args: string[], stdin = ""): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     const out: Buffer[] = [];
@@ -333,7 +334,7 @@ export function binaryTranscoder(binary: string): Transcoder {
   return {
     async run(input, request) {
       const args = input === null ? ["local"] : ["local", input];
-      return JSON.parse(await collect(binary, args, JSON.stringify(request)));
+      return JSON.parse(await runTranscoder(binary, args, JSON.stringify(request)));
     },
   };
 }

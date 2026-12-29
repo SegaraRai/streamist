@@ -9,7 +9,7 @@ use std::{
 };
 
 use super::{
-    analysis::{OutputAnalyzer, SourceAnalyzer},
+    analysis::{OutputAnalyzer, PcmHasher, SourceAnalyzer},
     decode::{Container, Decoder},
     encode::{
         opus::{self, Encoder},
@@ -160,6 +160,35 @@ pub fn encode(
     limits: &Limits,
     cancel: &AtomicBool,
 ) -> Result<Vec<Encoded>, String> {
+    run(input, jobs, limits, cancel, encode_job)
+}
+
+/// Hash the decoded samples of every range as [`SourceAnalyzer`] does while encoding, without
+/// encoding or measuring anything else. Added silence is not part of the hash.
+pub fn hash_pcm(
+    input: Input<'_>,
+    ranges: &[Option<Range>],
+    limits: &Limits,
+    cancel: &AtomicBool,
+) -> Result<Vec<String>, String> {
+    run(input, ranges, limits, cancel, |mut decoder, range, stop| {
+        let mut hasher = PcmHasher::default();
+        decode_range(&mut decoder, *range, stop, |source, _| {
+            hasher.push(source);
+            Ok(())
+        })?;
+        Ok(hasher.finish())
+    })
+}
+
+/// Run `work` on every job in parallel, each with a decoder of its own.
+fn run<J: Sync, T: Send>(
+    input: Input<'_>,
+    jobs: &[J],
+    limits: &Limits,
+    cancel: &AtomicBool,
+    work: impl Fn(Decoder, &J, &dyn Fn() -> bool) -> Result<T, String> + Sync,
+) -> Result<Vec<T>, String> {
     if let Some(max) = limits.max_source_ms {
         // Encoding costs roughly 0.04 CPU seconds per second of audio, and the packets of
         // every variant stay in memory until the track is muxed, so the source length bounds
@@ -192,7 +221,7 @@ pub fn encode(
     let failed = AtomicBool::new(false);
     let first_error = std::sync::Mutex::new(None::<String>);
     let stop = || cancel.load(Ordering::Relaxed) || failed.load(Ordering::Relaxed);
-    let results: Vec<std::sync::Mutex<Option<Encoded>>> =
+    let results: Vec<std::sync::Mutex<Option<T>>> =
         jobs.iter().map(|_| std::sync::Mutex::new(None)).collect();
     let worker = |mut first: Option<Decoder>| {
         loop {
@@ -207,8 +236,8 @@ pub fn encode(
             let decoder = first
                 .take()
                 .map_or_else(|| Decoder::open_container(path, container), Ok);
-            match decoder.and_then(|decoder| encode_job(decoder, job, &stop)) {
-                Ok(encoded) => *results[index].lock().expect("result lock") = Some(encoded),
+            match decoder.and_then(|decoder| work(decoder, job, &stop)) {
+                Ok(result) => *results[index].lock().expect("result lock") = Some(result),
                 Err(error) => {
                     // Stop the other workers too; the first failure is reported, not
                     // the cancellations it causes.
@@ -239,21 +268,54 @@ pub fn encode(
         .collect()
 }
 
-fn encode_job(
-    mut decoder: Decoder,
-    job: &Job,
-    stop: &impl Fn() -> bool,
-) -> Result<Encoded, String> {
-    let rate = decoder.sample_rate;
-    let range = job.range.unwrap_or(Range {
-        start: 0,
-        end: None,
-        prepend: 0,
-        append: 0,
-    });
-    if range.end.is_some_and(|end| end <= range.start) {
+/// Decode `range`, or the whole source, and pass each chunk to `sink`: the samples in the source
+/// channel layout, and their stereo downmix.
+fn decode_range(
+    decoder: &mut Decoder,
+    range: Option<Range>,
+    stop: &dyn Fn() -> bool,
+    mut sink: impl FnMut(&[f32], &[f32]) -> Result<(), String>,
+) -> Result<(), String> {
+    let start = range.map_or(0, |range| range.start);
+    let end = range.and_then(|range| range.end).unwrap_or(u64::MAX);
+    if end <= start {
         return Err("range end must follow its start".to_owned());
     }
+    decoder.seek(start);
+    let mut chunk = Vec::new();
+    let mut reached = 0u64;
+    loop {
+        if stop() {
+            return Err("encoding was cancelled".into());
+        }
+        chunk.clear();
+        let Some(position) = decoder.next_chunk(&mut chunk)? else {
+            break;
+        };
+        let chunk_end = position + (chunk.len() / 2) as u64;
+        reached = reached.max(chunk_end);
+        let from = start.max(position);
+        let to = end.min(chunk_end);
+        if from < to {
+            let channels = decoder.source_channels();
+            sink(
+                &decoder.source_samples()
+                    [(from - position) as usize * channels..(to - position) as usize * channels],
+                &chunk[((from - position) * 2) as usize..((to - position) * 2) as usize],
+            )?;
+        }
+        if chunk_end >= end {
+            break;
+        }
+    }
+    if start >= reached {
+        return Err("range starts after the end of the audio".into());
+    }
+    Ok(())
+}
+
+fn encode_job(mut decoder: Decoder, job: &Job, stop: &dyn Fn() -> bool) -> Result<Encoded, String> {
+    let rate = decoder.sample_rate;
     let mut sink = Sink {
         resampler: (rate != opus::SAMPLE_RATE)
             .then(|| Resampler::new(rate, opus::SAMPLE_RATE, 2))
@@ -267,45 +329,18 @@ fn encode_job(
         samples: 0,
         resampled: Vec::new(),
     };
-    sink.silence(range.prepend)?;
-    decoder.seek(range.start);
-    let end = range.end.unwrap_or(u64::MAX);
+    sink.silence(job.range.map_or(0, |range| range.prepend))?;
     let mut source = SourceAnalyzer::new(decoder.source_channels(), rate);
-    let mut chunk = Vec::new();
-    let mut reached = 0u64;
-    loop {
-        if stop() {
-            return Err("encoding was cancelled".into());
-        }
-        chunk.clear();
-        let Some(position) = decoder.next_chunk(&mut chunk)? else {
-            break;
-        };
-        let chunk_end = position + (chunk.len() / 2) as u64;
-        reached = reached.max(chunk_end);
-        let from = range.start.max(position);
-        let to = end.min(chunk_end);
-        if from < to {
-            let channels = decoder.source_channels();
-            source.push(
-                &decoder.source_samples()
-                    [(from - position) as usize * channels..(to - position) as usize * channels],
-            );
-            sink.feed(&chunk[((from - position) * 2) as usize..((to - position) * 2) as usize])?;
-        }
-        if chunk_end >= end {
-            break;
-        }
-    }
-    if range.start >= reached {
-        return Err("range starts after the end of the audio".into());
-    }
+    decode_range(&mut decoder, job.range, stop, |samples, stereo| {
+        source.push(samples);
+        sink.feed(stereo)
+    })?;
     if let Some(mut resampler) = sink.resampler.take() {
         let mut tail = Vec::new();
         resampler.process(&[], &mut tail)?;
         sink.send(Arc::from(tail))?;
     }
-    sink.silence(range.append)?;
+    sink.silence(job.range.map_or(0, |range| range.append))?;
     let samples = sink.samples;
     drop(sink.analyzer.sender);
     let analyzer = sink

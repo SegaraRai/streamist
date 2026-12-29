@@ -9,9 +9,34 @@ const FULL_SCALE: f32 = 0.9999;
 /// Consecutive full-scale samples in one channel that count as a clip.
 const CLIP_RUN: u32 = 3;
 
+/// SHA-256 of decoded samples as little-endian `f32`, interleaved in the source channel order.
+#[derive(Default)]
+pub struct PcmHasher {
+    hash: Sha256,
+    bytes: Vec<u8>,
+}
+
+impl PcmHasher {
+    /// Feed interleaved samples in the source channel layout.
+    pub fn push(&mut self, samples: &[f32]) {
+        self.bytes.clear();
+        self.bytes
+            .extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+        self.hash.update(&self.bytes);
+    }
+
+    pub fn finish(self) -> String {
+        self.hash
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+}
+
 pub struct SourceAnalyzer {
     channels: usize,
-    hash: Sha256,
+    hash: PcmHasher,
     peak: f32,
     runs: Vec<u32>,
     clipped_samples: u64,
@@ -35,7 +60,7 @@ impl SourceAnalyzer {
     pub fn new(channels: usize, sample_rate: u32) -> Self {
         Self {
             channels,
-            hash: Sha256::new(),
+            hash: PcmHasher::default(),
             peak: 0.0,
             runs: vec![0; channels],
             clipped_samples: 0,
@@ -47,11 +72,11 @@ impl SourceAnalyzer {
 
     /// Feed interleaved samples in the source channel layout.
     pub fn push(&mut self, samples: &[f32]) {
+        self.hash.push(samples);
         let inv_channels = 1.0 / self.channels.max(1) as f64;
         for frame in samples.chunks_exact(self.channels) {
             let mut mono = 0.0;
             for (run, &sample) in self.runs.iter_mut().zip(frame) {
-                self.hash.update(sample.to_le_bytes());
                 mono += f64::from(sample);
                 let scaled = (f64::from(sample.clamp(-1.0, 1.0)) * 8_388_608.0).round() as i64;
                 self.bit_mask |= (scaled.unsigned_abs() as u32) & 0x00ff_ffff;
@@ -78,12 +103,7 @@ impl SourceAnalyzer {
             (self.bit_mask != 0).then(|| (24 - self.bit_mask.trailing_zeros().min(23)) as u8);
         SourceAnalysis {
             channels: self.channels as u16,
-            pcm_sha256: self
-                .hash
-                .finalize()
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect(),
+            pcm_sha256: self.hash.finish(),
             sample_peak_dbfs: (self.peak > 0.0).then(|| 20.0 * f64::from(self.peak).log10()),
             clipped_samples: self.clipped_samples,
             clip_events: self.clip_events,
@@ -119,6 +139,17 @@ mod tests {
         split.push(&samples[..2]);
         split.push(&samples[2..]);
         assert_eq!(whole.finish().pcm_sha256, split.finish().pcm_sha256);
+    }
+
+    #[test]
+    fn hash_is_sha256_of_little_endian_f32_samples() {
+        // Stored in libraries and documented for users, so it must never change.
+        let mut hasher = PcmHasher::default();
+        hasher.push(&[0.25, -0.25, 0.5, -0.5]);
+        assert_eq!(
+            hasher.finish(),
+            "f5048386de08429d3a17c0b845facd3fa6eb6e20b49e8c400b105efb6c9ea429"
+        );
     }
 
     #[test]

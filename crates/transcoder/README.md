@@ -36,6 +36,15 @@ of downloading `input.url`, uploads each output to the signed URL the request gi
 the result to standard output. `expected_sha256` and `MAX_INPUT_BYTES` are checked as for a
 download. The timeout is 6 hours unless `JOB_TIMEOUT_SECONDS` is set.
 
+```sh
+streamist-transcoder hash disc.flac 0-13500 13500-
+```
+
+This prints the hashes that an import records as `pcm_sha256`, without converting anything: of the
+whole file, or of each `START-[END]` range in CUE frames (1/75 s). The JSON has them in
+`pcm_sha256`, with `audio_info` and, if the file has one, the `embedded_cue` in Base64. The CLI's
+`streamist hash` works out the ranges from the CUE sheet.
+
 The binary comes with the [CLI](../../packages/cli/README.md). To build it, without the HTTP service:
 
 ```sh
