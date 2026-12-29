@@ -373,6 +373,16 @@ export class LibraryState {
     return this.#reader.contentsOf(view);
   }
 
+  /** Whether `contentsOf` has all of a view. */
+  isWhole(view: LibraryView): boolean {
+    return !this.remote || this.server.page.isWhole(view);
+  }
+
+  /** Whether the server could not be asked for a view. */
+  hasFailed(view: LibraryView): boolean {
+    return this.remote && this.server.hasFailed(view);
+  }
+
   /** What there is before anything is asked: the library on the device, or what a page came with. */
   get contents(): LibraryContents {
     return this.remote ? this.server.seed : this.#device.contentsOf();
@@ -398,12 +408,12 @@ export class LibraryState {
     return this.#reader.has(id);
   }
 
-  /** Has `track` return these tracks, if they are not on this device. */
-  fetchTracks(ids: readonly string[]): void {
+  /** Has `track` return these tracks, if they are not on this device. Resolves even if it cannot. */
+  async fetchTracks(ids: readonly string[]): Promise<void> {
     const { fetcher } = this;
     if (fetcher && ids.length) {
       // What is missing shows as such, and is asked for again with the next change.
-      void fetcher.fetchTracks(ids).catch(() => {});
+      await fetcher.fetchTracks(ids).catch(() => {});
     }
   }
 

@@ -8,6 +8,7 @@
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
   import { FixedRows } from "#lib/ui/virtual/fixed-rows.svelte.ts";
 
+  import PlaybackTrackLoading from "./PlaybackTrackLoading.svelte";
   import PlaybackTrackRow from "./PlaybackTrackRow.svelte";
 
   let {
@@ -24,10 +25,17 @@
     ...new Set(app.player.hub.session?.history?.map((item) => item.trackId) ?? []),
   ]);
   const trackOf = useTracks(app.library, () => playedIds);
-  const tracks = $derived(playedIds.flatMap((id) => trackOf(id) ?? []));
+  /** Those without a track are still on their way; those that are gone are left out. */
+  const items = $derived(
+    playedIds.flatMap((id) => {
+      const track = trackOf(id);
+      return track === null ? [] : [{ id, track }];
+    }),
+  );
+  const tracks = $derived(items.flatMap(({ track }) => track ?? []));
 
   const rows = new FixedRows({
-    count: () => tracks.length,
+    count: () => items.length,
     rowHeight: 64,
   });
 </script>
@@ -55,7 +63,7 @@
     })}
     role="list"
   >
-    {#each rows.slice(tracks) as { item: track, index } (track.id)}
+    {#each rows.slice(items) as { item: { id, track }, index } (id)}
       <div
         {...style(
           "absolute inset-x-0 top-0 h-(--vv-row-height) translate-y-(--vv-item-offset) now-playing-panel-inset",
@@ -63,11 +71,15 @@
         )}
         role="listitem"
       >
-        <PlaybackTrackRow {track} onplay={() => playback.play(track, tracks)}>
-          {#snippet actions()}
-            <TrackActions {track} context={`history-${index}`} />
-          {/snippet}
-        </PlaybackTrackRow>
+        {#if track}
+          <PlaybackTrackRow {track} onplay={() => playback.play(track, tracks)}>
+            {#snippet actions()}
+              <TrackActions {track} context={`history-${index}`} />
+            {/snippet}
+          </PlaybackTrackRow>
+        {:else}
+          <PlaybackTrackLoading />
+        {/if}
       </div>
     {:else}
       <p {...style("p-4 text-sm text-muted")}>

@@ -136,7 +136,9 @@ msgstr "Could not complete this action."
 msgid "Could not install the update. Try again later."
 msgstr "Could not install the update. Try again later."
 
+#: src/lib/ui/Combobox.svelte:474
 #: src/lib/ui/ListPlaceholder.svelte:10
+#: src/lib/ui/MenuLoading.svelte:18
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
@@ -149,7 +151,7 @@ msgid "Could not save offline"
 msgstr "Could not save offline"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:445
+#: src/lib/ui/Combobox.svelte:456
 msgid "Create <0>{0}</0>"
 msgstr "Create <0>{0}</0>"
 
@@ -206,7 +208,7 @@ msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:60
+#: src/routes/(app)/+page.svelte:71
 msgid "Home"
 msgstr "Home"
 
@@ -251,7 +253,9 @@ msgstr "Licenses"
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
+#: src/lib/ui/Combobox.svelte:474
 #: src/lib/ui/ListPlaceholder.svelte:10
+#: src/lib/ui/MenuLoading.svelte:22
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -330,21 +334,21 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:127
+#: src/routes/(app)/+page.svelte:142
 msgid "Pause"
 msgstr "Pause"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:159
+#: src/routes/(app)/+page.svelte:174
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/+page.svelte:130
+#: src/routes/(app)/+page.svelte:145
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:160
+#: src/routes/(app)/+page.svelte:175
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -381,7 +385,7 @@ msgstr "Private, lossless, and available wherever you happen to be."
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:212
+#: src/routes/(app)/+page.svelte:227
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -406,7 +410,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:129
+#: src/routes/(app)/+page.svelte:144
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -624,6 +628,7 @@ msgstr "Tracks"
 msgid "Trash"
 msgstr "Trash"
 
+#: src/lib/ui/ListPlaceholder.svelte:13
 #: src/routes/+error.svelte:84
 msgid "Try again"
 msgstr "Try again"
@@ -667,8 +672,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:218
-#: src/routes/(app)/+page.svelte:234
+#: src/routes/(app)/+page.svelte:233
+#: src/routes/(app)/+page.svelte:249
 msgid "View all"
 msgstr "View all"
 
@@ -731,6 +736,6 @@ msgstr "Your server still runs {0}. Update it first, or some things may not work
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:228
+#: src/routes/(app)/+page.svelte:243
 msgid "Your tracks"
 msgstr "Your tracks"

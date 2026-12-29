@@ -4,7 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useCollectionList } from "#lib/library/page-list.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -49,8 +49,8 @@
   </PageIntro>
   {#if playlists.length}
     <CollectionGrid collections={playlists} kind="playlist" ondraw={data.draw} />
-  {:else if data.pending}
-    <LibraryLoading />
+  {:else if data.failed}
+    <LoadFailed onretry={data.retry} />
   {:else}
     <section {...style("empty-state")}>
       <h2>

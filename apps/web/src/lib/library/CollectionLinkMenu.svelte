@@ -28,8 +28,12 @@
   /** Dialog around the link. It makes everything outside it inert, so the menu moves inside. */
   let dialog = $state.raw<Element | null>(null);
 
+  /** The last click, which outruns those whose collection is still looked up. */
+  let asked: MouseEvent | null = null;
+
   // Listens in the capture phase so a link's menu takes precedence over that of its row or card.
   async function oncontextmenu(event: MouseEvent) {
+    asked = event;
     const link =
       event.target instanceof Element
         ? event.target.closest<HTMLElement>("[data-collection-link]")
@@ -52,7 +56,7 @@
     }
     event.preventDefault();
     const target = known ?? (await app.library.findCollection(ref.kind, ref.id).catch(() => null));
-    if (!target) {
+    if (!target || asked !== event || !link.isConnected) {
       return;
     }
     collection = target;

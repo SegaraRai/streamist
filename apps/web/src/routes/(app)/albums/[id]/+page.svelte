@@ -8,8 +8,9 @@
   import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
+  import CollectionLoading from "#lib/library/CollectionLoading.svelte";
   import CreditList from "#lib/library/CreditList.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
@@ -27,13 +28,18 @@
     (collection?.credits ?? []).filter((credit) => !isArtistLineCredit(credit)),
   );
   const discs = $derived.by(() => {
-    const grouped = new Map<number, typeof tracks>();
-    for (const track of tracks) {
-      const discNumber = track.discNumber ?? 1;
+    const grouped = new Map<number, (typeof data.rows)[number][]>();
+    // Those on their way come after the others.
+    let discNumber = 1;
+    for (const track of data.rows) {
+      discNumber = track ? (track.discNumber ?? 1) : discNumber;
       grouped.set(discNumber, [...(grouped.get(discNumber) ?? []), track]);
     }
     return [...grouped.entries()].toSorted(([left], [right]) => left - right);
   });
+  /** What plays on after a track, also while some of it is on its way. */
+  const queue = async () =>
+    data.complete || !collection ? tracks : await app.library.tracksToPlay(collection);
   // Total album duration in minutes, computed once all tracks are loaded.
   const minutes = $derived(
     data.complete
@@ -69,14 +75,17 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!tracks.length || !data.complete}
+          disabled={!(data.complete ? tracks.length : data.total)}
           onclick={() => {
-            if (tracks[0]) {
+            const source = {
+              kind: "album",
+              id: collection.id,
+            } as const;
+            if (!data.complete) {
+              void app.player.playListed(app.library.tracksToPlay(collection), source);
+            } else if (tracks[0]) {
               app.player.play(tracks[0], tracks, {
-                source: {
-                  kind: "album",
-                  id: collection.id,
-                },
+                source,
               });
             }
           }}
@@ -115,7 +124,7 @@
             </h2>
             <TrackList
               tracks={discTracks}
-              queue={tracks}
+              {queue}
               source={{
                 kind: "album",
                 id: collection.id,
@@ -127,7 +136,8 @@
       </div>
     {:else}
       <TrackList
-        {tracks}
+        tracks={data.rows}
+        {queue}
         source={{
           kind: "album",
           id: collection.id,
@@ -135,9 +145,14 @@
         showAlbum={false}
       />
     {/if}
+    {#if data.failed}
+      <LoadFailed onretry={data.retry} />
+    {/if}
   </div>
+{:else if data.failed}
+  <LoadFailed onretry={data.retry} />
 {:else if data.pending}
-  <LibraryLoading />
+  <CollectionLoading kind="album" />
 {:else}
   <div {...style("page-container empty-state")}>
     <h1 {...style("not-found-title")}>

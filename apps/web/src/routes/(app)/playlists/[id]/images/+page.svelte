@@ -6,6 +6,7 @@
   import { collectionPath } from "#lib/library/collection-ref.ts";
   import FileManager from "#lib/library/FileManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -20,6 +21,8 @@
     title={collection.title}
     backHref={collectionPath(collection)}
   />
+{:else if data.failed}
+  <LoadFailed onretry={data.retry} />
 {:else if data.pending}
   <LibraryLoading />
 {:else}

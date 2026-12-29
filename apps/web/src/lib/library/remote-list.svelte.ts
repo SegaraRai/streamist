@@ -101,13 +101,22 @@ export class RemoteList<T, S extends object = ListSubject> {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #revision = 0;
   #reading = 0;
-  /** Whether the first answer leaves the other items as they are. */
+  /** Requests under way that belong to the current generation. */
+  #awaited = 0;
+  /** Answers that wait for the others of their generation, so that no row that is drawn goes blank. */
+  #arrived: Map<number, ListStretch<T>> | null = new Map();
+  /** Whether the first answers leave the other items as they are. */
   #stays = false;
+  /** Counts the changes of the library that were told, and which of them was read for. */
+  #changes = 0;
+  #readFor = 0;
 
   items = $state.raw<readonly (T | undefined)[]>([]);
   counts = $state.raw<LibraryPart["counts"] | null>(null);
-  /** The subject that `items` answer, which trails behind while another is read. */
+  /** The key of `shown`. */
   #shown = $state<string | null>(null);
+  /** The subject that `items` answer, which trails behind while another is read. */
+  shown = $state.raw<S | null>(null);
   failed = $state(false);
 
   constructor(
@@ -137,6 +146,11 @@ export class RemoteList<T, S extends object = ListSubject> {
     const key = JSON.stringify(subject);
     // Opened again, a list that could not be read is tried again.
     if (key === untrack(() => this.#key) && !untrack(() => this.failed)) {
+      if (this.#readFor !== this.#changes) {
+        untrack(() => {
+          this.refresh();
+        });
+      }
       return;
     }
     this.#subject = subject;
@@ -149,10 +163,16 @@ export class RemoteList<T, S extends object = ListSubject> {
     void this.#load(Math.floor(this.#window.start / this.#stretch));
   }
 
-  /** Reads what is drawn again, after the library changed. */
+  /** Notes that the library changed: opened again, the list is read again. */
+  outdate(): void {
+    this.#changes += 1;
+  }
+
+  /** Reads what is drawn again, after the library changed. What is shown stays until all of it is there. */
   refresh(): void {
     if (this.#subject) {
       this.#restart();
+      this.#stays = false;
       this.#loadWindow();
     }
   }
@@ -173,14 +193,6 @@ export class RemoteList<T, S extends object = ListSubject> {
     }, DRAW_MS);
   }
 
-  /** Reads the stretch after those held from the start on, for lists that grow at their end. */
-  more(): void {
-    const next = this.items.indexOf(undefined);
-    if (next >= 0) {
-      void this.#load(Math.floor(next / this.#stretch));
-    }
-  }
-
   close(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
@@ -191,7 +203,10 @@ export class RemoteList<T, S extends object = ListSubject> {
     this.#abort.abort();
     this.#abort = new AbortController();
     this.#asked = new Set();
+    this.#awaited = 0;
+    this.#arrived = new Map();
     this.#revision = 0;
+    this.#readFor = this.#changes;
     this.failed = false;
   }
 
@@ -222,6 +237,7 @@ export class RemoteList<T, S extends object = ListSubject> {
     const generation = this.#generation;
     const offset = index * this.#stretch;
     this.#reading += 1;
+    this.#awaited += 1;
     let stretch;
     try {
       stretch = await this.#read(
@@ -234,6 +250,7 @@ export class RemoteList<T, S extends object = ListSubject> {
       );
     } catch (error) {
       if (generation === this.#generation) {
+        this.#awaited -= 1;
         this.#onfail?.(error);
         // Drawing it again tries again.
         this.#asked.delete(index);
@@ -246,26 +263,51 @@ export class RemoteList<T, S extends object = ListSubject> {
     if (generation !== this.#generation) {
       return;
     }
-    this.failed = false;
-    // The first answer replaces what was shown; the others join it.
-    const joins = this.#revision !== 0;
-    if (joins && stretch.revision !== this.#revision) {
+    this.#awaited -= 1;
+    if (this.#revision !== 0 && stretch.revision !== this.#revision) {
       // The library changed in between, which may have moved items across stretches.
       this.refresh();
       return;
     }
     this.#revision = stretch.revision;
-    const held = joins || this.#stays ? this.items : [];
-    const items = Array.from({ length: stretch.total }, (_, at): T | undefined => held[at]);
-    for (const [at, item] of stretch.items.entries()) {
-      items[offset + at] = item;
+    if (!this.#arrived) {
+      this.failed = false;
+      this.#show([[index, stretch]], this.items);
+      return;
     }
-    this.items = items;
-    this.counts = stretch.counts ?? null;
-    this.#shown = this.#key;
-    if (!joins && this.#window.end > 0) {
+
+    this.#arrived.set(index, stretch);
+    if (this.#awaited > 0) {
+      return;
+    }
+    this.failed = false;
+    this.#show(this.#arrived, this.#stays ? this.items : []);
+    this.#arrived = null;
+    if (this.#window.end > 0) {
       // It may have been scrolled on while this was on its way.
       this.#loadWindow();
     }
+  }
+
+  /** Shows stretches of the same revision, along with what is held. */
+  #show(
+    stretches: Iterable<readonly [number, ListStretch<T>]>,
+    held: readonly (T | undefined)[],
+  ): void {
+    const [first] = stretches;
+    if (!first) {
+      return;
+    }
+    const [, { total, counts }] = first;
+    const items = Array.from({ length: total }, (_, at): T | undefined => held[at]);
+    for (const [index, stretch] of stretches) {
+      for (const [at, item] of stretch.items.entries()) {
+        items[index * this.#stretch + at] = item;
+      }
+    }
+    this.items = items;
+    this.counts = counts ?? null;
+    this.#shown = this.#key;
+    this.shown = this.#subject;
   }
 }

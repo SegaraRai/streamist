@@ -4,7 +4,8 @@
 
   import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import CollectionLoading from "#lib/library/CollectionLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import PlaylistActions from "#lib/library/PlaylistActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -31,14 +32,17 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!data.complete}
+          disabled={!(data.complete ? tracks.length : data.total)}
           onclick={() => {
-            if (tracks[0]) {
+            const source = {
+              kind: "playlist",
+              id: collection.id,
+            } as const;
+            if (!data.complete) {
+              void app.player.playListed(app.library.tracksToPlay(collection), source);
+            } else if (tracks[0]) {
               app.player.play(tracks[0], tracks, {
-                source: {
-                  kind: "playlist",
-                  id: collection.id,
-                },
+                source,
               });
             }
           }}
@@ -49,10 +53,20 @@
         <PlaylistActions {collection} />
       {/snippet}
     </CollectionHero>
-    <TrackList {tracks} {entryIds} playlistId={collection.id} />
+    <TrackList
+      tracks={data.rows}
+      queue={async () => (data.complete ? tracks : await app.library.tracksToPlay(collection))}
+      {entryIds}
+      playlistId={collection.id}
+    />
+    {#if data.failed}
+      <LoadFailed onretry={data.retry} />
+    {/if}
   </div>
+{:else if data.failed}
+  <LoadFailed onretry={data.retry} />
 {:else if data.pending}
-  <LibraryLoading />
+  <CollectionLoading kind="playlist" />
 {:else}
   <div {...style("page-container empty-state")}>
     <h1 {...style("not-found-title")}>

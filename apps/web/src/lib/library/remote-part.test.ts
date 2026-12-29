@@ -132,3 +132,34 @@ it("tells when the server cannot be read, and recovers", async () => {
   expect(part.failed).toBe(false);
   expect(titleOf(part)).toBe("Rain");
 });
+
+it("reads a view again that is opened after a change that nobody showed", async () => {
+  const { state, read, answer } = server();
+  const part = new RemotePart(read);
+  part.open(VIEW);
+  await answer();
+  expect(part.latest(VIEW)).not.toBeNull();
+  part.open(VIEW);
+  expect(read).toHaveBeenCalledTimes(1);
+
+  state.title = "Fog";
+  part.outdate();
+  expect(part.latest(VIEW)).toBeNull();
+  part.open(VIEW);
+  part.open(VIEW);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(titleOf(part)).toBe("Rain");
+  await answer();
+  expect(titleOf(part)).toBe("Fog");
+  expect(part.latest(VIEW)).not.toBeNull();
+});
+
+it("does not take an answer from before a change for the latest", async () => {
+  const { read, answer } = server();
+  const part = new RemotePart(read);
+  part.open(VIEW);
+  part.outdate();
+  await answer();
+  expect(titleOf(part)).toBe("Rain");
+  expect(part.latest(VIEW)).toBeNull();
+});

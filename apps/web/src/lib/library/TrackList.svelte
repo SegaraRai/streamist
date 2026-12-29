@@ -6,7 +6,6 @@
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { errorMessage } from "#lib/i18n.ts";
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
@@ -95,20 +94,17 @@
 
   /** Plays a track with the list around it, or pauses it if it plays. */
   async function toggle(track: Track) {
+    const around =
+      typeof queue === "function" ? queue : (queue ?? tracks.filter((each) => each !== undefined));
     // The queue is only needed to start another track.
-    let around: readonly ListedTrack[] = [];
-    if (app.player.current?.id !== track.id) {
+    if (typeof around === "function" && app.player.current?.id !== track.id) {
       app.library.fetcher?.remember([track]);
-      try {
-        around =
-          (typeof queue === "function" ? await queue() : queue) ??
-          tracks.filter((each) => each !== undefined);
-      } catch (error) {
-        app.error = errorMessage(error, msg`Could not start playing`);
-        return;
-      }
+      await app.player.playListed(around(), source ?? null, {
+        from: track,
+      });
+      return;
     }
-    await app.player.toggleTrack(track, around, {
+    await app.player.toggleTrack(track, typeof around === "function" ? [] : around, {
       source,
     });
   }

@@ -46,6 +46,8 @@ export class FetchedTracks implements TrackFetcher {
   #stale = new Set<string>();
   /** Has effects that fetch tracks do so again once the library changed. */
   readonly #renewals: Cell<number>;
+  /** Numbers the state of the library that requests were sent for. */
+  #generation = 0;
   readonly #coming = new Map<string, Promise<void>>();
   readonly #contexts = new Map<string, readonly TrackId[]>();
   readonly #comingContexts = new Map<string, Promise<string>>();
@@ -82,6 +84,10 @@ export class FetchedTracks implements TrackFetcher {
   renew(): void {
     this.#stale = new Set(this.#options.untrack(() => [...this.#held.keys()]));
     this.#starts.clear();
+    // Answers on their way may be from before the change, so nothing that is asked now waits for them.
+    this.#generation += 1;
+    this.#coming.clear();
+    this.#comingContexts.clear();
     this.#renewals.value += 1;
   }
 
@@ -99,9 +105,11 @@ export class FetchedTracks implements TrackFetcher {
     const { step } = this.#options;
     for (let start = 0; start < wanted.length; start += step) {
       const ids = wanted.slice(start, start + step);
-      const coming = this.#fetch(ids).finally(() => {
+      const coming: Promise<void> = this.#fetch(ids).finally(() => {
         for (const id of ids) {
-          this.#coming.delete(id);
+          if (this.#coming.get(id) === coming) {
+            this.#coming.delete(id);
+          }
         }
       });
       for (const id of ids) {
@@ -124,10 +132,13 @@ export class FetchedTracks implements TrackFetcher {
     const key = contextKey(context, startedAt ?? "");
     let coming = this.#comingContexts.get(key);
     if (!coming) {
-      coming = this.#fetchContext(context, startedAt).finally(() => {
-        this.#comingContexts.delete(key);
+      const asked: Promise<string> = this.#fetchContext(context, startedAt).finally(() => {
+        if (this.#comingContexts.get(key) === asked) {
+          this.#comingContexts.delete(key);
+        }
       });
-      this.#comingContexts.set(key, coming);
+      this.#comingContexts.set(key, asked);
+      coming = asked;
     }
     return coming;
   }
@@ -149,6 +160,7 @@ export class FetchedTracks implements TrackFetcher {
     if (context.kind !== "library" && (context.kind !== "artist" || context.id === null)) {
       return startedAt ?? new Date().toISOString();
     }
+    const generation = this.#generation;
     const answer = await this.#source.ids(
       context.kind === "library"
         ? {
@@ -163,7 +175,7 @@ export class FetchedTracks implements TrackFetcher {
     );
     const start = startedAt ?? answer.startedAt;
     this.#contexts.set(contextKey(context, start), answer.ids as readonly TrackId[]);
-    if (startedAt === undefined) {
+    if (startedAt === undefined && generation === this.#generation) {
       this.#starts.set(contextKey(context, ""), start);
     }
     if (this.#contexts.size > KEPT_CONTEXTS) {
@@ -173,7 +185,18 @@ export class FetchedTracks implements TrackFetcher {
   }
 
   async #fetch(ids: readonly string[]): Promise<void> {
+    const generation = this.#generation;
     const found = new Map((await this.#source.tracks(ids)).map((track) => [track.id, track]));
+    if (generation !== this.#generation) {
+      // The library changed in between: this does until the next answer, but is not relied on.
+      for (const [id, track] of found) {
+        if (!this.#options.untrack(() => this.#held.has(id))) {
+          this.#held.set(id, track);
+          this.#stale.add(id);
+        }
+      }
+      return;
+    }
     const missing = new Set(this.#missing.value);
     for (const id of ids) {
       const track = found.get(id) ?? null;

@@ -8,17 +8,21 @@
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
+  import CollectionLoading from "#lib/library/CollectionLoading.svelte";
   import { formatCreditRoles } from "#lib/library/credit-role-names.ts";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
   const app = useApp();
   const client = app.client;
   const data = useCollectionPage(app, "artist");
 
   const collection = $derived(data.collection);
-  const sections = $derived(collection ? artistPageSections(data.contents, collection.id) : null);
+  const sections = $derived(
+    collection && !data.pending ? artistPageSections(data.contents, collection.id) : null,
+  );
   const playableTracks = $derived(sections?.playableTracks ?? []);
   const creditedTrackNotes = $derived(
     new Map(
@@ -39,21 +43,24 @@
 
 <svelte:head><title>{collection?.title ?? $t`Artist`} · Streamist</title></svelte:head>
 
-{#if collection && sections}
+{#if collection}
   <div {...style("page-container")}>
     <CollectionHero {collection} eyebrow={$t`Artist`} {subtitle}>
       {#snippet actions()}
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!playableTracks.length || !data.complete}
+          disabled={!(data.complete ? playableTracks.length : data.total)}
           onclick={() => {
-            if (playableTracks[0]) {
+            const source = {
+              kind: "artist",
+              id: collection.id,
+            } as const;
+            if (!data.complete) {
+              void app.player.playListed(app.library.tracksToPlay(collection), source);
+            } else if (playableTracks[0]) {
               app.player.play(playableTracks[0], playableTracks, {
-                source: {
-                  kind: "artist",
-                  id: collection.id,
-                },
+                source,
               });
             }
           }}
@@ -64,64 +71,93 @@
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>
-    <ArtistCreditSummary artist={collection} contents={data.contents} />
-    {#if sections.albums.length}
-      <section {...style("mt-15")}>
+    {#if sections}
+      <ArtistCreditSummary artist={collection} contents={data.contents} />
+      {#if sections.albums.length}
+        <section {...style("mt-15")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Albums`}
+            </h2>
+          </header>
+          <CollectionGrid collections={sections.albums} context="artist-albums" />
+        </section>
+      {/if}
+      {#if sections.appearsOn.length}
+        <section {...style("mt-15")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Appears on`}
+            </h2>
+          </header>
+          <CollectionGrid collections={sections.appearsOn} context="artist-appears-on" />
+        </section>
+      {/if}
+      {#if sections.tracks.length}
+        <section {...style("mt-15")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Tracks`}
+            </h2>
+          </header>
+          <TrackList
+            tracks={sections.tracks}
+            source={{
+              kind: "artist",
+              id: collection.id,
+            }}
+          />
+        </section>
+      {/if}
+      {#if sections.creditedAlbums.length || sections.creditedTracks.length}
+        <section {...style("mt-15")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Credits`}
+            </h2>
+          </header>
+          {#if sections.creditedAlbums.length}
+            <CollectionGrid collections={sections.creditedAlbums} context="artist-credits" />
+          {/if}
+          {#if sections.creditedTracks.length}
+            <TrackList
+              tracks={sections.creditedTracks.map(({ track }) => track)}
+              trackNotes={creditedTrackNotes}
+            />
+          {/if}
+        </section>
+      {/if}
+    {:else if !data.failed && data.rows.length}
+      <!-- Artists with tracks of their own nearly always have an album. -->
+      <section {...style("mt-15")} aria-busy="true">
         <header {...style("section-heading-row")}>
           <h2>
             {$t`Albums`}
           </h2>
         </header>
-        <CollectionGrid collections={sections.albums} context="artist-albums" />
+        <CollectionGrid
+          collections={data.rows.slice(0, MAX_COLUMNS).map(() => undefined)}
+          kind="album"
+          rows={1}
+        />
       </section>
-    {/if}
-    {#if sections.appearsOn.length}
-      <section {...style("mt-15")}>
-        <header {...style("section-heading-row")}>
-          <h2>
-            {$t`Appears on`}
-          </h2>
-        </header>
-        <CollectionGrid collections={sections.appearsOn} context="artist-appears-on" />
-      </section>
-    {/if}
-    {#if sections.tracks.length}
-      <section {...style("mt-15")}>
+      <section {...style("mt-15")} aria-busy="true">
         <header {...style("section-heading-row")}>
           <h2>
             {$t`Tracks`}
           </h2>
         </header>
-        <TrackList
-          tracks={sections.tracks}
-          source={{
-            kind: "artist",
-            id: collection.id,
-          }}
-        />
+        <TrackList tracks={data.rows} />
       </section>
     {/if}
-    {#if sections.creditedAlbums.length || sections.creditedTracks.length}
-      <section {...style("mt-15")}>
-        <header {...style("section-heading-row")}>
-          <h2>
-            {$t`Credits`}
-          </h2>
-        </header>
-        {#if sections.creditedAlbums.length}
-          <CollectionGrid collections={sections.creditedAlbums} context="artist-credits" />
-        {/if}
-        {#if sections.creditedTracks.length}
-          <TrackList
-            tracks={sections.creditedTracks.map(({ track }) => track)}
-            trackNotes={creditedTrackNotes}
-          />
-        {/if}
-      </section>
+    {#if data.failed}
+      <LoadFailed onretry={data.retry} />
     {/if}
   </div>
+{:else if data.failed}
+  <LoadFailed onretry={data.retry} />
 {:else if data.pending}
-  <LibraryLoading />
+  <CollectionLoading kind="artist" />
 {:else}
   <div {...style("page-container empty-state")}>
     <h1 {...style("not-found-title")}>

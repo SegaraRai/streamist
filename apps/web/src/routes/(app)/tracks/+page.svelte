@@ -3,7 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useTrackList } from "#lib/library/page-list.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -23,10 +23,12 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Tracks`}
-    description={$plural(list.total, {
-      one: "# track ready to play.",
-      other: "# tracks ready to play.",
-    })}
+    description={list.total === null
+      ? $t`Loading…`
+      : $plural(list.total, {
+          one: "# track ready to play.",
+          other: "# tracks ready to play.",
+        })}
   >
     {#snippet actions()}
       <button
@@ -57,8 +59,8 @@
   </PageIntro>
   {#if list.items.length}
     <TrackList tracks={list.items} queue={everything} ondraw={list.draw} {source} />
-  {:else if list.pending}
-    <LibraryLoading />
+  {:else if list.failed}
+    <LoadFailed onretry={list.retry} />
   {:else}
     <EmptyLibrary />
   {/if}

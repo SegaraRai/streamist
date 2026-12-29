@@ -42,6 +42,8 @@ export class PlayerState extends PlayerCore {
   /** Bridge to the native host player when audio runs outside the webview. */
   readonly #hosted: HostedPlayer | null;
   #stopFollowing: (() => void) | null = null;
+  /** Counts what was chosen to play, so that a list that arrives late does not replace it. */
+  #choices = 0;
 
   constructor(host: PlayerHost) {
     const metadata = new PlayerMetadata(host);
@@ -190,6 +192,7 @@ export class PlayerState extends PlayerCore {
   }
 
   override play(...[track, context, options]: Parameters<PlayerCore["play"]>): Promise<void> {
+    this.#choices += 1;
     this.#remember([track, ...(context ?? [])]);
     return super.play(track, context, options);
   }
@@ -199,23 +202,34 @@ export class PlayerState extends PlayerCore {
     super.enqueue(tracks, next);
   }
 
-  /** Plays what a list names, whose tracks may have to be asked for. */
+  /**
+   * Plays what a list names, whose tracks may have to be asked for: from its start, or from the
+   * track `from`.
+   */
   async playListed(
     list: Promise<readonly ListedTrack[]>,
     source: PlaybackContext | null,
-    { shuffled = false } = {},
+    { shuffled = false, from }: { shuffled?: boolean; from?: ListedTrack } = {},
   ): Promise<void> {
+    this.#choices += 1;
+    const choice = this.#choices;
     let tracks: readonly ListedTrack[];
     try {
       tracks = await list;
     } catch (error) {
-      this.#host.error = errorMessage(error, msg`Could not start playing`);
+      if (choice === this.#choices) {
+        this.#host.error = errorMessage(error, msg`Could not start playing`);
+      }
       return;
     }
+    if (choice !== this.#choices) {
+      return;
+    }
+    const first = from ?? tracks[0];
     if (shuffled) {
       await this.playShuffled(tracks, source);
-    } else if (tracks[0]) {
-      await this.play(tracks[0], tracks, {
+    } else if (first) {
+      await this.play(first, tracks, {
         source,
       });
     }

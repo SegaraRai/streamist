@@ -140,14 +140,11 @@ it("does not ask again and again while the server fails, but when drawn", async 
   expect(list.items[0]).toBe("all 0");
 });
 
-it("grows at its end, and asks for few stretches at a time while scrolling fast", async () => {
+it("asks for few stretches at a time while scrolling fast", async () => {
   const { read, answer, waiting } = server(5_000);
   const list = new RemoteList(read);
   list.open(EVERYTHING);
   await answer();
-  list.more();
-  list.more();
-  expect(await answer()).toEqual([100]);
 
   for (let row = 1_000; row < 5_000; row += 100) {
     list.draw(row, row + 10);
@@ -188,4 +185,57 @@ it("stays where it is while the same items show in another light", async () => {
   expect(list.items[495]).toBe("all 495");
   expect(await answer()).toEqual([400]);
   expect(list.items[495]).toBe("lit 495");
+});
+
+it("reads a list again that is opened after a change that nobody showed", async () => {
+  const { read, answer } = server(10);
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await answer();
+  list.close();
+  list.open(EVERYTHING);
+  expect(read).toHaveBeenCalledTimes(1);
+  list.outdate();
+  list.open(EVERYTHING);
+  expect(read).toHaveBeenCalledTimes(2);
+  // An effect that runs again does not ask again.
+  list.open(EVERYTHING);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("keeps every row that is drawn until all of them are read again", async () => {
+  const { state, read, waiting } = server(1_000);
+  const go = async (index: number, fail = false) => {
+    waiting.splice(index, 1)[0]!.go(fail);
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  const list = new RemoteList(read);
+  list.open(EVERYTHING);
+  await go(0);
+  list.draw(150, 160);
+  await vi.advanceTimersByTimeAsync(100);
+  await go(0);
+  if (waiting.length) {
+    await go(0);
+  }
+
+  Object.assign(state, { revision: 2, total: 900 });
+  list.refresh();
+  expect(waiting.length).toBeGreaterThan(1);
+  await go(0);
+  expect(list.items).toHaveLength(1_000);
+  expect(list.items[150]).toBe("all 150");
+  while (waiting.length) {
+    await go(0);
+  }
+  expect(list.items).toHaveLength(900);
+  expect(list.items[150]).toBe("all 150");
+
+  // What was read stays when it cannot be read again.
+  list.refresh();
+  while (waiting.length) {
+    await go(0, true);
+  }
+  expect(list.failed).toBe(true);
+  expect(list.items[150]).toBe("all 150");
 });

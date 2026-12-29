@@ -10,6 +10,7 @@
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { FixedRows } from "#lib/ui/virtual/fixed-rows.svelte.ts";
 
+  import PlaybackTrackLoading from "./PlaybackTrackLoading.svelte";
   import PlaybackTrackRow from "./PlaybackTrackRow.svelte";
 
   let {
@@ -163,13 +164,7 @@
               {/snippet}
             </PlaybackTrackRow>
           {:else}
-            <div
-              {...style("flex h-16 px-1 items-center gap-3 border-line border-b")}
-              aria-busy="true"
-            >
-              <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
-              <span {...style("h-3 w-40 max-w-2/3 bg-raised rounded-full")}></span>
-            </div>
+            <PlaybackTrackLoading />
           {/if}
         </div>
       {:else}

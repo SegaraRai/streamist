@@ -111,6 +111,8 @@
   /** The collection with all its tracks, while a dialog needs them. */
   let contents = $state.raw<LibraryContents | null>(null);
   let reading = $state(false);
+  let readFailed = $state(false);
+  let readings = 0;
 
   const affectedTracks = $derived(
     contents ? app.library.tracksForCollection(collection, contents) : [],
@@ -124,19 +126,28 @@
   /** Reads the contents again for a dialog that opens. */
   async function readContents(): Promise<LibraryContents | null> {
     const id = collection.id;
+    readings += 1;
+    const own = readings;
     contents = null;
     reading = true;
+    readFailed = false;
     try {
       const read = await app.library.collectionContents(id);
-      if (collection.id === id) {
-        contents = read;
+      if (own !== readings || collection.id !== id) {
+        return null;
       }
+      contents = read;
       return read;
     } catch {
       // The dialogs can do without.
+      if (own === readings) {
+        readFailed = true;
+      }
       return null;
     } finally {
-      reading = false;
+      if (own === readings) {
+        reading = false;
+      }
     }
   }
 
@@ -951,7 +962,13 @@
         </ul>
       {:else}
         <p {...style("text-sm text-muted")}>
-          {reading ? $t`Loading…` : contents ? $t`No tracks are affected.` : ""}
+          {reading
+            ? $t`Loading…`
+            : readFailed
+              ? $t`Could not load this list.`
+              : contents
+                ? $t`No tracks are affected.`
+                : ""}
         </p>
       {/if}
     </section>

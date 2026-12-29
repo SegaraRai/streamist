@@ -161,6 +161,10 @@
             A new playlist, <strong>{target.title}</strong>, will hold these tracks.
           </Trans>
         </p>
+      {:else if target && !playlist && !chosen.failure}
+        <p {...style("text-sm text-muted")} role="status">
+          {$t`Loading…`}
+        </p>
       {:else if playlist}
         <section {...style("grid gap-2")} aria-label={$t`Tracks in ${playlist.title}`}>
           <p {...style("text-sm text-muted")}>

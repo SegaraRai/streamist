@@ -107,6 +107,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       library: {
         ...partOfLibrary(entities, view.data, {
           query: c.req.query("q"),
+          recent: overview ? playbackSummary(overview.session).trackIds : [],
         }),
         revision: state.revision,
       },

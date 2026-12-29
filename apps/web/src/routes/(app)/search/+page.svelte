@@ -1,6 +1,7 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { Collection, Track } from "@streamist/client";
   import type { LibrarySearchKind } from "@streamist/core/library";
   import { searchReadings } from "@streamist/core/search";
   import { Trans, t } from "lingui-for-svelte/macro";
@@ -16,7 +17,7 @@
     searchHistory,
     searchKey,
   } from "#lib/library/history.ts";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { searchPageData } from "#lib/library/page-loads.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -26,6 +27,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import { watchStorage } from "#lib/storage-sync.ts";
   import { enterList } from "#lib/ui/arrow-focus.ts";
+  import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
   /** How long typing rests before the server is asked. */
   const SEARCH_PAUSE_MS = 150;
@@ -49,8 +51,22 @@
   /** The search that the server was asked for, which follows typing with a pause. */
   let sought = $state(untrack(() => query));
 
-  /** Whether results come from the server; where it fails, the device answers. */
-  const answered = $derived(serverAnswered(app.library, foundTracks));
+  interface Found {
+    query: string;
+    collections: readonly (Collection | undefined)[];
+    tracks: readonly (Track | undefined)[];
+    counts: NonNullable<typeof foundTracks.counts>;
+  }
+
+  let lastFound: Found | null = null;
+
+  /** Whether results come from the server. */
+  const answered = $derived(
+    serverAnswered(app.library, foundTracks) && serverAnswered(app.library, foundCollections),
+  );
+  /** Whether a search or kind other than the one shown was asked for. */
+  const changing = $derived(foundTracks.changing || foundCollections.changing);
+  const failed = $derived(remote && (foundTracks.failed || foundCollections.failed));
 
   /** Results from the device, or of the search that the page came with. */
   const local = $derived.by(() => {
@@ -59,21 +75,36 @@
     }
     return searchPageData(app.library.contents, query, searchReadings);
   });
-  const results = $derived.by(() => {
+  /** What was found together, so that tracks and collections do not change one after the other. */
+  const found = $derived.by<Found | null>(() => {
     if (!answered || !foundTracks.counts) {
-      return local;
+      return null;
+    }
+    if (changing && lastFound) {
+      return lastFound;
+    }
+    lastFound = {
+      query: foundTracks.shown?.query ?? "",
+      collections: foundCollections.items,
+      tracks: foundTracks.items,
+      counts: foundTracks.counts,
+    };
+    return lastFound;
+  });
+  const results = $derived.by(() => {
+    if (!found) {
+      return local && { ...local, query };
     }
     return query.trim()
       ? {
+          ...found,
           pending: false,
-          collections: foundCollections.items.filter((item) => item !== undefined),
-          tracks: foundTracks.items,
-          counts: foundTracks.counts,
         }
       : null;
   });
+
   /** Whether the results shown are still those of an earlier search. */
-  const searching = $derived(answered && (query !== sought || foundTracks.changing));
+  const searching = $derived(answered && (query !== sought || changing));
 
   $effect(() => {
     if (!remote) {
@@ -107,26 +138,8 @@
   const foundQueue = () =>
     app.library.server.trackIds({
       of: "search",
-      q: sought,
+      q: results?.query ?? sought,
     });
-
-  /** Reads more collections when the end of those shown comes near. */
-  const readMore: Attachment<HTMLElement> = (element) => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          foundCollections.more();
-        }
-      },
-      {
-        rootMargin: "800px",
-      },
-    );
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  };
 
   const kindLabels: Record<LibrarySearchKind, string> = $derived({
     album: $t`Albums`,
@@ -138,10 +151,25 @@
   /** Active result kind filter, cleared when the current query has no matches of that kind. */
   const kind = $derived(foundKinds.find((item) => item === chosenKind) ?? null);
   const total = $derived(foundKinds.reduce((sum, item) => sum + results!.counts[item], 0));
-  const collections = $derived(
-    (results?.collections ?? []).filter((item) => !kind || item.kind === kind),
+  /** What was found, with places for what is still on its way. */
+  const collections = $derived.by((): readonly (Collection | undefined)[] => {
+    if (!results || kind === "track") {
+      return [];
+    }
+    if (found && !changing) {
+      return found.collections;
+    }
+    const { counts } = results;
+    const shown = results.collections.filter((item) => item && (!kind || item.kind === kind));
+    return padded(shown, kind ? counts[kind] : counts.album + counts.artist + counts.playlist);
+  });
+  const tracks = $derived(
+    results && (!kind || kind === "track") ? padded(results.tracks, results.counts.track) : [],
   );
-  const tracks = $derived(!kind || kind === "track" ? (results?.tracks ?? []) : []);
+
+  function padded<T>(items: readonly T[], length: number): readonly (T | undefined)[] {
+    return items.length >= length ? items : Array.from({ length }, (_, index) => items[index]);
+  }
 
   /** Current URL including shallow-routing updates, since `page.url` retains the pre-shallow URL on back navigation. */
   function keptUrl() {
@@ -320,6 +348,25 @@
 
 <svelte:head><title>{$t`Search`} · Streamist</title></svelte:head>
 
+{#snippet loadingResults()}
+  <div aria-busy="true">
+    {#if chosenKind !== "track"}
+      <section {...style("mt-10")}>
+        <CollectionGrid
+          collections={Array.from({ length: MAX_COLUMNS }, () => undefined)}
+          {...chosenKind && { kind: chosenKind }}
+          rows={1}
+        />
+      </section>
+    {/if}
+    {#if !chosenKind || chosenKind === "track"}
+      <section {...style("mt-10")}>
+        <TrackList tracks={Array.from({ length: 8 }, () => undefined)} />
+      </section>
+    {/if}
+  </div>
+{/snippet}
+
 <div bind:this={container} {...style("page-container page-container-wide")} data-list-group>
   <PageIntro title={$t`Search`} />
   <form
@@ -359,21 +406,22 @@
       {/if}
     </div>
   </form>
-  {#if results?.pending && app.library.status === "error"}
-    <div {...style("empty-state")}>
-      <h2>
-        {$t`Unable to load library`}
-      </h2>
-      <p>
-        {$t`The requested page could not be loaded.`}
-      </p>
-    </div>
+  {#if results?.pending && (failed || app.library.status === "error")}
+    <LoadFailed
+      onretry={() => {
+        foundTracks.refresh();
+        foundCollections.refresh();
+      }}
+    />
   {:else if results?.pending}
-    <LibraryLoading />
+    <p {...style("mt-5 text-muted")} role="status">
+      {$t`Loading…`}
+    </p>
+    {@render loadingResults()}
   {:else if results}
     <p {...style("mt-5 text-muted")}>
       <Trans>
-        Results for “<strong>{query}</strong>” ({app.formatCount(total)})
+        Results for “<strong>{results.query}</strong>” ({app.formatCount(total)})
       </Trans>
     </p>
     {#if foundKinds.length > 1}
@@ -410,12 +458,16 @@
               {kind ? kindLabels[kind] : $t`Collections`}
             </h2>
           </header>
-          <CollectionGrid {collections} />
-          {#if remote && foundCollections.ready && collections.length < foundCollections.items.length}
-            {#key collections.length}
-              <div {@attach readMore}></div>
-            {/key}
-          {/if}
+          <CollectionGrid
+            {collections}
+            {...kind && kind !== "track" && { kind }}
+            ondraw={(start, end) => {
+              // While another kind is on its way, places are not those of the list.
+              if (remote && !changing) {
+                foundCollections.draw(start, end);
+              }
+            }}
+          />
         </section>
       {/if}
       {#if tracks.length}
@@ -437,10 +489,7 @@
         </section>
       {/if}
     </div>
-    {#if total > 0 && !tracks.length && !collections.length}
-      <!-- Initial SSR results do not include any items of the selected kind. -->
-      <LibraryLoading />
-    {:else if total === 0}
+    {#if total === 0}
       <div {...style("empty-state")}>
         <h2>
           {$t`Nothing found`}

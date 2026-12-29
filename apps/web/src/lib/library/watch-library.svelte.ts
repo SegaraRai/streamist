@@ -36,12 +36,15 @@ export function watchLibrary(
   });
 }
 
-/** Whether `list` has the server's answer to show; where it fails, the device answers. */
+/**
+ * Whether `list` has the server's answer to show. One that could not be read again keeps what it
+ * showed, but not in place of another list that could not be read.
+ */
 export function serverAnswered(
   library: LibraryState,
-  list: Pick<RemoteList<unknown>, "ready" | "failed">,
+  list: Pick<RemoteList<unknown>, "ready" | "failed" | "changing">,
 ): boolean {
-  return library.remote && list.ready && !list.failed;
+  return library.remote && list.ready && !(list.failed && list.changing);
 }
 
 /** What a page of a view shows. */
@@ -61,19 +64,40 @@ export function usePageView(library: LibraryState, view: () => LibraryView) {
     get contents(): LibraryContents {
       return contents;
     },
+    /** Whether it could not be read the last time; `contents` may have what was read before. */
+    get failed(): boolean {
+      return library.hasFailed(shown);
+    },
+    retry(): void {
+      library.server.retry(shown);
+    },
   };
 }
 
-/** Looks up tracks by ID, having those of `ids` fetched. */
+/**
+ * Looks up tracks by ID, having those of `ids` fetched. Returns undefined for those on their way,
+ * and null for those that are not to be had.
+ */
 export function useTracks(
   library: LibraryState,
   ids: () => readonly string[],
-): (id: string) => Track | null {
+): (id: string) => Track | null | undefined {
+  let settled = $state(false);
+
   $effect(() => {
-    library.fetchTracks(ids());
+    let current = true;
+    settled = false;
+    void library.fetchTracks(ids()).then(() => {
+      if (current) {
+        settled = true;
+      }
+    });
+    return () => {
+      current = false;
+    };
   });
 
-  return (id) => library.track(id);
+  return (id) => library.track(id) ?? (settled ? null : undefined);
 }
 
 /** All tags, with how many albums and tracks carry each. */
@@ -94,6 +118,13 @@ export function useTags(library: LibraryState) {
     get usage(): ReturnType<LibraryState["tagUsage"]> {
       return library.tagUsage();
     },
+    /** Whether they could not be read the last time. */
+    get failed(): boolean {
+      return library.hasFailed("settings");
+    },
+    retry(): void {
+      library.server.retry("settings");
+    },
   };
 }
 
@@ -106,6 +137,9 @@ export function useRecentPlaylists(library: LibraryState) {
   return {
     get all(): readonly Collection[] {
       return library.recentPlaylists();
+    },
+    get status(): "ready" | "pending" | "failed" {
+      return library.remote ? library.server.recentPlaylistsStatus : "ready";
     },
   };
 }

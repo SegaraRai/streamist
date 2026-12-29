@@ -8,7 +8,9 @@
   import { collectionLink, collectionPath } from "#lib/library/collection-ref.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import HomeFeatureLoading from "#lib/library/HomeFeatureLoading.svelte";
+  import HomeLoading from "#lib/library/HomeLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -43,6 +45,15 @@
   const trackById = {
     get: (id: string) => byId.get(id) ?? trackOf(id) ?? undefined,
   };
+  /** Whether nothing can be told of what played last yet; other tracks would only take its place. */
+  const waiting = $derived(
+    !app.player.current &&
+      playedIds[0] !== undefined &&
+      trackOf(playedIds[0]) === undefined &&
+      !byId.has(playedIds[0]),
+  );
+  /** What the library is known to have before the page is there. */
+  const known = $derived(app.library.server.counts);
   const recentlyPlayed = $derived.by(() => {
     const tracks = recentTracks(app.player.current, playedIds, trackById, 5);
     return tracks.length ? tracks : data.tracks.slice(0, 5);
@@ -60,10 +71,14 @@
 <svelte:head><title>{$t`Home`} · Streamist</title></svelte:head>
 
 <div {...style(home, home.asContainer("inline-size"), "page-container")}>
-  {#if data.pending}
-    <LibraryLoading />
+  {#if data.pending && view.failed}
+    <LoadFailed onretry={view.retry} />
+  {:else if data.pending && known?.track !== 0}
+    <HomeLoading albums={known?.album ?? null} tracks={known?.track ?? null} />
   {:else if data.trackCount}
-    {#if resumeTrack}
+    {#if waiting}
+      <HomeFeatureLoading others={Math.min(3, data.trackCount - 1)} />
+    {:else if resumeTrack}
       {const track = $derived(resumeTrack)}
       <PageHeaderSource {@attach actionMenuOnContextMenu} {...style("mb-4")} title={track.title}>
         <div {...style("home-feature", { [homeCompact]: "home-feature-compact" })}>
@@ -134,7 +149,7 @@
         <TrackActions {track} context="home-feature" contextMenu />
       </PageHeaderSource>
     {/if}
-    {#if remainingTracks?.length}
+    {#if !waiting && remainingTracks.length}
       <section
         {...style("grid pb-3 grid-cols-3 gap-6 border-line border-b", {
           [home.at("24rem <= width < 56.3125rem")]: "grid-cols-2",

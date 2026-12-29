@@ -4,6 +4,7 @@ import { untrack } from "svelte";
 export class Answer<S, T> {
   readonly #ask: (subject: S) => Promise<T>;
   #generation = 0;
+  #subject: S | null = null;
 
   /** Null until the answer arrives. */
   value = $state.raw<T | null>(null);
@@ -14,11 +15,17 @@ export class Answer<S, T> {
     this.#ask = ask;
   }
 
-  /** Forgets the last answer and asks about `subject`, or about nothing if it is null. */
+  /**
+   * Asks about `subject`, or about nothing if it is null. The last answer is forgotten, unless it
+   * was about the same: then it stays until the new one is there.
+   */
   async about(subject: S | null): Promise<void> {
     this.#generation += 1;
     const generation = this.#generation;
-    this.value = null;
+    if (subject !== this.#subject) {
+      this.value = null;
+    }
+    this.#subject = subject;
     this.failure = null;
     if (subject === null) {
       return;
@@ -38,25 +45,28 @@ export class Answer<S, T> {
 }
 
 /**
- * Asks about `subject` whenever it changes; null asks nothing. Call it while a component
- * initializes.
+ * Asks about `subject` whenever it changes, and again whenever `version` does; null asks nothing.
+ * Call it while a component initializes.
  */
 export function useAnswer<S, T>(
   subject: () => S | null,
   ask: (subject: S) => Promise<T>,
+  version?: () => unknown,
 ): Pick<Answer<S, T>, "value" | "failure"> {
   const answer = new Answer(ask);
   const asked = $derived(subject());
 
   $effect(() => {
     const about = asked;
+    version?.();
     untrack(() => {
       void answer.about(about);
     });
-    return () => {
-      // An answer that comes after the component is gone has nobody to tell.
-      void answer.about(null);
-    };
+  });
+
+  // An answer that comes after the component is gone has nobody to tell.
+  $effect(() => () => {
+    void answer.about(null);
   });
 
   return answer;

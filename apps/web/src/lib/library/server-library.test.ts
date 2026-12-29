@@ -1,3 +1,4 @@
+import type { Track } from "@streamist/client";
 import type { PublicLibraryEntity } from "@streamist/core/library";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -83,6 +84,14 @@ it("shows what the page came with until the library changes", () => {
   expect(tagNames(server)).toEqual([]);
 });
 
+it("has the tracks that the page came with until they are fetched", () => {
+  const { server } = library();
+  const track = { id: TAG, title: "Rain" } as Track;
+  server.seed = { ...libraryContents([]), tracks: [track] };
+  expect(server.track(TAG)).toBe(track);
+  expect(server.track("other")).toBeNull();
+});
+
 it("shows what the page came with where the server fails, and tells of it for pages", async () => {
   const failure = new TypeError("Failed to fetch");
   vi.mocked(api.readPart).mockRejectedValue(failure);
@@ -101,4 +110,28 @@ it("asks for the tracks to play, and tells of artists it found", async () => {
   expect(await server.trackIds({ of: "album", id: TAG })).toEqual([{ id: "b" }, { id: "a" }]);
   expect(await server.artistsNamed(["aoi"])).toEqual(artists);
   expect(onartists).toHaveBeenCalledWith(artists);
+});
+
+it("keeps what it shows where it cannot be read again, and knows how much there is", async () => {
+  answerTag("Rain");
+  const { server, onfail } = library();
+  server.page.open("home");
+  await vi.waitFor(() => expect(server.contentsOf("home").tags).toHaveLength(1));
+  vi.mocked(api.readPart).mockRejectedValue(new Error("500"));
+  server.changed();
+  server.retry("home");
+  await vi.waitFor(() => expect(onfail).toHaveBeenCalled());
+  expect(server.hasFailed("home")).toBe(true);
+  expect(server.contentsOf("home").tags).toHaveLength(1);
+  expect(server.counts).toEqual(noCounts);
+});
+
+it("reads tags again for the next that shows them where that failed", async () => {
+  vi.mocked(api.readPart).mockRejectedValueOnce(new Error("500"));
+  const { server } = library();
+  server.readTags();
+  await vi.waitFor(() => expect(server.hasFailed("settings")).toBe(true));
+  answerTag("Rain");
+  server.readTags();
+  await vi.waitFor(() => expect(tagNames(server)).toEqual(["Rain"]));
 });

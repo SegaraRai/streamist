@@ -7,6 +7,9 @@ import { collectionListPageData, tracksPageData } from "./page-loads.ts";
 import type { RemoteList } from "./remote-list.svelte.ts";
 import { serverAnswered, watchLibrary } from "./watch-library.svelte.ts";
 
+/** Placeholders of a list whose length nothing told yet. */
+const UNKNOWN_LENGTH = 24;
+
 /** A list as far as this device has it. */
 interface DeviceList<T> {
   pending: boolean;
@@ -26,15 +29,26 @@ function usePageList<T>(
 ) {
   const held = $derived(device());
   const answered = $derived(serverAnswered(library, list));
+  const failed = $derived(held.pending && !answered && library.remote && list.failed);
+  /** How many there are, or null as long as nothing told. */
+  const total = $derived(
+    answered
+      ? list.items.length
+      : held.pending
+        ? (library.server.counts?.[kind] ?? null)
+        : held.total,
+  );
   const items: readonly (T | undefined)[] = $derived(
     answered
       ? list.items
-      : held.pending
+      : failed
         ? []
-        : Array.from(
-            { length: Math.max(held.total, held.items.length) },
-            (_, index) => held.items[index],
-          ),
+        : held.pending
+          ? Array.from({ length: total ?? UNKNOWN_LENGTH }, () => undefined)
+          : Array.from(
+              { length: Math.max(held.total, held.items.length) },
+              (_, index) => held.items[index],
+            ),
   );
 
   $effect(() => {
@@ -48,11 +62,15 @@ function usePageList<T>(
   watchLibrary(library, [list]);
 
   return {
-    get pending(): boolean {
-      return held.pending && !answered;
+    /** Whether there is nothing to show because the server could not be asked. */
+    get failed(): boolean {
+      return failed;
     },
-    get total(): number {
-      return answered ? items.length : held.total;
+    retry(): void {
+      list.refresh();
+    },
+    get total(): number | null {
+      return total;
     },
     /** Those that are `undefined` are still on their way. */
     get items(): readonly (T | undefined)[] {

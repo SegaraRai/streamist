@@ -79,13 +79,24 @@ export class RemotePart {
   readonly #read: ReadView;
   readonly #onfail: ReportFailure | undefined;
   #view = $state<LibraryView | null>(null);
-  #base = $state.raw<(PartAnswer & { view: LibraryView }) | null>(null);
+  #base = $state.raw<
+    | (PartAnswer & {
+        view: LibraryView;
+        /** Whether more of it is on its way. */
+        partly: boolean;
+      })
+    | null
+  >(null);
   /** Edits that `#base` may not have yet, which it shows already. */
   #edits = $state.raw<readonly LibraryCommandEnvelope[]>([]);
   readonly #kept = new Map<LibraryView, PartAnswer>();
   #unsent: ReadonlySet<string> = new Set();
   #abort = new AbortController();
-  /** Whether the server could not be read; then what is on the device has to do. */
+  /** Counts the changes of the library that were told, which of them was read for, and answered. */
+  #changes = 0;
+  #readFor = 0;
+  #answered = 0;
+  /** Whether the server could not be read the last time. What was read before is still shown. */
   failed = $state(false);
 
   readonly #contents = $derived.by(() => {
@@ -108,6 +119,16 @@ export class RemotePart {
     return this.#base?.view === view ? this.#contents : null;
   }
 
+  /** The same, unless the library changed since it was read. */
+  latest(view: LibraryView): LibraryContents | null {
+    return this.#answered === this.#changes ? this.contentsOf(view) : null;
+  }
+
+  /** Whether all of `view` is there. */
+  isWhole(view: LibraryView): boolean {
+    return this.#base?.view === view && !this.#base.partly;
+  }
+
   /** What is shown, of whatever view. */
   get contents(): LibraryContents | null {
     return this.#contents;
@@ -115,7 +136,7 @@ export class RemotePart {
 
   open(view: LibraryView): void {
     if (view === untrack(() => this.#view)) {
-      if (untrack(() => this.failed)) {
+      if (untrack(() => this.failed) || this.#readFor !== this.#changes) {
         void this.#load();
       }
       return;
@@ -126,14 +147,20 @@ export class RemotePart {
       this.#base = {
         ...kept,
         view,
+        partly: false,
       };
     }
     void this.#load();
   }
 
+  /** Notes that the library changed: opened again, a view is read again. */
+  outdate(): void {
+    this.#changes += 1;
+    this.#kept.clear();
+  }
+
   /** Reads the view again, after the library changed. */
   refresh(): void {
-    this.#kept.clear();
     if (untrack(() => this.#view)) {
       void this.#load();
     }
@@ -157,30 +184,34 @@ export class RemotePart {
     const abort = new AbortController();
     this.#abort = abort;
     this.failed = false;
+    const changes = this.#changes;
+    this.#readFor = changes;
     // The answer has the edits that were sent before it was asked for.
     const sent = new Set(
       untrack(() => this.#edits)
         .map(({ commandId }) => commandId)
         .filter((commandId) => !this.#unsent.has(commandId)),
     );
-    const show = (answer: PartAnswer) => {
+    const show = (answer: PartAnswer, partly: boolean) => {
       if (abort.signal.aborted) {
         return;
       }
       this.#base = {
         ...answer,
         view,
+        partly,
       };
       this.#edits = this.#edits.filter(({ commandId }) => !sent.has(commandId));
     };
     try {
       const answer = await this.#read(view, abort.signal, (partly) => {
         if (this.#base?.view !== view) {
-          show(partly);
+          show(partly, true);
         }
       });
-      show(answer);
-      if (!abort.signal.aborted) {
+      show(answer, false);
+      if (!abort.signal.aborted && changes === this.#changes) {
+        this.#answered = changes;
         this.#kept.delete(view);
         this.#kept.set(view, answer);
         if (this.#kept.size > KEPT_VIEWS) {

@@ -81,3 +81,62 @@ it("lists a context once until the library changes", async () => {
     startedAt: "2023-01-01T00:00:00.000Z",
   });
 });
+
+it("does not rely on answers from before a change", async () => {
+  let title = "old";
+  let ids = ["a"];
+  const waiting: (() => void)[] = [];
+  const later = <T>(value: T) =>
+    new Promise<T>((resolve) => {
+      waiting.push(() => {
+        resolve(value);
+      });
+    });
+  const tracks = new RemoteTracks({
+    tracks: (asked) => later(asked.map((id) => track(id, title))),
+    ids: () => later({ startedAt: "2024-01-01T00:00:00.000Z", ids }),
+  });
+  const before = [tracks.fetchTracks(["a"]), tracks.ids({ of: "library" })];
+  title = "new";
+  ids = ["a", "b"];
+  tracks.renew();
+  const after = [tracks.fetchTracks(["a"]), tracks.ids({ of: "library" })];
+  expect(waiting).toHaveLength(4);
+
+  waiting[0]!();
+  waiting[1]!();
+  await Promise.all(before);
+  expect(tracks.track("a")?.title).toBe("old");
+  expect(tracks.knows("a")).toBe(false);
+
+  waiting[2]!();
+  waiting[3]!();
+  expect((await Promise.all(after))[1]).toEqual(["a", "b"]);
+  expect(tracks.track("a")?.title).toBe("new");
+  expect(tracks.knows("a")).toBe(true);
+});
+
+it("keeps the newer answer when an older one arrives last", async () => {
+  let title = "old";
+  const waiting: (() => void)[] = [];
+  const tracks = new RemoteTracks({
+    tracks: (asked) => {
+      const answer = asked.map((id) => track(id, title));
+      return new Promise((resolve) => {
+        waiting.push(() => {
+          resolve(answer);
+        });
+      });
+    },
+    ids: async () => ({ startedAt: "", ids: [] }),
+  });
+  const before = tracks.fetchTracks(["a"]);
+  title = "new";
+  tracks.renew();
+  const after = tracks.fetchTracks(["a"]);
+  waiting[1]!();
+  await after;
+  waiting[0]!();
+  await before;
+  expect(tracks.track("a")?.title).toBe("new");
+});

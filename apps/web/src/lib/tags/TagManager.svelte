@@ -54,7 +54,7 @@
 
 {#if shownOf(tags.contents, "settings") === "pending"}
   <div {...style("item-list")}>
-    <ListPlaceholder failed={app.library.status === "error"} />
+    <ListPlaceholder failed={tags.failed || app.library.status === "error"} onretry={tags.retry} />
   </div>
 {:else if tags.all.length === 0}
   <div {...style("item-list")}>

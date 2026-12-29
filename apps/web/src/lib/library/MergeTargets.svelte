@@ -4,16 +4,15 @@
 
   import { useAnswer } from "#lib/answer.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import MenuLoading from "#lib/ui/MenuLoading.svelte";
+
+  // The likest names; the others are found with the dialog.
+  const NEAR = 5;
 
   interface Target {
     id: string;
     title: string;
   }
-
-  // The likest names; the others are found with the dialog.
-  const NEAR = 5;
-
-  const app = useApp();
 
   let {
     kind,
@@ -29,9 +28,17 @@
     onother: (near: readonly Target[]) => void;
   } = $props();
 
+  const app = useApp();
+
   const answer = useAnswer(
     () => id,
     () => app.library.mergeTargets(kind, id),
+    () => app.library.version,
+  );
+
+  /** How many there are besides this one, if known. */
+  const others = $derived(
+    app.library.server.counts && Math.max(0, app.library.server.counts[kind] - 1),
   );
   const targets: readonly Target[] | null = $derived(answer.value);
 </script>
@@ -70,7 +77,6 @@
     </button>
   {/if}
 {:else}
-  <p {...style("px-3 py-2 text-sm text-muted")} role="status">
-    {answer.failure ? $t`Could not load the list.` : $t`Loading…`}
-  </p>
+  <!-- One more leads to the others. -->
+  <MenuLoading rows={Math.min(NEAR + 1, others ?? NEAR + 1)} failed={answer.failure !== null} />
 {/if}

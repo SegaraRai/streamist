@@ -52,6 +52,9 @@
   let visibilityFilter = $state<VisibilityFilter>("all");
   let message = $state<MessageDescriptor | null>(null);
   let busy = $state(false);
+  /** Whether `rules` are those of the selected profile, and can be shown and saved. */
+  let ruleState = $state<"loading" | "ready" | "failed">("loading");
+  let edits = 0;
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
@@ -81,7 +84,7 @@
   let askedFor = "";
 
   $effect(() => {
-    if (!selectedId) {
+    if (!selectedId || ruleState !== "ready") {
       return;
     }
     const question = {
@@ -241,7 +244,23 @@
     defaultVisibility = profile.defaultVisibility;
     activeType = "album";
     resetFilters();
-    const loaded = await getProfileRules(client, profile.id);
+    rules = {};
+    ruleState = "loading";
+    edits += 1;
+    const own = edits;
+    let loaded;
+    try {
+      loaded = await getProfileRules(client, profile.id);
+    } catch {
+      if (own === edits) {
+        ruleState = "failed";
+      }
+      return;
+    }
+    if (own !== edits) {
+      return;
+    }
+    ruleState = "ready";
     rules = Object.fromEntries(
       loaded.map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
     );
@@ -277,13 +296,16 @@
   }
 
   async function save() {
-    if (!selected || !name.trim()) {
+    if (!selected || !name.trim() || ruleState !== "ready") {
       return;
     }
+    // Another profile may be selected before all of this one is saved.
+    const { id } = selected;
+    const saved = serializedRules();
     busy = true;
     try {
-      await updateLibraryProfile(client, selected.id, { name: name.trim(), defaultVisibility });
-      await replaceProfileRules(client, selected.id, serializedRules());
+      await updateLibraryProfile(client, id, { name: name.trim(), defaultVisibility });
+      await replaceProfileRules(client, id, saved);
       await refreshProfiles();
       message = msg`Profile visibility saved`;
     } finally {
@@ -511,7 +533,7 @@
           <button
             {...style("button-primary")}
             type="submit"
-            disabled={busy || !name.trim() || reservedName || takenName}
+            disabled={busy || ruleState !== "ready" || !name.trim() || reservedName || takenName}
           >
             {$t`Save visibility`}
           </button>
@@ -603,8 +625,17 @@
           </span>
         </div>
 
-        {#if !list.ready}
-          <ListPlaceholder failed={list.failed || !app.online} />
+        {#if ruleState !== "ready" || !list.ready || (list.changing && list.failed)}
+          <ListPlaceholder
+            failed={ruleState === "failed" || list.failed || !app.online}
+            onretry={() => {
+              if (ruleState === "failed" && selected) {
+                void edit(selected);
+              } else {
+                list.refresh();
+              }
+            }}
+          />
         {:else if !subjectCount}
           <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
             <div {...style("grid justify-items-center gap-2")}>
@@ -621,6 +652,7 @@
               "--vv-offset": `${drawn.offset}px`,
             })}
             role="tabpanel"
+            aria-busy={list.changing}
           >
             <div
               {@attach grid.attach}

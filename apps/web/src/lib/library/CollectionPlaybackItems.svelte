@@ -32,7 +32,11 @@
   const playable = $derived(app.library.isPlayable(collection));
 
   const list = () => app.library.tracksToPlay(collection);
-  const listed = useAnswer(() => (app.offline.available ? collection.id : null), list);
+  const listed = useAnswer(
+    () => (app.offline.available ? collection.id : null),
+    list,
+    () => app.library.version,
+  );
 
   async function enqueue(next: boolean) {
     try {

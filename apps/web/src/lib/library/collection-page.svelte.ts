@@ -21,6 +21,24 @@ export function useCollectionPage(
   const id = $derived(page.params.id ?? "");
   const view = usePageView(app.library, () => `collection:${id}`);
   const data = $derived(collectionDetailPageData(view.contents, id));
+  /** What a list showed of it; pages about its files need more. */
+  const glimpse = $derived(
+    !subpage && data.pending && app.library.remote
+      ? app.library.server.glimpse(kind, id)
+      : undefined,
+  );
+  const collection = $derived(data.detail?.collection ?? glimpse);
+  const total = $derived(data.detail ? data.total : (collection?.trackCount ?? 0));
+  const complete = $derived(
+    data.detail !== null && (data.complete || app.library.isWhole(`collection:${id}`)),
+  );
+  const tracks = $derived(data.detail?.tracks ?? []);
+  /** What is on its way has its place already. */
+  const rows = $derived<(Track | undefined)[]>(
+    complete || view.failed
+      ? tracks
+      : Array.from({ length: Math.max(total, tracks.length) }, (_, index) => tracks[index]),
+  );
 
   const redirect =
     kind === "playlist"
@@ -37,12 +55,17 @@ export function useCollectionPage(
     get contents(): LibraryContents {
       return view.contents;
     },
-    /** Undefined while it is on its way, and if there is none. */
+    /** Undefined while nothing is known of it, and if there is none. */
     get collection(): Collection | undefined {
-      return data.detail?.collection;
+      return collection;
     },
+    /** Those of its tracks that are there. */
     get tracks(): Track[] {
-      return data.detail?.tracks ?? [];
+      return tracks;
+    },
+    /** All of its tracks; those that are `undefined` are still on their way. */
+    get rows(): readonly (Track | undefined)[] {
+      return rows;
     },
     /** The entries of a playlist that `tracks` are. */
     get entryIds(): string[] {
@@ -50,15 +73,22 @@ export function useCollectionPage(
     },
     /** How many tracks it has, though perhaps not all in `tracks`. */
     get total(): number {
-      return data.total;
+      return total;
     },
-    /** Whether all tracks are there, so that it can be played. */
+    /** Whether all tracks are there. */
     get complete(): boolean {
-      return data.complete;
+      return complete;
     },
     /** Whether it may still turn up. */
     get pending(): boolean {
       return data.pending || (redirect?.checking ?? false);
+    },
+    /** Whether some of it is missing because the server could not be asked. */
+    get failed(): boolean {
+      return view.failed && !complete;
+    },
+    retry(): void {
+      view.retry();
     },
   };
 }

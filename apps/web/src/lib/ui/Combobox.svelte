@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { foldText, textMatcher, textPreparer, type SearchReadings } from "@streamist/core/search";
-  import { Trans } from "lingui-for-svelte/macro";
+  import { Trans, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { loadSearchReadings } from "#lib/search/load-readings.ts";
@@ -107,6 +107,8 @@
     query: string;
     options: readonly ComboboxOption[];
   } | null>(null);
+  /** Whether `search` is still to answer, or could not. */
+  let lookup = $state<"waiting" | "failed" | null>(null);
   const known = $derived(results ? results.options : options);
   const selectedOption = $derived.by(() => {
     if (!selected) {
@@ -178,6 +180,8 @@
     moved ?? (creatable && (found[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
   );
   const expanded = $derived(open && rows > 0);
+  /** Shown while there is nothing to choose from yet. */
+  const note = $derived(open && rows === 0 && lookup !== null);
   const listId = $derived(`${id}-options`);
 
   // Sync input text to the selected option label whenever not actively typing.
@@ -225,23 +229,30 @@
       return;
     }
     const find = search;
+    lookup = "waiting";
     pause = setTimeout(() => {
       const asked = normalized(query);
       if (!asked && options.length) {
         results = null;
+        lookup = null;
         return;
       }
       find(query.trim()).then(
         (answer) => {
           if (asked === normalized(query)) {
+            lookup = null;
             results = {
               query: asked,
               options: answer,
             };
           }
         },
-        // Typing on tries again.
-        () => {},
+        () => {
+          // Typing on tries again.
+          if (asked === normalized(query)) {
+            lookup = "failed";
+          }
+        },
       );
     }, milliseconds);
   }
@@ -449,5 +460,18 @@
         </li>
       {/if}
     </ul>
+  {:else if note}
+    <p
+      {@attach popover}
+      {...style(
+        field.positionAnchor(),
+        "fixed inset-auto mx-0 my-1 w-[anchor-size(width)] px-3.5 py-2.5 text-sm text-muted bg-raised rounded-ui-md border border-line shadow-soft",
+        "[position-area:block-end_span-inline-end] [position-try-fallbacks:flip-block]",
+      )}
+      popover="manual"
+      role="status"
+    >
+      {lookup === "failed" ? $t`Could not load this list.` : $t`Loading…`}
+    </p>
   {/if}
 </div>

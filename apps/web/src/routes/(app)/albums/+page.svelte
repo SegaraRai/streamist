@@ -4,7 +4,7 @@
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useCollectionList } from "#lib/library/page-list.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -20,15 +20,17 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Albums`}
-    description={$plural(data.total, {
-      one: "# album, ordered by most recently added.",
-      other: "# albums, ordered by most recently added.",
-    })}
+    description={data.total === null
+      ? $t`Loading…`
+      : $plural(data.total, {
+          one: "# album, ordered by most recently added.",
+          other: "# albums, ordered by most recently added.",
+        })}
   />
   {#if albums.length}
     <CollectionGrid collections={albums} kind="album" ondraw={data.draw} />
-  {:else if data.pending}
-    <LibraryLoading />
+  {:else if data.failed}
+    <LoadFailed onretry={data.retry} />
   {:else}
     <EmptyLibrary />
   {/if}

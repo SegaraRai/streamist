@@ -45,6 +45,9 @@
   }>();
   let error = $state<UiMessage | null>(null);
   let busy = $state(false);
+  /** Whether the credits to start from are on their way. */
+  let loading = $state(false);
+  let openings = 0;
 
   const request = $derived(
     splitRequest(
@@ -119,28 +122,39 @@
 
   export async function open() {
     created = {};
+    credits = [];
+    wordings = [];
+    chosen = [];
+    reviewed = undefined;
     error = null;
+    loading = true;
+    openings += 1;
+    const opening = openings;
     const artistId = artist.id;
+    element?.showModal();
+    let suggested;
     let contents;
     try {
-      [credits, contents] = await Promise.all([
+      [suggested, contents] = await Promise.all([
         suggestedCredits(),
         app.library.collectionContents(artistId),
       ]);
     } catch (cause) {
-      app.error = errorMessage(cause, msg`Could not load the artist's credits`);
+      if (opening === openings) {
+        loading = false;
+        error = errorMessage(cause, msg`Could not load the artist's credits`);
+      }
       return;
     }
-    if (artist.id !== artistId) {
+    if (opening !== openings || artist.id !== artistId) {
       return;
     }
+    loading = false;
+    credits = suggested;
     wordings = creditWordings(contents, artistId);
     chosen = wordings.some(({ creditedAs }) => creditedAs === null)
       ? [null]
       : wordings.map(({ creditedAs }) => creditedAs);
-    reviewed = undefined;
-    error = null;
-    element?.showModal();
   }
 
   async function submit() {
@@ -219,7 +233,17 @@
           {/each}
         </fieldset>
       {/if}
-      <CreditEditor bind:credits bind:created {id} />
+      {#if loading}
+        <!-- Most artists are split in two. -->
+        <div {...style("grid gap-3")} role="status">
+          <span {...style("sr-only")}>{$t`Loading…`}</span>
+          {#each { length: 2 }}
+            <span {...style("h-24 bg-raised rounded-ui-md")}></span>
+          {/each}
+        </div>
+      {:else}
+        <CreditEditor bind:credits bind:created {id} />
+      {/if}
     </fieldset>
     {#if error}
       <p role="alert" {...style("text-sm text-danger")}>
@@ -280,7 +304,7 @@
       <button
         {...style(preview ? "button-danger" : "button-primary")}
         type="submit"
-        disabled={!request || busy}
+        disabled={!request || busy || loading}
       >
         {preview ? $t`Split` : $t`Preview`}
       </button>
