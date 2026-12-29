@@ -10,6 +10,7 @@
   import { openActionMenuFrom } from "#lib/ui/context-menu.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
+  import { target } from "#platform/target";
 
   import { shortcutFor, type Shortcut } from "./shortcuts.ts";
 
@@ -51,19 +52,19 @@
   });
 
   function keyDown(event: KeyboardEvent) {
-    const { target } = event;
+    const element = event.target;
     const shortcut = shortcutFor(event);
     if (
       !shortcut ||
       !app.shortcuts.enabled ||
       event.defaultPrevented ||
       event.isComposing ||
-      (target instanceof HTMLElement &&
-        (target.isContentEditable || target.matches("input, select, textarea"))) ||
+      (element instanceof HTMLElement &&
+        (element.isContentEditable || element.matches("input, select, textarea"))) ||
       (event.key === " " &&
-        target !== pointerFocus &&
-        target instanceof Element &&
-        target.matches("button, summary, [role=button]")) ||
+        element !== pointerFocus &&
+        element instanceof Element &&
+        element.matches("button, summary, [role=button]")) ||
       // Ignore shortcuts while a modal dialog or auto popover menu is open (ignore manual popovers/tooltips).
       document.querySelector('dialog:modal, :popover-open:not([popover="manual"])')
     ) {
@@ -217,11 +218,6 @@
     }
   }
 
-  /** True in the Windows native app (where Alt+Enter also toggles fullscreen); evaluated when open. */
-  const inWindowsApp = $derived(
-    app.shortcuts.listOpen && document.documentElement.dataset.titleBar !== undefined,
-  );
-
   const groups = $derived([
     {
       title: $t`Playback`,
@@ -289,7 +285,8 @@
           keys: [["."]],
           label: $t`Open the menu of what has the focus`,
         },
-        ...(inWindowsApp
+        // The Windows app handles these keys itself.
+        ...(target === "windows"
           ? [
               {
                 keys: [["F11"], ["Alt", "Enter"]],
