@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { ClientContext } from "#lib/client-context.svelte.ts";
+import { AppState } from "#lib/state.svelte.ts";
+
+/** What all tabs of a browser share. */
+let noted: { revision: number; updatedAt: string } | undefined;
+
+// Has styles, whose modules a cached test run does not find again.
+vi.mock("#lib/playback/full-player.ts", () => ({
+  WIDE_PLAYER_QUERY: "",
+}));
+vi.mock("#lib/offline/db.ts", () => ({
+  databaseFor: () => ({
+    transaction: async (...args: unknown[]) => (args.at(-1) as () => Promise<unknown>)(),
+    commands: {
+      orderBy: () => ({
+        toArray: async () => [],
+      }),
+    },
+    state: {
+      get: async () => noted,
+      put: async (next: typeof noted) => {
+        noted = next;
+      },
+    },
+  }),
+}));
+
+/** A page that shows the library, and how often it was told that this changed. */
+async function tab() {
+  const app = new AppState(
+    new ClientContext({
+      account: null,
+      profile: null,
+      prefix: "",
+    }),
+  );
+  app.user = {
+    id: "user",
+  } as AppState["user"];
+  app.loaded = true;
+  await app.library.reload();
+  const outdate = vi.fn();
+  app.library.follow({ outdate });
+  return {
+    app,
+    outdate,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  noted = {
+    revision: 5,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.includes("/library/revision")
+          ? { ok: true, data: { revision: 7 } }
+          : { ok: true, data: { jobs: [], page: { nextCursor: null, hasMore: false } } },
+      ),
+    ),
+  );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("shows a change in every tab, whichever hears of it first", async () => {
+  const [first, second, late] = [await tab(), await tab(), await tab()];
+  first.app.libraryChanged(7);
+  second.app.libraryChanged(7);
+  await vi.advanceTimersByTimeAsync(100);
+  // Another tab has noted the revision by now.
+  expect(noted?.revision).toBe(7);
+  late.app.libraryChanged(7);
+  await vi.advanceTimersByTimeAsync(100);
+  for (const { app, outdate } of [first, second, late]) {
+    expect(app.library.revision).toBe(7);
+    expect(outdate).toHaveBeenCalledTimes(1);
+  }
+
+  // What is shown already is not read again.
+  first.app.libraryChanged(7);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(first.outdate).toHaveBeenCalledTimes(1);
+});

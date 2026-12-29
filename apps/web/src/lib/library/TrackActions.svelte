@@ -58,17 +58,6 @@
   import RecentPlaylists from "./RecentPlaylists.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
-  const app = useApp();
-  const client = app.client;
-
-  const bytes = $derived(
-    new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
-      style: "unit",
-      unit: "byte",
-      unitDisplay: "long",
-    }),
-  );
-
   let {
     track,
     context,
@@ -93,7 +82,17 @@
     defaultMenu?: boolean;
   } = $props();
 
+  const app = useApp();
+  const client = app.client;
+
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
+  const bytes = $derived(
+    new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
+      style: "unit",
+      unit: "byte",
+      unitDisplay: "long",
+    }),
+  );
 
   let detail = $state<HTMLDialogElement>();
   let addingToPlaylist = $state(false);
@@ -126,16 +125,30 @@
     );
     dialog.showModal();
   }
+
   /** Whatever the user does here, one after the other. */
   const task = new Task();
   /** The track as it is now, with the comment and lyrics, which lists come without. */
-  const latest = new Loaded<{ track: Track; text: TrackText }>();
+  const latest = new Loaded<{
+    track: Track;
+    /** Null where it could not be read, such as in an app that is offline: only servers have it. */
+    text: TrackText | null;
+  }>();
+
+  const textFailed = $derived(latest.state.status === "ready" && latest.state.value.text === null);
   const error = $derived(
     task.error ??
       (latest.state.status === "failed"
-        ? errorMessage(latest.state.error, msg`Could not load the comment and lyrics`)
-        : null),
+        ? errorMessage(latest.state.error, msg`Could not load the track`)
+        : textFailed
+          ? msg`Could not load the comment and lyrics`
+          : null),
   );
+  /** Whether the form has what it is to be saved over. */
+  const editable = $derived(latest.state.status === "ready");
+  /** Whether that includes the comment and lyrics, which are left as they are otherwise. */
+  const textEditable = $derived(editable && !textFailed);
+
   let detailMode = $state<"view" | "edit">("view");
   let openedFromView = $state(false);
   let title = $state("");
@@ -151,8 +164,6 @@
   let comment = $state("");
   let lyrics = $state("");
   let lyricsInput = $state<HTMLInputElement>();
-  /** Whether the form has what it is to be saved over. */
-  const editable = $derived(latest.state.status === "ready");
   let tagNames = $state<string[]>([]);
 
   /** The album of the track, or the one chosen while editing. */
@@ -199,14 +210,14 @@
         const read = await app.library.latestTrack(target);
         return {
           track: read,
-          text: await app.player.trackText(read),
+          text: await app.player.trackText(read).catch(() => null),
         };
       },
       {
         keep: false,
         done: (read) => {
-          comment = read.text.comment ?? "";
-          lyrics = read.text.lyrics ?? "";
+          comment = read.text?.comment ?? "";
+          lyrics = read.text?.lyrics ?? "";
           done?.(read.track);
         },
       },
@@ -243,7 +254,7 @@
     task.error = null;
     detailMode = "edit";
     openedFromView = fromView;
-    if (fromView && state.status === "ready") {
+    if (fromView && state.status === "ready" && state.value.text) {
       fill(state.value.track);
       return;
     }
@@ -297,8 +308,10 @@
           releaseDate: ownReleaseDate(),
           genre: genre.trim() || null,
           bpm: bpm ? Number(bpm) : null,
-          comment: comment || null,
-          lyrics: lyrics || null,
+          ...(textEditable && {
+            comment: comment || null,
+            lyrics: lyrics || null,
+          }),
           tagIds: await app.library.resolveTagIds(tagNames),
         });
       },
@@ -899,6 +912,7 @@
               {...style("form-control")}
               maxlength={LONG_TEXT_MAX_LENGTH}
               rows="3"
+              disabled={!textEditable}
               bind:value={comment}
             ></textarea>
           </label>
@@ -910,6 +924,7 @@
               <button
                 {...style("text-sm link disabled:opacity-50")}
                 type="button"
+                disabled={!textEditable}
                 onclick={() => {
                   lyricsInput?.click();
                 }}
@@ -935,6 +950,7 @@
               id={`track-lyrics-${instanceId}`}
               maxlength={LYRICS_MAX_LENGTH}
               rows="5"
+              disabled={!textEditable}
               aria-describedby={`track-lyrics-hint-${instanceId}`}
               bind:value={lyrics}
             ></textarea>

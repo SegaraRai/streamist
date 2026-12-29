@@ -57,6 +57,8 @@ export class OfflineState {
   /** When what is kept of saved tracks was last read again. */
   #updatedAt = -Infinity;
   #later: ReturnType<typeof setTimeout> | undefined;
+  /** Whether it is unknown what is saved, which is not the same as nothing. */
+  #broken = false;
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
 
@@ -133,6 +135,7 @@ export class OfflineState {
       });
       this.#store = store;
     } catch (error) {
+      this.#broken = true;
       // Offline storage is optional; the library remains usable without cached copies.
       console.error("Music saved offline is unavailable", error);
     }
@@ -214,7 +217,7 @@ export class OfflineState {
    * about the others, unless that is as the library is now. Never starts downloads.
    */
   async update({ force = false }: { force?: boolean } = {}): Promise<void> {
-    if (this.#host.library.status !== "ready") {
+    if (this.#broken || this.#host.library.status !== "ready") {
       return;
     }
     const { library } = this.#host;

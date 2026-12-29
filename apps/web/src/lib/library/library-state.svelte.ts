@@ -171,6 +171,11 @@ export class LibraryState {
     }
   }
 
+  /** The revision of the library that pages show, or are about to. */
+  get revision(): number {
+    return this.#revision;
+  }
+
   /** Whether the server answers, or the host in native apps, which is always there. */
   get remote(): boolean {
     return platform !== "web" || this.#host.online;

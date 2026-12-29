@@ -245,13 +245,13 @@ export async function readArtistsNamed(client: ClientContext, names: readonly st
 
 /**
  * Follows the library on the server. The host of a native app brings its copy of the library up to
- * date before it answers. Returns whether the library changed.
+ * date before it answers. What shows the library learns of changes by `LibraryState.reload`.
  */
-export async function followLibrary(client: ClientContext, userId: string): Promise<boolean> {
+export async function followLibrary(client: ClientContext, userId: string): Promise<void> {
   const { revision } = unwrap(
     LibraryRevisionResponseSchema.parse(await requestJson(client, "/library/revision")),
   );
-  return noteRevision(client, userId, revision);
+  await noteRevision(client, userId, revision);
 }
 
 /** Has the host of a native app copy the library again from the start. */
@@ -303,17 +303,17 @@ export async function givePendingEdits(
   return answer.data.shown;
 }
 
-/** Notes the revision that this device shows; returns whether it is another than before. */
-export async function noteRevision(
+/** Notes the revision that this device last heard of, for all of its tabs. */
+async function noteRevision(
   client: ClientContext,
   userId: string,
   revision: number,
-): Promise<boolean> {
+): Promise<void> {
   const db = databaseFor(client, userId);
-  return db.transaction("rw", db.state, async () => {
+  await db.transaction("rw", db.state, async () => {
     const saved = await db.state.get("sync");
     if (saved?.revision === revision) {
-      return false;
+      return;
     }
     await db.state.put({
       ...saved,
@@ -322,13 +322,7 @@ export async function noteRevision(
       revision,
       updatedAt: new Date().toISOString(),
     });
-    return true;
   });
-}
-
-/** Returns the revision of the library that this device last heard of. */
-export async function savedLibraryRevision(client: ClientContext, userId: string): Promise<number> {
-  return (await databaseFor(client, userId).state.get("sync"))?.revision ?? 0;
 }
 
 export function uuidV7(): string {

@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:630
+#: src/lib/api.ts:624
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -119,7 +119,7 @@ msgstr "パスキーで続行"
 msgid "Copy"
 msgstr "コピー"
 
-#: src/lib/offline/offline-state.svelte.ts:243
+#: src/lib/offline/offline-state.svelte.ts:246
 msgid "Could not change the music saved offline"
 msgstr "オフライン保存を変更できませんでした"
 
@@ -278,7 +278,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:480
+#: src/lib/state.svelte.ts:479
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -526,7 +526,7 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:406
+#: src/lib/state.svelte.ts:405
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -582,7 +582,7 @@ msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
 #: src/lib/api.ts:87
-#: src/lib/api.ts:459
+#: src/lib/api.ts:453
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -615,7 +615,7 @@ msgstr "最新の内容ではない可能性があります。"
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
 
-#: src/lib/offline/offline-state.svelte.ts:185
+#: src/lib/offline/offline-state.svelte.ts:188
 msgid "This track has no playback version to save offline"
 msgstr "この曲にはオフライン保存できる再生用ファイルがありません"
 
@@ -648,8 +648,8 @@ msgid "Try again"
 msgstr "再試行"
 
 #: src/lib/loading/LoadFailed.svelte:19
-#: src/lib/state.svelte.ts:313
-#: src/lib/state.svelte.ts:358
+#: src/lib/state.svelte.ts:312
+#: src/lib/state.svelte.ts:357
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 

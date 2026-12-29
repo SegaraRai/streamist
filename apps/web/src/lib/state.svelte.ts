@@ -17,7 +17,6 @@ import {
   getSession,
   getSystemReadiness,
   rememberSession,
-  savedLibraryRevision,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -494,7 +493,7 @@ export class AppState {
 
   /**
    * Schedules a sync pull in response to a remote library change notice. Ignores revisions already
-   * present locally and coalesces rapid notices with exponential backoff.
+   * shown and coalesces rapid notices with exponential backoff.
    */
   libraryChanged(revision: number | null): void {
     this.#libraryNotice = Math.max(this.#libraryNotice ?? -1, revision ?? Infinity);
@@ -514,12 +513,15 @@ export class AppState {
       if (!user || !this.loaded) {
         return;
       }
+      // Another tab may have noted the revision already, so only what this one shows tells.
+      const shown = this.library.revision;
+      if (revision <= shown) {
+        continue;
+      }
       try {
-        if (revision <= (await savedLibraryRevision(this.client, user.id))) {
-          continue;
-        }
-        if (await followLibrary(this.client, user.id)) {
-          await this.library.reload();
+        await followLibrary(this.client, user.id);
+        await this.library.reload();
+        if (this.library.revision !== shown) {
           await this.offline.update();
           await this.refreshJobs();
         }
