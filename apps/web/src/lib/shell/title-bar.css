@@ -81,7 +81,8 @@
   }
 }
 
-/* A button in the title bar takes the colors of the window's own, also while the window is inactive. */
+/* A button in the title bar takes the colors of the window's own, also while the window is inactive.
+   The pointer brings them back, except on a button that is disabled. */
 @utility title-bar-button-colors {
   :root[data-title-bar] & {
     --hover: color-mix(in srgb, currentColor 10%, transparent);
@@ -92,7 +93,7 @@
     color: var(--ink);
   }
 
-  :root[data-title-bar][data-window-active="false"] &:not(:hover, :focus-visible) > * {
+  :root[data-title-bar][data-window-active="false"] &:not(:enabled:is(:hover, :focus-visible)) > * {
     opacity: 0.45;
   }
 }
@@ -104,8 +105,8 @@
 @utility title-bar-fade {
   :root[data-title-bar][data-window-active="false"]
     &:not(
-      :is(a, button):is(:hover, :focus-visible),
-      :has(:is(a, button):is(:hover, :focus-visible))
+      :is(a, button:enabled):is(:hover, :focus-visible),
+      :has(:is(a, button:enabled):is(:hover, :focus-visible))
     ) {
     opacity: var(--title-bar-faded, 0.45);
   }

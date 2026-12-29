@@ -64,7 +64,7 @@
     </p>
     <button
       {...style(
-        "flex p-2 items-center gap-3 text-left rounded-ui-sm hover:bg-hover",
+        "flex p-2 items-center gap-3 text-left rounded-ui-sm actionable:hover:bg-hover",
         "aria-current:text-accent-text",
       )}
       type="button"
@@ -91,7 +91,7 @@
     {#each others as device (device.deviceId)}
       <button
         {...style(
-          "flex p-2 items-center gap-3 text-left rounded-ui-sm hover:bg-hover",
+          "flex p-2 items-center gap-3 text-left rounded-ui-sm actionable:hover:bg-hover",
           "disabled:opacity-50 aria-current:text-accent-text",
         )}
         type="button"

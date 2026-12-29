@@ -64,7 +64,11 @@
   {/each}
   {#each optional as scope (scope)}
     <li {...style("not-first:border-line not-first:border-t")}>
-      <label {...style("flex px-3 py-2 items-start gap-3 cursor-pointer hover:bg-current/5")}>
+      <label
+        {...style(
+          "flex px-3 py-2 items-start gap-3 not-has-disabled:cursor-pointer not-has-disabled:hover:bg-current/5",
+        )}
+      >
         <input
           {...style("mt-0.5 flex-none")}
           type="checkbox"
