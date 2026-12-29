@@ -46,7 +46,10 @@ export default defineConfig(({ mode }) => {
           "/_app/remote/*",
         ],
         htmlHandling: "auto-trailing-slash",
-        notFoundHandling: "404-page",
+        // A missing file goes to the Worker, whose adapter answers `no-store`. Static Assets would send
+        // the 404 with the `immutable` header of the path, and an edge or browser that asked for a
+        // new chunk before the deployment reached it would keep the 404 for a year.
+        notFoundHandling: "none",
       },
       observability: WORKER_OBSERVABILITY,
       env: {
