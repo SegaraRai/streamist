@@ -6,10 +6,8 @@
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import { groupCreditsByRole } from "#lib/library/credits.ts";
+  import { useCurrentCollection } from "#lib/library/current-collection.ts";
   import { useApp } from "#lib/state.svelte.ts";
-
-  const app = useApp();
-  const client = app.client;
 
   let {
     credits,
@@ -23,8 +21,26 @@
     onnavigate?: () => void;
   } = $props();
 
+  const app = useApp();
+  const client = app.client;
+  const isCurrent = useCurrentCollection();
+
   const groups = $derived(groupCreditsByRole(credits));
 </script>
+
+{#snippet artist({ artistId, artistName, creditedAs }: ArtistCreditView)}
+  {#if isCurrent({ kind: "artist", id: artistId })}
+    <span {...style("text-muted")}>{creditedAs ?? artistName}</span>
+  {:else}
+    <a
+      {...style("link-muted")}
+      {...collectionLink(client, { kind: "artist", id: artistId })}
+      onclick={onnavigate}
+    >
+      {creditedAs ?? artistName}
+    </a>
+  {/if}
+{/snippet}
 
 {#if groups.length}
   {#if compact}
@@ -36,15 +52,7 @@
             {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
               {#if index > 0}
                 <span>{credit.leadingJoin ?? ", "}</span>
-              {/if}
-              <a
-                {...style("link-muted")}
-                {...collectionLink(client, { kind: "artist", id: credit.artistId })}
-                onclick={onnavigate}
-              >
-                {credit.creditedAs ?? credit.artistName}
-              </a>
-              {#if credit.roleLabel}
+              {/if}{@render artist(credit)}{#if credit.roleLabel}
                 <span {...style("text-xs text-muted")}>{" "}({credit.roleLabel})</span>
               {/if}
             {/each}
@@ -60,13 +68,9 @@
         </dt>
         <dd {...style("select-text definition-value")}>
           {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
-            {#if index > 0}<span>{credit.leadingJoin ?? ", "}</span>{/if}<a
-              {...style("link-muted")}
-              {...collectionLink(client, { kind: "artist", id: credit.artistId })}
-              onclick={onnavigate}
-            >
-              {credit.creditedAs ?? credit.artistName}
-            </a>{#if credit.roleLabel}
+            {#if index > 0}
+              <span>{credit.leadingJoin ?? ", "}</span>
+            {/if}{@render artist(credit)}{#if credit.roleLabel}
               <span {...style("text-sm text-muted")}>{" "}({credit.roleLabel})</span>
             {/if}
           {/each}

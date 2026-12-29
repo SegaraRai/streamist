@@ -31,6 +31,7 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
+  import { useCurrentCollection } from "#lib/library/current-collection.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import { trackSubject } from "#lib/library/menu-subject.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
@@ -84,6 +85,7 @@
 
   const app = useApp();
   const client = app.client;
+  const isCurrent = useCurrentCollection();
 
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
   const bytes = $derived(
@@ -577,7 +579,7 @@
               {$t`Album`}
             </dt>
             <dd {...style("definition-value")}>
-              {#if track.albumId}
+              {#if track.albumId && !isCurrent({ kind: "album", id: track.albumId })}
                 <a
                   {...style("link-muted")}
                   {...collectionLink(client, { kind: "album", id: track.albumId })}
@@ -587,6 +589,8 @@
                 >
                   {track.album}
                 </a>
+              {:else if track.albumId}
+                <span {...style("text-muted")}>{track.album}</span>
               {:else}
                 {track.album}
               {/if}

@@ -5,6 +5,7 @@ import type { Load } from "#lib/loading/load.ts";
 import type { AppState } from "#lib/state.svelte.ts";
 
 import type { CollectionSubpage } from "./collection-ref.ts";
+import { setCurrentCollection } from "./current-collection.ts";
 import type { LibraryContents } from "./library-contents.ts";
 import { collectionDetail } from "./library-query.ts";
 import { useCollectionRedirect } from "./redirect.svelte.ts";
@@ -26,6 +27,15 @@ export function useCollectionPage(
   subpage?: CollectionSubpage,
 ) {
   const id = $derived(page.params.id ?? "");
+
+  // Subpages are not the collection's own page, so they keep links to it.
+  if (!subpage) {
+    setCurrentCollection(() => ({
+      kind,
+      id,
+    }));
+  }
+
   const view = useView(app.library, () => `collection:${id}`);
   const detail = $derived(collectionDetail(view.contents, id));
   /** Summary metadata from a list cache; file subpages require the full record. */
