@@ -32,7 +32,6 @@
       return track === null ? [] : [{ id, track }];
     }),
   );
-  const tracks = $derived(items.flatMap(({ track }) => track ?? []));
 
   const rows = new FixedRows({
     count: () => items.length,
@@ -72,7 +71,12 @@
         role="listitem"
       >
         {#if track}
-          <PlaybackTrackRow {track} onplay={() => playback.play(track, tracks)}>
+          <PlaybackTrackRow
+            {track}
+            onplay={() => {
+              void playback.playInAlbum(track);
+            }}
+          >
             {#snippet actions()}
               <TrackActions {track} context={`history-${index}`} />
             {/snippet}

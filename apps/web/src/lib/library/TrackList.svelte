@@ -50,8 +50,9 @@
     /**
      * Full playback queue to use when playing a track from this list, if larger than `tracks`
      * (e.g. the entire album when rendering a single disc). A function is called when playback starts.
+     * With "album", each track plays within its own album, for lists that only gather tracks.
      */
-    queue?: readonly ListedTrack[] | (() => Promise<readonly ListedTrack[]>) | undefined;
+    queue?: readonly ListedTrack[] | (() => Promise<readonly ListedTrack[]>) | "album" | undefined;
     /** Playback context metadata identifying the source collection for the player. */
     source?: PlaybackContext | null;
     /** Set to false on album detail pages where every track belongs to the same album. */
@@ -94,6 +95,10 @@
 
   /** Plays a track within its list context, or pauses it if already playing. */
   async function toggle(track: Track) {
+    if (queue === "album") {
+      await app.player.toggleInAlbum(track);
+      return;
+    }
     const around =
       typeof queue === "function" ? queue : (queue ?? tracks.filter((each) => each !== undefined));
     // The queue is only needed to start another track.

@@ -108,17 +108,19 @@ async function setup(index = 1, settings: Partial<DeviceSettings> = {}) {
   const tracks = ids.map((id) => ({ id, duration: 100 }) as unknown as Track);
   const deviceSettings = deviceStub();
   deviceSettings.values = { ...deviceSettings.values, ...settings };
+  const library = {
+    tracks,
+    track: (id: string) => tracks.find((t) => t.id === id) ?? null,
+    has: (id: string) => tracks.some((track) => track.id === id),
+    trackIds: vi.fn(async (): Promise<{ id: string }[]> => []),
+  };
   const host = {
     client: {
       scope: "test",
       key: (k: string) => k,
     },
     user: null,
-    library: {
-      tracks,
-      track: (id: string) => tracks.find((t) => t.id === id) ?? null,
-      has: (id: string) => tracks.some((track) => track.id === id),
-    },
+    library,
     offline: {
       urlFor: () => undefined,
     },
@@ -205,6 +207,7 @@ async function setup(index = 1, settings: Partial<DeviceSettings> = {}) {
     owner,
     mirror,
     tracks,
+    library,
     audio: activeAudio,
     ownerHandlers,
     reportStateSpy,
@@ -300,6 +303,33 @@ it("previews the next pass on the last track and allows selection across the wra
     await vi.waitFor(() => expect(audio.played).toEqual(["b"]));
     expect(mirror.repeat).toBe("all");
     expect(order()).toEqual(["c", "d", "a"]);
+  } finally {
+    cleanup();
+  }
+});
+
+it("plays a track within its album, and alone when it has none", async () => {
+  const { owner, tracks, audio, library, order, cleanup } = await setup();
+  try {
+    const track = { ...tracks[2]!, albumId: "album" };
+    library.trackIds.mockResolvedValue([{ id: "a" }, { id: "c" }, { id: "d" }]);
+    await owner.toggleInAlbum(track);
+    expect(library.trackIds).toHaveBeenCalledExactlyOnceWith({ of: "album", id: "album" });
+    expect(audio.played).toEqual(["c"]);
+    expect(owner.playQueue.context).toEqual({ kind: "album", id: "album" });
+    expect(owner.playQueue.entries.map(({ trackId }) => trackId)).toEqual(["a", "c", "d"]);
+    expect(order()).toEqual(["d"]);
+
+    // The current track pauses without starting the album again.
+    await owner.toggleInAlbum(track);
+    expect(audio.paused).toBe(true);
+    expect(library.trackIds).toHaveBeenCalledTimes(1);
+
+    await owner.toggleInAlbum(tracks[1]!);
+    expect(audio.played.at(-1)).toBe("b");
+    expect(owner.playQueue.context).toEqual({ kind: "tracks", id: null });
+    expect(order()).toEqual([]);
+    expect(library.trackIds).toHaveBeenCalledTimes(1);
   } finally {
     cleanup();
   }

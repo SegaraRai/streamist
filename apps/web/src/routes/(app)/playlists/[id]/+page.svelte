@@ -61,6 +61,10 @@
     <TrackList
       tracks={data.rows}
       queue={async () => data.whole?.tracks ?? (await app.library.tracksToPlay(collection))}
+      source={{
+        kind: "playlist",
+        id: collection.id,
+      }}
       {entryIds}
       playlistId={collection.id}
     />

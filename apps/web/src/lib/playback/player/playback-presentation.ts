@@ -53,7 +53,7 @@ export interface PlaybackPresentationSnapshot<TTrack> {
 }
 
 export interface PlaybackPresentationActions<TTrack> {
-  play(track: TTrack, context?: readonly TTrack[]): Promise<void>;
+  playInAlbum(track: TTrack): Promise<void>;
   toggle(): Promise<void>;
   playNext(): Promise<void>;
   playPrevious(): Promise<void>;
@@ -160,8 +160,8 @@ export class PlaybackPresentationModel<TTrack> {
     return this.snapshot.mode;
   }
 
-  play(track: TTrack, context?: readonly TTrack[]): Promise<void> {
-    return this.#adapter.actions.play(track, context);
+  playInAlbum(track: TTrack): Promise<void> {
+    return this.#adapter.actions.playInAlbum(track);
   }
 
   toggle(): Promise<void> {

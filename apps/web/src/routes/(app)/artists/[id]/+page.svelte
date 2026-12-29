@@ -130,6 +130,10 @@
           {#if sections.creditedTracks.length}
             <TrackList
               tracks={sections.creditedTracks.map(({ track }) => track)}
+              source={{
+                kind: "tracks",
+                id: null,
+              }}
               trackNotes={creditedTrackNotes}
             />
           {/if}

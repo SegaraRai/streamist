@@ -235,8 +235,8 @@ msgstr "Album not found"
 #: src/routes/(app)/albums/+page.svelte:17
 #: src/routes/(app)/albums/+page.svelte:22
 #: src/routes/(app)/artists/[id]/+page.svelte:88
-#: src/routes/(app)/artists/[id]/+page.svelte:143
-#: src/routes/(app)/search/+page.svelte:84
+#: src/routes/(app)/artists/[id]/+page.svelte:147
+#: src/routes/(app)/search/+page.svelte:77
 msgid "Albums"
 msgstr "Albums"
 
@@ -244,7 +244,7 @@ msgstr "Albums"
 msgid "Aliases"
 msgstr "Aliases"
 
-#: src/routes/(app)/search/+page.svelte:367
+#: src/routes/(app)/search/+page.svelte:360
 msgid "All"
 msgstr "All"
 
@@ -273,18 +273,18 @@ msgstr "Artist"
 msgid "Artist name ({0})"
 msgstr "Artist name ({0})"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:176
+#: src/routes/(app)/artists/[id]/+page.svelte:180
 #: src/routes/(app)/artists/[id]/images/+page.svelte:30
 msgid "Artist not found"
 msgstr "Artist not found"
 
 #: src/routes/(app)/artists/+page.svelte:17
 #: src/routes/(app)/artists/+page.svelte:21
-#: src/routes/(app)/search/+page.svelte:85
+#: src/routes/(app)/search/+page.svelte:78
 msgid "Artists"
 msgstr "Artists"
 
-#: src/routes/(app)/search/+page.svelte:329
+#: src/routes/(app)/search/+page.svelte:322
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
@@ -355,7 +355,7 @@ msgstr "Choose an artist for every contributor and credit a primary artist"
 msgid "Clear history"
 msgstr "Clear history"
 
-#: src/routes/(app)/search/+page.svelte:340
+#: src/routes/(app)/search/+page.svelte:333
 msgid "Clear search"
 msgstr "Clear search"
 
@@ -374,7 +374,7 @@ msgstr "Close (Esc)"
 msgid "Collection actions"
 msgstr "Collection actions"
 
-#: src/routes/(app)/search/+page.svelte:385
+#: src/routes/(app)/search/+page.svelte:378
 msgid "Collections"
 msgstr "Collections"
 
@@ -482,8 +482,8 @@ msgid "Could not rename the tag"
 msgstr "Could not rename the tag"
 
 #: src/lib/library/TrackActions.svelte:377
-#: src/lib/library/TrackList.svelte:196
-#: src/lib/library/TrackList.svelte:216
+#: src/lib/library/TrackList.svelte:201
+#: src/lib/library/TrackList.svelte:221
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
@@ -646,7 +646,7 @@ msgstr "Download"
 msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
-#: src/lib/library/TrackList.svelte:238
+#: src/lib/library/TrackList.svelte:243
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 
@@ -910,7 +910,7 @@ msgstr "Loading your library"
 #: src/routes/(app)/albums/+page.svelte:25
 #: src/routes/(app)/artists/[id]/+page.svelte:42
 #: src/routes/(app)/playlists/[id]/+page.svelte:32
-#: src/routes/(app)/search/+page.svelte:289
+#: src/routes/(app)/search/+page.svelte:282
 #: src/routes/(app)/tracks/+page.svelte:35
 msgid "Loading…"
 msgstr "Loading…"
@@ -987,8 +987,8 @@ msgid "Move track up"
 msgstr "Move track up"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:194
-#: src/lib/library/TrackList.svelte:212
+#: src/lib/library/TrackList.svelte:199
+#: src/lib/library/TrackList.svelte:217
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
@@ -1078,7 +1078,7 @@ msgstr "Not carried over"
 msgid "Not used"
 msgstr "Not used"
 
-#: src/routes/(app)/search/+page.svelte:414
+#: src/routes/(app)/search/+page.svelte:407
 msgid "Nothing found"
 msgstr "Nothing found"
 
@@ -1090,7 +1090,7 @@ msgstr "Nothing is saved here for listening offline."
 msgid "Nothing to play here yet."
 msgstr "Nothing to play here yet."
 
-#: src/routes/(app)/search/+page.svelte:453
+#: src/routes/(app)/search/+page.svelte:446
 msgid "Offline, this finds the music saved on this device."
 msgstr "Offline, this finds the music saved on this device."
 
@@ -1138,7 +1138,7 @@ msgid "Other playlists"
 msgstr "Other playlists"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:266
+#: src/lib/library/TrackList.svelte:271
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
@@ -1156,7 +1156,7 @@ msgstr "Play"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:281
-#: src/lib/library/TrackList.svelte:266
+#: src/lib/library/TrackList.svelte:271
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -1184,14 +1184,14 @@ msgstr "Playlist"
 msgid "Playlist actions"
 msgstr "Playlist actions"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:77
+#: src/routes/(app)/playlists/[id]/+page.svelte:81
 #: src/routes/(app)/playlists/[id]/images/+page.svelte:30
 msgid "Playlist not found"
 msgstr "Playlist not found"
 
 #: src/routes/(app)/playlists/+page.svelte:30
 #: src/routes/(app)/playlists/+page.svelte:34
-#: src/routes/(app)/search/+page.svelte:86
+#: src/routes/(app)/search/+page.svelte:79
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -1285,7 +1285,7 @@ msgid "Rename attachment"
 msgstr "Rename attachment"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:313
+#: src/lib/library/TrackList.svelte:318
 msgid "Reorder {0}"
 msgstr "Reorder {0}"
 
@@ -1309,13 +1309,13 @@ msgstr "Restore {0}"
 msgid "Restored “{0}”"
 msgstr "Restored “{0}”"
 
-#: src/routes/(app)/search/+page.svelte:355
+#: src/routes/(app)/search/+page.svelte:348
 msgid "Result type"
 msgstr "Result type"
 
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:352
+#: src/routes/(app)/search/+page.svelte:345
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "Results for “<0>{0}</0>” ({1})"
 
@@ -1323,11 +1323,11 @@ msgstr "Results for “<0>{0}</0>” ({1})"
 msgid "Return to albums"
 msgstr "Return to albums"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:179
+#: src/routes/(app)/artists/[id]/+page.svelte:183
 msgid "Return to artists"
 msgstr "Return to artists"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:80
+#: src/routes/(app)/playlists/[id]/+page.svelte:84
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
@@ -1361,8 +1361,8 @@ msgstr "Save"
 msgid "Saving…"
 msgstr "Saving…"
 
-#: src/routes/(app)/search/+page.svelte:284
-#: src/routes/(app)/search/+page.svelte:310
+#: src/routes/(app)/search/+page.svelte:277
+#: src/routes/(app)/search/+page.svelte:303
 msgid "Search"
 msgstr "Search"
 
@@ -1574,9 +1574,9 @@ msgid "Track number"
 msgstr "Track number"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:108
-#: src/routes/(app)/artists/[id]/+page.svelte:160
-#: src/routes/(app)/search/+page.svelte:87
-#: src/routes/(app)/search/+page.svelte:404
+#: src/routes/(app)/artists/[id]/+page.svelte:164
+#: src/routes/(app)/search/+page.svelte:80
+#: src/routes/(app)/search/+page.svelte:397
 #: src/routes/(app)/tracks/+page.svelte:27
 #: src/routes/(app)/tracks/+page.svelte:32
 msgid "Tracks"
@@ -1601,7 +1601,7 @@ msgstr "Tracks in {0}"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/routes/(app)/search/+page.svelte:417
+#: src/routes/(app)/search/+page.svelte:410
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
@@ -1659,7 +1659,7 @@ msgstr "Your library changed. Preview the split again."
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 
-#: src/routes/(app)/search/+page.svelte:450
+#: src/routes/(app)/search/+page.svelte:443
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 

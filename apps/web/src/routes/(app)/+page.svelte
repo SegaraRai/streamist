@@ -142,7 +142,7 @@
               {...style("home-play", { [homeCompact]: "home-play-compact" })}
               type="button"
               onclick={() => {
-                app.player.toggleTrack(track, recentlyPlayed);
+                void app.player.toggleInAlbum(track);
               }}
             >
               <span {...style(playing ? "icon-ui--pause" : "icon-ui--play")}></span>
@@ -184,7 +184,7 @@
                   : $t`Play ${track.title}`
               }
               onclick={() => {
-                app.player.toggleTrack(track, recentlyPlayed);
+                app.player.toggleInAlbum(track);
               }}
             ></button>
             <div
@@ -260,7 +260,14 @@
           <span {...style("icon-lucide--arrow-right")}></span>
         </a>
       </header>
-      <TrackList tracks={data.tracks.slice(0, 5)} />
+      <!-- These are the first of all tracks, so the rest of the library follows them. -->
+      <TrackList
+        tracks={data.tracks.slice(0, 5)}
+        source={{
+          kind: "library",
+          id: null,
+        }}
+      />
     </section>
   {:else}
     <EmptyLibrary hero />

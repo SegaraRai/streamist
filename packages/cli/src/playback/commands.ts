@@ -200,7 +200,19 @@ export function registerPlayback(program: Command) {
       await control(contextOf(cmd), {
         type: "command",
         command:
-          ids.length > 0 ? { type: "playTracks", trackIds: ids, index: 0 } : { type: "play" },
+          ids.length > 0
+            ? {
+                type: "playTracks",
+                trackIds: ids,
+                index: 0,
+                context: {
+                  kind: "tracks",
+                  id: null,
+                },
+              }
+            : {
+                type: "play",
+              },
         ...(options.device ? { deviceId: options.device } : {}),
       });
     });

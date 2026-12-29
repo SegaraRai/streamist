@@ -18,7 +18,6 @@
   } from "#lib/library/history.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
-  import { queueOf } from "#lib/library/use-library.svelte.ts";
   import { useSearch } from "#lib/library/use-search.svelte.ts";
   import { shown } from "#lib/loading/load.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
@@ -73,12 +72,6 @@
   const searching = $derived(
     results !== null && (query !== sought || found.state.status === "partial"),
   );
-
-  /** Full playback context for search results, since the virtualized list only holds rendered items. */
-  const foundQueue = queueOf(app.library, () => ({
-    of: "search",
-    q: results?.query ?? sought,
-  }));
 
   const kindLabels: Record<LibrarySearchKind, string> = $derived({
     album: $t`Albums`,
@@ -404,7 +397,7 @@
                   {$t`Tracks`}
                 </h2>
               </header>
-              <TrackList {tracks} queue={foundQueue} ondraw={found.drawTracks} />
+              <TrackList {tracks} queue="album" ondraw={found.drawTracks} />
             </section>
           {/if}
         </div>

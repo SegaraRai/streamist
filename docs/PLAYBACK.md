@@ -42,6 +42,11 @@ Alongside the queue, shared state includes `playing`, `positionMs`, `repeat`, an
 - Playing track _k_ of a list builds the queue from that list with entry _k_ current;
   _k+1, k+2, …_ follow, and tracks before _k_ are treated as already played. With repeat all
   enabled, playback wraps from the last track back to the first.
+- Lists that only gather tracks play the clicked track within its album instead, with the album as
+  the context: search results, recently played tracks on the home page, and the player's history.
+  The other tracks of such a list are no reason to play them next. A track without an album plays
+  alone. "Your tracks" on the home page shows the first tracks of the full library, so it plays the
+  library.
 - With shuffle on, the clicked track plays first and the rest follow in a random order. "Shuffle
   play" starts at a random track.
 - Starting a new context replaces the whole queue, user entries included.
@@ -266,7 +271,7 @@ profiles record their own history independently.
 A full library can contain tens of thousands of tracks—too large to fit in a single state message
 (`LIMITS.playbackMessageBytes`) or command payload. Contexts are therefore divided into two types:
 
-- **Listed contexts** (albums, playlists, search results, or ad-hoc selections) carry their
+- **Listed contexts** (albums, playlists, or ad-hoc selections) carry their
   explicit track IDs, capped at `LIMITS.playlistTracks`.
 - **Referenced contexts** (the full library or an artist) carry only their kind and ID. Each device
   reconstructs the track list from its synced library using `referencedContextTrackIds` (sorted by

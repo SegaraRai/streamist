@@ -90,7 +90,7 @@ export class PlayerState extends PlayerCore {
         };
       },
       {
-        play: (track, context) => this.play(track, context),
+        playInAlbum: (track) => this.playInAlbum(track),
         toggle: () => this.toggle(),
         playNext: () => this.playNext(),
         playPrevious: () => this.playPrevious(),
@@ -228,6 +228,40 @@ export class PlayerState extends PlayerCore {
       },
     );
     await playing;
+  }
+
+  /**
+   * Plays a track within its album. For lists that only gather tracks, such as search results and
+   * recently played tracks, whose other tracks are no reason to play them next.
+   */
+  playInAlbum(track: Track): Promise<void> {
+    const { albumId: id } = track;
+    if (!id) {
+      return this.play(track, [track], {
+        source: {
+          kind: "tracks",
+          id: null,
+        },
+      });
+    }
+    return this.playListed(
+      this.#host.library.trackIds({
+        of: "album",
+        id,
+      }),
+      {
+        kind: "album",
+        id,
+      },
+      {
+        from: track,
+      },
+    );
+  }
+
+  /** Plays a track within its album, or toggles playback if it is the current track. */
+  toggleInAlbum(track: Track): Promise<void> {
+    return this.current?.id === track.id ? this.toggle() : this.playInAlbum(track);
   }
 
   #remember(tracks: readonly ListedTrack[]): void {
