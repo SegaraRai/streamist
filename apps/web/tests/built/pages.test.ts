@@ -85,7 +85,8 @@ const [album, artist, playlist] = [first("album"), first("artist"), first("playl
 const track = large.tracks[0]!;
 
 it.each([
-  ["/", track.title],
+  // The albums for today are picked by the day on the device, which loads them itself.
+  ["/", album.title],
   ["/albums", album.title],
   [`/albums/${album.id}`, album.title],
   [`/albums/${album.id}/files`, album.title],
