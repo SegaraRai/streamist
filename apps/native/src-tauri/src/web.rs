@@ -2,7 +2,7 @@
 //! the `streamist` URI scheme. No TCP port is opened.
 //!
 //! ```text
-//! window ── streamist URI scheme ─┬─ /        redirect to the last opened account
+//! window ── streamist URI scheme ─┬─ /        splash screen, which goes on to the last opened account
 //!                                 ├─ /a/{account}/p/{profile}/api/*
 //!                                 │           API forwarder for that account and profile
 //!                                 ├─ assets   embedded asset archive
@@ -22,7 +22,7 @@ use axum::{
     body::{Body, Bytes},
     extract::{Path, Request, State},
     http::{HeaderName, HeaderValue, StatusCode, header},
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Response},
     routing::any,
 };
 use fetchlet::{HostServices, OriginRouter};
@@ -40,6 +40,7 @@ use crate::{
         Database, LibraryError, Offline,
         sync::{self, SyncError},
     },
+    splash,
 };
 
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
@@ -114,8 +115,8 @@ fn api_router(host: Host) -> Router {
         .with_state(host)
 }
 
-async fn open_last_account(State(host): State<Host>) -> Redirect {
-    Redirect::temporary(&host.accounts.start_path())
+async fn open_last_account(State(host): State<Host>) -> Response {
+    splash::page(&host.accounts.start_path())
 }
 
 async fn forward_api(
@@ -566,6 +567,15 @@ fn accepts_html(request: &http::Request<Vec<u8>>) -> bool {
         .is_some_and(|accept| accept.contains("text/html"))
 }
 
+/// Escapes `value` for a double-quoted attribute of an HTML element.
+pub fn escape_attribute(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 /// Replaces HTTP redirect responses with a `<meta http-equiv="refresh">` HTML page on Android,
 /// because Android WebView ignores redirects from intercepted responses (and wry drops them,
 /// causing WebView to fall back to the network).
@@ -581,11 +591,7 @@ fn follow_redirect_in_page(response: &mut http::Response<Vec<u8>>) {
     else {
         return;
     };
-    let location = location
-        .replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
+    let location = escape_attribute(location);
     let body = format!("<!doctype html><meta http-equiv=\"refresh\" content=\"0;url={location}\">");
     let mut page = http::Response::new(body.into_bytes());
     page.headers_mut().insert(

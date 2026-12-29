@@ -25,6 +25,7 @@ mod profile;
 mod proxy;
 #[cfg(any(target_os = "android", test))]
 mod request_bodies;
+mod splash;
 #[cfg(target_os = "windows")]
 mod title_bar;
 #[cfg(target_os = "android")]
@@ -105,7 +106,17 @@ fn open_window(
         // Disable Tauri's native drag-drop handler so DOM drag-and-drop events (file imports and
         // playlist reordering) reach the web page directly.
         .disable_drag_drop_handler();
-    Ok(adjust(window).build()?)
+    // Tauri cannot tell the theme of the system here; the activity behind the web view is dark.
+    #[cfg(target_os = "android")]
+    let window = window.background_color(splash::DARK);
+    let window = adjust(window).build()?;
+    // What shows until the splash screen is drawn. Only pages know if another theme was chosen.
+    #[cfg(target_os = "windows")]
+    window.set_background_color(Some(match window.theme()? {
+        tauri::Theme::Light => splash::LIGHT,
+        _ => splash::DARK,
+    }))?;
+    Ok(window)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
