@@ -2,6 +2,7 @@ import type { ApiTransport } from "@streamist/client/api-transport";
 import type { PlaybackSnapshot } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
+  packIds,
   type PlaybackCommand,
   type PlaybackSession,
   type PlaybackState,
@@ -157,12 +158,12 @@ class Hub {
   }
 }
 
-const entities = (ids: readonly string[]) =>
+const entities = (ids: readonly string[], titles: Readonly<Record<string, string>> = {}) =>
   ids.map((id) => ({
     entityType: "track",
     id,
     albumId: "album",
-    title: `Track ${id}`,
+    title: titles[id] ?? `Track ${id}`,
     durationMs: 100_000,
     credits: [],
     analysis: {},
@@ -203,6 +204,7 @@ function app() {
     message: null,
     plays: true,
   };
+  const titles: Record<string, string> = {};
   let answers = true;
   let page: ((message: HostMessage) => void) | null = null;
   const bridge: HostBridge = {
@@ -249,7 +251,21 @@ function app() {
               const { ids } = JSON.parse(init!.body as string) as { ids: TrackId[] };
               return Response.json({
                 data: {
-                  entities: entities(ids.filter((id) => TRACKS.includes(id))),
+                  entities: entities(
+                    ids.filter((id) => TRACKS.includes(id)),
+                    titles,
+                  ),
+                },
+              });
+            }
+            if (path.startsWith("/library/track-ids?")) {
+              if (!answers) {
+                throw new TypeError("offline");
+              }
+              return Response.json({
+                data: {
+                  startedAt: new Date(0).toISOString(),
+                  ids: packIds(TRACKS),
                 },
               });
             }
@@ -334,6 +350,7 @@ function app() {
       return host;
     },
     opened,
+    titles,
     setLibraryAnswers: (value: boolean) => {
       answers = value;
     },
@@ -494,6 +511,24 @@ it("restores and plays the last local queue when the hub is unreachable", async 
   expect(again.state()?.playing).toBe(true);
 });
 
+it("updates the system controls when the playing track is edited", async () => {
+  const { player, titles, openPage, receive } = app();
+  const page = openPage("one");
+  await settle();
+  void page.link.command(play);
+  await settle();
+  player.log = [];
+
+  titles[TRACKS[0]!] = "Renamed";
+  receive({
+    from: "library",
+    account: "one",
+    profile: "owner",
+  });
+  await settle();
+  expect(player.log).toEqual(["metadata -"]);
+});
+
 it("plays once the library answers", async () => {
   const { player, openPage, setLibraryAnswers } = app();
   setLibraryAnswers(false);
@@ -628,6 +663,48 @@ describe("without an open page", () => {
     await settle(600);
     expect(hubs.one.session.state?.queue.currentTrackId).toBe(C);
     expect([...plays.values()].some(({ open }) => open) || plays.size === 0).toBe(true);
+  });
+
+  it("adopts headset-resumed playback of the whole library", async () => {
+    const parts = app();
+    const page = parts.openPage("one");
+    await settle();
+    void page.link.command({
+      type: "playContext",
+      context: {
+        kind: "library",
+        id: null,
+      },
+      index: 1,
+      trackId: B,
+    });
+    await settle();
+    const { hubs, player, restart } = parts;
+    expect(player.snapshot.source).toBe(address(B));
+    hubs.one.connectionId = null;
+    hubs.one.log = [];
+    hubs.one.session = {
+      ...hubs.one.session,
+      activeDeviceId: null,
+      activeConnectionId: null,
+    };
+    player.next = null;
+    player.snapshot = {
+      ...player.snapshot,
+      item: "saved",
+      positionSeconds: 30,
+      playing: true,
+    };
+
+    restart().receive({
+      from: "resume",
+    });
+    await settle();
+    expect(player.snapshot.playing).toBe(true);
+    expect(player.next).toMatchObject({
+      source: address(C),
+    });
+    expect(hubs.one.log).toContain("transfer here");
   });
 
   it("stops headset-resumed playback if another device is already playing", async () => {

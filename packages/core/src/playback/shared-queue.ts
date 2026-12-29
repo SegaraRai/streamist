@@ -320,7 +320,8 @@ export function sharedQueueFromWire(
     previous &&
     previous.wire.id === wire.id &&
     previous.wire.ops.length <= wire.ops.length &&
-    previous.queue !== EMPTY_QUEUE
+    // An empty queue may be one whose context could not be resolved.
+    previous.queue.entries.length > 0
   ) {
     queue = previous.queue;
     from = previous.wire.ops.length;

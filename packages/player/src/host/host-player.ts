@@ -55,6 +55,11 @@ export class HostPlayer extends PlayerCore {
     }
   }
 
+  /** Reads what plays now and next again. Resolves once it is there, also where it could not be read. */
+  async renew(): Promise<void> {
+    await this.parts.queue.fetchNearest();
+  }
+
   /** Sets this device's volume regardless of which device is currently active. */
   setOwnVolume(volume: number): void {
     const { deviceId } = this.hub;

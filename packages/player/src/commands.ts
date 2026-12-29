@@ -151,6 +151,16 @@ export async function executePlaybackCommand(
 ): Promise<void> {
   switch (command.type) {
     case "play":
+      if (!ctx.queue.current && ctx.queue.fetchesTracks) {
+        const epoch = ctx.audio.epoch;
+        await ctx.queue.recover();
+        if (epoch !== ctx.audio.epoch) {
+          return;
+        }
+        if (ctx.queue.current) {
+          ctx.onTrackChanged();
+        }
+      }
       if (!ctx.queue.current) {
         if (ctx.queue.fetchesTracks) {
           const library: PlaybackContext = { kind: "library", id: null };

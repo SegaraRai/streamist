@@ -304,3 +304,58 @@ it("starts the library when nothing was playing", async () => {
   await vi.waitFor(() => expect(player.playing).toBe(true));
   expect(player.playQueue.context).toEqual({ kind: "library", id: null });
 });
+
+it("keeps the account's queue when its tracks cannot be read on taking over", async () => {
+  const other = await setup({
+    remote: true,
+  });
+  await other.command(
+    {
+      type: "playContext",
+      context: {
+        kind: "library",
+        id: null,
+      },
+      index: 0,
+      trackId: "b" as TrackId,
+    },
+    "b",
+  );
+  const state = {
+    ...other.session().state!,
+    playing: true,
+    positionMs: 30_000,
+  };
+
+  const { player, backend, fetcher, command, handlers, session } = await setup({
+    remote: true,
+  });
+  fetcher.fetchContext.mockRejectedValueOnce(new TypeError("offline"));
+  const taken = {
+    ...session(),
+    revision: session().revision + 1,
+    state,
+  };
+  handlers().onSession(taken);
+  handlers().onActivate(taken, null);
+
+  const reported = session();
+  await vi.waitFor(() => expect(session()).not.toBe(reported));
+  expect(session().state).toMatchObject({
+    playing: false,
+    positionMs: 30_000,
+    queue: state.queue,
+  });
+  expect(player.current).toBeNull();
+
+  // Playing on asks for them again, instead of starting something else.
+  await command(
+    {
+      type: "play",
+    },
+    "b",
+  );
+  await vi.waitFor(() => expect(player.playing).toBe(true));
+  expect(backend.positionSeconds).toBeCloseTo(30, 0);
+  expect(session().state?.queue).toEqual(state.queue);
+});

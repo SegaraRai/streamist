@@ -119,10 +119,11 @@ export class HostSession {
         this.#changed();
         return;
       case "library": {
-        const { scope, library } = this.#open ?? {};
-        if (scope?.account === event.account && scope.profile === event.profile) {
-          library?.renew();
-          this.#changed();
+        const open = this.#open;
+        if (open?.scope.account === event.account && open.scope.profile === event.profile) {
+          open.library.renew();
+          // The track shown by the system may be one that changed.
+          void open.player.renew().then(() => this.#changed());
         }
       }
     }
@@ -387,15 +388,24 @@ export class HostSession {
         });
       },
 
-      loadPlayer: async (_userId, resolve) => {
-        if (this.#open !== open()) {
-          // Scope is closing; do not restore offline state during teardown.
+      loadPlayer: async (_userId, resolve, prepare) => {
+        // Scope is closing; do not restore offline state during teardown.
+        const closing = () => this.#open !== open();
+        if (closing()) {
           return null;
         }
         const json = bridge.loadPlayer(account, profile);
         const saved = json ? (JSON.parse(json) as SavedPlayerSnapshot) : null;
         const queue = PlaybackQueueSchema.safeParse(saved?.queue);
         if (!saved || !queue.success) {
+          return null;
+        }
+        try {
+          await prepare(queue.data);
+        } catch {
+          return null;
+        }
+        if (closing()) {
           return null;
         }
         return {

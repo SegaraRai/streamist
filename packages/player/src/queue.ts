@@ -192,15 +192,35 @@ export class PlayerQueue {
     return (await this.#fetcher?.fetchContext(context)) ?? this.#startedAt();
   }
 
+  /** Fetches the current track, and first the tracks of the queue's context, where that failed before. */
+  async recover(): Promise<void> {
+    const { wire } = this;
+    const preparing = this.prepareWire(wire);
+    if (preparing) {
+      await preparing;
+      if (this.wire !== wire) {
+        return;
+      }
+      this.applyWire(wire);
+    }
+    await this.prepareCurrent();
+  }
+
   /**
    * Fetches the current track and the next ones. Returns a promise only while the current one is
    * missing, so that starting a track at hand does not wait.
    */
   prepareCurrent(): Promise<void> | undefined {
+    const fetching = this.fetchNearest();
+    const entry = currentEntry(this.playQueue);
+    return entry && !this.track(entry.trackId) ? fetching : undefined;
+  }
+
+  /** Fetches the current track and the next ones, unless the nearest are known as they are now. */
+  fetchNearest(): Promise<void> | undefined {
     const fetcher = this.#fetcher;
     const { entries, current } = this.playQueue;
-    const entry = entries[current];
-    if (!fetcher || !entry) {
+    if (!fetcher || !entries[current]) {
       return undefined;
     }
     const near = entries
@@ -210,8 +230,7 @@ export class PlayerQueue {
       return undefined;
     }
     // Tracks out of reach play like those that are gone.
-    const fetching = fetcher.fetchTracks(near).catch(() => {});
-    return this.track(entry.trackId) ? undefined : fetching;
+    return fetcher.fetchTracks(near).catch(() => {});
   }
 
   setShared(shared: SharedQueue) {

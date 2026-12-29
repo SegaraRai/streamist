@@ -434,15 +434,33 @@ export class PlayerSession {
     this.#applyingRemotePlayback = true;
     try {
       const epoch = this.#audio.epoch;
-      await this.#queue.prepareWire(state.queue);
+      let failure: { error: unknown } | null = null;
+      try {
+        await this.#queue.prepareWire(state.queue);
+      } catch (error) {
+        failure = {
+          error,
+        };
+      }
       if (epoch !== this.#audio.epoch) {
         return;
       }
+      // Also without its tracks: what this device reports from now on replaces the account's queue.
       this.#queue.applyWire(state.queue);
       this.#callbacks.onTrackChanged();
       this.#queue.repeat = state.repeat;
       this.#queue.shuffle = state.shuffled;
-      await this.#audio.applyState(state);
+      await this.#audio.applyState(
+        failure
+          ? {
+              ...state,
+              playing: false,
+            }
+          : state,
+      );
+      if (failure) {
+        throw failure.error;
+      }
     } finally {
       this.#applyingRemotePlayback = false;
     }
