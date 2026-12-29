@@ -1,6 +1,11 @@
 import { clipLine, DEVICE_NAME_MAX_LENGTH } from "@streamist/core/text";
 import type { PlaybackSettings } from "@streamist/player";
 
+import {
+  ALBUM_PAGE_ORDERS,
+  PLAYLIST_PAGE_ORDERS,
+  type PageOrders,
+} from "#lib/library/list-order.ts";
 import { panelSizesKey, parsePanelSizes, type PanelSizes } from "#lib/shell/panel-size.ts";
 import { parseAccentColor } from "#lib/theme/theme-colors.ts";
 import { accentColorStorageKey, colorSchemeStorageKey } from "#lib/theme/theme-constants.ts";
@@ -18,7 +23,7 @@ export type OfflineAudioQuality = "low" | "high";
 export type OfflineImageMaxWidth = (typeof OFFLINE_IMAGE_WIDTHS)[number];
 
 /** Device-local preferences persisted independently of the signed-in account (unless scoped). */
-export interface DeviceSettings extends PlaybackSettings {
+export interface DeviceSettings extends PlaybackSettings, PageOrders {
   theme: Theme;
   /** Custom hex accent color, or null for the default accent. */
   accentColor: string | null;
@@ -90,7 +95,18 @@ export const deviceSettings: {
     parse: (stored) => OFFLINE_IMAGE_WIDTHS.find((width) => String(width) === stored) ?? 960,
     format: String,
   },
-  imageView: { key: "streamist:image-view", ...oneOf(["grid", "list"], "grid") },
+  imageView: {
+    key: "streamist:image-view",
+    ...oneOf(["grid", "list"], "grid"),
+  },
+  albumOrder: {
+    key: "streamist:album-order",
+    ...oneOf(ALBUM_PAGE_ORDERS, "added"),
+  },
+  playlistOrder: {
+    key: "streamist:playlist-order",
+    ...oneOf(PLAYLIST_PAGE_ORDERS, "title"),
+  },
   panelSizes: {
     key: panelSizesKey,
     parse: parsePanelSizes,

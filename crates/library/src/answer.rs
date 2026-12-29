@@ -6,7 +6,7 @@ use serde_json::value::RawValue;
 use streamist_search::{ComparedName, artist_name_key, name_sort_key};
 
 use crate::{
-    ArtistCounts, Kind, Reader, Result, Store, StretchRequest,
+    ArtistCounts, Kind, Order, Reader, Result, Store, StretchRequest,
     ids::pack_ids,
     queries::*,
     request::{Played, Request},
@@ -84,12 +84,12 @@ pub fn answer(
 ) -> Result<String> {
     let reader = Reader::new(connection, copy).keeping(artist_counts);
     match request {
-        Request::Part { view, query } => json(revision, reader.part(view, query)?),
+        Request::Part { view, query, order } => json(revision, reader.part(view, query, *order)?),
         Request::List {
             kinds,
             query,
             collection,
-            recent,
+            order,
             seed,
             offset,
             limit,
@@ -99,7 +99,7 @@ pub fn answer(
                 kinds,
                 query: query.as_deref(),
                 collection: collection.as_deref(),
-                recent: *recent,
+                order: *order,
                 seed: seed.as_deref(),
                 offset: *offset,
                 limit: *limit,
@@ -251,10 +251,11 @@ pub fn page(
     revision: i64,
     view: &str,
     query: &str,
+    order: Option<Order>,
 ) -> Result<String> {
     let part = Reader::new(connection, copy)
         .keeping(artist_counts)
-        .part(view, query)?;
+        .part(view, query, order)?;
     let mut json = String::new();
     // Writing to a string does not fail.
     let _ = write!(json, r#"{{"revision":{revision},"#);

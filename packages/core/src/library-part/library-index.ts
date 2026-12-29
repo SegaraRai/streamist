@@ -19,14 +19,16 @@ export interface LibraryIndex {
   albums: readonly (Credited & {
     title: string;
     sortTitle?: string | null;
-    createdAt: string;
     releaseDate?: ReleaseDate | null;
+    createdAt: string;
+    updatedAt?: string;
   })[];
   artists: readonly {
     id: string;
     name: string;
     sortName?: string | null;
     aliases?: readonly string[];
+    updatedAt?: string;
   }[];
   playlists: readonly {
     id: string;
@@ -34,6 +36,7 @@ export interface LibraryIndex {
     entries: readonly {
       trackId: string;
     }[];
+    updatedAt?: string;
   }[];
   tracks: readonly (Credited & {
     title: string;
@@ -42,6 +45,7 @@ export interface LibraryIndex {
     discNumber: number;
     trackNumber: number;
     createdAt?: string;
+    updatedAt?: string;
   })[];
   tags: readonly {
     id: string;

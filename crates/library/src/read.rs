@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::value::RawValue;
 
 use crate::{
-    ArtistCounts, Result,
+    ArtistCounts, Order, Result,
+    album_order::{Album, By, sorted},
     artist_counts::ArtistCount,
     queries::*,
     request::{Besides, LIST_LENGTH},
@@ -109,8 +110,8 @@ pub struct StretchRequest<'a> {
     pub kinds: &'a [Kind],
     pub query: Option<&'a str>,
     pub collection: Option<&'a str>,
-    /// Whether to sort by most recently updated first.
-    pub recent: bool,
+    /// Lists in this order instead of the default one.
+    pub order: Option<Order>,
     /// Shuffles all items of each kind by this text instead of sorting them.
     pub seed: Option<&'a str>,
     pub offset: u32,
@@ -155,6 +156,8 @@ pub struct PartDescription {
 #[derive(Debug, Serialize)]
 pub struct Listed {
     pub kinds: &'static [Kind],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
     pub ids: Vec<String>,
 }
 
@@ -327,11 +330,49 @@ impl<'a> Reader<'a> {
         })
     }
 
-    fn first(&self, kind: Kind, recent: bool, limit: u32, offset: u32) -> Result<Vec<String>> {
+    /// Returns items of `kind` in `order`, or in its default order if it does not have that one.
+    fn first(
+        &self,
+        kind: Kind,
+        order: Option<Order>,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<String>> {
+        let (by, reversed) = Order::of(kind, order);
+        if let By::Album(order) = by {
+            let albums = ListAlbumsToSort { copy: self.copy }
+                .run(self.connection)?
+                .into_iter()
+                .map(|row| Album {
+                    id: row.id,
+                    title: row.title,
+                    artist: row.artist,
+                    released: row.released,
+                    created: row.created,
+                })
+                .collect();
+            return Ok(sorted(albums, order, reversed)
+                .into_iter()
+                .skip(offset as usize)
+                .take(limit as usize)
+                .collect());
+        }
+        if !reversed {
+            return self.read_in_order(kind, by, limit, offset);
+        }
+        // Read from the end of the list, and turn that around.
+        let end = self.counts()?.of(kind).saturating_sub(offset);
+        let start = end.saturating_sub(limit);
+        let mut ids = self.read_in_order(kind, by, end - start, start)?;
+        ids.reverse();
+        Ok(ids)
+    }
+
+    fn read_in_order(&self, kind: Kind, by: By, limit: u32, offset: u32) -> Result<Vec<String>> {
         let (copy, limit, offset) = (self.copy, limit.into(), offset.into());
         let r#type = kind.name();
         Ok(match kind {
-            _ if recent => ListRecent {
+            _ if by == By::Recent => ListRecent {
                 copy,
                 r#type,
                 limit,
@@ -473,44 +514,48 @@ impl<'a> Reader<'a> {
     }
 
     /// Builds the initial data payload for a library view, matching `libraryPart`.
-    pub fn part(mut self, view: &str, query: &str) -> Result<Part> {
+    pub fn part(mut self, view: &str, query: &str, order: Option<Order>) -> Result<Part> {
         let mut tag_usage = None;
         let mut searched = None;
         let mut lists = None;
         match view {
             "home" => {
-                self.add_albums(&self.first(Kind::Album, false, 16, 0)?)?;
-                self.add_tracks(&self.first(Kind::Track, false, 5, 0)?)?;
+                self.add_albums(&self.first(Kind::Album, None, 16, 0)?)?;
+                self.add_tracks(&self.first(Kind::Track, None, 5, 0)?)?;
             }
             "albums" => {
-                let ids = self.first(Kind::Album, false, LIST_LENGTH, 0)?;
+                let ids = self.first(Kind::Album, order, LIST_LENGTH, 0)?;
                 self.add_albums(&ids)?;
                 lists = Some(vec![Listed {
                     kinds: &[Kind::Album],
+                    order,
                     ids,
                 }]);
             }
             "artists" => {
-                let ids = self.first(Kind::Artist, false, LIST_LENGTH, 0)?;
+                let ids = self.first(Kind::Artist, None, LIST_LENGTH, 0)?;
                 self.add_artists(&ids);
                 lists = Some(vec![Listed {
                     kinds: &[Kind::Artist],
+                    order: None,
                     ids,
                 }]);
             }
             "playlists" => {
-                let ids = self.first(Kind::Playlist, false, LIST_LENGTH, 0)?;
+                let ids = self.first(Kind::Playlist, order, LIST_LENGTH, 0)?;
                 self.add_playlists(&ids)?;
                 lists = Some(vec![Listed {
                     kinds: &[Kind::Playlist],
+                    order,
                     ids,
                 }]);
             }
             "tracks" => {
-                let ids = self.first(Kind::Track, false, LIST_LENGTH, 0)?;
+                let ids = self.first(Kind::Track, None, LIST_LENGTH, 0)?;
                 self.add_tracks(&ids)?;
                 lists = Some(vec![Listed {
                     kinds: &[Kind::Track],
+                    order: None,
                     ids,
                 }]);
             }
@@ -594,10 +639,12 @@ impl<'a> Reader<'a> {
             vec![
                 Listed {
                     kinds: &[Kind::Album, Kind::Artist, Kind::Playlist],
+                    order: None,
                     ids: ids(false),
                 },
                 Listed {
                     kinds: &[Kind::Track],
+                    order: None,
                     ids: ids(true),
                 },
             ],
@@ -686,14 +733,14 @@ impl<'a> Reader<'a> {
                 if room > 0 && skipped < counts.of(kind) {
                     let ids = match request.seed {
                         Some(seed) => shuffled_by_seed(
-                            self.first(kind, request.recent, counts.of(kind), 0)?,
+                            self.first(kind, request.order, counts.of(kind), 0)?,
                             seed,
                         )
                         .into_iter()
                         .skip(skipped as usize)
                         .take(room as usize)
                         .collect(),
-                        None => self.first(kind, request.recent, room, skipped)?,
+                        None => self.first(kind, request.order, room, skipped)?,
                     };
                     items.extend(ids.into_iter().map(|id| (kind, id)));
                 }

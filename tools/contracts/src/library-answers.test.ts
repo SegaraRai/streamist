@@ -2,6 +2,7 @@ import type { PublicLibraryEntity } from "@streamist/core/library";
 import {
   LibraryListRequestSchema,
   LibraryPartRequestSchema,
+  ListOrderSchema,
   libraryIndexOf,
   selectLibraryPart,
   stretchOfLibrary,
@@ -75,12 +76,19 @@ const entities = [
     aliases: some(["Moon", "月夜"], 3),
     ...record(),
   })),
-  ...albumIds.map((albumId) => ({
+  ...albumIds.map((albumId, index) => ({
     entityType: "album",
     id: albumId,
     title: title(),
     sortTitle: below(4) === 0 ? "そーと" : null,
-    releaseDate: below(2) === 0 ? { value: "2019-04-01", precision: "day" } : null,
+    releaseDate:
+      below(2) === 0
+        ? [
+            { value: "2019-04-01", precision: "day" },
+            { value: "2019-01-01", precision: "year" },
+            { value: "2021-06-01", precision: "month" },
+          ][index % 3]
+        : null,
     credits: credits(),
     tagIds: some(tagIds, 4),
     ...record(),
@@ -150,6 +158,13 @@ const paths = [
         (order) => `/library/list?kinds=${kinds}&offset=${String(below(12))}&limit=10${order}`,
       ),
   ),
+  ...ListOrderSchema.options.flatMap((order) => [
+    `/library/part?view=albums&order=${order}`,
+    `/library/part?view=playlists&order=${order}`,
+    `/library/list?kinds=album&order=${order}&offset=0&limit=20`,
+    `/library/list?kinds=playlist,artist,album&order=${order}&offset=4&limit=20`,
+    `/library/list?kinds=track&order=${order}&offset=3&limit=5`,
+  ]),
   "/library/list?kinds=album&seed=2026-12-30%3Ap&offset=0&limit=12",
   "/library/list?kinds=artist%2Calbum&seed=2026-12-31%3Aq&offset=7&limit=12",
   ...QUERIES.map((q, index) => {
@@ -182,8 +197,11 @@ function answer(path: string): object {
   const parameters = Object.fromEntries(url.searchParams);
   switch (url.pathname) {
     case "/library/part": {
-      const { view, q } = LibraryPartRequestSchema.parse(parameters);
-      const { part, selection } = selectLibraryPart(libraryIndexOf(entities), view, { query: q });
+      const { view, q, order } = LibraryPartRequestSchema.parse(parameters);
+      const { part, selection } = selectLibraryPart(libraryIndexOf(entities), view, {
+        query: q,
+        order,
+      });
       return {
         part,
         entities: sortedIds(

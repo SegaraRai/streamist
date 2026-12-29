@@ -160,7 +160,7 @@ fn recomputes_artist_counts_after_mutation() {
     let performed = || {
         Reader::new(&reader, 1)
             .keeping(&counts)
-            .part("artists", "")
+            .part("artists", "", None)
             .unwrap()
             .part
             .collections
@@ -219,7 +219,9 @@ fn isolates_replicas_and_removes_deleted_entities() {
     let playlist: Value = serde_json::from_str(listed.entities[0].get()).unwrap();
     assert_eq!(playlist["entries"], json!([]));
     assert_eq!(listed.collections.track_counts["p"], 2);
-    let page = Reader::new(&library.0, 2).part("collection:p", "").unwrap();
+    let page = Reader::new(&library.0, 2)
+        .part("collection:p", "", None)
+        .unwrap();
     let own = page
         .entities
         .iter()

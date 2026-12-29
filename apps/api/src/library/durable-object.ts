@@ -15,6 +15,7 @@ import type {
   LibraryListRequest,
   LibraryPartRequest,
   LibraryView,
+  LibraryViewOptions,
 } from "@streamist/core/library-part";
 import { LIMITS } from "@streamist/core/limits";
 import {
@@ -272,7 +273,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     view: LibraryView,
     session: BootstrapSession,
     playback: boolean,
-    query?: string,
+    { query, order }: Pick<LibraryViewOptions, "query" | "order">,
   ): Promise<Response> {
     const name = this.ctx.id.name;
     const overview =
@@ -288,6 +289,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
       {
         recent: overview ? playbackSummary(overview.session).trackIds : undefined,
         query,
+        order,
       },
       {
         session,
@@ -360,9 +362,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /** Returns the library data for a view page. */
-  part(caller: LibraryCaller, { view, q }: LibraryPartRequest): Response {
+  part(caller: LibraryCaller, { view, q, order }: LibraryPartRequest): Response {
     const { entities, part } = libraryPart(new LibraryScope(this, caller), view, {
       query: q,
+      order,
     });
     return Response.json({
       ok: true,

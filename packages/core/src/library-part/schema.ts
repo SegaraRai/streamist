@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ListOrderSchema, type ListOrder } from "./list-order.ts";
+
 /**
  * Maximum list items included in a partial library response (96 = 8 rows of 12 columns,
  * evenly divisible by 2, 3, 4, 6, and 8 columns).
@@ -21,6 +23,8 @@ export interface LibraryViewOptions {
   recent?: readonly string[] | undefined;
   /** Search query string used by the `search` view. */
   query?: string | undefined;
+  /** Order of the list on the `albums` and `playlists` views. */
+  order?: ListOrder | undefined;
 }
 
 /** Item counts per list/search entity kind. */
@@ -109,6 +113,7 @@ export const LibraryPartSchema = z.object({
     .array(
       z.object({
         kinds: z.array(ListKindSchema),
+        order: ListOrderSchema.optional(),
         ids: z.array(z.string()),
       }),
     )
@@ -129,8 +134,8 @@ export const LibraryListRequestSchema = z.object({
   q: z.string().max(512).optional(),
   /** Restricts results to tracks belonging to the specified album, artist, or playlist in its default order. */
   in: z.uuid().optional(),
-  /** Sorts by most recently updated instead of the default page order. */
-  order: z.literal("recent").optional(),
+  /** Lists in this order instead of the default page order. Search results ignore it. */
+  order: ListOrderSchema.optional(),
   /** Shuffles all items of each kind by this text instead of sorting them; see `shuffledBySeed`. */
   seed: z.string().min(1).max(200).optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
@@ -141,7 +146,7 @@ export interface LibraryListRequest {
   kinds: readonly ListKind[];
   q?: string | undefined;
   in?: string | undefined;
-  order?: "recent" | undefined;
+  order?: ListOrder | undefined;
   seed?: string | undefined;
   offset: number;
   limit: number;
@@ -151,6 +156,7 @@ export interface LibraryListRequest {
 export const LibraryPartRequestSchema = z.object({
   view: LibraryViewSchema,
   q: z.string().max(512).optional(),
+  order: ListOrderSchema.optional(),
 });
 
 export type LibraryPartRequest = z.infer<typeof LibraryPartRequestSchema>;

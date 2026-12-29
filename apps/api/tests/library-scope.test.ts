@@ -9,6 +9,7 @@ import {
   type VisibilityPreviewRequest,
 } from "@streamist/core/library";
 import {
+  ListOrderSchema,
   contextTracksOf,
   libraryIndexOf,
   partOfLibrary,
@@ -156,7 +157,13 @@ async function randomLibrary() {
         id: albumId,
         title: name(),
         sortTitle: below(4) === 0 ? name() : null,
-        releaseDate: below(2) === 0 ? { value: "1999-01-01", precision: "year" } : null,
+        releaseDate: [
+          { value: "1999-01-01", precision: "year" },
+          { value: "1999-01-01", precision: "day" },
+          { value: "2003-05-01", precision: "month" },
+          null,
+          null,
+        ][below(5)],
         credits: credits(),
         tagIds: some(tags, 2),
         ...record,
@@ -337,6 +344,10 @@ it("matches in-memory page selection for every view", { timeout: 30_000 }, () =>
   const views: [LibraryView, object?][] = [
     ["home", { recent: tracks.slice(10, 30) }],
     ["albums"],
+    ...ListOrderSchema.options.flatMap((order): [LibraryView, object][] => [
+      ["albums", { order }],
+      ["playlists", { order }],
+    ]),
     ["artists"],
     ["playlists"],
     ["tracks"],
@@ -384,8 +395,20 @@ it("matches in-memory pagination for lists and search results", { timeout: 30_00
       { kinds: ["track"], in: id, offset: 4, limit: 50 },
     );
   }
-  for (const kind of ["album", "artist", "playlist", "track"] as const) {
-    requests.push({ kinds: [kind], order: "recent", offset: 2, limit: 10 });
+  for (const order of ListOrderSchema.options) {
+    for (const kind of ["album", "artist", "playlist", "track"] as const) {
+      requests.push({
+        kinds: [kind],
+        order,
+        offset: 2,
+        limit: 10,
+      });
+    }
+    requests.push(
+      { kinds: ["album"], order, offset: 0, limit: 500 },
+      { kinds: ["album"], order, offset: 1_000, limit: 5 },
+      { kinds: ["artist", "album"], order, offset: 7, limit: 20 },
+    );
   }
   for (const { scope, entities } of eachProfile()) {
     for (const request of requests) {

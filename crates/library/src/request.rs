@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use serde::Deserialize;
 
-use crate::Kind;
+use crate::{Kind, Order};
 
 /// `PART_LIST_LENGTH` of `packages/core`.
 pub const LIST_LENGTH: u32 = 96;
@@ -31,13 +31,17 @@ pub enum Played {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// `GET /library/part`
-    Part { view: String, query: String },
+    Part {
+        view: String,
+        query: String,
+        order: Option<Order>,
+    },
     /// `GET /library/list`
     List {
         kinds: Vec<Kind>,
         query: Option<String>,
         collection: Option<String>,
-        recent: bool,
+        order: Option<Order>,
         seed: Option<String>,
         offset: u32,
         limit: u32,
@@ -100,10 +104,16 @@ impl Request {
             Some(value) => value.parse().ok(),
             None => Some(default),
         };
+        // The server answers for an order that is not known here.
+        let order = || match get("order") {
+            Some(name) => Order::named(&name).map(Some),
+            None => Some(None),
+        };
         match (method, path) {
             ("GET", "/library/part") => Some(Self::Part {
                 view: get("view")?,
                 query: get("q").unwrap_or_default(),
+                order: order()?,
             }),
             ("GET", "/library/list") => Some(Self::List {
                 kinds: get("kinds")?
@@ -112,7 +122,7 @@ impl Request {
                     .collect::<Option<_>>()?,
                 query: get("q"),
                 collection: get("in"),
-                recent: get("order").is_some_and(|order| order == "recent"),
+                order: order()?,
                 seed: get("seed"),
                 offset: number("offset", 0)?,
                 limit: number("limit", LIST_LENGTH)?.min(STRETCH_MAX),

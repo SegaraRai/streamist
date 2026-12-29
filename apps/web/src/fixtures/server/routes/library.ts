@@ -9,6 +9,7 @@ import {
   LibraryListRequestSchema,
   LibraryPartRequestSchema,
   LibraryViewSchema,
+  ListOrderSchema,
   PartSelection,
   libraryIndexOf,
   partOfLibrary,
@@ -108,6 +109,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       library: {
         ...partOfLibrary(entities, view.data, {
           query: c.req.query("q"),
+          order: ListOrderSchema.optional().catch(undefined).parse(c.req.query("order")),
           recent: overview ? playbackSummary(overview.session).trackIds : [],
         }),
         revision: state.revision,
@@ -134,11 +136,12 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     if (!request.success) {
       return fail(c, 400, "BAD_REQUEST", "Bad request");
     }
-    const { view, q } = request.data;
+    const { view, q, order } = request.data;
     return ok(c, {
       revision: c.get("state").revision,
       ...partOfLibrary(fixtureEntitiesFor(c.get("profile")), view, {
         query: q,
+        order,
       }),
     });
   })

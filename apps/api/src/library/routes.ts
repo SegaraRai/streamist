@@ -13,6 +13,7 @@ import {
   LibraryListRequestSchema,
   LibraryPartRequestSchema,
   LibraryViewSchema,
+  ListOrderSchema,
 } from "@streamist/core/library-part";
 import { LibraryQueryRequestSchema } from "@streamist/core/library-sql";
 import {
@@ -96,6 +97,8 @@ const BootstrapQuerySchema = z.object({
   view: LibraryViewSchema,
   /** Search query string used when `view` is `"search"`. */
   q: z.string().max(SEARCH_QUERY_MAX_LENGTH).optional(),
+  /** Order of the list when `view` is `"albums"` or `"playlists"`. */
+  order: ListOrderSchema.optional(),
 });
 
 session.get(
@@ -110,7 +113,10 @@ session.get(
       query.view,
       sessionData(context, 0),
       context.var.principal.scopes.has("playback"),
-      query.q,
+      {
+        query: query.q,
+        order: query.order,
+      },
     );
     if (!page.ok) {
       return page;

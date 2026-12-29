@@ -1,6 +1,7 @@
 //! Per-(account, profile) local SQLite replicas of the library. They mirror the server's visible
 //! library state and serve the same JSON responses as `apps/api/src/library/parts.ts` and `search.ts`.
 
+mod album_order;
 mod answer;
 mod artist_counts;
 mod ids;
@@ -12,6 +13,7 @@ mod search;
 mod shuffle;
 mod store;
 
+pub use album_order::Order;
 pub use answer::{answer, page};
 pub use artist_counts::ArtistCounts;
 pub use ids::unpack_ids;

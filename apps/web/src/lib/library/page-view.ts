@@ -2,6 +2,8 @@ import type { RouteId } from "$app/types";
 import { SEARCH_QUERY_MAX_LENGTH } from "@streamist/core/library";
 import { LibraryViewSchema, type LibraryView } from "@streamist/core/library-part";
 
+import { pageOrder, type PageOrders } from "./list-order.ts";
+
 /** Route IDs for authenticated app pages. */
 type AppRouteId = Extract<RouteId, "/(app)" | `/(app)/${string}`>;
 
@@ -51,14 +53,30 @@ export function viewOfPage({ route, params }: PageRequest): LibraryView {
     : view;
 }
 
-/** Builds the bootstrap endpoint query parameters (`view` and optional `q`) for a page request. */
-export function bootstrapQuery(page: PageRequest, search: URLSearchParams): URLSearchParams {
+/**
+ * Builds the bootstrap endpoint query parameters (`view`, with `q` or `order` where the page has
+ * them) for a page request.
+ */
+export function bootstrapQuery(
+  page: PageRequest,
+  search: URLSearchParams,
+  orders: PageOrders,
+): URLSearchParams {
   const view = viewOfPage(page);
   const query = new URLSearchParams({ view });
   const searched = view === "search" ? search.get("q") : null;
   // Enforce the server query length limit for SSR; the client handles longer queries once loaded.
   if (searched && searched.length <= SEARCH_QUERY_MAX_LENGTH) {
     query.set("q", searched);
+  }
+  const order =
+    view === "albums"
+      ? pageOrder("album", orders)
+      : view === "playlists"
+        ? pageOrder("playlist", orders)
+        : undefined;
+  if (order) {
+    query.set("order", order);
   }
   return query;
 }

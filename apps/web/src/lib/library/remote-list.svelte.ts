@@ -5,6 +5,7 @@ import {
   type LibraryListRequest,
   type LibraryStretch,
   type ListKind,
+  type ListOrder,
 } from "@streamist/core/library-part";
 import { untrack } from "svelte";
 
@@ -32,8 +33,10 @@ export interface ListSubject {
   kinds: readonly ListKind[];
   /** Filter items by search query instead of listing all. */
   query?: string;
-  /** Sort by most recently updated first. */
-  order?: "recent";
+  /** Lists in this order instead of the default one. */
+  order?: ListOrder;
+  /** Set for a menu that shows only the first few and reports failures itself. */
+  brief?: true;
   /** Shuffle by this text instead of sorting. */
   seed?: string;
 }

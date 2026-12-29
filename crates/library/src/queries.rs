@@ -531,6 +531,52 @@ CROSS JOIN item ON item.n = entity.n WHERE item.owner IS NOT NULL"#;
     }
 }
 
+/// `list-albums-to-sort.sql`
+#[derive(Clone, Copy, Debug)]
+pub struct ListAlbumsToSort {
+    pub copy: i64,
+}
+#[derive(Clone, Debug)]
+pub struct ListAlbumsToSortRow {
+    pub id: String,
+    pub created: String,
+    pub title: String,
+    pub artist: String,
+    pub released: String,
+}
+impl ListAlbumsToSort {
+    pub const SQL: &str = r#"SELECT item.id, item.created,
+  COALESCE(json_extract(entity.value, '$.sortTitle'), json_extract(entity.value, '$.title'), '') AS title,
+  COALESCE(json_extract(artist.value, '$.sortName'), json_extract(artist.value, '$.name'), '') AS artist,
+  COALESCE(SUBSTR(
+    json_extract(entity.value, '$.releaseDate.value'), 1,
+    CASE json_extract(entity.value, '$.releaseDate.precision') WHEN 'year' THEN 4 WHEN 'month' THEN 7 ELSE 10 END
+  ), '') AS released
+FROM item CROSS JOIN entity USING (n)
+LEFT JOIN entity AS artist ON artist.copy = item.copy AND artist.id = (
+  SELECT json_extract(credit.value, '$.artistId')
+  FROM json_each(entity.value, '$.credits') AS credit
+  WHERE COALESCE(json_extract(credit.value, '$.role'), 'primary') = 'primary'
+  ORDER BY credit.key LIMIT 1
+)
+WHERE item.copy = ?1 AND item.type = 'album'"#;
+
+    pub fn run(&self, connection: &Connection) -> rusqlite::Result<Vec<ListAlbumsToSortRow>> {
+        connection
+            .prepare_cached(Self::SQL)?
+            .query_map(params![self.copy], |row| {
+                Ok(ListAlbumsToSortRow {
+                    id: row.get(0)?,
+                    created: row.get(1)?,
+                    title: row.get(2)?,
+                    artist: row.get(3)?,
+                    released: row.get(4)?,
+                })
+            })?
+            .collect()
+    }
+}
+
 /// `list-albums.sql`
 #[derive(Clone, Copy, Debug)]
 pub struct ListAlbums {

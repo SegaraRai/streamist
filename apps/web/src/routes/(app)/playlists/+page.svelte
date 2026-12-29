@@ -4,6 +4,8 @@
   import { style } from "stillwind/svelte";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import { pageOrder } from "#lib/library/list-order.ts";
+  import ListOrderSelect from "#lib/library/ListOrderSelect.svelte";
   import { useCollectionList } from "#lib/library/use-library.svelte.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -12,7 +14,15 @@
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   const app = useApp();
-  const data = useCollectionList(app.library, "playlist");
+  const data = useCollectionList(app.library, "playlist", () =>
+    pageOrder("playlist", app.device.values),
+  );
+
+  const orders = $derived([
+    { value: "title", label: $t`Title (ascending)` },
+    { value: "-title", label: $t`Title (descending)` },
+    { value: "recent", label: $t`Recently updated` },
+  ] as const);
 
   let dialog = $state<HTMLDialogElement>();
   let title = $state("");
@@ -33,6 +43,13 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Playlists`} description={$t`Small collections for particular moments.`}>
     {#snippet actions()}
+      <ListOrderSelect
+        value={app.device.values.playlistOrder}
+        options={orders}
+        onselect={(order) => {
+          app.device.set("playlistOrder", order);
+        }}
+      />
       {#if app.canEditLibrary}
         <button
           {...style("button-secondary")}

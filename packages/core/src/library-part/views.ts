@@ -1,10 +1,22 @@
-import { compareAlbums, compareArtists, comparePlaylists } from "../library/collection-order.ts";
+import {
+  compareAlbums,
+  compareArtists,
+  comparePlaylists,
+  sortAlbums,
+  type AlbumOrder,
+} from "../library/collection-order.ts";
 import type { PublicLibraryEntity } from "../library/public-library.ts";
 import { compareLibraryTracks } from "../library/track-order.ts";
 import { compareIds } from "../ordering.ts";
 import { MATCH_RANKS, type MatchRank } from "../search/index.ts";
 import { first } from "./first.ts";
-import { libraryIndexOf, type Credited, type LibraryIndex } from "./library-index.ts";
+import {
+  isPrimaryCredit,
+  libraryIndexOf,
+  type Credited,
+  type LibraryIndex,
+} from "./library-index.ts";
+import { listOrderOf, type ListOrder } from "./list-order.ts";
 import {
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
@@ -35,6 +47,52 @@ const KIND_ITEMS = {
   playlist: "playlists",
   track: "tracks",
 } as const;
+
+type KindItem = {
+  [Kind in ListKind]: LibraryIndex[(typeof KIND_ITEMS)[Kind]][number];
+};
+
+interface Updated {
+  id: string;
+  updatedAt?: string;
+}
+
+const compareLastUpdate = (left: Updated, right: Updated) =>
+  compareIds(right.updatedAt ?? "", left.updatedAt ?? "") || compareIds(right.id, left.id);
+
+function albumsInOrder(
+  { albums, artists }: LibraryIndex,
+  by: AlbumOrder,
+  reversed: boolean,
+): LibraryIndex["albums"][number][] {
+  const names = new Map(artists.map(({ id, name, sortName }) => [id, sortName ?? name]));
+  return sortAlbums(
+    albums.map((album) => ({
+      ...album,
+      artist: names.get(album.credits.find(isPrimaryCredit)?.artistId ?? "") ?? "",
+      album,
+    })),
+    by,
+    reversed,
+  ).map(({ album }) => album);
+}
+
+/** Lists all items of `kind` in `order`, or in the default order of the kind. */
+export function itemsInOrder<Kind extends ListKind>(
+  library: LibraryIndex,
+  kind: Kind,
+  order?: ListOrder,
+): readonly KindItem[Kind][] {
+  const { by, reversed } = listOrderOf(kind, order);
+  if (by !== "default" && by !== "recent") {
+    return albumsInOrder(library, by, reversed) as unknown as KindItem[Kind][];
+  }
+  const compare = by === "recent" ? compareLastUpdate : COMPARED[kind];
+  const sorted = (library[KIND_ITEMS[kind]] as readonly KindItem[Kind][]).toSorted(
+    compare as (left: unknown, right: unknown) => number,
+  );
+  return reversed ? sorted.toReversed() : sorted;
+}
 
 /** Selects recent albums, initial tracks, and recently played tracks for the `home` view. */
 function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
@@ -68,8 +126,9 @@ function selectTags(part: PartSelection): void {
   part.tagUsage = usage;
 }
 
-const listed = (kinds: ListKind[], items: readonly { id: string }[]) => ({
+const listed = (kinds: ListKind[], items: readonly { id: string }[], order?: ListOrder) => ({
   kinds,
+  ...(order && { order }),
   ids: items.map(({ id }) => id),
 });
 
@@ -129,20 +188,20 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
 /** Registry of selector functions for each `PageView`. */
 const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOptions) => void> = {
   home: selectHome,
-  albums: (part) => {
-    const albums = first(part.library.albums, PART_LIST_LENGTH, compareAlbums);
+  albums: (part, { order }) => {
+    const albums = itemsInOrder(part.library, "album", order).slice(0, PART_LIST_LENGTH);
     part.addAlbums(albums);
-    part.lists = [listed(["album"], albums)];
+    part.lists = [listed(["album"], albums, order)];
   },
   artists: (part) => {
     const artists = first(part.library.artists, PART_LIST_LENGTH, compareArtists);
     part.addArtists(artists);
     part.lists = [listed(["artist"], artists)];
   },
-  playlists: (part) => {
-    const playlists = first(part.library.playlists, PART_LIST_LENGTH, comparePlaylists);
+  playlists: (part, { order }) => {
+    const playlists = itemsInOrder(part.library, "playlist", order).slice(0, PART_LIST_LENGTH);
     part.addPlaylists(playlists);
-    part.lists = [listed(["playlist"], playlists)];
+    part.lists = [listed(["playlist"], playlists, order)];
   },
   tracks: (part) => {
     const tracks = first(part.library.tracks, PART_LIST_LENGTH, compareLibraryTracks);
@@ -294,18 +353,8 @@ export function stretchOfLibrary(
         seed,
       );
     }
-    if (order === "recent") {
-      const updated = new Map(
-        entities.map((entity) => [
-          entity.id as string,
-          "updatedAt" in entity ? entity.updatedAt : "",
-        ]),
-      );
-      return items
-        .map(({ id }) => id)
-        .toSorted((left, right) =>
-          compareIds(`${updated.get(right)!}${right}`, `${updated.get(left)!}${left}`),
-        );
+    if (order && q === undefined) {
+      return itemsInOrder(library, kind, order).map(({ id }) => id);
     }
     return items
       .toSorted(COMPARED[kind] as (left: unknown, right: unknown) => number)

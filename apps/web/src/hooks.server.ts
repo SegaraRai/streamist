@@ -9,8 +9,10 @@ import { prepareFixtureRequest } from "#fixtures/server";
 import { isForAccount, localeFrom } from "#lib/i18n/locale.ts";
 import { bootstrapQuery } from "#lib/library/page-view.ts";
 import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
+import { pageCookies } from "#lib/page-cookies.ts";
 import { bootstrapFor, pageUrlOf, resolveCollectionRedirect } from "#lib/server/bootstrap.ts";
 import { accountLocale, requestLocale } from "#lib/server/locale.ts";
+import { parseDeviceSettings } from "#lib/settings/device-settings.ts";
 import { scopeFromPath } from "#platform/scope";
 import {
   drawsTitleBar,
@@ -49,7 +51,11 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
   event.locals.pageUrl = pageUrlOf(event);
   // Remote queries have no route and omit partial library data for large libraries; the calling
   // page (e.g. after registration) is already running and loads the full library client-side.
-  event.locals.bootstrapQuery = bootstrapQuery(event, event.url.searchParams).toString();
+  event.locals.bootstrapQuery = bootstrapQuery(
+    event,
+    event.url.searchParams,
+    parseDeviceSettings(event.cookies.get(pageCookies.settings)),
+  ).toString();
   const early = await platformResponse(event);
   if (early) {
     return early;

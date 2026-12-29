@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import { collectionOptions } from "./collection-options.svelte.ts";
 import { DeviceLibrary } from "./device-library.svelte.ts";
-import { NO_LIBRARY } from "./library-contents.ts";
+import { NO_LIBRARY, type LibraryContents } from "./library-contents.ts";
 import type { CollectionSubject } from "./library-reader.ts";
 import type { LibraryState } from "./library-state.svelte.ts";
 
@@ -28,6 +28,11 @@ const LISTS = [
 const device = new DeviceLibrary(() => ({
   ...NO_LIBRARY,
   collections: [...ALBUMS, ...LISTS],
+  entities: LISTS.map((list) => ({
+    ...list,
+    entityType: "playlist",
+    entries: [],
+  })) as unknown as LibraryContents["entities"],
 }));
 
 /** Mock library that either searches locally or delegates to the server. */

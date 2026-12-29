@@ -27,6 +27,7 @@ use axum::{
 };
 use fetchlet::{HostServices, OriginRouter};
 use fetchlet_http::{Server, Webview, WebviewScheme, router_transport};
+use streamist_library::{Order, Request as StreamistRequest};
 use tauri::{Runtime, UriSchemeContext, UriSchemeResponder, http};
 
 use crate::{
@@ -244,7 +245,7 @@ enum LibraryRequest {
     Pending(Bytes),
     /// Requests a full resync of the local library replica.
     CopyAgain,
-    Read(streamist_library::Request),
+    Read(StreamistRequest),
 }
 
 impl LibraryRequest {
@@ -253,7 +254,7 @@ impl LibraryRequest {
             ("GET", "library/revision") => Some(Self::Revision),
             ("PUT", "library/pending") => Some(Self::Pending(body.clone())),
             ("DELETE", "library/copy") => Some(Self::CopyAgain),
-            (method, path) => streamist_library::Request::parse(
+            (method, path) => StreamistRequest::parse(
                 method,
                 &format!("/{path}"),
                 query.unwrap_or_default(),
@@ -293,7 +294,7 @@ impl Host {
                 )))
             }
             LibraryRequest::Read(request) => {
-                let stored = matches!(request, streamist_library::Request::Stored { .. });
+                let stored = matches!(request, StreamistRequest::Stored { .. });
                 let answer = self
                     .with_library(account, profile, move |database, account, profile| {
                         database.answer(account, profile, &request)
@@ -407,10 +408,11 @@ async fn saved_page(
             .unwrap_or_default()
     };
     let (view, search) = (of("view"), of("q"));
+    let order = Order::named(&of("order"));
     let saved = tauri::async_runtime::spawn_blocking(move || {
         offline
             .database
-            .saved_page(&account, &profile, &view, &search)
+            .saved_page(&account, &profile, &view, &search, order)
     })
     .await
     .ok()?

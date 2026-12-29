@@ -8,7 +8,7 @@ use std::{
 };
 
 use rusqlite::Connection;
-use streamist_library::{Kind, Reader, SCHEMA, Store, StretchRequest};
+use streamist_library::{Kind, Order, Reader, SCHEMA, Store, StretchRequest};
 
 const ALL: [Kind; 4] = [Kind::Track, Kind::Album, Kind::Artist, Kind::Playlist];
 
@@ -101,11 +101,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     stretch("tracks, last 100", page(&[Kind::Track], tracks - 100));
     stretch("albums, first 100", page(&[Kind::Album], 0));
     stretch("artists, first 100", page(&[Kind::Artist], 0));
-    let recent = StretchRequest {
-        recent: true,
-        ..page(&[Kind::Album], 0)
-    };
-    stretch("recently updated albums", recent);
+    for (name, order) in [
+        ("recently updated albums", "recent"),
+        ("albums by title", "title"),
+        ("albums by artist", "-artist"),
+        ("albums by release date", "released"),
+    ] {
+        let ordered = StretchRequest {
+            order: Order::named(order),
+            ..page(&[Kind::Album], 0)
+        };
+        stretch(name, ordered);
+    }
     let artists = stretch(
         "artists, 100 in the middle",
         page(&[Kind::Artist], tracks / 30),

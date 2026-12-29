@@ -168,6 +168,43 @@ it("seeds a list with the initial SSR page and fetches subsequent pages", async 
   release();
 });
 
+it("keeps the orders of a list apart, and seeds the one that SSR sent", () => {
+  const { server } = library();
+  const album = {
+    entityType: "album",
+    id: TAG,
+    title: "First",
+    credits: [],
+    discs: [],
+    tagIds: [],
+    revision: 1,
+    createdAt: AT,
+    updatedAt: AT,
+  } as unknown as PublicLibraryEntity;
+  const part = {
+    ...tagPart("albums"),
+    counts: {
+      ...noCounts,
+      album: 1,
+    },
+    lists: [
+      {
+        kinds: ["album" as const],
+        order: "released" as const,
+        ids: [TAG],
+      },
+    ],
+  };
+  server.prime([album], part, 1);
+  const titles = (order?: "released" | "title") =>
+    shown(server.collections({ kinds: ["album"], ...(order && { order }) }).state)?.items.map(
+      (item) => item?.title,
+    );
+  expect(titles("released")).toEqual(["First"]);
+  expect(titles("title")).toBeUndefined();
+  expect(titles()).toBeUndefined();
+});
+
 it("retains SSR data on refresh failure and reports page errors", async () => {
   const failure = new TypeError("Failed to fetch");
   vi.mocked(api.readPart).mockRejectedValue(failure);

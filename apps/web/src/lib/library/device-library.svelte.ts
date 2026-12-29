@@ -1,6 +1,6 @@
 import type { Collection, Track } from "@streamist/client";
 import { artistNameKey, type PublicLibraryEntity } from "@streamist/core/library";
-import { shuffledBySeed } from "@streamist/core/library-part";
+import { itemsInOrder, libraryIndexOf, shuffledBySeed } from "@streamist/core/library-part";
 import type { SearchReadings } from "@streamist/core/search";
 import { sortByNameSimilarity } from "@streamist/core/text";
 
@@ -25,10 +25,6 @@ import { kindCounts, searchContents } from "./search-contents.ts";
 
 const readSearchReadings = async (): Promise<SearchReadings> =>
   (await import("./search-readings.ts")).searchReadings;
-
-const byLastChange = (left: Collection, right: Collection) =>
-  Date.parse(right.updatedAt ?? "") - Date.parse(left.updatedAt ?? "") ||
-  left.title.localeCompare(right.title);
 
 const ready = <T>(value: T): Load<T> => ({
   status: "ready",
@@ -90,11 +86,25 @@ export class DeviceLibrary implements LibraryReader {
   collections({ kinds, query, order, seed }: CollectionSubject): KeptList<Collection> {
     return this.#list(query, () => {
       const collections = this.#contents().collections.filter(({ kind }) => kinds.includes(kind));
-      if (seed) {
+      const inOrder = (ids: readonly string[]) => {
         const byId = new Map(collections.map((collection) => [collection.id, collection]));
-        return shuffledBySeed([...byId.keys()], seed).flatMap((id) => byId.get(id) ?? []);
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      };
+      if (seed) {
+        return inOrder(
+          shuffledBySeed(
+            collections.map(({ id }) => id),
+            seed,
+          ),
+        );
       }
-      return order === "recent" ? collections.toSorted(byLastChange) : collections;
+      if (order) {
+        const entities = libraryIndexOf(this.#contents().entities);
+        return inOrder(
+          kinds.flatMap((kind) => itemsInOrder(entities, kind, order).map(({ id }) => id)),
+        );
+      }
+      return collections;
     });
   }
 

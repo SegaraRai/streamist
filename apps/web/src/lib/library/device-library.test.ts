@@ -62,6 +62,27 @@ it("lists albums shuffled by a seed", () => {
   ).toBeGreaterThan(1);
 });
 
+it("lists albums in the chosen order", () => {
+  const album = (id: string, sortTitle: string) => ({
+    entityType: "album",
+    id,
+    title: id,
+    sortTitle,
+    credits: [],
+    createdAt: "2024-01-01T00:00:00.000Z",
+  });
+  const entities = [album("Morning", "3"), album("Evening", "2"), album("Mornings", "1")];
+  const { state } = new DeviceLibrary(() => ({
+    ...contents,
+    entities: entities as unknown as LibraryContents["entities"],
+  })).collections({ kinds: ["album"], order: "title" });
+  expect(state.status === "ready" && state.value.items.map((item) => item?.id)).toEqual([
+    "Mornings",
+    "Evening",
+    "Morning",
+  ]);
+});
+
 it("checks whether tracks exist by ID", () => {
   expect(library.track("t1")?.title).toBe("t1");
   expect(library.track("t9")).toBeNull();

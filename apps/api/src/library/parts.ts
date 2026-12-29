@@ -2,12 +2,16 @@ import type { SimilarCollectionsRequest } from "@streamist/core/api";
 import {
   PERFORMING_CREDIT_ROLES,
   artistNameKey,
+  sortAlbums,
+  type AlbumOrder,
   type PublicLibraryEntity,
+  type ReleaseDate,
 } from "@streamist/core/library";
 import {
   LIST_KINDS,
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
+  listOrderOf,
   shuffledBySeed,
   type KindCounts,
   type LibraryListRequest,
@@ -16,6 +20,7 @@ import {
   type LibraryView,
   type LibraryViewOptions,
   type ListKind,
+  type ListOrder,
 } from "@streamist/core/library-part";
 import { LIMITS } from "@streamist/core/limits";
 import {
@@ -40,6 +45,7 @@ import countArtistCredits from "./queries/seen/count-artist-credits.sql";
 import countPlaylistTracks from "./queries/seen/count-playlist-tracks.sql";
 import listAlbumTitles from "./queries/seen/list-album-titles.sql";
 import listAlbumTracks from "./queries/seen/list-album-tracks.sql";
+import listAlbumsToSort from "./queries/seen/list-albums-to-sort.sql";
 import listAlbums from "./queries/seen/list-albums.sql";
 import listArtistAlbums from "./queries/seen/list-artist-albums.sql";
 import listArtistContext from "./queries/seen/list-artist-context.sql";
@@ -159,6 +165,56 @@ export class PartReader {
         offset,
       }),
     );
+  }
+
+  /** Albums by title, artist, or release date. */
+  albumsInOrder(by: AlbumOrder, reversed: boolean, limit: number, offset = 0): string[] {
+    const albums = listAlbumsToSort.runSync(this.scope.lib.sql, {
+      profileId: this.scope.profile.id,
+    });
+    return sortAlbums(
+      albums.map((row) => ({
+        id: row.id,
+        title: row.title,
+        sortTitle: row.sort_title,
+        artist: row.artist ?? "",
+        releaseDate:
+          row.release_date === null
+            ? null
+            : ({
+                value: row.release_date,
+                precision: row.release_precision,
+              } as ReleaseDate),
+        createdAt: row.created_at,
+      })),
+      by,
+      reversed,
+    )
+      .slice(offset, offset + limit)
+      .map(({ id }) => id);
+  }
+
+  /** The items of a kind in `order`, or in its default order if it does not have that one. */
+  listed(kind: ListKind, order: ListOrder | undefined, limit: number, offset = 0): string[] {
+    const { by, reversed } = listOrderOf(kind, order);
+    if (by !== "default" && by !== "recent") {
+      return this.albumsInOrder(by, reversed, limit, offset);
+    }
+    const read = (most: number, from: number) =>
+      by === "recent"
+        ? this.lastChanged(kind, most, from)
+        : kind === "album"
+          ? this.firstAlbums(most, from)
+          : kind === "track"
+            ? this.firstTracks(most, from)
+            : this.firstNamed(kind, most, from);
+    if (!reversed) {
+      return read(limit, offset);
+    }
+    // Read from the end of the list, and turn that around.
+    const end = Math.max(0, this.scope.count(kind) - offset);
+    const start = Math.max(0, end - limit);
+    return read(end - start, start).toReversed();
   }
 
   firstTracks(limit: number, offset = 0): string[] {
@@ -305,7 +361,7 @@ export class PartReader {
     }
   }
 
-  addView(view: LibraryView, { recent = [], query = "" }: LibraryViewOptions): void {
+  addView(view: LibraryView, { recent = [], query = "", order }: LibraryViewOptions): void {
     switch (view) {
       case "home": {
         this.addAlbums(this.firstAlbums(16));
@@ -315,11 +371,12 @@ export class PartReader {
         break;
       }
       case "albums": {
-        const ids = this.firstAlbums(PART_LIST_LENGTH);
+        const ids = this.listed("album", order, PART_LIST_LENGTH);
         this.addAlbums(ids);
         this.lists = [
           {
             kinds: ["album"],
+            ...(order && { order }),
             ids,
           },
         ];
@@ -337,11 +394,12 @@ export class PartReader {
         break;
       }
       case "playlists": {
-        const ids = this.firstNamed("playlist", PART_LIST_LENGTH);
+        const ids = this.listed("playlist", order, PART_LIST_LENGTH);
         this.addPlaylists(ids);
         this.lists = [
           {
             kinds: ["playlist"],
+            ...(order && { order }),
             ids,
           },
         ];
@@ -503,18 +561,13 @@ export function libraryStretch(
     for (const kind of kinds) {
       const room = limit - items.length;
       if (room > 0 && skipped < counts[kind]) {
-        const listed = (most: number, from: number) =>
-          order === "recent"
-            ? reader.lastChanged(kind, most, from)
-            : kind === "album"
-              ? reader.firstAlbums(most, from)
-              : kind === "track"
-                ? reader.firstTracks(most, from)
-                : reader.firstNamed(kind, most, from);
         const ids =
           seed === undefined
-            ? listed(room, skipped)
-            : shuffledBySeed(listed(counts[kind], 0), seed).slice(skipped, skipped + room);
+            ? reader.listed(kind, order, room, skipped)
+            : shuffledBySeed(reader.listed(kind, order, counts[kind]), seed).slice(
+                skipped,
+                skipped + room,
+              );
         items.push(
           ...ids.map((id) => ({
             id,

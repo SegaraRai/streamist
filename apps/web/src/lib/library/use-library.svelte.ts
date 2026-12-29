@@ -1,5 +1,5 @@
 import type { Collection, TagView, Track } from "@streamist/client";
-import type { LibraryView } from "@streamist/core/library-part";
+import type { LibraryView, ListOrder } from "@streamist/core/library-part";
 
 import { useKept } from "#lib/loading/answers.svelte.ts";
 import { shown, type Load, type Loadable } from "#lib/loading/load.ts";
@@ -93,12 +93,19 @@ function usePageList<T>(kept: () => KeptList<T>, count: () => number | undefined
 }
 
 /** Subscribes a page to a list of albums, artists, or playlists. */
-export function useCollectionList(library: LibraryState, kind: Collection["kind"]) {
+export function useCollectionList(
+  library: LibraryState,
+  kind: Collection["kind"],
+  order: () => ListOrder | undefined = () => undefined,
+) {
   return usePageList<Collection>(
-    () =>
-      library.collectionList({
+    () => {
+      const asked = order();
+      return library.collectionList({
         kinds: [kind],
-      }),
+        ...(asked && { order: asked }),
+      });
+    },
     () => library.counts?.[kind],
   );
 }
@@ -204,6 +211,7 @@ export function useRecentPlaylists(library: LibraryState) {
     library.collectionList({
       kinds: ["playlist"],
       order: "recent",
+      brief: true,
     }),
   );
   const all = $derived((shown(kept.state)?.items ?? []).filter((item) => item !== undefined));

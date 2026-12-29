@@ -94,7 +94,7 @@ class ServerLists<T extends { id: string }> {
             subject,
             ...(subject.seed
               ? { stretch: DAILY_ALBUMS + RECENTLY_ADDED }
-              : subject.order === "recent"
+              : subject.brief
                 ? { stretch: RECENT }
                 : { onfail }),
           }),
@@ -194,7 +194,7 @@ export class ServerLibrary implements LibraryReader {
       return;
     }
     const counts = part.search?.counts ?? part.counts;
-    for (const { kinds, ids } of part.lists) {
+    for (const { kinds, order, ids } of part.lists) {
       const stretch = {
         ...part,
         entities,
@@ -209,7 +209,10 @@ export class ServerLibrary implements LibraryReader {
       if (kinds.includes("track")) {
         this.#tracks.prime({ kinds, ...query }, stretchOf(stretch, tracksOf));
       } else {
-        this.#collections.prime({ kinds, ...query }, stretchOf(stretch, collectionsIn));
+        this.#collections.prime(
+          { kinds, ...query, ...(order && { order }) },
+          stretchOf(stretch, collectionsIn),
+        );
       }
     }
   }
@@ -243,13 +246,14 @@ export class ServerLibrary implements LibraryReader {
     });
   }
 
-  collections({ kinds, query, order, seed }: CollectionSubject): KeptList<Collection> {
+  collections({ kinds, query, order, seed, brief }: CollectionSubject): KeptList<Collection> {
     // Use a canonical query shape so the cache key matches.
     return this.#collections.list({
       kinds,
       ...(query !== undefined && { query }),
       ...(order && { order }),
       ...(seed && { seed }),
+      ...(brief && { brief }),
     });
   }
 

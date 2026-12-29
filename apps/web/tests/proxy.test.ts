@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { handleApplication, isProtectedRoute } from "../src/hooks.server.ts";
 import { platformResponse, proxyApiRequest } from "../src/platform/web/server.ts";
 
+const NO_COOKIES = { get: () => undefined };
+
 describe("API proxy", () => {
   it("recognizes API and authenticated media routes", () => {
     expect(isApiPath("/api/session")).toBe(true);
@@ -25,6 +27,7 @@ describe("API proxy", () => {
     const response = await handleApplication({
       event: {
         url: new URL("https://music.example.com/login"),
+        cookies: NO_COOKIES,
         request: new Request("https://music.example.com/login"),
         locals: {},
         route: {
@@ -50,6 +53,7 @@ describe("API proxy", () => {
     const response = await handleApplication({
       event: {
         url: new URL("https://music.example.com/"),
+        cookies: NO_COOKIES,
         locals: {
           bootstrap: Promise.resolve({ session: { user: { locale: "ja-JP" } } }),
         },
@@ -68,6 +72,7 @@ describe("API proxy", () => {
     const response = await handleApplication({
       event: {
         url: new URL("https://music.example.com/login"),
+        cookies: NO_COOKIES,
         request: new Request("https://music.example.com/login", {
           headers: { "accept-language": "fr-FR, ja;q=0.8, en;q=0.5" },
         }),

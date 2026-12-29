@@ -268,6 +268,7 @@ mod tests {
             let request = Request::Part {
                 view: "settings".into(),
                 query: String::new(),
+                order: None,
             };
             // Reads with a connection of its own, as the app does.
             let shown = offline

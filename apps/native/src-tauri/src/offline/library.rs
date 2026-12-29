@@ -3,7 +3,7 @@
 use rusqlite::Transaction;
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use streamist_library::{Request, Store, answer, page, unpack_ids};
+use streamist_library::{Order, Request, Store, answer, page, unpack_ids};
 
 use super::{database::Database, queries::*};
 
@@ -297,6 +297,7 @@ impl Database {
         profile: &str,
         view: &str,
         query: &str,
+        order: Option<Order>,
     ) -> Result<Option<SavedPage>> {
         let Some((copy, revision)) = self.ready(account, profile)? else {
             return Ok(None);
@@ -319,6 +320,7 @@ impl Database {
                 revision,
                 view,
                 query,
+                order,
             )?,
         }))
     }
@@ -352,6 +354,7 @@ mod tests {
         let request = Request::Part {
             view: "settings".into(),
             query: String::new(),
+            order: None,
         };
         let answered = database.answer("a", profile, &request).unwrap()?;
         let answered: Value = serde_json::from_str(&answered).unwrap();
@@ -446,7 +449,11 @@ mod tests {
         database
             .save_session("a", "owner", body.to_string().as_bytes())
             .unwrap();
-        let saved = || database.saved_page("a", "owner", "settings", "").unwrap();
+        let saved = || {
+            database
+                .saved_page("a", "owner", "settings", "", None)
+                .unwrap()
+        };
         assert_eq!(saved(), None);
 
         let all = step(&json!({ "restart": true, "entities": [tag(ONE, "One")] }));

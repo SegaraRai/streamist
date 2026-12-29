@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
+import { ALBUM_ORDERS } from "@streamist/core/library";
 import { packIds } from "@streamist/core/playback";
 
 import type { Env } from "../../src/env.ts";
@@ -126,6 +127,9 @@ export async function measure(tracks: number): Promise<Measurement[]> {
   await time("search texts: initial build", () => refreshTexts(library));
   for (const view of ["home", "albums", "artists", "tracks"] as const) {
     await time(`page: ${view}`, () => libraryPart(scope, view));
+  }
+  for (const order of ALBUM_ORDERS) {
+    await time(`page: albums by ${order}`, () => libraryPart(scope, "albums", { order }));
   }
   for (const query of ["love", "よぞら", "e"]) {
     await time(`page: search for ${query}`, () =>
