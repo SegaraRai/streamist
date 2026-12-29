@@ -504,8 +504,8 @@ msgstr "How you want your library organized. Connected agents read this before e
 msgid "Instance"
 msgstr "Instance"
 
-#: src/lib/settings/settings.ts:117
-#: src/lib/settings/settings.ts:158
+#: src/lib/settings/settings.ts:118
+#: src/lib/settings/settings.ts:159
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 

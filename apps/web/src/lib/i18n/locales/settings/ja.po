@@ -504,8 +504,8 @@ msgstr "ライブラリをどう整理したいかを書いておけます。接
 msgid "Instance"
 msgstr "インスタンス"
 
-#: src/lib/settings/settings.ts:117
-#: src/lib/settings/settings.ts:158
+#: src/lib/settings/settings.ts:118
+#: src/lib/settings/settings.ts:159
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 

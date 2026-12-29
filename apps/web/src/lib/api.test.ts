@@ -2,12 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   applyArtistMerge,
+  cachedAppData,
   getArtistMergePreview,
   ApiRequestError,
   requestJson,
   retryJob,
 } from "./api.ts";
 import { ClientContext } from "./client-context.svelte";
+
+vi.mock("#lib/offline/db.ts", () => ({
+  databaseFor: () => ({
+    state: { get: async () => ({ revision: 5, updatedAt: "2026-01-01T00:00:00.000Z" }) },
+    entities: { toArray: async () => [] },
+  }),
+}));
 
 const client = new ClientContext({ account: null, profile: undefined, prefix: "" });
 
@@ -51,6 +59,33 @@ describe("API client", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
     await expect(requestJson(client, "/empty")).resolves.toBeNull();
+  });
+
+  it("opens the saved library without asking the server", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const user = {
+      id: "01900000-0000-7000-8000-000000000001",
+      username: "alex",
+      displayName: "Alex",
+      locale: "en",
+      localeSetting: "auto",
+      revision: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const session = { user, revision: 5, instanceOwner: true, serverVersion: "1" };
+    const saved = new Map([["streamist:last-session", JSON.stringify(session)]]);
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null });
+    const profiles = { profiles: [], activeProfileId: "p" };
+
+    await expect(cachedAppData(client, profiles)).resolves.toMatchObject({
+      disconnected: true,
+      profiles,
+      session: { user: { username: "alex" } },
+      librarySnapshot: { revision: 5 },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("retries a failed job through its authenticated endpoint", async () => {

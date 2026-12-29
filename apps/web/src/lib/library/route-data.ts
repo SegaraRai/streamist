@@ -48,6 +48,8 @@ export type LayoutRouteData = BrowserHints & {
   /** Browser IANA time zone from the time-zone cookie, used for SSR date formatting. */
   timeZone: string;
   renderedAt: string;
+  /** Set when the service worker opened the app from local data because the server was unreachable. */
+  disconnected?: boolean;
 };
 
 export type ProfilesData = {

@@ -35,6 +35,7 @@ import {
 import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
+import type { ProfilesData } from "#lib/library/route-data.ts";
 
 export type { LibraryPolicy };
 export type AccountGrant = ReturnType<typeof GrantSummarySchema.parse>;
@@ -177,12 +178,18 @@ export async function getProfiles(client: ClientContext): Promise<{
     if (!(error instanceof TypeError)) {
       throw error;
     }
-    const cached = localStorage.getItem(client.key("streamist:profiles"));
+    const cached = savedProfiles(client);
     if (!cached) {
       throw error;
     }
-    return ProfilesResponseSchema.parse(JSON.parse(cached));
+    return cached;
   }
+}
+
+/** Returns the profiles as last read from the server, or null if they never were. */
+export function savedProfiles(client: ClientContext): ProfilesData | null {
+  const saved = localStorage.getItem(client.key("streamist:profiles"));
+  return saved ? ProfilesResponseSchema.parse(JSON.parse(saved)) : null;
 }
 
 export async function createLibraryProfile(

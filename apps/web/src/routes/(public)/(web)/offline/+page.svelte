@@ -11,7 +11,9 @@
   import { cachedAppData } from "#lib/api.ts";
   import { useClient } from "#lib/client-context.svelte.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
+  import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import { offlineTarget } from "#lib/offline/offline-page.ts";
+  import { savedProfiles } from "#lib/settings/settings.ts";
 
   const client = useClient();
 
@@ -24,7 +26,12 @@
 
   onMount(() => {
     void (async () => {
-      const data = await cachedAppData(client).catch(() => null);
+      let data: LayoutRouteData | null = null;
+      try {
+        data = await cachedAppData(client, savedProfiles(client));
+      } catch (error) {
+        console.error("The saved library could not be read", error);
+      }
       if (!data) {
         unavailable = true;
         return;

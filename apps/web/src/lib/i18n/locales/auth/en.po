@@ -334,7 +334,7 @@ msgstr "Let the agent split an artist?"
 msgid "Library"
 msgstr "Library"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:74
+#: src/routes/(public)/(web)/offline/+page.svelte:81
 msgid "Loading your library"
 msgstr "Loading your library"
 
@@ -375,7 +375,7 @@ msgstr "Never give this code to anyone. It lets them into your account."
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 
-#: src/routes/(public)/(web)/offline/+page.svelte:56
+#: src/routes/(public)/(web)/offline/+page.svelte:63
 msgid "Open Streamist once with a connection, and save music to listen to it offline."
 msgstr "Open Streamist once with a connection, and save music to listen to it offline."
 
@@ -599,7 +599,7 @@ msgstr "This page has expired. Start again from the app."
 msgid "Track"
 msgstr "Track"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:66
+#: src/routes/(public)/(web)/offline/+page.svelte:73
 msgid "Try again"
 msgstr "Try again"
 
@@ -632,7 +632,7 @@ msgstr "Who uses this Streamist, and its open invitations."
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "You already answered this request. To connect again, start from the app."
 
-#: src/routes/(public)/(web)/offline/+page.svelte:53
+#: src/routes/(public)/(web)/offline/+page.svelte:60
 msgid "You are offline"
 msgstr "You are offline"
 

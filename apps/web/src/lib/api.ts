@@ -46,7 +46,11 @@ import {
   pendingChanges,
   type PendingChanges,
 } from "#lib/library/pending-commands.ts";
-import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
+import {
+  layoutRouteData,
+  type LayoutRouteData,
+  type ProfilesData,
+} from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { purgeOfflineFiles } from "#platform/offline-store";
@@ -122,8 +126,14 @@ function savedSession(client: ClientContext): Session | null {
     : null;
 }
 
-/** Builds initial layout route data from the last cached session and library snapshot. */
-export async function cachedAppData(client: ClientContext): Promise<LayoutRouteData | null> {
+/**
+ * Builds initial layout route data for opening the app without the server, from the last cached
+ * session and library snapshot.
+ */
+export async function cachedAppData(
+  client: ClientContext,
+  profiles: ProfilesData | null,
+): Promise<LayoutRouteData | null> {
   const session = savedSession(client);
   if (!session) {
     return null;
@@ -134,14 +144,18 @@ export async function cachedAppData(client: ClientContext): Promise<LayoutRouteD
     return null;
   }
   const entities = (await db.entities.toArray()).map(({ value }) => value);
-  return layoutRouteData({
-    session,
-    librarySnapshot: {
-      entities,
-      revision: state.revision,
-      profileId: client.profile,
-    },
-  });
+  return {
+    ...layoutRouteData({
+      session,
+      librarySnapshot: {
+        entities,
+        revision: state.revision,
+        profileId: client.profile,
+      },
+      profiles,
+    }),
+    disconnected: true,
+  };
 }
 
 export async function getSystemReadiness(client: ClientContext) {

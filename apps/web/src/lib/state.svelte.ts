@@ -219,7 +219,7 @@ export class AppState {
     return (this.#initialising ??= this.#start(data));
   }
 
-  async #start({ session: initialSession }: LayoutRouteData) {
+  async #start({ session: initialSession, disconnected = false }: LayoutRouteData) {
     if (!browser) {
       return;
     }
@@ -228,7 +228,9 @@ export class AppState {
     this.device.start();
     void this.update.start();
     library.status = "loading";
-    this.online = navigator.onLine;
+    // `navigator.onLine` stays true behind a VPN, and requests may then hang instead of failing. Show
+    // what is saved at once; the readiness checks notice when the server is reachable.
+    this.online = navigator.onLine && !disconnected;
     await player.start();
     window.addEventListener("online", () => {
       this.online = true;
