@@ -541,11 +541,13 @@
           <button
             {...style("button-primary")}
             type="submit"
-            disabled={busy ||
+            disabled={
+              busy ||
               savedRules.state.status !== "ready" ||
               !name.trim() ||
               reservedName ||
-              takenName}
+              takenName
+            }
           >
             {$t`Save visibility`}
           </button>

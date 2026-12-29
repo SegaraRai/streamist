@@ -13,17 +13,21 @@
   const data = useCollectionList(app.library, "album");
 </script>
 
-<svelte:head><title>{$t`Albums`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Albums`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Albums`}
-    description={data.total === null
-      ? $t`Loading…`
-      : $plural(data.total, {
-          one: "# album, ordered by most recently added.",
-          other: "# albums, ordered by most recently added.",
-        })}
+    description={
+      data.total === null
+        ? $t`Loading…`
+        : $plural(data.total, {
+            one: "# album, ordered by most recently added.",
+            other: "# albums, ordered by most recently added.",
+          })
+    }
   />
   <LoadState of={data}>
     {#snippet loading()}

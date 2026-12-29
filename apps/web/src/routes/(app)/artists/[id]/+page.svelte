@@ -47,7 +47,9 @@
   );
 </script>
 
-<svelte:head><title>{collection?.title ?? $t`Artist`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{collection?.title ?? $t`Artist`} · Streamist</title>
+</svelte:head>
 
 {#if collection}
   <div {...style("page-container")}>

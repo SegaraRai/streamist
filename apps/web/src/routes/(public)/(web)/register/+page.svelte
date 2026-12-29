@@ -81,7 +81,9 @@
   });
 </script>
 
-<svelte:head><title>{$t`Register`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Register`} · Streamist</title>
+</svelte:head>
 
 <AuthLayout>
   <form

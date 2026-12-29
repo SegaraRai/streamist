@@ -414,9 +414,9 @@
       "--playback-sidebar-settle-duration": `${playbackSidebarSettleDuration}ms`,
     },
   )}
-  data-playback-sidebar-active={app.player.ui.queueOpen ||
-    playbackSidebarDragging ||
-    playbackSidebarProgress > 0}
+  data-playback-sidebar-active={
+    app.player.ui.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0
+  }
   data-playback-sidebar-dragging={playbackSidebarDragging}
   data-has-player={Boolean(app.player.current)}
 >
@@ -480,10 +480,11 @@
       {#each links as link}
         <a
           {...style("sidebar-nav-link")}
-          aria-current={currentRoute === link.href ||
-          (link.href !== "/" && currentRoute.startsWith(link.href))
-            ? "page"
-            : undefined}
+          aria-current={
+            currentRoute === link.href || (link.href !== "/" && currentRoute.startsWith(link.href))
+              ? "page"
+              : undefined
+          }
           href={client.href(link.href)}
           onclick={() => {
             setMobileNav(false);

@@ -214,7 +214,9 @@
   }
 </script>
 
-<svelte:head><title>{pageTitle} · {title} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{pageTitle} · {title} · Streamist</title>
+</svelte:head>
 
 {#snippet preview(image: PublicImage, sizes: string)}
   {const resolvedSources = $derived(
@@ -421,11 +423,13 @@
     <PageIntro
       title={pageTitle}
       eyebrow={title}
-      description={summary
-        ? summary
-        : manages && full
-          ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
-          : undefined}
+      description={
+        summary
+          ? summary
+          : manages && full
+            ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+            : undefined
+      }
     >
       {#snippet actions()}
         {#if !hasAttachments && items.length}
@@ -450,11 +454,13 @@
     {#if manages}
       <FileDropTarget
         label={hasAttachments ? $t`Drop files to add them` : $t`Drop images to add them`}
-        refusal={canAdd
-          ? null
-          : full
-            ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
-            : $t`Images cannot be added right now`}
+        refusal={
+          canAdd
+            ? null
+            : full
+              ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+              : $t`Images cannot be added right now`
+        }
         onfiles={addFiles}
       />
     {/if}
@@ -529,8 +535,9 @@
                 <div {...style("grid min-w-0 flex-1 gap-0.5 select-text")}>
                   {@render nameField(image, true)}
                   <span {...style("px-2 text-xs text-muted tabular-nums")}>
-                    {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
-                      image.height}
+                    {image.sourceInfo?.width ?? image.width}
+                    ×
+                    {image.sourceInfo?.height ?? image.height}
                   </span>
                   {#if image.sourceInfo}
                     <span {...style("px-2 text-[0.7rem] text-muted")}>
@@ -596,8 +603,9 @@
                 )}
               >
                 <span {...style("block")}>
-                  {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
-                    image.height}
+                  {image.sourceInfo?.width ?? image.width}
+                  ×
+                  {image.sourceInfo?.height ?? image.height}
                 </span>
                 {#if image.sourceInfo}
                   <span {...style("block text-[0.7rem]")}>

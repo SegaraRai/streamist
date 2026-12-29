@@ -303,9 +303,11 @@
         size === "sidebar" ? "w-full" : "w-fit",
         { "playback-active:": playbackArtworkTransition.for("artwork") },
       )}
-      {...track.albumId
-        ? collectionLink(client, { kind: "album", id: track.albumId })
-        : { href: client.href("/albums") }}
+      {...
+        track.albumId
+          ? collectionLink(client, { kind: "album", id: track.albumId })
+          : { href: client.href("/albums") }
+      }
       aria-label={track.album}
     >
       <Artwork id={track.albumId ?? track.id} title={track.album} artwork={track.artwork} {size} />
@@ -417,16 +419,19 @@
           {...style("button-icon button-size-md aria-pressed:text-accent-text")}
           type="button"
           aria-pressed={playback.repeat !== "off"}
-          aria-label={playback.repeat === "off"
-            ? $t`Repeat off`
-            : playback.repeat === "one"
-              ? $t`Repeat one track`
-              : $t`Repeat all tracks`}
+          aria-label={
+            playback.repeat === "off"
+              ? $t`Repeat off`
+              : playback.repeat === "one"
+                ? $t`Repeat one track`
+                : $t`Repeat all tracks`
+          }
           onclick={() => {
             playback.cycleRepeat();
           }}
         >
-          <span {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
+          <span
+            {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
           ></span>
         </button>
       </div>

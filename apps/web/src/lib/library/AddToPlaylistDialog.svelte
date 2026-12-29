@@ -166,9 +166,7 @@
       {#if target && "title" in target}
         <p {...style("flex items-center gap-2 text-sm")}>
           <span {...style("icon-lucide--list-plus text-accent-text")} aria-hidden="true"></span>
-          <Trans>
-            A new playlist, <strong>{target.title}</strong>, will hold these tracks.
-          </Trans>
+          <Trans>A new playlist, <strong>{target.title}</strong>, will hold these tracks.</Trans>
         </p>
       {:else if target && !detail && isReading(chosen.state)}
         <p {...style("text-sm text-muted")} role="status">

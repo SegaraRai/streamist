@@ -124,7 +124,9 @@
   }
 </script>
 
-<svelte:head><title>{$t`Connect`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Connect`} · Streamist</title>
+</svelte:head>
 
 <AuthLayout>
   <section {...style("grid w-full max-w-92 justify-items-center text-center")}>
@@ -158,9 +160,7 @@
               {account.displayName}
             </strong>
             <span {...style("flex min-w-0 justify-between gap-4 text-sm text-muted")}>
-              <span {...style("truncate")}>
-                @{account.username}
-              </span>
+              <span {...style("truncate")}>@{account.username}</span>
               <span {...style("truncate")}>
                 {new URL(account.origin).host}
               </span>

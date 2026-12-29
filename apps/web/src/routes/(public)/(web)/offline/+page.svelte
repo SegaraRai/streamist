@@ -38,7 +38,9 @@
   });
 </script>
 
-<svelte:head><title>Streamist</title></svelte:head>
+<svelte:head>
+  <title>Streamist</title>
+</svelte:head>
 
 <main
   {...style(

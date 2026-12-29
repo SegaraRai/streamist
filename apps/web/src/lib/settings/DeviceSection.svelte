@@ -102,8 +102,9 @@
         <button
           {...style("button-secondary")}
           type="submit"
-          disabled={!playbackDeviceName.trim() ||
-            playbackDeviceName.trim() === app.player.deviceName}
+          disabled={
+            !playbackDeviceName.trim() || playbackDeviceName.trim() === app.player.deviceName
+          }
         >
           {$t`Rename`}
         </button>

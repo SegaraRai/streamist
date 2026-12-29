@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
 
-#: src/routes/(app)/upload/+page.svelte:134
+#: src/routes/(app)/upload/+page.svelte:136
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
@@ -40,7 +40,7 @@ msgstr "デプロイがまだ完了していません。準備ができると、
 msgid "Adding {0}"
 msgstr "{0}を追加中"
 
-#: src/lib/upload/CueEncodingDialog.svelte:112
+#: src/lib/upload/CueEncodingDialog.svelte:110
 msgid "Artist"
 msgstr "アーティスト"
 
@@ -48,7 +48,7 @@ msgstr "アーティスト"
 msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "音声、アートワーク、歌詞（LRC）、CUE、LOG、ノート"
 
-#: src/lib/upload/CueEncodingDialog.svelte:141
+#: src/lib/upload/CueEncodingDialog.svelte:139
 #: src/lib/upload/UploadingFile.svelte:112
 msgid "Cancel"
 msgstr "キャンセル"
@@ -70,7 +70,7 @@ msgstr "ファイルを確認中"
 msgid "Checking file… {percent}%"
 msgstr "ファイルを確認中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:420
+#: src/lib/upload/ImportJobsSection.svelte:422
 msgid "Choose encoding"
 msgstr "文字コードを選択"
 
@@ -90,7 +90,7 @@ msgstr "追加する音楽を選択"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "<0>{filename}</0> の文字コードを選択"
 
-#: src/routes/(app)/upload/+page.svelte:163
+#: src/routes/(app)/upload/+page.svelte:165
 msgid "Close"
 msgstr "閉じる"
 
@@ -98,7 +98,7 @@ msgstr "閉じる"
 msgid "Completed"
 msgstr "完了"
 
-#: src/lib/upload/CueEncodingDialog.svelte:144
+#: src/lib/upload/CueEncodingDialog.svelte:142
 msgid "Continue"
 msgstr "続ける"
 
@@ -107,11 +107,11 @@ msgstr "続ける"
 msgid "Convert {0} on the server"
 msgstr "{0}をサーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:495
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:493
+#: src/lib/upload/ImportJobsSection.svelte:497
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -170,7 +170,7 @@ msgstr "ドロップして取り込む"
 msgid "Failed"
 msgstr "失敗"
 
-#: src/lib/upload/CueEncodingDialog.svelte:121
+#: src/lib/upload/CueEncodingDialog.svelte:119
 msgid "File"
 msgstr "ファイル"
 
@@ -195,7 +195,7 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/upload/ImportJobsSection.svelte:436
+#: src/lib/upload/ImportJobsSection.svelte:438
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
@@ -216,12 +216,12 @@ msgstr "取り込みを完了できませんでした"
 msgid "Import jobs"
 msgstr "取り込み状況"
 
-#: src/routes/(app)/upload/+page.svelte:113
-#: src/routes/(app)/upload/+page.svelte:117
+#: src/routes/(app)/upload/+page.svelte:114
+#: src/routes/(app)/upload/+page.svelte:119
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/upload/ImportJobsSection.svelte:460
+#: src/lib/upload/ImportJobsSection.svelte:462
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
 
@@ -229,7 +229,7 @@ msgstr "取り込みを始めると、ここに表示されます。"
 msgid "Interrupted uploads"
 msgstr "中断されたアップロード"
 
-#: src/lib/upload/ImportJobsSection.svelte:473
+#: src/lib/upload/ImportJobsSection.svelte:475
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
@@ -237,7 +237,7 @@ msgstr "過去の取り込みを読み込む"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "ログ、メモ、ブックレットは200 MB以下にしてください"
 
-#: src/routes/(app)/upload/+page.svelte:127
+#: src/routes/(app)/upload/+page.svelte:129
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
@@ -292,7 +292,7 @@ msgstr "{0}の処理状況"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/lib/upload/ImportJobsSection.svelte:485
+#: src/lib/upload/ImportJobsSection.svelte:489
 msgid "Remove"
 msgstr "削除"
 
@@ -306,7 +306,7 @@ msgstr "{0}をキューから削除"
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
-#: src/lib/upload/ImportJobsSection.svelte:481
+#: src/lib/upload/ImportJobsSection.svelte:483
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -339,11 +339,11 @@ msgstr "保存済みアップロードのチェックサムが一致しません
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
 
-#: src/routes/(app)/upload/+page.svelte:118
+#: src/routes/(app)/upload/+page.svelte:120
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "ファイルをまとめて選択するか、フォルダーを選んでアルバムごとに取り込めます。"
 
-#: src/routes/(app)/upload/+page.svelte:157
+#: src/routes/(app)/upload/+page.svelte:159
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
 
@@ -364,23 +364,23 @@ msgstr "アップロードする前にサインインしてください"
 msgid "Skipped"
 msgstr "スキップ"
 
-#: src/routes/(app)/upload/+page.svelte:151
+#: src/routes/(app)/upload/+page.svelte:153
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
-#: src/lib/upload/CueEncodingDialog.svelte:93
+#: src/lib/upload/CueEncodingDialog.svelte:91
 msgid "Text encoding"
 msgstr "文字コード"
 
-#: src/lib/upload/CueEncodingDialog.svelte:90
+#: src/lib/upload/CueEncodingDialog.svelte:88
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:484
+#: src/lib/upload/ImportJobsSection.svelte:487
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/upload/ImportJobsSection.svelte:483
+#: src/lib/upload/ImportJobsSection.svelte:486
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -406,11 +406,11 @@ msgstr "パート{0}のアップロードURLを取得できませんでした。
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:494
+#: src/lib/upload/ImportJobsSection.svelte:498
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
-#: src/lib/upload/CueEncodingDialog.svelte:136
+#: src/lib/upload/CueEncodingDialog.svelte:134
 msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "この文字コードではCUEシートとして読み込めません。"
 
@@ -432,7 +432,7 @@ msgstr "音楽ファイルです。インポートで追加してください。
 msgid "This is not an image"
 msgstr "画像ではありません"
 
-#: src/lib/upload/CueEncodingDialog.svelte:104
+#: src/lib/upload/CueEncodingDialog.svelte:102
 msgid "Title"
 msgstr "タイトル"
 

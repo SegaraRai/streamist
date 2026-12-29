@@ -280,7 +280,9 @@
 
 <svelte:window onkeydowncapture={escape} />
 
-<svelte:head><title>{$t`Search`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Search`} · Streamist</title>
+</svelte:head>
 
 {#snippet loadingResults()}
   <p {...style("mt-5 text-muted")} role="status">
@@ -347,9 +349,7 @@
     <LoadState of={found} loading={loadingResults}>
       {#snippet children(answered)}
         <p {...style("mt-5 text-muted")}>
-          <Trans>
-            Results for “<strong>{answered.query}</strong>” ({app.formatCount(total)})
-          </Trans>
+          <Trans>Results for “<strong>{answered.query}</strong>” ({app.formatCount(total)})</Trans>
         </p>
         {#if foundKinds.length > 1}
           <div

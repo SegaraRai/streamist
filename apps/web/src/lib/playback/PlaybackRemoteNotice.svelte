@@ -40,9 +40,7 @@
       <span {...style("icon-lucide--speaker flex-none")}></span>
     {/if}
     <span {...style("truncate")}>
-      <Trans>
-        Playing on <strong>{app.player.hub.remoteDevice.name}</strong>
-      </Trans>
+      <Trans>Playing on <strong>{app.player.hub.remoteDevice.name}</strong></Trans>
     </span>
   </span>
 {/if}

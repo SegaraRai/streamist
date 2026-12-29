@@ -223,7 +223,9 @@
         data-menu-panel
       >
         {#if sheet}
-          <span {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")} aria-hidden="true"
+          <span
+            {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")}
+            aria-hidden="true"
           ></span>
           {#if subject}
             <div

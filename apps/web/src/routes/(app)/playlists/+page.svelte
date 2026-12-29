@@ -26,7 +26,9 @@
   }
 </script>
 
-<svelte:head><title>{$t`Playlists`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Playlists`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Playlists`} description={$t`Small collections for particular moments.`}>

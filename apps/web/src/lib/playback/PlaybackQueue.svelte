@@ -137,8 +137,10 @@
                   <button
                     {...style("action-menu-item")}
                     type="button"
-                    disabled={place === allItems.length - 1 ||
-                      (allItems[place + 1]?.index ?? -1) <= currentIndex}
+                    disabled={
+                      place === allItems.length - 1 ||
+                      (allItems[place + 1]?.index ?? -1) <= currentIndex
+                    }
                     onclick={() => {
                       const below = allItems[place + 1];
                       if (below) {

@@ -143,9 +143,7 @@
         ></span>
       </span>
       <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
-        <Trans>
-          Connect <strong>{details.client.name}</strong>?
-        </Trans>
+        <Trans>Connect <strong>{details.client.name}</strong>?</Trans>
       </h1>
     </div>
     {#if details.client.host}

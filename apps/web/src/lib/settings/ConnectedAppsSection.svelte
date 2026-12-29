@@ -79,7 +79,8 @@
                     renamingId = null;
                   },
                   msg`App renamed`,
-                )}
+                )
+              }
               oncancel={() => {
                 renamingId = null;
               }}

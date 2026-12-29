@@ -78,7 +78,7 @@ msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
-#: src/lib/shell/AppShell.svelte:738
+#: src/lib/shell/AppShell.svelte:739
 #: src/lib/shell/Shortcuts.svelte:323
 #: src/lib/ui/FeedbackBanner.svelte:44
 #: src/lib/ui/ModalHeader.svelte:30
@@ -95,15 +95,15 @@ msgstr "Close anyway"
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/platform/native/LoginPage.svelte:127
+#: src/platform/native/LoginPage.svelte:128
 msgid "Connect"
 msgstr "Connect"
 
-#: src/routes/+error.svelte:70
+#: src/routes/+error.svelte:75
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "Connect to the internet and try again. Music saved offline still plays."
 
-#: src/platform/native/LoginPage.svelte:135
+#: src/platform/native/LoginPage.svelte:137
 msgid "Connect to your server"
 msgstr "Connect to your server"
 
@@ -111,7 +111,7 @@ msgstr "Connect to your server"
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:67
+#: src/platform/web/LoginPage.svelte:69
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -138,7 +138,7 @@ msgstr "Could not install the update. Try again later."
 
 #: src/lib/loading/ListLoading.svelte:39
 #: src/lib/loading/MenuLoading.svelte:23
-#: src/lib/ui/Combobox.svelte:461
+#: src/lib/ui/Combobox.svelte:459
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
@@ -169,12 +169,12 @@ msgid "Downloading: {0}%"
 msgstr "Downloading: {0}%"
 
 #. placeholder {0}: String(page.status)
-#: src/routes/+error.svelte:105
+#: src/routes/+error.svelte:111
 msgid "Error {0}"
 msgstr "Error {0}"
 
 #. placeholder {0}: String(page.status)
-#: src/routes/+error.svelte:105
+#: src/routes/+error.svelte:111
 msgid "Error {0} · {detail}"
 msgstr "Error {0} · {detail}"
 
@@ -202,13 +202,13 @@ msgstr "Forward (Alt+→)"
 msgid "Full screen"
 msgstr "Full screen"
 
-#: src/routes/+error.svelte:94
+#: src/routes/+error.svelte:100
 msgid "Go back"
 msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:126
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:73
+#: src/routes/(app)/+page.svelte:74
 msgid "Home"
 msgstr "Home"
 
@@ -220,11 +220,11 @@ msgstr "If you close Streamist now, the images and attachments that are not uplo
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 
-#: src/lib/shell/AppShell.svelte:509
+#: src/lib/shell/AppShell.svelte:510
 msgid "Import"
 msgstr "Import"
 
-#: src/lib/shell/AppShell.svelte:543
+#: src/lib/shell/AppShell.svelte:544
 msgid "Instance"
 msgstr "Instance"
 
@@ -241,7 +241,7 @@ msgstr "Keyboard shortcuts"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:499
+#: src/lib/shell/AppShell.svelte:500
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -257,7 +257,7 @@ msgstr "Lists and menus"
 #: src/lib/loading/ListLoading.svelte:23
 #: src/lib/loading/ListLoading.svelte:35
 #: src/lib/loading/MenuLoading.svelte:39
-#: src/lib/ui/Combobox.svelte:461
+#: src/lib/ui/Combobox.svelte:459
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -312,7 +312,7 @@ msgstr "Not enough space to save offline: {neededSize} needed, {freeSize} availa
 msgid "Now Playing"
 msgstr "Now Playing"
 
-#: src/lib/shell/AppShell.svelte:655
+#: src/lib/shell/AppShell.svelte:656
 msgid "Offline"
 msgstr "Offline"
 
@@ -320,7 +320,7 @@ msgstr "Offline"
 msgid "On the search page, clear the search, then go back"
 msgstr "On the search page, clear the search, then go back"
 
-#: src/lib/shell/AppShell.svelte:620
+#: src/lib/shell/AppShell.svelte:621
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -332,25 +332,25 @@ msgstr "Open or close the full player"
 msgid "Open the menu of what has the focus"
 msgstr "Open the menu of what has the focus"
 
-#: src/routes/+error.svelte:60
+#: src/routes/+error.svelte:63
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:146
+#: src/routes/(app)/+page.svelte:150
 msgid "Pause"
 msgstr "Pause"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:178
+#: src/routes/(app)/+page.svelte:183
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/+page.svelte:149
+#: src/routes/(app)/+page.svelte:153
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:179
+#: src/routes/(app)/+page.svelte:184
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -382,12 +382,12 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/lib/shell/AppShell.svelte:696
+#: src/lib/shell/AppShell.svelte:697
 #: src/lib/shell/Shortcuts.svelte:286
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:231
+#: src/routes/(app)/+page.svelte:237
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -404,19 +404,19 @@ msgstr "Repeat"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/lib/shell/AppShell.svelte:575
+#: src/lib/shell/AppShell.svelte:576
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:589
+#: src/lib/shell/AppShell.svelte:590
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:148
+#: src/routes/(app)/+page.svelte:152
 msgid "Resume listening"
 msgstr "Resume listening"
 
-#: src/routes/+error.svelte:100
+#: src/routes/+error.svelte:106
 msgid "Return home"
 msgstr "Return home"
 
@@ -428,13 +428,13 @@ msgstr "Save offline"
 msgid "Saved offline"
 msgstr "Saved offline"
 
-#: src/lib/shell/AppShell.svelte:669
+#: src/lib/shell/AppShell.svelte:670
 msgid "Saving offline"
 msgstr "Saving offline"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:665
+#: src/lib/shell/AppShell.svelte:666
 msgid "Saving offline: {0} of {1}"
 msgstr "Saving offline: {0} of {1}"
 
@@ -452,7 +452,7 @@ msgstr "Selected text"
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/lib/shell/AppShell.svelte:531
+#: src/lib/shell/AppShell.svelte:532
 msgid "Settings"
 msgstr "Settings"
 
@@ -468,7 +468,7 @@ msgstr "Show this list"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/platform/web/LoginPage.svelte:34
+#: src/platform/web/LoginPage.svelte:35
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -485,7 +485,7 @@ msgstr "Some submitted information is invalid."
 msgid "Some tracks could not be saved offline because their files are not available"
 msgstr "Some tracks could not be saved offline because their files are not available"
 
-#: src/routes/+error.svelte:63
+#: src/routes/+error.svelte:66
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
@@ -510,7 +510,7 @@ msgstr "Streamist closes for the update and opens again."
 msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 msgstr "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 
-#: src/lib/shell/AppShell.svelte:717
+#: src/lib/shell/AppShell.svelte:718
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
@@ -555,7 +555,7 @@ msgstr "The folder for saved music cannot be reached. Connect its drive, or choo
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
-#: src/routes/+error.svelte:68
+#: src/routes/+error.svelte:73
 msgid "The link may be invalid, or the item may have been deleted."
 msgstr "The link may be invalid, or the item may have been deleted."
 
@@ -564,7 +564,7 @@ msgstr "The link may be invalid, or the item may have been deleted."
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/routes/+error.svelte:71
+#: src/routes/+error.svelte:76
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
@@ -611,7 +611,7 @@ msgstr "This is the latest version."
 msgid "This may be out of date."
 msgstr "This may be out of date."
 
-#: src/routes/+error.svelte:69
+#: src/routes/+error.svelte:74
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
@@ -619,11 +619,11 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/platform/web/LoginPage.svelte:70
+#: src/platform/web/LoginPage.svelte:72
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:719
+#: src/lib/shell/AppShell.svelte:720
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -635,7 +635,7 @@ msgstr "Too many requests. Try again shortly."
 msgid "Tracks"
 msgstr "Tracks"
 
-#: src/lib/shell/AppShell.svelte:520
+#: src/lib/shell/AppShell.svelte:521
 msgid "Trash"
 msgstr "Trash"
 
@@ -643,7 +643,7 @@ msgstr "Trash"
 #: src/lib/loading/LoadFailed.svelte:33
 #: src/lib/loading/LoadNote.svelte:24
 #: src/lib/loading/MenuLoading.svelte:35
-#: src/routes/+error.svelte:84
+#: src/routes/+error.svelte:90
 msgid "Try again"
 msgstr "Try again"
 
@@ -653,9 +653,9 @@ msgstr "Try again"
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
-#: src/lib/shell/AppShell.svelte:680
 #: src/lib/shell/AppShell.svelte:681
-#: src/lib/shell/AppShell.svelte:689
+#: src/lib/shell/AppShell.svelte:682
+#: src/lib/shell/AppShell.svelte:690
 msgid "Update available"
 msgstr "Update available"
 
@@ -675,7 +675,7 @@ msgstr "Updating…"
 msgid "Use the default folder"
 msgstr "Use the default folder"
 
-#: src/platform/web/LoginPage.svelte:58
+#: src/platform/web/LoginPage.svelte:60
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
@@ -687,8 +687,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:237
-#: src/routes/(app)/+page.svelte:253
+#: src/routes/(app)/+page.svelte:243
+#: src/routes/(app)/+page.svelte:259
 msgid "View all"
 msgstr "View all"
 
@@ -700,7 +700,7 @@ msgstr "Volume up or down"
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/platform/web/LoginPage.svelte:67
+#: src/platform/web/LoginPage.svelte:69
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 
@@ -708,7 +708,7 @@ msgstr "Waiting for passkey…"
 msgid "Waiting to be saved offline"
 msgstr "Waiting to be saved offline"
 
-#: src/platform/web/LoginPage.svelte:55
+#: src/platform/web/LoginPage.svelte:57
 msgid "Welcome back"
 msgstr "Welcome back"
 
@@ -720,11 +720,11 @@ msgstr "What's new"
 msgid "What's new and downloads"
 msgstr "What's new and downloads"
 
-#: src/routes/+error.svelte:62
+#: src/routes/+error.svelte:65
 msgid "You are offline"
 msgstr "You are offline"
 
-#: src/routes/+error.svelte:61
+#: src/routes/+error.svelte:64
 msgid "You cannot open this page"
 msgstr "You cannot open this page"
 
@@ -751,6 +751,6 @@ msgstr "Your server still runs {0}. Update it first, or some things may not work
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:247
+#: src/routes/(app)/+page.svelte:253
 msgid "Your tracks"
 msgstr "Your tracks"

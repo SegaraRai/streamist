@@ -324,7 +324,9 @@
                   disabled={busy || !!activeRepairJob}
                 >
                   {$t`Repair`}
-                  <span {...style("icon-lucide--chevron-down text-muted")} aria-hidden="true"
+                  <span
+                    {...style("icon-lucide--chevron-down text-muted")}
+                    aria-hidden="true"
                   ></span>
                 </button>
                 <div

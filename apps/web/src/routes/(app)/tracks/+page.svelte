@@ -23,17 +23,21 @@
   } as const;
 </script>
 
-<svelte:head><title>{$t`Tracks`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Tracks`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Tracks`}
-    description={list.total === null
-      ? $t`Loading…`
-      : $plural(list.total, {
-          one: "# track ready to play.",
-          other: "# tracks ready to play.",
-        })}
+    description={
+      list.total === null
+        ? $t`Loading…`
+        : $plural(list.total, {
+            one: "# track ready to play.",
+            other: "# tracks ready to play.",
+          })
+    }
   >
     {#snippet actions()}
       <button

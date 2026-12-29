@@ -25,7 +25,7 @@ msgstr "アルバム"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロファイル、取り込み履歴。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:146
+#: src/routes/(public)/(web)/register/+page.svelte:148
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
@@ -57,7 +57,7 @@ msgstr "破損した参照を取り除き、未使用のファイルを削除し
 msgid "Browser"
 msgstr "ブラウザ"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:219
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:217
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -69,19 +69,19 @@ msgstr "メタデータ、プレイリスト、プロファイルの変更と、
 msgid "Change your display name and language."
 msgstr "表示名と言語の変更。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:109
+#: src/routes/(public)/(web)/register/+page.svelte:111
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:176
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:174
 msgid "Choose what this app can do. You can change this or disconnect it in Settings at any time."
 msgstr "このアプリに許可する操作を選んでください。許可する操作の変更や連携の解除は、設定からいつでもできます。"
 
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:57
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:60
 msgid "Close this page and start again from the app."
 msgstr "このページを閉じて、アプリからもう一度始めてください。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:126
+#: src/routes/(public)/(web)/register/+page.svelte:128
 msgid "Code"
 msgstr "コード"
 
@@ -102,7 +102,7 @@ msgstr "<0>{0}</0>と連携しますか？"
 msgid "Connect an app"
 msgstr "アプリとの連携"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:224
 msgid "Connect app"
 msgstr "連携する"
 
@@ -110,11 +110,11 @@ msgstr "連携する"
 msgid "Connected app"
 msgstr "連携中のアプリ"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:224
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:143
+#: src/routes/(public)/(web)/register/+page.svelte:145
 msgid "Continue"
 msgstr "続ける"
 
@@ -158,7 +158,7 @@ msgstr "招待リンクの作成と取り消し。"
 msgid "Create link"
 msgstr "リンクを作成"
 
-#: src/routes/(public)/(web)/register/+page.svelte:105
+#: src/routes/(public)/(web)/register/+page.svelte:107
 msgid "Create your library"
 msgstr "ライブラリを作成"
 
@@ -202,7 +202,7 @@ msgstr "アカウント情報の編集"
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
-#: src/routes/(public)/(web)/register/+page.svelte:110
+#: src/routes/(public)/(web)/register/+page.svelte:112
 msgid "Enter the code from the link you received."
 msgstr "受け取ったリンクに含まれるコードを入力してください。"
 
@@ -214,7 +214,7 @@ msgstr "リモートMCPサーバーにつながるエージェント向けです
 msgid "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
 msgstr "パソコンでコマンドを実行するエージェントや、スクリプト向けです。音楽ファイルの取り込みとダウンロードもできます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:204
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:202
 msgid "Helps you recognize it in Settings, for example “Work PC”."
 msgstr "設定の一覧で見分けるための名前です。例：仕事用PC"
 
@@ -262,7 +262,7 @@ msgstr "曲はライブラリに残ります。"
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:105
+#: src/routes/(public)/(web)/register/+page.svelte:107
 msgid "Join this Streamist"
 msgstr "このStreamistに参加"
 
@@ -334,11 +334,11 @@ msgstr "エージェントにアーティストの分割を許可しますか？
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:72
+#: src/routes/(public)/(web)/offline/+page.svelte:74
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:170
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
 msgid "Make sure this is the app you want to connect."
 msgstr "連携したいアプリか確認してください。"
 
@@ -363,7 +363,7 @@ msgstr "メンバー"
 msgid "Merge"
 msgstr "統合"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:191
 msgid "Name"
 msgstr "名前"
 
@@ -375,7 +375,7 @@ msgstr "このコードは誰にも教えないでください。知った人が
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "リンクを受け取った1人が、{INVITATION_EXPIRY_DAYS}日以内にこのStreamistに参加できます。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:54
+#: src/routes/(public)/(web)/offline/+page.svelte:56
 msgid "Open Streamist once with a connection, and save music to listen to it offline."
 msgstr "一度オンラインでStreamistを開き、オフラインで聴く音楽を保存してください。"
 
@@ -396,7 +396,7 @@ msgstr "再生"
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/routes/(public)/(web)/register/+page.svelte:143
+#: src/routes/(public)/(web)/register/+page.svelte:145
 msgid "Please wait…"
 msgstr "お待ちください…"
 
@@ -404,7 +404,7 @@ msgstr "お待ちください…"
 msgid "Profile"
 msgstr "プロファイル"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:154
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:152
 msgid "Published by"
 msgstr "公開元"
 
@@ -424,11 +424,11 @@ msgstr "クレジット・別名・画像の移動先"
 msgid "Receives its tracks and images"
 msgstr "曲と画像の移動先"
 
-#: src/routes/(public)/(web)/register/+page.svelte:84
+#: src/routes/(public)/(web)/register/+page.svelte:85
 msgid "Register"
 msgstr "登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:143
+#: src/routes/(public)/(web)/register/+page.svelte:145
 msgid "Register passkey"
 msgstr "パスキーを登録"
 
@@ -445,8 +445,8 @@ msgid "Required"
 msgstr "必須"
 
 #: src/routes/(public)/(web)/oauth/code/+page.svelte:70
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:244
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:61
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:242
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:65
 #: src/routes/(public)/(web)/oauth/error/+page.svelte:93
 msgid "Return to Streamist"
 msgstr "Streamistに戻る"
@@ -456,7 +456,7 @@ msgstr "Streamistに戻る"
 msgid "Return to the app"
 msgstr "アプリに戻る"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:160
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:158
 msgid "Returns to"
 msgstr "戻り先"
 
@@ -529,11 +529,11 @@ msgstr "このユーザー名はすでに使われています。"
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "このアプリからアカウントを使えなくなります。あとでもう一度連携できます。"
 
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:49
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:50
 msgid "The app could not be connected"
 msgstr "アプリと連携できませんでした"
 
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:47
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:48
 msgid "The app is connected"
 msgstr "アプリと連携しました"
 
@@ -566,20 +566,20 @@ msgstr "試行回数が多すぎます。1分ほど待ってから、アプリ�
 msgid "They choose a username"
 msgstr "ユーザー名は本人が決める"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:236
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:234
 #: src/routes/(public)/(web)/oauth/error/+page.svelte:50
 msgid "This app can't be connected"
 msgstr "アプリと連携できません"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:178
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:176
 msgid "This app needs to do the following. You can allow more or disconnect it in Settings at any time."
 msgstr "このアプリは次の操作を必要とします。許可する操作の追加や連携の解除は、設定からいつでもできます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:179
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:177
 msgid "This app needs to do the following. You can disconnect it in Settings at any time."
 msgstr "このアプリは次の操作を必要とします。連携は設定からいつでも解除できます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:166
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "このパソコンで動いているアプリです。自分で起動した場合のみ連携してください。"
 
@@ -599,7 +599,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "Track"
 msgstr "トラック"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:64
+#: src/routes/(public)/(web)/offline/+page.svelte:66
 msgid "Try again"
 msgstr "再試行"
 
@@ -616,7 +616,7 @@ msgid "Upload files"
 msgstr "ファイルのアップロード"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:345
-#: src/routes/(public)/(web)/register/+page.svelte:114
+#: src/routes/(public)/(web)/register/+page.svelte:116
 msgid "Username"
 msgstr "ユーザー名"
 
@@ -632,11 +632,11 @@ msgstr "このStreamistのメンバーと、有効な招待。"
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "この連携の確認は終わっています。もう一度連携するには、アプリからやり直してください。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:51
+#: src/routes/(public)/(web)/offline/+page.svelte:53
 msgid "You are offline"
 msgstr "オフラインです"
 
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:55
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:58
 msgid "You can close this page and go back to the app."
 msgstr "このページを閉じて、アプリに戻ってください。"
 
@@ -648,12 +648,12 @@ msgstr "このページを閉じて、ターミナルのコマンドを終了し
 msgid "You can close this page once the app has opened. If it does not open by itself, use the button below."
 msgstr "アプリが開いたら、このページは閉じて構いません。自動で開かない場合は、下のボタンを使ってください。"
 
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:56
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:59
 msgid "You can close this page. To connect later, start again from the app."
 msgstr "このページは閉じて構いません。連携する場合は、アプリからもう一度始めてください。"
 
 #: src/routes/(public)/(web)/oauth/code/+page.svelte:62
-#: src/routes/(public)/(web)/oauth/done/+page.svelte:48
+#: src/routes/(public)/(web)/oauth/done/+page.svelte:49
 msgid "You did not connect the app"
 msgstr "アプリを接続しませんでした"
 

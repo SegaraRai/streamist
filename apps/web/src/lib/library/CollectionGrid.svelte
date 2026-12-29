@@ -230,12 +230,13 @@
           role="listitem"
           aria-posinset={entry.index + 1}
           aria-setsize={collections.length}
-          data-collection-transition-target={app.collectionViewTransitionTarget ===
-            collectionKey(item)}
+          data-collection-transition-target={
+            app.collectionViewTransitionTarget === collectionKey(item)
+          }
           data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
-          data-button-menu={menuFromButton &&
-            (menuOpen || dialogOpen) &&
-            menuTarget?.id === item.id}
+          data-button-menu={
+            menuFromButton && (menuOpen || dialogOpen) && menuTarget?.id === item.id
+          }
           oncontextmenu={(event) => {
             void openMenu(event, item);
           }}

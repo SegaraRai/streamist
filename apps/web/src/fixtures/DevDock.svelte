@@ -37,7 +37,9 @@
       open = true;
     }}
   >
-    <span {...style("icon-lucide--sliders-horizontal text-sm text-accent-text")} aria-hidden="true"
+    <span
+      {...style("icon-lucide--sliders-horizontal text-sm text-accent-text")}
+      aria-hidden="true"
     ></span>
     <span>Preview: {scenarioTitle}</span>
   </button>

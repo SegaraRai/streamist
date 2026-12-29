@@ -109,9 +109,9 @@
   )}
   inert={playback.mode !== "desktop-panel" || Boolean(page.state.nowPlayingSheet)}
   aria-hidden={playback.mode !== "desktop-panel"}
-  aria-label={currentView && playback.current
-    ? $t`Now Playing overview`
-    : $t`Queue and playback history`}
+  aria-label={
+    currentView && playback.current ? $t`Now Playing overview` : $t`Queue and playback history`
+  }
   data-inert-managed
   data-open={playback.mode === "desktop-panel"}
   data-has-player={Boolean(playback.current)}
@@ -215,7 +215,11 @@
           </h2>
           {#if playback.lyrics.lines}
             <div {...style("overflow-hidden mt-3 h-36 leading-6 whitespace-pre-wrap")}>
-              {#each playback.lyrics.lines.slice(firstLine, firstLine + LYRICS_LINES) as { text }, offset (firstLine + offset)}
+              {#each
+                playback.lyrics.lines.slice(firstLine, firstLine + LYRICS_LINES) as {
+                  text,
+                }, offset (firstLine + offset)
+              }
                 <p
                   {...style("text-muted transition-colors duration-300 aria-current:text-ink")}
                   aria-current={firstLine + offset === lyricsLine.index ? "true" : undefined}

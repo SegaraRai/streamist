@@ -28,7 +28,9 @@
   );
 </script>
 
-<svelte:head><title>{page.status} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{page.status} · Streamist</title>
+</svelte:head>
 
 <div {...style("grid min-h-[80svh] px-page-gutter place-items-center")}>
   <section {...style("grid max-w-notice justify-items-center gap-4 text-center")} role="alert">
@@ -56,20 +58,24 @@
       ></span>
     </span>
     <h1 {...style("text-2xl text-ink font-semibold tracking-tight")}>
-      {{
-        missing: $t`Page not found`,
-        forbidden: $t`You cannot open this page`,
-        offline: $t`You are offline`,
-        failed: $t`Something went wrong`,
-      }[kind]}
+      {
+        {
+          missing: $t`Page not found`,
+          forbidden: $t`You cannot open this page`,
+          offline: $t`You are offline`,
+          failed: $t`Something went wrong`,
+        }[kind]
+      }
     </h1>
     <p {...style("text-muted")}>
-      {{
-        missing: $t`The link may be invalid, or the item may have been deleted.`,
-        forbidden: $t`This profile or account does not have access to it.`,
-        offline: $t`Connect to the internet and try again. Music saved offline still plays.`,
-        failed: $t`The page could not be loaded. Try again in a moment.`,
-      }[kind]}
+      {
+        {
+          missing: $t`The link may be invalid, or the item may have been deleted.`,
+          forbidden: $t`This profile or account does not have access to it.`,
+          offline: $t`Connect to the internet and try again. Music saved offline still plays.`,
+          failed: $t`The page could not be loaded. Try again in a moment.`,
+        }[kind]
+      }
     </p>
     <div {...style("flex mt-2 flex-wrap justify-center gap-2.5")}>
       {#if kind === "failed" || kind === "offline"}

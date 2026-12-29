@@ -13,7 +13,9 @@
   const data = useCollectionList(app.library, "artist");
 </script>
 
-<svelte:head><title>{$t`Artists`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Artists`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />

@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
-#: src/routes/(app)/upload/+page.svelte:134
+#: src/routes/(app)/upload/+page.svelte:136
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
@@ -40,7 +40,7 @@ msgstr "A deployment is still completing. This page will enable automatically wh
 msgid "Adding {0}"
 msgstr "Adding {0}"
 
-#: src/lib/upload/CueEncodingDialog.svelte:112
+#: src/lib/upload/CueEncodingDialog.svelte:110
 msgid "Artist"
 msgstr "Artist"
 
@@ -48,7 +48,7 @@ msgstr "Artist"
 msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 
-#: src/lib/upload/CueEncodingDialog.svelte:141
+#: src/lib/upload/CueEncodingDialog.svelte:139
 #: src/lib/upload/UploadingFile.svelte:112
 msgid "Cancel"
 msgstr "Cancel"
@@ -70,7 +70,7 @@ msgstr "Checking file"
 msgid "Checking file… {percent}%"
 msgstr "Checking file… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:420
+#: src/lib/upload/ImportJobsSection.svelte:422
 msgid "Choose encoding"
 msgstr "Choose encoding"
 
@@ -90,7 +90,7 @@ msgstr "Choose music to add"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "Choose the text encoding of <0>{filename}</0>"
 
-#: src/routes/(app)/upload/+page.svelte:163
+#: src/routes/(app)/upload/+page.svelte:165
 msgid "Close"
 msgstr "Close"
 
@@ -98,7 +98,7 @@ msgstr "Close"
 msgid "Completed"
 msgstr "Completed"
 
-#: src/lib/upload/CueEncodingDialog.svelte:144
+#: src/lib/upload/CueEncodingDialog.svelte:142
 msgid "Continue"
 msgstr "Continue"
 
@@ -107,11 +107,11 @@ msgstr "Continue"
 msgid "Convert {0} on the server"
 msgstr "Convert {0} on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:495
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "Convert on the server"
 msgstr "Convert on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:493
+#: src/lib/upload/ImportJobsSection.svelte:497
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
@@ -170,7 +170,7 @@ msgstr "Drop music to import it"
 msgid "Failed"
 msgstr "Failed"
 
-#: src/lib/upload/CueEncodingDialog.svelte:121
+#: src/lib/upload/CueEncodingDialog.svelte:119
 msgid "File"
 msgstr "File"
 
@@ -195,7 +195,7 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:436
+#: src/lib/upload/ImportJobsSection.svelte:438
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
@@ -216,12 +216,12 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/routes/(app)/upload/+page.svelte:113
-#: src/routes/(app)/upload/+page.svelte:117
+#: src/routes/(app)/upload/+page.svelte:114
+#: src/routes/(app)/upload/+page.svelte:119
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/upload/ImportJobsSection.svelte:460
+#: src/lib/upload/ImportJobsSection.svelte:462
 msgid "Imports you start appear here."
 msgstr "Imports you start appear here."
 
@@ -229,7 +229,7 @@ msgstr "Imports you start appear here."
 msgid "Interrupted uploads"
 msgstr "Interrupted uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:473
+#: src/lib/upload/ImportJobsSection.svelte:475
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
@@ -237,7 +237,7 @@ msgstr "Load older jobs"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
-#: src/routes/(app)/upload/+page.svelte:127
+#: src/routes/(app)/upload/+page.svelte:129
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
@@ -292,7 +292,7 @@ msgstr "Processing {0}"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/lib/upload/ImportJobsSection.svelte:485
+#: src/lib/upload/ImportJobsSection.svelte:489
 msgid "Remove"
 msgstr "Remove"
 
@@ -306,7 +306,7 @@ msgstr "Remove {0}"
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
-#: src/lib/upload/ImportJobsSection.svelte:481
+#: src/lib/upload/ImportJobsSection.svelte:483
 msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
 
@@ -339,11 +339,11 @@ msgstr "Saved upload checksum no longer matches"
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
 
-#: src/routes/(app)/upload/+page.svelte:118
+#: src/routes/(app)/upload/+page.svelte:120
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "Select files together or choose a folder to import each album directory separately."
 
-#: src/routes/(app)/upload/+page.svelte:157
+#: src/routes/(app)/upload/+page.svelte:159
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "Select the CUE sheet and every audio file it references in the same file picker."
 
@@ -364,23 +364,23 @@ msgstr "Sign in before uploading"
 msgid "Skipped"
 msgstr "Skipped"
 
-#: src/routes/(app)/upload/+page.svelte:151
+#: src/routes/(app)/upload/+page.svelte:153
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
-#: src/lib/upload/CueEncodingDialog.svelte:93
+#: src/lib/upload/CueEncodingDialog.svelte:91
 msgid "Text encoding"
 msgstr "Text encoding"
 
-#: src/lib/upload/CueEncodingDialog.svelte:90
+#: src/lib/upload/CueEncodingDialog.svelte:88
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 
-#: src/lib/upload/ImportJobsSection.svelte:484
+#: src/lib/upload/ImportJobsSection.svelte:487
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
-#: src/lib/upload/ImportJobsSection.svelte:483
+#: src/lib/upload/ImportJobsSection.svelte:486
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 
@@ -406,11 +406,11 @@ msgstr "The server did not return an upload link for part {0}."
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/upload/ImportJobsSection.svelte:494
+#: src/lib/upload/ImportJobsSection.svelte:498
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
-#: src/lib/upload/CueEncodingDialog.svelte:136
+#: src/lib/upload/CueEncodingDialog.svelte:134
 msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "This file could not be parsed as a valid CUE sheet with this encoding."
 
@@ -432,7 +432,7 @@ msgstr "This is music. Import it instead."
 msgid "This is not an image"
 msgstr "This is not an image"
 
-#: src/lib/upload/CueEncodingDialog.svelte:104
+#: src/lib/upload/CueEncodingDialog.svelte:102
 msgid "Title"
 msgstr "Title"
 

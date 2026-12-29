@@ -9,7 +9,9 @@
   const licenses = $derived(await loadLicenses().catch(() => null));
 </script>
 
-<svelte:head><title>{$t`Licenses`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Licenses`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
@@ -18,11 +20,9 @@
     description={$t`Streamist is open source, and so are the libraries it is built with.`}
   />
   {#if licenses !== null}
-    <pre
-      lang="en"
-      {...style(
-        "text-xs text-muted wrap-anywhere whitespace-pre-wrap select-text",
-      )}>{licenses}</pre>
+    <pre lang="en" {...style("text-xs text-muted wrap-anywhere whitespace-pre-wrap select-text")}>{
+      licenses
+    }</pre>
   {:else}
     <p {...style("text-muted")} role="status">
       {$t`Could not load this list.`}

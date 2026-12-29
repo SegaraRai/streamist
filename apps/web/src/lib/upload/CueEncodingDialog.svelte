@@ -82,9 +82,7 @@
     }}
   >
     <ModalHeader id="cue-encoding-title">
-      <Trans>
-        Choose the text encoding of <strong>{filename}</strong>
-      </Trans>
+      <Trans>Choose the text encoding of <strong>{filename}</strong></Trans>
     </ModalHeader>
     <p {...style("text-muted leading-relaxed")}>
       {$t`The CUE sheet reads differently in several encodings. Choose the one whose titles look right.`}

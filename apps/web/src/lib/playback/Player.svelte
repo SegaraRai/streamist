@@ -399,16 +399,19 @@
             )}
             type="button"
             aria-pressed={playback.repeat !== "off"}
-            aria-label={playback.repeat === "off"
-              ? $t`Repeat off`
-              : playback.repeat === "one"
-                ? $t`Repeat one track`
-                : $t`Repeat all tracks`}
+            aria-label={
+              playback.repeat === "off"
+                ? $t`Repeat off`
+                : playback.repeat === "one"
+                  ? $t`Repeat one track`
+                  : $t`Repeat all tracks`
+            }
             onclick={() => {
               playback.cycleRepeat();
             }}
           >
-            <span {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
+            <span
+              {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
             ></span>
           </button>
         </div>
@@ -434,8 +437,9 @@
           {...style("button-icon aria-expanded:text-accent-text")}
           type="button"
           aria-label={$t`Now Playing`}
-          aria-expanded={playback.mode === "desktop-panel" &&
-            app.player.ui.panelView === "now-playing"}
+          aria-expanded={
+            playback.mode === "desktop-panel" && app.player.ui.panelView === "now-playing"
+          }
           onclick={() => {
             app.player.ui.togglePanel("now-playing");
           }}
@@ -457,8 +461,9 @@
           {...style("button-icon aria-expanded:text-accent-text")}
           type="button"
           aria-label={$t`Queue`}
-          aria-expanded={playback.mode === "desktop-panel" &&
-            app.player.ui.panelView !== "now-playing"}
+          aria-expanded={
+            playback.mode === "desktop-panel" && app.player.ui.panelView !== "now-playing"
+          }
           onclick={() => {
             app.player.ui.togglePanel("queue");
           }}

@@ -424,9 +424,11 @@
                       "motion-reduce:transition-none actionable:ah:scale-[1.01]",
                       current && { "playback-active:": playbackArtworkTransition.for("artwork") },
                     )}
-                    {...track.albumId
-                      ? collectionLink(client, { kind: "album", id: track.albumId })
-                      : { href: client.href("/albums") }}
+                    {...
+                      track.albumId
+                        ? collectionLink(client, { kind: "album", id: track.albumId })
+                        : { href: client.href("/albums") }
+                    }
                     aria-label={track.album}
                   >
                     <Artwork
@@ -582,11 +584,13 @@
               })}
               type="button"
               aria-pressed={playback.repeat !== "off"}
-              aria-label={playback.repeat === "off"
-                ? $t`Repeat off`
-                : playback.repeat === "one"
-                  ? $t`Repeat one track`
-                  : $t`Repeat all tracks`}
+              aria-label={
+                playback.repeat === "off"
+                  ? $t`Repeat off`
+                  : playback.repeat === "one"
+                    ? $t`Repeat one track`
+                    : $t`Repeat all tracks`
+              }
               onclick={() => {
                 playback.cycleRepeat();
               }}

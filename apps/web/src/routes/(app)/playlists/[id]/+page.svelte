@@ -18,16 +18,20 @@
   const entryIds = $derived(data.entryIds);
 </script>
 
-<svelte:head><title>{collection?.title ?? $t`Playlist`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{collection?.title ?? $t`Playlist`} · Streamist</title>
+</svelte:head>
 
 {#if collection}
   <div {...style("page-container")}>
     <CollectionHero
       {collection}
       eyebrow={$t`Playlist`}
-      subtitle={data.total === null
-        ? $t`Loading…`
-        : $plural(data.total, { one: "# track", other: "# tracks" })}
+      subtitle={
+        data.total === null
+          ? $t`Loading…`
+          : $plural(data.total, { one: "# track", other: "# tracks" })
+      }
     >
       {#snippet actions()}
         <button

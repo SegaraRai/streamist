@@ -221,7 +221,8 @@
 >
   {#snippet message()}
     <Trans>
-      “<strong>{collection.title}</strong>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS}
+      “<strong>{collection.title}</strong>” will be moved to the trash, where you can restore it for
+      {TRASH_RETENTION_DAYS}
       days.
     </Trans>
   {/snippet}

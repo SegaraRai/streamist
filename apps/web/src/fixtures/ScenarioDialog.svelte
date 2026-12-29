@@ -178,9 +178,7 @@
           >
             <Avatar {...style("size-7 flex-none")} id={`fixture:${profile}`} />
             <span {...style("grid min-w-0 flex-1")}>
-              <strong {...style("text-sm")}>
-                {fixtureProfileName(profile)} library
-              </strong>
+              <strong {...style("text-sm")}>{fixtureProfileName(profile)} library</strong>
               <span {...style("truncate text-xs text-muted")}>
                 {profileSummary(profile)}
               </span>
@@ -234,9 +232,7 @@
 
     <div {...style("grid overflow-y-auto p-5 content-start gap-6")}>
       {#if groupedScenarios.length === 0}
-        <p {...style("py-8 text-center text-sm text-muted")}>
-          No scenarios match "{query}".
-        </p>
+        <p {...style("py-8 text-center text-sm text-muted")}>No scenarios match "{query}".</p>
       {:else}
         {#each groupedScenarios as group (group.id)}
           <section {...style("grid gap-2.5")}>
@@ -278,7 +274,9 @@
                         </span>
                       {/if}
                       {#if currentScenarioId === scenario.id}
-                        <span {...style("icon-lucide--check text-accent-text")} aria-hidden="true"
+                        <span
+                          {...style("icon-lucide--check text-accent-text")}
+                          aria-hidden="true"
                         ></span>
                       {/if}
                     </div>

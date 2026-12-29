@@ -485,10 +485,12 @@
     <button
       {...style("action-menu-item")}
       type="button"
-      disabled={task.running ||
+      disabled={
+        task.running ||
         playlistIndex === undefined ||
         playlistLength === undefined ||
-        playlistIndex === playlistLength - 1}
+        playlistIndex === playlistLength - 1
+      }
       onclick={() => {
         void moveInPlaylist(1);
       }}
@@ -788,9 +790,7 @@
         }}
       >
         <ModalHeader id={`track-dialog-title-${instanceId}`}>
-          <Trans>
-            Edit <strong>{track.title}</strong>
-          </Trans>
+          <Trans>Edit <strong>{track.title}</strong></Trans>
         </ModalHeader>
         <fieldset
           {...style("grid min-w-0 gap-4")}
@@ -865,9 +865,9 @@
             <label {...style("form-field")}>
               {$t`Release date, if not the album's`}
               <ReleaseDateInput
-                placeholder={track.albumReleaseDate
-                  ? formatReleaseDate(track.albumReleaseDate)
-                  : undefined}
+                placeholder={
+                  track.albumReleaseDate ? formatReleaseDate(track.albumReleaseDate) : undefined
+                }
                 bind:value={releaseDate}
               />
             </label>
@@ -899,7 +899,8 @@
               {...style("form-control")}
               maxlength={LONG_TEXT_MAX_LENGTH}
               rows="3"
-              bind:value={comment}></textarea>
+              bind:value={comment}
+            ></textarea>
           </label>
           <div {...style("form-field")}>
             <div {...style("flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
@@ -935,7 +936,8 @@
               maxlength={LYRICS_MAX_LENGTH}
               rows="5"
               aria-describedby={`track-lyrics-hint-${instanceId}`}
-              bind:value={lyrics}></textarea>
+              bind:value={lyrics}
+            ></textarea>
             <small id={`track-lyrics-hint-${instanceId}`}>
               {$t`Lyrics in the LRC format follow the music.`}
             </small>

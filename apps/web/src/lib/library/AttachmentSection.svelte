@@ -322,7 +322,8 @@
 >
   {#snippet message()}
     <Trans>
-      “<strong>{chosen?.name}</strong>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS}
+      “<strong>{chosen?.name}</strong>” will be moved to the trash, where you can restore it for
+      {TRASH_RETENTION_DAYS}
       days.
     </Trans>
   {/snippet}

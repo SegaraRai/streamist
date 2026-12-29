@@ -17,7 +17,9 @@
   });
 </script>
 
-<svelte:head><title>{$t`Profiles`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Profiles`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container")}>
   <PageIntro

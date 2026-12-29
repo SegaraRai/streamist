@@ -10,7 +10,9 @@
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 </script>
 
-<svelte:head><title>{$t`Playback history`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Playback history`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-narrow")}>
   <HistoryPage {dates} />

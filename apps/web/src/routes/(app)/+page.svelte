@@ -70,7 +70,9 @@
   const homeCompact = style.when(home.at("width < 36rem"));
 </script>
 
-<svelte:head><title>{$t`Home`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Home`} · Streamist</title>
+</svelte:head>
 
 <div {...style(home, home.asContainer("inline-size"), "page-container")}>
   {#if looks === "failed" || (looks === "waiting" && known?.track !== 0)}
@@ -127,9 +129,11 @@
               <span {...style("mx-2 text-white/55")}>/</span>
               <a
                 {...style("-outline-offset-2 actionable:afvh:underline")}
-                {...track.albumId
-                  ? collectionLink(client, { kind: "album", id: track.albumId })
-                  : { href: client.href("/tracks") }}
+                {...
+                  track.albumId
+                    ? collectionLink(client, { kind: "album", id: track.albumId })
+                    : { href: client.href("/tracks") }
+                }
               >
                 {track.album}
               </a>
@@ -174,9 +178,11 @@
             <button
               {...style("absolute inset-0 rounded-ui-sm")}
               type="button"
-              aria-label={app.player.playing && app.player.current?.id === track.id
-                ? $t`Pause ${track.title}`
-                : $t`Play ${track.title}`}
+              aria-label={
+                app.player.playing && app.player.current?.id === track.id
+                  ? $t`Pause ${track.title}`
+                  : $t`Play ${track.title}`
+              }
               onclick={() => {
                 app.player.toggleTrack(track, recentlyPlayed);
               }}

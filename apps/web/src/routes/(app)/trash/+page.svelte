@@ -20,7 +20,9 @@
   });
 </script>
 
-<svelte:head><title>{$t`Trash`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Trash`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-narrow")}>
   {#if app.canManageLibrary}

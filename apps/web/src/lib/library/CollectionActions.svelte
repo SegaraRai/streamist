@@ -616,7 +616,8 @@
         <textarea
           {...style("form-control")}
           maxlength={LONG_TEXT_MAX_LENGTH}
-          bind:value={description}></textarea>
+          bind:value={description}
+        ></textarea>
       </label>
       {#if collection.kind === "album"}
         <label {...style("form-field")}>
@@ -729,7 +730,8 @@
           />
           <span>
             <Trans>
-              Keep <strong>{collection.title}</strong> as the credited name on migrated albums and tracks
+              Keep <strong>{collection.title}</strong> as the credited name on migrated albums and
+              tracks
             </Trans>
           </span>
         </label>
@@ -772,9 +774,7 @@
               </h3>
               {#if preview.removedArtist.sortName}
                 <p>
-                  <Trans>
-                    Sort name: <strong>{preview.removedArtist.sortName}</strong>
-                  </Trans>
+                  <Trans>Sort name: <strong>{preview.removedArtist.sortName}</strong></Trans>
                 </p>
               {/if}
               {#if preview.removedArtist.description}
@@ -811,9 +811,7 @@
             {$t`Affected albums`}
           </h3>
           {#if collection.kind === "album"}
-            <p {...style("text-sm text-muted")}>
-              {collection.title} → {selectedMergeTarget.title}
-            </p>
+            <p {...style("text-sm text-muted")}>{collection.title} → {selectedMergeTarget.title}</p>
           {:else if preview?.albums.length}
             <ul {...style("grid gap-1 text-sm text-muted")}>
               {#each preview.albums as album (album.id)}

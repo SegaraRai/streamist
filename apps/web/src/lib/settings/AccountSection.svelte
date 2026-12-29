@@ -65,9 +65,7 @@
       <h2>
         {viewer?.displayName ?? $t`Streamist user`}
       </h2>
-      <p {...style("item-row-description")}>
-        @{viewer?.username}
-      </p>
+      <p {...style("item-row-description")}>@{viewer?.username}</p>
     </div>
   </header>
 

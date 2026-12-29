@@ -110,7 +110,9 @@
   });
 </script>
 
-<svelte:head><title>{$t`Import music`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Import music`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container")}>
   <PageIntro

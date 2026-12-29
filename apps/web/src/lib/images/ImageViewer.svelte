@@ -415,9 +415,7 @@
   >
     <span {...style("icon-lucide--zoom-out")}></span>
   </button>
-  <span {...style("min-w-14 text-center text-sm tabular-nums")} aria-live="polite">
-    {percent}%
-  </span>
+  <span {...style("min-w-14 text-center text-sm tabular-nums")} aria-live="polite">{percent}%</span>
   <button
     {...style(
       "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",

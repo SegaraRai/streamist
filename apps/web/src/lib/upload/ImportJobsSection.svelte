@@ -407,7 +407,9 @@
                   {#if file.itemId && isEmbeddedCueFailure(file.failure.code)}
                     {const itemId = $derived(file.itemId)}
                     <div {...style("flex mt-1.5 flex-wrap gap-2")}>
-                      {#if file.failure.code === "embedded_cue_encoding_ambiguous" && file.embeddedCue}
+                      {#if
+                        file.failure.code === "embedded_cue_encoding_ambiguous" && file.embeddedCue
+                      }
                         {const embeddedCue = $derived(file.embeddedCue)}
                         <button
                           {...style("text-xs button-secondary button-size-sm")}
@@ -479,9 +481,11 @@
   bind:element={removeDialog}
   labelledby="remove-job-title"
   title={$t`Remove this import from the history?`}
-  message={removesUnfinished
-    ? $t`The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept.`
-    : $t`The files that could not be imported are deleted from the server. Files already in your library are kept.`}
+  message={
+    removesUnfinished
+      ? $t`The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept.`
+      : $t`The files that could not be imported are deleted from the server. Files already in your library are kept.`
+  }
   confirmLabel={$t`Remove`}
   danger
   onconfirm={() => remove()}

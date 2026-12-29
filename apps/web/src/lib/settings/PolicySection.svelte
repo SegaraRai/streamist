@@ -94,7 +94,8 @@
       readonly={nativeClient}
       disabled={!saved || saving.running}
       placeholder={$t`For example: Keep "feat." as each release prints it. Leave the genre empty.`}
-      bind:value={text}></textarea>
+      bind:value={text}
+    ></textarea>
     {#if !nativeClient}
       <button
         {...style("justify-self-end button-secondary button-fit")}

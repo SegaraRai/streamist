@@ -103,7 +103,9 @@
   }
 </script>
 
-<svelte:head><title>{$t`Instance`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Instance`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
@@ -134,9 +136,7 @@
                     </span>
                   {/if}
                 </span>
-                <p {...style("item-row-description")}>
-                  @{member.username}
-                </p>
+                <p {...style("item-row-description")}>@{member.username}</p>
               </div>
               <div {...style("item-row-aside")}>
                 {#if member.lastActiveAt}
@@ -280,9 +280,8 @@
             {#if created.invitation.username}
               <Trans>
                 Send this link to the person you are inviting. They can join as
-                <strong>@{created.invitation.username}</strong> until {date(
-                  created.invitation.expiresAt,
-                )}.
+                <strong>@{created.invitation.username}</strong> until
+                {date(created.invitation.expiresAt)}.
               </Trans>
             {:else}
               {$t`Send this link to the person you are inviting. They can join until ${date(created.invitation.expiresAt)} and choose a username themselves.`}

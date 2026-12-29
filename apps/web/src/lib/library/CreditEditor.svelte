@@ -175,9 +175,11 @@
             <input
               {...style("form-control")}
               maxlength={LEADING_JOIN_MAX_LENGTH}
-              placeholder={previousCredit && isArtistLineCredit(credit)
-                ? defaultLeadingJoin(credit, previousCredit)
-                : ", "}
+              placeholder={
+                previousCredit && isArtistLineCredit(credit)
+                  ? defaultLeadingJoin(credit, previousCredit)
+                  : ", "
+              }
               bind:value={credit.leadingJoin}
             />
           </label>
@@ -211,13 +213,15 @@
                 type="button"
                 disabled={!(direction === -1 ? previousCredit : nextCredit)}
                 aria-keyshortcuts={direction === -1 ? "Alt+ArrowUp" : "Alt+ArrowDown"}
-                aria-label={direction === -1
-                  ? artistTitle
-                    ? $t`Move ${artistTitle} up`
-                    : $t`Move contributor up`
-                  : artistTitle
-                    ? $t`Move ${artistTitle} down`
-                    : $t`Move contributor down`}
+                aria-label={
+                  direction === -1
+                    ? artistTitle
+                      ? $t`Move ${artistTitle} up`
+                      : $t`Move contributor up`
+                    : artistTitle
+                      ? $t`Move ${artistTitle} down`
+                      : $t`Move contributor down`
+                }
                 onclick={() => {
                   void move(credit, direction);
                 }}
@@ -234,9 +238,11 @@
             type="button"
             disabled={isRequiredCredit}
             title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
-            aria-label={artistTitle
-              ? $t`Remove ${artistTitle} from credits`
-              : $t`Remove contributor from credits`}
+            aria-label={
+              artistTitle
+                ? $t`Remove ${artistTitle} from credits`
+                : $t`Remove contributor from credits`
+            }
             onclick={() => {
               removeCredit(credit.key);
             }}
@@ -272,9 +278,9 @@
           <input
             {...style("form-control")}
             maxlength={ROLE_LABEL_MAX_LENGTH}
-            placeholder={credit.role === "other"
-              ? $t`Strings, vocals…`
-              : $t(creditRoleNames[credit.role])}
+            placeholder={
+              credit.role === "other" ? $t`Strings, vocals…` : $t(creditRoleNames[credit.role])
+            }
             bind:value={credit.roleLabel}
           />
         </label>

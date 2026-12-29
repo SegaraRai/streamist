@@ -114,8 +114,9 @@
     artwork: collection.artwork,
     kind: collection.kind,
   }}
-  data-collection-transition-target={app.collectionViewTransitionTarget ===
-    collectionKey(collection)}
+  data-collection-transition-target={
+    app.collectionViewTransitionTarget === collectionKey(collection)
+  }
   data-hero-background={collection.backgroundArtwork ? "true" : undefined}
 >
   {#if showsArtwork}

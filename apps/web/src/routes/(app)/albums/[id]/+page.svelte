@@ -58,7 +58,9 @@
   );
 </script>
 
-<svelte:head><title>{collection?.title ?? $t`Album`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{collection?.title ?? $t`Album`} · Streamist</title>
+</svelte:head>
 
 {#if collection}
   <div {...style("page-container")}>
@@ -67,9 +69,11 @@
       eyebrow={$t`Album`}
       subtitle={collection.artist}
       description={collection.description}
-      released={collection.releaseDate
-        ? formatReleaseDay(collection.releaseDate, app.user?.locale)
-        : collection.year}
+      released={
+        collection.releaseDate
+          ? formatReleaseDay(collection.releaseDate, app.user?.locale)
+          : collection.year
+      }
       {details}
       subtitleArtists
     >

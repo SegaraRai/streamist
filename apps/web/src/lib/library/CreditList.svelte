@@ -31,9 +31,7 @@
     <dl {...style("flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted")}>
       {#each groups as group (group.role)}
         <div {...style("flex flex-wrap items-baseline gap-x-1.5")}>
-          <dt {...style("text-muted font-medium")}>
-            {$t(creditRoleNames[group.role])}:
-          </dt>
+          <dt {...style("text-muted font-medium")}>{$t(creditRoleNames[group.role])}:</dt>
           <dd {...style("select-text")}>
             {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
               {#if index > 0}
@@ -47,9 +45,7 @@
                 {credit.creditedAs ?? credit.artistName}
               </a>
               {#if credit.roleLabel}
-                <span {...style("text-xs text-muted")}>
-                  {" "}({credit.roleLabel})
-                </span>
+                <span {...style("text-xs text-muted")}>{" "}({credit.roleLabel})</span>
               {/if}
             {/each}
           </dd>
@@ -70,9 +66,9 @@
               onclick={onnavigate}
             >
               {credit.creditedAs ?? credit.artistName}
-            </a>{#if credit.roleLabel}<span {...style("text-sm text-muted")}>
-                {" "}({credit.roleLabel})
-              </span>{/if}
+            </a>{#if credit.roleLabel}
+              <span {...style("text-sm text-muted")}>{" "}({credit.roleLabel})</span>
+            {/if}
           {/each}
         </dd>
       </div>

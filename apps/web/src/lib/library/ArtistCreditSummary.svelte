@@ -32,14 +32,16 @@
     <dt {...style("font-medium")}>{term}:</dt>
     <dd {...style("select-text")}>
       {#each list as { id, name, roleLabels }, index (id)}
-        {#if index > 0}<span>{", "}</span>{/if}<a
+        {#if index > 0}
+          <span>{", "}</span>
+        {/if}<a
           {...style("text-ink underline-offset-[0.2em] actionable:afvh:underline")}
           {...collectionLink(client, { kind: "artist", id })}
         >
           {name}
-        </a>{#if roleLabels.length}<span {...style("text-xs")}>
-            {" "}({roleLabels.join(", ")})
-          </span>{/if}
+        </a>{#if roleLabels.length}
+          <span {...style("text-xs")}>{" "}({roleLabels.join(", ")})</span>
+        {/if}
       {/each}
     </dd>
   </div>

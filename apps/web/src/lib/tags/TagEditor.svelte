@@ -51,9 +51,7 @@
   </legend>
   {#if inherited.length}
     <p {...style("text-sm text-muted")}>
-      <Trans>
-        From the album: <strong>{inherited.join(", ")}</strong>
-      </Trans>
+      <Trans>From the album: <strong>{inherited.join(", ")}</strong></Trans>
     </p>
   {/if}
   {#if names.length}

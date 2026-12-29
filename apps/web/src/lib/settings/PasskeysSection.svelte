@@ -57,7 +57,8 @@
               await answer.load();
             },
             msg`Passkey added`,
-          )}
+          )
+        }
       >
         <span {...style("icon-lucide--plus flex-none")}></span>
         {$t`Add passkey`}
@@ -92,7 +93,8 @@
                     renamingId = null;
                   },
                   msg`Passkey renamed`,
-                )}
+                )
+              }
               oncancel={() => {
                 renamingId = null;
               }}
@@ -171,9 +173,7 @@
 >
   {#snippet message()}
     {#if selectedPasskey}
-      <Trans>
-        Delete “<strong>{selectedPasskey.name}</strong>”?
-      </Trans>
+      <Trans>Delete “<strong>{selectedPasskey.name}</strong>”?</Trans>
     {/if}
   {/snippet}
 </ConfirmDialog>

@@ -31,7 +31,9 @@
   }
 </script>
 
-<svelte:head><title>{$t`Sign in`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Sign in`} · Streamist</title>
+</svelte:head>
 
 <AuthLayout>
   <form

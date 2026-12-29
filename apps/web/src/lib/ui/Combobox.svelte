@@ -440,9 +440,7 @@
         >
           <span {...style("icon-lucide--plus")} aria-hidden="true"></span>
           <span {...style("truncate")}>
-            <Trans>
-              Create <strong>{query.trim()}</strong>
-            </Trans>
+            <Trans>Create <strong>{query.trim()}</strong></Trans>
           </span>
         </li>
       {/if}

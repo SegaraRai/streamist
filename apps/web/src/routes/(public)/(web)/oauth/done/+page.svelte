@@ -43,19 +43,23 @@
       ></span>
     </span>
     <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
-      {{
-        connected: $t`The app is connected`,
-        declined: $t`You did not connect the app`,
-        failed: $t`The app could not be connected`,
-      }[result]}
+      {
+        {
+          connected: $t`The app is connected`,
+          declined: $t`You did not connect the app`,
+          failed: $t`The app could not be connected`,
+        }[result]
+      }
     </h1>
   </div>
   <p {...style("mt-4 text-muted")}>
-    {{
-      connected: $t`You can close this page and go back to the app.`,
-      declined: $t`You can close this page. To connect later, start again from the app.`,
-      failed: $t`Close this page and start again from the app.`,
-    }[result]}
+    {
+      {
+        connected: $t`You can close this page and go back to the app.`,
+        declined: $t`You can close this page. To connect later, start again from the app.`,
+        failed: $t`Close this page and start again from the app.`,
+      }[result]
+    }
   </p>
   <a {...style("mt-8 button-secondary button-size-lg")} href="/">
     {$t`Return to Streamist`}

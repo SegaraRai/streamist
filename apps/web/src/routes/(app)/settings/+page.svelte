@@ -53,7 +53,9 @@
   });
 </script>
 
-<svelte:head><title>{$t`Settings`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Settings`} · Streamist</title>
+</svelte:head>
 
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
