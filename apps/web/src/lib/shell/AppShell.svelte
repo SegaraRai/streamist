@@ -323,7 +323,6 @@
 
 <svelte:head>
   <title>Streamist</title>
-  <meta name="description" content={$t`Your music library, everywhere.`} />
 </svelte:head>
 
 <div

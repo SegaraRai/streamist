@@ -34,18 +34,15 @@
       <Wordmark />
     </div>
     <div {...style("z-1 max-w-login-copy")}>
-      <span {...style("section-eyebrow")}>
-        {$t`Your music. Still yours.`}
-      </span>
       <h1
         {...style(
-          "text-[clamp(2.25rem,min(6vw,14svh-2rem),6.5rem)]/[0.95] font-semibold tracking-[-0.055em]",
+          "text-[clamp(2.25rem,min(6vw,14svh-2rem),6.5rem)]/[0.95] font-semibold tracking-[-0.055em] phrase-wrap",
         )}
       >
-        {$t`A quiet home for everything you listen to.`}
+        {$t`Play your music anywhere.`}
       </h1>
-      <p {...style("mt-6 max-w-description text-lg text-white/70 leading-relaxed")}>
-        {$t`Private, lossless, and available wherever you happen to be.`}
+      <p {...style("mt-6 max-w-description text-lg text-white/70 leading-relaxed phrase-wrap")}>
+        {$t`Self-hosted, with unlimited storage. Your original files stay intact.`}
       </p>
     </div>
   </section>

@@ -47,7 +47,7 @@ sign-up, no plan and no subscription to Streamist; you pay Cloudflare for what y
 - **Look back.** Streamist remembers what you played, on every device and offline too. It is yours
   alone to see, and to erase; an agent reads it only if you allow it.
 
-## Yours, and open to your tools
+## Share it with people and agents you trust
 
 - **Invite others.** Each person gets their own account with their own library.
 - **Sign in without a password**, with passkeys.

@@ -1,7 +1,7 @@
 {
   "name": "Streamist",
   "short_name": "Streamist",
-  "description": "Your music library, everywhere.",
+  "description": "Your own music streaming service",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080b10",
