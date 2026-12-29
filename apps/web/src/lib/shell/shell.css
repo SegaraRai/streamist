@@ -154,11 +154,9 @@
     padding-right: calc(var(--window-buttons-width) + 0.75rem);
   }
 
-  /* The page's artwork, beside its name. */
-  @variant split {
-    & [data-size="row"] {
-      width: 2.5rem;
-    }
+  /* The page's artwork, beside its name: smaller in the title bar, which is lower. */
+  :root[data-title-bar] & [data-size="row"] {
+    width: 2.5rem;
   }
 
   @variant wide-shell {

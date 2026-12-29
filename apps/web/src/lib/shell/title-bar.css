@@ -14,6 +14,9 @@
   :root[data-title-bar] {
     /* Three buttons, whose size title_bar.rs has too. */
     --window-buttons-width: 138px;
+
+    /* The height of those buttons, so that the logo and the header are in one row with them. */
+    --app-header-height: 3rem;
   }
 
   /* The window has no buttons while it covers the whole screen, and cannot be dragged. */

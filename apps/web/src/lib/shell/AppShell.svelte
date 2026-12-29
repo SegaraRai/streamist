@@ -638,7 +638,7 @@
               size="row"
             />
           {/if}
-          <strong {...style("line-clamp-2 min-w-0 text-sm leading-tight split:line-clamp-1")}>
+          <strong {...style("line-clamp-2 min-w-0 text-base leading-tight split:line-clamp-1")}>
             {pageHeader.info.title}
           </strong>
         </div>

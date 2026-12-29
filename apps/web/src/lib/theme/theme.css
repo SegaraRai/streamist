@@ -94,7 +94,7 @@
     --safe-area-bottom: env(safe-area-inset-bottom, 0px);
     --safe-area-left: env(safe-area-inset-left, 0px);
 
-    --app-header-height: calc(3rem + var(--safe-area-top));
+    --app-header-height: calc(3.75rem + var(--safe-area-top));
     --player-bar-height: 4.75rem;
     --player-bottom-offset: 0px;
 
@@ -469,7 +469,6 @@
     }
 
     @variant max-split {
-      --app-header-height: 3.75rem;
       --player-bar-height: 4.7rem;
     }
   }
