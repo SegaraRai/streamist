@@ -100,7 +100,7 @@
   </form>
 
   {#if app.instanceOwner}
-    <a {...style("item-row hover:bg-current/5")} href={client.href("/instance")}>
+    <a {...style("border-t item-row hover:bg-current/5")} href={client.href("/instance")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--users-2")}></span>
       </span>

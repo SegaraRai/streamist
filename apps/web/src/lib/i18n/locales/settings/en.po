@@ -734,7 +734,7 @@ msgstr "On"
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
-#: src/lib/settings/BrowserHint.svelte:27
+#: src/lib/settings/BrowserHint.svelte:28
 msgid "Open in browser"
 msgstr "Open in browser"
 

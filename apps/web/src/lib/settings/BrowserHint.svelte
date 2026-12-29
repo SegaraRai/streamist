@@ -14,10 +14,11 @@
   } = $props();
 </script>
 
-<!-- Hint below read-only native lists explaining what can be managed in the web UI. -->
+<!-- Hint below read-only native lists explaining what can be managed in the web UI. The line below it
+     ends the section, as that of the list does where there is no hint. -->
 <div
   {...style(
-    "flex mt-4 items-center justify-between gap-4 max-split:flex-col max-split:items-start",
+    "flex px-1 py-4 items-center justify-between gap-4 border-line border-b max-split:flex-col max-split:items-start",
   )}
 >
   <p {...style("text-sm text-muted")}>
