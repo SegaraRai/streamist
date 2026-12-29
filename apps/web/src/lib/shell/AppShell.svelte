@@ -450,7 +450,11 @@
       )}
       data-title-bar-content
     >
-      <Wordmark />
+      <!-- The letters sit low beside the mark. In the title bar, where they are in a row with the
+           window's buttons, the logo is a little higher to make up for it. -->
+      <span {...style("title-bar:-translate-y-px")}>
+        <Wordmark />
+      </span>
       <button
         {...style("button-icon shell:hidden")}
         aria-label={$t`Close navigation`}
@@ -606,7 +610,7 @@
   >
     <header
       {...style(
-        "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 border-transparent border-b app-header",
+        "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 app-header",
         "max-shell:px-4",
         { "--header-cover": headerCover },
         style.forward({ style: pageAmbience }),
@@ -616,8 +620,10 @@
       data-glow={pageAmbience ? "artwork" : compactPageHeaderVisible ? "plain" : "none"}
       hidden={playbackRoute}
     >
+      <!-- The buttons and the title look low in the title bar when they are exactly centered, so there
+           they are 1px higher, as the logo is. -->
       <button
-        {...style("button-icon title-bar-button-colors shell:hidden")}
+        {...style("button-icon title-bar-button-colors shell:hidden title-bar:-translate-y-px")}
         aria-label={$t`Open navigation`}
         onclick={() => {
           app.player.ui.queueOpen = false;
@@ -629,7 +635,7 @@
       <HistoryButtons />
       {#if compactPageHeaderVisible && pageHeader.info}
         <div
-          {...style("flex min-w-0 items-center gap-3 title-bar-fade")}
+          {...style("flex min-w-0 items-center gap-3 title-bar-fade title-bar:-translate-y-px")}
           transition:pageHeaderTransition
         >
           {#if pageHeader.info.artwork && showsHeaderArtwork(pageHeader.info.artwork)}
@@ -646,7 +652,11 @@
           </strong>
         </div>
       {:else}
-        <span {...style("absolute left-1/2 -translate-x-1/2 title-bar-fade shell:hidden")}>
+        <span
+          {...style(
+            "absolute left-1/2 -translate-x-1/2 title-bar-fade shell:hidden title-bar:-translate-y-px",
+          )}
+        >
           <Wordmark />
         </span>
       {/if}
@@ -701,7 +711,7 @@
       {#if app.player.current}
         <button
           {...style(
-            "button-icon title-bar-button-colors aria-expanded:text-accent-text shell:hidden",
+            "button-icon title-bar-button-colors aria-expanded:text-accent-text shell:hidden title-bar:-translate-y-px",
           )}
           aria-label={$t`Queue`}
           aria-expanded={app.player.ui.queueOpen}

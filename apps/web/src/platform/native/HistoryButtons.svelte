@@ -20,7 +20,7 @@
 </script>
 
 <!-- Hidden on Android, where system back gestures and buttons handle navigation. -->
-<div {...style("hidden -ml-2 flex-none title-bar:flex")}>
+<div {...style("hidden -ml-2 flex-none title-bar:flex title-bar:-translate-y-px")}>
   <button
     {...style("button-icon title-bar-button-colors")}
     type="button"
