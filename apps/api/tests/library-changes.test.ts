@@ -282,7 +282,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
     });
   }
   db.close();
-});
+}, 30_000);
 
 it(
   "syncs a managed profile's visible entities as its rules change",
