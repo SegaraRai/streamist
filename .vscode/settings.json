@@ -3,6 +3,9 @@
   "editor.formatOnSave": true,
   "editor.formatOnSaveMode": "file",
   "ts.contentMappers.enabled": true,
+  "[html]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
   "[markdown]": {
     "editor.defaultFormatter": "oxc.oxc-vscode"
   },
