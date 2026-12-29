@@ -48,6 +48,7 @@
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
+  import { EditDraft } from "#lib/ui/edit-draft.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
@@ -60,7 +61,7 @@
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   let {
-    track,
+    track: shownTrack,
     context,
     playlistId,
     playlistEntryId,
@@ -87,6 +88,23 @@
   const client = app.client;
   const isCurrent = useCurrentCollection();
 
+  let addingToPlaylist = $state(false);
+  /**
+   * Currently mounted dialog (`"detail"`, `"delete"`, or null). Mounting dialogs lazily avoids
+   * rendering hidden album pickers on every track row, which slows down list scrolling.
+   */
+  let opened = $state<"detail" | "delete" | null>(null);
+  let menuOpen = $state(false);
+  /** The track that the menu or a dialog was opened for. */
+  let openedFor = $state.raw<Track>();
+  // In the player, the next track may start while the menu or a dialog is open. They keep their
+  // track, or an edit would be saved to a track that it was not made for.
+  const track = $derived(
+    openedFor && openedFor.id !== shownTrack.id && (menuOpen || opened || addingToPlaylist)
+      ? openedFor
+      : shownTrack,
+  );
+
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
   const bytes = $derived(
     new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
@@ -97,16 +115,11 @@
   );
 
   let detail = $state<HTMLDialogElement>();
-  let addingToPlaylist = $state(false);
   let deleteDialog = $state<HTMLDialogElement>();
-  /**
-   * Currently mounted dialog (`"detail"`, `"delete"`, or null). Mounting dialogs lazily avoids
-   * rendering hidden album pickers on every track row, which slows down list scrolling.
-   */
-  let opened = $state<"detail" | "delete" | null>(null);
 
   /** Mounts and opens the requested dialog, then unmounts it when closed. */
   async function show(which: NonNullable<typeof opened>) {
+    openedFor = track;
     opened = which;
     await tick();
     const dialog = {
@@ -167,6 +180,23 @@
   let lyrics = $state("");
   let lyricsInput = $state<HTMLInputElement>();
   let tagNames = $state<string[]>([]);
+
+  // Number inputs turn into numbers once edited.
+  const draft = new EditDraft(app.unsaved, () => [
+    title,
+    sortTitle,
+    language,
+    albumId,
+    creditPayload(credits),
+    String(discNumber),
+    String(trackNumber),
+    releaseDate,
+    genre,
+    String(bpm ?? ""),
+    comment,
+    lyrics,
+    tagNames,
+  ]);
 
   /** The album of the track, or the one chosen while editing. */
   const album = useLoaded(
@@ -257,6 +287,9 @@
     detailMode = "edit";
     openedFromView = fromView;
     if (fromView && state.status === "ready" && state.value.text) {
+      // An edit that was discarded may have changed them.
+      comment = state.value.text.comment ?? "";
+      lyrics = state.value.text.lyrics ?? "";
       fill(state.value.track);
       return;
     }
@@ -281,6 +314,7 @@
     genre = from.genre ?? "";
     bpm = from.bpm === null || from.bpm === undefined ? "" : String(from.bpm);
     tagNames = (from.tags ?? []).map((tag) => tag.name);
+    draft.filled();
   }
 
   /** Returns the track's own release date, or null when it matches the album's release date. */
@@ -355,6 +389,7 @@
   }
 
   function openOtherPlaylists() {
+    openedFor = track;
     addingToPlaylist = true;
   }
 
@@ -392,6 +427,15 @@
   {triggerStyle}
   {defaultMenu}
   subject={trackSubject(track)}
+  bind:open={
+    () => menuOpen,
+    (open) => {
+      if (open) {
+        openedFor = track;
+      }
+      menuOpen = open;
+    }
+  }
 >
   <button
     {...style("action-menu-item")}
@@ -550,6 +594,7 @@
     labelledby={`track-dialog-title-${instanceId}`}
     wide
     dismissible={detailMode === "view"}
+    {draft}
   >
     {#if detailMode === "view"}
       <div {...style("modal-form")}>
@@ -975,10 +1020,12 @@
             type="button"
             onclick={() => {
               if (openedFromView) {
-                detailMode = "view";
-                task.error = null;
+                draft.leave(() => {
+                  detailMode = "view";
+                  task.error = null;
+                });
               } else {
-                detail?.close();
+                detail?.requestClose();
               }
             }}
           >

@@ -14,6 +14,7 @@
     title,
     message,
     confirmLabel,
+    cancelLabel,
     danger = false,
     onconfirm,
   }: {
@@ -22,6 +23,8 @@
     title: string;
     message: string | Snippet;
     confirmLabel: string;
+    /** Names what happens without confirming, where "Cancel" would be ambiguous. */
+    cancelLabel?: string;
     danger?: boolean;
     onconfirm: () => void | Promise<void>;
   } = $props();
@@ -71,13 +74,15 @@
       </p>
     {/if}
     <div {...style("modal-actions")}>
+      <!-- svelte-ignore a11y_autofocus -- the dialog starts on the choice that changes nothing -->
       <button
         {...style("button-secondary")}
         type="button"
+        autofocus
         disabled={task.running}
         onclick={() => element?.close()}
       >
-        {$t`Cancel`}
+        {cancelLabel ?? $t`Cancel`}
       </button>
       <button
         {...style("button-primary data-[danger=true]:text-white data-[danger=true]:bg-danger")}

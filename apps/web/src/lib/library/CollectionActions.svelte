@@ -34,6 +34,7 @@
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
+  import { EditDraft } from "#lib/ui/edit-draft.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
@@ -52,9 +53,6 @@
   import MergeTargets from "./MergeTargets.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
-  const app = useApp();
-  const client = app.client;
-
   let {
     collection,
     context,
@@ -66,6 +64,9 @@
     /** When true, omits the trigger button and opens only as a context menu at the pointer. */
     contextMenu?: boolean;
   } = $props();
+
+  const app = useApp();
+  const client = app.client;
 
   const kind = $derived(collection.kind as "album" | "artist");
   const instanceId = $derived([context, collection.id].filter(Boolean).join("-"));
@@ -148,6 +149,16 @@
   const preview = $derived(fresh(mergePreview.state));
   let invalidCredits = $state(false);
   const saving = new Task();
+  const draft = new EditDraft(app.unsaved, () => [
+    title,
+    sortName,
+    language,
+    description,
+    releaseDate,
+    [...aliases, aliasDraft.trim()],
+    creditPayload(credits),
+    tagNames,
+  ]);
   const merging = new Task();
   const mergeError = $derived(
     merging.error ??
@@ -248,6 +259,7 @@
     app.library.rememberArtists(from.credits ?? []);
     credits = creditDrafts(from.credits ?? []);
     tagNames = (from.tags ?? []).map((tag) => tag.name);
+    draft.filled();
   }
 
   async function save() {
@@ -583,6 +595,7 @@
   labelledby={`collection-dialog-title-${instanceId}`}
   wide={collection.kind === "album"}
   dismissible={false}
+  {draft}
 >
   <form
     {...style("modal-form")}
@@ -649,7 +662,7 @@
         {...style("button-secondary")}
         type="button"
         onclick={() => {
-          dialog?.close();
+          dialog?.requestClose();
         }}
       >
         {$t`Cancel`}

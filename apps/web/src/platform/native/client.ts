@@ -6,7 +6,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 import { notEnoughStorage } from "#lib/offline/offline-space.ts";
-import { closeOpenMenu } from "#lib/ui/popover.ts";
+import { closeMenuOrDialog } from "#lib/ui/popover.ts";
 
 import { installHistoryKeys } from "./history-keys.ts";
 import { resolveNativeMediaUrl } from "./media-url.ts";
@@ -36,7 +36,7 @@ export function installPlatform(client: ClientContext): void {
   installHistoryKeys();
   // Invoked by the Android back-button handler before navigating back; see `prepare-android-project.ts`.
   Object.assign(window, {
-    streamistCloseMenu: closeOpenMenu,
+    streamistCloseMenu: closeMenuOrDialog,
   });
   installMediaUrlResolver((source, purpose) =>
     resolveNativeMediaUrl(source, purpose, client.scope.prefix),

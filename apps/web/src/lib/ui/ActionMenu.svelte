@@ -29,6 +29,7 @@
     triggerStyle,
     trigger,
     subject,
+    open = $bindable(false),
     children,
   }: {
     id: string;
@@ -50,6 +51,8 @@
     trigger?: Snippet | undefined;
     /** Item summary header displayed at the top of bottom-sheet menus (not shown in anchored popovers). */
     subject?: MenuSubject;
+    /** Whether the menu is open; set by the menu itself. */
+    open?: boolean;
     children: Snippet;
   } = $props();
 
@@ -62,7 +65,6 @@
   let point = $state<MenuPoint | null>(null);
   // True when opened via right-click/context menu rather than the trigger button.
   let atPointer = $state(false);
-  let open = $state(false);
 
   // Close the menu if an ancestor container scrolls, matching native context menus, while allowing
   // the menu and its submenus to scroll internally.

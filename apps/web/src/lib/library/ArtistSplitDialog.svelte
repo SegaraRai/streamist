@@ -9,10 +9,11 @@
   import { applyArtistSplit, getArtistSplitPreview, uuidV7 } from "#lib/api.ts";
   import { LocalizedError, errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
-  import type { CreditDraft } from "#lib/library/credits.ts";
+  import { creditPayload, type CreditDraft } from "#lib/library/credits.ts";
   import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import { EditDraft } from "#lib/ui/edit-draft.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
@@ -25,9 +26,6 @@
   /** Maximum number of lookup rounds for discovering related artist names. */
   const LOOKUP_ROUNDS = 4;
 
-  const app = useApp();
-  const client = app.client;
-
   let {
     artist,
     id,
@@ -35,6 +33,9 @@
     artist: Collection;
     id: string;
   } = $props();
+
+  const app = useApp();
+  const client = app.client;
 
   let element = $state<HTMLDialogElement>();
   let credits = $state<CreditDraft[]>([]);
@@ -48,6 +49,11 @@
 
   const splitting = new Task();
   const busy = $derived(splitting.running);
+  const draft = new EditDraft(app.unsaved, () => [
+    chosen,
+    creditPayload(credits),
+    Object.values(created),
+  ]);
   /** Initial artist and credit data for the split dialog. */
   const start = new Loaded<{
     credits: CreditDraft[];
@@ -159,6 +165,7 @@
           chosen = wordings.some(({ creditedAs }) => creditedAs === null)
             ? [null]
             : wordings.map(({ creditedAs }) => creditedAs);
+          draft.filled();
         },
       },
     );
@@ -208,7 +215,7 @@
   }
 </script>
 
-<ModalDialog bind:element labelledby={`artist-split-title-${id}`} wide dismissible={false}>
+<ModalDialog bind:element labelledby={`artist-split-title-${id}`} wide dismissible={false} {draft}>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {
@@ -304,7 +311,7 @@
         type="button"
         disabled={busy}
         onclick={() => {
-          element?.close();
+          element?.requestClose();
         }}
       >
         {$t`Cancel`}

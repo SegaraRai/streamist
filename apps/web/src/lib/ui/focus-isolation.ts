@@ -6,7 +6,8 @@ import type { Attachment } from "svelte/attachments";
  * keyboard shortcuts continue to work.
  *
  * Siblings with `data-inert-managed` manage their own `inert` attribute and are skipped here to
- * avoid conflicting updates.
+ * avoid conflicting updates. Dialogs are skipped too: they take no focus while closed, and one that
+ * opens above the overlay must be usable.
  */
 export function isolateFocus(active: boolean): Attachment<HTMLElement> {
   return (node) => {
@@ -21,6 +22,7 @@ export function isolateFocus(active: boolean): Attachment<HTMLElement> {
         if (
           sibling !== element &&
           sibling instanceof HTMLElement &&
+          !(sibling instanceof HTMLDialogElement) &&
           !sibling.inert &&
           !sibling.hasAttribute("data-inert-managed")
         ) {

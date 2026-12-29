@@ -213,11 +213,20 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
   };
 };
 
-/** Closes the topmost open auto-popover menu (submenu first) and returns whether one was open. */
-export function closeOpenMenu(): boolean {
+/**
+ * Closes the topmost open menu (submenu first), or else the topmost dialog, which may ask about
+ * unsaved changes instead. Returns whether one was open. A dialog that opens closes all menus, so
+ * an open menu is always above the dialogs.
+ */
+export function closeMenuOrDialog(): boolean {
   const menu = [...document.querySelectorAll<HTMLElement>('[popover="auto"]:popover-open')].at(-1);
-  menu?.hidePopover();
-  return menu !== undefined;
+  if (menu) {
+    menu.hidePopover();
+    return true;
+  }
+  const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog:modal")].at(-1);
+  dialog?.requestClose();
+  return dialog !== undefined;
 }
 
 export const closeDialogOnBackdrop: Attachment<HTMLDialogElement> = (node) => {

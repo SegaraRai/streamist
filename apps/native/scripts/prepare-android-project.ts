@@ -126,10 +126,10 @@ if (!mainActivity.includes("webView.isVerticalScrollBarEnabled = false")) {
 }
 
 // Tauri only handles back navigation for the first activity in the process. When the app is
-// reopened after closing while music plays, a new activity is created. Close any open menu overlay
-// before navigating back.
+// reopened after closing while music plays, a new activity is created. Close any open menu or
+// dialog before navigating back.
 const goBack = `
-  /** Without a menu to close or a page to go back to, the system leaves the app. */
+  /** Without a menu or dialog to close or a page to go back to, the system leaves the app. */
   private val goBack = object : OnBackPressedCallback(true) {
     override fun handleOnBackPressed() {
       val webView = page

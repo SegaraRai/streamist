@@ -30,6 +30,7 @@ import { readinessInterval } from "#lib/readiness-interval.ts";
 import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
+import { UnsavedChanges } from "#lib/ui/edit-draft.svelte.ts";
 import { FileUploads } from "#lib/upload/file-uploads.svelte.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
@@ -75,6 +76,7 @@ export class AppState {
   /** Active image and attachment uploads for library items. */
   readonly files: FileUploads = new FileUploads(this);
   readonly update: AppUpdate = new AppUpdate();
+  readonly unsaved: UnsavedChanges = new UnsavedChanges();
 
   user = $state<User | null>(null);
   /** Whether the signed-in account is the instance owner and can manage members. */

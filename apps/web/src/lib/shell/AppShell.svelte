@@ -23,6 +23,7 @@
   import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import DiscardChangesDialog from "#lib/ui/DiscardChangesDialog.svelte";
   import { pageScrollbar, scrollbar } from "#lib/ui/scrollbar.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
   import { askBeforeClosing, usesServiceWorker } from "#platform/client";
@@ -254,9 +255,11 @@
     };
   });
 
-  // Warn before closing while uploads are active or files are still being persisted to IndexedDB.
+  // Warn before closing while uploads are active, files are still being persisted to IndexedDB, or
+  // an edit is not saved.
   $effect(() => {
     const uploading = app.imports.isUploading;
+    const editing = app.unsaved.draft !== undefined;
     void askBeforeClosing(
       uploading
         ? app.files.isUploading
@@ -274,9 +277,16 @@
               close: $t`Close anyway`,
               stay: $t`Keep uploading`,
             }
-        : null,
+        : editing
+          ? {
+              title: $t`Discard your changes?`,
+              message: $t`What you changed has not been saved.`,
+              close: $t`Close anyway`,
+              stay: $t`Keep editing`,
+            }
+          : null,
     );
-    if (!uploading) {
+    if (!uploading && !editing) {
       return;
     }
     const ask = (event: BeforeUnloadEvent) => {
@@ -291,6 +301,16 @@
   $effect(() => {
     if (currentRoute) {
       mobileNav = false;
+    }
+  });
+
+  // Ask before going to another page, such as with the back button, would discard an edit. Closing
+  // the page is handled above.
+  beforeNavigate(({ shallow, willUnload, cancel }) => {
+    const { draft } = app.unsaved;
+    if (draft && !shallow && !willUnload) {
+      cancel();
+      draft.leave();
     }
   });
 
@@ -714,4 +734,6 @@
   <Shortcuts panelCoversPage={playbackSidebarOverlay} />
   <AgentConfirmDialog confirmations={agentConfirmations} />
   <CollectionLinkMenu />
+  <!-- Last, as it opens above the edit dialogs; see `closeMenuOrDialog`. -->
+  <DiscardChangesDialog unsaved={app.unsaved} />
 </div>

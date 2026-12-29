@@ -2,6 +2,7 @@
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
 
+  import type { EditDraft } from "#lib/ui/edit-draft.svelte.ts";
   import { closeDialogOnBackdrop } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import WindowButtons from "#platform/WindowButtons.svelte";
@@ -11,6 +12,7 @@
     labelledby,
     wide = false,
     dismissible = true,
+    draft,
     children,
   }: {
     element?: HTMLDialogElement | undefined;
@@ -21,6 +23,8 @@
      * accidental data loss; Escape and explicit buttons still close the dialog.
      */
     dismissible?: boolean;
+    /** The edit form in the dialog; unsaved changes in it are not discarded without asking. */
+    draft?: EditDraft;
     children: Snippet;
   } = $props();
 </script>
@@ -28,6 +32,7 @@
 <dialog
   bind:this={element}
   {@attach dismissible && closeDialogOnBackdrop}
+  {@attach draft?.guard}
   {@attach scrollbar()}
   {...style(
     "fixed inset-0 overflow-auto overscroll-contain m-auto max-h-[min(48rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] p-0 text-ink bg-surface rounded-ui-lg border border-line shadow-soft select-text title-bar-below",

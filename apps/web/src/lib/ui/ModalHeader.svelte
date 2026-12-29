@@ -29,7 +29,7 @@
       type="button"
       aria-label={$t`Close`}
       onclick={(event) => {
-        event.currentTarget.closest("dialog")?.close();
+        event.currentTarget.closest("dialog")?.requestClose();
       }}
     >
       <span {...style("icon-lucide--x text-lg")} aria-hidden="true"></span>
