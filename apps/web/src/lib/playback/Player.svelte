@@ -345,8 +345,12 @@
         </TrackSwiper>
       </div>
       <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
+        <!-- On touch screens the hit area of the seek bar reaches under these buttons, which come first. -->
         <div
-          {...style("flex items-center justify-center gap-3", playbackTransition.for("controls"))}
+          {...style(
+            "relative z-1 flex items-center justify-center gap-3",
+            playbackTransition.for("controls"),
+          )}
         >
           <button
             {...style(
