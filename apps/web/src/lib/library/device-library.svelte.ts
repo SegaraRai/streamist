@@ -1,5 +1,6 @@
 import type { Collection, Track } from "@streamist/client";
 import { artistNameKey, type PublicLibraryEntity } from "@streamist/core/library";
+import { shuffledBySeed } from "@streamist/core/library-part";
 import type { SearchReadings } from "@streamist/core/search";
 import { sortByNameSimilarity } from "@streamist/core/text";
 
@@ -86,9 +87,13 @@ export class DeviceLibrary implements LibraryReader {
     return this.#list(query, () => this.#contents().tracks);
   }
 
-  collections({ kinds, query, order }: CollectionSubject): KeptList<Collection> {
+  collections({ kinds, query, order, seed }: CollectionSubject): KeptList<Collection> {
     return this.#list(query, () => {
       const collections = this.#contents().collections.filter(({ kind }) => kinds.includes(kind));
+      if (seed) {
+        const byId = new Map(collections.map((collection) => [collection.id, collection]));
+        return shuffledBySeed([...byId.keys()], seed).flatMap((id) => byId.get(id) ?? []);
+      }
       return order === "recent" ? collections.toSorted(byLastChange) : collections;
     });
   }

@@ -9,6 +9,7 @@ mod read;
 mod request;
 mod schema;
 mod search;
+mod shuffle;
 mod store;
 
 pub use answer::{answer, page};

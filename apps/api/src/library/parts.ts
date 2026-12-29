@@ -8,6 +8,7 @@ import {
   LIST_KINDS,
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
+  shuffledBySeed,
   type KindCounts,
   type LibraryListRequest,
   type LibraryPart,
@@ -468,7 +469,7 @@ function collectionTrackCount(
 /** Returns a paginated slice of a profile-scoped list, matching `stretchOfLibrary`. */
 export function libraryStretch(
   scope: LibraryScope,
-  { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
+  { kinds, q, in: collectionId, order, seed, offset, limit }: LibraryListRequest,
 ): {
   entities: PublicLibraryEntity[];
   stretch: LibraryStretch;
@@ -502,14 +503,18 @@ export function libraryStretch(
     for (const kind of kinds) {
       const room = limit - items.length;
       if (room > 0 && skipped < counts[kind]) {
-        const ids =
+        const listed = (most: number, from: number) =>
           order === "recent"
-            ? reader.lastChanged(kind, room, skipped)
+            ? reader.lastChanged(kind, most, from)
             : kind === "album"
-              ? reader.firstAlbums(room, skipped)
+              ? reader.firstAlbums(most, from)
               : kind === "track"
-                ? reader.firstTracks(room, skipped)
-                : reader.firstNamed(kind, room, skipped);
+                ? reader.firstTracks(most, from)
+                : reader.firstNamed(kind, most, from);
+        const ids =
+          seed === undefined
+            ? listed(room, skipped)
+            : shuffledBySeed(listed(counts[kind], 0), seed).slice(skipped, skipped + room);
         items.push(
           ...ids.map((id) => ({
             id,

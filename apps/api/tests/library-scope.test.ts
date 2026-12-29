@@ -369,6 +369,8 @@ it("matches in-memory pagination for lists and search results", { timeout: 30_00
     ...(["album", "artist", "playlist", "track"] as const).flatMap((kind) =>
       [0, 5, 1_000].map((offset) => ({ kinds: [kind], offset, limit: 20 })),
     ),
+    { kinds: ["album"], seed: "2026-12-30:p", offset: 0, limit: 12 },
+    { kinds: ["artist", "album"], seed: "2026-12-31:p", offset: 9, limit: 20 },
     ...QUERIES.flatMap((q) => [
       { kinds: ["track"], q, offset: 3, limit: 10 } as const,
       { kinds: ["album", "artist", "playlist"], q, offset: 0, limit: 10 } as const,

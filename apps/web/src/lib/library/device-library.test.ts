@@ -50,6 +50,18 @@ it("returns track IDs for the library and collections in playback order", async 
   expect(await played({ of: "album", id: "gone" })).toEqual([]);
 });
 
+it("lists albums shuffled by a seed", () => {
+  const listed = (seed: string) => {
+    const { state } = library.collections({ kinds: ["album"], seed });
+    return state.status === "ready" ? state.value.items.map((album) => album?.id) : [];
+  };
+  expect(new Set(listed("a"))).toEqual(new Set(["Evening", "Morning", "Mornings"]));
+  expect(listed("a")).toEqual(listed("a"));
+  expect(
+    new Set(["a", "b", "c", "d", "e", "f"].map((seed) => listed(seed).join())).size,
+  ).toBeGreaterThan(1);
+});
+
 it("checks whether tracks exist by ID", () => {
   expect(library.track("t1")?.title).toBe("t1");
   expect(library.track("t9")).toBeNull();

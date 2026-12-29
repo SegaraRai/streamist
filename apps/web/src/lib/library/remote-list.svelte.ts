@@ -34,6 +34,8 @@ export interface ListSubject {
   query?: string;
   /** Sort by most recently updated first. */
   order?: "recent";
+  /** Shuffle by this text instead of sorting. */
+  seed?: string;
 }
 
 /** A single page of list items. */
@@ -67,12 +69,13 @@ export function serverStretches<T extends { id: string }>(
   client: () => ClientContext,
   pick: (contents: LibraryContents) => readonly T[],
 ): ReadStretch<T> {
-  return async ({ kinds, query, order }, at, signal) => {
+  return async ({ kinds, query, order, seed }, at, signal) => {
     const request: LibraryListRequest = {
       kinds,
       ...at,
       ...(query !== undefined && { q: query }),
       ...(order && { order }),
+      ...(seed && { seed }),
     };
     return stretchOf(await readList(client(), request, signal), pick);
   };

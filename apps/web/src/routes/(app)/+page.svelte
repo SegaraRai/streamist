@@ -8,12 +8,11 @@
   import { collectionLink, collectionPath } from "#lib/library/collection-ref.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import { homePageData } from "#lib/library/home.ts";
+  import { DAILY_ROWS, homePageData } from "#lib/library/home.ts";
   import HomeFeatureLoading from "#lib/library/HomeFeatureLoading.svelte";
   import HomeLoading from "#lib/library/HomeLoading.svelte";
   import TrackActions from "#lib/library/TrackActions.svelte";
-  import TrackList from "#lib/library/TrackList.svelte";
-  import { useTracks, useView } from "#lib/library/use-library.svelte.ts";
+  import { useDailyAlbums, useTracks, useView } from "#lib/library/use-library.svelte.ts";
   import { appearance } from "#lib/loading/load.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import { recentTracks } from "#lib/playback/recent-tracks.ts";
@@ -27,6 +26,11 @@
   const view = useView(app.library, () => "home");
 
   const data = $derived(homePageData(view.contents));
+  const daily = useDailyAlbums(
+    app.library,
+    () => app.activeProfileId,
+    () => data.recentlyAdded,
+  );
   const looks = $derived(appearance(view.state));
   /** Track IDs from the live playback hub session, or from SSR data before the hub connects. */
   const playedIds = $derived.by(() => {
@@ -247,28 +251,16 @@
         <CollectionGrid collections={data.recentlyAdded} rows={1} />
       </section>
     {/if}
-    <section {...style("mt-8")}>
-      <header {...style("section-heading-row")}>
-        <h2>
-          {$t`Your tracks`}
-        </h2>
-        <a
-          {...style("inline-flex items-center gap-1.5 text-xs link-muted")}
-          href={client.href("/tracks")}
-        >
-          {$t`View all`}
-          <span {...style("icon-lucide--arrow-right")}></span>
-        </a>
-      </header>
-      <!-- These are the first of all tracks, so the rest of the library follows them. -->
-      <TrackList
-        tracks={data.tracks.slice(0, 5)}
-        source={{
-          kind: "library",
-          id: null,
-        }}
-      />
-    </section>
+    {#if daily.albums.length}
+      <section {...style("mt-8")}>
+        <header {...style("section-heading-row")}>
+          <h2>
+            {$t`Albums for today`}
+          </h2>
+        </header>
+        <CollectionGrid collections={daily.albums} kind="album" context="daily" rows={DAILY_ROWS} />
+      </section>
+    {/if}
   {:else}
     <EmptyLibrary hero />
   {/if}

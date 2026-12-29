@@ -150,6 +150,8 @@ const paths = [
         (order) => `/library/list?kinds=${kinds}&offset=${String(below(12))}&limit=10${order}`,
       ),
   ),
+  "/library/list?kinds=album&seed=2026-12-30%3Ap&offset=0&limit=12",
+  "/library/list?kinds=artist%2Calbum&seed=2026-12-31%3Aq&offset=7&limit=12",
   ...QUERIES.map((q, index) => {
     const kinds = ["track", "artist,album", "track,playlist,artist,album"][index % 3]!;
     return `/library/list?${String(new URLSearchParams({ kinds, q, offset: String(index % 4), limit: "12" }))}`;

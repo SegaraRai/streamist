@@ -131,6 +131,8 @@ export const LibraryListRequestSchema = z.object({
   in: z.uuid().optional(),
   /** Sorts by most recently updated instead of the default page order. */
   order: z.literal("recent").optional(),
+  /** Shuffles all items of each kind by this text instead of sorting them; see `shuffledBySeed`. */
+  seed: z.string().min(1).max(200).optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(LIST_STRETCH_MAX).default(PART_LIST_LENGTH),
 });
@@ -140,6 +142,7 @@ export interface LibraryListRequest {
   q?: string | undefined;
   in?: string | undefined;
   order?: "recent" | undefined;
+  seed?: string | undefined;
   offset: number;
   limit: number;
 }

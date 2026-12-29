@@ -18,6 +18,7 @@ import {
 } from "./schema.ts";
 import { searchIndex, type Found } from "./search.ts";
 import { PartSelection, type LibrarySelection } from "./selection.ts";
+import { shuffledBySeed } from "./shuffle.ts";
 
 const COLLECTION_PREFIX = "collection:";
 
@@ -276,7 +277,7 @@ export function partOfLibrary(
 /** Returns a paginated slice of a list from an in-memory library. */
 export function stretchOfLibrary(
   entities: readonly PublicLibraryEntity[],
-  { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
+  { kinds, q, in: collectionId, order, seed, offset, limit }: LibraryListRequest,
 ): { entities: PublicLibraryEntity[]; stretch: LibraryStretch } {
   const library = libraryIndexOf(entities);
   const found = q === undefined ? null : searchIndex(library, q);
@@ -287,6 +288,12 @@ export function stretchOfLibrary(
       rank === undefined
         ? library[name]
         : (found?.[name] ?? []).flatMap((match) => (match.rank === rank ? [match.item] : []));
+    if (seed !== undefined && q === undefined) {
+      return shuffledBySeed(
+        items.map(({ id }) => id),
+        seed,
+      );
+    }
     if (order === "recent") {
       const updated = new Map(
         entities.map((entity) => [

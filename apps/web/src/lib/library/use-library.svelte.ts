@@ -5,6 +5,7 @@ import { useKept } from "#lib/loading/answers.svelte.ts";
 import { shown, type Load, type Loadable } from "#lib/loading/load.ts";
 import { Loaded } from "#lib/loading/loaded.svelte.ts";
 
+import { DAILY_ALBUMS, dailyAlbumCount } from "./home.ts";
 import { NO_LIBRARY, type LibraryContents, type WholeContents } from "./library-contents.ts";
 import type { KeptList, ListItems, PlayedRequest } from "./library-reader.ts";
 import type { LibraryState } from "./library-state.svelte.ts";
@@ -155,6 +156,44 @@ export function useTags(library: LibraryState) {
     },
     retry(): void {
       view.retry();
+    },
+  };
+}
+
+/**
+ * Subscribes to albums picked at random, the same for a profile on every device all day.
+ * A device in another time zone changes them at its own midnight. `alreadyShown` are the albums already on
+ * the page, which are left out.
+ */
+export function useDailyAlbums(
+  library: LibraryState,
+  profileId: () => string | null,
+  alreadyShown: () => readonly Collection[],
+) {
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-");
+  const kept = useKept(() =>
+    library.collectionList({
+      kinds: ["album"],
+      seed: `${day}:${profileId() ?? ""}`,
+    }),
+  );
+  const albums = $derived.by(() => {
+    const list = shown(kept.state);
+    if (!list) {
+      return Array.from({ length: dailyAlbumCount(library.counts?.album ?? 0) }, () => undefined);
+    }
+    const left = new Set(alreadyShown().map(({ id }) => id));
+    return list.items
+      .filter((album) => album !== undefined)
+      .filter(({ id }) => !left.has(id))
+      .slice(0, DAILY_ALBUMS);
+  });
+
+  return {
+    /** The albums, or `undefined` placeholders while they load; none if they cannot be loaded. */
+    get albums(): readonly (Collection | undefined)[] {
+      return kept.state.status === "failed" ? [] : albums;
     },
   };
 }

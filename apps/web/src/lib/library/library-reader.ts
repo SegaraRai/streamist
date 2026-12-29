@@ -35,6 +35,8 @@ export interface CollectionSubject {
   query?: string;
   /** Sort by most recently updated first. */
   order?: "recent";
+  /** Shuffle by this text instead of sorting; see `shuffledBySeed`. */
+  seed?: string;
 }
 
 /** Query for listing all tracks or search results. */

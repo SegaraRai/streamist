@@ -5,8 +5,8 @@
   import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
   import CollectionGrid from "./CollectionGrid.svelte";
+  import { DAILY_ROWS, dailyAlbumCount } from "./home.ts";
   import HomeFeatureLoading from "./HomeFeatureLoading.svelte";
-  import TrackList from "./TrackList.svelte";
 
   let {
     albums,
@@ -17,8 +17,18 @@
     tracks: number | null;
   } = $props();
 
-  const placeholders = (known: number | null, most: number) =>
-    Array.from({ length: Math.min(known ?? most, most) }, () => undefined);
+  const sections = $derived([
+    {
+      heading: $t`Recently added`,
+      length: Math.min(albums ?? MAX_COLUMNS, MAX_COLUMNS),
+      rows: 1,
+    },
+    {
+      heading: $t`Albums for today`,
+      length: dailyAlbumCount(albums ?? Infinity),
+      rows: DAILY_ROWS,
+    },
+  ] as const);
 </script>
 
 <!-- Skeleton placeholder for the home page while loading. -->
@@ -27,22 +37,14 @@
     {$t`Loading…`}
   </span>
   <HomeFeatureLoading others={tracks === null ? 3 : Math.min(3, tracks - 1)} />
-  {#if albums !== 0}
+  {#each sections.filter(({ length }) => length > 0) as { heading, length, rows }}
     <section {...style("mt-8")}>
       <header {...style("section-heading-row")}>
         <h2>
-          {$t`Recently added`}
+          {heading}
         </h2>
       </header>
-      <CollectionGrid collections={placeholders(albums, MAX_COLUMNS)} kind="album" rows={1} />
+      <CollectionGrid collections={Array.from({ length }, () => undefined)} kind="album" {rows} />
     </section>
-  {/if}
-  <section {...style("mt-8")}>
-    <header {...style("section-heading-row")}>
-      <h2>
-        {$t`Your tracks`}
-      </h2>
-    </header>
-    <TrackList tracks={placeholders(tracks, 5)} />
-  </section>
+  {/each}
 </div>

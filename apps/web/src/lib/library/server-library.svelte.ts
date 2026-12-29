@@ -10,6 +10,7 @@ import { Answers, Asked } from "#lib/loading/answers.svelte.ts";
 import { fresh, shown } from "#lib/loading/load.ts";
 import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 
+import { DAILY_ALBUMS, RECENTLY_ADDED } from "./home.ts";
 import {
   hasAllTracks,
   libraryContents,
@@ -91,7 +92,11 @@ class ServerLists<T extends { id: string }> {
         (subject) =>
           new RemoteList(read, {
             subject,
-            ...(subject.order === "recent" ? { stretch: RECENT } : { onfail }),
+            ...(subject.seed
+              ? { stretch: DAILY_ALBUMS + RECENTLY_ADDED }
+              : subject.order === "recent"
+                ? { stretch: RECENT }
+                : { onfail }),
           }),
       );
     this.#lists = answers();
@@ -238,12 +243,13 @@ export class ServerLibrary implements LibraryReader {
     });
   }
 
-  collections({ kinds, query, order }: CollectionSubject): KeptList<Collection> {
+  collections({ kinds, query, order, seed }: CollectionSubject): KeptList<Collection> {
     // Use a canonical query shape so the cache key matches.
     return this.#collections.list({
       kinds,
       ...(query !== undefined && { query }),
       ...(order && { order }),
+      ...(seed && { seed }),
     });
   }
 

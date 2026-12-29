@@ -50,7 +50,7 @@ msgstr "{0, plural, other {#曲を再生できます。}}"
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:85
 #: src/lib/library/AddToPlaylistDialog.svelte:178
-#: src/lib/library/CollectionGrid.svelte:335
+#: src/lib/library/CollectionGrid.svelte:336
 #: src/lib/tags/TagManager.svelte:90
 #: src/routes/(app)/albums/[id]/+page.svelte:53
 #: src/routes/(app)/playlists/[id]/+page.svelte:33
@@ -147,7 +147,7 @@ msgstr "同じ名前のタグがすでにあります"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/AttachmentSection.svelte:170
-#: src/lib/library/CollectionGrid.svelte:317
+#: src/lib/library/CollectionGrid.svelte:318
 #: src/lib/library/TrackActions.svelte:423
 msgid "Actions for {0}"
 msgstr "{0}の操作"
@@ -239,6 +239,10 @@ msgstr "アルバムが見つかりません"
 #: src/routes/(app)/search/+page.svelte:77
 msgid "Albums"
 msgstr "アルバム"
+
+#: src/lib/library/HomeLoading.svelte:27
+msgid "Albums for today"
+msgstr "今日のアルバム"
 
 #: src/lib/library/AliasEditor.svelte:45
 msgid "Aliases"
@@ -906,7 +910,7 @@ msgstr "ライブラリを読み込んでいます"
 #: src/lib/library/CollectionActions.svelte:128
 #: src/lib/library/CollectionActions.svelte:775
 #: src/lib/library/CollectionLoading.svelte:23
-#: src/lib/library/HomeLoading.svelte:27
+#: src/lib/library/HomeLoading.svelte:37
 #: src/routes/(app)/albums/+page.svelte:25
 #: src/routes/(app)/artists/[id]/+page.svelte:42
 #: src/routes/(app)/playlists/[id]/+page.svelte:32
@@ -1155,7 +1159,7 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:281
+#: src/lib/library/CollectionGrid.svelte:282
 #: src/lib/library/TrackList.svelte:271
 msgid "Play {0}"
 msgstr "{0}を再生"
@@ -1225,7 +1229,7 @@ msgstr "プロファイルの表示設定"
 msgid "Recent searches"
 msgstr "最近の検索"
 
-#: src/lib/library/HomeLoading.svelte:34
+#: src/lib/library/HomeLoading.svelte:22
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -1666,10 +1670,6 @@ msgstr "ライブラリをすぐ検索できます。"
 #: src/lib/library/EmptyLibrary.svelte:34
 msgid "Your library is ready for its first track."
 msgstr "最初のトラックを追加できます。"
-
-#: src/lib/library/HomeLoading.svelte:43
-msgid "Your tracks"
-msgstr "あなたのトラック"
 
 #: src/lib/images/ImageViewer.svelte:424
 msgid "Zoom in"

@@ -13,6 +13,7 @@ use crate::{
     queries::*,
     request::{Besides, LIST_LENGTH},
     search,
+    shuffle::shuffled_by_seed,
 };
 
 /// `PART_COLLECTION_TRACKS` of `packages/core`.
@@ -110,6 +111,8 @@ pub struct StretchRequest<'a> {
     pub collection: Option<&'a str>,
     /// Whether to sort by most recently updated first.
     pub recent: bool,
+    /// Shuffles all items of each kind by this text instead of sorting them.
+    pub seed: Option<&'a str>,
     pub offset: u32,
     pub limit: u32,
 }
@@ -681,7 +684,17 @@ impl<'a> Reader<'a> {
             for &kind in request.kinds {
                 let room = limit - items.len() as u32;
                 if room > 0 && skipped < counts.of(kind) {
-                    let ids = self.first(kind, request.recent, room, skipped)?;
+                    let ids = match request.seed {
+                        Some(seed) => shuffled_by_seed(
+                            self.first(kind, request.recent, counts.of(kind), 0)?,
+                            seed,
+                        )
+                        .into_iter()
+                        .skip(skipped as usize)
+                        .take(room as usize)
+                        .collect(),
+                        None => self.first(kind, request.recent, room, skipped)?,
+                    };
                     items.extend(ids.into_iter().map(|id| (kind, id)));
                 }
                 skipped = skipped.saturating_sub(counts.of(kind));

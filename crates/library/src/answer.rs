@@ -90,6 +90,7 @@ pub fn answer(
             query,
             collection,
             recent,
+            seed,
             offset,
             limit,
         } => json(
@@ -99,6 +100,7 @@ pub fn answer(
                 query: query.as_deref(),
                 collection: collection.as_deref(),
                 recent: *recent,
+                seed: seed.as_deref(),
                 offset: *offset,
                 limit: *limit,
             })?,

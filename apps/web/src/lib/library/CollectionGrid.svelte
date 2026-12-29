@@ -45,8 +45,8 @@
     /** Shared item kind for loading items, used to determine placeholder shape. */
     kind?: Collection["kind"];
     context?: string;
-    /** Restricts display to a single row fitting the grid's current column count. */
-    rows?: 1;
+    /** Restricts display to this many rows at the grid's current column count. */
+    rows?: 1 | 2;
     /** Called with the currently rendered item range. */
     ondraw?: (start: number, end: number) => void;
   } = $props();
@@ -214,6 +214,7 @@
     {...style(
       "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,45%),1fr))] gap-x-collection-gap gap-y-6 translate-y-(--vv-offset)",
       "data-[clipped=true]:overflow-clip data-[clipped=true]:auto-rows-0 data-[clipped=true]:grid-rows-[auto] data-[clipped=true]:gap-y-0 max-split:grid-cols-2",
+      rows === 2 && "data-[clipped=true]:grid-rows-[auto_auto]",
     )}
     data-clipped={clipped}
   >
