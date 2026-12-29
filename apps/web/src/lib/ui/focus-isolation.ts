@@ -1,4 +1,33 @@
+import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
+
+/**
+ * Moves the focus into a panel while `active`, and back on cleanup. It does not keep the focus
+ * there: whatever the panel covers must be `inert`.
+ */
+export function focusWhile(active: boolean): Attachment<HTMLElement> {
+  return (node) => {
+    if (!active) {
+      return undefined;
+    }
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!node.contains(previous)) {
+      node.focus({
+        preventScroll: true,
+      });
+    }
+    return () => {
+      // What the panel covered stops being inert with the same update, but maybe after this.
+      void tick().then(() => {
+        if (previous?.isConnected && !node.contains(previous)) {
+          previous.focus({
+            preventScroll: true,
+          });
+        }
+      });
+    };
+  };
+}
 
 /**
  * Traps focus within a non-modal full-screen overlay by marking all ancestor siblings `inert`
@@ -14,7 +43,6 @@ export function isolateFocus(active: boolean): Attachment<HTMLElement> {
     if (!active) {
       return undefined;
     }
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const madeInert: HTMLElement[] = [];
     for (let element: HTMLElement = node; element.parentElement;) {
       const parent: HTMLElement = element.parentElement;
@@ -32,20 +60,12 @@ export function isolateFocus(active: boolean): Attachment<HTMLElement> {
       }
       element = parent;
     }
-    if (!node.contains(document.activeElement)) {
-      node.focus({
-        preventScroll: true,
-      });
-    }
+    const restoreFocus = focusWhile(true)(node);
     return () => {
       for (const element of madeInert) {
         element.inert = false;
       }
-      if (previous?.isConnected && !node.contains(previous)) {
-        previous.focus({
-          preventScroll: true,
-        });
-      }
+      restoreFocus?.();
     };
   };
 }

@@ -24,6 +24,7 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import DiscardChangesDialog from "#lib/ui/DiscardChangesDialog.svelte";
+  import { focusWhile } from "#lib/ui/focus-isolation.ts";
   import { pageScrollbar, scrollbar } from "#lib/ui/scrollbar.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
   import { askBeforeClosing, usesServiceWorker } from "#platform/client";
@@ -101,6 +102,14 @@
 
   const currentRoute = $derived(app.client.route(page.url.pathname));
   const playbackRoute = $derived(currentRoute === "/now-playing");
+  /** Whether the navigation, as a drawer, lies over the page. */
+  const navigationCoversPage = $derived(mobileViewport && mobileNav);
+  const panelCoversPage = $derived(playbackSidebarOverlay && app.player.ui.queueOpen);
+  const nowPlayingSheet = $derived(Boolean(page.state.nowPlayingSheet));
+  /** Whether something lies over the page, which must not take the focus then. */
+  const pageCovered = $derived(
+    nowPlayingSheet || (!playbackRoute && (navigationCoversPage || panelCoversPage)),
+  );
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
   // Only show the header update badge once the server is at least as new as the available app release.
@@ -339,7 +348,20 @@
   });
 </script>
 
-<svelte:window onscroll={updateHeaderCover} />
+<svelte:window
+  onkeydown={(event) => {
+    // Let Escape close menus and dialogs above the navigation first.
+    if (
+      event.key === "Escape" &&
+      navigationCoversPage &&
+      !event.defaultPrevented &&
+      !document.querySelector('dialog:modal, :popover-open:not([popover="manual"])')
+    ) {
+      mobileNav = false;
+    }
+  }}
+  onscroll={updateHeaderCover}
+/>
 
 <svelte:head>
   <title>Streamist</title>
@@ -389,6 +411,8 @@
     {...style("fixed top-3 left-3 z-80 shadow-soft button-secondary not-focus-visible:sr-only")}
     type="button"
     hidden={playbackRoute}
+    inert={pageCovered}
+    data-inert-managed
     onclick={() => {
       main?.focus();
     }}
@@ -406,12 +430,14 @@
   />
   <aside
     bind:this={sidebar}
+    {@attach focusWhile(navigationCoversPage)}
     {...style(
       "fixed inset-y-0 left-0 z-40 flex w-(--sidebar-width) px-3 pb-5 flex-col bg-sidebar border-line border-r app-sidebar",
       "max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
     hidden={playbackRoute}
-    inert={(mobileViewport && !mobileNav) || Boolean(page.state.nowPlayingSheet)}
+    tabindex="-1"
+    inert={(mobileViewport && !mobileNav) || panelCoversPage || nowPlayingSheet}
     aria-hidden={mobileViewport && !mobileNav}
     data-inert-managed
     data-open={mobileNav}
@@ -536,14 +562,18 @@
     {/if}
   </aside>
   {#if !playbackRoute}
-    <ResizeHandle
-      {...style("fixed inset-y-0 left-[calc(var(--sidebar-width)-.25rem)] z-50 hidden shell:block")}
-      value={sidebarWidth}
-      min={minimumSidebarWidth}
-      max={maximumSidebarWidth}
-      label={$t`Resize navigation`}
-      onvalue={updateSidebarWidth}
-    />
+    {#if !panelCoversPage}
+      <ResizeHandle
+        {...style(
+          "fixed inset-y-0 left-[calc(var(--sidebar-width)-.25rem)] z-50 hidden shell:block",
+        )}
+        value={sidebarWidth}
+        min={minimumSidebarWidth}
+        max={maximumSidebarWidth}
+        label={$t`Resize navigation`}
+        onvalue={updateSidebarWidth}
+      />
+    {/if}
     {#if app.player.current}
       <!-- Slide the resize handle with the playback panel rather than snapping it to the open edge. -->
       <ResizeHandle
@@ -567,6 +597,8 @@
     {...style(
       "overflow-x-clip min-h-screen pb-28 bg-canvas shell-page data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}
+    inert={pageCovered}
+    data-inert-managed
     data-nav-open={mobileNav}
     data-queue-open={app.player.ui.queueOpen && Boolean(app.player.current)}
     data-sidebar-resizing={sidebarResizing}
@@ -727,7 +759,7 @@
     }}
   />
   {#if !playbackRoute}
-    <Player>
+    <Player panelCoversPage={playbackSidebarOverlay}>
       <MobilePrimaryNavigation />
     </Player>
   {/if}

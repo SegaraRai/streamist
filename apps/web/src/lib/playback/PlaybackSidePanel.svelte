@@ -12,6 +12,13 @@
   import PlaybackQueue from "./PlaybackQueue.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";
 
+  let {
+    coversPage,
+  }: {
+    /** Whether the open panel lies over the page, which is inert then, rather than beside it. */
+    coversPage: boolean;
+  } = $props();
+
   const app = useApp();
   const playback = app.player.presentation;
 
@@ -31,6 +38,11 @@
     const open = playback.mode === "desktop-panel";
     if (open && !wasOpen) {
       restoreFocus = document.activeElement as HTMLElement | null;
+      if (coversPage) {
+        panel?.focus({
+          preventScroll: true,
+        });
+      }
     }
     if (!open && wasOpen) {
       restoreFocus?.focus();
@@ -67,6 +79,7 @@
     }),
   )}
   inert={playback.mode !== "desktop-panel" || Boolean(page.state.nowPlayingSheet)}
+  tabindex="-1"
   aria-hidden={playback.mode !== "desktop-panel"}
   aria-label={nowPlaying ? $t`Now Playing overview` : $t`Queue and playback history`}
   data-inert-managed

@@ -35,8 +35,11 @@
   const SHEET_SETTLE_MS = 280;
 
   let {
+    panelCoversPage,
     children,
   }: {
+    /** Whether the playback panel lies over the page when open, rather than beside it. */
+    panelCoversPage: boolean;
     /** Content rendered below the player bar on mobile (e.g. bottom nav); swiping up from it also opens Now Playing. */
     children?: Snippet;
   } = $props();
@@ -216,7 +219,7 @@
   const playerBar = style.ref("player");
 </script>
 
-<PlaybackSidePanel />
+<PlaybackSidePanel coversPage={panelCoversPage} />
 
 {#if sheetVisible}
   <div
