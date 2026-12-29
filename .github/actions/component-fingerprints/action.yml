@@ -12,8 +12,10 @@ outputs:
     value: ${{ steps.fingerprints.outputs.native_release_hash }}
   native_web_hash:
     value: ${{ steps.fingerprints.outputs.native_frontend_hash }}
-  native_frontend_hash:
-    value: ${{ steps.fingerprints.outputs.native_frontend_verification_hash }}
+  library_rust_hash:
+    value: ${{ steps.fingerprints.outputs.library_rust_verification_hash }}
+  native_rust_hash:
+    value: ${{ steps.fingerprints.outputs.native_rust_verification_hash }}
   native_windows_hash:
     value: ${{ steps.fingerprints.outputs.native_windows_verification_hash }}
   native_android_hash:

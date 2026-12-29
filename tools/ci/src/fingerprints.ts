@@ -94,6 +94,9 @@ const sourceDefinitions: Record<string, Matcher> = {
     beneath("apps/native/scripts", "crates/transcoder/scripts"),
     exact("apps/native/package.json", "apps/native/tsconfig.json", "apps/native/vite.config.ts"),
   ),
+  // Only the native apps use these crates, but the server verification compares them with the core.
+  nativeLibrary: beneath("crates/library", "crates/search"),
+  cargoWorkspace: exact("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"),
   nativeRustCommon: except(
     any(
       beneath(
@@ -129,6 +132,9 @@ const sourceDefinitions: Record<string, Matcher> = {
       "apps/native/scripts/prepare-android-project.ts",
     ),
   ),
+  // What the Rust code of the native apps reads from outside its crates.
+  searchData: (path) => path.startsWith("packages/core/src/search/") && path.endsWith(".json"),
+  nativeWords: beneath("apps/web/src/lib/i18n/locales/native"),
   nativeRelease: any(exact(".github/workflows/build.yml", ".github/workflows/release.yml")),
   infrastructure: any(beneath("deploy"), exact(".github/workflows/deploy.yml")),
   tooling: any(
@@ -180,14 +186,43 @@ const groupDefinitions: Record<string, string[]> = {
     "nativeFrontend",
     "unclassified",
   ],
-  nativeWindows: ["nativeFrontend", "nativeRustCommon", "nativeWindowsPlatform", "nativeRelease"],
-  nativeAndroid: ["nativeFrontend", "nativeRustCommon", "nativeAndroidPlatform", "nativeRelease"],
+  nativeWindows: [
+    "nativeFrontend",
+    "nativeLibrary",
+    "nativeRustCommon",
+    "nativeWindowsPlatform",
+    "nativeRelease",
+  ],
+  nativeAndroid: [
+    "nativeFrontend",
+    "nativeLibrary",
+    "nativeRustCommon",
+    "nativeAndroidPlatform",
+    "nativeRelease",
+  ],
   nativeRelease: ["nativeWindows", "nativeAndroid"],
+  // The host with a stub in place of the web build.
+  nativeRust: [
+    "nativeLibrary",
+    "nativeRustCommon",
+    "searchData",
+    "nativeWords",
+    "nativeWindowsPlatform",
+  ],
   infrastructure: ["dependencies", "infrastructure", "unclassified"],
   tooling: ["dependencies", "tooling", "unclassified"],
-  serverVerification: ["web", "api", "infrastructure", "tooling", "otherScripts", "changes"],
+  serverVerification: [
+    "web",
+    "api",
+    "infrastructure",
+    "tooling",
+    "nativeLibrary",
+    "otherScripts",
+    "changes",
+  ],
   transcoderVerification: ["transcoder", "tooling"],
-  nativeFrontendVerification: ["nativeFrontend", "tooling"],
+  libraryRustVerification: ["nativeLibrary", "cargoWorkspace", "searchData", "tooling"],
+  nativeRustVerification: ["nativeRust", "tooling"],
   nativeWindowsVerification: ["nativeWindows", "tooling"],
   nativeAndroidVerification: ["nativeAndroid", "tooling"],
 };

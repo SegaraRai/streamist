@@ -69,10 +69,11 @@ What the host shows by itself, such as the menu of its icon and the buttons of t
 `locales/native/{locale}.po`. `vp run fix` compiles it into the JSON files beside, which the host embeds,
 so commit those too.
 
-The `lint:native-rust` task (Clippy, which also checks the types) and `test:native-rust` build
-the host with `STREAMIST_NATIVE_WEB_STUB=1`, which embeds empty files instead of the web build,
-so they need no web build and do not rerun when it changes. `test:native-web` runs the tests that serve the
-real pages and run the real player against `apps/web/dist/native/windows`.
+The `lint:native-rust` task (Clippy, which also checks the types) and `test:native-rust` build the
+host with `STREAMIST_NATIVE_WEB_STUB=1`, which embeds empty files instead of the web build, so they
+need no web build and do not rerun when it changes. `test:native-web` runs the tests that serve the
+real pages and run the real player against `apps/web/dist/native/windows`. The crates that only the
+host uses, `crates/library` and `crates/search`, have `lint:library-rust` and `test:library-rust`.
 
 Android also needs JDK 17, Android SDK 36 and NDK 29:
 

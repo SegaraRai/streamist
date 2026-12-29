@@ -97,6 +97,61 @@ test("the native scripts invalidate the server verification, not what the server
   }
 });
 
+test("the crates of the native library invalidate only the native apps and what reads them", async () => {
+  const root = await fixture();
+  try {
+    for (const path of ["crates/library/src/read.rs", "crates/search/src/fold.rs"]) {
+      const source = resolve(root, path);
+      await mkdir(resolve(source, ".."), { recursive: true });
+      await writeFile(source, "// 1\n");
+      const first = await generateFingerprints(root);
+      await writeFile(source, "// 2\n");
+      const changed = await generateFingerprints(root);
+      for (const group of [
+        "libraryRustVerification",
+        "nativeRustVerification",
+        "nativeWindows",
+        "nativeAndroid",
+        "serverVerification",
+      ]) {
+        assert.notEqual(changed.groups[group]?.hash, first.groups[group]?.hash, group);
+      }
+      for (const group of ["web", "api", "transcoderVerification", "infrastructure"]) {
+        assert.equal(changed.groups[group]?.hash, first.groups[group]?.hash, group);
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("only what the Rust code reads of the web app and the core invalidates its verification", async () => {
+  const root = await fixture();
+  try {
+    let previous = await generateFingerprints(root);
+    const changedBy = async (path: string) => {
+      await mkdir(resolve(root, path, ".."), { recursive: true });
+      await writeFile(resolve(root, path), "{}\n");
+      const before = previous;
+      previous = await generateFingerprints(root);
+      return ["libraryRustVerification", "nativeRustVerification"].filter(
+        (group) => previous.groups[group]?.hash !== before.groups[group]?.hash,
+      );
+    };
+    const both = ["libraryRustVerification", "nativeRustVerification"];
+    assert.deepEqual(await changedBy("packages/core/src/search/cases.json"), both);
+    assert.deepEqual(await changedBy("packages/core/src/search/ja/word-readings.json"), both);
+    assert.deepEqual(await changedBy("Cargo.lock"), both);
+    assert.deepEqual(await changedBy("apps/web/src/lib/i18n/locales/native/ja.json"), [
+      "nativeRustVerification",
+    ]);
+    assert.deepEqual(await changedBy("packages/core/src/search/matcher.ts"), []);
+    assert.deepEqual(await changedBy("apps/web/src/app.ts"), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("unclassified source files conservatively invalidate every deployable component", async () => {
   const root = await fixture();
   try {

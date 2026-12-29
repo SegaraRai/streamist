@@ -28,7 +28,8 @@ jobs:
     outputs:
       server: ${{ steps.hashes.outputs.server_verification_hash }}
       transcoder: ${{ steps.hashes.outputs.transcoder_verification_hash }}
-      native_frontend: ${{ steps.hashes.outputs.native_frontend_hash }}
+      library_rust: ${{ steps.hashes.outputs.library_rust_hash }}
+      native_rust: ${{ steps.hashes.outputs.native_rust_hash }}
       native_windows: ${{ steps.hashes.outputs.native_windows_hash }}
       native_android: ${{ steps.hashes.outputs.native_android_hash }}
     steps:
@@ -167,21 +168,22 @@ jobs:
           path: ${{ env.MARKER }}
           key: streamist-transcoder-image-${{ env.HASH }}
 
-  native-frontend:
+  # Lints and tests what the native host uses but needs nothing of Tauri or Windows.
+  library-rust:
     needs: fingerprints
     # The native apps are built and released only by the upstream repository.
     if: vars.STREAMIST_DISTRIBUTION == 'true'
     runs-on: ubuntu-latest
     env:
-      MARKER: node_modules/.cache/streamist/verified/native-frontend
-      HASH: ${{ needs.fingerprints.outputs.native_frontend }}
+      MARKER: node_modules/.cache/streamist/verified/library-rust
+      HASH: ${{ needs.fingerprints.outputs.library_rust }}
     steps:
       - uses: actions/checkout@v7.0.1
       - id: verified
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ env.MARKER }}
-          key: streamist-native-frontend-${{ env.HASH }}
+          key: streamist-library-rust-${{ env.HASH }}
       - if: steps.verified.outputs.cache-hit != 'true'
         uses: voidzero-dev/setup-vp@v1.22.1
         with:
@@ -189,8 +191,17 @@ jobs:
           run-install: |
             - args: [--frozen-lockfile]
       - if: steps.verified.outputs.cache-hit != 'true'
-        name: Check the shared client and native UI
-        run: vp run verify:native-frontend
+        name: Install the Rust toolchain from rust-toolchain.toml
+        shell: bash
+        run: rustup toolchain install
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: . -> target
+          cache-on-failure: true
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Verify the crates of the library kept on a device
+        run: vp run verify:library-rust
       - if: steps.verified.outputs.cache-hit != 'true'
         name: Record the verified hash
         shell: bash
@@ -199,7 +210,53 @@ jobs:
         uses: actions/cache/save@v6.1.0
         with:
           path: ${{ env.MARKER }}
-          key: streamist-native-frontend-${{ env.HASH }}
+          key: streamist-library-rust-${{ env.HASH }}
+
+  # Lints and tests the native host with a stub in place of the web build, so it neither waits for
+  # that build nor runs again when only the web application changed. Much of the host is written for
+  # Windows, so Clippy has to run there.
+  native-rust:
+    needs: fingerprints
+    # The native apps are built and released only by the upstream repository.
+    if: vars.STREAMIST_DISTRIBUTION == 'true'
+    runs-on: windows-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/native-rust
+      HASH: ${{ needs.fingerprints.outputs.native_rust }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-rust-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Install the Rust toolchain from rust-toolchain.toml
+        shell: bash
+        run: rustup toolchain install
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: . -> target
+          cache-on-failure: true
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Verify the native host
+        run: vp run verify:native-rust
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-rust-${{ env.HASH }}
 
   native-web:
     needs: fingerprints
@@ -244,19 +301,18 @@ jobs:
         with:
           hash: ${{ needs.native-web.outputs.hash }}
       - if: steps.verified.outputs.cache-hit != 'true'
-        name: Check the Windows application
+        name: Build the Windows application, and test it with the real web build
         # Bash stops at the first command that fails; PowerShell reports only the last one.
         shell: bash
         run: |
-          cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --all --check
-          vp run check:queries
           if [[ "${STREAMIST_NATIVE_WEB_PREBUILT:-}" != true ]]; then
             vp run --filter @streamist/web build:windows
             export STREAMIST_NATIVE_WEB_PREBUILT=true
           fi
-          cargo clippy --manifest-path apps/native/src-tauri/Cargo.toml --all-targets -- -D warnings
-          cd apps/native
-          vp run tauri build --debug --no-bundle
+          (cd apps/native && vp run tauri build --debug --no-bundle)
+          # The tests that native-rust leaves out. The feature is what Tauri builds with, so the
+          # dependencies are not compiled again.
+          cargo test -p streamist-native --lib --features tauri/custom-protocol -- --include-ignored web::tests:: playback::session::
       - if: steps.verified.outputs.cache-hit != 'true'
         name: Record the verified hash
         shell: bash
