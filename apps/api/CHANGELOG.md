@@ -1,5 +1,44 @@
 # @streamist/api
 
+## 0.11.0
+
+### Minor Changes
+
+- The Windows and Android apps no longer hold the whole library in memory, so that libraries of 100,000 tracks work on phones. The library is still on the device for browsing, searching and editing offline. After updating, the apps perform one full library sync from the server; downloaded offline music is preserved.
+
+- The web app no longer loads the whole library, whatever its size. Offline, it shows the music saved on the device with its albums, artists and playlists, and editing needs a connection. The apps keep the whole library and offline editing.
+
+- In large libraries, the web track list and search now fetch only the visible items from the server, so they load immediately without waiting for the full library.
+
+- In large libraries, list, album, artist, and playlist pages as well as edit dialogs on the web now fetch only the data they display from the server, and playback starts without waiting for the entire library to load.
+
+- Album, artist, and playlist pages now prefetch their data on link hover. Direct page loads (including lists and search results) no longer fetch data twice, and revisiting a page renders cached data immediately even after library changes.
+
+- Library SQL queries can read the SHA-256 and CRC-32 of audio files, images and attachments, a hash of each track's audio that finds duplicates across lossless formats, clipping, effective bit depth, stereo correlation and silence of tracks, and the format and color of original images. Agents can also list every tag written in a track's file.
+
+- Pages, search, agent tools and CLI commands read only what they need from the library, so they stay fast in large libraries. Search results from agents and the CLI now match the search page, including by release year and artist line. The CLI needs a server of this version.
+
+- The server no longer sends a whole library at once: `GET /api/library/snapshot` and `GET /api/library/sync` are gone, and `GET /api/bootstrap` needs a `view`. Update the Windows and Android apps along with the server: older ones cannot load the library from it. `streamist library usage` no longer lists the sync history, which is not kept any more.
+
+### Patch Changes
+
+- Daily backups and the library check now work with much larger libraries: they no longer hold the whole library in memory.
+
+- Connecting an app no longer fails now and then with "Your session has expired" while you are signed in. It happened in Chrome when the browser renewed its session cookie at the same moment; the replaced cookie now works for one more minute. Images and track details that failed to load for the same reason are fixed too.
+
+- Server logs no longer include tokens from export link URLs or app connection request URLs.
+
+- Browsers now keep previously loaded images and audio cached across session cookie renewals. Chrome previously re-downloaded them whenever a cookie changed, which could happen every ten minutes while signed in.
+
+- The image viewer now loads original images from a stable URL, so previously viewed images open from cache instead of being re-downloaded.
+
+- Artist pages now immediately display the track count regardless of where they were navigated from, and render the exact number of album placeholders. The tags list does the same.
+
+- SQL queries now return results much faster after edits in large libraries and support larger libraries than before.
+
+- Updated dependencies:
+  - @streamist/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

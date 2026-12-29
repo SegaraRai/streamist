@@ -8,6 +8,24 @@
     - questions-find-tables
     - shelves-know-rules
     - voices-get-credit
+"@streamist/api@0.11.0":
+  dir: apps/api
+  intents:
+    - apps-read-from-sqlite
+    - backups-travel-light
+    - browsers-keep-saved-music
+    - cookies-overlap-briefly
+    - lists-come-in-stretches
+    - logs-keep-quiet
+    - media-outlives-cookies
+    - originals-stay-cached
+    - pages-ask-the-server
+    - pages-know-counts
+    - pages-read-ahead
+    - queries-follow-changes
+    - queries-know-files
+    - reads-ask-the-database
+    - servers-send-no-whole-library
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -170,6 +188,11 @@
     - questions-find-tables
     - shelves-know-rules
     - voices-get-credit
+"@streamist/cli@0.11.0":
+  dir: packages/cli
+  intents:
+    - reads-ask-the-database
+    - servers-send-no-whole-library
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -337,6 +360,19 @@
     - agents-file-papers
     - files-find-albums
     - words-find-albums
+"@streamist/native@0.11.0":
+  dir: apps/native
+  intents:
+    - android-sends-edits
+    - apps-open-with-splash
+    - apps-read-from-sqlite
+    - apps-remember-images
+    - originals-stay-cached
+    - pages-know-counts
+    - pages-read-ahead
+    - pages-skip-own-links
+    - pages-stay-at-hand
+    - troubles-leave-traces
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -554,6 +590,34 @@
     - questions-find-tables
     - shelves-know-rules
     - voices-get-credit
+"@streamist/web@0.11.0":
+  dir: apps/web
+  intents:
+    - apps-read-from-sqlite
+    - browsers-keep-saved-music
+    - connections-return-sooner
+    - curly-rocks-decide
+    - edits-start-current
+    - exports-from-lists
+    - exports-need-connection
+    - failures-are-told
+    - friendly-mugs-join
+    - good-waves-hammer
+    - lazy-kids-collect
+    - lists-come-in-stretches
+    - missing-scripts-recover
+    - originals-stay-cached
+    - pages-ask-the-server
+    - pages-know-counts
+    - pages-load-in-place
+    - pages-read-ahead
+    - pages-skip-own-links
+    - pages-stay-at-hand
+    - placeholders-keep-shape
+    - placeholders-line-up
+    - reads-stay-current
+    - spicy-moons-arrive
+    - updates-shrink-to-fit
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
