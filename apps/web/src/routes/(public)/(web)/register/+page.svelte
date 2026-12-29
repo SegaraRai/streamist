@@ -100,9 +100,6 @@
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
       <Wordmark />
     </span>
-    <div {...style("mb-5 text-accent-text")}>
-      <span {...style("icon-lucide--user-key text-3xl")}></span>
-    </div>
     <h2 {...style("mb-3 text-3xl font-semibold tracking-tight")}>
       {link?.owner ? $t`Create your library` : $t`Join this Streamist`}
     </h2>
@@ -141,7 +138,9 @@
       </p>
     {/if}
     <button {...style("mt-8 button-primary button-full")} type="submit" disabled={task.running}>
-      <span {...style("icon-lucide--user-key text-xl")}></span>
+      {#if link}
+        <span {...style("icon-lucide--user-key text-xl")}></span>
+      {/if}
       {task.running ? $t`Please wait…` : link ? $t`Register passkey` : $t`Continue`}
     </button>
     <a {...style("mt-4 text-xs link-muted")} href="/login">

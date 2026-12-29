@@ -47,3 +47,18 @@
 @utility not-found-title {
   @apply text-ink text-4xl font-semibold tracking-tight;
 }
+
+/* Starts late, so that the mark only pulses when loading takes a while. */
+@utility loading-mark {
+  animation: loading-mark 1.6s ease-in-out 1s infinite alternate;
+
+  @variant motion-reduce {
+    animation: none;
+  }
+}
+
+@keyframes loading-mark {
+  to {
+    opacity: 0.4;
+  }
+}

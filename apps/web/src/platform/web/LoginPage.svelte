@@ -60,9 +60,6 @@
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
       <Wordmark />
     </span>
-    <div {...style("mb-5 text-accent-text")}>
-      <span {...style("icon-lucide--user-key text-3xl")}></span>
-    </div>
     <h2 {...style("mb-3 text-3xl font-semibold tracking-tight")}>
       {$t`Welcome back`}
     </h2>

@@ -78,7 +78,7 @@
         )}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>
-            <span {...style("icon-lucide--key-round")}></span>
+            <span {...style("icon-lucide--user-key")}></span>
           </span>
           {#if renamingId === passkey.id}
             <RenameForm

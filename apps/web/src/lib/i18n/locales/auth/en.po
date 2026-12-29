@@ -25,7 +25,7 @@ msgstr "Album"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
-#: src/routes/(public)/(web)/register/+page.svelte:148
+#: src/routes/(public)/(web)/register/+page.svelte:147
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
@@ -69,7 +69,7 @@ msgstr "Change metadata, playlists, and profiles, and delete music."
 msgid "Change your display name and language."
 msgstr "Change your display name and language."
 
-#: src/routes/(public)/(web)/register/+page.svelte:111
+#: src/routes/(public)/(web)/register/+page.svelte:108
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "Choose a username and register a passkey. No password needed."
 
@@ -81,7 +81,7 @@ msgstr "Choose what this app can do. You can change this or disconnect it in Set
 msgid "Close this page and start again from the app."
 msgstr "Close this page and start again from the app."
 
-#: src/routes/(public)/(web)/register/+page.svelte:128
+#: src/routes/(public)/(web)/register/+page.svelte:125
 msgid "Code"
 msgstr "Code"
 
@@ -114,7 +114,7 @@ msgstr "Connected app"
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:145
+#: src/routes/(public)/(web)/register/+page.svelte:144
 msgid "Continue"
 msgstr "Continue"
 
@@ -158,7 +158,7 @@ msgstr "Create and revoke invitation links."
 msgid "Create link"
 msgstr "Create link"
 
-#: src/routes/(public)/(web)/register/+page.svelte:107
+#: src/routes/(public)/(web)/register/+page.svelte:104
 msgid "Create your library"
 msgstr "Create your library"
 
@@ -202,7 +202,7 @@ msgstr "Edit your account details"
 msgid "Edit your library"
 msgstr "Edit your library"
 
-#: src/routes/(public)/(web)/register/+page.svelte:112
+#: src/routes/(public)/(web)/register/+page.svelte:109
 msgid "Enter the code from the link you received."
 msgstr "Enter the code from the link you received."
 
@@ -262,7 +262,7 @@ msgstr "Its tracks stay in the library."
 msgid "Its tracks, images and files are deleted too."
 msgstr "Its tracks, images and files are deleted too."
 
-#: src/routes/(public)/(web)/register/+page.svelte:107
+#: src/routes/(public)/(web)/register/+page.svelte:104
 msgid "Join this Streamist"
 msgstr "Join this Streamist"
 
@@ -334,7 +334,7 @@ msgstr "Let the agent split an artist?"
 msgid "Library"
 msgstr "Library"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:81
+#: src/routes/(public)/(web)/offline/+page.svelte:79
 msgid "Loading your library"
 msgstr "Loading your library"
 
@@ -375,7 +375,7 @@ msgstr "Never give this code to anyone. It lets them into your account."
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 
-#: src/routes/(public)/(web)/offline/+page.svelte:63
+#: src/routes/(public)/(web)/offline/+page.svelte:64
 msgid "Open Streamist once with a connection, and save music to listen to it offline."
 msgstr "Open Streamist once with a connection, and save music to listen to it offline."
 
@@ -396,7 +396,7 @@ msgstr "Playback"
 msgid "Playlist"
 msgstr "Playlist"
 
-#: src/routes/(public)/(web)/register/+page.svelte:145
+#: src/routes/(public)/(web)/register/+page.svelte:144
 msgid "Please wait…"
 msgstr "Please wait…"
 
@@ -428,7 +428,7 @@ msgstr "Receives its tracks and images"
 msgid "Register"
 msgstr "Register"
 
-#: src/routes/(public)/(web)/register/+page.svelte:145
+#: src/routes/(public)/(web)/register/+page.svelte:144
 msgid "Register passkey"
 msgstr "Register passkey"
 
@@ -599,7 +599,7 @@ msgstr "This page has expired. Start again from the app."
 msgid "Track"
 msgstr "Track"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:73
+#: src/routes/(public)/(web)/offline/+page.svelte:74
 msgid "Try again"
 msgstr "Try again"
 
@@ -616,7 +616,7 @@ msgid "Upload files"
 msgstr "Upload files"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:345
-#: src/routes/(public)/(web)/register/+page.svelte:116
+#: src/routes/(public)/(web)/register/+page.svelte:113
 msgid "Username"
 msgstr "Username"
 
@@ -632,7 +632,7 @@ msgstr "Who uses this Streamist, and its open invitations."
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "You already answered this request. To connect again, start from the app."
 
-#: src/routes/(public)/(web)/offline/+page.svelte:60
+#: src/routes/(public)/(web)/offline/+page.svelte:61
 msgid "You are offline"
 msgstr "You are offline"
 

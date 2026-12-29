@@ -12,6 +12,7 @@
   import { useClient } from "#lib/client-context.svelte.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import type { LayoutRouteData } from "#lib/library/route-data.ts";
+  import LoadingMark from "#lib/loading/LoadingMark.svelte";
   import { offlineTarget } from "#lib/offline/offline-page.ts";
   import { savedProfiles } from "#lib/settings/settings.ts";
 
@@ -75,10 +76,8 @@
       </div>
     </section>
   {:else}
-    <span
-      {...style("icon-lucide--disc-3 text-3xl text-accent-text animate-spin")}
-      role="status"
-      aria-label={$t`Loading your library`}
-    ></span>
+    <span role="status" aria-label={$t`Loading your library`}>
+      <LoadingMark />
+    </span>
   {/if}
 </main>

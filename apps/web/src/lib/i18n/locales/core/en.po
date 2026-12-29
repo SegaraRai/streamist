@@ -111,7 +111,7 @@ msgstr "Connect to your server"
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:79
+#: src/platform/web/LoginPage.svelte:76
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -623,7 +623,7 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/platform/web/LoginPage.svelte:82
+#: src/platform/web/LoginPage.svelte:79
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
@@ -679,7 +679,7 @@ msgstr "Updating…"
 msgid "Use the default folder"
 msgstr "Use the default folder"
 
-#: src/platform/web/LoginPage.svelte:70
+#: src/platform/web/LoginPage.svelte:67
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
@@ -704,7 +704,7 @@ msgstr "Volume up or down"
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/platform/web/LoginPage.svelte:79
+#: src/platform/web/LoginPage.svelte:76
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 
@@ -712,7 +712,7 @@ msgstr "Waiting for passkey…"
 msgid "Waiting to be saved offline"
 msgstr "Waiting to be saved offline"
 
-#: src/platform/web/LoginPage.svelte:67
+#: src/platform/web/LoginPage.svelte:64
 msgid "Welcome back"
 msgstr "Welcome back"
 

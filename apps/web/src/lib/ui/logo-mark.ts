@@ -1,0 +1,3 @@
+/** The bars of the logo, in the coordinates of the wordmark, where they span 52.77 by 41.6. */
+export const LOGO_MARK_PATH =
+  "M0.00 -18.00L6.23 -19.32L10.65 1.51L4.43 2.83ZM12.83 -11.15L19.06 -12.47L21.89 0.86L15.67 2.19ZM19.64 -32.63L25.87 -33.95L31.00 -9.78L24.78 -8.46ZM29.99 -37.44L36.22 -38.77L40.29 -19.60L34.07 -18.27ZM42.12 -33.92L48.34 -35.25L52.77 -14.41L46.55 -13.09Z";

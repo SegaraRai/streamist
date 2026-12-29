@@ -807,7 +807,7 @@ msgstr "Gather tracks for a moment, a mood, or a trip."
 msgid "Genre"
 msgstr "Genre"
 
-#: src/lib/library/LibraryLoading.svelte:23
+#: src/lib/library/LibraryLoading.svelte:24
 msgid "Getting everything ready…"
 msgstr "Getting everything ready…"
 
@@ -897,7 +897,7 @@ msgstr "List"
 msgid "Load an LRC file"
 msgstr "Load an LRC file"
 
-#: src/lib/library/LibraryLoading.svelte:20
+#: src/lib/library/LibraryLoading.svelte:21
 msgid "Loading your library"
 msgstr "Loading your library"
 

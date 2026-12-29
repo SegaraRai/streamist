@@ -807,7 +807,7 @@ msgstr "場面や気分、旅に合わせて曲をまとめましょう。"
 msgid "Genre"
 msgstr "ジャンル"
 
-#: src/lib/library/LibraryLoading.svelte:23
+#: src/lib/library/LibraryLoading.svelte:24
 msgid "Getting everything ready…"
 msgstr "準備しています…"
 
@@ -897,7 +897,7 @@ msgstr "リスト"
 msgid "Load an LRC file"
 msgstr "LRCファイルを読み込む"
 
-#: src/lib/library/LibraryLoading.svelte:20
+#: src/lib/library/LibraryLoading.svelte:21
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
