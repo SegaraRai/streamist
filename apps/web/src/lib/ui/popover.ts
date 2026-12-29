@@ -1,5 +1,8 @@
 import type { Attachment } from "svelte/attachments";
 
+/** Present in a menu while some of its items are still loading (`MenuLoading`). */
+const LOADING_SELECTOR = "[data-menu-loading]";
+
 /** Returns direct interactive items of `menu`, excluding items inside nested submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>("button:enabled, a[href]")].filter(
@@ -8,8 +11,38 @@ function menuItems(menu: HTMLElement): HTMLElement[] {
   );
 }
 
-function focusFirstItem(menu: HTMLElement) {
+/**
+ * Focuses the first item of `menu`. If items are still loading, focuses the first one again once they
+ * are there, unless the user has moved the focus or closed the menu by then.
+ */
+function focusFirstItem(menu: HTMLElement): void {
   menuItems(menu)[0]?.focus();
+  if (!menu.querySelector(LOADING_SELECTOR)) {
+    return;
+  }
+
+  // Without any item yet, this is still the item of the parent menu.
+  const placed = document.activeElement;
+  const observer = new MutationObserver(() => {
+    if (menu.querySelector(LOADING_SELECTOR)) {
+      return;
+    }
+    cleanup();
+    if (menu.matches(":popover-open") && document.activeElement === placed) {
+      menuItems(menu)[0]?.focus();
+    }
+  });
+
+  function cleanup(): void {
+    observer.disconnect();
+    menu.removeEventListener("beforetoggle", cleanup);
+  }
+
+  menu.addEventListener("beforetoggle", cleanup);
+  observer.observe(menu, {
+    childList: true,
+    subtree: true,
+  });
 }
 
 /**

@@ -35,7 +35,7 @@
     {$t`Try again`}
   </button>
 {:else if looks === "waiting"}
-  <span {...style("sr-only")} role="status">
+  <span {...style("sr-only")} role="status" data-menu-loading>
     {$t`Loading…`}
   </span>
   {#each { length: rows }, index}
