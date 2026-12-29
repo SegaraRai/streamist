@@ -79,9 +79,11 @@ fn safe_account_id(id: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Returns the URL path that opens an account's library for `profile`.
+/// Returns the URL path that opens an account's library for `profile`. It has no trailing slash, from
+/// which the pages redirect: on Android a redirect is a blank page, which would replace the splash
+/// screen while the first page is rendered.
 pub fn scope_path(account: &str, profile: Option<&str>) -> String {
-    format!("/a/{account}/p/{}/", profile.unwrap_or(OWNER_PROFILE))
+    format!("/a/{account}/p/{}", profile.unwrap_or(OWNER_PROFILE))
 }
 
 /// Request-scoped authentication context for a specific account and profile. Every request carries

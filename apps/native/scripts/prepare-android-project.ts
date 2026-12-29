@@ -81,11 +81,13 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat`,
   );
 }
+// Generated projects from before the app's background became neutral.
+mainActivity = mainActivity.replace("Color.rgb(8, 11, 16)", "Color.rgb(16, 16, 16)");
 if (!mainActivity.includes("WindowInsetsCompat.Type.displayCutout()")) {
   mainActivity = mainActivity.replace(
     "    super.onCreate(savedInstanceState)",
     `    super.onCreate(savedInstanceState)
-    window.decorView.setBackgroundColor(android.graphics.Color.rgb(8, 11, 16))
+    window.decorView.setBackgroundColor(android.graphics.Color.rgb(16, 16, 16))
     val content = findViewById<android.view.View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
       val safeArea = windowInsets.getInsets(
@@ -100,7 +102,7 @@ if (!mainActivity.includes("WindowInsetsCompat.Type.displayCutout()")) {
 if (
   !mainActivity.includes("WindowInsetsCompat.Type.displayCutout()") ||
   !mainActivity.includes("WindowInsetsCompat.CONSUMED") ||
-  !mainActivity.includes("android.graphics.Color.rgb(8, 11, 16)")
+  !mainActivity.includes("android.graphics.Color.rgb(16, 16, 16)")
 ) {
   throw new Error("Could not configure Android safe-area handling");
 }
@@ -181,7 +183,96 @@ if (
 ) {
   throw new Error("Could not configure the Android back button");
 }
+
+// The system's splash screen would leave with the first frame of the window, long before the WebView
+// has anything to show, and Android shows none when it restores the app from the recent apps. Cover the
+// window until the host reports the first page of the app (`src/splash.rs`).
+const cover = `
+  private val covers = mutableListOf<android.view.View>()
+  private var pageShown = false
+
+  /** Called by the host once a page of the app has loaded. Waits until the WebView can draw it. */
+  @androidx.annotation.Keep
+  fun showPage() {
+    if (pageShown) return
+    page?.postVisualStateCallback(0, object : android.webkit.WebView.VisualStateCallback() {
+      override fun onComplete(requestId: Long) {
+        pageShown = true
+        covers.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        covers.clear()
+      }
+    })
+  }
+
+  private fun coverUntilPageShows() {
+    val icon = android.widget.ImageView(this)
+    icon.setImageDrawable(applicationInfo.loadIcon(packageManager))
+    val cover = android.widget.FrameLayout(this)
+    val style = obtainStyledAttributes(intArrayOf(android.R.attr.windowSplashScreenBackground))
+    cover.setBackgroundColor(style.getColor(0, android.graphics.Color.BLACK))
+    style.recycle()
+    // Touches must not reach the page below.
+    cover.isClickable = true
+    val size = (136 * resources.displayMetrics.density).toInt()
+    cover.addView(
+      icon,
+      android.widget.FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER),
+    )
+    (window.decorView as android.view.ViewGroup).addView(
+      cover,
+      android.view.ViewGroup.LayoutParams(
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    covers += cover
+    // The splash screen of the system lies above the cover. Keep it, so that nothing moves.
+    splashScreen.setOnExitAnimationListener { splash ->
+      if (pageShown) splash.remove() else covers += splash
+    }
+  }
+`;
+if (!mainActivity.includes("fun showPage()")) {
+  mainActivity = mainActivity
+    .replace(
+      "class MainActivity : TauriActivity() {",
+      () => `class MainActivity : TauriActivity() {${cover}`,
+    )
+    .replace(
+      "    super.onCreate(savedInstanceState)",
+      `    super.onCreate(savedInstanceState)
+    coverUntilPageShows()`,
+    );
+}
+if (
+  !mainActivity.includes("fun showPage()") ||
+  !mainActivity.includes("    coverUntilPageShows()")
+) {
+  throw new Error("Could not cover the Android window until the first page shows");
+}
 await writeFile(mainActivityFile, mainActivity);
+
+// Match the splash screen to the background of the pages in the system's theme (`src/splash.html`), and
+// show the icon however the app is started; by default Android shows it only from the launcher.
+for (const [directory, color] of [
+  ["values", "#f7f8fa"],
+  ["values-night", "#101010"],
+] as const) {
+  const themeFile = join(androidResourcesRoot, directory, "themes.xml");
+  let theme = await readFile(themeFile, "utf8");
+  for (const item of [
+    `<item name="android:windowSplashScreenBackground">${color}</item>`,
+    '<item name="android:windowSplashScreenBehavior">icon_preferred</item>',
+  ]) {
+    if (!theme.includes(item)) {
+      theme = theme.replace("    </style>", `        ${item}\n    </style>`);
+    }
+    if (!theme.includes(item)) {
+      throw new Error(`Could not configure the splash screen in ${directory}/themes.xml`);
+    }
+  }
+  await writeFile(themeFile, theme);
+}
 
 const nativeProfile = process.env.STREAMIST_NATIVE_PROFILE;
 if (!nativeProfile) {

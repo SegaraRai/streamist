@@ -96,7 +96,13 @@ fn open_window(
             tauri::webview::PageLoadEvent::Started => closing::guard::on_page_load(&window),
             #[cfg(target_os = "windows")]
             tauri::webview::PageLoadEvent::Finished => title_bar::show(window.app_handle()),
-            #[cfg(not(target_os = "windows"))]
+            #[cfg(target_os = "android")]
+            tauri::webview::PageLoadEvent::Finished => {
+                if page.url().path() != "/" {
+                    splash::leave(&window);
+                }
+            }
+            #[cfg(not(any(target_os = "windows", target_os = "android")))]
             tauri::webview::PageLoadEvent::Finished => {}
         });
     // Custom client-side title bar.

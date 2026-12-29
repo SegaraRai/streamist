@@ -1,5 +1,9 @@
 //! Initial splash screen shown when a window opens. Rendering the first app page can block on a
 //! server response, which would otherwise leave the window blank.
+//!
+//! The Android WebView drops this page as soon as the next one commits, before that has painted, and
+//! starting the host takes a while as well. `MainActivity` therefore covers the window with the app's
+//! icon until [`leave`].
 
 use axum::{
     http::{HeaderValue, header},
@@ -43,6 +47,22 @@ pub fn page(next: &str) -> Response {
         HeaderValue::from_str(&policy).expect("a nonce is base64url"),
     );
     response
+}
+
+/// Uncovers the first page of the app, which has loaded (`scripts/prepare-android-project.ts`).
+#[cfg(target_os = "android")]
+pub fn leave(window: &tauri::WebviewWindow) {
+    let shown = window.with_webview(|webview| {
+        webview.jni_handle().exec(|env, activity, _| {
+            if let Err(error) = env.call_method(activity, "showPage", "()V", &[]) {
+                let _ = env.exception_clear();
+                eprintln!("could not leave the splash screen: {error}");
+            }
+        });
+    });
+    if let Err(error) = shown {
+        eprintln!("could not leave the splash screen: {error}");
+    }
 }
 
 #[cfg(test)]
