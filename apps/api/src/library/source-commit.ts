@@ -26,6 +26,7 @@ import { storedCommand } from "./job-records.ts";
 import { createJob, jobFiles, jobSummary, type NewJob } from "./jobs.ts";
 import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
 import listJobCommands from "./queries/jobs/list-job-commands.sql";
+import { survivingId } from "./redirects.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -171,7 +172,10 @@ export function commitSource(
     return fail(400, "album destination requires audio");
   }
   // The import checks the album again, in case it is deleted while the files transcode.
-  if (commit.targetAlbumId && !entityExists(lib, "album", commit.targetAlbumId)) {
+  if (
+    commit.targetAlbumId &&
+    !entityExists(lib, "album", survivingId(lib, "album", commit.targetAlbumId))
+  ) {
     return fail(404, "target album not found");
   }
 

@@ -61,6 +61,32 @@ export function mergedInto(
   );
 }
 
+/** Returns `id`, or the entity it was merged into when only that one still exists. */
+export function survivingId<Id extends string>(
+  lib: LibraryDurableObject,
+  entityType: EntityRedirectType,
+  id: Id,
+): Id {
+  if (entityExists(lib, entityType, id)) {
+    return id;
+  }
+  const targetId = mergedInto(lib, entityType, id);
+  return targetId && entityExists(lib, entityType, targetId) ? (targetId as Id) : id;
+}
+
+/** Applies {@link survivingId} to an image owner; playlists are never merged. */
+export function survivingOwner<Owner extends { type: string; id: string }>(
+  lib: LibraryDurableObject,
+  owner: Owner,
+): Owner {
+  return owner.type === "album" || owner.type === "artist"
+    ? {
+        ...owner,
+        id: survivingId(lib, owner.type, owner.id),
+      }
+    : owner;
+}
+
 export function resolveEntityRedirect(
   lib: LibraryDurableObject,
   caller: LibraryCaller,

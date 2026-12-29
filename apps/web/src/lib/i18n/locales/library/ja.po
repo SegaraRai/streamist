@@ -1505,7 +1505,7 @@ msgstr "歌詞が長すぎます"
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
 
-#: src/lib/library/library-state.svelte.ts:86
+#: src/lib/library/library-state.svelte.ts:92
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
@@ -1587,7 +1587,7 @@ msgstr "トラック"
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
-#: src/lib/library/library-state.svelte.ts:62
+#: src/lib/library/library-state.svelte.ts:68
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
@@ -1647,7 +1647,7 @@ msgstr "歌唱を担当"
 msgid "Vocalists"
 msgstr "歌唱"
 
-#: src/lib/library/library-state.svelte.ts:398
+#: src/lib/library/library-state.svelte.ts:404
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "オフラインです。ライブラリを編集するには、インターネットに接続してください。"
 

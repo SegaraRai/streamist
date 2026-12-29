@@ -107,7 +107,7 @@ import {
 import { readTrackDetails, readTrackFileTags, servePublicMedia } from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
-import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
+import { pruneEntityRedirects, resolveEntityRedirect, survivingOwner } from "./redirects.ts";
 import {
   emptyLibrary,
   holdLibrary,
@@ -661,7 +661,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   /** Returns the current image count for an owner entity to enforce upload limits. */
   imageCount(owner: { type: string; id: string }): number {
-    const row = countOwnerImages.runSync(this.sql, { ownerId: owner.id });
+    const row = countOwnerImages.runSync(this.sql, {
+      ownerId: survivingOwner(this, owner).id,
+    });
     return row?.count ?? 0;
   }
 

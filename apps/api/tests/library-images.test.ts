@@ -49,6 +49,8 @@ async function ingestArtistImage(
     /** Render at these widths instead of the current ones, as an older server did. */
     widths?: readonly number[];
     env?: Partial<Env>;
+    /** Merge the artist into another while the image transcodes. */
+    merged?: boolean;
   } = {},
 ) {
   const { db, library } = await openLibrary(options.env ? { env: options.env } : {});
@@ -133,6 +135,23 @@ async function ingestArtistImage(
       })) as typeof command.artifacts,
     };
   }
+  const otherArtistId = randomUUIDv7();
+  if (options.merged) {
+    for (const change of [
+      { type: "artist.create", artistId: otherArtistId, name: "Other" },
+      { type: "artist.merge", sourceArtistId: artistId, targetArtistId: otherArtistId },
+    ]) {
+      data(
+        library.execute(caller, {
+          commandId: randomUUIDv7(),
+          userId,
+          baseRevision: library.revision(),
+          createdAt: new Date().toISOString(),
+          command: change,
+        }),
+      );
+    }
+  }
   const artifacts = render(command, width, height);
   const source = {
     byteSize: 4,
@@ -161,6 +180,7 @@ async function ingestArtistImage(
     caller,
     userId,
     artistId,
+    otherArtistId,
     sourceFileId,
     objectKey,
     artifacts,
@@ -215,6 +235,22 @@ it("keeps one variant of each size when the source is narrower than the planned 
       artifacts.find(({ objectKey }) => objectKey.endsWith(`/${String(width)}.avif`))!,
     );
     expect(queuedDeletions(db)).toEqual(copies.map(({ objectKey }) => objectKey).toSorted());
+  } finally {
+    db.close();
+  }
+});
+
+it("adds an image to the artist that its own was merged into while it transcoded", async () => {
+  const { db, otherArtistId } = await ingestArtistImage(600, 300, {
+    merged: true,
+  });
+  try {
+    expect(db.prepare("SELECT artist_id, role FROM images").all()).toEqual([
+      {
+        artist_id: otherArtistId,
+        role: "artwork",
+      },
+    ]);
   } finally {
     db.close();
   }

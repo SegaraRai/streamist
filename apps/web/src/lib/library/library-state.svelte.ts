@@ -14,7 +14,13 @@ import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
 import type { LibraryCommandEnvelope } from "@streamist/core/management";
 import { SvelteMap } from "svelte/reactivity";
 
-import { enqueueLibraryCommand, givePendingEdits, readEntities, uuidV7 } from "#lib/api.ts";
+import {
+  enqueueLibraryCommand,
+  givePendingEdits,
+  lookupEntityRedirect,
+  readEntities,
+  uuidV7,
+} from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { DeviceLibrary } from "#lib/library/device-library.svelte.ts";
@@ -678,10 +684,20 @@ export class LibraryState {
     );
   }
 
-  /** Fetches images for the given collections so `imageOfFile` can resolve them even when their pages are closed. */
-  async lookForImages(ownerIds: readonly string[]): Promise<void> {
+  /**
+   * Fetches images for the given collections (or those they were merged into) so `imageOfFile` can
+   * resolve them even when their pages are closed.
+   */
+  async lookForImages(owners: readonly ImageOwner[]): Promise<void> {
     if (this.remote) {
-      await this.#server.askImages(ownerIds);
+      const { client } = this.#host;
+      const ids = await Promise.all(
+        owners.map(
+          async ({ type, id }) =>
+            (type === "playlist" ? null : await lookupEntityRedirect(client, type, id)) ?? id,
+        ),
+      );
+      await this.#server.askImages([...new Set(ids)]);
     }
   }
 

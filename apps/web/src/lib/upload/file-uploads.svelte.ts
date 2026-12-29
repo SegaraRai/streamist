@@ -65,8 +65,8 @@ export interface FileUploadsHost {
     albumAttachments(albumId: string): readonly unknown[];
     imageOfFile(sourceFileId: string): { id: string } | undefined;
     attachment(id: string): { id: string } | undefined;
-    /** Fetches images for the given collections so `imageOfFile` can resolve them when their pages are closed. */
-    lookForImages(ownerIds: readonly string[]): Promise<void>;
+    /** Fetches images for the given collections, or those they were merged into, so `imageOfFile` can resolve them when their pages are closed. */
+    lookForImages(owners: readonly FileOwner[]): Promise<void>;
   };
   sync(): Promise<void>;
   refreshMediaReadiness(): Promise<boolean>;
@@ -444,7 +444,7 @@ export class FileUploads {
     this.#finish();
     const left = this.#processing.filter(({ id }) => succeeded.includes(id));
     if (left.length) {
-      await this.#host.library.lookForImages(left.map(({ owner }) => owner.id));
+      await this.#host.library.lookForImages(left.map(({ owner }) => owner));
       this.#finish();
     }
     for (const id of succeeded) {

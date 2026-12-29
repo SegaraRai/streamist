@@ -218,10 +218,43 @@ async function importFiles(...filenames: string[]) {
       known: [...names.values()].toSorted(),
     };
   };
+  /** Merges the only album into a new one, "Target", and returns the ID of that. */
+  const mergeAlbum = () => {
+    const [source] = find("album");
+    const targetAlbumId = randomUUIDv7();
+    for (const change of [
+      {
+        type: "album.create",
+        albumId: targetAlbumId,
+        title: "Target",
+        credits: source!.credits,
+      },
+      {
+        type: "album.merge",
+        sourceAlbumId: source!.id,
+        targetAlbumId,
+      },
+    ]) {
+      expect(
+        data(
+          library.execute(caller, {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: library.revision(),
+            createdAt: new Date().toISOString(),
+            command: change,
+          }),
+        ),
+      ).toMatchObject({ outcome: "applied" });
+    }
+    return targetAlbumId;
+  };
   return {
     db,
     library,
+    caller,
     userId,
+    mergeAlbum,
     command,
     finish,
     find,
@@ -297,6 +330,100 @@ it("preserves an album title manually edited during import", async () => {
   expect(summary()).toMatchObject({ title: "Mine", artists: ["One"] });
 });
 
+it("adds files that finish after their album was merged to the merge target", async () => {
+  const { finish, find, mergeAlbum, library, userId } = await importFiles(
+    "a.flac",
+    "b.flac",
+    "cover.jpg",
+  );
+  finish("a.flac", {
+    title: "A",
+    artist: "One",
+    album: "Songs",
+    trackNumber: 1,
+  });
+  const targetId = mergeAlbum();
+  finish(
+    "b.flac",
+    {
+      title: "B",
+      artist: "One",
+      album: "Songs",
+      trackNumber: 2,
+    },
+    "embedded",
+  );
+  finish("cover.jpg");
+  // The tags of the late file do not rename the album that the user chose to keep.
+  expect(find("album").map(({ id, title }) => [id, title])).toEqual([[targetId, "Target"]]);
+  expect(find("track").map(({ title, albumId }) => [title, albumId])).toEqual(
+    expect.arrayContaining([
+      ["A", targetId],
+      ["B", targetId],
+    ]),
+  );
+  expect(find("track")).toHaveLength(2);
+  expect(find("image").map(({ owner }) => owner.id)).toEqual([targetId, targetId]);
+  expect(await reconcileIngestIntegrity(library, false, userId)).toMatchObject({
+    terminalJobsMissingEntities: 0,
+  });
+});
+
+it("keeps the merge target's artwork when a cover finishes after the merge", async () => {
+  const { finish, find, mergeAlbum } = await importFiles("a.flac", "b.flac", "cover.jpg");
+  finish(
+    "a.flac",
+    {
+      artist: "One",
+      album: "Songs",
+      trackNumber: 1,
+    },
+    "embedded",
+  );
+  const targetId = mergeAlbum();
+  const [artwork] = find("image");
+  expect(artwork).toMatchObject({
+    owner: {
+      id: targetId,
+    },
+    role: "artwork",
+  });
+  finish("cover.jpg");
+  expect(find("image")).toHaveLength(2);
+  expect(find("image").filter(({ role }) => role === "artwork")).toEqual([artwork]);
+});
+
+it("restores an import album whose merge target no longer exists", async () => {
+  const { finish, find, mergeAlbum, library, caller, userId } = await importFiles(
+    "a.flac",
+    "b.flac",
+  );
+  finish("a.flac", {
+    artist: "One",
+    album: "Songs",
+    trackNumber: 1,
+  });
+  const albumId = mergeAlbum();
+  data(
+    library.execute(caller, {
+      commandId: randomUUIDv7(),
+      userId,
+      baseRevision: library.revision(),
+      createdAt: new Date().toISOString(),
+      command: {
+        type: "album.delete",
+        albumId,
+      },
+    }),
+  );
+  finish("b.flac", {
+    artist: "One",
+    album: "Songs",
+    trackNumber: 2,
+  });
+  expect(find("album").map(({ title }) => title)).toEqual(["Songs"]);
+});
+
 it("numbers untagged tracks by their filenames", async () => {
   const { finish, summary } = await importFiles("02 b.flac", "01 a.flac");
   finish("02 b.flac", {});
@@ -310,7 +437,12 @@ it("finds nothing missing after an import without embedded artwork", async () =>
   finish("cover.jpg");
   const send = vi.fn();
   Object.assign(library, {
-    env: { ...library.env, TRANSFORM_QUEUE: { send } },
+    env: {
+      ...library.env,
+      TRANSFORM_QUEUE: {
+        send,
+      },
+    },
   });
   expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     terminalJobsMissingEntities: 0,

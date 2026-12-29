@@ -7,6 +7,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import countByAlbum from "./queries/attachments/count-by-album.sql";
 import listUnattachedBySource from "./queries/attachments/list-unattached-by-source.sql";
 import listUnattachedFiles from "./queries/attachments/list-unattached-files.sql";
+import { survivingId } from "./redirects.ts";
 import { entityExists } from "./store.ts";
 
 /** Builds an unvalidated attachment entity payload before schema parsing and persistence. */
@@ -29,8 +30,12 @@ export function newAttachment(attachment: {
   };
 }
 
-/** Returns the remaining attachment capacity for an album, or null if the album does not exist. */
-export function attachmentRoom(lib: LibraryDurableObject, albumId: string): number | null {
+/**
+ * Returns the remaining attachment capacity for an album (or the one it was merged into), or null
+ * if the album does not exist.
+ */
+export function attachmentRoom(lib: LibraryDurableObject, requestedId: string): number | null {
+  const albumId = survivingId(lib, "album", requestedId);
   if (!entityExists(lib, "album", albumId)) {
     return null;
   }

@@ -1505,7 +1505,7 @@ msgstr "The lyrics are too long"
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 
-#: src/lib/library/library-state.svelte.ts:86
+#: src/lib/library/library-state.svelte.ts:92
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
@@ -1587,7 +1587,7 @@ msgstr "Tracks"
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
 
-#: src/lib/library/library-state.svelte.ts:62
+#: src/lib/library/library-state.svelte.ts:68
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "Tracks added while offline can be moved or removed once you are online again."
 
@@ -1647,7 +1647,7 @@ msgstr "Vocalist for"
 msgid "Vocalists"
 msgstr "Vocalists"
 
-#: src/lib/library/library-state.svelte.ts:398
+#: src/lib/library/library-state.svelte.ts:404
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "You are offline. Connect to the internet to edit your library."
 

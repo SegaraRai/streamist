@@ -474,6 +474,28 @@ const names = (library: Parameters<typeof wholeLibrary>[0]) =>
     .map(({ name }) => name)
     .toSorted();
 
+it("attaches files uploaded for a merged album to the merge target", async () => {
+  const account = await openAccount();
+  const { library, albumId, otherAlbumId, execute } = account;
+  const { stage } = await serve(account);
+  const bytes = new TextEncoder().encode("log");
+  const before = await stage("before.log", bytes);
+  execute({
+    type: "album.merge",
+    sourceAlbumId: albumId,
+    targetAlbumId: otherAlbumId,
+  });
+  const after = await stage("after.log", bytes);
+  expect((await before.complete!()).status).toBe(200);
+  expect((await after.complete!()).status).toBe(200);
+  expect(attachments(library).map((attachment) => [attachment.name, attachment.albumId])).toEqual(
+    expect.arrayContaining([
+      ["before.log", otherAlbumId],
+      ["after.log", otherAlbumId],
+    ]),
+  );
+});
+
 it("attaches supplemental import files (including lyrics) to the imported album", async () => {
   const { library, caller, userId, finish } = await importWithFiles();
   expect(names(library)).toEqual(["Booklet.pdf", "rip.log", "take.lrc"]);

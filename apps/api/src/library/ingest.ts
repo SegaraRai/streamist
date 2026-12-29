@@ -60,6 +60,7 @@ import requeueItemArtifacts from "./queries/ingest/requeue-item-artifacts.sql";
 import requeueJobItem from "./queries/ingest/requeue-job-item.sql";
 import upsertIngestExpectations from "./queries/ingest/upsert-ingest-expectations.sql";
 import upsertSourceFileTags from "./queries/ingest/upsert-source-file-tags.sql";
+import { survivingId, survivingOwner } from "./redirects.ts";
 import { currentRevision, entityExists } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
@@ -786,14 +787,54 @@ const creditKey = (
     credits.map(({ artistId, role, creditedAs }) => [artistId, role, creditedAs ?? null]),
   );
 
+/**
+ * Points `command` at the album or artist that its own was merged into while the file was
+ * transcoding. The merge target counts as explicitly chosen, so the file's tags do not rename it.
+ */
+function followMerges(lib: LibraryDurableObject, command: TransformCommand): TransformCommand {
+  const { ingestPlan, imageIngestPlan } = command;
+  const albumId = ingestPlan && survivingId(lib, "album", ingestPlan.album.id);
+  const owner = imageIngestPlan?.owner && survivingOwner(lib, imageIngestPlan.owner);
+  return {
+    ...command,
+    ...(ingestPlan &&
+      albumId &&
+      albumId !== ingestPlan.album.id && {
+        ingestPlan: {
+          ...ingestPlan,
+          targetAlbumId: albumId,
+          album: {
+            ...ingestPlan.album,
+            id: albumId,
+          },
+        },
+      }),
+    ...(imageIngestPlan &&
+      owner &&
+      owner.id !== imageIngestPlan.owner?.id && {
+        imageIngestPlan: {
+          ...imageIngestPlan,
+          owner,
+          // As in the merge itself, the target's own artwork takes precedence.
+          role:
+            imageIngestPlan.role &&
+            roleHolder(lib, owner, imageIngestPlan.role, imageIngestPlan.imageId)
+              ? null
+              : imageIngestPlan.role,
+        },
+      }),
+  };
+}
+
 export function materializeIngest(
   lib: LibraryDurableObject,
-  command: TransformCommand,
+  storedCommand: TransformCommand,
   artifacts: readonly CompletedArtifact[],
   sourceMetadata?: TransformResult["sourceMetadata"],
   source?: TransformResult["source"],
   pictures?: TransformResult["pictures"],
 ): void {
+  const command = followMerges(lib, storedCommand);
   if (command.imageRefreshPlan) {
     refreshImage(lib, command, artifacts, new Date().toISOString(), source?.image);
     return;

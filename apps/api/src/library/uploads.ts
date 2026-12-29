@@ -7,6 +7,7 @@ import { attachmentRoom, newAttachment } from "./attachments.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity } from "./entities.ts";
 import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
+import { survivingId } from "./redirects.ts";
 import { fail, ok } from "./result.ts";
 import { currentRevision, entityExists } from "./store.ts";
 import { pushMutations } from "./sync.ts";
@@ -124,6 +125,7 @@ export function storeUploadedFile(
               attachment.id,
               newAttachment({
                 ...attachment,
+                albumId: survivingId(lib, "album", attachment.albumId),
                 sourceFileId: file.sourceFileId,
                 userId: caller.userId,
                 now,
