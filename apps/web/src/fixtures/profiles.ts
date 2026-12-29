@@ -1252,4 +1252,5 @@ export const fixtureBackups: BackupStatus = {
   },
   lastSucceededAt: new Date(Date.now() - 54 * 60 * 60 * 1_000).toISOString(),
   nextRunAt: new Date(Date.now() + 18 * 60 * 60 * 1_000).toISOString(),
+  blockedBy: null,
 };

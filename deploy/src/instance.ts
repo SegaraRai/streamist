@@ -93,6 +93,7 @@ export function resourceNames(prefix: string) {
     transformQueue: `${prefix}-transform`,
     transformDeadLetterQueue: `${prefix}-transform-dlq`,
     transformWorkflow: `${prefix}-transform`,
+    backupWorkflow: `${prefix}-backup`,
     transcoder: `${prefix}-transcoder-v2`,
     /** The repository of the transcoder image in the account's Cloudflare registry. */
     transcoderImage: `${prefix}-transcoder`,

@@ -473,7 +473,21 @@ export class StreamistClient {
       .parse(await this.api.json("/api/manage/instance/members")).data.members;
   }
 
-  /** Returns daily backup status; requires instance owner privileges. */
+  /** Starts a backup in the background; requires instance owner privileges. */
+  async startBackup() {
+    return z
+      .object({
+        ok: z.literal(true),
+        data: BackupStatusSchema,
+      })
+      .parse(
+        await this.api.json("/api/manage/instance/backups", {
+          method: "POST",
+        }),
+      ).data;
+  }
+
+  /** Returns backup status; requires instance owner privileges. */
   async backups() {
     return z
       .object({

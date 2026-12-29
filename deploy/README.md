@@ -104,7 +104,7 @@ Containers start on demand. Higher concurrency can shorten large imports and rep
 While idle Containers wait to shut down, their memory and disk still count toward usage.
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,
-`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder-v2`, `<prefix>-api`, and
+`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-backup`, `<prefix>-transcoder-v2`, `<prefix>-api`, and
 `<prefix>-web`, and the transcoder image is `<prefix>-transcoder`. Deployments create what is missing
 and never delete anything; deleting an instance is a manual operation. One deployment is one instance
 on one hostname; for a second instance in the same account, use another prefix and hostname.

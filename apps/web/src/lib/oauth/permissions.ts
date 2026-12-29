@@ -42,7 +42,7 @@ const tokenPermissions: Record<TokenScope, Permission> = {
   },
   "members:write": {
     label: msg`Invite members`,
-    description: msg`Create and revoke invitation links.`,
+    description: msg`Create and revoke invitation links, and back up this Streamist.`,
   },
   uploads: {
     label: msg`Upload files`,

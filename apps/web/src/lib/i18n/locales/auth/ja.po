@@ -151,8 +151,8 @@ msgid "Could not connect the app. Try again."
 msgstr "連携できませんでした。もう一度お試しください。"
 
 #: src/lib/oauth/permissions.ts:45
-msgid "Create and revoke invitation links."
-msgstr "招待リンクの作成と取り消し。"
+msgid "Create and revoke invitation links, and back up this Streamist."
+msgstr "招待リンクの作成と取り消し、このStreamistのバックアップ。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:212
 msgid "Create link"

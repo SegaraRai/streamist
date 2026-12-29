@@ -410,6 +410,7 @@ function buildInstance(
         },
         lastSucceededAt: ago(4 * HOUR - 62_000),
         nextRunAt: ahead(20 * HOUR),
+        blockedBy: null,
       },
     };
   }
@@ -449,6 +450,7 @@ function buildInstance(
       },
       lastSucceededAt: ago(3 * DAY),
       nextRunAt: ahead(22 * HOUR),
+      blockedBy: null,
     };
   } else if (mode === "backup-running") {
     backups = {
@@ -462,6 +464,7 @@ function buildInstance(
       },
       lastSucceededAt: ago(24 * HOUR),
       nextRunAt: ahead(24 * HOUR),
+      blockedBy: "running",
     };
   } else if (mode === "backup-ok") {
     backups = {
@@ -475,6 +478,7 @@ function buildInstance(
       },
       lastSucceededAt: ago(3 * HOUR - 80_000),
       nextRunAt: ahead(21 * HOUR),
+      blockedBy: null,
     };
   }
 

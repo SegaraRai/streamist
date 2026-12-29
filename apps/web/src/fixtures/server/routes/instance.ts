@@ -2,10 +2,49 @@ import { INVITATION_EXPIRY_DAYS } from "@streamist/core/account";
 import { createUuidV7 } from "@streamist/core/primitives";
 import { Hono } from "hono";
 
-import { ok, readJsonBody, type FixtureEnv, type FixtureInvitation } from "../store.ts";
+import { fail, ok, readJsonBody, type FixtureEnv, type FixtureInvitation } from "../store.ts";
+
+/** How long a backup started in the preview runs. */
+const FIXTURE_BACKUP_MILLIS = 5_000;
 
 export const instanceRoutes = new Hono<FixtureEnv>()
   .get("/backups", (c) => ok(c, c.get("state").backups))
+  .post("/backups", (c) => {
+    const state = c.get("state");
+    const { backups } = state;
+    if (backups.blockedBy) {
+      return fail(c, 409, "backup_running", "A backup is already running");
+    }
+    const startedAt = new Date().toISOString();
+    const run = {
+      startedAt,
+      libraries: state.members.length,
+      failures: [],
+      error: null,
+    };
+    state.backups = {
+      ...backups,
+      latest: {
+        ...run,
+        finishedAt: null,
+        outcome: "running",
+      },
+      blockedBy: "running",
+    };
+    setTimeout(() => {
+      const finishedAt = new Date().toISOString();
+      state.backups = {
+        ...backups,
+        latest: {
+          ...run,
+          finishedAt,
+          outcome: "succeeded",
+        },
+        lastSucceededAt: finishedAt,
+      };
+    }, FIXTURE_BACKUP_MILLIS);
+    return ok(c, state.backups, 202);
+  })
   .get("/members", (c) =>
     ok(c, {
       members: [...c.get("state").members],

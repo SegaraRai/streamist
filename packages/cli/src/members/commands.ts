@@ -1,10 +1,44 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import type { Command } from "@commander-js/extra-typings";
+import type { BackupStatus } from "@streamist/core/maintenance";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 
+const BACKUP_POLL_MILLIS = 3_000;
+
 const date = (value: string) => new Date(value).toLocaleString();
+
+function printBackups(ctx: ReturnType<typeof contextOf>, status: BackupStatus) {
+  const { latest } = status;
+  if (latest && ["partial", "failed", "interrupted"].includes(latest.outcome)) {
+    process.exitCode = 1;
+  }
+  ctx.out.data(status, () => {
+    if (!latest) {
+      ctx.out.info(`No backup has run yet. The first runs ${date(status.nextRunAt)}.`);
+      return;
+    }
+    const outcome =
+      latest.outcome === "succeeded"
+        ? pc.green("succeeded")
+        : latest.outcome === "running"
+          ? "running"
+          : pc.red(latest.outcome);
+    ctx.out.fields([
+      ["Latest", `${date(latest.startedAt)}  ${outcome}`],
+      ["Libraries", String(latest.libraries)],
+      ["Error", latest.error ?? undefined],
+      ["Last complete", status.lastSucceededAt ? date(status.lastSucceededAt) : pc.dim("never")],
+      ["Next", date(status.nextRunAt)],
+    ]);
+    for (const failure of latest.failures) {
+      ctx.out.warn(failure);
+    }
+  });
+}
 
 /** Commands for the instance owner; they need the members permissions granted at login. */
 export function registerMembers(program: Command) {
@@ -43,43 +77,38 @@ export function registerMembers(program: Command) {
       });
     });
 
-  program
+  const backups = program
     .command("backups")
+    .description("Show backup status and start backups (instance owner only)");
+
+  backups
+    .command("status", { isDefault: true })
     .description(
-      "Show daily backup status; exits with code 1 if the latest backup was incomplete or failed (instance owner only)",
+      "Show backup status; exits with code 1 if the latest backup was incomplete or failed",
     )
     .action(async (_options, cmd) => {
       const ctx = contextOf(cmd);
-      const status = await (await ctx.client()).backups();
-      const { latest } = status;
-      if (latest && ["partial", "failed", "interrupted"].includes(latest.outcome)) {
-        process.exitCode = 1;
+      printBackups(ctx, await (await ctx.client()).backups());
+    });
+
+  backups
+    .command("run")
+    .description(
+      "Back up the accounts and every library now; exits with code 1 if the backup was incomplete or failed",
+    )
+    .option("--no-wait", "Return once the backup has started")
+    .action(async (options, cmd) => {
+      const ctx = contextOf(cmd);
+      const client = await ctx.client();
+      let status = await client.startBackup();
+      if (options.wait) {
+        ctx.out.info("Backing up…");
+        while (status.latest?.outcome === "running") {
+          await sleep(BACKUP_POLL_MILLIS);
+          status = await client.backups();
+        }
       }
-      ctx.out.data(status, () => {
-        if (!latest) {
-          ctx.out.info(`No backup has run yet. The first runs ${date(status.nextRunAt)}.`);
-          return;
-        }
-        const outcome =
-          latest.outcome === "succeeded"
-            ? pc.green("succeeded")
-            : latest.outcome === "running"
-              ? "running"
-              : pc.red(latest.outcome);
-        ctx.out.fields([
-          ["Latest", `${date(latest.startedAt)}  ${outcome}`],
-          ["Libraries", String(latest.libraries)],
-          ["Error", latest.error ?? undefined],
-          [
-            "Last complete",
-            status.lastSucceededAt ? date(status.lastSucceededAt) : pc.dim("never"),
-          ],
-          ["Next", date(status.nextRunAt)],
-        ]);
-        for (const failure of latest.failures) {
-          ctx.out.warn(failure);
-        }
-      });
+      printBackups(ctx, status);
     });
 
   const invitations = program

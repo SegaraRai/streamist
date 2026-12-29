@@ -5,6 +5,15 @@ export const BACKUP_TIME_UTC = {
 } as const;
 
 /**
+ * How close to the daily backup no other one can be started, so that the two never overlap: a run
+ * takes at most 15 minutes, and Cloudflare may start the daily one a little late.
+ */
+export const BACKUP_QUIET_MINUTES = {
+  before: 15,
+  after: 5,
+} as const;
+
+/**
  * Cron schedules for the API Worker. Both `apps/api/cloudflare.config.ts` and
  * `apps/api/src/ops/scheduled.ts` read from here so triggers and handlers stay in sync.
  */

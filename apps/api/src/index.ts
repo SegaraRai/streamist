@@ -34,6 +34,7 @@ export { Transcoder, TranscoderContainer } from "./jobs/transcoder.ts";
 export { TransformWorkflow } from "./jobs/workflow.ts";
 export { LibraryDurableObject } from "./library/durable-object.ts";
 export { LibraryQuerySandbox } from "./library/query-sandbox.ts";
+export { BackupWorkflow } from "./ops/backup-workflow.ts";
 export { PlaybackDurableObject } from "./playback/durable-object.ts";
 
 export const app = new Hono<AppEnv>();

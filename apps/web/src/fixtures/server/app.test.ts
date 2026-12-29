@@ -119,6 +119,17 @@ describe("fixture Hono server", () => {
     const backup = BackupStatusSchema.parse(backupBody.data);
     expect(backup.latest?.outcome).toBe("failed");
 
+    const startBackup = () =>
+      fixtureApp.request("/api/manage/instance/backups", {
+        method: "POST",
+        headers: cookie("instance-backup-failed"),
+      });
+    const startRes = await startBackup();
+    expect(startRes.status).toBe(202);
+    const started = BackupStatusSchema.parse(((await startRes.json()) as { data: unknown }).data);
+    expect(started).toMatchObject({ latest: { outcome: "running" }, blockedBy: "running" });
+    expect((await startBackup()).status).toBe(409);
+
     const createRes = await fixtureApp.request("/api/manage/instance/invitations", {
       method: "POST",
       headers: { "content-type": "application/json", ...cookie("instance-typical") },

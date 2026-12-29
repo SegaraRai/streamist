@@ -76,6 +76,12 @@ after 90 days; Durable Object point-in-time recovery covers shorter windows. Eac
 in the `backup_runs` table, and the instance owner can inspect the latest run on the Instance
 page, via `streamist backups`, or via the `get_backup_status` agent tool.
 
+The owner can also start a backup there, with `streamist backups run`, or with the `start_backup`
+agent tool, for example before a risky deployment. It runs in the `<prefix>-backup` Workflow and is
+stored like a daily one. It is refused while another backup runs, and from 15 minutes before the
+daily one until 5 minutes after it: a library drops the backup it is still sending when it makes
+another.
+
 See [deploy/RESTORE.md](../deploy/RESTORE.md) for restoring a library from a backup. The media
 bucket is not backed up: backups store file keys and metadata, not the media objects themselves.
 

@@ -1,4 +1,4 @@
-// Instance member management, registration invitations, and daily backup status.
+// Instance member management, registration invitations, and backups.
 // All routes require `members` scopes, which are restricted to the instance owner.
 
 import {
@@ -20,7 +20,7 @@ import findInvitationFor from "../accounts-db/auth/find-invitation-for.sql";
 import listInvitations from "../accounts-db/auth/list-invitations.sql";
 import listMembers from "../accounts-db/auth/list-members.sql";
 import revokeInvitation from "../accounts-db/auth/revoke-invitation.sql";
-import { backupStatus } from "../ops/backups.ts";
+import { backupStatus, startManualBackup } from "../ops/backups.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { defineAppHandler, requireScope, type AppEnv } from "./principal.ts";
 
@@ -72,6 +72,23 @@ instance.get("/backups", requireScope("members:read"), async (context) => {
     ok: true,
     data: await backupStatus(context.env.ACCOUNTS, Date.now()),
   });
+});
+
+instance.post("/backups", requireScope("members:write"), async (context) => {
+  const now = Date.now();
+  const result = await startManualBackup(context.env, now);
+  if (!result.started) {
+    return result.blockedBy === "running"
+      ? jsonError("A backup is already running", 409, "backup_running")
+      : jsonError("The daily backup is about to run", 409, "backup_scheduled");
+  }
+  return context.json(
+    {
+      ok: true,
+      data: await backupStatus(context.env.ACCOUNTS, now),
+    },
+    202,
+  );
 });
 
 instance.get("/invitations", requireScope("members:read"), async (context) => {

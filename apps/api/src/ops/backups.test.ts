@@ -5,7 +5,14 @@ import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { stubFixedLengthStream } from "../../tests/fixed-length-stream.ts";
 import type { Env } from "../env.ts";
-import { backupStatus, exportD1Backup, nextBackupAt, runScheduledBackups } from "./backups.ts";
+import {
+  backupStatus,
+  exportD1Backup,
+  nextBackupAt,
+  runBackup,
+  runScheduledBackups,
+  startManualBackup,
+} from "./backups.ts";
 
 /** In-memory SQLite mock of D1 that blocks reads from internal `_cf_` tables like production D1. */
 function fakeD1(db: DatabaseSync, refuse = /FROM\s+"_cf_/iu): D1Database {
@@ -183,6 +190,87 @@ it("backs up all libraries and prunes run records older than the backup retentio
   ).toEqual([]);
   expect(await backupStatus(env.ACCOUNTS, Date.now())).toMatchObject({
     latest: { outcome: "succeeded", libraries: 2, failures: [] },
+  });
+});
+
+/** An instance whose Workflows run when `finish` is called. */
+function manual(db: DatabaseSync, broken = "none") {
+  const { env, written } = instance(db, undefined, broken);
+  const created: { generation: string; startedAt: number }[] = [];
+  Object.assign(env, {
+    BACKUP_WORKFLOW: {
+      create: async ({ params }: { params: (typeof created)[number] }) => {
+        created.push(params);
+        return { id: "workflow" };
+      },
+    },
+  });
+  const finish = async () => {
+    const { generation, startedAt } = created.at(-1)!;
+    await runBackup(env, generation, startedAt);
+  };
+  return { env, written, created, finish };
+}
+
+const NOON = Date.parse("2026-12-18T12:00:00Z");
+
+it("runs a backup that the owner starts, one at a time", async () => {
+  const { env, written, created, finish } = manual(accounts());
+  // Both pass the check of the time, and only one records its start.
+  const started = await Promise.all([startManualBackup(env, NOON), startManualBackup(env, NOON)]);
+  expect(started).toEqual([{ started: true }, { started: false, blockedBy: "running" }]);
+  expect(created).toHaveLength(1);
+  expect(await backupStatus(env.ACCOUNTS, NOON)).toMatchObject({
+    latest: { outcome: "running" },
+    blockedBy: "running",
+  });
+  await finish();
+  expect(written.filter((key) => key.includes("/library/"))).toHaveLength(2);
+  expect(await backupStatus(env.ACCOUNTS, NOON)).toMatchObject({
+    latest: { outcome: "succeeded", libraries: 2 },
+    blockedBy: null,
+  });
+  expect(await startManualBackup(env, NOON + 1)).toEqual({ started: true });
+});
+
+it("lets the owner start a backup again after one was interrupted", async () => {
+  const { env } = manual(accounts());
+  await startManualBackup(env, NOON);
+  const minutes = (count: number) => NOON + count * 60_000;
+  expect(await startManualBackup(env, minutes(19))).toMatchObject({ blockedBy: "running" });
+  expect((await backupStatus(env.ACCOUNTS, minutes(20))).latest?.outcome).toBe("interrupted");
+  expect(await startManualBackup(env, minutes(20))).toEqual({ started: true });
+});
+
+it.each([
+  ["02:59:59", null],
+  ["03:00:00", "scheduled"],
+  ["03:15:00", "scheduled"],
+  ["03:19:59", "scheduled"],
+  ["03:20:00", null],
+])("keeps manual backups away from the daily one: at %s, %s", async (time, blockedBy) => {
+  const { env, created } = manual(accounts());
+  const now = Date.parse(`2026-12-18T${time}Z`);
+  expect((await backupStatus(env.ACCOUNTS, now)).blockedBy).toBe(blockedBy);
+  expect(await startManualBackup(env, now)).toEqual(
+    blockedBy ? { started: false, blockedBy } : { started: true },
+  );
+  expect(created).toHaveLength(blockedBy ? 0 : 1);
+});
+
+it("records a manual backup whose Workflow cannot start as failed", async () => {
+  const { env } = manual(accounts());
+  Object.assign(env, {
+    BACKUP_WORKFLOW: {
+      create: async () => {
+        throw new Error("Workflows are unavailable");
+      },
+    },
+  });
+  await expect(startManualBackup(env, NOON)).rejects.toThrow("Workflows are unavailable");
+  expect(await backupStatus(env.ACCOUNTS, NOON)).toMatchObject({
+    latest: { outcome: "failed", error: "Workflows are unavailable" },
+    blockedBy: null,
   });
 });
 

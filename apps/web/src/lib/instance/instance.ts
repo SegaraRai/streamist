@@ -33,6 +33,23 @@ export async function getBackups(client: ClientContext): Promise<BackupStatus> {
   return ok(BackupStatusSchema).parse(await requestJson(client, "/manage/instance/backups")).data;
 }
 
+/** Starts a backup of the instance. It runs in the background: the returned status shows it. */
+export async function startBackup(client: ClientContext): Promise<BackupStatus> {
+  const response = await client.api.request("/manage/instance/backups", {
+    method: "POST",
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (response.ok) {
+    return ok(BackupStatusSchema).parse(body).data;
+  }
+  if (response.status === 409) {
+    throw new LocalizedError(
+      msg`A backup is running or about to run. Try again when it has finished.`,
+    );
+  }
+  throw new LocalizedError(msg`Could not start the backup.`);
+}
+
 /**
  * Returns whether backups require owner attention: either the latest run did not succeed,
  * or no complete backup has succeeded within the last 48 hours.

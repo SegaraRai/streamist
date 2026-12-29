@@ -74,6 +74,8 @@ it("registers all CLI commands without conflicts", () => {
   const subcommands = playback?.commands.map((cmd) => cmd.name()) ?? [];
   expect(subcommands).toContain("queue");
   expect(subcommands).toContain("enqueue");
+  const backups = program.commands.find((cmd) => cmd.name() === "backups");
+  expect(backups?.commands.map((cmd) => cmd.name())).toEqual(["status", "run"]);
   const attachment = program.commands.find((cmd) => cmd.name() === "attachment");
   expect(attachment?.commands.map((cmd) => cmd.name())).toEqual([
     "list",

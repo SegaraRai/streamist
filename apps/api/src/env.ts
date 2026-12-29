@@ -38,6 +38,11 @@ export interface TransformWorkflowBinding {
   }): Promise<{ id: string }>;
 }
 
+export interface BackupWorkflowParams {
+  generation: string;
+  startedAt: number;
+}
+
 export interface Env {
   ACCOUNTS: D1Database;
   MEDIA: R2Bucket;
@@ -48,6 +53,9 @@ export interface Env {
   LIBRARY_QUERIES: DurableObjectNamespace<LibraryQuerySandbox>;
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
+  BACKUP_WORKFLOW: {
+    create(options: { params: BackupWorkflowParams }): Promise<{ id: string }>;
+  };
   TRANSCODERS: DurableObjectNamespace<TranscoderContainer>;
   STAGE: "local" | "production";
   RELEASE_ID: string;

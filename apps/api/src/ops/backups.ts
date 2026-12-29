@@ -15,14 +15,22 @@ import latestBackupRun from "../accounts-db/ops/latest-backup-run.sql";
 import listBackupSchema from "../accounts-db/ops/list-backup-schema.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
 import startBackupRun from "../accounts-db/ops/start-backup-run.sql";
+import startManualBackupRun from "../accounts-db/ops/start-manual-backup-run.sql";
 import type { Env } from "../env.ts";
 import type { LibraryBackup } from "../library/backup.ts";
 import { sha256Hex } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
-import { BACKUP_TIME_UTC } from "./schedules.config.ts";
+import { BACKUP_QUIET_MINUTES, BACKUP_TIME_UTC } from "./schedules.config.ts";
 
-/** A run that has not finished after this long was stopped; a scheduled Worker runs 15 minutes. */
-const RUN_DEADLINE_MILLIS = 60 * 60 * 1_000;
+const MINUTE_MILLIS = 60 * 1_000;
+
+const DAY_MILLIS = 24 * 60 * MINUTE_MILLIS;
+
+/** A run that has not finished after this long was stopped: each may take 15 minutes. */
+const RUN_DEADLINE_MILLIS = 20 * MINUTE_MILLIS;
+
+/** Backup retention window in milliseconds; matches the R2 lifecycle rule in `setup.ts`. */
+export const BACKUP_RETENTION_MILLIS = BACKUP_RETENTION_DAYS * DAY_MILLIS;
 
 export interface BackupObject {
   body: ArrayBuffer;
@@ -203,18 +211,24 @@ export async function writeBackupManifest(
   return backup;
 }
 
-/** Backup retention window in milliseconds; matches the R2 lifecycle rule in `setup.ts`. */
-export const BACKUP_RETENTION_MILLIS = BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1_000;
-
 /** Returns the next scheduled backup timestamp (ms) after `now`. */
 export function nextBackupAt(now: number): number {
   const today = new Date(now);
   today.setUTCHours(BACKUP_TIME_UTC.hour, BACKUP_TIME_UTC.minute, 0, 0);
   const at = today.getTime();
-  return at > now ? at : at + 24 * 60 * 60 * 1_000;
+  return at > now ? at : at + DAY_MILLIS;
 }
 
-/** Backs up the accounts D1 database and every user library, recording run status in D1. */
+/** Whether the daily backup is about to start, or may be starting a little late. */
+function nearDailyBackup(now: number): boolean {
+  const next = nextBackupAt(now);
+  return (
+    next - now <= BACKUP_QUIET_MINUTES.before * MINUTE_MILLIS ||
+    now - (next - DAY_MILLIS) < BACKUP_QUIET_MINUTES.after * MINUTE_MILLIS
+  );
+}
+
+/** Records the start of the daily backup and runs it. */
 export async function runScheduledBackups(env: Env, scheduledTime: number): Promise<void> {
   const generation = backupGeneration(scheduledTime);
   const now = Date.now();
@@ -227,7 +241,73 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
       startedAt: now,
     }),
   ]);
-  const outcome = { libraries: 0, failures: [] as string[] };
+  await runBackup(env, generation, scheduledTime);
+}
+
+/**
+ * Starts a backup in the background for the instance owner, unless one is running or the daily one
+ * is close: a library drops the backup it is still sending when it makes another.
+ */
+export async function startManualBackup(
+  env: Env,
+  now: number,
+): Promise<
+  | {
+      started: true;
+    }
+  | {
+      started: false;
+      blockedBy: "running" | "scheduled";
+    }
+> {
+  if (nearDailyBackup(now)) {
+    return {
+      started: false,
+      blockedBy: "scheduled",
+    };
+  }
+  const generation = backupGeneration(now);
+  const run = await startManualBackupRun.run(env.ACCOUNTS, {
+    generation,
+    startedAt: now,
+    stoppedBefore: now - RUN_DEADLINE_MILLIS,
+  });
+  if (!run) {
+    return { started: false, blockedBy: "running" };
+  }
+  try {
+    await env.BACKUP_WORKFLOW.create({
+      params: {
+        generation,
+        startedAt: now,
+      },
+    });
+  } catch (error) {
+    await finishBackupRun.run(env.ACCOUNTS, {
+      finishedAt: Date.now(),
+      libraries: 0,
+      failures: "[]",
+      error: diagnosticError(error).errorMessage,
+      generation,
+    });
+    throw error;
+  }
+  return { started: true };
+}
+
+/**
+ * Backs up the accounts D1 database and every user library, recording the outcome of the run that
+ * `generation` names in D1.
+ */
+export async function runBackup(
+  env: Env,
+  generation: string,
+  scheduledTime: number,
+): Promise<void> {
+  const outcome = {
+    libraries: 0,
+    failures: [] as string[],
+  };
   let stopped: string | null = null;
   try {
     await backUpEverything(env, scheduledTime, generation, outcome);
@@ -342,7 +422,7 @@ export function backupRunSummary(row: BackupRunRow, now: number): z.infer<typeof
     finishedAt: row.finished_at === null ? null : new Date(row.finished_at).toISOString(),
     outcome:
       row.finished_at === null
-        ? now - row.started_at > RUN_DEADLINE_MILLIS
+        ? now - row.started_at >= RUN_DEADLINE_MILLIS
           ? "interrupted"
           : "running"
         : row.error !== null
@@ -356,16 +436,19 @@ export function backupRunSummary(row: BackupRunRow, now: number): z.infer<typeof
   });
 }
 
-/** Returns the daily backup status summary shown to the instance owner. */
+/** Returns the backup status summary shown to the instance owner. */
 export async function backupStatus(database: D1Database, now: number): Promise<BackupStatus> {
   const [row, succeeded] = await batch(database, [
     latestBackupRun.bindParams(),
     lastSucceededBackup.bindParams(),
   ]);
   const finishedAt = succeeded?.finished_at;
+  const latest = row ? backupRunSummary(row, now) : null;
   return BackupStatusSchema.parse({
-    latest: row ? backupRunSummary(row, now) : null,
+    latest,
     lastSucceededAt: finishedAt ? new Date(finishedAt).toISOString() : null,
     nextRunAt: new Date(nextBackupAt(now)).toISOString(),
+    blockedBy:
+      latest?.outcome === "running" ? "running" : nearDailyBackup(now) ? "scheduled" : null,
   });
 }

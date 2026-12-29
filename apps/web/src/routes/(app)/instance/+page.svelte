@@ -14,6 +14,7 @@
     backupsNeedAttention,
     createInvitation,
     revokeInvitation,
+    startBackup,
     type CreatedInvitation,
     type Invitation,
   } from "#lib/instance/instance.ts";
@@ -54,6 +55,7 @@
   const invitations = $derived(shown(invitationList.state));
   const backupStatus = useKept(() => (app.instanceOwner ? answers.backups : null));
   const backups = $derived(shown(backupStatus.state));
+  const backupBlock = $derived(backups?.blockedBy ?? null);
 
   let username = $state("");
   let creating = $state(false);
@@ -61,6 +63,8 @@
   let created = $state<CreatedInvitation | null>(null);
   let copied = $state(false);
   let revokeDialog = $state<HTMLDialogElement>();
+  let startingBackup = $state(false);
+  let backupError = $state<MessageDescriptor | null>(null);
   let selected = $state<Invitation>();
   let revokeError = $state<MessageDescriptor | null>(null);
 
@@ -96,6 +100,38 @@
       creating = false;
     }
   }
+
+  async function backUp() {
+    if (startingBackup) {
+      return;
+    }
+    startingBackup = true;
+    backupError = null;
+    try {
+      answers.backups.set(await startBackup(client));
+    } catch (error) {
+      backupError = describe(error);
+      await answers.backups.load();
+    } finally {
+      startingBackup = false;
+    }
+  }
+
+  // Follows a running backup to its end, and unlocks the button once the daily one is over.
+  $effect(() => {
+    if (!backupBlock) {
+      return;
+    }
+    const timer = setInterval(
+      () => {
+        void answers.backups.load();
+      },
+      backupBlock === "running" ? 3_000 : 30_000,
+    );
+    return () => {
+      clearInterval(timer);
+    };
+  });
 
   async function copy(url: string) {
     await navigator.clipboard.writeText(url);
@@ -159,6 +195,24 @@
       title={$t`Backups`}
       description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for ${BACKUP_RETENTION_DAYS} days.`}
     >
+      {#snippet actions()}
+        <button
+          {...style("button-secondary")}
+          type="button"
+          disabled={!backups || backupBlock !== null || startingBackup}
+          onclick={() => {
+            void backUp();
+          }}
+        >
+          <span {...style("icon-lucide--database-backup flex-none")}></span>
+          {$t`Back up now`}
+        </button>
+      {/snippet}
+      {#if backupError}
+        <p {...style("mb-4 px-1 text-sm text-danger select-text")} role="alert">
+          {$t(backupError)}
+        </p>
+      {/if}
       {#if backupStatus.state.status === "failed"}
         <p {...style("px-1 pb-5 text-sm text-danger select-text")} role="alert">
           {$t`Could not load backup status.`}
@@ -230,7 +284,11 @@
           {/if}
         </div>
         <p {...style("mt-3 px-1 text-sm text-muted tabular-nums select-text")}>
-          {$t`Next backup runs ${date(backups.nextRunAt)}.`}
+          {#if backupBlock === "scheduled"}
+            {$t`The daily backup is about to run, so you cannot start another one now.`}
+          {:else}
+            {$t`Next backup runs ${date(backups.nextRunAt)}.`}
+          {/if}
         </p>
       {:else}
         <p {...style("px-1 pb-5 text-sm text-muted")}>

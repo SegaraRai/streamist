@@ -99,6 +99,7 @@ export function apiWorker() {
         Transcoder: exports.durableObject({ storage: "sqlite" }),
         TranscoderContainer: exports.durableObject({ storage: "sqlite", container: transcoder }),
         TransformWorkflow: exports.workflow({ name: names.transformWorkflow }),
+        BackupWorkflow: exports.workflow({ name: names.backupWorkflow }),
       },
       env: {
         ACCOUNTS: bindings.d1({ name: names.accounts }),
@@ -126,6 +127,11 @@ export function apiWorker() {
           name: names.transformWorkflow,
           worker: names.api,
           exportName: "TransformWorkflow",
+        }),
+        BACKUP_WORKFLOW: bindings.workflow({
+          name: names.backupWorkflow,
+          worker: names.api,
+          exportName: "BackupWorkflow",
         }),
         STAGE: bindings.text(deployed ? "production" : "local"),
         RELEASE_ID: bindings.text(process.env.STREAMIST_API_RELEASE_ID?.trim() || "local"),
