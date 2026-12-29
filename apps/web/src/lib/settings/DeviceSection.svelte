@@ -8,6 +8,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import { parseAccentColor } from "#lib/theme/theme-colors.ts";
   import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";
+  import { platform } from "#platform/client";
 
   import ClosingRow from "./ClosingRow.svelte";
   import SettingsSection from "./SettingsSection.svelte";
@@ -64,7 +65,11 @@
 <SettingsSection
   id="this-device"
   title={$t`This device`}
-  description={$t`Preferences stored only in this browser on this device.`}
+  description={
+    platform === "web"
+      ? $t`Preferences stored only in this browser on this device.`
+      : $t`Preferences stored only on this device.`
+  }
 >
   <div {...style("grid settings-card")}>
     <form

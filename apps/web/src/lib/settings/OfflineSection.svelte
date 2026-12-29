@@ -52,7 +52,11 @@
 <SettingsSection
   id="offline"
   title={$t`Offline & storage`}
-  description={$t`Your library is always kept on this device. Save music offline from its action menu.`}
+  description={
+    platform === "web"
+      ? $t`Save music offline from its action menu. Without a connection, only the music saved in this browser is shown.`
+      : $t`Your library is always kept on this device. Save music offline from its action menu.`
+  }
 >
   <div {...style("item-list")}>
     <div {...style("item-row")}>
