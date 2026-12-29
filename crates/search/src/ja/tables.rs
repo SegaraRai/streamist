@@ -1,4 +1,4 @@
-//! The tables of `packages/core`, taken out of its sources, so that there is one copy to maintain.
+//! The tables of kanji, which `packages/core` reads from the same files.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -7,31 +7,27 @@ use std::{
 
 use crate::chars::is_han;
 
-const VARIANTS: &str =
-    include_str!("../../../../packages/core/src/search/ja/generated/kanji-variants.ts");
-const MORE_VARIANTS: &str = include_str!("../../../../packages/core/src/search/ja/variants.ts");
-const BY_READING: &str =
-    include_str!("../../../../packages/core/src/search/ja/generated/kanji-by-reading.ts");
-const MORE_READINGS: &str =
-    include_str!("../../../../packages/core/src/search/ja/kanji-readings.ts");
-
-/// The lines of a template literal without escapes or placeholders: `const NAME = \`…\`;`.
-fn table(source: &'static str, name: &str) -> impl Iterator<Item = &'static str> {
-    let start = format!("const {name} = `");
-    let rest = source
-        .split_once(&start)
-        .unwrap_or_else(|| panic!("{name} is not where it was"))
-        .1;
-    let text = rest.split_once("`;").map_or(rest, |(text, _)| text);
-    text.lines().filter(|line| !line.is_empty())
+/// Reads a JSON file of `packages/core/src/search/ja`, whose README explains each.
+macro_rules! data {
+    ($file:literal) => {
+        serde_json::from_str(include_str!(concat!(
+            "../../../../packages/core/src/search/ja/",
+            $file
+        )))
+        .expect(concat!($file, " fits its type"))
+    };
 }
 
+/// Strings by a string, as most of the files have them.
+type Texts = HashMap<&'static str, &'static str>;
+
 static COMMON: LazyLock<HashMap<char, char>> = LazyLock::new(|| {
+    let variants: Texts = data!("generated/kanji-variants.json");
+    let more: Texts = data!("more-kanji-variants.json");
     let mut common = HashMap::new();
-    for line in table(VARIANTS, "KANJI_VARIANTS").chain(table(MORE_VARIANTS, "MORE_VARIANTS")) {
-        let mut forms = line.chars();
-        if let Some(kanji) = forms.next() {
-            common.extend(forms.map(|other| (other, kanji)));
+    for (kanji, others) in variants.into_iter().chain(more) {
+        if let Some(kanji) = kanji.chars().next() {
+            common.extend(others.chars().map(|other| (other, kanji)));
         }
     }
     common
@@ -59,30 +55,23 @@ pub struct Readings {
 }
 
 pub static READINGS: LazyLock<Readings> = LazyLock::new(|| {
+    let by_reading: Texts = data!("generated/kanji-by-reading.json");
+    let more: Texts = data!("more-kanji-by-reading.json");
     let mut kanji: HashMap<char, Vec<&'static str>> = HashMap::new();
-    for line in table(BY_READING, "KANJI_BY_READING").chain(table(MORE_READINGS, "MORE_BY_READING"))
-    {
-        let end = line
-            .find(|each| !matches!(each, 'ぁ'..='ゖ' | 'ー'))
-            .unwrap_or(line.len());
-        let (reading, characters) = line.split_at(end);
-        let mut seen = HashSet::new();
-        for character in characters.chars().map(fold_kanji) {
-            if seen.insert(character) {
-                kanji.entry(character).or_default().push(reading);
-            }
+    for (reading, characters) in by_reading.into_iter().chain(more) {
+        let characters: HashSet<_> = characters.chars().map(fold_kanji).collect();
+        for character in characters {
+            kanji.entry(character).or_default().push(reading);
         }
     }
+    let word_readings: HashMap<&'static str, Vec<&'static str>> = data!("word-readings.json");
     let mut words: HashMap<char, Vec<Word>> = HashMap::new();
-    for line in table(MORE_READINGS, "WORD_READINGS") {
-        let mut parts = line.split(' ');
-        if let Some(word) = parts.next()
-            && let Some(first) = word.chars().next()
-        {
-            words.entry(first).or_default().push(Word {
-                word,
-                readings: parts.collect(),
-            });
+    for (word, readings) in word_readings {
+        if let Some(first) = word.chars().next() {
+            words
+                .entry(first)
+                .or_default()
+                .push(Word { word, readings });
         }
     }
     Readings { kanji, words }

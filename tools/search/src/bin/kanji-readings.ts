@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // Writes the data on kanji that Japanese search uses, from the single kanji data of Mozc: their
-// readings, and which are other forms of a common one.
+// readings, and which are other forms of a common one. `packages/core` and `crates/search` read
+// them.
 //
 //   vp run @streamist/tool-search#kanji-readings    after changing the revision below
 
@@ -27,36 +28,23 @@ async function linesOf(name: string, expected: string): Promise<string[]> {
   return source.normalize("NFKC").split("\n");
 }
 
-function write(output: string, source: string, code: string): void {
-  writeFileSync(
-    resolve(OUTPUT, output),
-    `// Written by tools/search/src/bin/kanji-readings.ts; do not edit.
-// From Mozc, Copyright 2010-2018, Google Inc., under the BSD 3-Clause License:
-// ${SOURCE}/${source}
-
-${code}`,
-  );
+function write(output: string, data: Record<string, string>): void {
+  writeFileSync(resolve(OUTPUT, output), `${JSON.stringify(data, null, 2)}\n`);
 }
 
-const readings = (
-  await linesOf(
-    "single_kanji.tsv",
-    "bfa6a4be1319a144f770ba281dfc04091a05320e334357f949b293dc5f9c3d0c",
-  )
-).flatMap((line) => {
-  const [reading = "", characters = ""] = line.split("\t");
-  const kanji = new Set(characters.match(/\p{Script=Han}/gu));
-  return /^[ぁ-ゖー]+$/u.test(reading) && kanji.size > 0 ? [reading + [...kanji].join("")] : [];
-});
-write(
-  "kanji-by-reading.ts",
+/** Each reading, in hiragana, with the kanji that have it. */
+const readings: Record<string, string> = {};
+for (const line of await linesOf(
   "single_kanji.tsv",
-  `/** One reading a line, in hiragana, followed by the kanji that have it. */
-export const KANJI_BY_READING = \`
-${readings.join("\n")}
-\`;
-`,
-);
+  "bfa6a4be1319a144f770ba281dfc04091a05320e334357f949b293dc5f9c3d0c",
+)) {
+  const [reading = "", characters = ""] = line.split("\t");
+  const kanji = [...new Set(characters.match(/\p{Script=Han}/gu))].join("");
+  if (/^[ぁ-ゖー]+$/u.test(reading) && kanji) {
+    readings[reading] = (readings[reading] ?? "") + kanji;
+  }
+}
+write("kanji-by-reading.json", readings);
 
 /**
  * Variant pairs excluded because they conflate unrelated kanji (e.g., 倦 is not a variant of 券).
@@ -85,14 +73,15 @@ for (const line of await linesOf(
     common.set(variant, original);
   }
 }
-const variants = Map.groupBy(common.keys(), commonest);
 write(
-  "kanji-variants.ts",
-  "variant_rule.txt",
-  `/** One common kanji a line, followed by its other forms. */
-export const KANJI_VARIANTS = \`
-${[...variants].map(([kanji, others]) => kanji + others.join("")).join("\n")}
-\`;
-`,
+  "kanji-variants.json",
+  Object.fromEntries(
+    Array.from(Map.groupBy(common.keys(), commonest), ([kanji, others]) => [
+      kanji,
+      others.join(""),
+    ]),
+  ),
 );
-console.info(`Wrote ${String(readings.length)} readings and ${String(common.size)} variants`);
+console.info(
+  `Wrote ${String(Object.keys(readings).length)} readings and ${String(common.size)} variants`,
+);

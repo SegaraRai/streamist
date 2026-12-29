@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { textMatcher, textPreparer } from "../matcher.ts";
-import { WORD_READINGS, kanjiReadings } from "./kanji-readings.ts";
+import { kanjiReadings } from "./kanji-readings.ts";
 import { japaneseReading, readingMatcher } from "./reading.ts";
+import wordReadings from "./word-readings.json" with { type: "json" };
 
 const rank = (query: string, ...texts: string[]) =>
   textMatcher(query, [japaneseReading])(textPreparer()(texts));
@@ -56,19 +59,29 @@ describe("searching Japanese", () => {
   });
 });
 
-it("ensures WORD_READINGS contains no entries already matched by single-kanji readings", () => {
+it("ensures word-readings.json contains no entries already matched by single-kanji readings", () => {
   const kanjiOnly = { kanji: kanjiReadings().kanji, words: new Map() };
-  const found = WORD_READINGS.trim()
-    .split("\n")
-    .flatMap((line) => {
-      expect(line).toMatch(/^\S+(?: [ぁ-ゖー]+)+$/u);
-      const [word, ...readings] = line.split(" ");
-      return (
-        readings
-          // Trailing character ensures the full reading matches, not just a prefix.
-          .filter((reading) => readingMatcher(`${reading}ん`, kanjiOnly)(`${word!}ん`))
-          .map((reading) => `${word!} ${reading}`)
-      );
-    });
+  const found = Object.entries(wordReadings).flatMap(([word, readings]) => {
+    expect(readings.length, word).toBeGreaterThan(0);
+    for (const reading of readings) {
+      expect(reading, word).toMatch(/^[ぁ-ゖー]+$/u);
+    }
+    return (
+      readings
+        // Trailing character ensures the full reading matches, not just a prefix.
+        .filter((reading) => readingMatcher(`${reading}ん`, kanjiOnly)(`${word}ん`))
+        .map((reading) => `${word} ${reading}`)
+    );
+  });
   expect(found).toEqual([]);
 });
+
+// Parsers keep only the last of the entries with the same key.
+it.each(["more-kanji-by-reading.json", "more-kanji-variants.json", "word-readings.json"])(
+  "has each key of %s once",
+  (file) => {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    const keys = Array.from(source.matchAll(/^ {2}"(.+?)":/gmu), ([, key]) => key);
+    expect(keys).toEqual(Object.keys(JSON.parse(source) as object));
+  },
+);

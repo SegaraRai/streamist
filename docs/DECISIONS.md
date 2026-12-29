@@ -172,7 +172,7 @@ condition changes, not simply because an alternative becomes popular.
   analyzers pick a single reading, which works well for titles but frequently misreads personal
   names (such as 陽菜 or 結衣), and require ~18 MB dictionaries. A per-kanji reading table is
   ~50 KB compressed and requires no extra per-library storage, at the cost of broader matches on
-  short queries. `WORD_READINGS` is limited to common words to avoid maintaining a full
+  short queries. `word-readings.json` is limited to common words to avoid maintaining a full
   dictionary; rare names and title-specific readings belong in sort names, which search indexes
   regardless of language.
 - **Search normalizes kanji variants to a single canonical form**, such as 髙/高 and 櫻/桜,
