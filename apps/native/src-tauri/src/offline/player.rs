@@ -1,9 +1,7 @@
 //! Local SQLite persistence for the native playback session: last queue state, unsent play
 //! history entries.
 
-use rusqlite::{OptionalExtension, params};
-
-use super::{database::Database, library::LibraryError};
+use super::{database::Database, library::LibraryError, queries::*};
 
 type Result<T> = std::result::Result<T, LibraryError>;
 
@@ -17,46 +15,40 @@ pub struct Opening {
 
 impl Database {
     pub fn player(&self, account: &str, profile: &str) -> Result<Option<String>> {
-        Ok(self
-            .lock()
-            .prepare_cached("SELECT state FROM player WHERE account = ?1 AND profile = ?2")?
-            .query_row([account, profile], |row| row.get(0))
-            .optional()?)
+        Ok(GetPlayer { account, profile }.run(&self.lock())?)
     }
 
     pub fn save_player(&self, account: &str, profile: &str, state: &str) -> Result<()> {
-        self.lock()
-            .prepare_cached(
-                "INSERT OR REPLACE INTO player (account, profile, state) VALUES (?1, ?2, ?3)",
-            )?
-            .execute([account, profile, state])?;
+        PutPlayer {
+            account,
+            profile,
+            state,
+        }
+        .run(&self.lock())?;
         Ok(())
     }
 
     pub fn opening(&self) -> Result<Option<Opening>> {
-        Ok(self
-            .lock()
-            .query_row("SELECT account, profile, message FROM opening", [], |row| {
-                Ok(Opening {
-                    account: row.get(0)?,
-                    profile: row.get(1)?,
-                    message: row.get(2)?,
-                })
-            })
-            .optional()?)
+        let opening = GetOpening.run(&self.lock())?;
+        Ok(opening.map(|row| Opening {
+            account: row.account,
+            profile: row.profile,
+            message: row.message,
+        }))
     }
 
     pub fn save_opening(&self, opening: &Opening) -> Result<()> {
-        self.lock().execute(
-            "INSERT OR REPLACE INTO opening (only, account, profile, message)
-             VALUES (0, ?1, ?2, ?3)",
-            [&opening.account, &opening.profile, &opening.message],
-        )?;
+        PutOpening {
+            account: &opening.account,
+            profile: &opening.profile,
+            message: &opening.message,
+        }
+        .run(&self.lock())?;
         Ok(())
     }
 
     pub fn forget_opening(&self) -> Result<()> {
-        self.lock().execute("DELETE FROM opening", [])?;
+        DeleteOpening.run(&self.lock())?;
         Ok(())
     }
 
@@ -68,28 +60,25 @@ impl Database {
         play: &str,
         open: bool,
     ) -> Result<()> {
-        self.lock()
-            .prepare_cached(
-                "INSERT OR REPLACE INTO play (account, profile, id, open, play)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-            )?
-            .execute(params![account, profile, id, open, play])?;
+        PutPlay {
+            account,
+            profile,
+            id,
+            open,
+            play,
+        }
+        .run(&self.lock())?;
         Ok(())
     }
 
     /// Returns up to `limit` completed unsent plays ordered oldest-first as a JSON array.
     pub fn waiting_plays(&self, account: &str, profile: &str, limit: u32) -> Result<String> {
-        let connection = self.lock();
-        // Play IDs are time-ordered UUIDv7 strings.
-        let plays = connection
-            .prepare_cached(
-                "SELECT play FROM play WHERE account = ?1 AND profile = ?2 AND NOT open
-                 ORDER BY id LIMIT ?3",
-            )?
-            .query_map(params![account, profile, limit], |row| {
-                row.get::<_, String>(0)
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let plays = ListWaitingPlays {
+            account,
+            profile,
+            limit: limit.into(),
+        }
+        .run(&self.lock())?;
         Ok(format!("[{}]", plays.join(",")))
     }
 
@@ -97,17 +86,19 @@ impl Database {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         for id in ids {
-            transaction
-                .prepare_cached("DELETE FROM play WHERE account = ?1 AND profile = ?2 AND id = ?3")?
-                .execute([account, profile, id])?;
+            DeletePlay {
+                account,
+                profile,
+                id,
+            }
+            .run(&transaction)?;
         }
         Ok(transaction.commit()?)
     }
 
     /// Marks any open plays left over from a previous run as closed so they can be uploaded.
     pub fn end_open_plays(&self) -> Result<()> {
-        self.lock()
-            .execute("UPDATE play SET open = 0 WHERE open", [])?;
+        EndOpenPlays.run(&self.lock())?;
         Ok(())
     }
 }

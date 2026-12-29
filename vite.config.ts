@@ -152,6 +152,7 @@ export default defineConfig({
           "check:licenses-native",
           "check:licenses-transcoder",
           "check:release",
+          "check:queries",
           "check:routes",
           "@streamist/web#i18n:check",
           "@streamist/client#check",
@@ -164,6 +165,7 @@ export default defineConfig({
           "@streamist/tool-ci#check",
           "@streamist/tool-contracts#check",
           "@streamist/tool-search#check",
+          "@streamist/tool-rusqlite#check",
         ],
       },
       "check:release": {
@@ -174,6 +176,23 @@ export default defineConfig({
       "check:routes": {
         command: "",
         dependsOn: ["@streamist/web#check:routes"],
+      },
+      // The Rust code of the SQL files of the native apps is up to date, and fits their schemas.
+      "check:queries": {
+        command: "node tools/rusqlite/src/bin/queries.ts --check",
+        cache: {
+          input: [
+            "rust-toolchain.toml",
+            "pnpm-lock.yaml",
+            "tools/rusqlite/src/**",
+            "crates/library/src/schema.sql",
+            "crates/library/src/queries.rs",
+            "crates/library/src/queries/**",
+            "apps/native/src-tauri/src/offline/migrations/**",
+            "apps/native/src-tauri/src/offline/queries.rs",
+            "apps/native/src-tauri/src/offline/queries/**",
+          ],
+        },
       },
       // The licenses that ship with each program follow the lockfiles and the vendored libraries.
       "check:licenses": {
@@ -310,10 +329,12 @@ export default defineConfig({
         dependsOn: ["@streamist/web#format:styles"],
         cache: false,
       },
-      // Auto-fixes formatting and style issues checked by `check:fast` and `lint`. Catalog
-      // extraction runs last because formatting shifts source line numbers.
+      // Writes the Rust code of SQL files, and auto-fixes formatting and style issues checked by
+      // `check:fast` and `lint`. Catalog extraction runs last because formatting shifts source line
+      // numbers.
       fix: {
-        command: "vp run format && vp run @streamist/web#i18n:compile",
+        command:
+          "node tools/rusqlite/src/bin/queries.ts && vp run format && vp run @streamist/web#i18n:compile",
         cache: false,
       },
       test: {
@@ -481,7 +502,13 @@ export default defineConfig({
       },
       "verify:native-rust": {
         command: "",
-        dependsOn: ["format:check", "format:rust", "test:native-rust", "test:native-web"],
+        dependsOn: [
+          "format:check",
+          "format:rust",
+          "check:queries",
+          "test:native-rust",
+          "test:native-web",
+        ],
       },
       "verify:tooling": {
         command: "",

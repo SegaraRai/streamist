@@ -1,6 +1,6 @@
 use std::{collections::HashSet, fmt::Write};
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::value::RawValue;
 use streamist_search::{ComparedName, artist_name_key, name_sort_key};
@@ -8,6 +8,7 @@ use streamist_search::{ComparedName, artist_name_key, name_sort_key};
 use crate::{
     ArtistCounts, Kind, Reader, Result, Store, StretchRequest,
     ids::pack_ids,
+    queries::*,
     request::{Played, Request},
 };
 
@@ -105,7 +106,7 @@ pub fn answer(
         Request::TrackIds { of, started_at } => {
             let started_at = match started_at {
                 Some(started_at) => started_at.clone(),
-                None => start_time(connection, copy)?,
+                None => GetStartTime { copy }.run(connection)?,
             };
             let ids = match of {
                 Played::Library => reader.context_tracks(None, &started_at)?,
@@ -154,16 +155,6 @@ pub fn answer(
     }
 }
 
-/// When a queue starts: now, but no earlier than the last track was added, by whatever clock.
-fn start_time(connection: &Connection, copy: i64) -> Result<String> {
-    Ok(connection.query_row(
-        "SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), COALESCE(MAX(created), ''))
-         FROM item WHERE copy = ?1 AND type = 'track'",
-        [copy],
-        |row| row.get(0),
-    )?)
-}
-
 #[derive(Clone, Debug)]
 struct Named {
     id: String,
@@ -173,22 +164,17 @@ struct Named {
 
 /// The names of all albums or artists.
 fn names_of(connection: &Connection, copy: i64, kind: Kind) -> Result<Vec<Named>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT item.id,
-           COALESCE(json_extract(entity.value, '$.title'), json_extract(entity.value, '$.name'), ''),
-           COALESCE(json_extract(entity.value, '$.aliases'), '[]')
-         FROM item CROSS JOIN entity USING (n)
-         WHERE item.copy = ?1 AND item.type = ?2 ORDER BY item.id",
-    )?;
-    let rows = statement.query_map(params![copy, kind.name()], |row| {
-        Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
-    })?;
-    rows.map(|row| {
-        let (id, title, aliases) = row?;
+    ListNames {
+        copy,
+        r#type: kind.name(),
+    }
+    .run(connection)?
+    .into_iter()
+    .map(|row| {
         Ok(Named {
-            id,
-            title,
-            aliases: serde_json::from_str(&aliases)?,
+            id: row.id,
+            title: row.title,
+            aliases: serde_json::from_str(&row.aliases)?,
         })
     })
     .collect()
@@ -196,8 +182,6 @@ fn names_of(connection: &Connection, copy: i64, kind: Kind) -> Result<Vec<Named>
 
 fn artists_named(connection: &Connection, copy: i64, names: &[String]) -> Result<Vec<Artist>> {
     let wanted: HashSet<String> = names.iter().map(|name| artist_name_key(name)).collect();
-    let mut credits =
-        connection.prepare_cached("SELECT COUNT(*) FROM credit WHERE copy = ?1 AND artist = ?2")?;
     names_of(connection, copy, Kind::Artist)?
         .into_iter()
         .filter(|artist| {
@@ -207,7 +191,7 @@ fn artists_named(connection: &Connection, copy: i64, names: &[String]) -> Result
         })
         .map(|Named { id, title, aliases }| {
             Ok(Artist {
-                credits: credits.query_row(params![copy, id], |row| row.get(0))?,
+                credits: CountCredits { copy, artist: &id }.run(connection)?,
                 id,
                 title,
                 aliases,

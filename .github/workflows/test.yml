@@ -249,6 +249,7 @@ jobs:
         shell: bash
         run: |
           cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --all --check
+          vp run check:queries
           if [[ "${STREAMIST_NATIVE_WEB_PREBUILT:-}" != true ]]; then
             vp run --filter @streamist/web build:windows
             export STREAMIST_NATIVE_WEB_PREBUILT=true

@@ -9,6 +9,7 @@ mod folder;
 mod library;
 mod model;
 mod player;
+mod queries;
 mod service;
 pub mod sync;
 

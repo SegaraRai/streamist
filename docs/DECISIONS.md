@@ -305,6 +305,11 @@ condition changes, not simply because an alternative becomes popular.
   optimistically, and flushed by code shared with the web app, which gives the host the resulting
   entities to show in lists and searches; so the host has no second implementation of edits. Revisit if offline edits must
   flush while no page is open or be visible in Android Auto.
+- **Reylo checks the SQL of the native apps, but a generator of our own writes the Rust code.** The
+  Rust code that Reylo writes needs sqlx. sqlx is asynchronous, while the host reads and writes in
+  short synchronous transactions, and sqlx 0.9 cannot be linked beside rusqlite 0.44, so that all
+  would have to move at once. Only the search puts its SQL together in Rust, as its conditions follow
+  the words of the query. Revisit when Reylo supports rusqlite.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.
 - **The Windows title bar is drawn by the pages, with native overlay windows over its buttons.**

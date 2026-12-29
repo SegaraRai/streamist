@@ -7,115 +7,19 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, Transaction};
+use serde_json::json;
 use streamist_library::ArtistCounts;
 
-use super::{OfflineTrack, SavedTrack, Snapshot};
+use super::{OfflineTrack, SavedTrack, Snapshot, queries::*};
 
-/// Initial schema: a `track` row with `queued IS NULL` is saved locally; `file` tracks stored
-/// media files shared across all profiles of an account.
-const SCHEMA: &str = "
-CREATE TABLE library (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  revision INTEGER NOT NULL,
-  session TEXT NOT NULL,
-  profile_id TEXT,
-  PRIMARY KEY (account, profile)
-) WITHOUT ROWID;
-CREATE TABLE entity (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  key TEXT NOT NULL,
-  value TEXT NOT NULL,
-  PRIMARY KEY (account, profile, key)
-) WITHOUT ROWID;
-CREATE TABLE track (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  id TEXT NOT NULL,
-  path TEXT NOT NULL,
-  bytes INTEGER NOT NULL,
-  queued INTEGER,
-  PRIMARY KEY (account, profile, id)
-) WITHOUT ROWID;
-CREATE INDEX track_queue ON track (queued) WHERE queued IS NOT NULL;
-CREATE TABLE track_image (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  track TEXT NOT NULL,
-  path TEXT NOT NULL,
-  PRIMARY KEY (account, profile, track, path),
-  FOREIGN KEY (account, profile, track)
-    REFERENCES track (account, profile, id) ON DELETE CASCADE
-) WITHOUT ROWID;
-CREATE TABLE file (
-  account TEXT NOT NULL,
-  path TEXT NOT NULL,
-  content_type TEXT NOT NULL,
-  bytes INTEGER NOT NULL,
-  PRIMARY KEY (account, path)
-) WITHOUT ROWID;
-";
-
-/// Playback persistence schema: each profile's last queue (for offline fallback) and unsent play
-/// history entries (`open = 1` indicates an in-progress play).
-const PLAYER_SCHEMA: &str = "
-CREATE TABLE player (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  state TEXT NOT NULL,
-  PRIMARY KEY (account, profile)
-) WITHOUT ROWID;
-CREATE TABLE play (
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  id TEXT NOT NULL,
-  open INTEGER NOT NULL,
-  play TEXT NOT NULL,
-  PRIMARY KEY (account, profile, id)
-) WITHOUT ROWID;
-";
-
-/// Stores the most recent player `OpenMessage` so headless playback can resume without a page.
-const OPENING_SCHEMA: &str = "
-CREATE TABLE opening (
-  only INTEGER PRIMARY KEY CHECK (only = 0),
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  message TEXT NOT NULL
-);
-";
-
-/// Copies of libraries, whose entities are in the tables of `streamist_library`. Libraries that were
-/// kept in another form before are read again.
-const COPY_SCHEMA: &str = "
-DROP TABLE entity;
-DROP TABLE library;
-CREATE TABLE copy (
-  n INTEGER PRIMARY KEY,
-  account TEXT NOT NULL,
-  profile TEXT NOT NULL,
-  -- What pages need besides, from the last one that the server rendered.
-  session TEXT,
-  profile_id TEXT,
-  -- Whether all of the library was here once, so that pages can be answered from it.
-  ready INTEGER NOT NULL DEFAULT 0,
-  -- How far it has got; see `LibraryChangesRequestSchema` in `packages/core`.
-  name TEXT NOT NULL DEFAULT '',
-  cursor INTEGER NOT NULL DEFAULT 0,
-  revision INTEGER NOT NULL DEFAULT 0,
-  seen TEXT NOT NULL DEFAULT '',
-  UNIQUE (account, profile)
-);
-";
-
-/// Ordered schema migrations: a database at `user_version = n` applies `MIGRATIONS[n..]`.
+/// Ordered schema migrations: a database at `user_version = n` applies `MIGRATIONS[n..]`. The tool
+/// that checks `queries/`, `tools/rusqlite`, has the same list.
 const MIGRATIONS: [&str; 5] = [
-    SCHEMA,
-    PLAYER_SCHEMA,
-    OPENING_SCHEMA,
-    COPY_SCHEMA,
+    include_str!("migrations/0001_tracks.sql"),
+    include_str!("migrations/0002_player.sql"),
+    include_str!("migrations/0003_opening.sql"),
+    include_str!("migrations/0004_copies.sql"),
     streamist_library::SCHEMA,
 ];
 
@@ -139,27 +43,18 @@ pub struct Database {
 
 type Result<T> = rusqlite::Result<T>;
 
-fn next_queued(transaction: &Transaction<'_>) -> Result<i64> {
-    transaction.query_row(
-        "SELECT COALESCE(MAX(queued), 0) + 1 FROM track",
-        [],
-        |row| row.get(0),
-    )
-}
-
 fn images_of(
     connection: &Connection,
     account: &str,
     profile: &str,
     track: &str,
 ) -> Result<Vec<String>> {
-    connection
-        .prepare_cached(
-            "SELECT path FROM track_image WHERE account = ?1 AND profile = ?2 AND track = ?3
-             ORDER BY path",
-        )?
-        .query_map([account, profile, track], |row| row.get(0))?
-        .collect()
+    ListTrackImages {
+        account,
+        profile,
+        track,
+    }
+    .run(connection)
 }
 
 fn put_track(
@@ -169,20 +64,15 @@ fn put_track(
     track: &OfflineTrack,
     queued: Option<i64>,
 ) -> Result<()> {
-    transaction
-        .prepare_cached(
-            "INSERT INTO track (account, profile, id, path, bytes, queued)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-             ON CONFLICT DO UPDATE SET path = ?4, bytes = ?5, queued = ?6",
-        )?
-        .execute(params![
-            account,
-            profile,
-            track.id,
-            track.path,
-            track.bytes.cast_signed(),
-            queued
-        ])?;
+    PutTrack {
+        account,
+        profile,
+        id: &track.id,
+        path: &track.path,
+        bytes: track.bytes.cast_signed(),
+        queued,
+    }
+    .run(transaction)?;
     put_images(transaction, account, profile, track)
 }
 
@@ -192,16 +82,20 @@ fn put_images(
     profile: &str,
     track: &OfflineTrack,
 ) -> Result<()> {
-    transaction.execute(
-        "DELETE FROM track_image WHERE account = ?1 AND profile = ?2 AND track = ?3",
-        [account, profile, &track.id],
-    )?;
-    let mut insert = transaction.prepare_cached(
-        "INSERT OR IGNORE INTO track_image (account, profile, track, path)
-         VALUES (?1, ?2, ?3, ?4)",
-    )?;
-    for image in &track.images {
-        insert.execute([account, profile, &track.id, image])?;
+    DeleteTrackImages {
+        account,
+        profile,
+        track: &track.id,
+    }
+    .run(transaction)?;
+    for path in &track.images {
+        InsertTrackImage {
+            account,
+            profile,
+            track: &track.id,
+            path,
+        }
+        .run(transaction)?;
     }
     Ok(())
 }
@@ -305,25 +199,17 @@ impl Database {
         url: impl Fn(&str) -> String,
     ) -> Result<Snapshot> {
         let connection = self.lock();
-        let mut statement = connection.prepare_cached(
-            "SELECT id, path, bytes, queued FROM track WHERE account = ?1 AND profile = ?2
-             ORDER BY queued, id",
-        )?;
-        let mut rows = statement.query([account, profile])?;
         let mut snapshot = Snapshot::default();
-        while let Some(row) = rows.next()? {
-            let id: String = row.get(0)?;
-            if row.get::<_, Option<i64>>(3)?.is_some() {
-                snapshot.waiting.push(id);
+        for track in (ListTracks { account, profile }).run(&connection)? {
+            if track.queued.is_some() {
+                snapshot.waiting.push(track.id);
             } else {
-                let path: String = row.get(1)?;
-                let images = images_of(&connection, account, profile, &id)?;
                 snapshot.saved.push(SavedTrack {
-                    url: url(&path),
-                    media_path: path,
-                    images,
-                    id,
-                    bytes: row.get::<_, i64>(2)?.cast_unsigned(),
+                    url: url(&track.path),
+                    images: images_of(&connection, account, profile, &track.id)?,
+                    media_path: track.path,
+                    id: track.id,
+                    bytes: track.bytes.cast_unsigned(),
                 });
             }
         }
@@ -332,24 +218,17 @@ impl Database {
 
     /// Returns the media path of a saved track, or `None` if not saved.
     pub fn saved_path(&self, account: &str, profile: &str, id: &str) -> Result<Option<String>> {
-        self.lock()
-            .prepare_cached(
-                "SELECT path FROM track
-                 WHERE account = ?1 AND profile = ?2 AND id = ?3 AND queued IS NULL",
-            )?
-            .query_row([account, profile, id], |row| row.get(0))
-            .optional()
+        GetSavedPath {
+            account,
+            profile,
+            id,
+        }
+        .run(&self.lock())
     }
 
     /// Total byte size remaining across all queued downloads on this device.
     pub fn waiting_bytes(&self) -> Result<u64> {
-        self.lock()
-            .query_row(
-                "SELECT COALESCE(SUM(bytes), 0) FROM track WHERE queued IS NOT NULL",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .map(i64::cast_unsigned)
+        SumWaitingBytes.run(&self.lock()).map(i64::cast_unsigned)
     }
 
     /// Filters `tracks` to those not already saved or queued with identical audio and image paths.
@@ -360,16 +239,19 @@ impl Database {
         tracks: Vec<OfflineTrack>,
     ) -> Result<Vec<OfflineTrack>> {
         let connection = self.lock();
-        let mut known = connection.prepare_cached(
-            "SELECT 1 FROM track WHERE account = ?1 AND profile = ?2 AND id = ?3 AND path = ?4",
-        )?;
         let mut seen = HashSet::new();
         let mut new = Vec::new();
         for track in tracks {
             if !seen.insert(track.id.clone()) {
                 continue;
             }
-            let same_audio = known.exists([account, profile, &track.id, &track.path])?;
+            let same_audio = HasTrack {
+                account,
+                profile,
+                id: &track.id,
+                path: &track.path,
+            }
+            .run(&connection)?;
             let same_images =
                 same_audio && images_of(&connection, account, profile, &track.id)? == track.images;
             if !same_images {
@@ -382,7 +264,7 @@ impl Database {
     pub fn choose(&self, account: &str, profile: &str, tracks: &[OfflineTrack]) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        let first = next_queued(&transaction)?;
+        let first = NextQueued.run(&transaction)?;
         for (queued, track) in (first..).zip(tracks) {
             put_track(&transaction, account, profile, track, Some(queued))?;
         }
@@ -393,11 +275,12 @@ impl Database {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         for id in ids {
-            transaction
-                .prepare_cached(
-                    "DELETE FROM track WHERE account = ?1 AND profile = ?2 AND id = ?3",
-                )?
-                .execute([account, profile, id])?;
+            DeleteTrack {
+                account,
+                profile,
+                id,
+            }
+            .run(&transaction)?;
         }
         transaction.commit()
     }
@@ -405,51 +288,40 @@ impl Database {
     /// Returns the next queued track whose account is not in `skipped`.
     pub fn next_waiting(&self, skipped: &HashSet<String>) -> Result<Option<Waiting>> {
         let connection = self.lock();
-        let mut statement = connection.prepare_cached(
-            "SELECT account, profile, id, path FROM track WHERE queued IS NOT NULL
-             ORDER BY queued",
-        )?;
-        let mut rows = statement.query([])?;
-        while let Some(row) = rows.next()? {
-            let account: String = row.get(0)?;
-            if skipped.contains(&account) {
-                continue;
-            }
-            let profile: String = row.get(1)?;
-            let id: String = row.get(2)?;
-            return Ok(Some(Waiting {
-                images: images_of(&connection, &account, &profile, &id)?,
-                path: row.get(3)?,
-                account,
-                profile,
-                id,
-            }));
-        }
-        Ok(None)
+        let skipped = json!(skipped).to_string();
+        let Some(track) = (NextWaiting { skipped: &skipped }).run(&connection)? else {
+            return Ok(None);
+        };
+        Ok(Some(Waiting {
+            images: images_of(&connection, &track.account, &track.profile, &track.id)?,
+            path: track.path,
+            account: track.account,
+            profile: track.profile,
+            id: track.id,
+        }))
     }
 
     /// Marks a queued track as saved; returns `false` if the track was removed or replaced in the meantime.
     pub fn saved(&self, track: &Waiting) -> Result<bool> {
-        self.lock()
-            .execute(
-                "UPDATE track SET queued = NULL,
-                   bytes = (SELECT bytes FROM file WHERE account = ?1 AND path = ?4)
-                 WHERE account = ?1 AND profile = ?2 AND id = ?3 AND path = ?4
-                   AND EXISTS (SELECT 1 FROM file WHERE account = ?1 AND path = ?4)",
-                [&track.account, &track.profile, &track.id, &track.path],
-            )
-            .map(|changed| changed > 0)
+        MarkSaved {
+            account: &track.account,
+            profile: &track.profile,
+            id: &track.id,
+            path: &track.path,
+        }
+        .run(&self.lock())
+        .map(|changed| changed > 0)
     }
 
     /// Cancels all queued downloads and returns the affected `(account, profile)` pairs.
     pub fn drop_waiting(&self) -> Result<Vec<(String, String)>> {
         let connection = self.lock();
-        let profiles = connection
-            .prepare("SELECT DISTINCT account, profile FROM track WHERE queued IS NOT NULL")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<_>>()?;
-        connection.execute("DELETE FROM track WHERE queued IS NOT NULL", [])?;
-        Ok(profiles)
+        let profiles = ListWaitingProfiles.run(&connection)?;
+        DeleteWaiting.run(&connection)?;
+        Ok(profiles
+            .into_iter()
+            .map(|row| (row.account, row.profile))
+            .collect())
     }
 
     pub fn put_file(
@@ -459,69 +331,56 @@ impl Database {
         content_type: &str,
         bytes: u64,
     ) -> Result<()> {
-        self.lock().execute(
-            "INSERT OR REPLACE INTO file (account, path, content_type, bytes)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![account, path, content_type, bytes.cast_signed()],
-        )?;
+        PutFile {
+            account,
+            path,
+            content_type,
+            bytes: bytes.cast_signed(),
+        }
+        .run(&self.lock())?;
         Ok(())
     }
 
     /// Returns the stored `Content-Type` for a downloaded media file.
     pub fn file(&self, account: &str, path: &str) -> Result<Option<String>> {
-        self.lock()
-            .query_row(
-                "SELECT content_type FROM file WHERE account = ?1 AND path = ?2",
-                [account, path],
-                |row| row.get(0),
-            )
-            .optional()
+        GetContentType { account, path }.run(&self.lock())
     }
 
     /// Returns every `(account, profile)` pair that has saved or queued tracks.
     pub fn profiles(&self) -> Result<Vec<(String, String)>> {
-        self.lock()
-            .prepare_cached("SELECT DISTINCT account, profile FROM track")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect()
+        let rows = ListProfiles.run(&self.lock())?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.account, row.profile))
+            .collect())
     }
 
     pub fn files(&self) -> Result<Vec<(String, String)>> {
-        self.lock()
-            .prepare("SELECT account, path FROM file")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect()
+        let rows = ListFiles.run(&self.lock())?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.account, row.path))
+            .collect())
     }
 
     /// Returns stored files no longer referenced by any track or image row across all profiles.
     pub fn unneeded_files(&self) -> Result<Vec<(String, String)>> {
-        self.lock()
-            .prepare(
-                // Neither table is indexed by path, so each is read once rather than per file.
-                "SELECT account, path FROM file
-                 EXCEPT SELECT account, path FROM track
-                 EXCEPT SELECT account, path FROM track_image",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect()
+        let rows = ListUnneededFiles.run(&self.lock())?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.account, row.path))
+            .collect())
     }
 
     pub fn forget_file(&self, account: &str, path: &str) -> Result<()> {
-        self.lock().execute(
-            "DELETE FROM file WHERE account = ?1 AND path = ?2",
-            [account, path],
-        )?;
+        DeleteFile { account, path }.run(&self.lock())?;
         Ok(())
     }
 
     /// Drops interrupted waiting tracks and saved tracks whose playback file is gone.
     /// Downloads are only started by explicit user actions, never silently re-queued.
     pub fn drop_unbacked(&self) -> Result<()> {
-        self.lock().execute(
-            "DELETE FROM track WHERE queued IS NOT NULL OR NOT EXISTS (
-               SELECT 1 FROM file WHERE file.account = track.account AND file.path = track.path)",
-            [],
-        )?;
+        DeleteUnbacked.run(&self.lock())?;
         Ok(())
     }
 
@@ -530,12 +389,10 @@ impl Database {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         super::library::forget(&transaction, account)?;
-        for table in ["track", "player", "play", "opening"] {
-            transaction.execute(
-                &format!("DELETE FROM {table} WHERE account = ?1"),
-                [account],
-            )?;
-        }
+        ForgetTrack { account }.run(&transaction)?;
+        ForgetPlayer { account }.run(&transaction)?;
+        ForgetPlay { account }.run(&transaction)?;
+        ForgetOpening { account }.run(&transaction)?;
         transaction.commit()
     }
 }

@@ -5,7 +5,7 @@ use std::{
 
 use rusqlite::Connection;
 
-use crate::Result;
+use crate::{Result, queries::GetDatabaseState};
 
 /// How many tracks an artist performs, how many credit them in any role, and how many albums are
 /// theirs.
@@ -36,10 +36,8 @@ impl ArtistCounts {
     /// Forgets what was counted before the last change. Changes that come while a page is read are
     /// noticed by the next page.
     pub(crate) fn refresh(&self, connection: &Connection) -> Result<()> {
-        // The first number follows other connections, the second one this connection.
-        let state = connection
-            .prepare_cached("SELECT data_version, total_changes() FROM pragma_data_version")?
-            .query_row([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let seen = GetDatabaseState.run(connection)?;
+        let state = (seen.others, seen.own);
         let mut kept = self.kept();
         if kept.state != state {
             kept.state = state;

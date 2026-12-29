@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::Transaction;
 use serde::Deserialize;
 use streamist_search::{fold_text, is_han, letters_of, name_sort_key};
 
-use crate::Result;
+use crate::{Result, queries::*};
 
 /// What is selected and searched by; `PublicLibraryEntity` has the rest.
 #[derive(Deserialize)]
@@ -115,13 +115,13 @@ impl<'a> Store<'a> {
     }
 
     pub fn clear(&self) -> Result<()> {
+        let copy = self.copy;
         // Without the rest, which goes by the foreign keys, one row at a time.
-        for table in ["hidden", "searched", "credit", "tagged"] {
-            self.transaction
-                .execute(&format!("DELETE FROM {table} WHERE copy = ?1"), [self.copy])?;
-        }
-        self.transaction
-            .execute("DELETE FROM entity WHERE copy = ?1", [self.copy])?;
+        ClearHidden { copy }.run(self.transaction)?;
+        ClearSearched { copy }.run(self.transaction)?;
+        ClearCredit { copy }.run(self.transaction)?;
+        ClearTagged { copy }.run(self.transaction)?;
+        ClearEntity { copy }.run(self.transaction)?;
         Ok(())
     }
 
@@ -132,29 +132,26 @@ impl<'a> Store<'a> {
         entities: impl IntoIterator<Item = &'v str>,
         deleted: impl IntoIterator<Item = &'v str>,
     ) -> Result<()> {
-        let pending = self.pending()?;
+        // What is shown in place of hidden entities.
+        let pending = ListPending { copy: self.copy }.run(self.transaction)?;
         self.reveal()?;
         self.write(entities, deleted)?;
         self.hide(
-            pending.iter().filter_map(|(_, value)| value.as_deref()),
+            pending.iter().filter_map(|row| row.value.as_deref()),
             pending
                 .iter()
-                .filter(|(_, value)| value.is_none())
-                .map(|(id, _)| id.as_str()),
+                .filter(|row| row.value.is_none())
+                .map(|row| row.id.as_str()),
         )
     }
 
     /// Compares what the copy has with the IDs of all that it should have. Returns those it lacks, and
     /// those it has besides. Edits that wait to be sent do not count.
     pub fn compare(&self, ids: &[String]) -> Result<(Vec<String>, Vec<String>)> {
-        let mut statement = self.transaction.prepare_cached(
-            "SELECT id FROM entity WHERE copy = ?1
-               AND id NOT IN (SELECT id FROM hidden WHERE copy = ?1)
-             UNION ALL SELECT id FROM hidden WHERE copy = ?1 AND value IS NOT NULL",
-        )?;
-        let mut held = statement
-            .query_map([self.copy], |row| row.get(0))?
-            .collect::<rusqlite::Result<HashSet<String>>>()?;
+        let mut held: HashSet<String> = ListHeld { copy: self.copy }
+            .run(self.transaction)?
+            .into_iter()
+            .collect();
         let missing = ids.iter().filter(|id| !held.remove(*id)).cloned().collect();
         Ok((missing, held.into_iter().collect()))
     }
@@ -170,30 +167,15 @@ impl<'a> Store<'a> {
         self.hide(entities, deleted)
     }
 
-    /// What is shown in place of hidden entities.
-    fn pending(&self) -> Result<Vec<(String, Option<String>)>> {
-        let mut statement = self.transaction.prepare_cached(
-            "SELECT hidden.id, entity.value FROM hidden
-             LEFT JOIN entity ON entity.copy = hidden.copy AND entity.id = hidden.id
-             WHERE hidden.copy = ?1",
-        )?;
-        let rows = statement.query_map([self.copy], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
     /// Shows what the server has again.
     pub fn reveal(&self) -> Result<()> {
-        let hidden = self
-            .transaction
-            .prepare_cached("DELETE FROM hidden WHERE copy = ?1 RETURNING id, value")?
-            .query_map([self.copy], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<Vec<(String, Option<String>)>>>()?;
+        let hidden = TakeHidden { copy: self.copy }.run(self.transaction)?;
         self.write(
-            hidden.iter().filter_map(|(_, value)| value.as_deref()),
+            hidden.iter().filter_map(|row| row.value.as_deref()),
             hidden
                 .iter()
-                .filter(|(_, value)| value.is_none())
-                .map(|(id, _)| id.as_str()),
+                .filter(|row| row.value.is_none())
+                .map(|row| row.id.as_str()),
         )
     }
 
@@ -204,16 +186,19 @@ impl<'a> Store<'a> {
     ) -> Result<()> {
         let entities: Vec<&str> = entities.into_iter().collect();
         let deleted: Vec<&str> = deleted.into_iter().collect();
-        let mut hide = self.transaction.prepare_cached(
-            "INSERT OR IGNORE INTO hidden (copy, id, value)
-             VALUES (?1, ?2, (SELECT value FROM entity WHERE copy = ?1 AND id = ?2))",
-        )?;
+        let hide = |id: &str| {
+            HideEntity {
+                copy: self.copy,
+                id,
+            }
+            .run(self.transaction)
+        };
         for value in &entities {
             let entity: Entity<'_> = serde_json::from_str(value)?;
-            hide.execute(params![self.copy, entity.id])?;
+            hide(entity.id)?;
         }
         for id in &deleted {
-            hide.execute(params![self.copy, id])?;
+            hide(id)?;
         }
         self.write(entities, deleted)
     }
@@ -223,11 +208,12 @@ impl<'a> Store<'a> {
         entities: impl IntoIterator<Item = &'v str>,
         deleted: impl IntoIterator<Item = &'v str>,
     ) -> Result<()> {
-        let mut delete = self
-            .transaction
-            .prepare_cached("DELETE FROM entity WHERE copy = ?1 AND id = ?2")?;
         for id in deleted {
-            delete.execute(params![self.copy, id])?;
+            DeleteEntity {
+                copy: self.copy,
+                id,
+            }
+            .run(self.transaction)?;
         }
         let mut written = Vec::new();
         for value in entities {
@@ -239,20 +225,19 @@ impl<'a> Store<'a> {
     fn put(&self, value: &str) -> Result<i64> {
         let entity: Entity<'_> = serde_json::from_str(value)?;
         let kind = entity.entity_type;
-        let known: Option<i64> = self
-            .transaction
-            .prepare_cached("SELECT n FROM entity WHERE copy = ?1 AND id = ?2")?
-            .query_row(params![self.copy, entity.id], |row| row.get(0))
-            .optional()?;
-        let n: i64 = self
-            .transaction
-            .prepare_cached(
-                "INSERT INTO entity (n, copy, id, value) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (n) DO UPDATE SET value = excluded.value RETURNING n",
-            )?
-            .query_row(params![known, self.copy, entity.id, value], |row| {
-                row.get(0)
-            })?;
+        let copy = self.copy;
+        let known = GetEntityNumber {
+            copy,
+            id: entity.id,
+        }
+        .run(self.transaction)?;
+        let n = PutEntity {
+            n: known,
+            copy,
+            id: entity.id,
+            value,
+        }
+        .run(self.transaction)?;
         let sort_key = match kind {
             "artist" => entity.sort_name.as_deref().or(entity.name.as_deref()),
             "playlist" => entity.title.as_deref(),
@@ -260,100 +245,70 @@ impl<'a> Store<'a> {
         }
         .map(name_sort_key);
         let owner = entity.album_id.or(entity.owner.map(|owner| owner.id));
-        self.transaction
-            .prepare_cached(
-                "INSERT INTO item (n, copy, type, id, owner, disc, number, created, updated, sort_key)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-                 ON CONFLICT (n) DO UPDATE SET owner = excluded.owner, disc = excluded.disc,
-                   number = excluded.number, created = excluded.created,
-                   updated = excluded.updated, sort_key = excluded.sort_key",
-            )?
-            .execute(params![
-                n,
-                self.copy,
-                kind,
-                entity.id,
-                owner,
-                entity.disc_number,
-                entity.track_number,
-                entity.created_at,
-                entity.updated_at,
-                sort_key
-            ])?;
+        PutItem {
+            n,
+            copy,
+            r#type: kind,
+            id: entity.id,
+            owner: owner.as_deref(),
+            disc: entity.disc_number,
+            number: entity.track_number,
+            created: &entity.created_at,
+            updated: &entity.updated_at,
+            sort_key: sort_key.as_deref(),
+        }
+        .run(self.transaction)?;
         if known.is_some() {
-            for sql in [
-                "DELETE FROM credit WHERE owner = ?1",
-                "DELETE FROM tagged WHERE owner = ?1",
-                "DELETE FROM entry WHERE playlist = ?1",
-            ] {
-                self.transaction.prepare_cached(sql)?.execute([n])?;
-            }
+            DeleteCredits { owner: n }.run(self.transaction)?;
+            DeleteTagged { owner: n }.run(self.transaction)?;
+            DeleteEntries { playlist: n }.run(self.transaction)?;
         }
-        let mut credit = self.transaction.prepare_cached(
-            "INSERT INTO credit (copy, artist, owner, performs) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT DO UPDATE SET performs = MAX(performs, excluded.performs)",
-        )?;
         for each in &entity.credits {
-            credit.execute(params![
-                self.copy,
-                each.artist_id,
-                n,
-                performs(kind, &each.role)
-            ])?;
+            PutCredit {
+                copy,
+                artist: &each.artist_id,
+                owner: n,
+                performs: performs(kind, &each.role),
+            }
+            .run(self.transaction)?;
         }
-        let mut tag = self.transaction.prepare_cached(
-            "INSERT OR IGNORE INTO tagged (copy, tag, owner) VALUES (?1, ?2, ?3)",
-        )?;
-        for id in &entity.tag_ids {
-            tag.execute(params![self.copy, id, n])?;
+        for tag in &entity.tag_ids {
+            PutTagged {
+                copy,
+                tag,
+                owner: n,
+            }
+            .run(self.transaction)?;
         }
-        let mut entry = self
-            .transaction
-            .prepare_cached("INSERT INTO entry (playlist, position, track) VALUES (?1, ?2, ?3)")?;
-        for (position, each) in entity.entries.iter().enumerate() {
-            entry.execute(params![n, position as i64, each.track_id])?;
+        for (position, each) in (0..).zip(&entity.entries) {
+            InsertEntry {
+                playlist: n,
+                position,
+                track: &each.track_id,
+            }
+            .run(self.transaction)?;
         }
         Ok(n)
     }
 
     /// Writes the texts of these items, and of those that show the name of one of them.
     fn write_texts(&self, changed: &[i64]) -> Result<()> {
-        let list = serde_json::to_string(changed)?;
-        let shown: Vec<(i64, String)> = self
-            .transaction
-            .prepare_cached(
-                "WITH changed AS MATERIALIZED (
-                   SELECT item.n, item.type, item.id FROM json_each(?2) CROSS JOIN item ON item.n = value
-                 )
-                 SELECT n, type FROM changed WHERE type IN ('album', 'artist', 'playlist', 'track')
-                 UNION
-                 SELECT item.n, item.type FROM changed
-                 CROSS JOIN credit ON credit.copy = ?1 AND credit.artist = changed.id
-                 CROSS JOIN item ON item.n = credit.owner WHERE changed.type = 'artist'
-                 UNION
-                 SELECT item.n, item.type FROM changed
-                 CROSS JOIN item ON item.copy = ?1 AND item.type = 'track' AND item.owner = changed.id
-                 WHERE changed.type = 'album'",
-            )?
-            .query_map(params![self.copy, list], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let shown = ListShownWith {
+            copy: self.copy,
+            changed: &serde_json::to_string(changed)?,
+        }
+        .run(self.transaction)?;
         let mut names = Names {
             store: self,
             artists: HashMap::new(),
             albums: HashMap::new(),
         };
-        let mut read = self
-            .transaction
-            .prepare_cached("SELECT value FROM entity WHERE n = ?1")?;
-        let mut write = self.transaction.prepare_cached(
-            "INSERT OR REPLACE INTO searched (n, copy, folded, letters, readable)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-        )?;
         let mut folds: HashMap<String, (String, String)> = HashMap::new();
-        for (n, kind) in shown {
-            let named: Named = read.query_row([n], |row| {
-                Ok(serde_json::from_str(row.get_ref(0)?.as_str()?))
-            })??;
+        for ListShownWithRow { n, r#type: kind } in shown {
+            let Some(value) = (GetValue { n }).run(self.transaction)? else {
+                continue;
+            };
+            let named: Named = serde_json::from_str(&value)?;
             let (mut folded, mut letters) = (String::new(), String::new());
             for (index, text) in names.texts(&kind, &named)?.into_iter().enumerate() {
                 let (fold, letter) = folds.entry(text).or_insert_with_key(|text| {
@@ -372,20 +327,27 @@ impl<'a> Store<'a> {
                 letters.push_str(letter);
             }
             let readable = letters.chars().any(is_han);
-            write.execute(params![n, self.copy, folded, letters, readable])?;
+            PutSearched {
+                n,
+                copy: self.copy,
+                folded: &folded,
+                letters: &letters,
+                readable,
+            }
+            .run(self.transaction)?;
         }
         Ok(())
     }
 
     fn named(&self, id: &str) -> Result<Option<Named>> {
-        self.transaction
-            .prepare_cached("SELECT value FROM entity WHERE copy = ?1 AND id = ?2")?
-            .query_row(params![self.copy, id], |row| {
-                Ok(serde_json::from_str(row.get_ref(0)?.as_str()?))
-            })
-            .optional()?
-            .transpose()
-            .map_err(Into::into)
+        let value = GetEntity {
+            copy: self.copy,
+            id,
+        }
+        .run(self.transaction)?;
+        Ok(value
+            .map(|value| serde_json::from_str(&value))
+            .transpose()?)
     }
 }
 

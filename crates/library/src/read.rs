@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{
-    Connection, OptionalExtension, ToSql, params,
+    Connection,
     types::{FromSql, FromSqlError, FromSqlResult, ValueRef},
 };
 use serde::Serialize;
@@ -10,6 +10,7 @@ use serde_json::value::RawValue;
 use crate::{
     ArtistCounts, Result,
     artist_counts::ArtistCount,
+    queries::*,
     request::{Besides, LIST_LENGTH},
     search,
 };
@@ -173,12 +174,13 @@ fn among(
     kind: &str,
     ids: &[impl Serialize],
 ) -> Result<Vec<String>> {
-    Reader::new(connection, copy).list(
-        "SELECT DISTINCT entity.id FROM json_each(?2) AS asked
-         CROSS JOIN entity ON entity.copy = ?1 AND entity.id = asked.value
-         CROSS JOIN item ON item.n = entity.n WHERE item.type = ?3",
-        params![copy, serde_json::to_string(ids)?, kind],
-    )
+    let ids = serde_json::to_string(ids)?;
+    Ok(ListIdsOfType {
+        copy,
+        ids: &ids,
+        r#type: kind,
+    }
+    .run(connection)?)
 }
 
 /// Reads one copy of a library. It collects the entities to answer with, and counts their tracks.
@@ -209,56 +211,37 @@ impl<'a> Reader<'a> {
         self
     }
 
-    fn list(&self, sql: &str, parameters: &[&dyn ToSql]) -> Result<Vec<String>> {
-        let mut statement = self.connection.prepare_cached(sql)?;
-        let ids = statement.query_map(parameters, |row| row.get(0))?;
-        Ok(ids.collect::<rusqlite::Result<_>>()?)
-    }
-
     /// Adds albums or tracks with the artists and tags they name.
     fn add_named(&mut self, ids: &[String]) -> Result<()> {
         self.ids.extend(ids.iter().cloned());
-        let named = self.list(
-            "SELECT credit.artist FROM json_each(?2) AS asked CROSS JOIN item ON item.n =
-               (SELECT n FROM entity WHERE copy = ?1 AND id = asked.value)
-             CROSS JOIN credit ON credit.owner = item.n
-             UNION
-             SELECT tagged.tag FROM json_each(?2) AS asked CROSS JOIN tagged ON tagged.owner =
-               (SELECT n FROM entity WHERE copy = ?1 AND id = asked.value)",
-            params![self.copy, serde_json::to_string(ids)?],
-        )?;
-        self.ids.extend(named);
-        Ok(())
-    }
-
-    fn count(&self, sql: &str, ids: &[String], counts: &mut BTreeMap<String, u32>) -> Result<()> {
-        let mut statement = self.connection.prepare_cached(sql)?;
-        for id in ids {
-            let count = statement.query_row(params![self.copy, id], |row| row.get(0))?;
-            counts.insert(id.clone(), count);
+        let named = ListNamed {
+            copy: self.copy,
+            ids: &serde_json::to_string(ids)?,
         }
+        .run(self.connection)?;
+        self.ids.extend(named);
         Ok(())
     }
 
     fn add_albums(&mut self, ids: &[String]) -> Result<()> {
         self.add_named(ids)?;
-        let mut counts = std::mem::take(&mut self.track_counts);
-        self.count(
-            "SELECT COUNT(*) FROM item WHERE copy = ?1 AND type = 'track' AND owner = ?2",
-            ids,
-            &mut counts,
-        )?;
-        self.track_counts = counts;
+        for id in ids {
+            let count = CountAlbumTracks {
+                copy: self.copy,
+                album: id,
+            }
+            .run(self.connection)?;
+            self.track_counts.insert(id.clone(), count);
+        }
         Ok(())
     }
 
     fn albums_of(&self, tracks: &[String]) -> Result<Vec<String>> {
-        self.list(
-            "SELECT DISTINCT item.owner FROM json_each(?2) AS asked
-             CROSS JOIN entity ON entity.copy = ?1 AND entity.id = asked.value
-             CROSS JOIN item ON item.n = entity.n WHERE item.owner IS NOT NULL",
-            params![self.copy, serde_json::to_string(tracks)?],
-        )
+        Ok(ListAlbumsOf {
+            copy: self.copy,
+            tracks: &serde_json::to_string(tracks)?,
+        }
+        .run(self.connection)?)
     }
 
     /// Adds tracks with their albums.
@@ -273,52 +256,32 @@ impl<'a> Reader<'a> {
 
     fn add_playlists(&mut self, ids: &[String]) -> Result<()> {
         self.ids.extend(ids.iter().cloned());
-        let mut counts = std::mem::take(&mut self.track_counts);
-        self.count(
-            "SELECT COUNT(*) FROM entry
-             CROSS JOIN entity ON entity.copy = ?1 AND entity.id = entry.track
-             WHERE entry.playlist = (SELECT n FROM entity WHERE copy = ?1 AND id = ?2)",
-            ids,
-            &mut counts,
-        )?;
-        self.track_counts = counts;
+        for id in ids {
+            let count = CountPlaylistTracks {
+                copy: self.copy,
+                playlist: id,
+            }
+            .run(self.connection)?;
+            self.track_counts.insert(id.clone(), count);
+        }
         Ok(())
     }
 
     fn count_type(&self, name: &str) -> rusqlite::Result<u32> {
-        self.connection
-            .prepare_cached("SELECT COUNT(*) FROM item WHERE copy = ?1 AND type = ?2")?
-            .query_row(params![self.copy, name], |row| row.get(0))
+        CountType {
+            copy: self.copy,
+            r#type: name,
+        }
+        .run(self.connection)
     }
 
     fn count_artist(&self, id: &str) -> Result<ArtistCount> {
-        // An artist credits a work once in this table, but a track also through its album.
-        let mut statement = self.connection.prepare_cached(
-            "SELECT COUNT(*) FILTER (WHERE performs), COUNT(*) FROM (
-               SELECT MAX(performs) AS performs FROM (
-                 SELECT item.n AS n, credit.performs AS performs
-                 FROM credit CROSS JOIN item ON item.n = credit.owner
-                 WHERE credit.copy = ?1 AND credit.artist = ?2 AND item.type = 'track'
-                 UNION ALL
-                 SELECT track.n, credit.performs
-                 FROM credit CROSS JOIN item AS album ON album.n = credit.owner
-                 CROSS JOIN item AS track
-                   ON track.copy = ?1 AND track.type = 'track' AND track.owner = album.id
-                 WHERE credit.copy = ?1 AND credit.artist = ?2 AND album.type = 'album'
-               ) GROUP BY n
-             )",
-        )?;
-        let mut albums = self.connection.prepare_cached(
-            "SELECT COUNT(*) FROM credit CROSS JOIN item ON item.n = credit.owner
-             WHERE credit.copy = ?1 AND credit.artist = ?2 AND credit.performs
-               AND item.type = 'album'",
-        )?;
-        let (performed, credited) =
-            statement.query_row(params![self.copy, id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let (copy, artist) = (self.copy, id);
+        let tracks = CountArtistTracks { copy, artist }.run(self.connection)?;
         let count = ArtistCount {
-            performed,
-            credited,
-            albums: albums.query_row(params![self.copy, id], |row| row.get(0))?,
+            performed: tracks.performed,
+            credited: tracks.credited,
+            albums: CountArtistAlbums { copy, artist }.run(self.connection)?,
         };
         if let Some(kept) = self.artist_counts {
             kept.put(self.copy, id, count);
@@ -362,96 +325,89 @@ impl<'a> Reader<'a> {
     }
 
     fn first(&self, kind: Kind, recent: bool, limit: u32, offset: u32) -> Result<Vec<String>> {
-        let order = match kind {
-            _ if recent => "updated DESC, id DESC",
-            Kind::Album => "created DESC, id DESC",
-            // The condition has the index for named items used.
-            Kind::Artist | Kind::Playlist => "sort_key, id",
-            Kind::Track => "owner, disc, number, id",
-        };
-        let has = match kind {
-            _ if recent => "TRUE",
-            Kind::Album => "TRUE",
-            Kind::Artist | Kind::Playlist => "sort_key IS NOT NULL",
-            Kind::Track => "owner IS NOT NULL",
-        };
-        self.list(
-            &format!(
-                "SELECT id FROM item WHERE copy = ?1 AND type = ?2 AND {has}
-                 ORDER BY {order} LIMIT ?3 OFFSET ?4"
-            ),
-            params![self.copy, kind.name(), limit, offset],
-        )
+        let (copy, limit, offset) = (self.copy, limit.into(), offset.into());
+        let r#type = kind.name();
+        Ok(match kind {
+            _ if recent => ListRecent {
+                copy,
+                r#type,
+                limit,
+                offset,
+            }
+            .run(self.connection),
+            Kind::Album => ListAlbums {
+                copy,
+                limit,
+                offset,
+            }
+            .run(self.connection),
+            Kind::Artist | Kind::Playlist => ListByName {
+                copy,
+                r#type,
+                limit,
+                offset,
+            }
+            .run(self.connection),
+            Kind::Track => ListTracks {
+                copy,
+                limit,
+                offset,
+            }
+            .run(self.connection),
+        }?)
     }
 
     fn kind_of(&self, id: &str) -> Result<Option<Kind>> {
-        let kind: Option<String> = self
-            .connection
-            .prepare_cached(
-                "SELECT item.type FROM entity CROSS JOIN item ON item.n = entity.n
-                 WHERE entity.copy = ?1 AND entity.id = ?2",
-            )?
-            .query_row(params![self.copy, id], |row| row.get(0))
-            .optional()?;
-        Ok(kind.and_then(|kind| Kind::column_result(ValueRef::Text(kind.as_bytes())).ok()))
+        let kind = GetType {
+            copy: self.copy,
+            id,
+        }
+        .run(self.connection)?;
+        Ok(kind.and_then(|kind| Kind::named(&kind)))
     }
 
     /// The tracks that the page of an album, artist or playlist shows, in its order.
     pub fn collection_tracks(&self, id: &str, limit: u32, offset: u32) -> Result<Vec<String>> {
-        let from = match self.kind_of(id)? {
-            Some(Kind::Album) => {
-                "item WHERE copy = ?1 AND type = 'track' AND owner = ?2
-                 ORDER BY owner, disc, number, id"
+        let (copy, limit, offset) = (self.copy, limit.into(), offset.into());
+        Ok(match self.kind_of(id)? {
+            Some(Kind::Album) => ListAlbumTracks {
+                copy,
+                album: id,
+                limit,
+                offset,
             }
-            Some(Kind::Artist) => {
-                "item WHERE item.n IN (
-                   SELECT owner FROM credit WHERE copy = ?1 AND artist = ?2
-                   UNION ALL
-                   SELECT track.n FROM credit CROSS JOIN item AS album ON album.n = credit.owner
-                   CROSS JOIN item AS track
-                     ON track.copy = ?1 AND track.type = 'track' AND track.owner = album.id
-                   WHERE credit.copy = ?1 AND credit.artist = ?2 AND album.type = 'album'
-                 ) AND item.type = 'track' ORDER BY owner, disc, number, id"
+            .run(self.connection)?,
+            Some(Kind::Artist) => ListArtistTracks {
+                copy,
+                artist: id,
+                limit,
+                offset,
             }
-            Some(Kind::Playlist) => {
-                "entry CROSS JOIN entity ON entity.copy = ?1 AND entity.id = entry.track
-                 CROSS JOIN item ON item.n = entity.n
-                 WHERE entry.playlist = (SELECT n FROM entity WHERE copy = ?1 AND id = ?2)
-                 ORDER BY entry.position"
+            .run(self.connection)?,
+            Some(Kind::Playlist) => ListPlaylistTracks {
+                copy,
+                playlist: id,
+                limit,
+                offset,
             }
-            _ => return Ok(Vec::new()),
-        };
-        self.list(
-            &format!("SELECT item.id FROM {from} LIMIT ?3 OFFSET ?4"),
-            params![self.copy, id, limit, offset],
-        )
+            .run(self.connection)?,
+            Some(Kind::Track) | None => Vec::new(),
+        })
     }
 
     /// The tracks of the library, or those an artist performs, that were there at `started_at`, as
     /// `contextTrackIds`.
     pub fn context_tracks(&self, artist: Option<&str>, started_at: &str) -> Result<Vec<String>> {
-        let performed = if artist.is_some() {
-            "item.n IN (
-               SELECT owner FROM credit WHERE copy = ?1 AND artist = ?3 AND performs
-               UNION ALL
-               SELECT track.n FROM credit CROSS JOIN item AS album ON album.n = credit.owner
-               CROSS JOIN item AS track
-                 ON track.copy = ?1 AND track.type = 'track' AND track.owner = album.id
-               WHERE credit.copy = ?1 AND credit.artist = ?3 AND credit.performs
-                 AND album.type = 'album'
-             )"
-        } else {
-            // Names the parameter all the same.
-            "?3 IS NULL"
-        };
-        self.list(
-            &format!(
-                "SELECT id FROM item WHERE copy = ?1 AND type = 'track' AND owner IS NOT NULL
-                   AND {performed} AND unixepoch(created, 'subsec') <= unixepoch(?2, 'subsec')
-                 ORDER BY owner, disc, number, id"
-            ),
-            params![self.copy, started_at, artist],
-        )
+        let copy = self.copy;
+        Ok(match artist {
+            Some(artist) => ListPerformedTracks {
+                copy,
+                artist,
+                started_at,
+            }
+            .run(self.connection),
+            None => ListContextTracks { copy, started_at }.run(self.connection),
+        }?)
     }
 
     /// The tracks that a search finds, the best first.
@@ -477,16 +433,19 @@ impl<'a> Reader<'a> {
             }
             Besides::Around => {
                 self.add_names(ids)?;
-                let playlists = self.list(
-                    "SELECT DISTINCT item.id FROM json_each(?2) AS asked
-                     CROSS JOIN entry ON entry.track = asked.value
-                     CROSS JOIN item ON item.n = entry.playlist WHERE item.copy = ?1",
-                    params![self.copy, list],
-                )?;
+                let playlists = ListPlaylistsWith {
+                    copy: self.copy,
+                    tracks: &list,
+                }
+                .run(self.connection)?;
                 self.ids.extend(playlists);
             }
             Besides::Contents => {
-                let contents = self.list(CONTENTS, params![self.copy, list])?;
+                let contents = ListContents {
+                    copy: self.copy,
+                    ids: &list,
+                }
+                .run(self.connection)?;
                 self.ids.extend(contents);
             }
         }
@@ -496,10 +455,11 @@ impl<'a> Reader<'a> {
     /// Reads entities, with those that belong to, carry or list some that are referred to.
     pub fn referring(mut self, ids: &[String], referred: &[String]) -> Result<Vec<Box<RawValue>>> {
         self.ids.extend(ids.iter().cloned());
-        let found = self.list(
-            REFERRING,
-            params![self.copy, serde_json::to_string(referred)?],
-        )?;
+        let found = ListReferring {
+            copy: self.copy,
+            ids: &serde_json::to_string(referred)?,
+        }
+        .run(self.connection)?;
         self.ids.extend(found);
         self.entities()
     }
@@ -582,26 +542,17 @@ impl<'a> Reader<'a> {
     }
 
     fn add_tags(&mut self) -> Result<BTreeMap<String, TagUsage>> {
-        let mut usage: BTreeMap<String, TagUsage> = self
-            .list(
-                "SELECT id FROM item WHERE copy = ?1 AND type = 'tag'",
-                params![self.copy],
-            )?
+        let copy = self.copy;
+        let mut usage: BTreeMap<String, TagUsage> = ListTags { copy }
+            .run(self.connection)?
             .into_iter()
             .map(|id| (id, TagUsage::default()))
             .collect();
-        let mut statement = self.connection.prepare_cached(
-            "SELECT tagged.tag, item.type, COUNT(*) FROM tagged
-             CROSS JOIN item ON item.n = tagged.owner WHERE tagged.copy = ?1 GROUP BY 1, 2",
-        )?;
-        let mut rows = statement.query([self.copy])?;
-        while let Some(row) = rows.next()? {
-            let tag: String = row.get(0)?;
-            if let Some(usage) = usage.get_mut(&tag) {
-                let count = row.get(2)?;
-                match row.get(1)? {
-                    Kind::Album => usage.albums = count,
-                    Kind::Track => usage.tracks = count,
+        for row in (CountTagUsage { copy }).run(self.connection)? {
+            if let Some(usage) = usage.get_mut(&row.tag) {
+                match row.r#type {
+                    Kind::Album => usage.albums = row.items,
+                    Kind::Track => usage.tracks = row.items,
                     Kind::Artist | Kind::Playlist => {}
                 }
             }
@@ -668,21 +619,22 @@ impl<'a> Reader<'a> {
             }
             Kind::Artist => {
                 self.add_artists(&own);
-                let mut albums = self.list(
-                    "SELECT item.id FROM credit CROSS JOIN item ON item.n = credit.owner
-                     WHERE credit.copy = ?1 AND credit.artist = ?2 AND item.type = 'album'",
-                    params![self.copy, id],
-                )?;
+                let mut albums = ListArtistAlbums {
+                    copy: self.copy,
+                    artist: id,
+                }
+                .run(self.connection)?;
                 albums.extend(self.albums_of(&tracks)?);
                 self.add_albums(&albums)?;
             }
         }
         self.add_tracks(&tracks)?;
         // Its images and attachments.
-        let contained = self.list(
-            "SELECT id FROM item WHERE copy = ?1 AND type IN ('attachment', 'image') AND owner = ?2",
-            params![self.copy, id],
-        )?;
+        let contained = ListAttached {
+            copy: self.copy,
+            owner: id,
+        }
+        .run(self.connection)?;
         self.ids.extend(contained);
         Ok(())
     }
@@ -756,84 +708,27 @@ impl<'a> Reader<'a> {
     }
 
     fn entities(&self) -> Result<Vec<Box<RawValue>>> {
-        self.read(
-            "SELECT value FROM entity WHERE copy = ?1 AND id = ?2 AND ?3 IS NULL",
-            None,
-        )
+        let copy = self.copy;
+        self.read(|id| GetEntity { copy, id }.run(self.connection))
     }
 
     /// The same for lists, with the entries of no playlist but the one that a page is of.
     fn listed(&self, shown: Option<&str>) -> Result<Vec<Box<RawValue>>> {
-        self.read(
-            "SELECT IIF(item.type = 'playlist' AND item.id IS NOT ?3,
-               json_set(entity.value, '$.entries', json('[]')), entity.value)
-             FROM entity CROSS JOIN item USING (n) WHERE entity.copy = ?1 AND entity.id = ?2",
-            shown,
-        )
+        let copy = self.copy;
+        let shown = shown.unwrap_or_default();
+        self.read(|id| GetListedEntity { copy, id, shown }.run(self.connection))
     }
 
-    fn read(&self, sql: &str, shown: Option<&str>) -> Result<Vec<Box<RawValue>>> {
-        let mut statement = self.connection.prepare_cached(sql)?;
+    fn read(
+        &self,
+        value: impl Fn(&str) -> rusqlite::Result<Option<String>>,
+    ) -> Result<Vec<Box<RawValue>>> {
         let mut entities = Vec::with_capacity(self.ids.len());
         for id in &self.ids {
-            let value: Option<String> = statement
-                .query_row(params![self.copy, id, shown], |row| row.get(0))
-                .optional()?;
-            if let Some(value) = value {
+            if let Some(value) = value(id)? {
                 entities.push(RawValue::from_string(value)?);
             }
         }
         Ok(entities)
     }
 }
-
-/// The same as in `entitiesWithContents` of `apps/api`.
-const CONTENTS: &str = "
-WITH
-  asked AS MATERIALIZED (SELECT value AS id FROM json_each(?2)),
-  asked_items AS MATERIALIZED (
-    SELECT item.* FROM asked CROSS JOIN entity ON entity.copy = ?1 AND entity.id = asked.id
-    CROSS JOIN item ON item.n = entity.n
-  ),
-  tracks AS MATERIALIZED (
-    SELECT n, owner FROM asked_items WHERE type = 'track'
-    UNION SELECT item.n, item.owner FROM asked_items AS album
-      CROSS JOIN item ON item.copy = ?1 AND item.type = 'track' AND item.owner = album.id
-      WHERE album.type = 'album'
-    UNION SELECT item.n, item.owner FROM asked
-      CROSS JOIN credit ON credit.copy = ?1 AND credit.artist = asked.id
-      CROSS JOIN item ON item.n = credit.owner WHERE item.type = 'track'
-    UNION SELECT item.n, item.owner FROM asked_items AS playlist
-      CROSS JOIN entry ON entry.playlist = playlist.n
-      CROSS JOIN entity ON entity.copy = ?1 AND entity.id = entry.track
-      CROSS JOIN item ON item.n = entity.n WHERE playlist.type = 'playlist'
-  ),
-  albums AS MATERIALIZED (
-    SELECT id FROM asked_items WHERE type = 'album'
-    UNION SELECT owner FROM tracks
-  ),
-  owners AS MATERIALIZED (SELECT id FROM asked UNION SELECT id FROM albums)
-SELECT entity.id FROM tracks CROSS JOIN entity USING (n)
-UNION SELECT id FROM albums
-UNION SELECT credit.artist FROM tracks CROSS JOIN credit ON credit.owner = tracks.n
-UNION SELECT credit.artist FROM albums
-  CROSS JOIN entity ON entity.copy = ?1 AND entity.id = albums.id
-  CROSS JOIN credit ON credit.owner = entity.n
-UNION SELECT item.id FROM owners
-  CROSS JOIN item ON item.copy = ?1 AND item.type = 'image' AND item.owner = owners.id
-UNION SELECT item.id FROM albums
-  CROSS JOIN item ON item.copy = ?1 AND item.type = 'attachment' AND item.owner = albums.id";
-
-const REFERRING: &str = "
-WITH
-  asked AS MATERIALIZED (SELECT value AS id FROM json_each(?2)),
-  owned AS MATERIALIZED (
-    SELECT item.id FROM asked CROSS JOIN item
-      ON item.copy = ?1 AND item.type IN ('attachment', 'track') AND item.owner = asked.id
-  )
-SELECT id FROM owned
-UNION SELECT item.id FROM asked CROSS JOIN tagged ON tagged.copy = ?1 AND tagged.tag = asked.id
-  CROSS JOIN item ON item.n = tagged.owner
-UNION SELECT item.id FROM (SELECT id FROM asked UNION SELECT id FROM owned) AS listed
-  CROSS JOIN entry ON entry.track = listed.id
-  CROSS JOIN item ON item.n = entry.playlist WHERE item.copy = ?1";

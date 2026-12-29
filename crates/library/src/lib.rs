@@ -5,6 +5,7 @@
 mod answer;
 mod artist_counts;
 mod ids;
+mod queries;
 mod read;
 mod request;
 mod schema;

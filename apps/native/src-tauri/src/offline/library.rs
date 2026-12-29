@@ -1,11 +1,11 @@
 //! Copies of the library that each profile sees, from which the host answers pages and playback.
 
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::Transaction;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use streamist_library::{Request, Store, answer, page, unpack_ids};
 
-use super::database::Database;
+use super::{database::Database, queries::*};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -104,23 +104,9 @@ pub struct SavedPage {
     pub library: String,
 }
 
-/// Returns the number of a copy, making it if there is none.
-fn copy_of(transaction: &Transaction<'_>, account: &str, profile: &str) -> rusqlite::Result<i64> {
-    transaction
-        .prepare_cached(
-            "INSERT INTO copy (account, profile) VALUES (?1, ?2)
-             ON CONFLICT DO UPDATE SET account = account RETURNING n",
-        )?
-        .query_row([account, profile], |row| row.get(0))
-}
-
 /// Deletes the copies of an account.
 pub(super) fn forget(transaction: &Transaction<'_>, account: &str) -> rusqlite::Result<()> {
-    let copies = transaction
-        .prepare("DELETE FROM copy WHERE account = ?1 RETURNING n")?
-        .query_map([account], |row| row.get(0))?
-        .collect::<rusqlite::Result<Vec<i64>>>()?;
-    for copy in copies {
+    for copy in (DeleteCopies { account }).run(transaction)? {
         Store::new(transaction, copy)
             .clear()
             .map_err(|error| match error {
@@ -149,30 +135,24 @@ impl Database {
         });
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        let copy = copy_of(&transaction, account, profile)?;
-        transaction.execute(
-            "UPDATE copy SET session = ?2, profile_id = ?3 WHERE n = ?1",
-            params![copy, session.to_string(), profile_id],
-        )?;
+        let copy = PutCopy { account, profile }.run(&transaction)?;
+        SaveSession {
+            n: copy,
+            session: Some(&session.to_string()),
+            profile_id,
+        }
+        .run(&transaction)?;
         Ok(transaction.commit()?)
     }
 
     pub fn position(&self, account: &str, profile: &str) -> Result<Position> {
-        Ok(self
-            .lock()
-            .prepare_cached(
-                "SELECT name, cursor, revision, seen FROM copy WHERE account = ?1 AND profile = ?2",
-            )?
-            .query_row([account, profile], |row| {
-                Ok(Position {
-                    name: row.get(0)?,
-                    cursor: row.get(1)?,
-                    revision: row.get(2)?,
-                    seen: row.get(3)?,
-                })
-            })
-            .optional()?
-            .unwrap_or_default())
+        let position = GetPosition { account, profile }.run(&self.lock())?;
+        Ok(position.map_or_else(Position::default, |row| Position {
+            name: row.name,
+            cursor: row.cursor,
+            revision: row.revision,
+            seen: row.seen,
+        }))
     }
 
     /// Takes over a step. Returns the IDs of entities to read before `finish`, which only managed
@@ -180,15 +160,15 @@ impl Database {
     pub fn apply(&self, account: &str, profile: &str, step: &Step) -> Result<Vec<String>> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        let copy = copy_of(&transaction, account, profile)?;
+        let copy = PutCopy { account, profile }.run(&transaction)?;
         let store = Store::new(&transaction, copy);
         if step.restart {
             store.clear()?;
-            transaction.execute(
-                "UPDATE copy SET ready = 0, name = ?2, cursor = 0, revision = 0, seen = ''
-                 WHERE n = ?1",
-                params![copy, step.copy],
-            )?;
+            RestartCopy {
+                n: copy,
+                name: &step.copy,
+            }
+            .run(&transaction)?;
         }
         store.apply(
             texts(&step.entities),
@@ -232,7 +212,7 @@ impl Database {
         let asked = &asked[..answered];
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        let copy = copy_of(&transaction, account, profile)?;
+        let copy = PutCopy { account, profile }.run(&transaction)?;
         // Those that are not in the answer are not shown, such as images without renditions.
         Store::new(&transaction, copy)
             .apply(texts(&data.entities), asked.iter().map(String::as_str))?;
@@ -242,28 +222,21 @@ impl Database {
 
     /// Notes how far a step took the copy.
     pub fn finish(&self, account: &str, profile: &str, step: &Step) -> Result<()> {
-        self.lock().execute(
-            "UPDATE copy SET cursor = ?3, seen = COALESCE(?4, seen),
-               revision = IIF(?6, revision, ?5), ready = IIF(?6, ready, 1)
-             WHERE account = ?1 AND profile = ?2",
-            params![
-                account,
-                profile,
-                step.cursor,
-                step.visible.as_ref().map(|visible| &visible.seen),
-                step.revision,
-                step.more,
-            ],
-        )?;
+        FinishStep {
+            account,
+            profile,
+            cursor: step.cursor,
+            seen: step.visible.as_ref().map(|visible| visible.seen.as_str()),
+            revision: step.revision,
+            more: step.more,
+        }
+        .run(&self.lock())?;
         Ok(())
     }
 
     /// Has the next sync copy the library from the start.
     pub fn copy_again(&self, account: &str, profile: &str) -> Result<()> {
-        self.lock().execute(
-            "UPDATE copy SET name = '' WHERE account = ?1 AND profile = ?2",
-            [account, profile],
-        )?;
+        ForgetCopyName { account, profile }.run(&self.lock())?;
         Ok(())
     }
 
@@ -273,13 +246,8 @@ impl Database {
     }
 
     fn ready(&self, account: &str, profile: &str) -> Result<Option<(i64, i64)>> {
-        Ok(self
-            .read()
-            .prepare_cached(
-                "SELECT n, revision FROM copy WHERE account = ?1 AND profile = ?2 AND ready",
-            )?
-            .query_row([account, profile], |row| Ok((row.get(0)?, row.get(1)?)))
-            .optional()?)
+        let copy = GetReadyCopy { account, profile }.run(&self.read())?;
+        Ok(copy.map(|copy| (copy.n, copy.revision)))
     }
 
     /// Answers a request, or returns `None` if the copy cannot.
@@ -334,10 +302,11 @@ impl Database {
             return Ok(None);
         };
         let connection = self.read();
-        let (session, profile_id): (Option<String>, Option<String>) = connection
-            .prepare_cached("SELECT session, profile_id FROM copy WHERE n = ?1")?
-            .query_row([copy], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        let Some(session) = session else {
+        let Some(GetSessionRow {
+            session: Some(session),
+            profile_id,
+        }) = (GetSession { n: copy }).run(&connection)?
+        else {
             return Ok(None);
         };
         Ok(Some(SavedPage {

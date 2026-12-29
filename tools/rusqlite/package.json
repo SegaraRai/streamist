@@ -1,0 +1,11 @@
+{
+  "name": "@streamist/tool-rusqlite",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "reylo": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

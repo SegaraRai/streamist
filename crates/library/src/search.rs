@@ -1,7 +1,10 @@
 use rusqlite::{Connection, params_from_iter, types::Value};
 use streamist_search::{MatchRank, SearchText, TextMatcher, can_be_read, letters_of, tag_name_key};
 
-use crate::{Kind, Result};
+use crate::{
+    Kind, Result,
+    queries::{GetPlace, ListTagNames},
+};
 
 /// A match, in the order of results: by rank, then kind, then as its list goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -113,16 +116,11 @@ fn tagged(
     keys: &[String],
     parameters: &mut Vec<Value>,
 ) -> Result<String> {
-    let mut statement = connection.prepare_cached(
-        "SELECT entity.id, json_extract(entity.value, '$.name') FROM item
-         CROSS JOIN entity USING (n) WHERE item.copy = ?1 AND item.type = 'tag'",
-    )?;
-    let ids = statement
-        .query_map([copy], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .collect::<rusqlite::Result<Vec<(String, String)>>>()?
+    let ids = ListTagNames { copy }
+        .run(connection)?
         .into_iter()
-        .filter(|(_, name)| keys.contains(&tag_name_key(name)))
-        .map(|(id, _)| id)
+        .filter(|tag| keys.contains(&tag_name_key(&tag.name)))
+        .map(|tag| tag.id)
         .collect::<Vec<_>>();
     parameters.push(serde_json::to_string(&ids)?.into());
     let among = format!(
@@ -203,23 +201,19 @@ pub fn search(connection: &Connection, copy: i64, query: &str) -> Result<Vec<Mat
 type Order = (Option<String>, i64, i64, String);
 
 fn sorted(connection: &Connection, found: Vec<(i64, MatchRank)>) -> Result<Vec<Match>> {
-    let mut item = connection.prepare_cached(
-        "SELECT type, id, owner, disc, number, created, sort_key FROM item WHERE n = ?1",
-    )?;
     let mut matches: Vec<(Order, Match)> = Vec::with_capacity(found.len());
     for (n, rank) in found {
-        matches.push(item.query_row([n], |row| {
-            let kind: Kind = row.get(0)?;
-            let id: String = row.get(1)?;
-            let by = match kind {
-                Kind::Track => row.get(2)?,
-                Kind::Album => row.get(5)?,
-                Kind::Artist | Kind::Playlist => row.get(6)?,
-            };
-            let disc = row.get::<_, Option<i64>>(3)?.unwrap_or_default();
-            let number = row.get::<_, Option<i64>>(4)?.unwrap_or_default();
-            Ok(((by, disc, number, id.clone()), Match { n, id, kind, rank }))
-        })?);
+        let item = GetPlace { n }.run(connection)?;
+        let item = item.ok_or(rusqlite::Error::QueryReturnedNoRows)?;
+        matches.push((
+            (item.listed_by, item.disc, item.number, item.id.clone()),
+            Match {
+                n,
+                id: item.id,
+                kind: item.r#type,
+                rank,
+            },
+        ));
     }
     matches.sort_unstable_by(|(left, a), (right, b)| {
         (a.rank, a.kind).cmp(&(b.rank, b.kind)).then_with(|| {

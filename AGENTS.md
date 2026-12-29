@@ -30,7 +30,7 @@ secrets, branches, releases, or production data.
   publishing a release moves it, by fast-forward: never commit to it. Start branches from `main` and
   open pull requests with `--base main`, since tools otherwise pick `stable`.
 - After editing, run `vp run fix`: it formats TypeScript, Svelte and Rust, sorts and fixes styles,
-  and refreshes the message catalogs.
+  and refreshes the message catalogs and the Rust code of SQL files.
 - While working, run `vp run check:fast`: formatting, change intents, routes, catalogs and the
   TypeScript packages' types, in seconds. Before committing, also run the lints and tests of the
   packages the change can affect, such as `vp run @streamist/api#lint` and
@@ -61,6 +61,9 @@ secrets, branches, releases, or production data.
   a `summary` in the front matter, then a heading. A new file needs no code. Use fictional names in
   examples. `apps/api/src/library/guides.ts` fills in text that the code knows better, such as the
   SQL schema.
+- SQL of the native apps goes into `queries/*.sql` of `crates/library` and the host's `offline`, from
+  which `tools/rusqlite` writes `queries.rs`. Give a type that Reylo cannot tell, or a narrower one,
+  in a comment: `-- @type count u32`, or `-- @type :open bool` for a parameter.
 - Repository tooling is TypeScript in a workspace package under `tools/`, run directly by Node.js.
 - Record a decision in [docs/DECISIONS.md](docs/DECISIONS.md) only when its reason is not
   visible in the code and someone would otherwise revisit it.

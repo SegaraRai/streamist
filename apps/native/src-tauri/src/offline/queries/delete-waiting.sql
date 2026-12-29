@@ -1,0 +1,1 @@
+DELETE FROM track WHERE queued IS NOT NULL;
