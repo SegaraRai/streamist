@@ -9,19 +9,19 @@
 
   import { dateDisplay, formatDay, formatMoment } from "#lib/dates.ts";
   import { LocalizedError } from "#lib/i18n.ts";
+  import { backupsOf, invitationsOf, membersOf } from "#lib/instance/instance-answers.ts";
   import {
     backupsNeedAttention,
     createInvitation,
-    getBackups,
-    getInvitations,
-    getMembers,
     revokeInvitation,
-    type BackupStatus,
     type CreatedInvitation,
     type Invitation,
-    type Member,
   } from "#lib/instance/instance.ts";
   import { getInstanceOverview } from "#lib/instance/overview.remote.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
+  import { shown } from "#lib/loading/load.ts";
+  import { withPage } from "#lib/loading/page-data.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -31,11 +31,30 @@
   const app = useApp();
   const client = app.client;
 
-  // Initial render uses the instance overview loaded on the server.
-  const overview = $derived(await getInstanceOverview());
-  let members = $state<Member[] | null>(untrack(() => overview?.members ?? null));
-  let invitations = $state<Invitation[] | null>(untrack(() => overview?.invitations ?? null));
-  let loadError = $state<MessageDescriptor | null>(null);
+  const answers = {
+    members: membersOf(app),
+    invitations: invitationsOf(app),
+    backups: backupsOf(app),
+  };
+  const overview = $derived(await withPage(getInstanceOverview));
+
+  untrack(() => {
+    if (overview) {
+      answers.members.set(overview.members);
+      answers.invitations.set(overview.invitations);
+      if (overview.backups) {
+        answers.backups.set(overview.backups);
+      }
+    }
+  });
+
+  const memberList = useKept(() => (app.instanceOwner ? answers.members : null));
+  const members = $derived(shown(memberList.state));
+  const invitationList = useKept(() => (app.instanceOwner ? answers.invitations : null));
+  const invitations = $derived(shown(invitationList.state));
+  const backupStatus = useKept(() => (app.instanceOwner ? answers.backups : null));
+  const backups = $derived(shown(backupStatus.state));
+
   let username = $state("");
   let creating = $state(false);
   let createError = $state<MessageDescriptor | null>(null);
@@ -43,47 +62,13 @@
   let copied = $state(false);
   let revokeDialog = $state<HTMLDialogElement>();
   let selected = $state<Invitation>();
-  let loadedFor = $state<string | null>(untrack(() => (overview ? (app.user?.id ?? null) : null)));
+  let revokeError = $state<MessageDescriptor | null>(null);
 
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
   const date = (value: string) => formatMoment(value, dates);
   const day = (value: string) => formatDay(value, dates);
   const describe = (error: unknown) =>
     error instanceof LocalizedError ? error.descriptor : msg`The operation failed`;
-
-  async function load() {
-    loadError = null;
-    try {
-      [members, invitations] = await Promise.all([getMembers(client), getInvitations(client)]);
-    } catch (error) {
-      loadError = describe(error);
-    }
-  }
-
-  $effect(() => {
-    if (app.user && app.instanceOwner && loadedFor !== app.user.id) {
-      loadedFor = app.user.id;
-      void load();
-    }
-  });
-
-  let backups = $state<BackupStatus | null>(untrack(() => overview?.backups ?? null));
-  let backupsFor = $state<string | null>(untrack(() => (backups ? (app.user?.id ?? null) : null)));
-  let backupsError = $state(false);
-
-  $effect(() => {
-    if (app.user && app.instanceOwner && backupsFor !== app.user.id) {
-      backupsFor = app.user.id;
-      getBackups(client).then(
-        (status) => {
-          backups = status;
-        },
-        () => {
-          backupsError = true;
-        },
-      );
-    }
-  });
 
   const backupOutcomes = {
     running: msg`Running`,
@@ -104,7 +89,7 @@
       created = await createInvitation(client, username.trim() || null);
       copied = false;
       username = "";
-      invitations = await getInvitations(client);
+      await answers.invitations.load();
     } catch (error) {
       createError = describe(error);
     } finally {
@@ -131,19 +116,9 @@
       {$t`Only the owner of this Streamist can use this page.`}
     </p>
   {:else}
-    {#if loadError}
-      <p {...style("mb-4 text-danger select-text")} role="alert">
-        {$t(loadError)}
-      </p>
-    {/if}
-
     <SettingsSection id="members" title={$t`Members`}>
       <div {...style("select-text item-list")}>
-        {#if !members && !loadError}
-          <p {...style("item-list-empty")}>
-            {$t`Loading…`}
-          </p>
-        {/if}
+        <ListLoading of={memberList} />
         {#each members ?? [] as member (member.id)}
           <div {...style("item-row")}>
             <Avatar {...style("size-10 flex-none")} id={member.id} />
@@ -184,7 +159,7 @@
       title={$t`Backups`}
       description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for ${BACKUP_RETENTION_DAYS} days.`}
     >
-      {#if backupsError}
+      {#if backupStatus.state.status === "failed"}
         <p {...style("px-1 pb-5 text-sm text-danger select-text")} role="alert">
           {$t`Could not load backup status.`}
         </p>
@@ -339,7 +314,13 @@
         </div>
       {/if}
 
+      {#if revokeError}
+        <p {...style("mb-4 px-1 text-sm text-danger select-text")} role="alert">
+          {$t(revokeError)}
+        </p>
+      {/if}
       <div {...style("select-text item-list")}>
+        <ListLoading of={invitationList} />
         {#each invitations ?? [] as invitation (invitation.id)}
           <div {...style("item-row")}>
             <span {...style("item-row-icon")}>
@@ -394,14 +375,15 @@
     if (!invitation) {
       return;
     }
+    revokeError = null;
     try {
       await revokeInvitation(client, invitation.id);
-      invitations = invitations?.filter(({ id }) => id !== invitation.id) ?? null;
+      answers.invitations.change((open) => open.filter(({ id }) => id !== invitation.id));
       if (created?.invitation.id === invitation.id) {
         created = null;
       }
     } catch (error) {
-      loadError = describe(error);
+      revokeError = describe(error);
     }
   }}
 >

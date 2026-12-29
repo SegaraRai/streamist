@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:161
+#: src/lib/trash/TrashPage.svelte:151
 msgid "“{0}” has no originals to download."
 msgstr "“{0}” has no originals to download."
 
 #. placeholder {0}: purging.name
-#: src/lib/trash/TrashPage.svelte:321
+#: src/lib/trash/TrashPage.svelte:311
 msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 msgstr "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 
@@ -48,8 +48,8 @@ msgstr "{0, plural, one {# track ready to play.} other {# tracks ready to play.}
 #. placeholder {0}: count.tracks
 #. placeholder {0}: data.total
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
-#: src/lib/library/AddToPlaylistDialog.svelte:87
-#: src/lib/library/AddToPlaylistDialog.svelte:178
+#: src/lib/library/AddToPlaylistDialog.svelte:85
+#: src/lib/library/AddToPlaylistDialog.svelte:180
 #: src/lib/library/CollectionGrid.svelte:334
 #: src/lib/tags/TagManager.svelte:90
 #: src/routes/(app)/albums/[id]/+page.svelte:53
@@ -58,12 +58,12 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: entry.trackCount
-#: src/lib/trash/TrashPage.svelte:123
+#: src/lib/trash/TrashPage.svelte:113
 msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
 msgstr "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
 
 #. placeholder {0}: tracks.length - PREVIEW
-#: src/lib/library/AddToPlaylistDialog.svelte:205
+#: src/lib/library/AddToPlaylistDialog.svelte:207
 msgid "{0, plural, one {and # more} other {and # more}}"
 msgstr "{0, plural, one {and # more} other {and # more}}"
 
@@ -98,11 +98,11 @@ msgstr "{0} will not be added to these credits: {1}"
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
 msgstr "{activeCount, plural, one {Adding # file} other {Adding # files}}"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:138
+#: src/lib/library/AddToPlaylistDialog.svelte:140
 msgid "{addedCount, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
 msgstr "{addedCount, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:181
+#: src/lib/library/AddToPlaylistDialog.svelte:183
 msgid "{already, plural, one {# of these is already in it} other {# of these are already in it}}"
 msgstr "{already, plural, one {# of these is already in it} other {# of these are already in it}}"
 
@@ -114,7 +114,7 @@ msgstr "{attachmentCount, plural, one {# attachment} other {# attachments}}"
 msgid "{count, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{count, plural, one {# track in your library} other {# tracks in your library}}"
 
-#: src/lib/trash/TrashPage.svelte:255
+#: src/lib/trash/TrashPage.svelte:245
 msgid "{days, plural, one {# day left} other {# days left}}"
 msgstr "{days, plural, one {# day left} other {# days left}}"
 
@@ -135,7 +135,7 @@ msgid "A language tag such as ja, en or zh-Hant"
 msgstr "A language tag such as ja, en or zh-Hant"
 
 #. placeholder {0}: target.title
-#: src/lib/library/AddToPlaylistDialog.svelte:167
+#: src/lib/library/AddToPlaylistDialog.svelte:169
 msgid "A new playlist, <0>{0}</0>, will hold these tracks."
 msgstr "A new playlist, <0>{0}</0>, will hold these tracks."
 
@@ -160,7 +160,7 @@ msgstr "Actual size"
 msgid "Actual size (1)"
 msgstr "Actual size (1)"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:231
+#: src/lib/library/AddToPlaylistDialog.svelte:233
 #: src/lib/library/AliasEditor.svelte:128
 msgid "Add"
 msgstr "Add"
@@ -189,13 +189,13 @@ msgstr "Add files"
 msgid "Add image"
 msgstr "Add image"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:135
-#: src/lib/library/CollectionPlaybackItems.svelte:115
+#: src/lib/library/AddToPlaylistDialog.svelte:137
+#: src/lib/library/CollectionPlaybackItems.svelte:113
 #: src/lib/library/TrackActions.svelte:395
 msgid "Add to playlist"
 msgstr "Add to playlist"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:110
+#: src/lib/library/CollectionPlaybackItems.svelte:108
 msgid "Add to queue"
 msgstr "Add to queue"
 
@@ -221,7 +221,7 @@ msgstr "Affected tracks ({0})"
 #: src/lib/library/TrackActions.svelte:824
 #: src/lib/library/TrackActions.svelte:827
 #: src/lib/library/TrackActions.svelte:995
-#: src/lib/trash/TrashPage.svelte:99
+#: src/lib/trash/TrashPage.svelte:89
 #: src/routes/(app)/albums/[id]/+page.svelte:61
 #: src/routes/(app)/albums/[id]/+page.svelte:67
 msgid "Album"
@@ -262,7 +262,7 @@ msgstr "Arranger"
 #: src/lib/library/CreditEditor.svelte:187
 #: src/lib/library/CreditEditor.svelte:190
 #: src/lib/library/TrackActions.svelte:553
-#: src/lib/trash/TrashPage.svelte:101
+#: src/lib/trash/TrashPage.svelte:91
 #: src/routes/(app)/artists/[id]/+page.svelte:50
 #: src/routes/(app)/artists/[id]/+page.svelte:54
 msgid "Artist"
@@ -297,11 +297,11 @@ msgstr "Artwork"
 msgid "Artwork attached"
 msgstr "Artwork attached"
 
-#: src/lib/trash/TrashPage.svelte:107
+#: src/lib/trash/TrashPage.svelte:97
 msgid "Attachment"
 msgstr "Attachment"
 
-#: src/lib/trash/TrashPage.svelte:130
+#: src/lib/trash/TrashPage.svelte:120
 msgid "Attachment · {size}"
 msgstr "Attachment · {size}"
 
@@ -323,11 +323,11 @@ msgstr "Back"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/lib/trash/TrashPage.svelte:212
+#: src/lib/trash/TrashPage.svelte:202
 msgid "By name"
 msgstr "By name"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:224
+#: src/lib/library/AddToPlaylistDialog.svelte:226
 #: src/lib/library/ArtistSplitDialog.svelte:310
 #: src/lib/library/AttachmentSection.svelte:266
 #: src/lib/library/AttachmentSection.svelte:306
@@ -395,13 +395,13 @@ msgstr "Conductor"
 msgid "Copy link"
 msgstr "Copy link"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:79
-#: src/lib/library/AddToPlaylistDialog.svelte:117
-#: src/lib/library/CollectionPlaybackItems.svelte:57
+#: src/lib/library/AddToPlaylistDialog.svelte:77
+#: src/lib/library/AddToPlaylistDialog.svelte:119
+#: src/lib/library/CollectionPlaybackItems.svelte:55
 msgid "Could not add the tracks to the playlist"
 msgstr "Could not add the tracks to the playlist"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:46
+#: src/lib/library/CollectionPlaybackItems.svelte:44
 msgid "Could not add the tracks to the queue"
 msgstr "Could not add the tracks to the queue"
 
@@ -500,7 +500,7 @@ msgstr "Could not split the artist."
 msgid "Create"
 msgstr "Create"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:231
+#: src/lib/library/AddToPlaylistDialog.svelte:233
 msgid "Create and add"
 msgstr "Create and add"
 
@@ -546,7 +546,7 @@ msgid "Delete {0}"
 msgstr "Delete {0}"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:289
+#: src/lib/trash/TrashPage.svelte:279
 msgid "Delete {0} now"
 msgstr "Delete {0} now"
 
@@ -562,7 +562,7 @@ msgstr "Delete artist?"
 msgid "Delete attachment?"
 msgstr "Delete attachment?"
 
-#: src/lib/trash/TrashPage.svelte:314
+#: src/lib/trash/TrashPage.svelte:304
 msgid "Delete for good?"
 msgstr "Delete for good?"
 
@@ -574,7 +574,7 @@ msgstr "Delete from library"
 msgid "Delete image?"
 msgstr "Delete image?"
 
-#: src/lib/trash/TrashPage.svelte:315
+#: src/lib/trash/TrashPage.svelte:305
 msgid "Delete now"
 msgstr "Delete now"
 
@@ -591,28 +591,28 @@ msgid "Delete track?"
 msgstr "Delete track?"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:168
+#: src/lib/trash/TrashPage.svelte:158
 msgid "Deleted “{0}” for good"
 msgstr "Deleted “{0}” for good"
 
-#: src/lib/trash/TrashPage.svelte:210
+#: src/lib/trash/TrashPage.svelte:200
 msgid "Deleted for good soonest"
 msgstr "Deleted for good soonest"
 
-#: src/lib/trash/TrashPage.svelte:179
+#: src/lib/trash/TrashPage.svelte:169
 msgid "Deleted items stay here for {TRASH_RETENTION_DAYS} days before being permanently deleted."
 msgstr "Deleted items stay here for {TRASH_RETENTION_DAYS} days before being permanently deleted."
 
-#: src/lib/trash/TrashPage.svelte:209
+#: src/lib/trash/TrashPage.svelte:199
 msgid "Deleted most recently"
 msgstr "Deleted most recently"
 
 #. placeholder {0}: formatMoment(entry.purgeAt, dates)
-#: src/lib/trash/TrashPage.svelte:251
+#: src/lib/trash/TrashPage.svelte:241
 msgid "Deletes for good on {0}"
 msgstr "Deletes for good on {0}"
 
-#: src/lib/trash/TrashPage.svelte:254
+#: src/lib/trash/TrashPage.svelte:244
 msgid "Deletes for good today"
 msgstr "Deletes for good today"
 
@@ -638,7 +638,7 @@ msgid "Download"
 msgstr "Download"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:274
+#: src/lib/trash/TrashPage.svelte:264
 msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
@@ -689,20 +689,20 @@ msgstr "Edit metadata"
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
-#: src/lib/trash/TrashPage.svelte:169
+#: src/lib/trash/TrashPage.svelte:159
 msgid "Emptied the trash"
 msgstr "Emptied the trash"
 
-#: src/lib/trash/TrashPage.svelte:186
+#: src/lib/trash/TrashPage.svelte:176
 msgid "Empty in browser"
 msgstr "Empty in browser"
 
-#: src/lib/trash/TrashPage.svelte:314
+#: src/lib/trash/TrashPage.svelte:304
 msgid "Empty the trash?"
 msgstr "Empty the trash?"
 
-#: src/lib/trash/TrashPage.svelte:198
-#: src/lib/trash/TrashPage.svelte:315
+#: src/lib/trash/TrashPage.svelte:188
+#: src/lib/trash/TrashPage.svelte:305
 msgid "Empty trash"
 msgstr "Empty trash"
 
@@ -741,7 +741,7 @@ msgstr "Enter a year, a year and month, or a date"
 msgid "Everything in the source will move into the target, and the source will be removed."
 msgstr "Everything in the source will move into the target, and the source will be removed."
 
-#: src/lib/trash/TrashPage.svelte:325
+#: src/lib/trash/TrashPage.svelte:315
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "Everything in the trash and its files will be deleted now. This cannot be undone."
 
@@ -820,11 +820,11 @@ msgstr "Guess from the text"
 msgid "Header background"
 msgstr "Header background"
 
-#: src/lib/trash/TrashPage.svelte:105
+#: src/lib/trash/TrashPage.svelte:95
 msgid "Image"
 msgstr "Image"
 
-#: src/lib/trash/TrashPage.svelte:128
+#: src/lib/trash/TrashPage.svelte:118
 msgid "Image · {size}"
 msgstr "Image · {size}"
 
@@ -885,7 +885,7 @@ msgstr "Kind of results"
 msgid "Language"
 msgstr "Language"
 
-#: src/lib/trash/TrashPage.svelte:211
+#: src/lib/trash/TrashPage.svelte:201
 msgid "Largest"
 msgstr "Largest"
 
@@ -901,7 +901,7 @@ msgstr "Load an LRC file"
 msgid "Loading your library"
 msgstr "Loading your library"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:173
+#: src/lib/library/AddToPlaylistDialog.svelte:175
 #: src/lib/library/ArtistSplitDialog.svelte:246
 #: src/lib/library/CollectionActions.svelte:133
 #: src/lib/library/CollectionActions.svelte:752
@@ -1121,11 +1121,11 @@ msgstr "Original file unavailable"
 msgid "Other"
 msgstr "Other"
 
-#: src/lib/library/MergeTargets.svelte:76
+#: src/lib/library/MergeTargets.svelte:73
 msgid "Other albums"
 msgstr "Other albums"
 
-#: src/lib/library/MergeTargets.svelte:76
+#: src/lib/library/MergeTargets.svelte:73
 msgid "Other artists"
 msgstr "Other artists"
 
@@ -1146,7 +1146,7 @@ msgstr "Pause {0}"
 msgid "Performer"
 msgstr "Performer"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:72
+#: src/lib/library/CollectionPlaybackItems.svelte:70
 #: src/routes/(app)/albums/[id]/+page.svelte:96
 #: src/routes/(app)/artists/[id]/+page.svelte:75
 #: src/routes/(app)/playlists/[id]/+page.svelte:52
@@ -1168,13 +1168,13 @@ msgstr "Play again next"
 msgid "Play all"
 msgstr "Play all"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:98
+#: src/lib/library/CollectionPlaybackItems.svelte:96
 #: src/lib/library/TrackActions.svelte:390
 msgid "Play next"
 msgstr "Play next"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:146
-#: src/lib/trash/TrashPage.svelte:103
+#: src/lib/library/AddToPlaylistDialog.svelte:148
+#: src/lib/trash/TrashPage.svelte:93
 #: src/routes/(app)/playlists/[id]/+page.svelte:21
 #: src/routes/(app)/playlists/[id]/+page.svelte:27
 msgid "Playlist"
@@ -1295,17 +1295,17 @@ msgstr "Replaces this artist's credits with the artists below. The first primary
 
 #. placeholder {0}: first.name
 #. placeholder {1}: entry.name
-#: src/lib/trash/TrashPage.svelte:146
+#: src/lib/trash/TrashPage.svelte:136
 msgid "Restore “{0}” first: “{1}” belonged to it."
 msgstr "Restore “{0}” first: “{1}” belonged to it."
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:263
+#: src/lib/trash/TrashPage.svelte:253
 msgid "Restore {0}"
 msgstr "Restore {0}"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:141
+#: src/lib/trash/TrashPage.svelte:131
 msgid "Restored “{0}”"
 msgstr "Restored “{0}”"
 
@@ -1379,7 +1379,7 @@ msgstr "Search or create an album"
 msgid "Search or create an artist"
 msgstr "Search or create an artist"
 
-#: src/lib/library/AddToPlaylistDialog.svelte:147
+#: src/lib/library/AddToPlaylistDialog.svelte:149
 msgid "Search playlists"
 msgstr "Search playlists"
 
@@ -1395,7 +1395,7 @@ msgstr "Shown as"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:86
+#: src/lib/library/CollectionPlaybackItems.svelte:84
 msgid "Shuffle play"
 msgstr "Shuffle play"
 
@@ -1403,7 +1403,7 @@ msgstr "Shuffle play"
 msgid "Small collections for particular moments."
 msgstr "Small collections for particular moments."
 
-#: src/lib/trash/TrashPage.svelte:207
+#: src/lib/trash/TrashPage.svelte:197
 msgid "Sort by"
 msgstr "Sort by"
 
@@ -1448,7 +1448,7 @@ msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
 #: src/lib/tags/TagManager.svelte:154
-#: src/lib/trash/TrashPage.svelte:109
+#: src/lib/trash/TrashPage.svelte:99
 msgid "Tag"
 msgstr "Tag"
 
@@ -1497,11 +1497,11 @@ msgid "The lyrics are too long"
 msgstr "The lyrics are too long"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:147
+#: src/lib/trash/TrashPage.svelte:137
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 
-#: src/lib/library/library-state.svelte.ts:83
+#: src/lib/library/library-state.svelte.ts:86
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
@@ -1509,7 +1509,7 @@ msgstr "The requested item was not found."
 msgid "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/trash/TrashPage.svelte:302
+#: src/lib/trash/TrashPage.svelte:292
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
@@ -1517,11 +1517,11 @@ msgstr "The trash is empty."
 msgid "The voices and makers behind your collection."
 msgstr "The voices and makers behind your collection."
 
-#: src/lib/library/MergeTargets.svelte:62
+#: src/lib/library/MergeTargets.svelte:59
 msgid "There are no other albums."
 msgstr "There are no other albums."
 
-#: src/lib/library/MergeTargets.svelte:62
+#: src/lib/library/MergeTargets.svelte:59
 msgid "There are no other artists."
 msgstr "There are no other artists."
 
@@ -1557,11 +1557,11 @@ msgid "Title"
 msgstr "Title"
 
 #: src/lib/library/TrackActions.svelte:1003
-#: src/lib/trash/TrashPage.svelte:97
+#: src/lib/trash/TrashPage.svelte:87
 msgid "Track"
 msgstr "Track"
 
-#: src/lib/trash/TrashPage.svelte:121
+#: src/lib/trash/TrashPage.svelte:111
 msgid "Track · {size}"
 msgstr "Track · {size}"
 
@@ -1583,16 +1583,16 @@ msgstr "Tracks"
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
 
-#: src/lib/library/library-state.svelte.ts:59
+#: src/lib/library/library-state.svelte.ts:62
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "Tracks added while offline can be moved or removed once you are online again."
 
 #. placeholder {0}: playlist.title
-#: src/lib/library/AddToPlaylistDialog.svelte:176
+#: src/lib/library/AddToPlaylistDialog.svelte:178
 msgid "Tracks in {0}"
 msgstr "Tracks in {0}"
 
-#: src/lib/trash/TrashPage.svelte:178
+#: src/lib/trash/TrashPage.svelte:168
 #: src/routes/(app)/trash/+page.svelte:23
 msgid "Trash"
 msgstr "Trash"
@@ -1643,7 +1643,7 @@ msgstr "Vocalist for"
 msgid "Vocalists"
 msgstr "Vocalists"
 
-#: src/lib/library/library-state.svelte.ts:363
+#: src/lib/library/library-state.svelte.ts:393
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "You are offline. Connect to the internet to edit your library."
 

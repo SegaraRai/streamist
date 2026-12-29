@@ -77,31 +77,27 @@ export class Loaded<T> implements Loadable {
 }
 
 /**
- * Reads what `ask` tells about `subject` whenever that changes, and again whenever `version` does;
- * null asks nothing. Call it while a component initializes.
+ * Reads what `ask` tells about `subject` whenever that changes; null asks nothing. Call it while a
+ * component initializes.
  */
 export function useLoaded<S, T>(
   subject: () => S | null,
   ask: (subject: S) => Promise<T>,
-  version?: () => unknown,
 ): Loaded<T> {
   const loaded = new Loaded<T>();
   const asked = $derived(subject());
-  let last: S | null = null;
 
   $effect(() => {
     const about = asked;
-    version?.();
     untrack(() => {
       if (about === null) {
         loaded.clear();
       } else {
         void loaded.load(() => ask(about), {
           // What was known of another subject would only mislead.
-          keep: about === last,
+          keep: false,
         });
       }
-      last = about;
     });
   });
 

@@ -3,30 +3,32 @@
   import { style } from "stillwind/svelte";
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
-  import type { Loadable } from "#lib/loading/load.ts";
+  import { shown } from "#lib/loading/load.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
 
+  import { sessionsOf } from "./account-answers.ts";
   import { revokeSession, type AccountSession } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   let {
-    sessions = $bindable(),
     dates,
-    loading,
   }: {
-    sessions: AccountSession[] | null;
     dates: DateDisplay;
-    /** The reading of the list, along with the rest of the page. */
-    loading: Loadable;
   } = $props();
+
+  const feedback = usePageFeedback();
 
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
+
+  const answer = sessionsOf(app);
+  const kept = useKept(() => answer);
+  const sessions = $derived(shown(kept.state));
 
   let signOutBrowserDialog = $state<HTMLDialogElement>();
   let selectedSession = $state<AccountSession>();
@@ -42,6 +44,7 @@
   description={$t`Browsers signed in to your account.`}
 >
   <div {...style("item-list")}>
+    <ListLoading of={kept} />
     {#if sessions}
       {#each sessions as session}
         <div {...style("item-row")}>
@@ -93,8 +96,6 @@
           {$t`No browsers are signed in.`}
         </p>
       {/each}
-    {:else}
-      <ListLoading of={loading} />
     {/if}
   </div>
 </SettingsSection>
@@ -113,7 +114,7 @@
     await feedback.run(
       async () => {
         await revokeSession(client, session.id);
-        sessions = sessions?.filter(({ id }) => id !== session.id) ?? null;
+        answer.change((sessions) => sessions.filter(({ id }) => id !== session.id));
       },
       msg`Browser signed out`,
     );

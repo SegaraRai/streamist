@@ -12,9 +12,10 @@
 
   import { updateAccount } from "./settings.ts";
 
+  const feedback = usePageFeedback();
+
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
 
   const viewer = $derived(app.user);
   const accountId = $derived(viewer?.id ?? "account");

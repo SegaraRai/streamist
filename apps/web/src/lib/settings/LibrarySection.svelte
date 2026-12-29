@@ -5,34 +5,44 @@
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { formatBytes } from "#lib/format.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
+  import { isReading, shown } from "#lib/loading/load.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { menuPopover } from "#lib/ui/popover.ts";
   import { canConvertLocally, convertLocally } from "#platform/client";
 
+  import { usageOf } from "./account-answers.ts";
   import {
     checkLibrary,
-    getUsage,
     reconcileDeletions,
     repairIssueCount,
     repairIssueSummary,
     requestRepair,
-    type AccountUsage,
     type RepairReport,
   } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   let {
-    usage = $bindable(),
     dates,
   }: {
-    usage: AccountUsage | null;
     dates: DateDisplay;
   } = $props();
 
+  const feedback = usePageFeedback();
+
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
+
+  const answer = usageOf(app);
+  const kept = useKept(() => answer);
+  const usage = $derived(shown(kept.state));
+
+  $effect(() => {
+    if (kept.state.status === "failed") {
+      feedback.fail();
+    }
+  });
 
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
   const count = (type: string) => app.formatCount(usage?.entities[type] ?? 0);
@@ -51,23 +61,21 @@
   });
 
   // Poll usage while a repair/backfill job is running on the server or this device.
+  const underRepair = $derived(Boolean(usage?.activeRepairJob));
   $effect(() => {
-    if (!usage?.activeRepairJob) {
+    if (!underRepair) {
       return;
     }
     const timer = setInterval(() => {
-      getUsage(client).then(
-        (next) => {
-          const finished = !next.activeRepairJob;
-          usage = next;
-          if (finished) {
-            void app.sync().catch(() => {});
-          }
-        },
-        () => {
-          // Try again on the next tick.
-        },
-      );
+      // One that takes longer than this is not started over.
+      if (isReading(answer.state)) {
+        return;
+      }
+      void answer.load().then(() => {
+        if (!shown(answer.state)?.activeRepairJob) {
+          void app.sync().catch(() => {});
+        }
+      });
     }, 3000);
     return () => {
       clearInterval(timer);
@@ -154,7 +162,7 @@
     try {
       const report = await checkLibrary(client);
       liveReport = report;
-      usage = await getUsage(client).catch(() => usage);
+      await answer.load();
       const issues = repairIssueCount(report);
       feedback.succeed(
         issues === 0 ? msg`Library check found no issues` : msg`Library check finished`,
@@ -179,7 +187,7 @@
           await convertLocally(client, jobId, []);
         }
       }
-      usage = await getUsage(client).catch(() => usage);
+      await answer.load();
       await app.sync().catch(() => {});
       const queuedWork =
         report.queuedImageRefreshes + report.queuedMetadataBackfills + report.requeuedJobs > 0;

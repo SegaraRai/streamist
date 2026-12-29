@@ -17,8 +17,10 @@
 
   import SettingsSection from "./SettingsSection.svelte";
 
-  const app = useApp();
   const feedback = usePageFeedback();
+
+  const app = useApp();
+
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   let clearDialog = $state<HTMLDialogElement>();

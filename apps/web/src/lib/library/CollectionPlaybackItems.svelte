@@ -4,15 +4,13 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import { fresh } from "#lib/loading/load.ts";
-  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
 
   import RecentPlaylists from "./RecentPlaylists.svelte";
-
-  const app = useApp();
 
   let {
     collection,
@@ -25,6 +23,8 @@
     onotherplaylists: () => void;
   } = $props();
 
+  const app = useApp();
+
   const source = $derived({
     kind: collection.kind,
     id: collection.id,
@@ -33,10 +33,8 @@
   const playable = $derived(app.library.isPlayable(collection));
 
   const list = () => app.library.tracksToPlay(collection);
-  const listed = useLoaded(
-    () => (app.offline.available ? collection.id : null),
-    list,
-    () => app.library.version,
+  const listed = useKept(() =>
+    app.offline.available ? app.library.playedTracks(collection) : null,
   );
 
   async function enqueue(next: boolean) {

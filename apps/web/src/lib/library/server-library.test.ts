@@ -61,7 +61,7 @@ function answerTag(name: string): void {
   }));
 }
 
-const stateOf = (server: ServerLibrary, view: LibraryView) => server.view(view).known;
+const stateOf = (server: ServerLibrary, view: LibraryView) => server.view(view).state;
 
 const tagNames = (server: ServerLibrary) =>
   (shown(stateOf(server, "settings"))?.tags ?? []).map(({ name }) => name);
@@ -84,6 +84,20 @@ it("reads tags once for all that show them, and again after a change", async () 
   expect(tagNames(server)).toEqual(["Rain"]);
   await vi.waitFor(() => expect(tagNames(server)).toEqual(["Snow"]));
   expect(api.readPart).toHaveBeenCalledTimes(2);
+});
+
+it("asks for what is held or read ahead, not for what is looked at", () => {
+  answerTag("Rain");
+  const { server } = library();
+  const home = server.view("home");
+  expect(home.state.status).toBe("idle");
+  expect(server.collections({ kinds: ["album"] }).state.status).toBe("idle");
+  expect(api.readPart).not.toHaveBeenCalled();
+  expect(api.readList).not.toHaveBeenCalled();
+  home.ahead();
+  expect(home.state.status).toBe("loading");
+  home.hold();
+  expect(api.readPart).toHaveBeenCalledTimes(1);
 });
 
 it("does not ask for what the page came with until the library changes", async () => {

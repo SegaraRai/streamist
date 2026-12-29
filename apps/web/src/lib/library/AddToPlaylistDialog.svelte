@@ -7,8 +7,8 @@
   import { errorMessage } from "#lib/i18n.ts";
   import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionDetail } from "#lib/library/library-query.ts";
-  import { fresh, isReading, shown } from "#lib/loading/load.ts";
-  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
+  import { fresh, isReading } from "#lib/loading/load.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
@@ -33,10 +33,8 @@
   } = $props();
 
   const app = useApp();
-  const listed = useLoaded(
-    () => (open && collection ? collection.id : null),
-    () => app.library.tracksToPlay(collection!),
-  );
+
+  const listed = useKept(() => (open && collection ? app.library.playedTracks(collection) : null));
 
   let element = $state<HTMLDialogElement>();
   /** Incremented on each open to remount the combobox and clear its previous input. */
@@ -88,13 +86,17 @@
   });
 
   /** The chosen playlist with its tracks. A preview, which adding does not need. */
-  const chosen = useLoaded(
-    () => (target && "playlistId" in target ? target.playlistId : null),
-    async (playlistId) =>
-      collectionDetail(await app.library.collectionContents(playlistId), playlistId),
+  const chosenId = $derived(target && "playlistId" in target ? target.playlistId : null);
+  const chosen = useKept(() =>
+    chosenId === null ? null : app.library.view(`collection:${chosenId}`),
   );
-  const playlist = $derived(shown(chosen.state)?.collection);
-  const tracks = $derived(shown(chosen.state)?.tracks ?? []);
+  const detail = $derived(
+    chosen.state.status === "ready" && chosenId !== null
+      ? collectionDetail(chosen.state.value, chosenId)
+      : null,
+  );
+  const playlist = $derived(detail?.collection);
+  const tracks = $derived(detail?.tracks ?? []);
   const already = $derived.by(() => {
     const held = new Set(playlist?.trackIds);
     return added?.filter((trackId) => held.has(trackId)).length ?? 0;
@@ -168,7 +170,7 @@
             A new playlist, <strong>{target.title}</strong>, will hold these tracks.
           </Trans>
         </p>
-      {:else if target && isReading(chosen.state)}
+      {:else if target && !detail && isReading(chosen.state)}
         <p {...style("text-sm text-muted")} role="status">
           {$t`Loading…`}
         </p>

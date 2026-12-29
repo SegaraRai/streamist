@@ -44,11 +44,7 @@ function kept<T>(state: () => Load<T>, needs?: Loaded<SearchReadings>) {
     get state() {
       return state();
     },
-    get known() {
-      return state();
-    },
     retry: load,
-    ahead: load,
     hold() {
       if (needs?.state.status !== "ready") {
         load();
@@ -81,6 +77,7 @@ export class DeviceLibrary implements LibraryReader {
     const now = () => asWhole(contents());
     return {
       ...kept(() => ready(now())),
+      ahead() {},
       whole: () => Promise.resolve(now()),
     };
   }

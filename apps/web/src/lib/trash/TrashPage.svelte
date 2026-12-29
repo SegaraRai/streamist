@@ -7,9 +7,10 @@
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { formatBytes } from "#lib/format.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
   import { shown } from "#lib/loading/load.ts";
-  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { withPage } from "#lib/loading/page-data.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import BrowserLink from "#lib/ui/BrowserLink.svelte";
@@ -18,8 +19,9 @@
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
   import { platform } from "#platform/client";
 
+  import { trashOf } from "./trash-answer.ts";
   import { getTrashOverview } from "./trash.remote.ts";
-  import { downloadTrashOriginals, getTrash, purgeTrash, restoreTrash } from "./trash.ts";
+  import { downloadTrashOriginals, purgeTrash, restoreTrash } from "./trash.ts";
 
   const DAY = 24 * 60 * 60_000;
 
@@ -34,19 +36,24 @@
     dates: DateDisplay;
   } = $props();
 
+  // Register page feedback context before any `await` in the component script.
+  const feedback = setPageFeedback(new PageFeedback());
+
   const app = useApp();
   const client = app.client;
   // OAuth tokens cannot purge trash, so native apps link to the web UI for permanent deletion.
   const nativeClient = platform === "native";
 
-  // Register page feedback context before any `await` in the component script.
-  const feedback = setPageFeedback(new PageFeedback());
-
-  // Initial SSR render uses the trash list fetched by the remote query.
-  const overview = $derived(await getTrashOverview());
+  const answer = trashOf(app);
+  const overview = $derived(await withPage(getTrashOverview));
   const now = untrack(() => overview?.readAt ?? Date.now());
 
-  const trash = new Loaded<TrashEntry[]>(untrack(() => overview?.entries ?? null));
+  untrack(() => {
+    if (overview) {
+      answer.set(overview.entries);
+    }
+  });
+  const trash = useKept(() => answer);
   const entries = $derived(shown(trash.state));
   let purgeDialog = $state<HTMLDialogElement>();
   /** Trash entry targeted for permanent deletion, or null when emptying the entire trash. */
@@ -68,23 +75,6 @@
         }
       }),
   );
-
-  function load() {
-    return trash.load(() => getTrash(client));
-  }
-
-  // Refresh trash after debounced library changes (e.g. deletions on this or another device).
-  let readWith = untrack(() => (overview ? app.library.version : null));
-  $effect(() => {
-    if (app.library.version === readWith) {
-      return;
-    }
-    readWith = null;
-    const timer = setTimeout(() => void load(), untrack(() => entries) === null ? 0 : 1000);
-    return () => {
-      clearTimeout(timer);
-    };
-  });
 
   /** Remaining days until permanent purge, rounded up to whole days. */
   function daysLeft(entry: TrashEntry): number {
@@ -150,7 +140,7 @@
     } catch {
       feedback.fail();
     }
-    await load();
+    await answer.load();
   }
 
   async function download(entry: TrashEntry) {
@@ -169,7 +159,7 @@
       : msg`Emptied the trash`;
     await feedback.run(async () => {
       await purgeTrash(client, entry?.id);
-      await load();
+      await answer.load();
     }, done);
   }
 </script>

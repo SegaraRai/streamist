@@ -1,4 +1,3 @@
-import { browser } from "$app/env";
 import { untrack } from "svelte";
 
 import type { Answer } from "./answer.svelte.ts";
@@ -7,15 +6,9 @@ import type { Load, Loadable } from "./load.ts";
 /** Answers kept that nothing shows, so that returning to one shows it at once. */
 const KEPT = 8;
 
-/** What a page shows of the answer to a request, whoever answers it. */
+/** What a page shows of the answer to a request, whoever answers it. `useKept` has it read. */
 export interface Kept<T, Part = never> extends Loadable<T, Part> {
-  /** What there is. Taking it has it read if it never was. */
-  readonly state: Load<T, Part>;
-  /** The same without having it read. */
-  readonly known: Load<T, Part>;
-  /** Has it read, before anything shows it. */
-  ahead(): void;
-  /** Keeps it up to date until the returned function is called. Call it in an effect. */
+  /** Has it read, and kept up to date until the returned function is called. Call it in an effect. */
   hold(): () => void;
 }
 
@@ -38,7 +31,7 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     return this.#kept.get(JSON.stringify(request));
   }
 
-  /** The same, but it is made if there is none. Nothing that is derived may call this. */
+  /** The same, but it is made if there is none. What is derived cannot call this, as that changes state. */
   of(request: Request): A {
     return untrack(() => {
       const key = JSON.stringify(request);
@@ -51,17 +44,10 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     });
   }
 
-  /**
-   * Has `request` answered if it never was. It may be called where something is derived. Nothing may
-   * change there, and what is made there is not followed, so all that waits until it is through.
-   */
-  ask(request: Request): void {
-    if (browser && !this.known(request)?.begun) {
-      queueMicrotask(() => {
-        this.of(request).begin();
-        this.#tidy();
-      });
-    }
+  /** Has `request` answered if it never was, before anything shows it. */
+  ahead(request: Request): void {
+    this.of(request).begin();
+    this.#tidy();
   }
 
   hold(request: Request): () => void {
@@ -108,6 +94,33 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     if (dropped.size > 0) {
       this.#kept = new Map([...this.#kept].filter(([key]) => !dropped.has(key)));
     }
+  }
+}
+
+/** The answer to `request` among `answers`, for a page to show. It is made once it is held. */
+export class Asked<Request, A extends Answer<T, Part>, T, Part = never> implements Kept<T, Part> {
+  protected readonly answers: Answers<Request, A>;
+  protected readonly request: Request;
+
+  constructor(answers: Answers<Request, A>, request: Request) {
+    this.answers = answers;
+    this.request = request;
+  }
+
+  get state(): Load<T, Part> {
+    return (
+      this.answers.known(this.request)?.state ?? {
+        status: "idle",
+      }
+    );
+  }
+
+  retry(): void {
+    this.answers.of(this.request).retry();
+  }
+
+  hold(): () => void {
+    return this.answers.hold(this.request);
   }
 }
 

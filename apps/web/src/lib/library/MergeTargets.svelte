@@ -2,8 +2,8 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import { shown } from "#lib/loading/load.ts";
-  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
   import MenuLoading from "#lib/loading/MenuLoading.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -30,11 +30,8 @@
   } = $props();
 
   const app = useApp();
-  const answer = useLoaded(
-    () => id,
-    () => app.library.mergeTargets(kind, id),
-    () => app.library.version,
-  );
+
+  const answer = useKept(() => app.library.mergeTargets(kind, id));
 
   /** How many there are besides this one, if known. */
   const others = $derived(app.library.counts && Math.max(0, app.library.counts[kind] - 1));

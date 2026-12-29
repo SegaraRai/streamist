@@ -51,8 +51,8 @@ export function useSearch(
   const collections = useKept(() => (asks ? collectionList : null));
   const tracks = useKept(() => (asks ? trackList : null));
 
-  /** What was found together, so that tracks and collections do not change one after the other. */
-  let last: SearchResults | null = null;
+  /** What the last search found. */
+  let last = $state.raw<SearchResults | null>(null);
 
   const state = $derived.by((): Load<SearchResults, SearchResults> => {
     const [foundTracks, foundCollections] = [tracks.state, collections.state];
@@ -75,14 +75,13 @@ export function useSearch(
     };
     const results = resultsOf(foundCollections);
     if (results && foundTracks.status === "ready" && foundCollections.status === "ready") {
-      last = results;
       return {
         status: "ready",
         value: results,
         refresh: failureOf(foundCollections) ? foundCollections.refresh : foundTracks.refresh,
       };
     }
-    const standsIn = resultsOf(all.known) ?? last;
+    const standsIn = resultsOf(all.state) ?? last;
     return standsIn
       ? {
           status: "partial",
@@ -94,6 +93,12 @@ export function useSearch(
       : {
           status: "loading",
         };
+  });
+
+  $effect(() => {
+    if (state.status === "ready") {
+      last = state.value;
+    }
   });
 
   return {

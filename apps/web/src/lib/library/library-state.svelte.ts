@@ -40,7 +40,10 @@ import type {
 import { isPendingEntry, readableCommands } from "#lib/library/pending-commands.ts";
 import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
+import type { Answer } from "#lib/loading/answer.svelte.ts";
+import { Answers, Asked, type Kept } from "#lib/loading/answers.svelte.ts";
 import { shown } from "#lib/loading/load.ts";
+import { OneAnswer } from "#lib/loading/one-answer.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import { savedEntities } from "#lib/offline/saved-entities.ts";
@@ -114,9 +117,27 @@ export class LibraryState {
   #given: string | null = null;
   #giving: Promise<"changed" | "same" | null> = Promise.resolve(null);
 
+  /** Answers about the library that others keep. */
+  readonly #followers = new Set<Pick<Answer<unknown>, "outdate">>();
+  readonly #targets = new Answers(
+    ({ kind, id }: { kind: "album" | "artist"; id: string }) =>
+      new OneAnswer(() => this.#reader.mergeTargets(kind, id), {
+        followed: true,
+      }),
+  );
+  readonly #played = new Answers(
+    (request: PlayedRequest) =>
+      new OneAnswer(() => this.trackIds(request), {
+        followed: true,
+      }),
+  );
+
   readonly #host: LibraryHost;
   /** Cache key for the last rendered IndexedDB state + pending command IDs; see `reload`. */
   #shown: string | null = null;
+
+  /** What this device knows of tracks to save, or that are saved. */
+  readonly keptContents: LibraryContents = $derived.by(() => libraryContents(this.saved.entities));
 
   constructor(host: LibraryHost) {
     this.#host = host;
@@ -169,12 +190,21 @@ export class LibraryState {
     ),
   );
 
-  /** What this device knows of tracks to save, or that are saved. */
-  readonly keptContents: LibraryContents = $derived.by(() => libraryContents(this.saved.entities));
+  /** Has `answer` told when the library is known to have changed, until the returned function is called. */
+  follow(answer: Pick<Answer<unknown>, "outdate">): () => void {
+    this.#followers.add(answer);
+    return () => {
+      this.#followers.delete(answer);
+    };
+  }
 
-  /** Counts the times that the library is known to have changed. */
-  get version(): number {
-    return this.#server.version;
+  #changed(): void {
+    this.#server.changed();
+    this.#targets.outdate();
+    this.#played.outdate();
+    for (const answer of this.#followers) {
+      answer.outdate();
+    }
   }
 
   /** Populates initial SSR/route data while `status` is still `"idle"`. */
@@ -286,7 +316,7 @@ export class LibraryState {
     const revision = state?.revision ?? 0;
     if (sent || given === "changed" || revision !== this.#revision) {
       this.#revision = revision;
-      this.#server.changed();
+      this.#changed();
     }
   }
 
@@ -401,12 +431,12 @@ export class LibraryState {
 
   /** Has pages read what they show again, although the library is not known to have changed. */
   readAgain(): void {
-    this.#server.changed();
+    this.#changed();
   }
 
   /** What is known of a view, for what is not a page of it. */
   #known(view: LibraryView): LibraryContents {
-    return shown(this.view(view).known) ?? NO_LIBRARY;
+    return shown(this.view(view).state) ?? NO_LIBRARY;
   }
 
   /** For the player: all tracks, unless they are not on this device; `fetcher` gets them then. */
@@ -446,6 +476,14 @@ export class LibraryState {
   /** Lists the tracks that playing a collection plays. */
   tracksToPlay({ kind, id }: Collection): Promise<readonly { id: string }[]> {
     return this.trackIds({
+      of: kind,
+      id,
+    });
+  }
+
+  /** The same, for a component to show. */
+  playedTracks({ kind, id }: Collection): Kept<readonly { id: string }[]> {
+    return new Asked(this.#played, {
       of: kind,
       id,
     });
@@ -539,8 +577,11 @@ export class LibraryState {
   }
 
   /** Finds the albums or artists to merge one into, those with the likest names first. */
-  mergeTargets(kind: "album" | "artist", id: string): Promise<readonly MergeTarget[]> {
-    return this.#reader.mergeTargets(kind, id);
+  mergeTargets(kind: "album" | "artist", id: string): Kept<readonly MergeTarget[]> {
+    return new Asked(this.#targets, {
+      kind,
+      id,
+    });
   }
 
   /** The same at once, but none where `finder` is there to look for them. */

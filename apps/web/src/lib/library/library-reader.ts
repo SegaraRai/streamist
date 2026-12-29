@@ -42,6 +42,8 @@ export interface TrackSubject {
 
 /** What a view shows. */
 export interface KeptView extends Kept<WholeContents, LibraryContents> {
+  /** Has it read, before anything shows it. */
+  ahead(): void;
   /** All of it as it is now, for a dialog or something to do with it. */
   whole(): Promise<WholeContents>;
 }

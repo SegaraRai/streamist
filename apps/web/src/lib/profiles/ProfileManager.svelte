@@ -122,15 +122,7 @@
 
   $effect(() => list.hold());
 
-  // It is no answer of the library's, which would follow its changes by itself.
-  let listedVersion = untrack(() => app.library.version);
-  $effect(() => {
-    const { version } = app.library;
-    if (version !== listedVersion) {
-      listedVersion = version;
-      list.outdate();
-    }
-  });
+  $effect(() => app.library.follow(list));
 
   const viewType = $derived(activeType === "track" || activeType === "tag" ? "list" : "grid");
   const grid = new MeasuredGrid({

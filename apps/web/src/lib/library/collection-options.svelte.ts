@@ -47,7 +47,7 @@ export function collectionOptions(
         library.collectionList({
           kinds: [kind()],
           ...(kind() === "playlist" && { order: "recent" as const }),
-        }).known,
+        }).state,
       )?.items ?? []
     ).filter((item) => item !== undefined);
 

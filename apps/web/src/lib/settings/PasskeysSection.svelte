@@ -5,33 +5,35 @@
 
   import { addPasskey } from "#lib/auth.ts";
   import { formatDay, type DateDisplay } from "#lib/dates.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
-  import type { Loadable } from "#lib/loading/load.ts";
+  import { shown } from "#lib/loading/load.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform } from "#platform/client";
 
+  import { passkeysOf } from "./account-answers.ts";
   import BrowserHint from "./BrowserHint.svelte";
   import RenameForm from "./RenameForm.svelte";
-  import { deletePasskey, getPasskeys, renamePasskey, type AccountPasskey } from "./settings.ts";
+  import { deletePasskey, renamePasskey, type AccountPasskey } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   let {
-    passkeys = $bindable(),
     dates,
-    loading,
   }: {
-    passkeys: AccountPasskey[] | null;
     dates: DateDisplay;
-    /** The reading of the list, along with the rest of the page. */
-    loading: Loadable;
   } = $props();
+
+  const feedback = usePageFeedback();
 
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
   const nativeClient = platform === "native";
+
+  const answer = passkeysOf(app);
+  const kept = useKept(() => answer);
+  const passkeys = $derived(shown(kept.state));
 
   let renamingId = $state<string | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
@@ -52,7 +54,7 @@
           void feedback.run(
             async () => {
               await addPasskey(client);
-              passkeys = await getPasskeys(client);
+              await answer.load();
             },
             msg`Passkey added`,
           )}
@@ -63,6 +65,7 @@
     {/if}
   {/snippet}
   <div {...style("item-list")}>
+    <ListLoading of={kept} />
     {#if passkeys}
       {#each passkeys as passkey}
         {const device = $derived(
@@ -85,7 +88,7 @@
                 feedback.run(
                   async () => {
                     await renamePasskey(client, passkey.id, name);
-                    passkeys = await getPasskeys(client);
+                    await answer.load();
                     renamingId = null;
                   },
                   msg`Passkey renamed`,
@@ -136,8 +139,6 @@
           {/if}
         </div>
       {/each}
-    {:else}
-      <ListLoading of={loading} />
     {/if}
   </div>
   {#if nativeClient}
@@ -162,7 +163,7 @@
     await feedback.run(
       async () => {
         await deletePasskey(client, passkey.id);
-        passkeys = await getPasskeys(client);
+        await answer.load();
       },
       msg`Passkey deleted`,
     );

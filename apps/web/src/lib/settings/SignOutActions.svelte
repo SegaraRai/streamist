@@ -9,9 +9,10 @@
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { leaveAccount, platform, switchAccount } from "#platform/client";
 
+  const feedback = usePageFeedback();
+
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
   const nativeClient = platform === "native";
 
   let signOutDialog = $state<HTMLDialogElement>();

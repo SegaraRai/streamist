@@ -2,7 +2,7 @@
   import type { PlaySummary } from "@streamist/core/playback";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount, untrack } from "svelte";
+  import { untrack } from "svelte";
 
   import { ApiRequestError } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
@@ -10,9 +10,10 @@
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import { useTracks } from "#lib/library/use-library.svelte.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
   import { failureOf, isReading, shown } from "#lib/loading/load.ts";
-  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { withPage } from "#lib/loading/page-data.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import BrowserLink from "#lib/ui/BrowserLink.svelte";
@@ -21,8 +22,9 @@
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
   import { platform } from "#platform/client";
 
+  import { historyOf } from "./history-answer.ts";
   import { getHistoryOverview } from "./history.remote.ts";
-  import { getPlays, purgePlays } from "./history.ts";
+  import { purgePlays } from "./history.ts";
 
   const HOUR = 60 * 60_000;
 
@@ -53,20 +55,23 @@
     dates: DateDisplay;
   } = $props();
 
+  // Context must be set before the component awaits anything.
+  const feedback = setPageFeedback(new PageFeedback());
+
   const app = useApp();
   const client = app.client;
   // OAuth tokens cannot purge playback history, so native apps link to the web UI for deletion.
   const nativeClient = platform === "native";
 
-  // Context must be set before the component awaits anything.
-  const feedback = setPageFeedback(new PageFeedback());
+  const history = historyOf(app);
 
-  // Initial SSR render uses the first page fetched by the remote query.
-  const overview = $derived(await getHistoryOverview());
-
-  const pages = new Loaded(
-    untrack(() => overview && { plays: overview.plays, nextCursor: overview.nextCursor }),
-  );
+  const overview = $derived(await withPage(getHistoryOverview));
+  untrack(() => {
+    if (overview) {
+      history.prime(overview);
+    }
+  });
+  const pages = useKept(() => history);
   const plays = $derived(shown(pages.state)?.plays ?? null);
   const nextCursor = $derived(shown(pages.state)?.nextCursor ?? null);
   const trackOf = useTracks(app.library, () => (plays ?? []).map(({ trackId }) => trackId));
@@ -81,29 +86,11 @@
   let purging = $state<PlaySummary | null>(null);
   let period = $state<Period>("hour");
 
-  function load() {
-    return pages.load(() => getPlays(client));
-  }
-
   async function loadMore() {
-    const before = plays ?? [];
-    const cursor = nextCursor;
-    await pages.load(async () => {
-      const page = await getPlays(client, cursor);
-      return {
-        plays: [...before, ...page.plays],
-        nextCursor: page.nextCursor,
-      };
-    });
-    if (failureOf(pages.state)) {
+    if (!(await history.more())) {
       feedback.fail();
     }
   }
-
-  onMount(() => {
-    // Flush pending local plays to the server before refreshing the history list.
-    void app.player.sendHistory().then(load);
-  });
 
   async function purge() {
     const play = purging;
@@ -119,7 +106,7 @@
             since: since > 0 ? since : null,
           });
         }
-        await load();
+        await history.load();
       },
       play ? msg`Erased “${play.trackTitle}” from the history` : msg`Erased the playback history`,
     );

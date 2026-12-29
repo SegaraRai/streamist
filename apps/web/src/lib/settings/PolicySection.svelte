@@ -2,51 +2,52 @@
   import { LIMITS } from "@streamist/core/limits";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { untrack } from "svelte";
 
   import { ApiRequestError } from "#lib/api.ts";
   import { LocalizedError } from "#lib/i18n.ts";
-  import { failureOf, shown } from "#lib/loading/load.ts";
-  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
+  import { shown } from "#lib/loading/load.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform } from "#platform/client";
 
+  import { policyOf } from "./account-answers.ts";
   import BrowserHint from "./BrowserHint.svelte";
-  import { getPolicy, savePolicy, type LibraryPolicy } from "./settings.ts";
+  import { savePolicy, type LibraryPolicy } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
+
+  const feedback = usePageFeedback();
 
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
   // Only browser sessions can edit the policy; token-authenticated native apps show it read-only.
   const nativeClient = platform === "native";
 
-  const policy = new Loaded<LibraryPolicy>();
-  const saved = $derived(shown(policy.state));
+  const answer = policyOf(app);
+  const policy = useKept(() => answer);
+
+  /** What `text` started from. A policy that is read later does not take the place of edits. */
+  let saved = $state.raw<LibraryPolicy | null>(null);
   let text = $state("");
   const saving = new Task();
-  let loadedFor: string | null = null;
 
-  $effect(() => {
-    const account = app.user?.id ?? null;
-    if (!account || loadedFor === account) {
-      return;
-    }
-    loadedFor = account;
-    void load();
+  $effect.pre(() => {
+    const read = shown(policy.state);
+    untrack(() => {
+      if (read && (!saved || text === saved.text)) {
+        saved = read;
+        text = read.text;
+      }
+    });
   });
 
-  async function load() {
-    await policy.load(() => getPolicy(client), {
-      done: (read) => {
-        text = read.text;
-      },
-    });
-    if (failureOf(policy.state)) {
+  $effect(() => {
+    if (policy.state.status === "failed") {
       feedback.fail(msg`Could not load the library policy`);
     }
-  }
+  });
 
   /** Saves the policy over the one that was read, unless that was changed elsewhere since. */
   async function replace(baseVersion: LibraryPolicy["version"]) {
@@ -60,8 +61,9 @@
           : msg`Could not save the library policy`,
       );
     }
-    policy.set(updated);
+    saved = updated;
     text = updated.text;
+    answer.set(updated);
   }
 
   async function save() {

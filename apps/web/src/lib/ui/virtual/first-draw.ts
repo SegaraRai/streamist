@@ -20,6 +20,11 @@ export function endHydration() {
   hydrated = true;
 }
 
+/** Whether what is made now is not part of the page that the server rendered. */
+export function isHydrated(): boolean {
+  return hydrated;
+}
+
 /** Returns the initial viewport height used before a virtual row list is measured. */
 export function firstViewportHeight(): number {
   return hydrated ? globalThis.innerHeight : UNMEASURED_VIEWPORT;

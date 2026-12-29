@@ -8,8 +8,6 @@ import { failureOf, fresh, shown } from "#lib/loading/load.ts";
 
 import { RemoteView, type PartAnswer, type ReadView } from "./remote-view.svelte.ts";
 
-vi.mock("$app/env", () => ({ browser: true }));
-
 const ID = "0198ad68-0e00-7000-8000-000000000001";
 const VIEW = `collection:${ID}` as const;
 
@@ -157,9 +155,8 @@ it("reads ahead once, and has the page that shows it wait for the same answer", 
   const { read, answer } = server();
   const onfail = vi.fn();
   const { views } = viewsOf(read, onfail);
-  views.ask(VIEW);
-  views.ask(VIEW);
-  await Promise.resolve();
+  views.ahead(VIEW);
+  views.ahead(VIEW);
   views.hold(VIEW);
   expect(read).toHaveBeenCalledTimes(1);
   expect(stateOf(views).status).toBe("loading");
@@ -167,12 +164,10 @@ it("reads ahead once, and has the page that shows it wait for the same answer", 
   expect(titleOf(views)).toBe("Rain");
 
   // Nobody waits for this one.
-  views.ask("home");
-  await Promise.resolve();
+  views.ahead("home");
   await answer(true);
   await vi.waitFor(() => expect(stateOf(views, "home").status).toBe("failed"));
-  views.ask("home");
-  await Promise.resolve();
+  views.ahead("home");
   expect(onfail).not.toHaveBeenCalled();
   expect(read).toHaveBeenCalledTimes(2);
   views.hold("home");
@@ -194,8 +189,7 @@ it("lets go of views that nothing shows any more", async () => {
   expect(status(21)).toBe("ready");
   // Reading ahead does not drop those that were shown.
   for (let index = 30; index < 42; index += 1) {
-    views.ask(`collection:0198ad68-0e00-7000-8000-0000000000${index}`);
-    await Promise.resolve();
+    views.ahead(`collection:0198ad68-0e00-7000-8000-0000000000${index}`);
     await answer();
   }
   expect(status(21)).toBe("ready");
@@ -290,9 +284,8 @@ it("reads the rest of a collection that a page came with the beginning of", asyn
     },
     true,
   );
-  views.ask(VIEW);
+  views.ahead(VIEW);
   expect(stateOf(views)).toMatchObject({ status: "partial", rest: { status: "loading" } });
-  await Promise.resolve();
   views.hold(VIEW);
   expect(read).toHaveBeenCalledTimes(1);
   await answer();

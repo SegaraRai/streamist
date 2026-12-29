@@ -6,17 +6,23 @@ import { untrack } from "svelte";
 
 import { readArtistsNamed, readEntities, readSimilar, readTrackIds } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { Answers } from "#lib/loading/answers.svelte.ts";
+import { Answers, Asked } from "#lib/loading/answers.svelte.ts";
 import { fresh, shown } from "#lib/loading/load.ts";
 import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 
-import { hasAllTracks, libraryContents, type LibraryContents } from "./library-contents.ts";
+import {
+  hasAllTracks,
+  libraryContents,
+  type LibraryContents,
+  type WholeContents,
+} from "./library-contents.ts";
 import type {
   CollectionSubject,
   KeptList,
   KeptView,
   LibraryCounts,
   LibraryReader,
+  ListItems,
   MergeTarget,
   NamedArtist,
   PlayedRequest,
@@ -39,10 +45,6 @@ const FOUND_COLLECTIONS = 50;
 /** Items read at a time of what was changed last, for menus, which offer fewer. */
 const RECENT = 10;
 
-const IDLE = {
-  status: "idle",
-} as const;
-
 const tracksOf = ({ tracks }: LibraryContents) => tracks;
 const collectionsIn = ({ collections }: LibraryContents) => collections;
 
@@ -52,6 +54,28 @@ export interface ServerLibraryHost {
   readonly onfail: ReportFailure;
   /** Told of artists that were offered to choose from. */
   readonly onartists: (artists: readonly { id: string; title: string }[]) => void;
+}
+
+class AskedView
+  extends Asked<LibraryView, RemoteView, WholeContents, LibraryContents>
+  implements KeptView
+{
+  ahead(): void {
+    this.answers.ahead(this.request);
+  }
+
+  whole(): Promise<WholeContents> {
+    return this.answers.of(this.request).whole();
+  }
+}
+
+class AskedList<T>
+  extends Asked<ListSubject, RemoteList<T>, ListItems<T>, ListItems<T>>
+  implements KeptList<T>
+{
+  draw(start: number, end: number): void {
+    this.answers.of(this.request).draw(start, end);
+  }
 }
 
 /** Lists of one type of items. Searches are apart, so that typing does not drop the lists of pages. */
@@ -80,27 +104,7 @@ class ServerLists<T extends { id: string }> {
 
   /** The list of `subject` for a page to show. */
   list(subject: ListSubject): KeptList<T> {
-    const lists = this.#among(subject);
-    const known = () => lists.known(subject)?.state ?? IDLE;
-    return {
-      get state() {
-        lists.ask(subject);
-        return known();
-      },
-      get known() {
-        return known();
-      },
-      retry() {
-        lists.of(subject).retry();
-      },
-      ahead() {
-        lists.ask(subject);
-      },
-      hold: () => lists.hold(subject),
-      draw(start, end) {
-        lists.of(subject).draw(start, end);
-      },
-    };
+    return new AskedList(this.#among(subject), subject);
   }
 
   prime(subject: ListSubject, stretch: ListStretch<T>): void {
@@ -128,8 +132,6 @@ export class ServerLibrary implements LibraryReader {
   /** Fetches tracks one by one, for playing them. */
   readonly fetcher: RemoteTracks;
 
-  /** Counts the times that the library is known to have changed. */
-  version = $state(0);
   counts = $state.raw<LibraryCounts | null>(null);
 
   readonly #host: ServerLibraryHost;
@@ -213,7 +215,6 @@ export class ServerLibrary implements LibraryReader {
     this.#views.outdate();
     this.#tracks.outdate();
     this.#collections.outdate();
-    this.version += 1;
   }
 
   /** Shows edits that wait to be sent. */
@@ -227,25 +228,7 @@ export class ServerLibrary implements LibraryReader {
   }
 
   view(name: LibraryView): KeptView {
-    const views = this.#views;
-    const known = () => views.known(name)?.state ?? IDLE;
-    return {
-      get state() {
-        views.ask(name);
-        return known();
-      },
-      get known() {
-        return known();
-      },
-      retry() {
-        views.of(name).retry();
-      },
-      ahead() {
-        views.ask(name);
-      },
-      hold: () => views.hold(name),
-      whole: () => views.of(name).whole(),
-    };
+    return new AskedView(this.#views, name);
   }
 
   tracks({ query }: TrackSubject): KeptList<Track> {
@@ -312,7 +295,7 @@ export class ServerLibrary implements LibraryReader {
 
   /** The tracks of a collection, if the open page has all of them. */
   #playable(id: string): readonly Track[] | null {
-    const contents = fresh(this.view(`collection:${id}`).known);
+    const contents = fresh(this.view(`collection:${id}`).state);
     const collection = contents?.collections.find((each) => each.id === id);
     if (!contents || !collection) {
       return null;
@@ -326,7 +309,7 @@ export class ServerLibrary implements LibraryReader {
 
   async entityContents(id: string): Promise<LibraryContents> {
     return (
-      fresh(this.view(`collection:${id}`).known) ??
+      fresh(this.view(`collection:${id}`).state) ??
       libraryContents(await readEntities(this.#host.client, [id], "names"))
     );
   }

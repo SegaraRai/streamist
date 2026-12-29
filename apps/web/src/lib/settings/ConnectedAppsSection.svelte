@@ -5,40 +5,36 @@
   import { style } from "stillwind/svelte";
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import { useKept } from "#lib/loading/answers.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
-  import type { Loadable } from "#lib/loading/load.ts";
+  import { shown } from "#lib/loading/load.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform } from "#platform/client";
 
+  import { grantsOf } from "./account-answers.ts";
   import BrowserHint from "./BrowserHint.svelte";
   import GrantPermissions from "./GrantPermissions.svelte";
   import GrantPermissionsDialog from "./GrantPermissionsDialog.svelte";
   import RenameForm from "./RenameForm.svelte";
-  import {
-    getGrants,
-    renameGrant,
-    revokeGrant,
-    updateGrantScopes,
-    type AccountGrant,
-  } from "./settings.ts";
+  import { renameGrant, revokeGrant, updateGrantScopes, type AccountGrant } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   let {
-    grants = $bindable(),
     dates,
-    loading,
   }: {
-    grants: AccountGrant[] | null;
     dates: DateDisplay;
-    /** The reading of the list, along with the rest of the page. */
-    loading: Loadable;
   } = $props();
+
+  const feedback = usePageFeedback();
 
   const app = useApp();
   const client = app.client;
-  const feedback = usePageFeedback();
+
+  const answer = grantsOf(app);
+  const kept = useKept(() => answer);
+  const grants = $derived(shown(kept.state));
 
   let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
@@ -52,6 +48,7 @@
   description={$t`Apps and agents that can use your account. One that goes unused for ${CONNECTED_APP_IDLE_DAYS} days is disconnected automatically.`}
 >
   <div {...style("item-list")}>
+    <ListLoading of={kept} />
     {#if grants}
       {#each grants as grant (grant.id)}
         <div {...style("item-row")}>
@@ -78,7 +75,7 @@
                 feedback.run(
                   async () => {
                     await renameGrant(client, grant.id, name || null);
-                    grants = await getGrants(client);
+                    await answer.load();
                     renamingId = null;
                   },
                   msg`App renamed`,
@@ -158,8 +155,6 @@
           {$t`No connected apps.`}
         </p>
       {/each}
-    {:else}
-      <ListLoading of={loading} />
     {/if}
   </div>
   {#if platform === "native"}
@@ -175,7 +170,9 @@
   onsave={async (grant, chosen) => {
     feedback.clear();
     const scopes = await updateGrantScopes(client, grant.id, chosen);
-    grants = grants?.map((item) => (item.id === grant.id ? { ...item, scopes } : item)) ?? null;
+    answer.change((grants) =>
+      grants.map((item) => (item.id === grant.id ? { ...item, scopes } : item)),
+    );
     feedback.succeed(msg`Permissions changed`);
   }}
 />
@@ -195,7 +192,7 @@
     await feedback.run(
       async () => {
         await revokeGrant(client, grant.id);
-        grants = grants?.filter(({ id }) => id !== grant.id) ?? null;
+        answer.change((grants) => grants.filter(({ id }) => id !== grant.id));
       },
       msg`App disconnected`,
     );

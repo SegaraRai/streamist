@@ -115,6 +115,11 @@ passes them on to the server as long as the first copy is not complete. Browsers
 offline show the tracks they saved. `LibraryState` hides the difference: a `LibraryReader` answers,
 either `ServerLibrary` or, in browsers that are offline, `DeviceLibrary`.
 
+What other pages read, such as the trash, the playback history and the settings, is kept the same way
+(`OneAnswer` in `loading/one-answer.svelte.ts`), once per account and profile. The server reads it
+with the page. Opened in the browser, a page does not wait for it: it shows what was kept, or
+placeholders, and reads it again.
+
 Components do not keep track of requests themselves; `src/lib/loading` does it for them. `Turns`
 decides which answers still count when requests outrun each other or the library changes, `Loaded`
 holds one value that is read, and `Task` runs what the user does, such as saving a form. What there

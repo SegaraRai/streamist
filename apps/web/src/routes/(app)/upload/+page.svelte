@@ -8,6 +8,7 @@
   import { seedFixtureUploadIntents } from "#fixtures/upload";
   import { dateDisplay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { withPage } from "#lib/loading/page-data.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";
@@ -27,8 +28,8 @@
 
   let selectionError = $state<UiMessage | null>(null);
 
-  // Initial render uses the import jobs and readiness state loaded on the server.
-  const overview = $derived(await getImportOverview());
+  // Opened in the browser, the page shows what `app` has already, and keeps it up to date.
+  const overview = $derived(await withPage(getImportOverview));
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
   untrack(() => {
