@@ -83,13 +83,55 @@ async function expectOk(path: string, init: RequestInit = {}): Promise<Response>
 const authorization = { authorization: `Bearer ${bootstrapToken}` };
 
 async function setReadiness(releaseId: string, state: "ready" | "degraded", message?: string) {
-  await retry(3, 5_000, () =>
-    expectOk("/internal/deployment/readiness", {
-      method: "POST",
-      headers: { ...authorization, "content-type": "application/json" },
-      body: JSON.stringify({ releaseId, state, message }),
+  await expectOk("/internal/deployment/readiness", {
+    method: "POST",
+    headers: {
+      ...authorization,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      releaseId,
+      state,
+      message,
     }),
-  );
+  });
+}
+
+/** Lets the API release process media once a transcoder Container starts. */
+async function enableMediaProcessing(releaseId: string): Promise<void> {
+  try {
+    // Cloudflare may still be preparing the image, and the previous API release, which refuses the
+    // readiness of another one, can answer for about a minute after a deployment.
+    await retry(12, 10_000, async () => {
+      await expectOk("/internal/transcoder/healthz", {
+        headers: authorization,
+      });
+      await setReadiness(releaseId, "ready");
+    });
+  } catch (error) {
+    await setReadiness(releaseId, "degraded", "The transcoder did not start").catch(
+      () => undefined,
+    );
+    throw error;
+  }
+}
+
+/** Waits until the web release answers, so that the checks after it do not test the previous one. */
+async function waitForWebRelease(releaseId: string): Promise<void> {
+  try {
+    await retry(24, 5_000, async () => {
+      const response = await expectOk("/.well-known/streamist-release");
+      const active = ((await response.json()) as { releaseId?: string }).releaseId;
+      if (active !== releaseId) {
+        throw new Error(`the web release ${active ?? "unknown"} still answers`);
+      }
+    });
+  } catch (error) {
+    // Slow propagation is not a failed deployment.
+    console.warn(
+      `The new web release was not seen: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 /** Issues a single-use link that registers the owner, or returns null if one exists. */
@@ -255,28 +297,21 @@ async function deploy(): Promise<void> {
     rmSync(secretsDirectory, { recursive: true, force: true });
   }
 
-  try {
-    console.info("Deploying the web Worker");
-    cf(["deploy", "--prebuilt"], {
-      cwd: web,
-      inherit: true,
-    });
+  console.info("Deploying the web Worker");
+  cf(["deploy", "--prebuilt"], {
+    cwd: web,
+    inherit: true,
+  });
 
-    console.info("Checking the instance");
-    for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
-      await retry(8, 5_000, () => expectOk(path));
-    }
-    // New assets can take a moment to reach every edge after the Worker version goes live.
-    await retry(6, 10_000, () => verifyWebRelease(`${origin}/`));
-    // This starts a Container of the new image, which Cloudflare may still be preparing.
-    await retry(12, 10_000, () =>
-      expectOk("/internal/transcoder/healthz", { headers: authorization }),
-    );
+  console.info("Checking the transcoder");
+  await enableMediaProcessing(apiRelease);
 
-    await setReadiness(apiRelease, "ready");
-  } catch (error) {
-    await setReadiness(apiRelease, "degraded", "Smoke test failed").catch(() => undefined);
-    throw error;
+  // Only that the Workers answer. The build was verified before it was uploaded, and for a while
+  // an edge can serve a page of the previous release whose assets are already gone.
+  console.info("Checking the instance");
+  await waitForWebRelease(webRelease);
+  for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
+    await retry(8, 5_000, () => expectOk(path));
   }
   console.info(`Deployed ${origin}`);
   try {

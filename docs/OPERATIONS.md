@@ -13,9 +13,10 @@ Every deployment runs `vp run @streamist/deploy#deploy`, whether triggered by th
 on a push to the configured branch or run manually by a self-hoster. It copies the transcoder
 image to the account's Cloudflare registry, builds and verifies both Workers locally, runs
 `deploy/src/bin/setup.ts`, deploys the prebuilt API Worker with the transcoder Container, deploys
-the prebuilt web Worker, and smoke-tests the public hostname. Media processing is only marked
-ready for a new API release after the authenticated `/internal/transcoder/healthz` check
-succeeds; API and web health checks alone do not verify that the transcoder Container can start.
+the prebuilt web Worker, and checks the public hostname. Media processing is only marked ready
+for a new API release after the authenticated `/internal/transcoder/healthz` check succeeds;
+until then, imports wait. The web pages are requested after that, so a failure there fails the
+deployment without holding up imports.
 See [deploy/README.md](../deploy/README.md) for instance settings, secrets, and token
 permissions.
 

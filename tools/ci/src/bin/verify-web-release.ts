@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
-// Checks that a web build or deployment is consistent:
+// Checks that a web build is consistent:
 //
-//   streamist-verify-web-release <build directory or https:// URL>
+//   streamist-verify-web-release <build directory>
 
 import { verifyWebRelease } from "../web-release.ts";
 
-const target = process.argv[2];
-if (!target) {
-  throw new Error("Usage: streamist-verify-web-release <build directory or https:// URL>");
+const directory = process.argv[2];
+if (!directory) {
+  throw new Error("Usage: streamist-verify-web-release <build directory>");
 }
-console.info(`Web release is consistent (${await verifyWebRelease(target)}).`);
+console.info(`Web release is consistent (${await verifyWebRelease(directory)}).`);

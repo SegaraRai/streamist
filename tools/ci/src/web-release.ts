@@ -33,7 +33,11 @@ async function javascriptFiles(directory: string): Promise<string[]> {
   return nested.flat();
 }
 
-async function verifyLocal(directory: string): Promise<string> {
+/**
+ * Checks that the server and the client in a web build directory come from the same build, and
+ * returns their payload hash.
+ */
+export async function verifyWebRelease(directory: string): Promise<string> {
   const serverFiles = await javascriptFiles(resolve(directory, "bundle/server"));
   const clientFiles = await javascriptFiles(resolve(directory, "assets"));
   const serverHashes = new Set<string>();
@@ -72,57 +76,4 @@ async function verifyLocal(directory: string): Promise<string> {
     throw new Error(`Split web build: server=${serverHash}, client=${clientHash}`);
   }
   return serverHash;
-}
-
-async function verifyRemote(url: string): Promise<string> {
-  const pageUrl = new URL(url);
-  pageUrl.searchParams.set("release-check", Date.now().toString());
-  const page = await fetch(pageUrl, {
-    cache: "no-store",
-    headers: { "cache-control": "no-cache" },
-  });
-  if (!page.ok) {
-    throw new Error(`Page request failed: ${String(page.status)} ${page.statusText}`);
-  }
-
-  const html = await page.text();
-  const serverHash = requireSingle(matches(html, clientGlobalPattern), "HTML payload hash");
-  const references = `${page.headers.get("link") ?? ""}\n${html}`;
-  const assetPaths = new Set(
-    [...references.matchAll(/(?:^|[<(\s"'])(\.?\/?_app\/immutable\/[^"' >,;]+\.js)/gm)].map(
-      (match) => match[1] ?? "",
-    ),
-  );
-  if (assetPaths.size === 0) {
-    throw new Error("HTML did not reference any JavaScript assets");
-  }
-
-  assetPaths.add("/service-worker.js");
-  const clientHashes = new Set<string>();
-  await Promise.all(
-    [...assetPaths].map(async (path) => {
-      const assetUrl = new URL(path, page.url);
-      const response = await fetch(assetUrl, { cache: "no-store" });
-      if (!response.ok) {
-        throw new Error(`Asset request failed: ${assetUrl.href} (${String(response.status)})`);
-      }
-      for (const hash of matches(await response.text(), clientGlobalPattern)) {
-        clientHashes.add(hash);
-      }
-    }),
-  );
-
-  const clientHash = requireSingle(clientHashes, "client payload hash");
-  if (serverHash !== clientHash) {
-    throw new Error(`Split web deployment: server=${serverHash}, client=${clientHash}`);
-  }
-  return serverHash;
-}
-
-/**
- * Checks that the server and the client of a web build, or of the deployment at an `https://`
- * URL, come from the same build, and returns their payload hash.
- */
-export async function verifyWebRelease(target: string): Promise<string> {
-  return target.startsWith("https://") ? verifyRemote(target) : verifyLocal(resolve(target));
 }
