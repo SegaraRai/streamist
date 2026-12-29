@@ -1,0 +1,114 @@
+import type { Collection, Track } from "@streamist/client";
+import type { KindCounts, ListKind } from "@streamist/core/library-part";
+
+import { useKept } from "#lib/loading/answers.svelte.ts";
+import { failureOf, shown, type Load } from "#lib/loading/load.ts";
+
+import type { LibraryState } from "./library-state.svelte.ts";
+
+const COLLECTION_KINDS = ["album", "artist", "playlist"] as const;
+
+/** What a search found, as far as it is drawn. */
+export interface SearchResults {
+  query: string;
+  collections: readonly (Collection | undefined)[];
+  tracks: readonly (Track | undefined)[];
+  counts: KindCounts;
+}
+
+/**
+ * Searches the library for `query`, with collections of the `chosen` kind only. While that is on its
+ * way, the same search for all kinds stands in for it, or the results of the last one, as a part.
+ */
+export function useSearch(
+  library: LibraryState,
+  query: () => string,
+  chosen: () => ListKind | null,
+) {
+  const sought = $derived(query());
+  const asks = $derived(sought.trim() !== "");
+  const kind = $derived(chosen());
+  const all = $derived(
+    library.collectionList({
+      kinds: COLLECTION_KINDS,
+      query: sought,
+    }),
+  );
+  const collectionList = $derived(
+    kind && kind !== "track"
+      ? library.collectionList({
+          kinds: [kind],
+          query: sought,
+        })
+      : all,
+  );
+  const trackList = $derived(
+    library.trackList({
+      query: sought,
+    }),
+  );
+
+  const collections = useKept(() => (asks ? collectionList : null));
+  const tracks = useKept(() => (asks ? trackList : null));
+
+  /** What was found together, so that tracks and collections do not change one after the other. */
+  let last: SearchResults | null = null;
+
+  const state = $derived.by((): Load<SearchResults, SearchResults> => {
+    const [foundTracks, foundCollections] = [tracks.state, collections.state];
+    if (foundTracks.status === "failed") {
+      return foundTracks;
+    }
+    if (foundCollections.status === "failed") {
+      return foundCollections;
+    }
+    const resultsOf = (held: typeof collections.state): SearchResults | null => {
+      const [a, b] = [shown(foundTracks), shown(held)];
+      return a?.counts && b
+        ? {
+            query: sought,
+            collections: b.items,
+            tracks: a.items,
+            counts: a.counts,
+          }
+        : null;
+    };
+    const results = resultsOf(foundCollections);
+    if (results && foundTracks.status === "ready" && foundCollections.status === "ready") {
+      last = results;
+      return {
+        status: "ready",
+        value: results,
+        refresh: failureOf(foundCollections) ? foundCollections.refresh : foundTracks.refresh,
+      };
+    }
+    const standsIn = resultsOf(all.known) ?? last;
+    return standsIn
+      ? {
+          status: "partial",
+          value: standsIn,
+          rest: {
+            status: "loading",
+          },
+        }
+      : {
+          status: "loading",
+        };
+  });
+
+  return {
+    get state(): Load<SearchResults, SearchResults> {
+      return state;
+    },
+    retry(): void {
+      tracks.retry();
+      collections.retry();
+    },
+    drawTracks(start: number, end: number): void {
+      trackList.draw(start, end);
+    },
+    drawCollections(start: number, end: number): void {
+      collectionList.draw(start, end);
+    },
+  };
+}

@@ -67,6 +67,11 @@ function selectTags(part: PartSelection): void {
   part.tagUsage = usage;
 }
 
+const listed = (kinds: ListKind[], items: readonly { id: string }[]) => ({
+  kinds,
+  ids: items.map(({ id }) => id),
+});
+
 function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): void {
   const found = searchIndex(part.library, query);
   part.search = {
@@ -78,51 +83,70 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
       track: found?.tracks.length ?? 0,
     },
   };
-  if (!found) {
-    return;
-  }
   const tracks: LibraryIndex["tracks"][number][] = [];
   const albums: LibraryIndex["albums"][number][] = [];
   const artists: LibraryIndex["artists"][number][] = [];
   const playlists: LibraryIndex["playlists"][number][] = [];
+  /** The last three together, in the order in which they are listed. */
+  const collections: { id: string }[] = [];
   // Fill results from best rank to worst; albums, artists, and playlists share one budget in that order.
-  for (const rank of MATCH_RANKS) {
-    /** Appends up to `room` items matching the current `rank`, sorted by `compare`. */
-    const list = <T>(
-      listed: T[],
+  for (const rank of found ? MATCH_RANKS : []) {
+    /** Takes up to `room` items matching the current `rank`, sorted by `compare`. */
+    const best = <T>(
       room: number,
-      items: readonly Found<T>[],
+      items: readonly Found<T>[] | undefined,
       compare: (left: T, right: T) => number,
     ) => {
-      const ranked = items.filter((candidate) => candidate.rank === rank).map(({ item }) => item);
-      listed.push(...first(ranked, room, compare));
+      const ranked = (items ?? []).filter((candidate) => candidate.rank === rank);
+      return first(
+        ranked.map(({ item }) => item),
+        room,
+        compare,
+      );
     };
-    const room = () => PART_LIST_LENGTH - albums.length - artists.length - playlists.length;
-    list(albums, room(), found.albums, compareAlbums);
-    list(artists, room(), found.artists, compareArtists);
-    list(playlists, room(), found.playlists, comparePlaylists);
-    list(tracks, PART_LIST_LENGTH - tracks.length, found.tracks, compareLibraryTracks);
+    const collect = <T extends { id: string }>(
+      kind: T[],
+      items: readonly Found<T>[] | undefined,
+      compare: (left: T, right: T) => number,
+    ) => {
+      const taken = best(PART_LIST_LENGTH - collections.length, items, compare);
+      kind.push(...taken);
+      collections.push(...taken);
+    };
+    collect(albums, found?.albums, compareAlbums);
+    collect(artists, found?.artists, compareArtists);
+    collect(playlists, found?.playlists, comparePlaylists);
+    tracks.push(...best(PART_LIST_LENGTH - tracks.length, found?.tracks, compareLibraryTracks));
   }
   part.addTracks(tracks);
   part.addAlbums(albums);
   part.addArtists(artists);
   part.addPlaylists(playlists);
+  part.lists = [listed(["album", "artist", "playlist"], collections), listed(["track"], tracks)];
 }
 
 /** Registry of selector functions for each `PageView`. */
 const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOptions) => void> = {
   home: selectHome,
   albums: (part) => {
-    part.addAlbums(first(part.library.albums, PART_LIST_LENGTH, compareAlbums));
+    const albums = first(part.library.albums, PART_LIST_LENGTH, compareAlbums);
+    part.addAlbums(albums);
+    part.lists = [listed(["album"], albums)];
   },
   artists: (part) => {
-    part.addArtists(first(part.library.artists, PART_LIST_LENGTH, compareArtists));
+    const artists = first(part.library.artists, PART_LIST_LENGTH, compareArtists);
+    part.addArtists(artists);
+    part.lists = [listed(["artist"], artists)];
   },
   playlists: (part) => {
-    part.addPlaylists(first(part.library.playlists, PART_LIST_LENGTH, comparePlaylists));
+    const playlists = first(part.library.playlists, PART_LIST_LENGTH, comparePlaylists);
+    part.addPlaylists(playlists);
+    part.lists = [listed(["playlist"], playlists)];
   },
   tracks: (part) => {
-    part.addTracks(first(part.library.tracks, PART_LIST_LENGTH, compareLibraryTracks));
+    const tracks = first(part.library.tracks, PART_LIST_LENGTH, compareLibraryTracks);
+    part.addTracks(tracks);
+    part.lists = [listed(["track"], tracks)];
   },
   settings: selectTags,
   search: selectSearch,

@@ -8,12 +8,12 @@
   import { collectionLink, collectionPath } from "#lib/library/collection-ref.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
+  import { homePageData } from "#lib/library/home.ts";
   import HomeFeatureLoading from "#lib/library/HomeFeatureLoading.svelte";
   import HomeLoading from "#lib/library/HomeLoading.svelte";
-  import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
-  import { usePageView, useTracks } from "#lib/library/watch-library.svelte.ts";
+  import { useTracks, useView } from "#lib/library/use-library.svelte.ts";
   import { appearance } from "#lib/loading/load.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import { recentTracks } from "#lib/playback/recent-tracks.ts";
@@ -24,7 +24,7 @@
 
   const app = useApp();
   const client = app.client;
-  const view = usePageView(app.library, () => "home");
+  const view = useView(app.library, () => "home");
 
   const data = $derived(homePageData(view.contents));
   const looks = $derived(appearance(view.state));
@@ -55,7 +55,7 @@
       !byId.has(playedIds[0]),
   );
   /** What the library is known to have before the page is there. */
-  const known = $derived(app.library.server.counts);
+  const known = $derived(app.library.counts);
   const recentlyPlayed = $derived.by(() => {
     const tracks = recentTracks(app.player.current, playedIds, trackById, 5);
     return tracks.length ? tracks : data.tracks.slice(0, 5);

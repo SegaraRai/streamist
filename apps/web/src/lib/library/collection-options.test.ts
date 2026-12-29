@@ -2,6 +2,9 @@ import type { Collection } from "@streamist/client";
 import { expect, it } from "vite-plus/test";
 
 import { collectionOptions } from "./collection-options.svelte.ts";
+import { DeviceLibrary } from "./device-library.svelte.ts";
+import { NO_LIBRARY } from "./library-contents.ts";
+import type { CollectionSubject } from "./library-reader.ts";
 import type { LibraryState } from "./library-state.svelte.ts";
 
 const collection = (kind: Collection["kind"], id: string, others: Partial<Collection> = {}) =>
@@ -17,14 +20,21 @@ const ALBUMS = [
   collection("album", "a", { sortTitle: "A", artist: "Mira" }),
   collection("album", "b"),
 ];
-const LISTS = [collection("playlist", "p"), collection("playlist", "q")];
+const LISTS = [
+  collection("playlist", "p", { updatedAt: "2024-01-01T00:00:00.000Z" }),
+  collection("playlist", "q", { updatedAt: "2024-01-02T00:00:00.000Z" }),
+];
+
+const device = new DeviceLibrary(() => ({
+  ...NO_LIBRARY,
+  collections: [...ALBUMS, ...LISTS],
+}));
 
 /** A library on this device, or one that the server searches. */
 const library = (finder?: LibraryState["finder"]) =>
   ({
     finder,
-    collections: [...ALBUMS, ...LISTS],
-    recentPlaylists: () => LISTS.toReversed(),
+    collectionList: (subject: CollectionSubject) => device.collections(subject),
   }) as unknown as LibraryState;
 
 const idsOf = (options: readonly { id: string }[]) => options.map(({ id }) => id);

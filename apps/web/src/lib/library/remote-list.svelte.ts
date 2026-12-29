@@ -1,14 +1,22 @@
-import type { KindCounts, LibraryListRequest, ListKind } from "@streamist/core/library-part";
+import type { PublicLibraryEntity } from "@streamist/core/library";
+import {
+  PART_LIST_LENGTH,
+  type KindCounts,
+  type LibraryListRequest,
+  type LibraryStretch,
+  type ListKind,
+} from "@streamist/core/library-part";
 import { untrack } from "svelte";
 
 import { readList } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { libraryContents, type LibraryContents } from "#lib/library/library-contents.ts";
-import type { Load, Loadable } from "#lib/loading/load.ts";
-import { Turns, type ReportFailure } from "#lib/loading/turns.svelte.ts";
+import { Answer } from "#lib/loading/answer.svelte.ts";
+import type { Load } from "#lib/loading/load.ts";
+import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 
-/** Items per request, which start at multiples of it. */
-export const STRETCH = 100;
+/** Items per request, which start at multiples of it. Pages come with the first of them. */
+export const STRETCH = PART_LIST_LENGTH;
 
 /** How far beyond what is drawn to read, so that slow scrolling meets no gaps. */
 const AHEAD = 60;
@@ -66,30 +74,47 @@ export function serverStretches<T extends { id: string }>(
       ...(query !== undefined && { q: query }),
       ...(order && { order }),
     };
-    const { entities, ids, total, counts, revision, ...tracked } = await readList(
-      client(),
-      request,
-      signal,
-    );
-    const items = new Map(
-      pick(
-        libraryContents(entities, {
-          view: "none",
-          counts: {
-            ...counts,
-            // Lists have none, and tell nothing of the library.
-            tag: 0,
-          },
-          ...tracked,
-        }),
-      ).map((item) => [item.id, item]),
-    );
-    return {
-      total,
-      counts,
-      revision,
-      items: ids.flatMap((id) => items.get(id) ?? []),
-    };
+    return stretchOf(await readList(client(), request, signal), pick);
+  };
+}
+
+/** Picks the items of a stretch out of what came with them. */
+export function stretchOf<T extends { id: string }>(
+  {
+    entities,
+    ids,
+    total,
+    counts,
+    revision,
+    trackCounts,
+    creditedTrackCounts,
+    albumCounts,
+  }: LibraryStretch & {
+    entities: readonly PublicLibraryEntity[];
+    revision: number;
+  },
+  pick: (contents: LibraryContents) => readonly T[],
+): ListStretch<T> {
+  const items = new Map(
+    pick(
+      libraryContents(entities, {
+        view: "none",
+        counts: {
+          ...counts,
+          // Lists have none, and tell nothing of the library.
+          tag: 0,
+        },
+        trackCounts,
+        creditedTrackCounts,
+        albumCounts,
+      }),
+    ).map((item) => [item.id, item]),
+  );
+  return {
+    total,
+    counts,
+    revision,
+    items: ids.flatMap((id) => items.get(id) ?? []),
   };
 }
 
@@ -97,10 +122,12 @@ export function serverStretches<T extends { id: string }>(
  * A list that stays on the server: it knows how long it is, and holds only the stretches that were
  * drawn. What it does not hold yet is `undefined`.
  */
-export class RemoteList<T, S extends object = ListSubject> implements Loadable {
+export class RemoteList<T, S extends object = ListSubject> extends Answer<
+  ListAnswer<T, S>,
+  ListAnswer<T, S>
+> {
   readonly #read: ReadStretch<T, S>;
   readonly #stretch: number;
-  readonly #turns: Turns;
   #subject: S | null = null;
   #key = $state<string | null>(null);
   /** The key of what `#answer` answers, which trails behind while another subject is read. */
@@ -115,30 +142,45 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
   #arrived: Map<number, ListStretch<T>> | null = new Map();
   /** Whether the first answers leave the other items as they are. */
   #stays = false;
+  /** The same for the turn to come. */
+  #stay = false;
 
   constructor(
     read: ReadStretch<T, S>,
-    { stretch = STRETCH, onfail }: { stretch?: number; onfail?: ReportFailure } = {},
+    {
+      subject,
+      stretch = STRETCH,
+      onfail,
+    }: {
+      /** What it shows, unless `open` is to tell. */
+      subject?: S;
+      stretch?: number;
+      onfail?: ReportFailure | undefined;
+    } = {},
   ) {
-    this.#turns = new Turns(onfail);
+    super(onfail);
     this.#read = read;
     this.#stretch = stretch;
+    if (subject) {
+      this.#subject = subject;
+      this.#key = JSON.stringify(subject);
+    }
   }
 
   /**
    * While another subject is read, the last answer stands in for it as a part. Where that cannot be
    * read, the last answer would only mislead.
    */
-  readonly #state = $derived.by((): Load<ListAnswer<T, S>, ListAnswer<T, S>> => {
+  get state(): Load<ListAnswer<T, S>, ListAnswer<T, S>> {
     if (this.#key === null) {
       return {
         status: "idle",
       };
     }
     if (this.#answer && this.#key === this.#answeredKey) {
-      return this.#turns.stateOf(this.#answer);
+      return this.turns.stateOf(this.#answer);
     }
-    const { reading } = this.#turns;
+    const { reading } = this.turns;
     return this.#answer && reading.status === "loading"
       ? {
           status: "partial",
@@ -146,10 +188,6 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
           rest: reading,
         }
       : reading;
-  });
-
-  get state(): Load<ListAnswer<T, S>, ListAnswer<T, S>> {
-    return this.#state;
   }
 
   /**
@@ -158,41 +196,50 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
    */
   open(subject: S, { stay = false }: { stay?: boolean } = {}): void {
     const key = JSON.stringify(subject);
-    // Opened again, a list that could not be read is tried again.
-    if (key === untrack(() => this.#key) && !untrack(() => this.#turns.failed)) {
-      untrack(() => {
-        if (this.#turns.outdated) {
-          this.refresh();
-        }
-      });
+    if (key === untrack(() => this.#key)) {
+      // Opened again, a list that could not be read is tried again.
+      if (untrack(() => this.turns.failed || this.turns.outdated)) {
+        this.refresh();
+      }
       return;
     }
     this.#subject = subject;
     this.#key = key;
-    this.#restart();
-    this.#stays = stay;
     if (!stay) {
       this.#window = { start: 0, end: 0 };
     }
-    void this.#load(Math.floor(this.#window.start / this.#stretch));
+    this.#stay = stay;
+    this.refresh();
   }
 
-  /** Notes that the library changed: opened again, the list is read again. */
-  outdate(): void {
-    this.#turns.outdate();
+  /** Takes the first stretch, which came with the page. */
+  prime(stretch: ListStretch<T>): void {
+    untrack(() => {
+      this.settle();
+      this.#asked = new Set([0]);
+      this.#revision = stretch.revision;
+      this.#show([[0, stretch]], []);
+      this.#arrived = null;
+    });
   }
 
-  /** Reads what is drawn again, after the library changed. What is shown stays until all of it is there. */
-  refresh(): void {
-    if (this.#subject) {
-      this.#restart();
-      this.#stays = false;
+  /** Reads what is drawn. What is shown stays until all of it is there. */
+  protected read(): void {
+    this.#asked = new Set();
+    this.#arrived = new Map();
+    this.#revision = 0;
+    this.#stays = this.#stay;
+    this.#stay = false;
+    if (this.#stays) {
+      void this.#load(Math.floor(this.#window.start / this.#stretch));
+    } else {
       this.#loadWindow();
     }
   }
 
-  retry(): void {
-    this.refresh();
+  protected override released(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
   }
 
   /** Tells what is drawn, so that it and what is near it is read. */
@@ -203,7 +250,7 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
     };
     this.#timer ??= setTimeout(() => {
       this.#timer = undefined;
-      if (this.#turns.underWay < AT_ONCE) {
+      if (this.turns.underWay < AT_ONCE) {
         this.#loadWindow();
       } else {
         this.draw(this.#window.start, this.#window.end);
@@ -211,20 +258,8 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
     }, DRAW_MS);
   }
 
-  close(): void {
-    clearTimeout(this.#timer);
-    this.#timer = undefined;
-  }
-
   get #items(): readonly (T | undefined)[] {
     return this.#answer?.items ?? [];
-  }
-
-  #restart(): void {
-    this.#turns.start();
-    this.#asked = new Set();
-    this.#arrived = new Map();
-    this.#revision = 0;
   }
 
   #loadWindow(): void {
@@ -253,7 +288,7 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
     }
     asked.add(index);
     let answered = false;
-    await this.#turns.ask(
+    await this.turns.ask(
       (signal) =>
         this.#read(
           subject,
@@ -287,7 +322,7 @@ export class RemoteList<T, S extends object = ListSubject> implements Loadable {
     }
 
     this.#arrived.set(index, stretch);
-    if (this.#turns.underWay > 0) {
+    if (this.turns.underWay > 0) {
       return;
     }
     this.#show(this.#arrived, this.#stays ? this.#items : []);

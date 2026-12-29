@@ -1,6 +1,6 @@
 import type { Track } from "@streamist/client";
 import { createPlaybackBackend } from "@streamist/client/playback";
-import type { DeviceId, TrackId } from "@streamist/core/primitives";
+import type { DeviceId } from "@streamist/core/primitives";
 import { prefetchCount, type PlayerEnvironment } from "@streamist/player";
 import { PlaybackConnect } from "@streamist/player/connect";
 
@@ -54,14 +54,10 @@ export function pageEnvironment(
     },
 
     openLink: (userId, handlers, resolve) => {
-      const { client, library } = host;
+      const { client } = host;
       // Persist device ID in a cookie so SSR renders subsequent requests for this device.
       writePageCookie(pageCookies.device, deviceId(userId), client.href("/"));
-      const fixtureLink = createFixturePlaybackLink(
-        handlers,
-        library.tracks.map(({ id }) => id as TrackId),
-        resolve,
-      );
+      const fixtureLink = createFixturePlaybackLink(handlers, resolve);
       return fixtureLink ?? new PlaybackConnect(client.api, handlers, pageWakeups);
     },
 

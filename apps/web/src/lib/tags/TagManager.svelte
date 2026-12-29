@@ -7,7 +7,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { useTags } from "#lib/library/watch-library.svelte.ts";
+  import { useTags } from "#lib/library/use-library.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -53,7 +53,7 @@
 
 {#if tags.state.status !== "ready"}
   <div {...style("item-list")}>
-    <ListLoading of={tags} rows={app.library.server.counts?.tag} />
+    <ListLoading of={tags} rows={app.library.counts?.tag} />
   </div>
 {:else if tags.all.length === 0}
   <div {...style("item-list")}>

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { failureOf, shown } from "#lib/loading/load.ts";
 
-import { RemoteList, STRETCH, type ListStretch, type ReadStretch } from "./remote-list.svelte.ts";
+import { RemoteList, type ListStretch, type ReadStretch } from "./remote-list.svelte.ts";
+
+const STRETCH = 100;
 
 const NO_COUNTS = { album: 0, artist: 0, playlist: 0, track: 0 };
 
@@ -60,12 +62,12 @@ afterEach(() => {
 
 it("holds only the stretches that are drawn, and knows how long the list is", async () => {
   const { read, answer } = server(1_000);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   expect(list.state.status).toBe("loading");
   expect(await answer()).toEqual([0]);
   expect(itemsOf(list)).toHaveLength(1_000);
-  expect(itemsOf(list)[STRETCH - 1]).toBe("all 99");
+  expect(itemsOf(list)[STRETCH - 1]).toBe(`all ${String(STRETCH - 1)}`);
   expect(itemsOf(list)[STRETCH]).toBeUndefined();
 
   // Passing by reads nothing; staying reads what is drawn and what is near.
@@ -84,7 +86,7 @@ it("holds only the stretches that are drawn, and knows how long the list is", as
 
 it("keeps what it shows until another search answers, and drops late answers", async () => {
   const { read, answer, waiting } = server(10);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open({ kinds: ["track"], query: "a" });
   await answer();
   list.open({ kinds: ["track"], query: "ab" });
@@ -101,7 +103,7 @@ it("keeps what it shows until another search answers, and drops late answers", a
 
 it("reads what is drawn again once the library changed", async () => {
   const { state, read, answer } = server(1_000);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await answer();
   list.draw(500, 510);
@@ -129,7 +131,8 @@ it("reads what is drawn again once the library changed", async () => {
 it("does not ask again and again while the server fails, but when drawn", async () => {
   const { read, answer } = server(1_000);
   const onfail = vi.fn();
-  const list = new RemoteList(read, { onfail });
+  const list = new RemoteList(read, { onfail, stretch: STRETCH });
+  list.hold();
   list.open(EVERYTHING);
   await answer(true);
   expect(list.state.status).toBe("failed");
@@ -146,7 +149,7 @@ it("does not ask again and again while the server fails, but when drawn", async 
 
 it("asks for few stretches at a time while scrolling fast", async () => {
   const { read, answer, waiting } = server(5_000);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await answer();
 
@@ -162,7 +165,7 @@ it("asks for few stretches at a time while scrolling fast", async () => {
 
 it("tries a list that failed again when it is opened again", async () => {
   const { read, answer } = server(1_000);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await answer(true);
   list.open(EVERYTHING);
@@ -174,7 +177,7 @@ it("tries a list that failed again when it is opened again", async () => {
 
 it("stays where it is while the same items show in another light", async () => {
   const { read, answer } = server(1_000);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await answer();
   list.draw(500, 510);
@@ -193,10 +196,9 @@ it("stays where it is while the same items show in another light", async () => {
 
 it("reads a list again that is opened after a change that nobody showed", async () => {
   const { read, answer } = server(10);
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await answer();
-  list.close();
   list.open(EVERYTHING);
   expect(read).toHaveBeenCalledTimes(1);
   list.outdate();
@@ -213,7 +215,7 @@ it("keeps every row that is drawn until all of them are read again", async () =>
     waiting.splice(index, 1)[0]!.go(fail);
     await vi.advanceTimersByTimeAsync(0);
   };
-  const list = new RemoteList(read);
+  const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
   await go(0);
   list.draw(150, 160);

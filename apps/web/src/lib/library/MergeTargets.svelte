@@ -37,9 +37,7 @@
   );
 
   /** How many there are besides this one, if known. */
-  const others = $derived(
-    app.library.server.counts && Math.max(0, app.library.server.counts[kind] - 1),
-  );
+  const others = $derived(app.library.counts && Math.max(0, app.library.counts[kind] - 1));
   const targets: readonly Target[] | null = $derived(shown(answer.state));
 </script>
 

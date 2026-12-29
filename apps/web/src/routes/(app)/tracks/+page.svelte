@@ -3,15 +3,20 @@
   import { style } from "stillwind/svelte";
 
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import { useTrackList } from "#lib/library/page-list.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { queueOf, useTrackList } from "#lib/library/use-library.svelte.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
-  const tracks = useTrackList(app.library);
-  const { list, everything } = tracks;
+  const list = useTrackList(app.library);
+  const everything = queueOf(app.library, () => ({
+    of: "library",
+  }));
+
+  const playable = $derived((list.total ?? 0) > 0);
+
   const source = {
     kind: "library",
     id: null,
@@ -34,7 +39,7 @@
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={!tracks.playable}
+        disabled={!playable}
         onclick={() => {
           void app.player.playListed(everything(), source, {
             shuffled: true,
@@ -47,7 +52,7 @@
       <button
         {...style("button-primary")}
         type="button"
-        disabled={!tracks.playable}
+        disabled={!playable}
         onclick={() => {
           void app.player.playListed(everything(), source);
         }}

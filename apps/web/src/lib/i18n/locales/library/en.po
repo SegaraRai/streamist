@@ -41,7 +41,7 @@ msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, one {# album} other {# albums}}"
 
 #. placeholder {0}: list.total
-#: src/routes/(app)/tracks/+page.svelte:28
+#: src/routes/(app)/tracks/+page.svelte:33
 msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
 msgstr "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
 
@@ -236,7 +236,7 @@ msgstr "Album not found"
 #: src/routes/(app)/albums/+page.svelte:20
 #: src/routes/(app)/artists/[id]/+page.svelte:86
 #: src/routes/(app)/artists/[id]/+page.svelte:141
-#: src/routes/(app)/search/+page.svelte:179
+#: src/routes/(app)/search/+page.svelte:84
 msgid "Albums"
 msgstr "Albums"
 
@@ -244,7 +244,7 @@ msgstr "Albums"
 msgid "Aliases"
 msgstr "Aliases"
 
-#: src/routes/(app)/search/+page.svelte:471
+#: src/routes/(app)/search/+page.svelte:371
 msgid "All"
 msgstr "All"
 
@@ -280,11 +280,11 @@ msgstr "Artist not found"
 
 #: src/routes/(app)/artists/+page.svelte:16
 #: src/routes/(app)/artists/+page.svelte:19
-#: src/routes/(app)/search/+page.svelte:180
+#: src/routes/(app)/search/+page.svelte:85
 msgid "Artists"
 msgstr "Artists"
 
-#: src/routes/(app)/search/+page.svelte:427
+#: src/routes/(app)/search/+page.svelte:327
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
@@ -355,7 +355,7 @@ msgstr "Choose an artist for every contributor and credit a primary artist"
 msgid "Clear history"
 msgstr "Clear history"
 
-#: src/routes/(app)/search/+page.svelte:438
+#: src/routes/(app)/search/+page.svelte:338
 msgid "Clear search"
 msgstr "Clear search"
 
@@ -374,7 +374,7 @@ msgstr "Close (Esc)"
 msgid "Collection actions"
 msgstr "Collection actions"
 
-#: src/routes/(app)/search/+page.svelte:489
+#: src/routes/(app)/search/+page.svelte:389
 msgid "Collections"
 msgstr "Collections"
 
@@ -877,7 +877,7 @@ msgstr "Instrumental, BGM, ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 
-#: src/routes/(app)/search/+page.svelte:458
+#: src/routes/(app)/search/+page.svelte:358
 msgid "Kind of results"
 msgstr "Kind of results"
 
@@ -910,8 +910,8 @@ msgstr "Loading your library"
 #: src/routes/(app)/albums/+page.svelte:22
 #: src/routes/(app)/artists/[id]/+page.svelte:42
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
-#: src/routes/(app)/search/+page.svelte:387
-#: src/routes/(app)/tracks/+page.svelte:27
+#: src/routes/(app)/search/+page.svelte:287
+#: src/routes/(app)/tracks/+page.svelte:32
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -1078,7 +1078,7 @@ msgstr "Not carried over"
 msgid "Not used"
 msgstr "Not used"
 
-#: src/routes/(app)/search/+page.svelte:526
+#: src/routes/(app)/search/+page.svelte:418
 msgid "Nothing found"
 msgstr "Nothing found"
 
@@ -1090,7 +1090,7 @@ msgstr "Nothing is saved here for listening offline."
 msgid "Nothing to play here yet."
 msgstr "Nothing to play here yet."
 
-#: src/routes/(app)/search/+page.svelte:565
+#: src/routes/(app)/search/+page.svelte:457
 msgid "Offline, this finds the music saved on this device."
 msgstr "Offline, this finds the music saved on this device."
 
@@ -1121,11 +1121,11 @@ msgstr "Original file unavailable"
 msgid "Other"
 msgstr "Other"
 
-#: src/lib/library/MergeTargets.svelte:78
+#: src/lib/library/MergeTargets.svelte:76
 msgid "Other albums"
 msgstr "Other albums"
 
-#: src/lib/library/MergeTargets.svelte:78
+#: src/lib/library/MergeTargets.svelte:76
 msgid "Other artists"
 msgstr "Other artists"
 
@@ -1164,7 +1164,7 @@ msgstr "Play {0}"
 msgid "Play again next"
 msgstr "Play again next"
 
-#: src/routes/(app)/tracks/+page.svelte:56
+#: src/routes/(app)/tracks/+page.svelte:61
 msgid "Play all"
 msgstr "Play all"
 
@@ -1191,7 +1191,7 @@ msgstr "Playlist not found"
 
 #: src/routes/(app)/playlists/+page.svelte:29
 #: src/routes/(app)/playlists/+page.svelte:32
-#: src/routes/(app)/search/+page.svelte:181
+#: src/routes/(app)/search/+page.svelte:86
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -1311,7 +1311,7 @@ msgstr "Restored “{0}”"
 
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:450
+#: src/routes/(app)/search/+page.svelte:350
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "Results for “<0>{0}</0>” ({1})"
 
@@ -1357,8 +1357,8 @@ msgstr "Save"
 msgid "Saving…"
 msgstr "Saving…"
 
-#: src/routes/(app)/search/+page.svelte:383
-#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/search/+page.svelte:283
+#: src/routes/(app)/search/+page.svelte:308
 msgid "Search"
 msgstr "Search"
 
@@ -1391,7 +1391,7 @@ msgstr "Separator"
 msgid "Shown as"
 msgstr "Shown as"
 
-#: src/routes/(app)/tracks/+page.svelte:45
+#: src/routes/(app)/tracks/+page.svelte:50
 msgid "Shuffle"
 msgstr "Shuffle"
 
@@ -1501,7 +1501,7 @@ msgstr "The lyrics are too long"
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 
-#: src/lib/library/library-state.svelte.ts:79
+#: src/lib/library/library-state.svelte.ts:83
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
@@ -1517,11 +1517,11 @@ msgstr "The trash is empty."
 msgid "The voices and makers behind your collection."
 msgstr "The voices and makers behind your collection."
 
-#: src/lib/library/MergeTargets.svelte:64
+#: src/lib/library/MergeTargets.svelte:62
 msgid "There are no other albums."
 msgstr "There are no other albums."
 
-#: src/lib/library/MergeTargets.svelte:64
+#: src/lib/library/MergeTargets.svelte:62
 msgid "There are no other artists."
 msgstr "There are no other artists."
 
@@ -1571,10 +1571,10 @@ msgstr "Track number"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:106
 #: src/routes/(app)/artists/[id]/+page.svelte:158
-#: src/routes/(app)/search/+page.svelte:182
-#: src/routes/(app)/search/+page.svelte:508
-#: src/routes/(app)/tracks/+page.svelte:21
-#: src/routes/(app)/tracks/+page.svelte:25
+#: src/routes/(app)/search/+page.svelte:87
+#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/tracks/+page.svelte:26
+#: src/routes/(app)/tracks/+page.svelte:30
 msgid "Tracks"
 msgstr "Tracks"
 
@@ -1583,7 +1583,7 @@ msgstr "Tracks"
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
 
-#: src/lib/library/library-state.svelte.ts:55
+#: src/lib/library/library-state.svelte.ts:59
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "Tracks added while offline can be moved or removed once you are online again."
 
@@ -1597,7 +1597,7 @@ msgstr "Tracks in {0}"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/routes/(app)/search/+page.svelte:529
+#: src/routes/(app)/search/+page.svelte:421
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
@@ -1643,7 +1643,7 @@ msgstr "Vocalist for"
 msgid "Vocalists"
 msgstr "Vocalists"
 
-#: src/lib/library/library-state.svelte.ts:360
+#: src/lib/library/library-state.svelte.ts:363
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "You are offline. Connect to the internet to edit your library."
 
@@ -1655,7 +1655,7 @@ msgstr "Your library changed. Preview the split again."
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 
-#: src/routes/(app)/search/+page.svelte:562
+#: src/routes/(app)/search/+page.svelte:454
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 

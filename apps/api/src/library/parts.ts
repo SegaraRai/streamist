@@ -84,6 +84,7 @@ export class PartReader {
   readonly trackCounts: Record<string, number> = {};
   tagUsage: LibraryPart["tagUsage"];
   search: LibraryPart["search"];
+  lists: LibraryPart["lists"];
   imageOwnerId: string | null = null;
 
   constructor(scope: LibraryScope) {
@@ -216,25 +217,38 @@ export class PartReader {
         track: found?.track.count ?? 0,
       },
     };
-    if (!found) {
-      return;
-    }
     // The best ranks first; albums, artists and playlists share the room, in this order.
-    const collections = { album: [], artist: [], playlist: [] } as Record<string, string[]>;
+    const byKind = {
+      album: [],
+      artist: [],
+      playlist: [],
+    } as Record<string, string[]>;
+    const collections: string[] = [];
     const tracks: string[] = [];
-    let room = PART_LIST_LENGTH;
-    for (const rank of MATCH_RANKS) {
-      for (const kind of ["album", "artist", "playlist"] as const) {
-        const ids = found[kind].ids[rank].slice(0, room);
-        room -= ids.length;
-        collections[kind]!.push(...ids);
+    if (found) {
+      for (const rank of MATCH_RANKS) {
+        for (const kind of ["album", "artist", "playlist"] as const) {
+          const ids = found[kind].ids[rank].slice(0, PART_LIST_LENGTH - collections.length);
+          byKind[kind]!.push(...ids);
+          collections.push(...ids);
+        }
+        tracks.push(...found.track.ids[rank].slice(0, PART_LIST_LENGTH - tracks.length));
       }
-      tracks.push(...found.track.ids[rank].slice(0, PART_LIST_LENGTH - tracks.length));
     }
     this.addTracks(tracks);
-    this.addAlbums(collections.album!);
-    this.addArtists(collections.artist!);
-    this.addPlaylists(collections.playlist!);
+    this.addAlbums(byKind.album!);
+    this.addArtists(byKind.artist!);
+    this.addPlaylists(byKind.playlist!);
+    this.lists = [
+      {
+        kinds: ["album", "artist", "playlist"],
+        ids: collections,
+      },
+      {
+        kinds: ["track"],
+        ids: tracks,
+      },
+    ];
   }
 
   /** The tracks that the page of an album, artist or playlist shows, in its order. */
@@ -299,18 +313,50 @@ export class PartReader {
         this.addTracks(recent.filter((id) => visible.has(id)).slice(0, 5));
         break;
       }
-      case "albums":
-        this.addAlbums(this.firstAlbums(PART_LIST_LENGTH));
+      case "albums": {
+        const ids = this.firstAlbums(PART_LIST_LENGTH);
+        this.addAlbums(ids);
+        this.lists = [
+          {
+            kinds: ["album"],
+            ids,
+          },
+        ];
         break;
-      case "artists":
-        this.addArtists(this.firstNamed("artist", PART_LIST_LENGTH));
+      }
+      case "artists": {
+        const ids = this.firstNamed("artist", PART_LIST_LENGTH);
+        this.addArtists(ids);
+        this.lists = [
+          {
+            kinds: ["artist"],
+            ids,
+          },
+        ];
         break;
-      case "playlists":
-        this.addPlaylists(this.firstNamed("playlist", PART_LIST_LENGTH));
+      }
+      case "playlists": {
+        const ids = this.firstNamed("playlist", PART_LIST_LENGTH);
+        this.addPlaylists(ids);
+        this.lists = [
+          {
+            kinds: ["playlist"],
+            ids,
+          },
+        ];
         break;
-      case "tracks":
-        this.addTracks(this.firstTracks(PART_LIST_LENGTH));
+      }
+      case "tracks": {
+        const ids = this.firstTracks(PART_LIST_LENGTH);
+        this.addTracks(ids);
+        this.lists = [
+          {
+            kinds: ["track"],
+            ids,
+          },
+        ];
         break;
+      }
       case "settings":
         this.addTags();
         break;
@@ -359,13 +405,14 @@ export class PartReader {
   }
 
   part(view: LibraryView): LibraryPart {
-    const { tagUsage, search } = this;
+    const { tagUsage, search, lists } = this;
     return {
       view,
       counts: this.counts(),
       ...this.collectionCounts(),
       ...(tagUsage && { tagUsage }),
       ...(search && { search }),
+      ...(lists && { lists }),
     };
   }
 

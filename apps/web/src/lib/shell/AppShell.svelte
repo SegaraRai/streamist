@@ -15,6 +15,7 @@
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
   import { collectionKey } from "#lib/library/collection-ref.ts";
   import CollectionLinkMenu from "#lib/library/CollectionLinkMenu.svelte";
+  import { readLinksAhead } from "#lib/library/read-ahead.ts";
   import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import Player from "#lib/playback/Player.svelte";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
@@ -70,6 +71,15 @@
   untrack(() => {
     app.seed(data);
   });
+
+  $effect(() =>
+    readLinksAhead({
+      route: (pathname) => client.route(pathname),
+      read: (view) => {
+        app.library.view(view).ahead();
+      },
+    }),
+  );
 
   const pageHeaderTransition = (node: Element) =>
     fly(node, {

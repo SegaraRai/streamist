@@ -294,6 +294,10 @@ condition changes, not simply because an alternative becomes popular.
   browser can neither hold nor synchronize a library of 100,000 tracks. Offline edits would need the
   parts of the library that are not there, such as other albums to move a track to. Use the apps for
   a whole library offline. Revisit if SQLite in browsers becomes worth its size.
+- **Links read the contents of their page ahead, but do not render it.** SvelteKit's
+  `forkPreloads` renders the page in a Svelte fork, which would read its contents by itself. With
+  SvelteKit 3.5 and Svelte 5.62 that broke the app: opening a link threw inside Svelte (`reconcile`)
+  and left the old page there. Revisit when it is no longer experimental.
 - **The native host stores downloaded media and a library cache in SQLite; pending offline edits
   stay in Dexie.** The host must render pages and run downloads offline regardless of which page
   is open, which WebView storage cannot support. Pending edits are validated, applied

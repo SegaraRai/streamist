@@ -65,17 +65,6 @@ export function partOf({ extent }: LibraryContents): LibraryPart | null {
   return typeof extent === "object" ? extent : null;
 }
 
-/**
- * Returns how much of `view` is currently available: `"all"` for a full library, `"part"` for a
- * matching partial SSR slice, or `"pending"` when navigating to a view not covered by the slice.
- */
-export function shownOf(library: LibraryContents, view: LibraryView): "all" | "part" | "pending" {
-  if (library.extent === "whole") {
-    return "all";
-  }
-  return partOf(library)?.view === view ? "part" : "pending";
-}
-
 /** Whether a snapshot that covers `view` has all of it: the page of a collection may lack tracks. */
 export function hasAllTracks(library: LibraryContents, view: LibraryView): boolean {
   const part = partOf(library);

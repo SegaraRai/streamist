@@ -8,7 +8,6 @@ import {
   type PublicAttachment,
   type PublicImage,
   type PublicLibraryEntity,
-  type PublicPlaylist,
   type User,
 } from "@streamist/core/library";
 import type { LibraryPart, LibraryView } from "@streamist/core/library-part";
@@ -28,15 +27,20 @@ import {
 } from "#lib/library/library-contents.ts";
 import { collectionsOf } from "#lib/library/library-query.ts";
 import type {
+  CollectionSubject,
+  KeptList,
+  KeptView,
+  LibraryCounts,
   LibraryReader,
   MergeTarget,
   NamedArtist,
   PlayedRequest,
+  TrackSubject,
 } from "#lib/library/library-reader.ts";
 import { isPendingEntry, readableCommands } from "#lib/library/pending-commands.ts";
 import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
-import { shown, type Load } from "#lib/loading/load.ts";
+import { shown } from "#lib/loading/load.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import { savedEntities } from "#lib/offline/saved-entities.ts";
@@ -95,7 +99,7 @@ export class LibraryState {
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
 
   /** Answers in native apps, and in browsers that are online. */
-  readonly server: ServerLibrary;
+  readonly #server: ServerLibrary;
   /** What is kept about tracks that are saved offline. */
   readonly saved: SavedLibrary;
 
@@ -116,7 +120,7 @@ export class LibraryState {
 
   constructor(host: LibraryHost) {
     this.#host = host;
-    this.server = new ServerLibrary({
+    this.#server = new ServerLibrary({
       get client() {
         return host.client;
       },
@@ -152,7 +156,7 @@ export class LibraryState {
   }
 
   get #reader(): LibraryReader {
-    return this.remote ? this.server : this.#device;
+    return this.remote ? this.#server : this.#device;
   }
 
   /** What browsers show offline: tracks that are saved, not those still waiting for it. */
@@ -170,7 +174,7 @@ export class LibraryState {
 
   /** Counts the times that the library is known to have changed. */
   get version(): number {
-    return this.server.version;
+    return this.#server.version;
   }
 
   /** Populates initial SSR/route data while `status` is still `"idle"`. */
@@ -186,7 +190,7 @@ export class LibraryState {
       this.saved.entities = entities;
       return;
     }
-    this.server.seed = libraryContents(entities, part);
+    this.#server.prime(entities, part, revision);
     this.#revision = revision;
   }
 
@@ -244,7 +248,6 @@ export class LibraryState {
 
   /** Resets library state on sign-out. */
   clear(): void {
-    this.server.seed = NO_LIBRARY;
     this.jobs = [];
     this.status = "idle";
     this.#shown = null;
@@ -276,14 +279,14 @@ export class LibraryState {
     this.#shown = now;
     const commands = readableCommands(pending);
     const given = await this.#givePending(commands, state?.revision ?? 0);
-    this.server.edited(given ? [] : commands);
+    this.#server.edited(given ? [] : commands);
     const unsent = new Set<string>(pending.map(({ commandId }) => commandId));
     const sent = [...this.#unsent].some((commandId) => !unsent.has(commandId));
     this.#unsent = unsent;
     const revision = state?.revision ?? 0;
     if (sent || given === "changed" || revision !== this.#revision) {
       this.#revision = revision;
-      this.server.changed();
+      this.#server.changed();
     }
   }
 
@@ -378,41 +381,48 @@ export class LibraryState {
 
   // Reading the library.
 
-  /** What there is for a view. */
-  stateOf(view: LibraryView): Load<WholeContents, LibraryContents> {
-    const state = this.#reader.stateOf(view);
-    return this.status === "error" && (state.status === "idle" || state.status === "loading")
-      ? {
-          status: "failed",
-          error: null,
-        }
-      : state;
+  /** What a page shows of the library; `useView` and the like take it while a component is there. */
+  view(view: LibraryView): KeptView {
+    return this.#reader.view(view);
   }
 
-  /** What to show for a view, which may be nothing yet, old, or not all. */
-  contentsOf(view: LibraryView): LibraryContents {
-    return shown(this.stateOf(view)) ?? NO_LIBRARY;
+  trackList(subject: TrackSubject): KeptList<Track> {
+    return this.#reader.tracks(subject);
   }
 
-  /** What there is before anything is asked: the library on the device, or what a page came with. */
-  get contents(): LibraryContents {
-    return this.remote ? this.server.seed : this.#offline;
+  collectionList(subject: CollectionSubject): KeptList<Collection> {
+    return this.#reader.collections(subject);
   }
 
-  /** For the player: what `contents` has, as `fetcher` gets the others. */
+  /** How much the library has, as far as any page told. */
+  get counts(): LibraryCounts | null {
+    return this.#reader.counts;
+  }
+
+  /** Has pages read what they show again, although the library is not known to have changed. */
+  readAgain(): void {
+    this.#server.changed();
+  }
+
+  /** What is known of a view, for what is not a page of it. */
+  #known(view: LibraryView): LibraryContents {
+    return shown(this.view(view).known) ?? NO_LIBRARY;
+  }
+
+  /** For the player: all tracks, unless they are not on this device; `fetcher` gets them then. */
   get tracks(): Track[] {
-    return this.contents.tracks;
+    return this.remote ? [] : this.#offline.tracks;
   }
 
   /** Fetches tracks for playback while the library is not on this device. */
   get fetcher(): RemoteTracks | null {
-    return this.remote ? this.server.tracks : null;
+    return this.remote ? this.#server.fetcher : null;
   }
 
   /** Returns the track with `id`, or null if it is not at hand. */
   track(id: string): Track | null {
     // What was fetched plays on after the connection is lost.
-    return this.#reader.track(id) ?? this.server.track(id);
+    return this.#reader.track(id) ?? this.#server.track(id);
   }
 
   has(id: string): boolean {
@@ -450,7 +460,7 @@ export class LibraryState {
 
   /** Reads a collection with all its tracks and what they name, for a dialog about it. */
   collectionContents(id: string): Promise<WholeContents> {
-    return this.#reader.collectionContents(id);
+    return this.view(`collection:${id}`).whole();
   }
 
   async #entityNow(id: string): Promise<LibraryContents> {
@@ -474,7 +484,7 @@ export class LibraryState {
   }
 
   collectionById(kind: Collection["kind"], id: string): Collection | undefined {
-    return this.contentsOf(`collection:${id}`).collections.find(
+    return this.#known(`collection:${id}`).collections.find(
       (collection) => collection.kind === kind && collection.id === id,
     );
   }
@@ -494,40 +504,19 @@ export class LibraryState {
     return this.#reader.finder;
   }
 
-  get collections(): Collection[] {
-    return this.contents.collections;
+  /** A collection as anything shows it, for while its own page is on its way. */
+  glimpse(id: string): Collection | undefined {
+    return this.#reader.glimpse(id);
   }
 
-  /** The playlists that changed last, once `readRecentPlaylists` did. */
-  recentPlaylists(): Collection[] {
-    return this.#reader.recentPlaylists.toSorted((left, right) => {
-      const updated = Date.parse(right.updatedAt ?? "") - Date.parse(left.updatedAt ?? "");
-      return updated || left.title.localeCompare(right.title);
-    });
-  }
-
-  /** Has `recentPlaylists` answer, and answer again after changes. Call it in an effect. */
-  readRecentPlaylists(): void {
-    if (this.remote) {
-      this.server.readRecentPlaylists();
-    }
-  }
-
-  /** All tags, once `readTags` did. */
+  /** All tags, as far as something has shown them. */
   get tags(): readonly TagView[] {
-    return this.contentsOf("settings").tags;
-  }
-
-  /** Has `tags` and `tagUsage` answer, and answer again after changes. Call it in an effect. */
-  readTags(): void {
-    if (this.remote) {
-      this.server.readTags();
-    }
+    return this.#known("settings").tags;
   }
 
   /** Returns direct album and track counts for each tag ID. */
   tagUsage(): Map<string, { albums: number; tracks: number }> {
-    const contents = this.contentsOf("settings");
+    const contents = this.#known("settings");
     const counted = partOf(contents)?.tagUsage;
     if (counted) {
       return new Map(Object.entries(counted));
@@ -595,7 +584,7 @@ export class LibraryState {
     () =>
       new Map([
         ...this.#artistNames,
-        ...this.#reader.entities.flatMap((entity) =>
+        ...[...this.#reader.entities.values()].flatMap((entity) =>
           entity.entityType === "artist" ? [[entity.id, entity.name] as const] : [],
         ),
       ]),
@@ -604,25 +593,25 @@ export class LibraryState {
   /** Has `titleOf` know these entities. */
   async fetchTitles(ids: readonly string[]): Promise<void> {
     if (this.remote && ids.length) {
-      await this.server.readTitles(ids);
+      await this.#server.askNames(ids);
     }
   }
 
   /** The title or name of an entity, if known. */
   titleOf(id: string): string | undefined {
+    const entity = this.#reader.entities.get(id);
     return (
-      this.collections.find((collection) => collection.id === id)?.title ??
+      this.#reader.glimpse(id)?.title ??
       this.track(id)?.title ??
       this.tags.find((tag) => tag.id === id)?.name ??
-      this.attachment(id)?.name ??
-      this.server.titles.get(id)
+      (entity && ("title" in entity ? entity.title : "name" in entity ? entity.name : undefined))
     );
   }
 
   // Images, attachments and files.
 
   collectionImages(owner: ImageOwner) {
-    return this.contentsOf(`collection:${owner.id}`)
+    return this.#known(`collection:${owner.id}`)
       .entities.filter(
         (entity): entity is PublicImage =>
           entity.entityType === "image" &&
@@ -635,7 +624,7 @@ export class LibraryState {
   /** Finds the library image created from the given uploaded source file ID. */
   imageOfFile(sourceFileId: string) {
     const path = `/media/source/${sourceFileId}`;
-    return this.#reader.entities.find(
+    return [...this.#reader.entities.values()].find(
       (entity): entity is PublicImage =>
         // Native apps resolve media paths to full URLs, so match by suffix.
         entity.entityType === "image" && Boolean(entity.downloadPath?.endsWith(path)),
@@ -645,20 +634,18 @@ export class LibraryState {
   /** Has `imageOfFile` find the images of collections whose page is not open. */
   async lookForImages(ownerIds: readonly string[]): Promise<void> {
     if (this.remote) {
-      await this.server.readImages(ownerIds);
+      await this.#server.askImages(ownerIds);
     }
   }
 
-  attachment(id: string) {
-    return this.#reader.entities.find(
-      (entity): entity is PublicAttachment =>
-        entity.entityType === "attachment" && entity.id === id,
-    );
+  attachment(id: string): PublicAttachment | undefined {
+    const entity = this.#reader.entities.get(id);
+    return entity?.entityType === "attachment" ? entity : undefined;
   }
 
   /** Returns non-image attachments belonging to `albumId`, sorted by name. */
   albumAttachments(albumId: string) {
-    return albumAttachments(this.contentsOf(`collection:${albumId}`).entities, albumId);
+    return albumAttachments(this.#known(`collection:${albumId}`).entities, albumId);
   }
 
   /** Downloads original or encoded files of tracks, images or collections to this device. */
@@ -736,11 +723,8 @@ export class LibraryState {
   }
 
   async movePlaylistEntry(playlistId: string, entryId: string, direction: -1 | 1) {
-    const playlist = this.#reader.entities.find(
-      (entity): entity is PublicPlaylist =>
-        entity.entityType === "playlist" && entity.id === playlistId,
-    );
-    if (!playlist) {
+    const playlist = this.#reader.entities.get(playlistId);
+    if (playlist?.entityType !== "playlist") {
       return;
     }
     const from = playlist.entries.findIndex(({ id }) => id === entryId);
@@ -889,7 +873,7 @@ export class LibraryState {
       return [];
     }
     // Those that wait to be created, and all others: an edit must not add a tag that there is already.
-    const known = [...this.tags, ...(await this.#reader.allTags())];
+    const known = [...this.tags, ...(await this.view("settings").whole()).tags];
     const byName = new Map(known.map((tag) => [tagNameKey(tag.name), tag.id]));
     const ids: string[] = [];
     for (const name of names) {

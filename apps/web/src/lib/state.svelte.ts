@@ -373,7 +373,7 @@ export class AppState {
       await followLibrary(this.client, this.user.id);
     }
     await this.library.reload();
-    this.library.server.changed();
+    this.library.readAgain();
     await this.offline.update({
       force: true,
     });

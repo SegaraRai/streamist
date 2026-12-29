@@ -3,7 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { trackSubject } from "#lib/library/menu-subject.ts";
-  import { useTracks } from "#lib/library/watch-library.svelte.ts";
+  import { useTracks } from "#lib/library/use-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";

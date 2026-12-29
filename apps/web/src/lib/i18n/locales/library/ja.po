@@ -41,7 +41,7 @@ msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, other {#枚のアルバム}}"
 
 #. placeholder {0}: list.total
-#: src/routes/(app)/tracks/+page.svelte:28
+#: src/routes/(app)/tracks/+page.svelte:33
 msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
 msgstr "{0, plural, other {#曲を再生できます。}}"
 
@@ -236,7 +236,7 @@ msgstr "アルバムが見つかりません"
 #: src/routes/(app)/albums/+page.svelte:20
 #: src/routes/(app)/artists/[id]/+page.svelte:86
 #: src/routes/(app)/artists/[id]/+page.svelte:141
-#: src/routes/(app)/search/+page.svelte:179
+#: src/routes/(app)/search/+page.svelte:84
 msgid "Albums"
 msgstr "アルバム"
 
@@ -244,7 +244,7 @@ msgstr "アルバム"
 msgid "Aliases"
 msgstr "別名"
 
-#: src/routes/(app)/search/+page.svelte:471
+#: src/routes/(app)/search/+page.svelte:371
 msgid "All"
 msgstr "すべて"
 
@@ -280,11 +280,11 @@ msgstr "アーティストが見つかりません"
 
 #: src/routes/(app)/artists/+page.svelte:16
 #: src/routes/(app)/artists/+page.svelte:19
-#: src/routes/(app)/search/+page.svelte:180
+#: src/routes/(app)/search/+page.svelte:85
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/routes/(app)/search/+page.svelte:427
+#: src/routes/(app)/search/+page.svelte:327
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
@@ -355,7 +355,7 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Clear history"
 msgstr "履歴を消去"
 
-#: src/routes/(app)/search/+page.svelte:438
+#: src/routes/(app)/search/+page.svelte:338
 msgid "Clear search"
 msgstr "検索をクリア"
 
@@ -374,7 +374,7 @@ msgstr "閉じる (Esc)"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:489
+#: src/routes/(app)/search/+page.svelte:389
 msgid "Collections"
 msgstr "コレクション"
 
@@ -877,7 +877,7 @@ msgstr "インスト、BGM、ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
 
-#: src/routes/(app)/search/+page.svelte:458
+#: src/routes/(app)/search/+page.svelte:358
 msgid "Kind of results"
 msgstr "結果の種類"
 
@@ -910,8 +910,8 @@ msgstr "ライブラリを読み込んでいます"
 #: src/routes/(app)/albums/+page.svelte:22
 #: src/routes/(app)/artists/[id]/+page.svelte:42
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
-#: src/routes/(app)/search/+page.svelte:387
-#: src/routes/(app)/tracks/+page.svelte:27
+#: src/routes/(app)/search/+page.svelte:287
+#: src/routes/(app)/tracks/+page.svelte:32
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -1078,7 +1078,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:526
+#: src/routes/(app)/search/+page.svelte:418
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -1090,7 +1090,7 @@ msgstr "オフラインで聴ける音楽は、まだ保存されていません
 msgid "Nothing to play here yet."
 msgstr "まだ再生できるものはありません。"
 
-#: src/routes/(app)/search/+page.svelte:565
+#: src/routes/(app)/search/+page.svelte:457
 msgid "Offline, this finds the music saved on this device."
 msgstr "オフラインのときは、この端末に保存した音楽を検索します。"
 
@@ -1121,11 +1121,11 @@ msgstr "元ファイルを利用できません"
 msgid "Other"
 msgstr "その他"
 
-#: src/lib/library/MergeTargets.svelte:78
+#: src/lib/library/MergeTargets.svelte:76
 msgid "Other albums"
 msgstr "その他のアルバム"
 
-#: src/lib/library/MergeTargets.svelte:78
+#: src/lib/library/MergeTargets.svelte:76
 msgid "Other artists"
 msgstr "その他のアーティスト"
 
@@ -1164,7 +1164,7 @@ msgstr "{0}を再生"
 msgid "Play again next"
 msgstr "次にもう一度再生"
 
-#: src/routes/(app)/tracks/+page.svelte:56
+#: src/routes/(app)/tracks/+page.svelte:61
 msgid "Play all"
 msgstr "すべて再生"
 
@@ -1191,7 +1191,7 @@ msgstr "プレイリストが見つかりません"
 
 #: src/routes/(app)/playlists/+page.svelte:29
 #: src/routes/(app)/playlists/+page.svelte:32
-#: src/routes/(app)/search/+page.svelte:181
+#: src/routes/(app)/search/+page.svelte:86
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -1311,7 +1311,7 @@ msgstr "「{0}」を復元しました"
 
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:450
+#: src/routes/(app)/search/+page.svelte:350
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "「<0>{0}</0>」の検索結果：{1}件"
 
@@ -1357,8 +1357,8 @@ msgstr "保存"
 msgid "Saving…"
 msgstr "保存中…"
 
-#: src/routes/(app)/search/+page.svelte:383
-#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/search/+page.svelte:283
+#: src/routes/(app)/search/+page.svelte:308
 msgid "Search"
 msgstr "検索"
 
@@ -1391,7 +1391,7 @@ msgstr "区切り文字"
 msgid "Shown as"
 msgstr "表示"
 
-#: src/routes/(app)/tracks/+page.svelte:45
+#: src/routes/(app)/tracks/+page.svelte:50
 msgid "Shuffle"
 msgstr "シャッフル"
 
@@ -1501,7 +1501,7 @@ msgstr "歌詞が長すぎます"
 msgid "The parent item for “{0}” was permanently deleted, so it cannot be restored."
 msgstr "「{0}」が属していたものは完全に削除されたため、復元できません。"
 
-#: src/lib/library/library-state.svelte.ts:79
+#: src/lib/library/library-state.svelte.ts:83
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
@@ -1517,11 +1517,11 @@ msgstr "ゴミ箱は空です。"
 msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
-#: src/lib/library/MergeTargets.svelte:64
+#: src/lib/library/MergeTargets.svelte:62
 msgid "There are no other albums."
 msgstr "ほかのアルバムはありません。"
 
-#: src/lib/library/MergeTargets.svelte:64
+#: src/lib/library/MergeTargets.svelte:62
 msgid "There are no other artists."
 msgstr "ほかのアーティストはいません。"
 
@@ -1571,10 +1571,10 @@ msgstr "トラック番号"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:106
 #: src/routes/(app)/artists/[id]/+page.svelte:158
-#: src/routes/(app)/search/+page.svelte:182
-#: src/routes/(app)/search/+page.svelte:508
-#: src/routes/(app)/tracks/+page.svelte:21
-#: src/routes/(app)/tracks/+page.svelte:25
+#: src/routes/(app)/search/+page.svelte:87
+#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/tracks/+page.svelte:26
+#: src/routes/(app)/tracks/+page.svelte:30
 msgid "Tracks"
 msgstr "トラック"
 
@@ -1583,7 +1583,7 @@ msgstr "トラック"
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
-#: src/lib/library/library-state.svelte.ts:55
+#: src/lib/library/library-state.svelte.ts:59
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
@@ -1597,7 +1597,7 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:529
+#: src/routes/(app)/search/+page.svelte:421
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
@@ -1643,7 +1643,7 @@ msgstr "歌唱を担当"
 msgid "Vocalists"
 msgstr "歌唱"
 
-#: src/lib/library/library-state.svelte.ts:360
+#: src/lib/library/library-state.svelte.ts:363
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "オフラインです。ライブラリを編集するには、インターネットに接続してください。"
 
@@ -1655,7 +1655,7 @@ msgstr "ライブラリが更新されました。もう一度プレビューし
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/routes/(app)/search/+page.svelte:562
+#: src/routes/(app)/search/+page.svelte:454
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 

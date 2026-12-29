@@ -82,16 +82,19 @@ Each stage can be released on its own.
    page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s.
 4. **Pages.** Done, but for measuring them on Cloudflare. In browsers that are online, pages and
    dialogs ask the server for what they show. Judged on a phone in December 2026, waiting for it is
-   acceptable. Lists read stretches of 100 items from `/library/list`, as far as they are drawn
+   acceptable. Lists read stretches of 96 items from `/library/list`, as far as they are drawn
    (`remote-list.svelte.ts`). Home and the pages of collections read `/library/part`, with all tracks
-   of the collection (`remote-part.svelte.ts`), and show edits before they are sent. Pickers search on
+   of the collection (`remote-view.svelte.ts`), and show edits before they are sent. Pickers search on
    the server. The player fetches the order of tracks from `/library/track-ids`, 16 bytes per track,
    and the tracks themselves shortly before they play (`remote-tracks.svelte.ts`). Playing no longer
    waits for the library.
-   Components take what they show from the functions of `watch-library.svelte.ts`, `page-list.svelte.ts`
-   and `collection-page.svelte.ts`, which also have it read, whichever side holds the library.
-   They ask `LibraryState`, which has a `LibraryReader` answer: `ServerLibrary`, or `DeviceLibrary` for
-   what a browser saved.
+   There is one answer per request (`loading/answer.svelte.ts`), kept in one place for all that show it
+   (`loading/answers.svelte.ts`): what a page comes with is put there, pointing at a link reads ahead
+   into it, and it reads what is shown again when the library changes.
+   Components take what they show from the functions of `use-library.svelte.ts`,
+   `use-search.svelte.ts` and `collection-page.svelte.ts`. They ask `LibraryState`, which has a
+   `LibraryReader` answer: `ServerLibrary`, or `DeviceLibrary` for what a browser saved. Pages cannot
+   tell which.
    Browsers no longer load the library. Offline they show the saved tracks and what surrounds them
    (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
    profile would show with rules being edited is computed on the server (`visibility-preview.ts`),

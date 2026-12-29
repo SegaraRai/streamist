@@ -10,7 +10,6 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
   import { isReading, shown } from "#lib/loading/load.ts";
   import { Loaded } from "#lib/loading/loaded.svelte.ts";
@@ -121,7 +120,17 @@
     };
   });
 
-  watchLibrary(app.library, [list]);
+  $effect(() => list.hold());
+
+  // It is no answer of the library's, which would follow its changes by itself.
+  let listedVersion = untrack(() => app.library.version);
+  $effect(() => {
+    const { version } = app.library;
+    if (version !== listedVersion) {
+      listedVersion = version;
+      list.outdate();
+    }
+  });
 
   const viewType = $derived(activeType === "track" || activeType === "tag" ? "list" : "grid");
   const grid = new MeasuredGrid({
@@ -146,7 +155,7 @@
 
   /** How many subjects of a type there are, as pages told before the list does, or a dash. */
   function countOf(type: SubjectType): string {
-    const count = numbers?.counts[type] ?? app.library.server.counts?.[type];
+    const count = numbers?.counts[type] ?? app.library.counts?.[type];
     return count === undefined ? "–" : app.formatCount(count);
   }
 

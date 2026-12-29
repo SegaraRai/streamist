@@ -6,6 +6,7 @@ import {
   collectionLink,
   collectionPath,
   linkedCollection,
+  linkedView,
 } from "./collection-ref.ts";
 import { detailCollectionTarget } from "./collection-view-transition.ts";
 
@@ -22,6 +23,14 @@ it("round-trips collection keys through detail page paths", () => {
     const ref = { kind, id: "a/b c" };
     expect(detailCollectionTarget(collectionPath(ref))).toBe(collectionKey(ref));
   }
+});
+
+it("tells which view a link shows", () => {
+  const ref = { kind: "playlist", id: "a/b c" } as const;
+  expect(linkedView(collectionPath(ref))).toBe("collection:a/b c");
+  expect(linkedView(collectionPath(ref, "/images"))).toBe("collection:a/b c");
+  expect(linkedView("/albums")).toBeUndefined();
+  expect(linkedView("/settings/licenses")).toBeUndefined();
 });
 
 it("marks a link so its collection can be read back", () => {

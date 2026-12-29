@@ -104,9 +104,9 @@ the requested view. The Library Durable Object selects only the entities needed 
 (`library-part` in `packages/core`), keeping memory usage within the Workers 128 MB limit and
 preventing page payloads from growing with library size. The app layout initializes `AppState` with
 the bootstrap response on both the server and the browser, and pages and dialogs read exclusively
-from `AppState` so SSR and client rendering match. `AppState` tracks whether it holds the full
-library, a partial slice, or nothing yet, and renders an empty state only when the relevant slice
-is loaded. The bootstrap response also includes the current player view, fetched once from the
+from `AppState` so SSR and client rendering match. What the response has
+is put among the answers that pages ask for, so that nothing is read twice, and an empty state shows
+only once an answer tells that there is nothing. The bootstrap response also includes the current player view, fetched once from the
 Playback Durable Object during SSR (not during client-side navigation).
 
 After that, pages ask for each view they show, again whenever the library changes. In the native

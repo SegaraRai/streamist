@@ -9,7 +9,7 @@
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
-  import { useTracks } from "#lib/library/watch-library.svelte.ts";
+  import { useTracks } from "#lib/library/use-library.svelte.ts";
   import ListLoading from "#lib/loading/ListLoading.svelte";
   import { failureOf, isReading, shown } from "#lib/loading/load.ts";
   import { Loaded } from "#lib/loading/loaded.svelte.ts";

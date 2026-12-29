@@ -1,21 +1,15 @@
-import { partOfLibrary, type LibraryView } from "@streamist/core/library-part";
+import { partOfLibrary } from "@streamist/core/library-part";
 import { searchReadings } from "@streamist/core/search";
 import { describe, expect, it } from "vite-plus/test";
 
-import { NO_LIBRARY, libraryContents, shownOf } from "#lib/library/library-contents.ts";
+import { libraryContents } from "#lib/library/library-contents.ts";
 import { collectionDetail, collectionsOf } from "#lib/library/library-query.ts";
-import { collectionListPageData, searchPageData } from "#lib/library/page-loads.ts";
+import { searchContents } from "#lib/library/search-contents.ts";
 
 import { fixtureEntitiesFor } from "../src/fixtures/entities.ts";
 import { fixtureLibraryFor } from "../src/fixtures/profiles.ts";
 
 const whole = () => libraryContents(fixtureEntitiesFor("standard"));
-
-/** Builds partial `LibraryContents` for a given `view` of the large fixture library. */
-function rendered(view: LibraryView, query?: string) {
-  const { entities, part } = partOfLibrary(fixtureEntitiesFor("large"), view, { query });
-  return libraryContents(entities, part);
-}
 
 const ids = (items: readonly { id: string }[]) => items.map(({ id }) => id);
 
@@ -37,19 +31,22 @@ describe("library page data", () => {
     expect(collectionDetail(library, "missing")).toBeNull();
   });
 
-  it("distinguishes pending, partial, and complete library views", () => {
-    expect(shownOf(NO_LIBRARY, "settings")).toBe("pending");
-    expect(shownOf(whole(), "settings")).toBe("all");
-    const albums = rendered("albums");
-    expect(shownOf(albums, "albums")).toBe("part");
-    expect(shownOf(albums, "settings")).toBe("pending");
-    expect(collectionListPageData(albums, "album").total).toBe(
-      collectionsOf(libraryContents(fixtureEntitiesFor("large")), "album").length,
-    );
+  it("begins lists on the server as this device lists them", () => {
+    const large = fixtureEntitiesFor("large");
+    const albums = collectionsOf(libraryContents(large), "album");
+    const { part } = partOfLibrary(large, "albums");
+    expect(part.counts.album).toBe(albums.length);
+    expect(part.lists).toEqual([
+      {
+        kinds: ["album"],
+        ids: ids(albums).slice(0, 96),
+      },
+    ]);
   });
 
-  it("ranks closest search matches first identically in partial SSR and full library search", () => {
-    const entities = fixtureEntitiesFor("large").map((entity, index) => {
+  it("finds the same in the same order on the server and on this device", () => {
+    const large = fixtureEntitiesFor("large");
+    const named = large.map((entity, index) => {
       const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4]!;
       return entity.entityType === "artist"
         ? { ...entity, name }
@@ -59,38 +56,29 @@ describe("library page data", () => {
           ? { ...entity, title: name }
           : entity;
     });
-    const expected = searchPageData(libraryContents(entities), "ゆき", searchReadings)!;
-    const answer = partOfLibrary(entities, "search", {
-      query: "ゆき",
-    });
-    const found = searchPageData(
-      libraryContents(answer.entities, answer.part),
-      "ゆき",
-      searchReadings,
-    )!;
-    const ranks = expected.collections.map(({ title }) => ["ユキ", "ゆ・き"].indexOf(title));
-    expect(ranks[0]).toBe(0);
-    expect(expected.collections.at(-1)!.title).not.toBe("ユキ");
-    expect(found.counts).toEqual(expected.counts);
-    expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
-    expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
-  });
-
-  it("returns the same search results and order for partial SSR and full library search", () => {
-    const library = libraryContents(fixtureEntitiesFor("large"));
+    const library = libraryContents(large);
     const title = library.tracks.at(-1)!.title;
     const artist = collectionsOf(library, "artist").at(-1)!.title;
-    for (const query of [title, artist, artist.slice(0, 2).toUpperCase(), "a", "nothing at all"]) {
-      const expected = searchPageData(library, query, searchReadings)!;
-      const found = searchPageData(rendered("search", query), query, searchReadings)!;
-      expect(found.pending).toBe(false);
-      expect(found.counts).toEqual(expected.counts);
-      expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
-      expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
+    for (const [entities, query] of [
+      [named, "ゆき"],
+      [large, title],
+      [large, artist],
+      [large, artist.slice(0, 2).toUpperCase()],
+      [large, "a"],
+      [large, "nothing at all"],
+      [large, "  "],
+    ] as const) {
+      const expected = searchContents(libraryContents(entities), query, searchReadings);
+      const { search, lists } = partOfLibrary(entities, "search", {
+        query,
+      }).part;
+      expect(search?.counts).toEqual(expected.counts);
+      expect(lists?.map((list) => list.ids)).toEqual([
+        ids(expected.collections).slice(0, 96),
+        ids(expected.tracks).slice(0, 96),
+      ]);
     }
-    expect(searchPageData(rendered("search", title), "another", searchReadings)?.pending).toBe(
-      true,
-    );
-    expect(searchPageData(library, "  ", searchReadings)).toBeNull();
+    const [best] = searchContents(libraryContents(named), "ゆき", searchReadings).collections;
+    expect(best?.title).toBe("ユキ");
   });
 });

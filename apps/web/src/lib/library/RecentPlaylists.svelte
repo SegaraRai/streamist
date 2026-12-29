@@ -5,7 +5,7 @@
   import MenuLoading from "#lib/loading/MenuLoading.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
-  import { useRecentPlaylists } from "./watch-library.svelte.ts";
+  import { useRecentPlaylists } from "./use-library.svelte.ts";
 
   // The playlists that changed last; the others are found with the dialog.
   const RECENT = 5;
@@ -33,7 +33,7 @@
   const hasOthers = $derived(all.length > playlists.length || !settled);
 </script>
 
-<MenuLoading of={recent} rows={Math.min(RECENT, app.library.server.counts?.playlist ?? RECENT)} />
+<MenuLoading of={recent} rows={Math.min(RECENT, app.library.counts?.playlist ?? RECENT)} />
 {#each playlists as playlist (playlist.id)}
   <button
     {...style("action-menu-item")}

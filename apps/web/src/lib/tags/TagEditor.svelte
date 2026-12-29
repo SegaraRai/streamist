@@ -4,7 +4,7 @@
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useTags } from "#lib/library/watch-library.svelte.ts";
+  import { useTags } from "#lib/library/use-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
 

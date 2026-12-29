@@ -1,9 +1,8 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { Collection, Track } from "@streamist/client";
+  import type { Collection } from "@streamist/client";
   import type { LibrarySearchKind } from "@streamist/core/library";
-  import { searchReadings } from "@streamist/core/search";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick, untrack } from "svelte";
@@ -17,11 +16,11 @@
     searchHistory,
     searchKey,
   } from "#lib/library/history.ts";
-  import { searchPageData } from "#lib/library/page-loads.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
-  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
-  import { shown, type Load, type Loadable } from "#lib/loading/load.ts";
+  import { queueOf } from "#lib/library/use-library.svelte.ts";
+  import { useSearch } from "#lib/library/use-search.svelte.ts";
+  import { shown } from "#lib/loading/load.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import { focusSearchField } from "#lib/search/search-field.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -40,7 +39,6 @@
 
   const app = useApp();
   const client = app.client;
-  const { foundCollections, foundTracks } = app.library.server;
 
   let query = $state(keptUrl().searchParams.get("q") ?? app.lastSearch);
   let chosenKind = $state(kindIn(keptUrl()));
@@ -48,102 +46,10 @@
   let container = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
 
-  const remote = $derived(app.library.remote);
-  /** The search that the server was asked for, which follows typing with a pause. */
+  /** What was searched for last, which follows typing with a pause. */
   let sought = $state(untrack(() => query));
 
-  type Results = Pick<NonNullable<ReturnType<typeof searchPageData>>, "counts"> & {
-    query: string;
-    collections: readonly (Collection | undefined)[];
-    tracks: readonly (Track | undefined)[];
-  };
-
-  /** What was found together, so that tracks and collections do not change one after the other. */
-  let lastFound: Results | null = null;
-
-  /**
-   * What the server found. While another search or kind is under way, the results of the last one
-   * stand in for them, as a part.
-   */
-  const found = $derived.by((): Load<Results, Results> => {
-    const both = [foundTracks.state, foundCollections.state] as const;
-    const [tracksFound, collectionsFound] = both;
-    const failure = both.find(({ status }) => status === "failed");
-    if (failure?.status === "failed") {
-      return failure;
-    }
-    if (
-      tracksFound.status === "ready" &&
-      collectionsFound.status === "ready" &&
-      tracksFound.value.counts
-    ) {
-      lastFound = {
-        query: tracksFound.value.subject.query ?? "",
-        collections: collectionsFound.value.items,
-        tracks: tracksFound.value.items,
-        counts: tracksFound.value.counts,
-      };
-      return {
-        ...tracksFound,
-        value: lastFound,
-      };
-    }
-    return lastFound
-      ? {
-          status: "partial",
-          value: lastFound,
-          rest: {
-            status: "loading",
-          },
-        }
-      : {
-          status: "loading",
-        };
-  });
-
-  /** Results from the server, from the device, or of the search that the page came with. */
-  const answer = $derived.by((): Load<Results, Results> => {
-    const held =
-      remote && shown(found) ? null : searchPageData(app.library.contents, query, searchReadings);
-    if (!held || held.pending) {
-      return remote
-        ? found
-        : {
-            status: app.library.status === "error" ? "failed" : "loading",
-            error: null,
-          };
-    }
-    const value = {
-      ...held,
-      query,
-    };
-    return {
-      status: "ready",
-      value,
-      refresh: !remote ? null : found.status === "failed" ? found : { status: "loading" },
-    };
-  });
-  const results = $derived(query.trim() ? shown(answer) : null);
-
-  const search: Loadable<Results, Results> = {
-    get state() {
-      return answer;
-    },
-    retry() {
-      foundTracks.retry();
-      foundCollections.retry();
-    },
-  };
-
-  /** Whether the results shown are still those of an earlier search. */
-  const searching = $derived(
-    remote && shown(found) !== null && (query !== sought || found.status === "partial"),
-  );
-
   $effect(() => {
-    if (!remote) {
-      return;
-    }
     const current = query;
     const timer = setTimeout(
       () => {
@@ -156,24 +62,23 @@
     };
   });
 
-  $effect(() => {
-    if (!remote || !sought.trim()) {
-      return;
-    }
-    foundTracks.open({ kinds: ["track"], query: sought });
-    foundCollections.open({
-      kinds: chosenKind && chosenKind !== "track" ? [chosenKind] : ["album", "artist", "playlist"],
-      query: sought,
-    });
-  });
-  watchLibrary(app.library, [foundTracks, foundCollections]);
+  const found = useSearch(
+    app.library,
+    () => sought,
+    () => chosenKind,
+  );
+  const results = $derived(query.trim() ? shown(found.state) : null);
 
-  /** Everything found, to play on through: the list from the server holds only what was drawn. */
-  const foundQueue = () =>
-    app.library.server.trackIds({
-      of: "search",
-      q: results?.query ?? sought,
-    });
+  /** Whether the results shown are still those of an earlier search. */
+  const searching = $derived(
+    results !== null && (query !== sought || found.state.status === "partial"),
+  );
+
+  /** Everything found, to play on through: the list holds only what was drawn. */
+  const foundQueue = queueOf(app.library, () => ({
+    of: "search",
+    q: results?.query ?? sought,
+  }));
 
   const kindLabels: Record<LibrarySearchKind, string> = $derived({
     album: $t`Albums`,
@@ -185,25 +90,20 @@
   /** Active result kind filter, cleared when the current query has no matches of that kind. */
   const kind = $derived(foundKinds.find((item) => item === chosenKind) ?? null);
   const total = $derived(foundKinds.reduce((sum, item) => sum + results!.counts[item], 0));
-  /** What was found, with places for what is still on its way. */
+  /** What was found of the kind; while that is on its way, what is known of it with places for the rest. */
   const collections = $derived.by((): readonly (Collection | undefined)[] => {
     if (!results || kind === "track") {
       return [];
     }
-    if (found.status === "ready" && remote) {
-      return found.value.collections;
+    if (found.state.status === "ready") {
+      return results.collections;
     }
     const { counts } = results;
     const known = results.collections.filter((item) => item && (!kind || item.kind === kind));
-    return padded(known, kind ? counts[kind] : counts.album + counts.artist + counts.playlist);
+    const length = kind ? counts[kind] : counts.album + counts.artist + counts.playlist;
+    return Array.from({ length }, (_, index) => known[index]);
   });
-  const tracks = $derived(
-    results && (!kind || kind === "track") ? padded(results.tracks, results.counts.track) : [],
-  );
-
-  function padded<T>(items: readonly T[], length: number): readonly (T | undefined)[] {
-    return items.length >= length ? items : Array.from({ length }, (_, index) => items[index]);
-  }
+  const tracks = $derived(results && (!kind || kind === "track") ? results.tracks : []);
 
   /** Current URL including shallow-routing updates, since `page.url` retains the pre-shallow URL on back navigation. */
   function keptUrl() {
@@ -444,7 +344,7 @@
     </div>
   </form>
   {#if query.trim()}
-    <LoadState of={search} loading={loadingResults}>
+    <LoadState of={found} loading={loadingResults}>
       {#snippet children(answered)}
         <p {...style("mt-5 text-muted")}>
           <Trans>
@@ -494,8 +394,8 @@
                 {...kind && kind !== "track" && { kind }}
                 ondraw={(start, end) => {
                   // While another kind is on its way, places are not those of the list.
-                  if (found.status === "ready" && remote) {
-                    foundCollections.draw(start, end);
+                  if (found.state.status === "ready") {
+                    found.drawCollections(start, end);
                   }
                 }}
               />
@@ -508,15 +408,7 @@
                   {$t`Tracks`}
                 </h2>
               </header>
-              <TrackList
-                {tracks}
-                queue={remote ? foundQueue : undefined}
-                ondraw={(start, end) => {
-                  if (remote) {
-                    foundTracks.draw(start, end);
-                  }
-                }}
-              />
+              <TrackList {tracks} queue={foundQueue} ondraw={found.drawTracks} />
             </section>
           {/if}
         </div>

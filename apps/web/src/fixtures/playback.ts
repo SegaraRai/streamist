@@ -1,8 +1,9 @@
 import type { ContextResolver } from "@streamist/core/playback";
-import type { TrackId } from "@streamist/core/primitives";
 import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
+import { fixtureEntitiesFor } from "./entities.ts";
 import { FixturePlaybackLink } from "./fixture-playback.ts";
+import { isFixtureProfileId } from "./profiles.ts";
 import { defaultPreviewScenarioId, previewScenarios, type PreviewScenario } from "./scenarios.ts";
 
 const SCENARIO_KEY = "streamist:preview-scenario";
@@ -31,10 +32,13 @@ export function currentPreviewScenario(): PreviewScenario {
 /** Creates an in-page playback hub link for the active preview scenario. */
 export function createFixturePlaybackLink(
   handlers: PlaybackConnectHandlers,
-  trackIds: readonly TrackId[],
   resolve: ContextResolver,
 ): PlaybackLink {
   const scenario = currentPreviewScenario();
+  const profile = /(?:^|; )streamist_fixture_profile=([^;]*)/.exec(document.cookie)?.[1] ?? null;
+  const trackIds = fixtureEntitiesFor(isFixtureProfileId(profile) ? profile : "standard").flatMap(
+    (entity) => (entity.entityType === "track" ? [entity.id] : []),
+  );
   return new FixturePlaybackLink(handlers, {
     resolve,
     online: scenario.online,

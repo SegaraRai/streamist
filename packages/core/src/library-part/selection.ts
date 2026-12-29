@@ -30,6 +30,7 @@ export class PartSelection {
   imageOwnerId: string | null = null;
   tagUsage: LibraryPart["tagUsage"];
   search: LibraryPart["search"];
+  lists: LibraryPart["lists"];
   readonly #albums: ReadonlyMap<string, LibraryIndex["albums"][number]>;
 
   constructor(library: LibraryIndex) {
@@ -128,7 +129,7 @@ export class PartSelection {
   }
 
   finish(view: LibraryView): { part: LibraryPart; selection: LibrarySelection } {
-    const { library, tagUsage, search, ids, imageOwnerId } = this;
+    const { library, tagUsage, search, lists, ids, imageOwnerId } = this;
     return {
       part: {
         view,
@@ -142,6 +143,7 @@ export class PartSelection {
         ...this.collectionCounts(),
         ...(tagUsage && { tagUsage }),
         ...(search && { search }),
+        ...(lists && { lists }),
       },
       selection: {
         ids,

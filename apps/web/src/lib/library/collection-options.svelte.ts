@@ -1,5 +1,6 @@
 import type { Collection } from "@streamist/client";
 
+import { shown } from "#lib/loading/load.ts";
 import { collectionKeywords } from "#lib/search/keywords.ts";
 import type { ComboboxOption } from "#lib/ui/Combobox.svelte";
 
@@ -41,9 +42,14 @@ export function collectionOptions(
 
   /** All collections of the kind on this device; playlists by their last change, as in menus. */
   const held = () =>
-    kind() === "playlist"
-      ? library.recentPlaylists()
-      : library.collections.filter((collection) => collection.kind === kind());
+    (
+      shown(
+        library.collectionList({
+          kinds: [kind()],
+          ...(kind() === "playlist" && { order: "recent" as const }),
+        }).known,
+      )?.items ?? []
+    ).filter((item) => item !== undefined);
 
   const options = $derived(optionsOf(offer ? offer() : library.finder ? [] : held()));
   const search = $derived.by(() => {

@@ -18,7 +18,8 @@ use crate::{
 const COLLECTION_TRACKS: u32 = 300;
 
 /// What has lists, in the order in which results show them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Kind {
     Track,
     Album,
@@ -142,6 +143,15 @@ pub struct PartDescription {
     pub tag_usage: Option<BTreeMap<String, TagUsage>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub search: Option<Searched>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lists: Option<Vec<Listed>>,
+}
+
+/// How a list of the page begins.
+#[derive(Debug, Serialize)]
+pub struct Listed {
+    pub kinds: &'static [Kind],
+    pub ids: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
@@ -503,28 +513,51 @@ impl<'a> Reader<'a> {
     pub fn part(mut self, view: &str, query: &str) -> Result<Part> {
         let mut tag_usage = None;
         let mut searched = None;
+        let mut lists = None;
         match view {
             "home" => {
                 self.add_albums(&self.first(Kind::Album, false, 16, 0)?)?;
                 self.add_tracks(&self.first(Kind::Track, false, 5, 0)?)?;
             }
             "albums" => {
-                self.add_albums(&self.first(Kind::Album, false, LIST_LENGTH, 0)?)?;
+                let ids = self.first(Kind::Album, false, LIST_LENGTH, 0)?;
+                self.add_albums(&ids)?;
+                lists = Some(vec![Listed {
+                    kinds: &[Kind::Album],
+                    ids,
+                }]);
             }
             "artists" => {
-                self.add_artists(&self.first(Kind::Artist, false, LIST_LENGTH, 0)?);
+                let ids = self.first(Kind::Artist, false, LIST_LENGTH, 0)?;
+                self.add_artists(&ids);
+                lists = Some(vec![Listed {
+                    kinds: &[Kind::Artist],
+                    ids,
+                }]);
             }
             "playlists" => {
-                self.add_playlists(&self.first(Kind::Playlist, false, LIST_LENGTH, 0)?)?;
+                let ids = self.first(Kind::Playlist, false, LIST_LENGTH, 0)?;
+                self.add_playlists(&ids)?;
+                lists = Some(vec![Listed {
+                    kinds: &[Kind::Playlist],
+                    ids,
+                }]);
             }
             "tracks" => {
-                self.add_tracks(&self.first(Kind::Track, false, LIST_LENGTH, 0)?)?;
+                let ids = self.first(Kind::Track, false, LIST_LENGTH, 0)?;
+                self.add_tracks(&ids)?;
+                lists = Some(vec![Listed {
+                    kinds: &[Kind::Track],
+                    ids,
+                }]);
             }
             "settings" => {
                 tag_usage = Some(self.add_tags()?);
             }
             "search" => {
-                searched = Some(self.add_search(query)?);
+                let (found, begun) = self.add_search(query)?;
+                searched = Some(found);
+                lists = Some(begun);
             }
             _ => {
                 if let Some(id) = view.strip_prefix("collection:") {
@@ -543,6 +576,7 @@ impl<'a> Reader<'a> {
                 collections: self.collection_counts()?,
                 tag_usage,
                 search: searched,
+                lists,
             },
         })
     }
@@ -576,26 +610,44 @@ impl<'a> Reader<'a> {
         Ok(usage)
     }
 
-    fn add_search(&mut self, query: &str) -> Result<Searched> {
+    fn add_search(&mut self, query: &str) -> Result<(Searched, Vec<Listed>)> {
         let matches = search::search(self.connection, self.copy, query)?;
-        let of = |kind: Kind| -> Vec<String> {
+        // Albums, artists and playlists share their room.
+        let begin = |tracks: bool| -> Vec<&search::Match> {
             matches
                 .iter()
-                // Albums, artists and playlists share their room.
-                .filter(|each| (each.kind == Kind::Track) == (kind == Kind::Track))
+                .filter(|each| (each.kind == Kind::Track) == tracks)
                 .take(LIST_LENGTH as usize)
+                .collect()
+        };
+        let of = |kind: Kind| -> Vec<String> {
+            begin(kind == Kind::Track)
+                .into_iter()
                 .filter(|each| each.kind == kind)
                 .map(|each| each.id.clone())
                 .collect()
         };
+        let ids = |tracks: bool| begin(tracks).iter().map(|each| each.id.clone()).collect();
         self.add_tracks(&of(Kind::Track))?;
         self.add_albums(&of(Kind::Album))?;
         self.add_artists(&of(Kind::Artist));
         self.add_playlists(&of(Kind::Playlist))?;
-        Ok(Searched {
-            query: query.to_owned(),
-            counts: Counts::found(&matches),
-        })
+        Ok((
+            Searched {
+                query: query.to_owned(),
+                counts: Counts::found(&matches),
+            },
+            vec![
+                Listed {
+                    kinds: &[Kind::Album, Kind::Artist, Kind::Playlist],
+                    ids: ids(false),
+                },
+                Listed {
+                    kinds: &[Kind::Track],
+                    ids: ids(true),
+                },
+            ],
+        ))
     }
 
     fn add_collection(&mut self, id: &str) -> Result<()> {

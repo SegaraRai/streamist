@@ -4,7 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
-  import { useCollectionList } from "#lib/library/page-list.svelte.ts";
+  import { useCollectionList } from "#lib/library/use-library.svelte.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";

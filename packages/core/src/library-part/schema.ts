@@ -62,6 +62,10 @@ export const LibraryViewSchema = z.union([PageViewSchema, CollectionViewSchema])
 
 export type LibraryView = z.infer<typeof LibraryViewSchema>;
 
+const ListKindSchema = z.enum(LIST_KINDS);
+
+export type ListKind = z.infer<typeof ListKindSchema>;
+
 /** Metadata describing a partial library response scoped to a single view. */
 export const LibraryPartSchema = z.object({
   view: LibraryViewSchema,
@@ -97,13 +101,21 @@ export const LibraryPartSchema = z.object({
       counts: CountsSchema,
     })
     .optional(),
+  /**
+   * How the lists of the page begin: the first `PART_LIST_LENGTH` items of each, in the order in which
+   * `/library/list` lists these kinds, or what the search finds of them.
+   */
+  lists: z
+    .array(
+      z.object({
+        kinds: z.array(ListKindSchema),
+        ids: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
-
-const ListKindSchema = z.enum(LIST_KINDS);
-
-export type ListKind = z.infer<typeof ListKindSchema>;
 
 /**
  * Asks for a stretch of a list: everything of one kind in the order that its page shows, or with

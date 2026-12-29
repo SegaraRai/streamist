@@ -21,6 +21,12 @@ export function collectionFilesPath(collection: CollectionRef) {
   return collectionPath(collection, collection.kind === "album" ? "/files" : "/images");
 }
 
+/** The view that the page of a collection at this path shows, or one of its subpages. */
+export function linkedView(path: string): `collection:${string}` | undefined {
+  const [, id] = /^\/(?:album|artist|playlist)s\/([^/]+)(?:\/(?:images|files))?$/.exec(path) ?? [];
+  return id ? `collection:${decodeURIComponent(id)}` : undefined;
+}
+
 /**
  * Returns the attributes of a link to a collection's page. The marker makes right-click open the
  * collection's own menu (see `CollectionLinkMenu.svelte`) rather than that of the row or card

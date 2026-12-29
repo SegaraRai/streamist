@@ -8,7 +8,7 @@ import type { CollectionSubpage } from "./collection-ref.ts";
 import type { LibraryContents } from "./library-contents.ts";
 import { collectionDetail } from "./library-query.ts";
 import { useCollectionRedirect } from "./redirect.svelte.ts";
-import { usePageView } from "./watch-library.svelte.ts";
+import { useView } from "./use-library.svelte.ts";
 
 /** Rows that stand for the tracks while nothing told how many there are. */
 const UNKNOWN_LENGTH = 8;
@@ -26,13 +26,11 @@ export function useCollectionPage(
   subpage?: CollectionSubpage,
 ) {
   const id = $derived(page.params.id ?? "");
-  const view = usePageView(app.library, () => `collection:${id}`);
+  const view = useView(app.library, () => `collection:${id}`);
   const detail = $derived(collectionDetail(view.contents, id));
   /** What a list showed of it; pages about its files need more. */
   const glimpse = $derived(
-    !subpage && !detail && view.state.status !== "ready" && app.library.remote
-      ? app.library.server.glimpse(kind, id)
-      : undefined,
+    !subpage && !detail && view.state.status !== "ready" ? app.library.glimpse(id) : undefined,
   );
   const collection = $derived(detail?.collection ?? glimpse);
   /** Null while nothing told: a page that only names a collection does not know. */
