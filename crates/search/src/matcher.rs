@@ -172,8 +172,12 @@ impl TextMatcher {
         let mut rank = MatchRank::Words;
         for word in &mut self.words {
             match each.iter().filter_map(|&text| word.rank(text)).min() {
-                None => return phrase,
-                Some(found) => rank = rank.max(found),
+                None => {
+                    return phrase;
+                }
+                Some(found) => {
+                    rank = rank.max(found);
+                }
             }
         }
         Some(rank)
