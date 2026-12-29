@@ -1,5 +1,25 @@
 # @streamist/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- The instance owner can back up the accounts and every library at any time, not only once a day: with "Back up now" on the Instance page, `streamist backups run`, or the `start_backup` agent tool. A backup cannot be started while another one runs, nor from 15 minutes before the daily one until 5 minutes after it.
+
+- `streamist hash PATH` prints the hash of the decoded audio of local files, for each track that importing them would make. It is the `pcm_sha256` that the library records, so you can look up whether the library already has the same audio. The `queries` guide now says how the hash is made and how to reproduce it with FFmpeg.
+
+### Patch Changes
+
+- The queue that `streamist playback play TRACK_ID...` starts has the context `tracks`, so `playback status` shows it and the playback history records it.
+
+- The sign-in page says what Streamist does: "Play your music anywhere." It no longer calls playback lossless, since music streams as compact Opus versions. In Japanese, its text breaks between phrases in browsers that support it. The descriptions of the installable web app and of the CLI package on npm are clearer too.
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.12.0
+  - @streamist/cli-linux-arm64@0.12.0
+  - @streamist/cli-linux-x64@0.12.0
+  - @streamist/cli-win32-x64@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
