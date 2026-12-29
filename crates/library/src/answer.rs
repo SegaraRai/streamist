@@ -6,7 +6,7 @@ use serde_json::value::RawValue;
 use streamist_search::{ComparedName, artist_name_key, name_sort_key};
 
 use crate::{
-    Kind, Reader, Result, Store, StretchRequest,
+    ArtistCounts, Kind, Reader, Result, Store, StretchRequest,
     ids::pack_ids,
     request::{Played, Request},
 };
@@ -76,11 +76,12 @@ fn json<T: Serialize>(revision: i64, data: T) -> Result<String> {
 /// connection that can write.
 pub fn answer(
     connection: &Connection,
+    artist_counts: &ArtistCounts,
     copy: i64,
     revision: i64,
     request: &Request,
 ) -> Result<String> {
-    let reader = Reader::new(connection, copy);
+    let reader = Reader::new(connection, copy).keeping(artist_counts);
     match request {
         Request::Part { view, query } => json(revision, reader.part(view, query)?),
         Request::List {
@@ -259,12 +260,15 @@ fn similar(
 /// A response to `GET /bootstrap` without what the host adds: `{"revision":…,"entities":…,"part":…}`.
 pub fn page(
     connection: &Connection,
+    artist_counts: &ArtistCounts,
     copy: i64,
     revision: i64,
     view: &str,
     query: &str,
 ) -> Result<String> {
-    let part = Reader::new(connection, copy).part(view, query)?;
+    let part = Reader::new(connection, copy)
+        .keeping(artist_counts)
+        .part(view, query)?;
     let mut json = String::new();
     // Writing to a string does not fail.
     let _ = write!(json, r#"{{"revision":{revision},"#);

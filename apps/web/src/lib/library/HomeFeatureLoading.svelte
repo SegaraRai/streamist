@@ -32,10 +32,14 @@
             index === 1 && { [root.at("width < 24rem")]: "hidden" },
           )}
         >
-          <span {...style("size-14 flex-none bg-raised rounded-artwork")}></span>
-          <span {...style("grid flex-1 gap-2")}>
-            <span {...style("h-3 w-3/4 bg-raised rounded-full")}></span>
-            <span {...style("h-2.5 w-1/2 bg-raised rounded-full")}></span>
+          <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
+          <span {...style("flex-copy")}>
+            <strong {...style("flex h-lh items-center leading-tight")}>
+              <span {...style("h-3 w-3/4 bg-raised rounded-full")}></span>
+            </strong>
+            <small {...style("flex h-lh items-center")}>
+              <span {...style("h-2.5 w-1/2 bg-raised rounded-full")}></span>
+            </small>
           </span>
         </div>
       {/each}

@@ -297,7 +297,13 @@ impl Database {
         } else {
             self.read()
         };
-        Ok(Some(answer(&connection, copy, revision, request)?))
+        Ok(Some(answer(
+            &connection,
+            &self.artist_counts,
+            copy,
+            revision,
+            request,
+        )?))
     }
 
     /// Shows what edits that wait to be sent make of entities. Returns whether the copy can.
@@ -337,7 +343,14 @@ impl Database {
         Ok(Some(SavedPage {
             session,
             profile_id,
-            library: page(&connection, copy, revision, view, query)?,
+            library: page(
+                &connection,
+                &self.artist_counts,
+                copy,
+                revision,
+                view,
+                query,
+            )?,
         }))
     }
 }

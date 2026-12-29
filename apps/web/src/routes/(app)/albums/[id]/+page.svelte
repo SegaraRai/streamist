@@ -50,7 +50,7 @@
   );
   const details = $derived(
     [
-      $plural(data.total, { one: "# track", other: "# tracks" }),
+      data.total === null ? null : $plural(data.total, { one: "# track", other: "# tracks" }),
       minutes === null ? null : $plural(minutes, { one: "# minute", other: "# minutes" }),
     ]
       .filter(Boolean)
@@ -77,7 +77,7 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!data.total}
+          disabled={data.total === 0}
           onclick={() => {
             const source = {
               kind: "album",

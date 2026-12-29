@@ -1,16 +1,10 @@
 import { compareAlbums, compareArtists, comparePlaylists } from "../library/collection-order.ts";
-import { isPerformingCredit } from "../library/credits.ts";
 import type { PublicLibraryEntity } from "../library/public-library.ts";
 import { compareLibraryTracks } from "../library/track-order.ts";
 import { compareIds } from "../ordering.ts";
 import { MATCH_RANKS, type MatchRank } from "../search/index.ts";
 import { first } from "./first.ts";
-import {
-  isPrimaryCredit,
-  libraryIndexOf,
-  type Credited,
-  type LibraryIndex,
-} from "./library-index.ts";
+import { libraryIndexOf, type Credited, type LibraryIndex } from "./library-index.ts";
 import {
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
@@ -171,13 +165,6 @@ function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][numbe
     credits.some(({ artistId }) => artistId === id),
   );
   const albumIds = new Set(albums.map((album) => album.id));
-  const ownAlbumIds = new Set(
-    albums
-      .filter(({ credits }) =>
-        credits.some((credit) => credit.artistId === id && isPrimaryCredit(credit)),
-      )
-      .map((album) => album.id),
-  );
   const tracks = collectionTracks(part.library, id);
   const shown = tracks.slice(0, PART_COLLECTION_TRACKS);
   part.ids.add(id);
@@ -186,16 +173,6 @@ function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][numbe
   });
   part.addTracks(shown);
   part.countAlbumTracks(new Set([...albumIds, ...shown.map(({ albumId }) => albumId)]));
-  // Playable track count excludes non-performing roles such as composer.
-  part.trackCounts[id] = tracks.filter(
-    ({ albumId, credits }) =>
-      ownAlbumIds.has(albumId) ||
-      credits.some(
-        ({ artistId, role }) =>
-          artistId === id && (role === undefined || isPerformingCredit({ role })),
-      ),
-  ).length;
-  part.countCreditedTracks([id]);
 }
 
 function selectCollection(part: PartSelection, id: string): void {
@@ -313,9 +290,7 @@ export function stretchOfLibrary(
   const wanted = new Set(shown);
   part.addTracks(library.tracks.filter(({ id }) => wanted.has(id)));
   part.addAlbums(library.albums.filter(({ id }) => wanted.has(id)));
-  if (kinds.includes("artist")) {
-    part.addArtists(library.artists.filter(({ id }) => wanted.has(id)));
-  }
+  part.addArtists(library.artists.filter(({ id }) => wanted.has(id)));
   part.addPlaylists(library.playlists.filter(({ id }) => wanted.has(id)));
   const count = (kind: ListKind) =>
     collectionId
@@ -336,8 +311,7 @@ export function stretchOfLibrary(
         track: count("track"),
       },
       ids: shown,
-      trackCounts: part.trackCounts,
-      ...(part.creditedTrackCounts && { creditedTrackCounts: part.creditedTrackCounts }),
+      ...part.collectionCounts(),
     },
   };
 }

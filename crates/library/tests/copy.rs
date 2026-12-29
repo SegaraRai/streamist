@@ -2,11 +2,13 @@
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use streamist_library::{Kind, Reader, Request, SCHEMA, Store, Stretch, StretchRequest, answer};
+use streamist_library::{
+    ArtistCounts, Kind, Reader, Request, SCHEMA, Store, Stretch, StretchRequest, answer,
+};
 
 const ALL: [Kind; 4] = [Kind::Track, Kind::Album, Kind::Artist, Kind::Playlist];
 
-struct Library(Connection);
+struct Library(Connection, ArtistCounts);
 
 impl Library {
     fn new() -> Self {
@@ -15,7 +17,7 @@ impl Library {
             .pragma_update(None, "foreign_keys", true)
             .unwrap();
         connection.execute_batch(SCHEMA).unwrap();
-        Self(connection)
+        Self(connection, ArtistCounts::default())
     }
 
     fn apply(&mut self, copy: i64, entities: &[Value], deleted: &[&str]) {
@@ -38,7 +40,7 @@ impl Library {
 
     fn ask(&self, path: &str, body: &Value) -> Value {
         let request = Request::parse("POST", path, "", body.to_string().as_bytes()).unwrap();
-        let answered = answer(&self.0, 1, 1, &request).unwrap();
+        let answered = answer(&self.0, &self.1, 1, 1, &request).unwrap();
         serde_json::from_str::<Value>(&answered).unwrap()["data"].clone()
     }
 
@@ -53,6 +55,7 @@ impl Library {
 
     fn read(&self, copy: i64, request: StretchRequest<'_>) -> Stretch {
         Reader::new(&self.0, copy)
+            .keeping(&self.1)
             .stretch(&StretchRequest {
                 limit: 100,
                 ..request
@@ -129,9 +132,53 @@ fn counts_the_tracks_of_artists_by_role() {
         },
     );
     assert_eq!(artists.ids, ["x", "y"]);
-    assert_eq!(artists.track_counts["x"], 1);
-    assert_eq!(artists.track_counts["y"], 2);
-    assert_eq!(artists.credited_track_counts.unwrap()["x"], 2);
+    assert_eq!(artists.collections.track_counts["x"], 1);
+    assert_eq!(artists.collections.track_counts["y"], 2);
+    assert_eq!(artists.collections.credited_track_counts["x"], 2);
+}
+
+#[test]
+fn counts_artists_again_once_something_changed() {
+    let path = std::env::temp_dir().join(format!("streamist-counts-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let write = |entities: &[Value], deleted: &[&str]| {
+        // As in the app, another connection writes than the one that reads.
+        let mut writer = Connection::open(&path).unwrap();
+        let transaction = writer.transaction().unwrap();
+        let entities: Vec<_> = entities.iter().map(Value::to_string).collect();
+        Store::new(&transaction, 1)
+            .apply(entities.iter().map(String::as_str), deleted.iter().copied())
+            .unwrap();
+        transaction.commit().unwrap();
+    };
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(SCHEMA)
+        .unwrap();
+    let reader = Connection::open(&path).unwrap();
+    let counts = ArtistCounts::default();
+    let performed = || {
+        Reader::new(&reader, 1)
+            .keeping(&counts)
+            .part("artists", "")
+            .unwrap()
+            .part
+            .collections
+            .track_counts["x"]
+    };
+    write(
+        &[
+            artist("x", "Aoi"),
+            track("one", "a", 1, "x", "primary"),
+            track("two", "a", 2, "x", "primary"),
+        ],
+        &[],
+    );
+    assert_eq!((performed(), performed()), (2, 2));
+    write(&[], &["two"]);
+    assert_eq!(performed(), 1);
+    drop(reader);
+    let _ = std::fs::remove_file(&path);
 }
 
 #[test]
@@ -171,7 +218,7 @@ fn keeps_copies_apart_and_forgets_what_is_gone() {
     );
     let playlist: Value = serde_json::from_str(listed.entities[0].get()).unwrap();
     assert_eq!(playlist["entries"], json!([]));
-    assert_eq!(listed.track_counts["p"], 2);
+    assert_eq!(listed.collections.track_counts["p"], 2);
     let page = Reader::new(&library.0, 2).part("collection:p", "").unwrap();
     let own = page
         .entities

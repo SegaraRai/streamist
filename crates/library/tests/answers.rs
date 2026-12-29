@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use streamist_library::{Request, SCHEMA, Store, answer, unpack_ids};
+use streamist_library::{ArtistCounts, Request, SCHEMA, Store, answer, unpack_ids};
 
 fn library(entities: &[Value]) -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -25,12 +25,13 @@ fn answers_as_the_core_does() {
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).unwrap());
     let connection = library(lines.next().unwrap()["entities"].as_array().unwrap());
+    let artist_counts = ArtistCounts::default();
     let mut compared = 0;
     for line in lines {
         let path = line["path"].as_str().unwrap();
         let (route, query) = path.split_once('?').unwrap();
         let request = Request::parse("GET", route, query, &[]).unwrap();
-        let answered = answer(&connection, 1, 7, &request).unwrap();
+        let answered = answer(&connection, &artist_counts, 1, 7, &request).unwrap();
         let mut answered: Value = serde_json::from_str(&answered).unwrap();
         let data = &mut answered["data"];
         assert_eq!(data["revision"], 7);

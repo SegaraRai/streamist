@@ -3,6 +3,7 @@
 //! `apps/api/src/library/parts.ts` and `search.ts` do.
 
 mod answer;
+mod artist_counts;
 mod ids;
 mod read;
 mod request;
@@ -11,6 +12,7 @@ mod search;
 mod store;
 
 pub use answer::{answer, page};
+pub use artist_counts::ArtistCounts;
 pub use ids::unpack_ids;
 pub use read::{Kind, Reader, Stretch, StretchRequest};
 pub use request::{Besides, Played, Request};

@@ -23,6 +23,7 @@
   } from "#lib/library/credits.ts";
   import type { WholeContents } from "#lib/library/library-contents.ts";
   import { collectionSubject } from "#lib/library/menu-subject.ts";
+  import FormLoading from "#lib/loading/FormLoading.svelte";
   import { fresh, shown } from "#lib/loading/load.ts";
   import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
@@ -645,6 +646,7 @@
       </p>
     {/if}
     <div {...style("modal-actions")}>
+      <FormLoading of={edited} />
       <button
         {...style("button-secondary")}
         type="button"

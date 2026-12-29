@@ -113,7 +113,7 @@
 
 /* What is entered has the color of text, also below a label, whose own is weaker. */
 @utility form-control {
-  @apply rounded-ui-sm border-line bg-raised text-ink min-h-10 w-full min-w-0 border px-3 py-2;
+  @apply rounded-ui-sm border-line bg-raised text-ink min-h-10 w-full min-w-0 border px-3 py-2 transition-opacity disabled:cursor-not-allowed disabled:opacity-50;
 
   &:is(textarea) {
     @apply min-h-24 resize-y;

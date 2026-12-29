@@ -1,13 +1,14 @@
 import type { SimilarCollectionsRequest } from "@streamist/core/api";
 import {
-  artistNameKey,
   PERFORMING_CREDIT_ROLES,
+  artistNameKey,
   type PublicLibraryEntity,
 } from "@streamist/core/library";
 import {
   LIST_KINDS,
   PART_COLLECTION_TRACKS,
   PART_LIST_LENGTH,
+  type KindCounts,
   type LibraryListRequest,
   type LibraryPart,
   type LibraryStretch,
@@ -33,8 +34,8 @@ import listAlbumsOfTracks from "./queries/related-entities/list-albums-of-tracks
 import listNamedByAlbums from "./queries/related-entities/list-named-by-albums.sql";
 import listNamedByTracks from "./queries/related-entities/list-named-by-tracks.sql";
 import countAlbumTracks from "./queries/seen/count-album-tracks.sql";
+import countArtistAlbums from "./queries/seen/count-artist-albums.sql";
 import countArtistCredits from "./queries/seen/count-artist-credits.sql";
-import countArtistTracks from "./queries/seen/count-artist-tracks.sql";
 import countPlaylistTracks from "./queries/seen/count-playlist-tracks.sql";
 import listAlbumTitles from "./queries/seen/list-album-titles.sql";
 import listAlbumTracks from "./queries/seen/list-album-tracks.sql";
@@ -81,7 +82,6 @@ export class PartReader {
   readonly scope: LibraryScope;
   readonly ids = new Set<string>();
   readonly trackCounts: Record<string, number> = {};
-  creditedTrackCounts: Record<string, number> | undefined;
   tagUsage: LibraryPart["tagUsage"];
   search: LibraryPart["search"];
   imageOwnerId: string | null = null;
@@ -135,18 +135,8 @@ export class PartReader {
     }
   }
 
-  /** Adds artists, and counts the tracks they perform and those that credit them in any role. */
   addArtists(ids: readonly string[]): void {
     this.#add(ids);
-    this.creditedTrackCounts = {};
-    for (const row of countArtistTracks.runSync(this.scope.lib.sql, {
-      profileId: this.scope.profile.id,
-      idsJson: JSON.stringify(ids),
-      performingRolesJson: PERFORMING_ROLES_JSON,
-    })) {
-      this.trackCounts[row.id] = row.performed;
-      this.creditedTrackCounts[row.id] = row.credited;
-    }
   }
 
   addPlaylists(ids: readonly string[]): void {
@@ -342,16 +332,38 @@ export class PartReader {
       artist: count("artist"),
       playlist: count("playlist"),
       track: count("track"),
+      tag: count("tag"),
+    };
+  }
+
+  /** Counts the tracks and albums of what is included; artists also where they are only named. */
+  collectionCounts(): Pick<LibraryPart, "trackCounts" | "creditedTrackCounts" | "albumCounts"> {
+    const artists = countArtistAlbums.runSync(this.scope.lib.sql, {
+      profileId: this.scope.profile.id,
+      idsJson: JSON.stringify([...this.ids]),
+    });
+    const tracks = this.scope.lib.artistCounts.read(
+      this.scope,
+      artists.map(({ id }) => id),
+    );
+    return {
+      trackCounts: {
+        ...this.trackCounts,
+        ...Object.fromEntries([...tracks].map(([id, { performed }]) => [id, performed])),
+      },
+      creditedTrackCounts: Object.fromEntries(
+        [...tracks].map(([id, { credited }]) => [id, credited]),
+      ),
+      albumCounts: Object.fromEntries(artists.map(({ id, count }) => [id, count])),
     };
   }
 
   part(view: LibraryView): LibraryPart {
-    const { creditedTrackCounts, tagUsage, search } = this;
+    const { tagUsage, search } = this;
     return {
       view,
       counts: this.counts(),
-      trackCounts: this.trackCounts,
-      ...(creditedTrackCounts && { creditedTrackCounts }),
+      ...this.collectionCounts(),
       ...(tagUsage && { tagUsage }),
       ...(search && { search }),
     };
@@ -394,11 +406,10 @@ function collectionTrackCount(
   type: "album" | "artist" | "playlist",
   id: string,
 ): number {
-  const reader = new PartReader(scope);
   if (type === "artist") {
-    reader.addArtists([id]);
-    return reader.creditedTrackCounts?.[id] ?? 0;
+    return scope.lib.artistCounts.read(scope, [id]).get(id)!.credited;
   }
+  const reader = new PartReader(scope);
   if (type === "album") {
     reader.countAlbumTracks([id]);
   } else {
@@ -416,7 +427,7 @@ export function libraryStretch(
   stretch: LibraryStretch;
 } {
   const reader = new PartReader(scope);
-  let counts: LibraryPart["counts"];
+  let counts: KindCounts;
   const items: {
     id: string;
     kind: ListKind;
@@ -438,7 +449,8 @@ export function libraryStretch(
       );
     }
   } else if (q === undefined) {
-    counts = reader.counts();
+    const { tag: _tag, ...kindCounts } = reader.counts();
+    counts = kindCounts;
     let skipped = offset;
     for (const kind of kinds) {
       const room = limit - items.length;
@@ -478,19 +490,15 @@ export function libraryStretch(
   const idsOf = (kind: ListKind) => items.flatMap((item) => (item.kind === kind ? [item.id] : []));
   reader.addTracks(idsOf("track"));
   reader.addAlbums(idsOf("album"));
-  if (kinds.includes("artist")) {
-    reader.addArtists(idsOf("artist"));
-  }
+  reader.addArtists(idsOf("artist"));
   reader.addPlaylists(idsOf("playlist"));
-  const { creditedTrackCounts } = reader;
   return {
     entities: reader.entities(),
     stretch: {
       total: kinds.reduce((sum, kind) => sum + counts[kind], 0),
       counts,
       ids: items.map(({ id }) => id),
-      trackCounts: reader.trackCounts,
-      ...(creditedTrackCounts && { creditedTrackCounts }),
+      ...reader.collectionCounts(),
     },
   };
 }

@@ -27,7 +27,6 @@ export class PartSelection {
   readonly library: LibraryIndex;
   readonly ids = new Set<string>();
   readonly trackCounts: Record<string, number> = {};
-  creditedTrackCounts: LibraryPart["creditedTrackCounts"];
   imageOwnerId: string | null = null;
   tagUsage: LibraryPart["tagUsage"];
   search: LibraryPart["search"];
@@ -68,37 +67,10 @@ export class PartSelection {
     }
   }
 
-  /** Adds artists and computes both their playable track counts and total credited track counts. */
   addArtists(artists: LibraryIndex["artists"]): void {
     for (const { id } of artists) {
       this.ids.add(id);
-      this.trackCounts[id] = 0;
     }
-    const primaryArtistIds = albumPrimaryArtistIds(this.library);
-    for (const { albumId, credits } of this.library.tracks) {
-      this.#count(
-        new Set([
-          ...(primaryArtistIds.get(albumId) ?? []),
-          ...credits
-            .filter(({ role }) => role === undefined || isPerformingCredit({ role }))
-            .map(({ artistId }) => artistId),
-        ]),
-      );
-    }
-    this.countCreditedTracks(artists.map(({ id }) => id));
-  }
-
-  /** Counts the tracks that credit each of these artists in any role. */
-  countCreditedTracks(artistIds: Iterable<string>): void {
-    const counts = Object.fromEntries([...artistIds].map((id) => [id, 0]));
-    for (const credited of creditedArtistIds(this.library).values()) {
-      for (const id of credited) {
-        if (id in counts) {
-          counts[id]! += 1;
-        }
-      }
-    }
-    this.creditedTrackCounts = counts;
   }
 
   addPlaylists(playlists: LibraryIndex["playlists"]): void {
@@ -113,21 +85,50 @@ export class PartSelection {
       this.trackCounts[id] = 0;
     }
     for (const { albumId } of this.library.tracks) {
-      this.#count([albumId]);
-    }
-  }
-
-  /** Increments `trackCounts` for each collection ID currently being tracked. */
-  #count(ids: Iterable<string>): void {
-    for (const id of ids) {
-      if (id in this.trackCounts) {
-        this.trackCounts[id]! += 1;
+      if (albumId in this.trackCounts) {
+        this.trackCounts[albumId]! += 1;
       }
     }
   }
 
+  /** Counts the tracks and albums of what is included; artists also where they are only named. */
+  collectionCounts(): Pick<LibraryPart, "trackCounts" | "creditedTrackCounts" | "albumCounts"> {
+    const { library } = this;
+    const count = (artistsOf: Iterable<Iterable<string>>) => {
+      const counts = new Map(
+        library.artists.flatMap(({ id }) => (this.ids.has(id) ? [[id, 0] as const] : [])),
+      ) as Map<string, number>;
+      for (const artistIds of artistsOf) {
+        for (const id of new Set(artistIds)) {
+          if (counts.has(id)) {
+            counts.set(id, counts.get(id)! + 1);
+          }
+        }
+      }
+      return Object.fromEntries(counts);
+    };
+
+    const primaryArtistIds = albumPrimaryArtistIds(library);
+    return {
+      trackCounts: {
+        ...this.trackCounts,
+        // Playing an artist leaves out what they only composed, for example.
+        ...count(
+          library.tracks.map(({ albumId, credits }) => [
+            ...(primaryArtistIds.get(albumId) ?? []),
+            ...credits
+              .filter(({ role }) => role === undefined || isPerformingCredit({ role }))
+              .map(({ artistId }) => artistId),
+          ]),
+        ),
+      },
+      creditedTrackCounts: count(creditedArtistIds(library).values()),
+      albumCounts: count(primaryArtistIds.values()),
+    };
+  }
+
   finish(view: LibraryView): { part: LibraryPart; selection: LibrarySelection } {
-    const { library, trackCounts, creditedTrackCounts, tagUsage, search, ids, imageOwnerId } = this;
+    const { library, tagUsage, search, ids, imageOwnerId } = this;
     return {
       part: {
         view,
@@ -136,9 +137,9 @@ export class PartSelection {
           artist: library.artists.length,
           playlist: library.playlists.length,
           track: library.tracks.length,
+          tag: library.tags.length,
         },
-        trackCounts,
-        ...(creditedTrackCounts && { creditedTrackCounts }),
+        ...this.collectionCounts(),
         ...(tagUsage && { tagUsage }),
         ...(search && { search }),
       },

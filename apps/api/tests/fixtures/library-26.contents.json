@@ -6573,14 +6573,31 @@
       }
     ],
     "part": {
+      "albumCounts": {
+        "01a2b4cc-0fd0-70b9-856f-1669c0935b7e": 0,
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 2,
+        "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc": 0,
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 1
+      },
       "counts": {
         "album": 3,
         "artist": 5,
         "playlist": 3,
+        "tag": 2,
         "track": 9
       },
+      "creditedTrackCounts": {
+        "01a2b4cc-0fd0-70b9-856f-1669c0935b7e": 1,
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 7,
+        "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc": 4,
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 5
+      },
       "trackCounts": {
-        "01a2b4cc-0be8-746d-8233-7b09bfbf353c": 4
+        "01a2b4cc-0be8-746d-8233-7b09bfbf353c": 4,
+        "01a2b4cc-0fd0-70b9-856f-1669c0935b7e": 0,
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 7,
+        "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc": 0,
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 5
       },
       "view": "collection:01a2b4cc-0be8-746d-8233-7b09bfbf353c"
     }
@@ -7024,14 +7041,25 @@
       }
     ],
     "part": {
+      "albumCounts": {
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 1,
+        "01a2b4cc-2358-7864-b64b-fb9de29b14e8": 1
+      },
       "counts": {
         "album": 3,
         "artist": 5,
         "playlist": 3,
+        "tag": 2,
         "track": 9
       },
+      "creditedTrackCounts": {
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 5,
+        "01a2b4cc-2358-7864-b64b-fb9de29b14e8": 2
+      },
       "trackCounts": {
-        "01a2b4cc-1f70-725d-ba5c-bf29676aad41": 2
+        "01a2b4cc-13b8-73fe-add2-bd9a02c5456d": 5,
+        "01a2b4cc-1f70-725d-ba5c-bf29676aad41": 2,
+        "01a2b4cc-2358-7864-b64b-fb9de29b14e8": 2
       },
       "view": "collection:01a2b4cc-1f70-725d-ba5c-bf29676aad41"
     }
@@ -7564,13 +7592,21 @@
       }
     ],
     "part": {
+      "albumCounts": {
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 2
+      },
       "counts": {
         "album": 3,
         "artist": 5,
         "playlist": 3,
+        "tag": 2,
         "track": 9
       },
+      "creditedTrackCounts": {
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 7
+      },
       "trackCounts": {
+        "01a2b4cc-0fd0-72ed-b328-4ef5869f1533": 7,
         "01a2b4cc-2740-7048-8cb3-7fa4b5c25284": 3
       },
       "view": "collection:01a2b4cc-2740-7048-8cb3-7fa4b5c25284"

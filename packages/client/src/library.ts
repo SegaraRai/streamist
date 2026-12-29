@@ -107,6 +107,8 @@ export interface Collection {
   trackCount?: number | undefined;
   /** Number of tracks crediting this artist in any role (directly or via the track's album). */
   creditedTrackCount?: number | undefined;
+  /** Number of albums of which this artist is a primary artist. */
+  albumCount?: number | undefined;
   aliases?: string[] | undefined;
   id: string;
   kind: EntityKind;

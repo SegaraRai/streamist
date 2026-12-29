@@ -50,8 +50,8 @@ export function libraryContents(
           ...collection,
           trackCount: part.trackCounts[collection.id],
           ...(collection.kind === "artist" && {
-            creditedTrackCount:
-              part.creditedTrackCounts?.[collection.id] ?? part.trackCounts[collection.id],
+            creditedTrackCount: part.creditedTrackCounts[collection.id],
+            albumCount: part.albumCounts[collection.id],
           }),
         }))
       : collections,
@@ -83,6 +83,6 @@ export function hasAllTracks(library: LibraryContents, view: LibraryView): boole
   if (!part || id === null) {
     return true;
   }
-  const total = Math.max(part.trackCounts[id] ?? 0, part.creditedTrackCounts?.[id] ?? 0);
+  const total = Math.max(part.trackCounts[id] ?? 0, part.creditedTrackCounts[id] ?? 0);
   return library.tracks.length >= total;
 }

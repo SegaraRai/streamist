@@ -25,13 +25,15 @@
     <CollectionHero
       {collection}
       eyebrow={$t`Playlist`}
-      subtitle={$plural(data.total, { one: "# track", other: "# tracks" })}
+      subtitle={data.total === null
+        ? $t`Loading…`
+        : $plural(data.total, { one: "# track", other: "# tracks" })}
     >
       {#snippet actions()}
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!data.total}
+          disabled={data.total === 0}
           onclick={() => {
             const source = {
               kind: "playlist",

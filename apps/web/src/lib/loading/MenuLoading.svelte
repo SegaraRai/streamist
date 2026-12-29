@@ -40,9 +40,9 @@
   </span>
   {#each { length: rows }, index}
     <div {...style("pointer-events-none action-menu-item")} aria-hidden="true">
-      <span {...style("size-[1em] flex-none bg-raised rounded-sm")}></span>
+      <span {...style("size-[1em] flex-none bg-ink/10 rounded-sm")}></span>
       <span {...style("flex h-lh flex-1 items-center")}>
-        <span {...style("h-2.5 w-32 bg-raised rounded-full", index % 2 === 1 && "w-24")}></span>
+        <span {...style("h-2.5 w-32 bg-ink/10 rounded-full", index % 2 === 1 && "w-24")}></span>
       </span>
     </div>
   {/each}

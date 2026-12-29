@@ -8,6 +8,7 @@ use std::{
 };
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use streamist_library::ArtistCounts;
 
 use super::{OfflineTrack, SavedTrack, Snapshot};
 
@@ -132,6 +133,8 @@ pub struct Database {
     writer: Mutex<Connection>,
     /// Reads libraries while another step of one is written; without it, the writer does.
     reader: Option<Mutex<Connection>>,
+    /// Belongs to the connection that `read` returns.
+    pub(super) artist_counts: ArtistCounts,
 }
 
 type Result<T> = rusqlite::Result<T>;
@@ -275,6 +278,7 @@ impl Database {
         Ok(Self {
             writer: Mutex::new(connection),
             reader: None,
+            artist_counts: ArtistCounts::default(),
         })
     }
 

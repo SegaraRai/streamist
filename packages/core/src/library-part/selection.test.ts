@@ -42,7 +42,10 @@ const library: LibraryIndex = {
     album("produced", [credit("singer", "primary"), credit("producer", "producer")]),
     album("other", [credit("singer", "primary")]),
   ],
-  artists: artists.map((id) => ({ id, name: id })),
+  artists: artists.map((id) => ({
+    id,
+    name: id,
+  })),
   playlists: [],
   tracks: [
     // Credited twice on the track and once on the album, but counted once.
@@ -59,16 +62,37 @@ const library: LibraryIndex = {
 
 it("counts each track crediting an artist in any role (directly or via album) once", () => {
   const { part } = selectLibraryPart(library, "artists");
-  expect(part.creditedTrackCounts).toEqual({ singer: 3, composer: 2, producer: 2, nobody: 0 });
+  expect(part.creditedTrackCounts).toEqual({
+    singer: 3,
+    composer: 2,
+    producer: 2,
+    nobody: 0,
+  });
   // Playable track counts exclude non-performing credits.
-  expect(part.trackCounts).toEqual({ singer: 3, composer: 0, producer: 0, nobody: 0 });
+  expect(part.trackCounts).toEqual({
+    singer: 3,
+    composer: 0,
+    producer: 0,
+    nobody: 0,
+  });
+});
+
+it("counts the tracks and albums of artists that are only named", () => {
+  const { part } = selectLibraryPart(library, "tracks");
+  expect(part.trackCounts).toEqual({ singer: 3, composer: 0, producer: 0 });
+  expect(part.creditedTrackCounts).toEqual({ singer: 3, composer: 2, producer: 2 });
+  expect(part.albumCounts).toEqual({
+    singer: 2,
+    composer: 0,
+    producer: 0,
+  });
 });
 
 it("includes all albums crediting an artist in any role on the artist view with matching counts", () => {
   for (const id of artists) {
     const { part } = selectLibraryPart(library, `collection:${id}`);
     const listed = selectLibraryPart(library, "artists").part;
-    expect(part.creditedTrackCounts?.[id]).toBe(listed.creditedTrackCounts?.[id]);
+    expect(part.creditedTrackCounts[id]).toBe(listed.creditedTrackCounts[id]);
     expect(part.trackCounts[id]).toBe(listed.trackCounts[id]);
   }
   const { selection } = selectLibraryPart(library, "collection:producer");

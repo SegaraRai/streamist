@@ -31,7 +31,7 @@ const tag = (name: string) =>
     updatedAt: AT,
   }) as unknown as PublicLibraryEntity;
 
-const noCounts = { album: 0, artist: 0, playlist: 0, track: 0 };
+const noCounts = { album: 0, artist: 0, playlist: 0, track: 0, tag: 0 };
 
 function library() {
   const onfail = vi.fn();
@@ -48,7 +48,7 @@ function library() {
 function answerTag(name: string): void {
   vi.mocked(api.readPart).mockImplementation(async (_client, view) => ({
     entities: [tag(name)],
-    part: { view, counts: noCounts, trackCounts: {} },
+    part: { view, counts: noCounts, trackCounts: {}, albumCounts: {}, creditedTrackCounts: {} },
     revision: 1,
   }));
 }

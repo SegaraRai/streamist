@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::value::RawValue;
 
 use crate::{
-    Result,
+    ArtistCounts, Result,
+    artist_counts::ArtistCount,
     request::{Besides, LIST_LENGTH},
     search,
 };
@@ -58,6 +59,14 @@ pub struct Counts {
     pub track: u32,
 }
 
+/// The counts of a whole library, which has tags as well.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct LibraryCounts {
+    #[serde(flatten)]
+    pub kinds: Counts,
+    pub tag: u32,
+}
+
 impl Counts {
     fn found(matches: &[search::Match]) -> Self {
         let mut counts = Self::default();
@@ -82,6 +91,15 @@ impl Counts {
     }
 }
 
+/// How many tracks and albums the collections of an answer have, by ID.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionCounts {
+    pub track_counts: BTreeMap<String, u32>,
+    pub credited_track_counts: BTreeMap<String, u32>,
+    pub album_counts: BTreeMap<String, u32>,
+}
+
 /// `LibraryListRequest`
 #[derive(Clone, Debug, Default)]
 pub struct StretchRequest<'a> {
@@ -101,9 +119,8 @@ pub struct Stretch {
     pub total: u32,
     pub counts: Counts,
     pub ids: Vec<String>,
-    pub track_counts: BTreeMap<String, u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub credited_track_counts: Option<BTreeMap<String, u32>>,
+    #[serde(flatten)]
+    pub collections: CollectionCounts,
     pub entities: Vec<Box<RawValue>>,
 }
 
@@ -118,10 +135,9 @@ pub struct Part {
 #[serde(rename_all = "camelCase")]
 pub struct PartDescription {
     pub view: String,
-    pub counts: Counts,
-    pub track_counts: BTreeMap<String, u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub credited_track_counts: Option<BTreeMap<String, u32>>,
+    pub counts: LibraryCounts,
+    #[serde(flatten)]
+    pub collections: CollectionCounts,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag_usage: Option<BTreeMap<String, TagUsage>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -141,7 +157,12 @@ pub struct Searched {
 }
 
 /// Returns which of these IDs the copy has as entities of a type.
-fn among(connection: &Connection, copy: i64, kind: &str, ids: &[String]) -> Result<Vec<String>> {
+fn among(
+    connection: &Connection,
+    copy: i64,
+    kind: &str,
+    ids: &[impl Serialize],
+) -> Result<Vec<String>> {
     Reader::new(connection, copy).list(
         "SELECT DISTINCT entity.id FROM json_each(?2) AS asked
          CROSS JOIN entity ON entity.copy = ?1 AND entity.id = asked.value
@@ -156,7 +177,7 @@ pub struct Reader<'a> {
     copy: i64,
     ids: BTreeSet<String>,
     track_counts: BTreeMap<String, u32>,
-    credited_track_counts: Option<BTreeMap<String, u32>>,
+    artist_counts: Option<&'a ArtistCounts>,
 }
 
 impl<'a> Reader<'a> {
@@ -167,8 +188,15 @@ impl<'a> Reader<'a> {
             copy,
             ids: BTreeSet::new(),
             track_counts: BTreeMap::new(),
-            credited_track_counts: None,
+            artist_counts: None,
         }
+    }
+
+    /// Uses what was counted for artists before, and keeps what is counted now.
+    #[must_use]
+    pub fn keeping(mut self, artist_counts: &'a ArtistCounts) -> Self {
+        self.artist_counts = Some(artist_counts);
+        self
     }
 
     fn list(&self, sql: &str, parameters: &[&dyn ToSql]) -> Result<Vec<String>> {
@@ -229,31 +257,8 @@ impl<'a> Reader<'a> {
         self.add_named(&self.albums_of(ids)?)
     }
 
-    /// Adds artists, and counts the tracks they perform and those that credit them in any role.
-    fn add_artists(&mut self, ids: &[String]) -> Result<()> {
+    fn add_artists(&mut self, ids: &[String]) {
         self.ids.extend(ids.iter().cloned());
-        let sql = |condition: &str| {
-            format!(
-                "SELECT COUNT(*) FROM (
-                   SELECT item.n FROM credit CROSS JOIN item ON item.n = credit.owner
-                   WHERE credit.copy = ?1 AND credit.artist = ?2 AND {condition}
-                     AND item.type = 'track'
-                   UNION
-                   SELECT track.n FROM credit CROSS JOIN item AS album ON album.n = credit.owner
-                   CROSS JOIN item AS track
-                     ON track.copy = ?1 AND track.type = 'track' AND track.owner = album.id
-                   WHERE credit.copy = ?1 AND credit.artist = ?2 AND {condition}
-                     AND album.type = 'album'
-                 )"
-            )
-        };
-        let mut performed = std::mem::take(&mut self.track_counts);
-        self.count(&sql("credit.performs"), ids, &mut performed)?;
-        self.track_counts = performed;
-        let mut credited = BTreeMap::new();
-        self.count(&sql("TRUE"), ids, &mut credited)?;
-        self.credited_track_counts = Some(credited);
-        Ok(())
     }
 
     fn add_playlists(&mut self, ids: &[String]) -> Result<()> {
@@ -270,12 +275,74 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    pub fn counts(&self) -> Result<Counts> {
-        let count = |kind: Kind| {
-            self.connection
-                .prepare_cached("SELECT COUNT(*) FROM item WHERE copy = ?1 AND type = ?2")?
-                .query_row(params![self.copy, kind.name()], |row| row.get(0))
+    fn count_type(&self, name: &str) -> rusqlite::Result<u32> {
+        self.connection
+            .prepare_cached("SELECT COUNT(*) FROM item WHERE copy = ?1 AND type = ?2")?
+            .query_row(params![self.copy, name], |row| row.get(0))
+    }
+
+    fn count_artist(&self, id: &str) -> Result<ArtistCount> {
+        // An artist credits a work once in this table, but a track also through its album.
+        let mut statement = self.connection.prepare_cached(
+            "SELECT COUNT(*) FILTER (WHERE performs), COUNT(*) FROM (
+               SELECT MAX(performs) AS performs FROM (
+                 SELECT item.n AS n, credit.performs AS performs
+                 FROM credit CROSS JOIN item ON item.n = credit.owner
+                 WHERE credit.copy = ?1 AND credit.artist = ?2 AND item.type = 'track'
+                 UNION ALL
+                 SELECT track.n, credit.performs
+                 FROM credit CROSS JOIN item AS album ON album.n = credit.owner
+                 CROSS JOIN item AS track
+                   ON track.copy = ?1 AND track.type = 'track' AND track.owner = album.id
+                 WHERE credit.copy = ?1 AND credit.artist = ?2 AND album.type = 'album'
+               ) GROUP BY n
+             )",
+        )?;
+        let mut albums = self.connection.prepare_cached(
+            "SELECT COUNT(*) FROM credit CROSS JOIN item ON item.n = credit.owner
+             WHERE credit.copy = ?1 AND credit.artist = ?2 AND credit.performs
+               AND item.type = 'album'",
+        )?;
+        let (performed, credited) =
+            statement.query_row(params![self.copy, id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let count = ArtistCount {
+            performed,
+            credited,
+            albums: albums.query_row(params![self.copy, id], |row| row.get(0))?,
         };
+        if let Some(kept) = self.artist_counts {
+            kept.put(self.copy, id, count);
+        }
+        Ok(count)
+    }
+
+    /// Counts the tracks and albums of what is included; artists also where they are only named.
+    fn collection_counts(&self) -> Result<CollectionCounts> {
+        let ids: Vec<&String> = self.ids.iter().collect();
+        let mut counts = CollectionCounts {
+            track_counts: self.track_counts.clone(),
+            ..CollectionCounts::default()
+        };
+        if let Some(kept) = self.artist_counts {
+            kept.refresh(self.connection)?;
+        }
+        for id in among(self.connection, self.copy, "artist", &ids)? {
+            let kept = self.artist_counts.and_then(|kept| kept.get(self.copy, &id));
+            let count = match kept {
+                Some(count) => count,
+                None => self.count_artist(&id)?,
+            };
+            counts.track_counts.insert(id.clone(), count.performed);
+            counts
+                .credited_track_counts
+                .insert(id.clone(), count.credited);
+            counts.album_counts.insert(id, count.albums);
+        }
+        Ok(counts)
+    }
+
+    pub fn counts(&self) -> Result<Counts> {
+        let count = |kind: Kind| self.count_type(kind.name());
         Ok(Counts {
             album: count(Kind::Album)?,
             artist: count(Kind::Artist)?,
@@ -395,7 +462,9 @@ impl<'a> Reader<'a> {
         self.ids.extend(ids.iter().cloned());
         match besides {
             Besides::Nothing => {}
-            Besides::Names => self.add_names(ids)?,
+            Besides::Names => {
+                self.add_names(ids)?;
+            }
             Besides::Around => {
                 self.add_names(ids)?;
                 let playlists = self.list(
@@ -439,14 +508,24 @@ impl<'a> Reader<'a> {
                 self.add_albums(&self.first(Kind::Album, false, 16, 0)?)?;
                 self.add_tracks(&self.first(Kind::Track, false, 5, 0)?)?;
             }
-            "albums" => self.add_albums(&self.first(Kind::Album, false, LIST_LENGTH, 0)?)?,
-            "artists" => self.add_artists(&self.first(Kind::Artist, false, LIST_LENGTH, 0)?)?,
+            "albums" => {
+                self.add_albums(&self.first(Kind::Album, false, LIST_LENGTH, 0)?)?;
+            }
+            "artists" => {
+                self.add_artists(&self.first(Kind::Artist, false, LIST_LENGTH, 0)?);
+            }
             "playlists" => {
                 self.add_playlists(&self.first(Kind::Playlist, false, LIST_LENGTH, 0)?)?;
             }
-            "tracks" => self.add_tracks(&self.first(Kind::Track, false, LIST_LENGTH, 0)?)?,
-            "settings" => tag_usage = Some(self.add_tags()?),
-            "search" => searched = Some(self.add_search(query)?),
+            "tracks" => {
+                self.add_tracks(&self.first(Kind::Track, false, LIST_LENGTH, 0)?)?;
+            }
+            "settings" => {
+                tag_usage = Some(self.add_tags()?);
+            }
+            "search" => {
+                searched = Some(self.add_search(query)?);
+            }
             _ => {
                 if let Some(id) = view.strip_prefix("collection:") {
                     self.add_collection(id)?;
@@ -457,9 +536,11 @@ impl<'a> Reader<'a> {
             entities: self.listed(view.strip_prefix("collection:"))?,
             part: PartDescription {
                 view: view.to_owned(),
-                counts: self.counts()?,
-                track_counts: self.track_counts,
-                credited_track_counts: self.credited_track_counts,
+                counts: LibraryCounts {
+                    kinds: self.counts()?,
+                    tag: self.count_type("tag")?,
+                },
+                collections: self.collection_counts()?,
                 tag_usage,
                 search: searched,
             },
@@ -509,9 +590,7 @@ impl<'a> Reader<'a> {
         };
         self.add_tracks(&of(Kind::Track))?;
         self.add_albums(&of(Kind::Album))?;
-        if !matches.is_empty() || !query.trim().is_empty() {
-            self.add_artists(&of(Kind::Artist))?;
-        }
+        self.add_artists(&of(Kind::Artist));
         self.add_playlists(&of(Kind::Playlist))?;
         Ok(Searched {
             query: query.to_owned(),
@@ -526,11 +605,17 @@ impl<'a> Reader<'a> {
         let own = [id.to_owned()];
         let tracks = self.collection_tracks(id, COLLECTION_TRACKS, 0)?;
         match kind {
-            Kind::Track => return Ok(()),
-            Kind::Album => self.add_albums(&own)?,
-            Kind::Playlist => self.add_playlists(&own)?,
+            Kind::Track => {
+                return Ok(());
+            }
+            Kind::Album => {
+                self.add_albums(&own)?;
+            }
+            Kind::Playlist => {
+                self.add_playlists(&own)?;
+            }
             Kind::Artist => {
-                self.add_artists(&own)?;
+                self.add_artists(&own);
                 let mut albums = self.list(
                     "SELECT item.id FROM credit CROSS JOIN item ON item.n = credit.owner
                      WHERE credit.copy = ?1 AND credit.artist = ?2 AND item.type = 'album'",
@@ -607,17 +692,14 @@ impl<'a> Reader<'a> {
         };
         self.add_tracks(&of(Kind::Track))?;
         self.add_albums(&of(Kind::Album))?;
-        if request.kinds.contains(&Kind::Artist) {
-            self.add_artists(&of(Kind::Artist))?;
-        }
+        self.add_artists(&of(Kind::Artist));
         self.add_playlists(&of(Kind::Playlist))?;
         Ok(Stretch {
             total: request.kinds.iter().map(|&kind| counts.of(kind)).sum(),
             counts,
             entities: self.listed(None)?,
+            collections: self.collection_counts()?,
             ids: items.into_iter().map(|(_, id)| id).collect(),
-            track_counts: self.track_counts,
-            credited_track_counts: self.credited_track_counts,
         })
     }
 

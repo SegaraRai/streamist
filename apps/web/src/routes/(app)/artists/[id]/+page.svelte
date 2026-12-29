@@ -36,11 +36,14 @@
     ),
   );
   // Matches the track count shown in the artists list.
+  const count = $derived(collection?.creditedTrackCount ?? data.total);
   const subtitle = $derived(
-    $plural(collection?.creditedTrackCount ?? data.total, {
-      one: "# track in your library",
-      other: "# tracks in your library",
-    }),
+    count === null
+      ? $t`Loading…`
+      : $plural(count, {
+          one: "# track in your library",
+          other: "# tracks in your library",
+        }),
   );
 </script>
 
@@ -53,7 +56,7 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!(data.whole ? playableTracks.length : data.total)}
+          disabled={(data.whole ? playableTracks.length : data.total) === 0}
           onclick={() => {
             const source = {
               kind: "artist",
@@ -131,19 +134,24 @@
         </section>
       {/if}
     {:else if data.rows.length}
-      <!-- Artists with tracks of their own nearly always have an album. -->
-      <section {...style("mt-15")} aria-busy="true">
-        <header {...style("section-heading-row")}>
-          <h2>
-            {$t`Albums`}
-          </h2>
-        </header>
-        <CollectionGrid
-          collections={data.rows.slice(0, MAX_COLUMNS).map(() => undefined)}
-          kind="album"
-          rows={1}
-        />
-      </section>
+      {#if collection.albumCount !== 0}
+        <section {...style("mt-15")} aria-busy="true">
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Albums`}
+            </h2>
+          </header>
+          <!-- Without a count, a row: artists with tracks of their own nearly always have an album. -->
+          <CollectionGrid
+            collections={Array.from(
+              { length: collection.albumCount ?? MAX_COLUMNS },
+              () => undefined,
+            )}
+            kind="album"
+            {...collection.albumCount === undefined && { rows: 1 }}
+          />
+        </section>
+      {/if}
       <section {...style("mt-15")} aria-busy="true">
         <header {...style("section-heading-row")}>
           <h2>

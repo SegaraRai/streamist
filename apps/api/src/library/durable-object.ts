@@ -38,6 +38,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
+import { ArtistCounts } from "./artist-counts.ts";
 import { attachmentRoom } from "./attachments.ts";
 import { backup, type LibraryBackup } from "./backup.ts";
 import {
@@ -144,6 +145,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
   declare public readonly env: Env;
 
   readonly sql: SqlStorage;
+  readonly artistCounts = new ArtistCounts();
 
   #announcing = false;
   #announcingJobs = false;

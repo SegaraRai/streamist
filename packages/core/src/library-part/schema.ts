@@ -23,13 +23,15 @@ export interface LibraryViewOptions {
   query?: string | undefined;
 }
 
-/** Entity counts by type. */
+/** How many there are of each kind that a list or a search can hold. */
 const CountsSchema = z.object({
   album: z.int().nonnegative(),
   artist: z.int().nonnegative(),
   playlist: z.int().nonnegative(),
   track: z.int().nonnegative(),
 });
+
+export type KindCounts = z.infer<typeof CountsSchema>;
 
 /** Named page views with dedicated library subsets, plus `none` for pages needing no entities. */
 const PageViewSchema = z.enum([
@@ -64,17 +66,20 @@ export type LibraryView = z.infer<typeof LibraryViewSchema>;
 export const LibraryPartSchema = z.object({
   view: LibraryViewSchema,
   /** Total entity counts across the full library. */
-  counts: CountsSchema,
+  counts: CountsSchema.extend({
+    tag: z.int().nonnegative(),
+  }),
   /**
-   * Total playable track count per included collection. It may exceed the tracks in the response, and
+   * Total playable track count per included collection, also of artists that are only named. It may exceed the tracks in the response, and
    * playlists come without entries unless the view is of one.
    */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
   /**
-   * Total tracks crediting each listed artist in any role (directly or via the track's album).
-   * Optional for compatibility with older servers.
+   * Total tracks crediting each included artist in any role (directly or via the track's album).
    */
-  creditedTrackCounts: z.record(z.string(), z.int().nonnegative()).optional(),
+  creditedTrackCounts: z.record(z.string(), z.int().nonnegative()),
+  /** Albums of which each included artist is a primary artist, also of those that are only named. */
+  albumCounts: z.record(z.string(), z.int().nonnegative()),
   /** Direct album and track counts per tag, included for views that list tags. */
   tagUsage: z
     .record(
@@ -145,6 +150,7 @@ export const LibraryStretchSchema = z.object({
   ids: z.array(z.string()),
   trackCounts: LibraryPartSchema.shape.trackCounts,
   creditedTrackCounts: LibraryPartSchema.shape.creditedTrackCounts,
+  albumCounts: LibraryPartSchema.shape.albumCounts,
 });
 
 export type LibraryStretch = z.infer<typeof LibraryStretchSchema>;

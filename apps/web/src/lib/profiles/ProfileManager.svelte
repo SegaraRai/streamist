@@ -83,6 +83,8 @@
   const subjects = $derived(shown(list.state)?.items ?? []);
   const numbers = $derived(list.numbers);
   const subjectCount = $derived(numbers?.counts[activeType] ?? 0);
+  /** Whether the list and its numbers are those of the selected profile. */
+  const listed = $derived(savedRules.state.status === "ready" && shown(list.state) !== null);
 
   /** What was asked last, but for the rules. */
   let askedFor = "";
@@ -141,6 +143,12 @@
   $effect(() => {
     list.draw(drawn.start, drawn.end);
   });
+
+  /** How many subjects of a type there are, as pages told before the list does, or a dash. */
+  function countOf(type: SubjectType): string {
+    const count = numbers?.counts[type] ?? app.library.server.counts?.[type];
+    return count === undefined ? "–" : app.formatCount(count);
+  }
 
   function isSubjectType(value: string | undefined): value is SubjectType {
     return value === "album" || value === "track" || value === "playlist" || value === "tag";
@@ -582,14 +590,18 @@
             >
               {typeLabel(type as SubjectType)}
               <span {...style("chip")}>
-                {app.formatCount(numbers?.counts[type as SubjectType] ?? 0)}
+                {countOf(type as SubjectType)}
               </span>
             </button>
           {/each}
         </div>
 
-        {#if subjectCount}
-          <div {...style("grid gap-3 split:grid-cols-[minmax(15rem,1fr)_auto] split:items-end")}>
+        {#if subjectCount || !listed}
+          <!-- Has its place already while the list is on its way. -->
+          <fieldset
+            disabled={!listed}
+            {...style("grid gap-3 split:grid-cols-[minmax(15rem,1fr)_auto] split:items-end")}
+          >
             <label {...style("form-field")}>
               {$t`Find music`}
               <input
@@ -608,27 +620,33 @@
                 <option value="override">{$t`Overrides only`}</option>
               </select>
             </label>
+          </fieldset>
+        {/if}
+
+        {#if !listed}
+          <div {...style("flex h-lh items-center text-sm")} aria-hidden="true">
+            <span {...style("h-2.5 w-64 max-w-full bg-raised rounded-full")}></span>
+          </div>
+        {:else}
+          <div {...style("flex flex-wrap items-center gap-x-4 gap-y-2 text-sm")}>
+            <strong {...style("inline-block min-w-20")}>
+              {$plural(subjects.length, { one: "# item", other: "# items" })}
+            </strong>
+            <span {...style("inline-flex items-center gap-1.5")}>
+              <span {...style("size-2 bg-accent rounded-full")}></span>
+              {$t`${app.formatCount(numbers?.visible ?? 0)} visible`}
+            </span>
+            <span {...style("inline-flex items-center gap-1.5 text-muted")}>
+              <span {...style("size-2 bg-subtle rounded-full")}></span>
+              {$t`${app.formatCount(subjectCount - (numbers?.visible ?? 0))} hidden`}
+            </span>
+            <span {...style("inline-block text-muted")}>
+              {$plural(numbers?.overrides ?? 0, { one: "# override", other: "# overrides" })}
+            </span>
           </div>
         {/if}
 
-        <div {...style("flex flex-wrap items-center gap-x-4 gap-y-2 text-sm")}>
-          <strong {...style("inline-block min-w-20")}>
-            {$plural(subjects.length, { one: "# item", other: "# items" })}
-          </strong>
-          <span {...style("inline-flex items-center gap-1.5")}>
-            <span {...style("size-2 bg-accent rounded-full")}></span>
-            {$t`${app.formatCount(numbers?.visible ?? 0)} visible`}
-          </span>
-          <span {...style("inline-flex items-center gap-1.5 text-muted")}>
-            <span {...style("size-2 bg-subtle rounded-full")}></span>
-            {$t`${app.formatCount(subjectCount - (numbers?.visible ?? 0))} hidden`}
-          </span>
-          <span {...style("inline-block text-muted")}>
-            {$plural(numbers?.overrides ?? 0, { one: "# override", other: "# overrides" })}
-          </span>
-        </div>
-
-        {#if savedRules.state.status !== "ready" || shown(list.state) === null}
+        {#if !listed}
           <ListLoading of={savedRules.state.status !== "ready" ? savedRules : list} />
         {:else if !subjectCount}
           <div {...style("grid min-h-48 p-6 place-items-center text-center")}>

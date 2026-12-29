@@ -495,9 +495,14 @@
             <span {...style("h-2.5 w-4 justify-self-center bg-raised rounded-full")}></span>
           {/if}
           <span {...style("size-11 bg-raised rounded-album")}></span>
-          <span {...style("grid min-w-0 gap-2")}>
-            <span {...style("h-3 w-3/5 bg-raised rounded-full")}></span>
-            <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
+          <!-- Each bar has the line height of the text that it stands for. -->
+          <span {...style("grid min-w-0 gap-0.5")}>
+            <span {...style("flex h-lh items-center leading-tight")}>
+              <span {...style("h-3 w-3/5 bg-raised rounded-full")}></span>
+            </span>
+            <span {...style("flex h-lh items-center text-xs")}>
+              <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
+            </span>
           </span>
           {#if showAlbum}
             <span {...style("h-2.5 w-3/5 bg-raised rounded-full max-split:hidden")}></span>

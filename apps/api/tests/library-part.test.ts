@@ -109,7 +109,7 @@ it("returns what each view shows of a large library", async () => {
   const { db, lib, albums, artists, tag, tracks, playlistId, read } = await libraryOf(100);
   try {
     const wholeById = new Map(wholeLibrary(lib).map((entity) => [entity.id as string, entity]));
-    const counts = { album: 100, artist: 70, playlist: 1, track: 200 };
+    const counts = { album: 100, artist: 70, playlist: 1, track: 200, tag: 1 };
 
     const listed = await read("albums");
     expect(listed.part).toMatchObject({ view: "albums", counts });
@@ -125,6 +125,8 @@ it("returns what each view shows of a large library", async () => {
     );
     expect(ids(album.entities, "artist")).toEqual([artists[0]!.id]);
     expect(ids(album.entities, "tag")).toEqual([tag.id]);
+    // The page only names this artist, whose other album it does not show.
+    expect(album.part?.albumCounts).toEqual({ [artists[0]!.id]: 2 });
 
     const playlist = await read(`collection:${playlistId}`);
     expect(new Set(ids(playlist.entities, "track"))).toEqual(
@@ -190,7 +192,7 @@ it("returns what each view shows of a large library", async () => {
 });
 
 it("excludes profile-hidden entities from partial snapshots and player state", async () => {
-  const { db, lib, caller, albums, tracks, read } = await libraryOf(100);
+  const { db, lib, caller, artists, albums, tracks, read } = await libraryOf(100);
   try {
     const hidden = albums.at(-1)!.id;
     const profile = data(
@@ -229,7 +231,56 @@ it("excludes profile-hidden entities from partial snapshots and player state", a
     const listed = await read("albums", profile.id);
     expect(listed.part?.counts).toMatchObject({ album: 99, track: 198 });
     expect(ids(listed.entities, "album")).not.toContain(hidden);
+    // Of the two albums of the artist of the hidden one, the profile is told of the other.
+    expect(listed.part?.albumCounts[artists[29]!.id]).toBe(1);
     expect((await read(`collection:${hidden}`, profile.id)).entities).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("counts the tracks of artists again once the library or the rules of a profile change", async () => {
+  const { db, lib, caller, artists, albums, tracks, read } = await libraryOf(3);
+  try {
+    const { id: artistId } = artists[0]!;
+    const { id: profileId } = data(
+      lib.createProfile(caller, { name: "Kids", defaultVisibility: "visible" }),
+    ) as { id: string };
+    const counted = async (profile: string | null = null) => {
+      const { part } = await read("tracks", profile);
+      return [part.trackCounts[artistId], part.creditedTrackCounts[artistId]];
+    };
+    expect([await counted(), await counted(), await counted(profileId)]).toEqual([
+      [2, 2],
+      [2, 2],
+      [2, 2],
+    ]);
+
+    data(
+      lib.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId: caller.userId,
+        baseRevision: lib.revision(),
+        createdAt: new Date().toISOString(),
+        command: { type: "track.delete", trackId: tracks[0]!.id },
+      }),
+    );
+    expect([await counted(), await counted(profileId)]).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+
+    data(
+      lib.changeProfile(profileId, {
+        type: "replaceRules",
+        body: { rules: [{ subjectType: "album", subjectId: albums[0]!.id, effect: "exclude" }] },
+      }),
+    );
+    // Nothing that this profile sees names the artist any more.
+    expect([await counted(), await counted(profileId)]).toEqual([
+      [1, 1],
+      [undefined, undefined],
+    ]);
   } finally {
     db.close();
   }

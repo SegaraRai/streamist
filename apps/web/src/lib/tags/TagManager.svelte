@@ -53,7 +53,7 @@
 
 {#if tags.state.status !== "ready"}
   <div {...style("item-list")}>
-    <ListLoading of={tags} />
+    <ListLoading of={tags} rows={app.library.server.counts?.tag} />
   </div>
 {:else if tags.all.length === 0}
   <div {...style("item-list")}>

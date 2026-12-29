@@ -34,6 +34,7 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import { trackSubject } from "#lib/library/menu-subject.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
+  import FormLoading from "#lib/loading/FormLoading.svelte";
   import { shown } from "#lib/loading/load.ts";
   import { Loaded, useLoaded } from "#lib/loading/loaded.svelte.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
@@ -946,6 +947,7 @@
           </p>
         {/if}
         <div {...style("modal-actions")}>
+          <FormLoading of={latest} />
           <button
             {...style("button-secondary")}
             type="button"

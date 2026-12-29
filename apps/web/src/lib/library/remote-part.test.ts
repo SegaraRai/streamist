@@ -32,8 +32,10 @@ function server() {
           entities: [playlist],
           part: {
             view,
-            counts: { album: 0, artist: 0, playlist: 1, track: 0 },
+            counts: { album: 0, artist: 0, playlist: 1, track: 0, tag: 0 },
             trackCounts: { [ID]: 0 },
+            albumCounts: {},
+            creditedTrackCounts: {},
           },
         };
         waiting.push({
@@ -170,7 +172,13 @@ it("does not take the first tracks of a collection for all of it", async () => {
   const rest = Promise.withResolvers<PartAnswer>();
   const answerOf = (view: LibraryView): PartAnswer => ({
     entities: [],
-    part: { view, counts: { album: 0, artist: 0, playlist: 0, track: 0 }, trackCounts: {} },
+    part: {
+      view,
+      counts: { album: 0, artist: 0, playlist: 0, track: 0, tag: 0 },
+      trackCounts: {},
+      albumCounts: {},
+      creditedTrackCounts: {},
+    },
   });
   const part = new RemotePart((view, _signal, partly) => {
     partly?.(answerOf(view));

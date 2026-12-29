@@ -10,6 +10,9 @@ import { collectionDetail } from "./library-query.ts";
 import { useCollectionRedirect } from "./redirect.svelte.ts";
 import { usePageView } from "./watch-library.svelte.ts";
 
+/** Rows that stand for the tracks while nothing told how many there are. */
+const UNKNOWN_LENGTH = 8;
+
 /** A collection with all its tracks in order. */
 type WholeCollection = NonNullable<ReturnType<typeof collectionDetail>>;
 
@@ -32,7 +35,8 @@ export function useCollectionPage(
       : undefined,
   );
   const collection = $derived(detail?.collection ?? glimpse);
-  const total = $derived(collection?.trackCount ?? detail?.tracks.length ?? 0);
+  /** Null while nothing told: a page that only names a collection does not know. */
+  const total = $derived(collection?.trackCount ?? detail?.tracks.length ?? null);
 
   const redirect =
     kind === "playlist"
@@ -90,7 +94,10 @@ export function useCollectionPage(
     const tracks = detail?.tracks ?? [];
     return whole || (state.status === "partial" && state.rest.status === "failed")
       ? tracks
-      : Array.from({ length: Math.max(total, tracks.length) }, (_, index) => tracks[index]);
+      : Array.from(
+          { length: Math.max(total ?? UNKNOWN_LENGTH, tracks.length) },
+          (_, index) => tracks[index],
+        );
   });
 
   return {
@@ -118,8 +125,8 @@ export function useCollectionPage(
     get entryIds(): string[] {
       return detail?.entryIds ?? [];
     },
-    /** How many tracks it has, though perhaps not all in `rows`. */
-    get total(): number {
+    /** How many tracks it has, though perhaps not all in `rows`, or null while nothing told. */
+    get total(): number | null {
       return whole?.tracks.length ?? total;
     },
     retry(): void {

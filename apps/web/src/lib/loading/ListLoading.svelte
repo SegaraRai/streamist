@@ -7,15 +7,30 @@
 
   let {
     of,
+    rows = 0,
   }: {
     /** Stands for the items of a list that is not there, and tells if it could not be read. */
     of: Loadable;
+    /** How many items there will be, if known, to keep their places. */
+    rows?: number | undefined;
   } = $props();
 
   const looks = $derived(appearance(of.state));
 </script>
 
-{#if looks === "waiting"}
+{#if looks === "waiting" && rows > 0}
+  <span {...style("sr-only")} role="status">
+    {$t`Loading…`}
+  </span>
+  {#each { length: rows }}
+    <div {...style("item-row")} aria-hidden="true">
+      <span {...style("item-row-icon")}>
+        <span {...style("size-[1em] bg-raised rounded-sm")}></span>
+      </span>
+      <span {...style("h-3 w-40 max-w-1/2 bg-raised rounded-full")}></span>
+    </div>
+  {/each}
+{:else if looks === "waiting"}
   <p {...style("item-list-empty")} role="status">
     {$t`Loading…`}
   </p>

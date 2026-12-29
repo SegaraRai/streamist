@@ -1,4 +1,4 @@
-import type { LibraryPart, LibraryListRequest, ListKind } from "@streamist/core/library-part";
+import type { KindCounts, LibraryListRequest, ListKind } from "@streamist/core/library-part";
 import { untrack } from "svelte";
 
 import { readList } from "#lib/api.ts";
@@ -31,7 +31,7 @@ export interface ListSubject {
 /** A stretch of a list as pages show it. */
 export interface ListStretch<T> {
   total: number;
-  counts?: LibraryPart["counts"];
+  counts?: KindCounts;
   revision: number;
   items: readonly T[];
 }
@@ -41,7 +41,7 @@ export interface ListAnswer<T, S = ListSubject> {
   subject: S;
   /** Those that are `undefined` were not drawn yet. */
   items: readonly (T | undefined)[];
-  counts: LibraryPart["counts"] | null;
+  counts: KindCounts | null;
 }
 
 export type ReadStretch<T, S = ListSubject> = (
@@ -75,7 +75,11 @@ export function serverStretches<T extends { id: string }>(
       pick(
         libraryContents(entities, {
           view: "none",
-          counts,
+          counts: {
+            ...counts,
+            // Lists have none, and tell nothing of the library.
+            tag: 0,
+          },
           ...tracked,
         }),
       ).map((item) => [item.id, item]),

@@ -136,7 +136,7 @@ msgstr "Could not complete this action."
 msgid "Could not install the update. Try again later."
 msgstr "Could not install the update. Try again later."
 
-#: src/lib/loading/ListLoading.svelte:24
+#: src/lib/loading/ListLoading.svelte:39
 #: src/lib/loading/MenuLoading.svelte:23
 #: src/lib/ui/Combobox.svelte:461
 msgid "Could not load this list."
@@ -253,7 +253,9 @@ msgstr "Licenses"
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
-#: src/lib/loading/ListLoading.svelte:20
+#: src/lib/loading/FormLoading.svelte:17
+#: src/lib/loading/ListLoading.svelte:23
+#: src/lib/loading/ListLoading.svelte:35
 #: src/lib/loading/MenuLoading.svelte:39
 #: src/lib/ui/Combobox.svelte:461
 msgid "Loading…"
@@ -637,7 +639,7 @@ msgstr "Tracks"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/lib/loading/ListLoading.svelte:26
+#: src/lib/loading/ListLoading.svelte:41
 #: src/lib/loading/LoadFailed.svelte:33
 #: src/lib/loading/LoadNote.svelte:24
 #: src/lib/loading/MenuLoading.svelte:35

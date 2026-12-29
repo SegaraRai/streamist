@@ -169,18 +169,16 @@ export class ServerLibrary implements LibraryReader {
 
   /** A collection as a list or another page shows it, for while its own page is on its way. */
   glimpse(kind: Collection["kind"], id: string): Collection | undefined {
-    for (const collections of [
+    const known = [
       shown(this.collectionLists[kind].state)?.items ?? [],
       this.page.contents?.collections ?? [],
       shown(this.foundCollections.state)?.items ?? [],
       this.seed.collections,
-    ]) {
-      const found = collections.find((each) => each?.id === id && each.kind === kind);
-      if (found) {
-        return found;
-      }
-    }
-    return undefined;
+    ].flatMap(
+      (collections) => collections.find((each) => each?.id === id && each.kind === kind) ?? [],
+    );
+    // Where a page only names it, how many tracks it has is not told.
+    return known.find(({ trackCount }) => trackCount !== undefined) ?? known[0];
   }
 
   get entities(): readonly PublicLibraryEntity[] {
@@ -258,7 +256,10 @@ export class ServerLibrary implements LibraryReader {
     });
     const { collections } = libraryContents(entities, {
       view: "none",
-      counts,
+      counts: {
+        ...counts,
+        tag: 0,
+      },
       ...tracked,
     });
     const byId = new Map(collections.map((collection) => [collection.id, collection]));

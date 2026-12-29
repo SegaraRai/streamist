@@ -42,7 +42,7 @@ export function serverViews(client: () => ClientContext): ReadView {
   return async function read(view, signal, partly) {
     const { part, entities, revision } = await readPart(client(), view, signal);
     const id = view.startsWith(COLLECTION) ? view.slice(COLLECTION.length) : null;
-    const total = id ? (part.creditedTrackCounts?.[id] ?? part.trackCounts[id] ?? 0) : 0;
+    const total = id ? (part.creditedTrackCounts[id] ?? part.trackCounts[id] ?? 0) : 0;
     if (!id || total <= PART_COLLECTION_TRACKS) {
       return {
         part,
