@@ -6,19 +6,12 @@ const migrationFiles = readdirSync(migrationsFolder)
   .filter((name) => name.endsWith(".sql"))
   .toSorted();
 
-/** Applies the accounts migrations from the number `from` up to the one before `until`. */
-export function migrateAccounts(db: DatabaseSync, { from = "", until = "9999" } = {}): void {
-  for (const name of migrationFiles) {
-    if (name >= from && name < until) {
-      db.exec(readFileSync(new URL(name, migrationsFolder), "utf8"));
-    }
-  }
-}
-
 /** Opens an in-memory SQLite database with every accounts migration applied. */
 export function openAccountsDb(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
-  migrateAccounts(db);
+  for (const name of migrationFiles) {
+    db.exec(readFileSync(new URL(name, migrationsFolder), "utf8"));
+  }
   return db;
 }
 

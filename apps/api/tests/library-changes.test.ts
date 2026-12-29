@@ -30,10 +30,10 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-/** A library with every type of entity, managed profiles and a trash; see library-upgrade.test.ts. */
+/** A library with every type of entity, managed profiles and a trash; see stored-library.test.ts. */
 async function openFixture() {
   const { db, library } = await openLibrary();
-  const file = readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url));
+  const file = readFileSync(new URL("fixtures/library-34.json.gz", import.meta.url));
   Object.assign(library.env, {
     BACKUPS: { get: async () => ({ body: new Blob([file]).stream() }) },
   });

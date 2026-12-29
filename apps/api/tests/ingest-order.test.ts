@@ -20,7 +20,6 @@ import {
   recordIngestExpectations,
   recordSourceDigests,
 } from "../src/library/ingest.ts";
-import { migrate } from "../src/library/migrate.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import {
   audioAnalysis,
@@ -1035,61 +1034,6 @@ it("recovers dead Workflows, fences late results and stops after three automatic
     expect(sent).toHaveLength(4);
     expect(db.prepare("SELECT status FROM jobs").get()).toEqual({ status: "failed" });
     expect(db.prepare("SELECT * FROM cloud_dispatch").all()).toHaveLength(0);
-  } finally {
-    db.close();
-  }
-});
-
-it("adopts the four stopped pre-scheduler Workflows on upgrade without resending completed items", async () => {
-  const { db, library, command, sent, check } = await scheduledImport();
-  try {
-    // Recreate the pre-scheduler schema where jobs were stored as JSON.
-    const { jobId } = command;
-    const now = new Date().toISOString();
-    const old = db.prepare(
-      "SELECT type, name FROM sqlite_schema WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite%'",
-    );
-    db.exec("PRAGMA foreign_keys = OFF");
-    for (const { type, name } of old.all()) {
-      db.exec(`DROP ${String(type)} "${String(name)}"`);
-    }
-    db.exec("PRAGMA foreign_keys = ON");
-    migrate(library, 22);
-    db.prepare(
-      `INSERT INTO jobs(job_id, payload, command, status, idempotency_key, created_at, updated_at)
-        VALUES (?, ?, ?, 'running', ?, 0, 0)`,
-    ).run(
-      jobId,
-      JSON.stringify({ kind: "repair", requestedAt: now, updatedAt: now }),
-      JSON.stringify(command),
-      jobId,
-    );
-    const insert = db.prepare(
-      `INSERT INTO job_items(item_id, job_id, payload, status, attempt, lease_owner,
-          lease_expires_at, updated_at)
-        VALUES (?, ?, ?, ?, 1, ?, 0, 0)`,
-    );
-    const plan = db.prepare("INSERT INTO job_commands VALUES (?, ?, ?, ?)");
-    for (let i = 0; i < 500; i++) {
-      const itemId = i === 0 ? command.itemId : randomUUIDv7();
-      const running = i >= 1 && i <= 4;
-      insert.run(
-        itemId,
-        jobId,
-        JSON.stringify({ sourceFileId: command.sourceFileId, updatedAt: now }),
-        running ? "running" : "succeeded",
-        running ? "workflow:" + String(i) : null,
-      );
-      plan.run(itemId, jobId, JSON.stringify({ ...command, itemId }), itemId);
-    }
-    migrate(library);
-    await check("errored");
-    expect(sent).toHaveLength(4);
-    expect(
-      db.prepare("SELECT count(*) AS n FROM job_items WHERE status='succeeded'").get(),
-    ).toEqual({ n: 496 });
-    await library.dispatchCloud();
-    expect(sent).toHaveLength(4);
   } finally {
     db.close();
   }

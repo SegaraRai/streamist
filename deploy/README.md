@@ -166,6 +166,20 @@ migrations, and library data is migrated by the instance itself, so no manual mi
 
 The apps and the command line are updated separately, from GitHub Releases and npm.
 
+### Updating from before v0.11.0
+
+An instance older than v0.11.0 must be updated to v0.11.0 before anything newer. A newer revision
+fails at "Apply D1 migrations" with `no such column`, before it changes the instance. In a clone of
+the fork, fast-forward its `stable` branch to that release, and let it deploy:
+
+```sh
+git fetch https://github.com/SegaraRai/streamist tag v0.11.0
+git push origin 'v0.11.0^{commit}:refs/heads/stable'
+```
+
+From a computer, check out the tag `v0.11.0` and deploy. Then open Streamist with each account, or
+wait for the next daily backup, so that v0.11.0 also migrates the libraries, and update as usual.
+
 ### Deploying unreleased changes
 
 `main` holds changes that are not released yet, and may break. To deploy it from a fork, set the

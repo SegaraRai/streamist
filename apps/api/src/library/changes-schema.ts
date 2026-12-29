@@ -37,13 +37,11 @@ const imageOf = (row: "NEW" | "OLD") =>
  * entity (such as a track's source file or analysis). Deleted entities retain a tombstone row,
  * matching `records`.
  */
-export const ENTITY_CHANGES_MIGRATION = `
+export const ENTITY_CHANGES_SCHEMA = `
   CREATE TABLE entity_changes (
     seq INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE
   );
-  INSERT INTO entity_changes(id)
-    SELECT id FROM records WHERE deleted = 0 AND type IN (${PUBLIC_TYPES}) ORDER BY revision, id;
 ${[
   trigger(
     "record_inserted",

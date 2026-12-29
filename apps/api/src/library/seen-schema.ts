@@ -9,7 +9,7 @@
  * Because SQLite validates views when referenced tables are renamed or columns dropped, migrations
  * that do so must drop and recreate these views.
  */
-export const SEEN_VIEWS_MIGRATION = `
+export const SEEN_VIEWS_SCHEMA = `
   CREATE VIEW seen_tracks AS
   SELECT profile.profile_id, track.id, track.title, track.album_id, track.disc_number,
     track.track_number, track.created_at
@@ -107,4 +107,5 @@ export const SEEN_VIEWS_MIGRATION = `
   FROM profiles AS profile CROSS JOIN attachments AS attachment
   WHERE profile.kind = 'owner' OR EXISTS (
     SELECT 1 FROM seen_albums WHERE profile_id = profile.profile_id AND id = attachment.album_id
-  )`;
+  );
+`;

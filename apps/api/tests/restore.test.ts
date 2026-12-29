@@ -1,5 +1,4 @@
 import { randomUUIDv7 } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import type { LibraryChanges } from "@streamist/core/api";
@@ -335,17 +334,6 @@ it("does not delete R2 media objects from an inactive or held library", async ()
   });
 });
 
-it("migrates a restored backup from an earlier schema to the latest schema", async () => {
-  const t = await instance();
-  t.backups.set(
-    t.key,
-    new Uint8Array(readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url))),
-  );
-  const path = `${t.userId}/libraries/${t.restoredName}`;
-  expect((await t.request("PUT", path, { backup: t.key })).status).toBe(200);
-  expect(contents(t.restored).schema).toEqual(contents(t.original).schema);
-});
-
 /** Lays a backup out in lines, as `backup` writes it. */
 function format({
   tables,
@@ -405,6 +393,17 @@ it("rejects corrupted backups, cleans up staged state, and leaves the active lib
         });
       }),
       /newer release/u,
+    ],
+    [
+      damaged((backup) => {
+        rowsOf(backup, "schema_migrations").rows = [
+          {
+            version: 33,
+            applied_at: 1,
+          },
+        ];
+      }),
+      /update to v0\.11\.0 first/u,
     ],
   ];
   for (const [content, message] of cases) {

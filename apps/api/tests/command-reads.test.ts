@@ -37,7 +37,7 @@ afterEach(() => {
 async function openFixture() {
   const { db, library } = await openLibrary();
   const backup = new Uint8Array(
-    readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url)),
+    readFileSync(new URL("fixtures/library-34.json.gz", import.meta.url)),
   );
   Object.assign(library.env, {
     BACKUPS: { get: async () => ({ body: new Blob([backup]).stream() }) },

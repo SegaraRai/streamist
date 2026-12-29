@@ -15,6 +15,10 @@ switch the account over. The library the account had stays as it was, so you can
   Streamist until you are done. The playback queue starts empty after a switch.
 - **What does not return.** Backups hold the databases, not the music. A file that is gone from the
   media bucket stays gone; the check in step 4 counts those.
+- **Backups from before v0.11.0.** Loading one fails with `update to v0.11.0 first`. Check out the tag
+  `v0.11.0` and convert a copy of it: load it with `loadBackup` and write it again with `backup`, over
+  `node:sqlite` as that tag's `apps/api/tests/library-upgrade.test.ts` does. Upload the result beside
+  the original under a new name.
 
 **Ask the person** before step 5 and step 7, telling them the date of the backup and what the check
 found. Never print the token.
@@ -98,3 +102,5 @@ Users, passkeys, sessions and connected apps are in the D1 database `<prefix>-ac
 Travel takes it back to any minute of the last 30 days. Older states are SQL files in
 `<prefix>-backups`, under `backups/production/global/d1/accounts/`: import one into an empty database.
 Restore the accounts first if both are damaged, since it holds the name of each account's library.
+After going back to a time when the instance ran a release before v0.11.0, deploy v0.11.0 before the
+current release.

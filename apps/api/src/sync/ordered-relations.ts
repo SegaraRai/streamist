@@ -6,29 +6,6 @@ import {
   type OrderPosition,
 } from "./fractional-order.ts";
 
-export const ORDERED_RELATIONS_SCHEMA = `
-  CREATE TABLE ordered_relation_groups (
-    owner_type TEXT NOT NULL,
-    owner_id TEXT NOT NULL,
-    field TEXT NOT NULL,
-    PRIMARY KEY(owner_type, owner_id, field)
-  );
-  CREATE TABLE ordered_relations (
-    owner_type TEXT NOT NULL,
-    owner_id TEXT NOT NULL,
-    field TEXT NOT NULL,
-    item_id TEXT NOT NULL,
-    position BLOB NOT NULL,
-    PRIMARY KEY(owner_type, owner_id, field, item_id),
-    UNIQUE(owner_type, owner_id, field, position),
-    FOREIGN KEY(owner_type, owner_id, field)
-      REFERENCES ordered_relation_groups(owner_type, owner_id, field)
-      ON DELETE CASCADE
-  );
-  CREATE INDEX ordered_relations_order
-    ON ordered_relations(owner_type, owner_id, field, position);
-`;
-
 export interface OrderedItem {
   itemId: string;
   position: OrderPosition;

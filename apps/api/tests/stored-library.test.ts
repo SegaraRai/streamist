@@ -80,23 +80,23 @@ async function expectContents(restored: Restored, file: string, only = /^/u) {
 }
 
 /**
- * Schema-26 library backup covering all entity types (tags, embedded pictures, CUE sheet, scans,
+ * Library backup from v0.11.0 covering all entity types (tags, embedded pictures, CUE sheet, scans,
  * logs, edits, merges, reordered playlists, managed profiles, and trash). Sibling JSON files hold
- * the expected API output from schema 26; update them only for intentional API output changes.
+ * the expected API output; update them only for intentional API output changes.
  */
-const LIBRARY_26 = new Uint8Array(
-  readFileSync(new URL("fixtures/library-26.json.gz", import.meta.url)),
+const LIBRARY_34 = new Uint8Array(
+  readFileSync(new URL("fixtures/library-34.json.gz", import.meta.url)),
 );
 
-it("produces identical API output after migrating a schema-26 library", async () => {
-  const restored = await restore(LIBRARY_26);
-  await expectContents(restored, "library-26.contents.json");
+it("produces identical API output for a library stored by v0.11.0", async () => {
+  const restored = await restore(LIBRARY_34);
+  await expectContents(restored, "library-34.contents.json");
   expect(restored.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   restored.db.close();
 });
 
 it("exposes source file digests for images and attachments in SQL queries", async () => {
-  const { db, library } = await restore(LIBRARY_26);
+  const { db, library } = await restore(LIBRARY_34);
   const files = activeEntities(library).flatMap((entity) =>
     entity.entityType === "image" || entity.entityType === "attachment" ? [entity] : [],
   );
@@ -114,8 +114,8 @@ it("exposes source file digests for images and attachments in SQL queries", asyn
   db.close();
 });
 
-it("restores trash entries created under an earlier schema", async () => {
-  const restored = await restore(LIBRARY_26);
+it("restores trash entries stored by an earlier release", async () => {
+  const restored = await restore(LIBRARY_34);
   const { db, library, owner } = restored;
   const { entries } = data(library.trash(owner));
   expect(new Set(entries.map(({ kind }) => kind))).toEqual(
@@ -124,13 +124,13 @@ it("restores trash entries created under an earlier schema", async () => {
   for (const { id } of entries.toSorted((left, right) => (left.id < right.id ? -1 : 1))) {
     data(library.restoreTrash(owner, id));
   }
-  await expectContents(restored, "library-26.restored.json", /^(?:usage|stored|profile|check)\b/u);
+  await expectContents(restored, "library-34.restored.json", /^(?:usage|stored|profile|check)\b/u);
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   db.close();
 });
 
-it("prevents reusing entity IDs deleted under an earlier schema", async () => {
-  const { db, library, owner } = await restore(LIBRARY_26);
+it("prevents reusing entity IDs deleted under an earlier release", async () => {
+  const { db, library, owner } = await restore(LIBRARY_34);
   const create = (command: LibraryCommand) =>
     data(
       library.execute(owner, {

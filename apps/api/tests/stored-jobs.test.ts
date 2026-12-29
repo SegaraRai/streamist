@@ -31,13 +31,13 @@ afterEach(() => {
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
 
 /**
- * Restores a schema-27 library backup containing jobs in every state (succeeded, queued, running
- * in Workflow, failed, pending embedded-CUE encoding, and running locally). `library-27.jobs.json`
- * stores the expected job API output from schema 27.
+ * Restores a library backup from v0.11.0 containing jobs in every state (succeeded, queued, running
+ * in Workflow, failed, pending embedded-CUE encoding, and running locally). `jobs-34.json`
+ * stores the expected job API output.
  */
 async function restore() {
   const { db, library } = await openLibrary();
-  const backup = new Uint8Array(fixture("library-27.json.gz"));
+  const backup = new Uint8Array(fixture("jobs-34.json.gz"));
   Object.assign(library.env, {
     BACKUPS: {
       get: async () => ({
@@ -104,16 +104,16 @@ const resultOf = (command: TransformCommand) =>
     },
   });
 
-it("returns identical job details after migrating from an earlier schema", async () => {
+it("returns identical job details for jobs stored by v0.11.0", async () => {
   const { db, details } = await restore();
   expect(JSON.parse(JSON.stringify(details))).toEqual(
-    JSON.parse(fixture("library-27.jobs.json").toString()),
+    JSON.parse(fixture("jobs-34.json").toString()),
   );
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   db.close();
 });
 
-it("continues processing, retrying, and moving jobs migrated from an earlier schema", async () => {
+it("continues processing, retrying, and moving jobs stored by v0.11.0", async () => {
   const { db, library, jobOf, status } = await restore();
   const sent: { itemId: string; dispatchToken?: string | undefined }[] = [];
   Object.assign(library.env, {
@@ -124,7 +124,7 @@ it("continues processing, retrying, and moving jobs migrated from an earlier sch
     },
   });
 
-  // In-flight Workflow and local-transcoder leases remain valid after migration.
+  // In-flight Workflow and local-transcoder leases remain valid.
   for (const [filename, owner] of [
     ["running.flac", "workflow:one"],
     ["computer.flac", "computer"],
@@ -200,7 +200,7 @@ it("continues processing, retrying, and moving jobs migrated from an earlier sch
   db.close();
 });
 
-it("deduplicates source commits for jobs migrated from an earlier schema", async () => {
+it("deduplicates source commits for jobs stored by v0.11.0", async () => {
   const { db, library, caller, details, jobOf } = await restore();
   const { id, command } = jobOf("waiting.flac");
   const source = {

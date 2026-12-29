@@ -219,7 +219,8 @@ const TABLES = `
     height INTEGER NOT NULL,
     created_at TEXT NOT NULL
   );
-  -- Stored before the track it measures, and kept while the track is in the trash.
+  -- Audio analysis is measured, not edited. Every track has one, stored before the track it measures
+  -- and kept while the track is in the trash.
   CREATE TABLE track_analysis (
     track_id TEXT PRIMARY KEY NOT NULL REFERENCES records(id) DEFERRABLE INITIALLY DEFERRED,
     algorithm TEXT NOT NULL,
@@ -233,6 +234,16 @@ const TABLES = `
     analysis TEXT NOT NULL,
     measured_at INTEGER NOT NULL
   );
+  -- Album values derive from their tracks: triggers mark an album whenever its tracks or their
+  -- analysis may have changed, and readers recompute the marked albums.
+  CREATE TABLE album_analysis (
+    album_id TEXT PRIMARY KEY NOT NULL,
+    integrated_lufs REAL,
+    true_peak_dbtp REAL,
+    track_count INTEGER NOT NULL CHECK (track_count >= 0),
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE album_analysis_dirty (album_id TEXT PRIMARY KEY NOT NULL);
 `;
 
 const INDEXES = `
@@ -240,7 +251,9 @@ const INDEXES = `
   CREATE INDEX source_files_source ON source_files(source_id);
   CREATE INDEX source_files_object ON source_files(object_key);
   CREATE INDEX source_files_cue_sheet ON source_files(cue_sheet_file_id);
-  CREATE INDEX tracks_album ON tracks(album_id);
+  -- These two follow the order in which pages list albums and tracks.
+  CREATE INDEX albums_listed ON albums(created_at, id);
+  CREATE INDEX tracks_listed ON tracks(album_id, disc_number, track_number, id);
   CREATE INDEX tracks_source_file ON tracks(source_file_id);
   CREATE INDEX album_credits_artist ON album_credits(artist_id);
   CREATE INDEX track_credits_artist ON track_credits(artist_id);
@@ -328,180 +341,5 @@ export const INCONSISTENCIES: readonly string[] = [
   ]),
 ];
 
-/** Legacy tables migrated to the relational schema, ordered children-before-parents. */
-const OLD_TABLES = [
-  "audio_variants",
-  "image_variants",
-  "images",
-  "source_file_tags",
-  "source_files",
-  "track_analysis",
-  "ordered_relations",
-  "ordered_relation_groups",
-  "media_blobs",
-  "entities",
-];
-
-const field = (name: string) => `json_extract(e.payload, '$.${name}')`;
-const fields = (...names: string[]) => names.map(field).join(", ");
-
-/** FROM/JOIN clause selecting live legacy JSON entities of `type`. */
-const moved = (type: string) =>
-  `FROM old_entities AS e JOIN records AS r ON r.id = e.entity_id AND r.deleted = 0
-    WHERE e.entity_type = '${type}'`;
-
-/** FROM/JOIN clause expanding a JSON array field `list` on live legacy entities of `type`. */
-const items = (type: string, list: string) =>
-  `FROM old_entities AS e JOIN records AS r ON r.id = e.entity_id AND r.deleted = 0,
-      json_each(e.payload, '$.${list}') AS item
-    WHERE e.entity_type = '${type}'`;
-
-/** Restores a deleted entity record that is still required by a live dependent entity. */
-const keep = (ids: string) => `
-  UPDATE records SET deleted = 0 WHERE deleted = 1 AND id IN (${ids});`;
-
-/** Marks dangling entities referencing deleted parents as deleted, matching repair behavior. */
-const leaveOut = (type: string, ids: string) => `
-  UPDATE records SET deleted = 1 WHERE type = '${type}' AND deleted = 0 AND id IN (${ids});`;
-
-const moveLists = (owner: "album" | "track") => `
-  INSERT INTO ${owner}_credits
-    SELECT e.entity_id, item.key, item.value ->> 'artistId', COALESCE(item.value ->> 'role', 'primary'),
-      item.value ->> 'creditedAs', item.value ->> 'leadingJoin', item.value ->> 'roleLabel'
-    ${items(owner, "credits")};
-  INSERT INTO ${owner}_tags
-    SELECT e.entity_id, item.key, item.value
-    ${items(owner, "tagIds")} AND item.value IN (SELECT id FROM tags);`;
-
-/**
- * Migrates a library from JSON entity blobs (`entities`) to normalized per-type tables.
- * Fails atomically on foreign-key violations (e.g., dangling source file references).
- */
-export const RELATIONAL_SCHEMA_MIGRATION = `
-  ALTER TABLE library_state ADD COLUMN owner_id TEXT;
-  DROP TRIGGER album_analysis_track_inserted;
-  DROP TRIGGER album_analysis_track_updated;
-  DROP TRIGGER album_analysis_measured;
-  DROP TRIGGER album_analysis_remeasured;
-  ${OLD_TABLES.map((table) => `ALTER TABLE ${table} RENAME TO old_${table};`).join("\n  ")}
-  ${TABLES}
-
-  -- A library belongs to one account. A second owner breaks the key.
-  CREATE TABLE found_owner (one INTEGER PRIMARY KEY, id TEXT NOT NULL);
-  INSERT INTO found_owner
-    SELECT 1, id FROM (
-      SELECT ${field("userId")} AS id FROM old_entities AS e
-        WHERE payload IS NOT NULL AND entity_type <> 'user'
-      UNION SELECT user_id FROM old_source_files
-      UNION SELECT user_id FROM old_audio_variants
-      UNION SELECT user_id FROM old_image_variants
-    );
-  UPDATE library_state SET owner_id = (SELECT id FROM found_owner);
-  DROP TABLE found_owner;
-
-  -- Accounts are in the accounts database; a copy that a client once stored is read by nothing.
-  INSERT INTO records
-    SELECT entity_id, entity_type, revision, deleted, updated_at FROM old_entities
-    WHERE entity_type <> 'user';
-  ${leaveOut("image", "SELECT i.image_id FROM old_images AS i LEFT JOIN records AS o ON o.id = i.owner_id AND o.deleted = 0 WHERE o.id IS NULL")}
-  ${leaveOut("attachment", `SELECT e.entity_id FROM old_entities AS e LEFT JOIN records AS a ON a.id = ${field("albumId")} AND a.deleted = 0 WHERE e.entity_type = 'attachment' AND a.id IS NULL`)}
-  ${keep(`SELECT ${field("albumId")} ${moved("track")}`)}
-  ${keep(`SELECT item.value ->> 'artistId' ${items("album", "credits")}`)}
-  ${keep(`SELECT item.value ->> 'artistId' ${items("track", "credits")}`)}
-  ${keep(`SELECT ${field("sourceFileId")} ${moved("track")}`)}
-  ${keep(`SELECT ${field("sourceFileId")} ${moved("attachment")}`)}
-  ${keep("SELECT i.source_file_id FROM old_images AS i JOIN records AS r ON r.id = i.image_id AND r.deleted = 0")}
-  ${keep("SELECT s.source_id FROM old_source_files AS s JOIN records AS r ON r.id = s.source_file_id AND r.deleted = 0")}
-  ${leaveOut("audioVariant", "SELECT v.variant_id FROM old_audio_variants AS v LEFT JOIN records AS t ON t.id = v.track_id AND t.deleted = 0 WHERE t.id IS NULL")}
-  ${leaveOut("imageVariant", "SELECT v.variant_id FROM old_image_variants AS v LEFT JOIN records AS i ON i.id = v.image_id AND i.deleted = 0 WHERE i.id IS NULL")}
-
-  INSERT INTO artists
-    SELECT e.entity_id, ${fields("name", "sortName", "language")},
-      COALESCE(${field("description")}, ''), ${field("createdAt")}
-    ${moved("artist")};
-  INSERT INTO artist_aliases SELECT e.entity_id, item.key, item.value ${items("artist", "aliases")};
-  INSERT INTO tags SELECT e.entity_id, ${fields("name", "createdAt")} ${moved("tag")};
-  INSERT INTO sources SELECT e.entity_id, ${fields("kind", "filename", "createdAt")} ${moved("source")};
-  INSERT INTO source_files
-    SELECT s.source_file_id, s.source_id, s.kind, s.filename, s.blob_object_key,
-      COALESCE(b.media_type, 'application/octet-stream'), COALESCE(b.byte_size, 0), b.sha256, b.crc32,
-      s.parent_source_file_id,
-      (SELECT c.id FROM records AS c WHERE c.id = s.cue_sheet_file_id AND c.deleted = 0),
-      s.cue_file_index, s.cue_file_name, s.media_info_json, s.created_at
-    FROM old_source_files AS s
-    JOIN records AS r ON r.id = s.source_file_id AND r.deleted = 0
-    LEFT JOIN old_media_blobs AS b ON b.object_key = s.blob_object_key;
-  INSERT INTO source_file_tags
-    SELECT source_file_id, tags FROM old_source_file_tags
-    WHERE source_file_id IN (SELECT id FROM source_files);
-  INSERT INTO albums
-    SELECT e.entity_id, ${fields("title", "sortTitle", "language")},
-      COALESCE(${field("description")}, ''),
-      ${fields("releaseDate.value", "releaseDate.precision", "createdAt")}
-    ${moved("album")};
-  INSERT INTO album_discs
-    SELECT e.entity_id, item.key, item.value ->> 'discNumber', item.value ->> 'title',
-      item.value ->> 'catalog'
-    ${items("album", "discs")};
-  INSERT INTO tracks
-    SELECT e.entity_id, ${fields("albumId", "sourceFileId", "title", "sortTitle", "language")},
-      COALESCE(${field("discNumber")}, 1),
-      ${fields("trackNumber", "durationMs", "releaseDate.value", "releaseDate.precision", "genre", "bpm", "isrc", "cueRange")},
-      COALESCE(${field("cueFlags")}, '[]'),
-      ${fields("pregapFrames", "postgapFrames", "createdAt")}
-    ${moved("track")};
-  INSERT INTO track_texts
-    SELECT e.entity_id, ${fields("comment", "lyrics", "sourceTags")} ${moved("track")};
-  ${moveLists("album")}
-  ${moveLists("track")}
-  INSERT INTO playlists
-    SELECT e.entity_id, ${field("title")}, COALESCE(${field("description")}, ''), ${field("createdAt")}
-    ${moved("playlist")};
-  INSERT INTO playlist_entries
-    SELECT e.entity_id, item.value ->> 'id', item.value ->> 'trackId',
-      -- One that was never moved may have no position; it stays after the others, in its order.
-      COALESCE(o.position, CAST('~' || printf('%08d', item.key) AS BLOB))
-    FROM old_entities AS e JOIN records AS r ON r.id = e.entity_id AND r.deleted = 0,
-      json_each(e.payload, '$.entries') AS item
-    LEFT JOIN old_ordered_relations AS o
-      ON o.owner_type = 'playlist' AND o.owner_id = e.entity_id AND o.field = 'entries'
-      AND o.item_id = item.value ->> 'id'
-    WHERE e.entity_type = 'playlist' AND item.value ->> 'trackId' IN (SELECT id FROM tracks);
-  INSERT INTO images
-    SELECT i.image_id, IIF(i.owner_type = 'album', i.owner_id, NULL),
-      IIF(i.owner_type = 'artist', i.owner_id, NULL), IIF(i.owner_type = 'playlist', i.owner_id, NULL),
-      i.source_file_id, i.name, i.role, i.width, i.height,
-      json_object('algorithm', i.palette_algorithm, 'dominant', i.dominant_color,
-        'accent', i.accent_color, 'swatches', json(i.palette_swatches_json)),
-      i.placeholder, i.created_at
-    FROM old_images AS i JOIN records AS r ON r.id = i.image_id AND r.deleted = 0;
-  INSERT INTO attachments
-    SELECT e.entity_id, ${fields("albumId", "sourceFileId", "name", "createdAt")} ${moved("attachment")};
-  INSERT INTO audio_variants
-    SELECT v.variant_id, v.track_id, v.purpose, v.format, v.blob_object_key, b.media_type,
-      b.byte_size, b.sha256, b.crc32, v.duration_ms, v.created_at
-    FROM old_audio_variants AS v
-    JOIN records AS r ON r.id = v.variant_id AND r.deleted = 0
-    JOIN old_media_blobs AS b ON b.object_key = v.blob_object_key;
-  INSERT INTO image_variants
-    SELECT v.variant_id, v.image_id, v.purpose, v.format, v.blob_object_key, b.media_type,
-      b.byte_size, b.sha256, b.crc32, v.width, v.height, v.created_at
-    FROM old_image_variants AS v
-    JOIN records AS r ON r.id = v.variant_id AND r.deleted = 0
-    JOIN old_media_blobs AS b ON b.object_key = v.blob_object_key;
-  INSERT INTO track_analysis
-    SELECT track_id, algorithm, integrated_lufs, true_peak_dbtp, loudness_range_lu, audible_start_ms,
-      audible_end_ms, mono, loudness_histogram, analysis, measured_at
-    FROM old_track_analysis;
-
-  ${OLD_TABLES.map((table) => `DROP TABLE old_${table};`).join("\n  ")}
-  ${INDEXES}
-
-  -- Anything found fails the check, and with it the migration.
-  CREATE TABLE inconsistent (id TEXT CHECK (id IS NULL));
-  ${INCONSISTENCIES.map((query) => `INSERT INTO inconsistent ${query};`).join("\n  ")}
-  DROP TABLE inconsistent;
-
-  ${TRIGGERS}
-  ${GUARDS}
-`;
+/** The tables of what a library holds, with the triggers that keep them consistent. */
+export const RELATIONAL_SCHEMA = `${TABLES}${INDEXES}${TRIGGERS}${GUARDS}`;

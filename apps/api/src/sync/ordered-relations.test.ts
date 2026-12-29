@@ -1,39 +1,9 @@
-import { DatabaseSync } from "node:sqlite";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { generateOrderPosition, type OrderPosition } from "./fractional-order.ts";
-import {
-  ORDERED_RELATIONS_SCHEMA,
-  evenlySpacedOrder,
-  planOrderedReorder,
-  projectOrderedIds,
-} from "./ordered-relations.ts";
+import { evenlySpacedOrder, planOrderedReorder, projectOrderedIds } from "./ordered-relations.ts";
 
-describe("ordered relation persistence", () => {
-  it("keeps positions as BLOBs and supports an empty group", () => {
-    const database = new DatabaseSync(":memory:");
-    database.exec(`
-      PRAGMA foreign_keys = ON;
-      ${ORDERED_RELATIONS_SCHEMA}
-    `);
-
-    expect(
-      database
-        .prepare("PRAGMA table_info(ordered_relations)")
-        .all()
-        .find((row) => row.name === "position")?.type,
-    ).toBe("BLOB");
-
-    database
-      .prepare("INSERT INTO ordered_relation_groups(owner_type, owner_id, field) VALUES (?, ?, ?)")
-      .run("playlist", "empty", "trackIds");
-    expect(database.prepare("SELECT count(*) AS count FROM ordered_relations").get()?.count).toBe(
-      0,
-    );
-    database.close();
-  });
-
+describe("ordered relations", () => {
   it("seeds and projects an array in bytewise order", () => {
     const ids = ["track-c", "track-a", "track-b"];
     const seeded = evenlySpacedOrder(ids);
@@ -52,27 +22,7 @@ describe("ordered relation persistence", () => {
     );
   });
 
-  it("enforces unique positions and can rebalance after key exhaustion", () => {
-    const database = new DatabaseSync(":memory:");
-    database.exec(`
-      ${ORDERED_RELATIONS_SCHEMA}
-    `);
-    database
-      .prepare("INSERT INTO ordered_relation_groups(owner_type, owner_id, field) VALUES (?, ?, ?)")
-      .run("playlist", "one", "trackIds");
-    const [first] = evenlySpacedOrder(["a"]);
-    if (!first) {
-      throw new Error("Expected an initial position");
-    }
-    const insert = database.prepare(`
-      INSERT INTO ordered_relations(owner_type, owner_id, field, item_id, position)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-    insert.run("playlist", "one", "trackIds", "a", Uint8Array.from(first.position));
-    expect(() =>
-      insert.run("playlist", "one", "trackIds", "b", Uint8Array.from(first.position)),
-    ).toThrow();
-
+  it("can rebalance after key exhaustion", () => {
     const [lower, initialUpper] = evenlySpacedOrder(["lower", "upper"]).map(
       ({ position }) => position,
     ) as [OrderPosition, OrderPosition];
@@ -85,6 +35,5 @@ describe("ordered relation persistence", () => {
     const rebalanced = evenlySpacedOrder(["a", "b", "c"]);
     expect(projectOrderedIds(rebalanced)).toEqual(["a", "b", "c"]);
     expect(rebalanced.every(({ position }) => position.byteLength <= 50)).toBe(true);
-    database.close();
   });
 });
