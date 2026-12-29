@@ -5188,6 +5188,7 @@ dependencies = [
  "jni 0.21.1",
  "jni 0.22.5",
  "keyring-core",
+ "log",
  "ndk-context",
  "oauth2",
  "reqwest",

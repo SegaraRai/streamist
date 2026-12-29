@@ -91,7 +91,7 @@ impl AwakeOutput {
         let shared = self.0.clone();
         let thread = thread::Builder::new().name("awake-output".into());
         if let Err(error) = thread.spawn(move || play_silence(&shared)) {
-            eprintln!("could not keep the audio output awake: {error}");
+            log::warn!("could not keep the audio output awake: {error}");
             return Duration::ZERO;
         }
         hold.insert(Hold::new(now)).keep(now)

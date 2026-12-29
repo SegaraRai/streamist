@@ -56,7 +56,7 @@ impl<B: Backend> Conversions<B> {
         let record = data.join(RECORD);
         let jobs = match std::fs::read(&record) {
             Ok(jobs) => serde_json::from_slice(&jobs).unwrap_or_else(|error| {
-                eprintln!("could not read {RECORD}: {error}");
+                log::warn!("could not read {RECORD}: {error}");
                 Vec::new()
             }),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
@@ -90,7 +90,7 @@ impl<B: Backend> Conversions<B> {
                 std::fs::rename(&unfinished, &self.0.record)
             });
         if let Err(error) = written {
-            eprintln!("could not record the conversions: {error}");
+            log::error!("could not record the conversions: {error}");
         }
     }
 
@@ -176,13 +176,17 @@ impl<B: Backend> Conversions<B> {
                 .iter_mut()
                 .find(|job| job.account == account && job.id == id);
             match known {
-                Some(job) => job.files.extend(files),
-                None => jobs.push(Job {
-                    account: account.to_owned(),
-                    id: id.to_owned(),
-                    claims: BTreeMap::new(),
-                    files: files.into_iter().collect(),
-                }),
+                Some(job) => {
+                    job.files.extend(files);
+                }
+                None => {
+                    jobs.push(Job {
+                        account: account.to_owned(),
+                        id: id.to_owned(),
+                        claims: BTreeMap::new(),
+                        files: files.into_iter().collect(),
+                    });
+                }
             }
         });
         self.0.wake.notify_one();
@@ -200,7 +204,9 @@ impl<B: Backend> Conversions<B> {
                     let delay = RETRY_DELAYS[failures.min(RETRY_DELAYS.len() - 1)];
                     failures += 1;
                     tokio::select! {
-                        () = self.0.wake.notified() => failures = 0,
+                        () = self.0.wake.notified() => {
+                            failures = 0;
+                        }
                         () = tokio::time::sleep(Duration::from_secs(delay)) => {}
                     }
                 }
@@ -236,12 +242,12 @@ impl<B: Backend> Conversions<B> {
                     if inputs.exists()
                         && let Err(error) = std::fs::remove_dir_all(&inputs)
                     {
-                        eprintln!("could not remove {}: {error}", inputs.display());
+                        log::warn!("could not remove {}: {error}", inputs.display());
                     }
                     outcome = Outcome::Later;
                 }
                 Err(Problem::Interrupted(error) | Problem::Failed(error)) => {
-                    eprintln!("a conversion waits: {error}");
+                    log::warn!("a conversion waits: {error}");
                     outcome = Outcome::Later;
                 }
             }
@@ -330,7 +336,7 @@ impl<B: Backend> Conversions<B> {
         };
         let outcome = match reported {
             ReportOutcome::Refused(message) => {
-                eprintln!("could not convert {}: {message}", item.item_id);
+                log::warn!("could not convert {}: {message}", item.item_id);
                 let message: String = message.chars().take(4_000).collect();
                 report("fail", "message", message.into()).await?;
                 Outcome::Failed
@@ -370,7 +376,9 @@ impl<B: Backend> Conversions<B> {
                     remove(&unfinished);
                     return Ok(Err(message));
                 }
-                Err(problem) => return Err(problem),
+                Err(problem) => {
+                    return Err(problem);
+                }
             }
             if let Err(error) = std::fs::rename(&unfinished, input) {
                 return Ok(Err(error.to_string()));
@@ -406,7 +414,7 @@ fn remove(file: &Path) {
     if let Err(error) = std::fs::remove_file(file)
         && error.kind() != std::io::ErrorKind::NotFound
     {
-        eprintln!("could not remove {}: {error}", file.display());
+        log::warn!("could not remove {}: {error}", file.display());
     }
 }
 

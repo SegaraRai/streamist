@@ -295,12 +295,14 @@ fn spawn<S: Source>(
                 tauri::async_runtime::spawn_blocking(move || {
                     let wanted = || shared.state().error.is_none();
                     if let Err(error) = cache.put(&media, &blocks, wanted) {
-                        eprintln!("could not keep a media file: {error}");
+                        log::warn!("could not keep a media file: {error}");
                     }
                     shared.finished.send_replace(true);
                 });
             }
-            Err(error) => shared.fail(error),
+            Err(error) => {
+                shared.fail(error);
+            }
         }
     })
 }

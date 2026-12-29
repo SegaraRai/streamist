@@ -136,7 +136,7 @@ impl Database {
         let mut database = match Connection::open(path).and_then(Self::prepare) {
             Ok(database) => database,
             Err(error) if is_corrupt(&error) => {
-                eprintln!(
+                log::error!(
                     "offline database at {} is corrupt ({error}); recreating",
                     path.display()
                 );

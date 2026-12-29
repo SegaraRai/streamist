@@ -138,8 +138,12 @@ impl Cache {
                 break;
             }
             match std::fs::remove_file(&kept.file) {
-                Ok(()) => total -= kept.bytes,
-                Err(error) => eprintln!("could not remove {}: {error}", kept.file.display()),
+                Ok(()) => {
+                    total -= kept.bytes;
+                }
+                Err(error) => {
+                    log::warn!("could not remove {}: {error}", kept.file.display());
+                }
             }
         }
         total + bytes <= limit

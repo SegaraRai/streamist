@@ -175,7 +175,9 @@ impl<S: Source> Offline<S> {
                 Some(file) if file.is_file() => {
                     known.insert(file);
                 }
-                _ => self.database.forget_file(&account, &path)?,
+                _ => {
+                    self.database.forget_file(&account, &path)?;
+                }
             }
         }
         self.database.drop_unbacked()?;
@@ -192,7 +194,7 @@ impl<S: Source> Offline<S> {
                 }
                 // Unfinished downloads left by an interrupted run.
                 if let Err(error) = std::fs::remove_file(&entry) {
-                    eprintln!("could not remove {}: {error}", entry.display());
+                    log::warn!("could not remove {}: {error}", entry.display());
                 }
             }
         }
@@ -292,7 +294,7 @@ impl<S: Source> Offline<S> {
             match std::fs::remove_file(&file) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     // File may be open for playback; leave its DB record so a later cleanup retries deletion.
-                    eprintln!("could not remove {}: {error}", file.display());
+                    log::warn!("could not remove {}: {error}", file.display());
                 }
                 _ => self.database.forget_file(&account, &path)?,
             }

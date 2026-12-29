@@ -35,6 +35,7 @@ use crate::{
         accounts::{Accounts, Scope},
         sign_out,
     },
+    logging,
     media_store::MediaStore,
     offline::{
         Database, LibraryError, Offline,
@@ -323,7 +324,7 @@ impl Host {
         tauri::async_runtime::spawn_blocking(move || run(&offline.database, &account, &profile))
             .await
             .ok()?
-            .inspect_err(|error| eprintln!("local library error: {error}"))
+            .inspect_err(|error| log::error!("local library error: {error}"))
             .ok()
     }
 
@@ -341,7 +342,7 @@ impl Host {
                 let (account, profile) = (account.to_owned(), profile.to_owned());
                 tauri::async_runtime::spawn(async move {
                     if let Err(error) = sync::sync(&offline, &scope, &account, &profile).await {
-                        eprintln!("failed to sync library: {error}");
+                        log::warn!("failed to sync library: {error}");
                     }
                 });
             }
@@ -413,7 +414,7 @@ async fn saved_page(
     })
     .await
     .ok()?
-    .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
+    .inspect_err(|error| log::error!("could not read the library kept for offline use: {error}"))
     .ok()??;
     // Offline playback state always comes from this device, never from a stale live session.
     let fields = saved.session.strip_suffix('}')?;
@@ -466,9 +467,7 @@ pub async fn start(forwarder: Router) -> Result<Webview, String> {
             Ok(HostServices::new()
                 .outbound(api)
                 // SvelteKit reports server errors with console.error.
-                .console(|message| {
-                    eprintln!("[web {:?}] {}", message.level(), message.text());
-                }))
+                .console(|message| logging::console("streamist::web", message)))
         })
         .routes(move |_| routes.clone())
         .webview(SCHEME, RESPONSE_BODY_BYTES)
@@ -612,7 +611,7 @@ pub fn shutdown() {
     if let Some(webview) = WEBVIEW.get().cloned()
         && let Err(error) = tauri::async_runtime::block_on(webview.shutdown())
     {
-        eprintln!("the web application did not shut down cleanly: {error}");
+        log::warn!("the web application did not shut down cleanly: {error}");
     }
 }
 

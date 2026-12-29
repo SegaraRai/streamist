@@ -16,6 +16,7 @@ use crate::{
     auth::{accounts::Accounts, server_client},
     backend::Backend,
     closing::Closing,
+    logging,
     offline::Offline,
     web::HOST_API_ORIGIN,
 };
@@ -68,14 +69,18 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     } = backend.clone();
     // Close any open plays left over from a previous process crash.
     if let Err(error) = offline.database.end_open_plays() {
-        eprintln!("could not end the plays that were cut off: {error}");
+        log::warn!("could not end the plays that were cut off: {error}");
     }
     tauri::async_runtime::spawn(async move {
         loop {
             let services = services(&app, &api, &accounts, &offline, &closing);
             match run(&artifact, services, &mut events).await {
-                Ok(()) => return,
-                Err(error) => eprintln!("the playback session failed: {error}"),
+                Ok(()) => {
+                    return;
+                }
+                Err(error) => {
+                    log::error!("the playback session failed: {error}");
+                }
             }
             tokio::time::sleep(RESTART_AFTER).await;
             // Prompt open pages to re-send their `OpenMessage` to the restarted session.
@@ -128,7 +133,7 @@ fn services(
                 closing.clone(),
             ),
         )
-        .console(|message| eprintln!("[playback {:?}] {}", message.level(), message.text())))
+        .console(|message| logging::console("streamist::playback", message)))
 }
 
 /// Spawns the JS worker and forwards incoming session events until the channel closes.

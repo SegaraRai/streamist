@@ -20,7 +20,11 @@ use serde::Serialize;
 
 use crate::profile::NativeProfile;
 
-fn network_error(error: impl std::error::Error) -> AuthError {
+/// Describes `error` with its causes but without its URL, because the message may be logged.
+fn network_error(error: reqwest::Error) -> AuthError {
+    use std::error::Error;
+
+    let error = error.without_url();
     let mut message = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {

@@ -18,7 +18,7 @@ use jni::{
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::{android_context, android_log, backend};
+use crate::{android_context, backend, logging};
 
 use super::{super::session, host};
 
@@ -101,7 +101,7 @@ extern "system" fn Java_app_streamist_playback_PlaybackHost_begin<'local>(
     cache: JString<'local>,
 ) -> jboolean {
     let begin = |env: &mut Env<'local>| -> jni::errors::Result<bool> {
-        android_log::install_panic_hook();
+        logging::install();
         let data = data.try_to_string(env)?;
         let cache = cache.try_to_string(env)?;
         let started = android_context::provide(env, &context)
@@ -109,7 +109,7 @@ extern "system" fn Java_app_streamist_playback_PlaybackHost_begin<'local>(
             .and_then(|()| backend::open(crate::context().config(), data.as_ref(), cache.as_ref()))
             .and_then(|backend| host::start_without_window(&backend));
         if let Err(error) = &started {
-            eprintln!("the player could not start: {error}");
+            log::error!("the player could not start: {error}");
         }
         Ok(started.is_ok())
     };

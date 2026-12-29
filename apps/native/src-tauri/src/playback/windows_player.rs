@@ -328,7 +328,7 @@ impl PlatformPlayer {
                 let manager = app.state::<PlaybackManager>();
                 let started = manager.with_player(|player| player.start(request));
                 if let Err(error) = started {
-                    eprintln!("could not start to play: {error}");
+                    log::error!("could not start to play: {error}");
                 }
             });
             return Ok(());

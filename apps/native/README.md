@@ -135,6 +135,19 @@ fetches it with the account's access token, which the players never see. A track
 fetched whole, one after another, and goes on after a lost connection. It plays before all of it has
 arrived: on Android at once, on Windows after the first 256 KB, which Windows insists on.
 
+### Logs
+
+The host logs with the macros of `log`, and `src/logging` keeps what they write along with panics and
+the JavaScript console of the pages' server and the player. It keeps `info` and above of Streamist's own
+code, and `warn` and above of dependencies.
+
+- **Windows:** `%LOCALAPPDATA%\{application ID}\logs\streamist.log`. At 1 MB it becomes
+  `streamist.previous.log`. `tauri:dev` also shows the messages in the terminal.
+- **Android:** `adb logcat -s streamist`.
+
+Users may share these logs, so never log tokens, signed URLs or anything else that grants access;
+strip the URL of a `reqwest` error with `without_url()`.
+
 ### Updates
 
 A released app reads `latest.json` of the latest GitHub Release (`src-tauri/src/update`), whose

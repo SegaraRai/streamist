@@ -1,7 +1,5 @@
 #[cfg(target_os = "android")]
 mod android_context;
-#[cfg(target_os = "android")]
-mod android_log;
 mod auth;
 mod backend;
 mod closing;
@@ -12,6 +10,7 @@ mod device_name;
 mod history;
 #[cfg(target_os = "windows")]
 mod locale;
+mod logging;
 mod media;
 #[cfg_attr(
     not(any(target_os = "windows", target_os = "android")),
@@ -127,8 +126,9 @@ fn open_window(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(target_os = "android")]
-    android_log::install_panic_hook();
+    // On Windows the setup does it, which a second instance of the app never reaches.
+    #[cfg(not(target_os = "windows"))]
+    logging::install();
 
     let builder = tauri::Builder::default();
     #[cfg(target_os = "windows")]
@@ -157,6 +157,9 @@ pub fn run() {
         )
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
+            #[cfg(target_os = "windows")]
+            logging::install(&app.path().app_log_dir()?);
+            log::info!("Streamist {} starts", app.package_info().version);
             if update::is_supported(app.config()) {
                 app.handle().plugin(update::init())?;
             }
@@ -198,7 +201,7 @@ pub fn run() {
                     locale::set(language);
                 }
                 if let Err(error) = closing::tray::show(app.handle(), backend.closing.stays()) {
-                    eprintln!("the notification area has no icon: {error}");
+                    log::warn!("the notification area has no icon: {error}");
                 }
             }
             // Custom-scheme responses are served whole, so reload the window on each dev rebuild.
@@ -209,7 +212,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     while reloads.next().await.is_some() {
                         if let Err(error) = window.reload() {
-                            eprintln!("could not reload the window: {error}");
+                            log::warn!("could not reload the window: {error}");
                         }
                     }
                 });
@@ -280,7 +283,7 @@ fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
                 window.activity_id(activity_id)
             });
             if let Err(error) = window.and_then(|window| Ok(window.show()?)) {
-                eprintln!("the window could not open again: {error}");
+                log::error!("the window could not open again: {error}");
             }
         }
         _ => {}

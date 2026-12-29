@@ -57,7 +57,7 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         let window = window.clone();
         move |close| {
             if close && let Err(error) = window.destroy() {
-                eprintln!("could not close the window: {error}");
+                log::warn!("could not close the window: {error}");
             }
         }
     });
@@ -77,7 +77,7 @@ pub fn quit(app: &tauri::AppHandle) {
         if may_close(&window.as_ref().window()).await
             && let Err(error) = window.destroy()
         {
-            eprintln!("could not close the window: {error}");
+            log::warn!("could not close the window: {error}");
         }
     });
 }

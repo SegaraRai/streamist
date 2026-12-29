@@ -124,8 +124,12 @@ fn show(app: &AppHandle, change: impl FnOnce(&mut Shown)) {
             .find(|window| window.label == "main")
             .map_or("Streamist", |window| &window.title);
         match window.set_title(&window_title(track.as_deref(), name)) {
-            Ok(()) => shown.titled = track,
-            Err(error) => eprintln!("the window could not take its title: {error}"),
+            Ok(()) => {
+                shown.titled = track;
+            }
+            Err(error) => {
+                log::warn!("the window could not take its title: {error}");
+            }
         }
     }
 }

@@ -69,7 +69,7 @@ pub struct Download {
 }
 
 fn write_error(error: &std::io::Error) -> DownloadError {
-    eprintln!("could not store a media file: {error}");
+    log::error!("could not store a media file: {error}");
     if error.kind() == std::io::ErrorKind::StorageFull {
         DownloadError::Full
     } else {
@@ -95,7 +95,7 @@ impl<S: Source> Offline<S> {
         self.wake.notified().await;
         loop {
             let interrupted = self.pass().await.unwrap_or_else(|error| {
-                eprintln!("offline downloads stopped: {error}");
+                log::warn!("offline downloads stopped: {error}");
                 true
             });
             if interrupted {
@@ -144,7 +144,9 @@ impl<S: Source> Offline<S> {
                         self.remove_unneeded()?;
                     }
                 }
-                Err(DownloadError::Stopped) => self.remove_unneeded()?,
+                Err(DownloadError::Stopped) => {
+                    self.remove_unneeded()?;
+                }
                 Err(DownloadError::Interrupted) => {
                     skipped.insert(track.account);
                 }
@@ -196,7 +198,7 @@ impl<S: Source> Offline<S> {
     ) -> Result<(), DownloadError> {
         let file = self.path(account, path).ok_or(DownloadError::Missing)?;
         let database = |error: rusqlite::Error| {
-            eprintln!("could not record a media file: {error}");
+            log::error!("could not record a media file: {error}");
             DownloadError::Interrupted
         };
         let stored = {

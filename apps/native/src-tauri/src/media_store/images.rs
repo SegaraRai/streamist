@@ -106,7 +106,7 @@ impl Images {
             let head = format!("{}\n", image.content_type).into_bytes();
             let wanted = || now.load(Ordering::SeqCst) == sign_outs;
             if let Err(error) = cache.put(&media, &[head.into(), image.bytes.into()], wanted) {
-                eprintln!("failed to cache image: {error}");
+                log::warn!("failed to cache image: {error}");
             }
             drop(turn);
         });

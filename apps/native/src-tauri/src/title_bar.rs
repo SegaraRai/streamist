@@ -266,7 +266,7 @@ fn toggle_fullscreen(app: &AppHandle) {
                 .is_fullscreen()
                 .and_then(|fullscreen| window.set_fullscreen(!fullscreen))
         {
-            eprintln!("the window could not change to or from the full screen: {error}");
+            log::warn!("the window could not change to or from the full screen: {error}");
         }
     });
 }
@@ -318,7 +318,7 @@ fn take_keys(window: &WebviewWindow) -> tauri::Result<()> {
                 .controller()
                 .add_AcceleratorKeyPressed(&pressed, &mut 0)
         } {
-            eprintln!("the window does not take its keys: {error}");
+            log::warn!("the window does not take its keys: {error}");
         }
     })
 }

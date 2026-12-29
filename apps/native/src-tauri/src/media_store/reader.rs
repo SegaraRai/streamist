@@ -68,7 +68,7 @@ impl MediaReader {
             Data::File(file, _) => match read_file(&file, offset, buffer) {
                 Ok(length) => Ok(Read::Bytes(length)),
                 Err(error) => {
-                    eprintln!("could not read a media file: {error}");
+                    log::warn!("could not read a media file: {error}");
                     Err(MediaError::Missing)
                 }
             },

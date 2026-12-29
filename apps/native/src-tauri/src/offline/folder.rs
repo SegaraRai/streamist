@@ -54,7 +54,7 @@ impl Folder {
         let config = match std::fs::read(data.join(CONFIG)) {
             // Fall back to default config on corruption so the app can still start.
             Ok(config) => serde_json::from_slice(&config).unwrap_or_else(|error| {
-                eprintln!("could not read {CONFIG}: {error}");
+                log::warn!("could not read {CONFIG}: {error}");
                 Config::default()
             }),
             Err(error) if error.kind() == ErrorKind::NotFound => Config::default(),
@@ -147,7 +147,7 @@ impl Folder {
             })
             .collect();
         if let Err(error) = self.change(|config| config.left = remaining) {
-            eprintln!("could not record the offline folder: {error}");
+            log::error!("could not record the offline folder: {error}");
         }
     }
 
@@ -162,7 +162,7 @@ impl Folder {
                 if is_media(&file)
                     && let Err(error) = std::fs::remove_file(&file)
                 {
-                    eprintln!("could not remove {}: {error}", file.display());
+                    log::warn!("could not remove {}: {error}", file.display());
                     cleared = false;
                 }
             }
@@ -214,7 +214,9 @@ impl Folder {
                 std::fs::create_dir_all(parent)?;
             }
             match std::fs::remove_file(&to) {
-                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+                Err(error) if error.kind() != ErrorKind::NotFound => {
+                    return Err(error.into());
+                }
                 _ => {}
             }
             if std::fs::hard_link(&from, &to).is_err() {
@@ -229,8 +231,12 @@ impl Folder {
                 match std::fs::copy(&from, &to) {
                     // Source track was removed concurrently.
                     Err(error) if error.kind() == ErrorKind::NotFound && !from.exists() => {}
-                    Err(error) => return Err(error.into()),
-                    Ok(_) => std::fs::File::options().write(true).open(&to)?.sync_all()?,
+                    Err(error) => {
+                        return Err(error.into());
+                    }
+                    Ok(_) => {
+                        std::fs::File::options().write(true).open(&to)?.sync_all()?;
+                    }
                 }
             }
             progress.done += size;

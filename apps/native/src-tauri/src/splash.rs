@@ -56,12 +56,12 @@ pub fn leave(window: &tauri::WebviewWindow) {
         webview.jni_handle().exec(|env, activity, _| {
             if let Err(error) = env.call_method(activity, "showPage", "()V", &[]) {
                 let _ = env.exception_clear();
-                eprintln!("could not leave the splash screen: {error}");
+                log::warn!("could not leave the splash screen: {error}");
             }
         });
     });
     if let Err(error) = shown {
-        eprintln!("could not leave the splash screen: {error}");
+        log::warn!("could not leave the splash screen: {error}");
     }
 }
 

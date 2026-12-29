@@ -52,7 +52,7 @@ fn forget(
         })
     };
     if let Err(error) = called {
-        eprintln!("could not forget the pages before: {error}");
+        log::warn!("could not forget the pages before: {error}");
     }
 }
 

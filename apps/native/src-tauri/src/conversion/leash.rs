@@ -28,7 +28,7 @@ impl Leash {
             })
         };
         Self(
-            job.inspect_err(|error| eprintln!("the transcoder may outlive the app: {error}"))
+            job.inspect_err(|error| log::warn!("the transcoder may outlive the app: {error}"))
                 .ok(),
         )
     }
@@ -39,7 +39,7 @@ impl Leash {
         if let (Some(job), Some(process)) = (self.0, child.raw_handle()) {
             // SAFETY: `child` keeps its process handle open during the call.
             if let Err(error) = unsafe { AssignProcessToJobObject(job, HANDLE(process)) } {
-                eprintln!("the transcoder may outlive the app: {error}");
+                log::warn!("the transcoder may outlive the app: {error}");
             }
         }
     }
