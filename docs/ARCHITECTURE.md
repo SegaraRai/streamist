@@ -115,6 +115,16 @@ passes them on to the server as long as the first copy is not complete. Browsers
 offline show the tracks they saved. `LibraryState` hides the difference: a `LibraryReader` answers,
 either `ServerLibrary` or, in browsers that are offline, `DeviceLibrary`.
 
+Components do not keep track of requests themselves; `src/lib/loading` does it for them. `Turns`
+decides which answers still count when requests outrun each other or the library changes, `Loaded`
+holds one value that is read, and `Task` runs what the user does, such as saving a form. What there
+is of something that is read is a `Load`: nothing yet, a failure, a part, or all of it, perhaps out
+of date. Its value can only be taken out after telling these apart, a part has a type of its own,
+and `WholeContents` is required wherever something missing would mislead, such as in dialogs that
+merge or split. `appearance` decides how each case looks, for `LoadState`, `ListLoading` and
+`MenuLoading` alike. Dialogs that edit read the entity again first, so that they do not save over
+changes that a list has not shown yet.
+
 Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
 Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and
 the page hydrates from that response. `apps/web/tests/built` renders every page against the built

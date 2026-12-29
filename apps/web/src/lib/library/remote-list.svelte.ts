@@ -4,6 +4,8 @@ import { untrack } from "svelte";
 import { readList } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { libraryContents, type LibraryContents } from "#lib/library/library-contents.ts";
+import type { Load, Loadable } from "#lib/loading/load.ts";
+import { Turns, type ReportFailure } from "#lib/loading/turns.svelte.ts";
 
 /** Items per request, which start at multiples of it. */
 export const STRETCH = 100;
@@ -34,8 +36,13 @@ export interface ListStretch<T> {
   items: readonly T[];
 }
 
-/** Told of requests that failed. */
-export type ReportFailure = (error: unknown) => void;
+/** What a list shows, and which subject that answers. */
+export interface ListAnswer<T, S = ListSubject> {
+  subject: S;
+  /** Those that are `undefined` were not drawn yet. */
+  items: readonly (T | undefined)[];
+  counts: LibraryPart["counts"] | null;
+}
 
 export type ReadStretch<T, S = ListSubject> = (
   subject: S,
@@ -86,56 +93,59 @@ export function serverStretches<T extends { id: string }>(
  * A list that stays on the server: it knows how long it is, and holds only the stretches that were
  * drawn. What it does not hold yet is `undefined`.
  */
-export class RemoteList<T, S extends object = ListSubject> {
+export class RemoteList<T, S extends object = ListSubject> implements Loadable {
   readonly #read: ReadStretch<T, S>;
   readonly #stretch: number;
-  readonly #onfail: ReportFailure | undefined;
+  readonly #turns: Turns;
   #subject: S | null = null;
   #key = $state<string | null>(null);
-  /** Numbers what is on its way, so that answers for an earlier list are dropped. */
-  #generation = 0;
-  #abort = new AbortController();
+  /** The key of what `#answer` answers, which trails behind while another subject is read. */
+  #answeredKey = $state<string | null>(null);
+  #answer = $state.raw<ListAnswer<T, S> | null>(null);
   /** Indexes of the stretches that are held or on their way. */
   #asked = new Set<number>();
   #window = { start: 0, end: 0 };
   #timer: ReturnType<typeof setTimeout> | undefined;
   #revision = 0;
-  #reading = 0;
-  /** Requests under way that belong to the current generation. */
-  #awaited = 0;
-  /** Answers that wait for the others of their generation, so that no row that is drawn goes blank. */
+  /** Answers that wait for the others of their turn, so that no row that is drawn goes blank. */
   #arrived: Map<number, ListStretch<T>> | null = new Map();
   /** Whether the first answers leave the other items as they are. */
   #stays = false;
-  /** Counts the changes of the library that were told, and which of them was read for. */
-  #changes = 0;
-  #readFor = 0;
-
-  items = $state.raw<readonly (T | undefined)[]>([]);
-  counts = $state.raw<LibraryPart["counts"] | null>(null);
-  /** The key of `shown`. */
-  #shown = $state<string | null>(null);
-  /** The subject that `items` answer, which trails behind while another is read. */
-  shown = $state.raw<S | null>(null);
-  failed = $state(false);
 
   constructor(
     read: ReadStretch<T, S>,
     { stretch = STRETCH, onfail }: { stretch?: number; onfail?: ReportFailure } = {},
   ) {
-    this.#onfail = onfail;
+    this.#turns = new Turns(onfail);
     this.#read = read;
     this.#stretch = stretch;
   }
 
-  /** Whether another list was asked for than the one that is shown. */
-  get changing(): boolean {
-    return this.#key !== this.#shown;
-  }
+  /**
+   * While another subject is read, the last answer stands in for it as a part. Where that cannot be
+   * read, the last answer would only mislead.
+   */
+  readonly #state = $derived.by((): Load<ListAnswer<T, S>, ListAnswer<T, S>> => {
+    if (this.#key === null) {
+      return {
+        status: "idle",
+      };
+    }
+    if (this.#answer && this.#key === this.#answeredKey) {
+      return this.#turns.stateOf(this.#answer);
+    }
+    const { reading } = this.#turns;
+    return this.#answer && reading.status === "loading"
+      ? {
+          status: "partial",
+          value: this.#answer,
+          rest: reading,
+        }
+      : reading;
+  });
 
-  /** Whether it shows any list yet. */
-  get ready(): boolean {
-    return this.#shown !== null;
+  get state(): Load<ListAnswer<T, S>, ListAnswer<T, S>> {
+    return this.#state;
   }
 
   /**
@@ -145,12 +155,12 @@ export class RemoteList<T, S extends object = ListSubject> {
   open(subject: S, { stay = false }: { stay?: boolean } = {}): void {
     const key = JSON.stringify(subject);
     // Opened again, a list that could not be read is tried again.
-    if (key === untrack(() => this.#key) && !untrack(() => this.failed)) {
-      if (this.#readFor !== this.#changes) {
-        untrack(() => {
+    if (key === untrack(() => this.#key) && !untrack(() => this.#turns.failed)) {
+      untrack(() => {
+        if (this.#turns.outdated) {
           this.refresh();
-        });
-      }
+        }
+      });
       return;
     }
     this.#subject = subject;
@@ -165,7 +175,7 @@ export class RemoteList<T, S extends object = ListSubject> {
 
   /** Notes that the library changed: opened again, the list is read again. */
   outdate(): void {
-    this.#changes += 1;
+    this.#turns.outdate();
   }
 
   /** Reads what is drawn again, after the library changed. What is shown stays until all of it is there. */
@@ -177,6 +187,10 @@ export class RemoteList<T, S extends object = ListSubject> {
     }
   }
 
+  retry(): void {
+    this.refresh();
+  }
+
   /** Tells what is drawn, so that it and what is near it is read. */
   draw(start: number, end: number): void {
     this.#window = {
@@ -185,7 +199,7 @@ export class RemoteList<T, S extends object = ListSubject> {
     };
     this.#timer ??= setTimeout(() => {
       this.#timer = undefined;
-      if (this.#reading < AT_ONCE) {
+      if (this.#turns.underWay < AT_ONCE) {
         this.#loadWindow();
       } else {
         this.draw(this.#window.start, this.#window.end);
@@ -198,25 +212,24 @@ export class RemoteList<T, S extends object = ListSubject> {
     this.#timer = undefined;
   }
 
+  get #items(): readonly (T | undefined)[] {
+    return this.#answer?.items ?? [];
+  }
+
   #restart(): void {
-    this.#generation += 1;
-    this.#abort.abort();
-    this.#abort = new AbortController();
+    this.#turns.start();
     this.#asked = new Set();
-    this.#awaited = 0;
     this.#arrived = new Map();
     this.#revision = 0;
-    this.#readFor = this.#changes;
-    this.failed = false;
   }
 
   #loadWindow(): void {
-    if (this.#shown !== this.#key) {
+    if (this.#answeredKey !== this.#key) {
       // The first stretch tells how long the list is.
       void this.#load(0);
       return;
     }
-    const last = Math.max(0, this.items.length - 1);
+    const last = Math.max(0, this.#items.length - 1);
     const from = Math.max(0, this.#window.start - AHEAD);
     const to = Math.min(last, this.#window.end + AHEAD);
     for (
@@ -230,40 +243,34 @@ export class RemoteList<T, S extends object = ListSubject> {
 
   async #load(index: number): Promise<void> {
     const subject = this.#subject;
-    if (!subject || this.#asked.has(index)) {
+    const asked = this.#asked;
+    if (!subject || asked.has(index)) {
       return;
     }
-    this.#asked.add(index);
-    const generation = this.#generation;
-    const offset = index * this.#stretch;
-    this.#reading += 1;
-    this.#awaited += 1;
-    let stretch;
-    try {
-      stretch = await this.#read(
-        subject,
-        {
-          offset,
-          limit: this.#stretch,
-        },
-        this.#abort.signal,
-      );
-    } catch (error) {
-      if (generation === this.#generation) {
-        this.#awaited -= 1;
-        this.#onfail?.(error);
-        // Drawing it again tries again.
-        this.#asked.delete(index);
-        this.failed = true;
-      }
-      return;
-    } finally {
-      this.#reading -= 1;
+    asked.add(index);
+    let answered = false;
+    await this.#turns.ask(
+      (signal) =>
+        this.#read(
+          subject,
+          {
+            offset: index * this.#stretch,
+            limit: this.#stretch,
+          },
+          signal,
+        ),
+      (stretch) => {
+        answered = true;
+        this.#take(index, stretch);
+      },
+    );
+    if (!answered) {
+      // Drawing it again tries again.
+      asked.delete(index);
     }
-    if (generation !== this.#generation) {
-      return;
-    }
-    this.#awaited -= 1;
+  }
+
+  #take(index: number, stretch: ListStretch<T>): void {
     if (this.#revision !== 0 && stretch.revision !== this.#revision) {
       // The library changed in between, which may have moved items across stretches.
       this.refresh();
@@ -271,17 +278,15 @@ export class RemoteList<T, S extends object = ListSubject> {
     }
     this.#revision = stretch.revision;
     if (!this.#arrived) {
-      this.failed = false;
-      this.#show([[index, stretch]], this.items);
+      this.#show([[index, stretch]], this.#items);
       return;
     }
 
     this.#arrived.set(index, stretch);
-    if (this.#awaited > 0) {
+    if (this.#turns.underWay > 0) {
       return;
     }
-    this.failed = false;
-    this.#show(this.#arrived, this.#stays ? this.items : []);
+    this.#show(this.#arrived, this.#stays ? this.#items : []);
     this.#arrived = null;
     if (this.#window.end > 0) {
       // It may have been scrolled on while this was on its way.
@@ -305,9 +310,11 @@ export class RemoteList<T, S extends object = ListSubject> {
         items[index * this.#stretch + at] = item;
       }
     }
-    this.items = items;
-    this.counts = counts ?? null;
-    this.#shown = this.#key;
-    this.shown = this.#subject;
+    this.#answer = {
+      subject: this.#subject!,
+      items,
+      counts: counts ?? null,
+    };
+    this.#answeredKey = this.#key;
   }
 }

@@ -11,7 +11,7 @@
   import { style } from "stillwind/svelte";
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { creditWordings } from "#lib/library/artist-credits.ts";
   import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
@@ -21,8 +21,11 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
-  import type { LibraryContents } from "#lib/library/library-contents.ts";
+  import type { WholeContents } from "#lib/library/library-contents.ts";
   import { collectionSubject } from "#lib/library/menu-subject.ts";
+  import { fresh, shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -71,8 +74,7 @@
   let splitDialog = $state<ArtistSplitDialog>();
   let deleteDialog = $state<HTMLDialogElement>();
   let movingTagIds = $state<string[]>([]);
-  let movingTags = $state(false);
-  let moveTagsError = $state<UiMessage | null>(null);
+  const movingTags = new Task();
   let title = $state("");
   let sortName = $state("");
   let language = $state("");
@@ -109,10 +111,8 @@
   });
 
   /** The collection with all its tracks, while a dialog needs them. */
-  let contents = $state.raw<LibraryContents | null>(null);
-  let reading = $state(false);
-  let readFailed = $state(false);
-  let readings = 0;
+  const read = new Loaded<WholeContents>();
+  const contents = $derived(shown(read.state));
 
   const affectedTracks = $derived(
     contents ? app.library.tracksForCollection(collection, contents) : [],
@@ -123,42 +123,40 @@
       : (collection.creditedTrackCount ?? collection.trackCount ?? 0),
   );
 
-  /** Reads the contents again for a dialog that opens. */
-  async function readContents(): Promise<LibraryContents | null> {
-    const id = collection.id;
-    readings += 1;
-    const own = readings;
-    contents = null;
-    reading = true;
-    readFailed = false;
-    try {
-      const read = await app.library.collectionContents(id);
-      if (own !== readings || collection.id !== id) {
-        return null;
-      }
-      contents = read;
-      return read;
-    } catch {
-      // The dialogs can do without.
-      if (own === readings) {
-        readFailed = true;
-      }
-      return null;
-    } finally {
-      if (own === readings) {
-        reading = false;
-      }
+  /** Stands for the affected tracks where there are none to list. */
+  const affectedNote = $derived.by(() => {
+    switch (read.state.status) {
+      case "idle":
+        return "";
+      case "loading":
+        return $t`Loading…`;
+      case "failed":
+        return $t`Could not load this list.`;
+      case "ready":
+        return $t`No tracks are affected.`;
     }
+  });
+
+  /** Reads the contents again for a dialog that opens. The dialogs can do without. */
+  function readContents(done?: (contents: WholeContents) => void) {
+    const { id } = collection;
+    void read.load(() => app.library.collectionContents(id), {
+      keep: false,
+      ...(done && { done }),
+    });
   }
 
-  let preview = $state.raw<ArtistMergePreview>();
+  const mergePreview = new Loaded<ArtistMergePreview>();
+  const preview = $derived(fresh(mergePreview.state));
   let invalidCredits = $state(false);
-  let saving = $state(false);
-  let saveError = $state<UiMessage | null>(null);
-  let mergeError = $state<UiMessage | null>(null);
-  let submitting = $state(false);
-
-  let generation = 0;
+  const saving = new Task();
+  const merging = new Task();
+  const mergeError = $derived(
+    merging.error ??
+      (mergePreview.state.status === "failed"
+        ? msg`Could not load the merge preview. Check your connection and try again.`
+        : null),
+  );
 
   const addedAliases = $derived(
     preview?.retainedArtist.aliases.filter(
@@ -167,7 +165,7 @@
   );
   const canMerge = $derived(
     !!selectedMergeTarget &&
-      !submitting &&
+      !merging.running &&
       (collection.kind === "album" ||
         (!!preview &&
           preview.removedArtist.id === collection.id &&
@@ -189,7 +187,7 @@
 
   function openMoveTags() {
     movingTagIds = (collection.tags ?? []).map((tag) => tag.id);
-    moveTagsError = null;
+    movingTags.error = null;
     moveTagsDialog?.showModal();
   }
 
@@ -200,63 +198,70 @@
   }
 
   async function submitMoveTags() {
-    if (movingTags || movingTagIds.length === 0) {
+    if (movingTagIds.length === 0) {
       return;
     }
-    movingTags = true;
-    moveTagsError = null;
-    try {
-      await app.library.moveAlbumTagsToTracks(collection.id, movingTagIds);
+    const moved = await movingTags.run(
+      () => app.library.moveAlbumTagsToTracks(collection.id, movingTagIds),
+      msg`Could not move the tags`,
+    );
+    if (moved) {
       moveTagsDialog?.close();
-    } catch (cause) {
-      moveTagsError = errorMessage(cause, msg`Could not move the tags`);
-    } finally {
-      movingTags = false;
     }
   }
 
+  /** What is edited, as it is now: what a list showed may be out of date. */
+  const edited = new Loaded<Collection>();
+  const editable = $derived(edited.state.status === "ready");
+  const editError = $derived(
+    saving.error ??
+      (edited.state.status === "failed"
+        ? errorMessage(edited.state.error, msg`Could not load what to edit`)
+        : null),
+  );
+
   function edit() {
+    const known = collection;
     invalidCredits = false;
-    saveError = null;
-    title = collection.title;
-    sortName = collection.sortTitle ?? collection.sortName ?? "";
-    language = collection.language ?? "";
-    description = collection.description ?? "";
-    releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
-    aliases = [...(collection.aliases ?? [])];
-    aliasDraft = "";
+    saving.error = null;
     wordings = [];
-    if (collection.kind === "artist") {
-      void readContents().then((read) => {
-        if (read) {
-          wordings = creditWordings(read, collection.id).flatMap(
-            ({ creditedAs }) => creditedAs ?? [],
-          );
-        }
+    // Shows what is known at once, and lets it be edited once it is up to date.
+    fill(known);
+    void edited.load(() => app.library.latestCollection(known), {
+      keep: false,
+      done: fill,
+    });
+    if (known.kind === "artist") {
+      readContents((found) => {
+        wordings = creditWordings(found, known.id).flatMap(({ creditedAs }) => creditedAs ?? []);
       });
     }
-    app.library.rememberArtists(collection.credits ?? []);
-    credits = creditDrafts(collection.credits ?? []);
-    tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
   }
 
+  function fill(from: Collection) {
+    title = from.title;
+    sortName = from.sortTitle ?? from.sortName ?? "";
+    language = from.language ?? "";
+    description = from.description ?? "";
+    releaseDate = from.releaseDate ? formatReleaseDate(from.releaseDate) : "";
+    aliases = [...(from.aliases ?? [])];
+    aliasDraft = "";
+    app.library.rememberArtists(from.credits ?? []);
+    credits = creditDrafts(from.credits ?? []);
+    tagNames = (from.tags ?? []).map((tag) => tag.name);
+  }
+
   async function save() {
-    if (saving) {
+    if (!editable) {
       return;
     }
     if (collection.kind === "album" && !creditsAreValid(credits)) {
       invalidCredits = true;
       return;
     }
-    saving = true;
-    try {
-      await saveCollection();
+    if (await saving.run(saveCollection, msg`Could not save the changes`)) {
       dialog?.close();
-    } catch (cause) {
-      saveError = errorMessage(cause, msg`Could not save the changes`);
-    } finally {
-      saving = false;
     }
   }
 
@@ -290,36 +295,28 @@
     aliasDraft = "";
   }
 
-  async function selectTarget(target: { id: string; title: string } | undefined) {
-    const current = ++generation;
-    const id = target?.id ?? "";
+  function selectTarget(target: { id: string; title: string } | undefined) {
+    const { id } = collection;
     selectedMergeTarget = target;
-    mergeTarget = id;
-    preview = undefined;
-    mergeError = null;
-    if (!id || collection.kind !== "artist") {
+    mergeTarget = target?.id ?? "";
+    merging.error = null;
+    if (!target || collection.kind !== "artist") {
+      mergePreview.clear();
       return;
     }
-    try {
-      const result = await getArtistMergePreview(client, collection.id, id, preserveCreditedAs);
-      if (current === generation) {
-        preview = result;
-      }
-    } catch {
-      if (current === generation) {
-        mergeError = msg`Could not load the merge preview. Check your connection and try again.`;
-      }
-    }
+    void mergePreview.load(() => getArtistMergePreview(client, id, target.id, preserveCreditedAs), {
+      keep: false,
+    });
   }
 
   function openMerge(target?: { id: string; title: string }) {
-    if (submitting) {
+    if (merging.running) {
       return;
     }
     preserveCreditedAs = true;
-    void selectTarget(target);
+    selectTarget(target);
     if (kind === "album") {
-      void readContents();
+      readContents();
     }
     mergeDialog?.showModal();
   }
@@ -330,47 +327,45 @@
   }
 
   async function confirmMerge() {
-    if (!canMerge || !app.user) {
+    const { user } = app;
+    if (!canMerge || !user) {
       return;
     }
-    submitting = true;
     // Merging can take the collection, and this menu with it, off the page.
     const goneId = collection.id;
     const replacement = {
       kind: collection.kind as "album" | "artist",
       id: mergeTarget,
     };
-    try {
-      if (collection.kind === "artist") {
+    const merged = await merging.run(
+      async () => {
         if (!preview) {
+          await app.library.mergeAlbums(goneId, replacement.id);
+          mergeDialog?.close();
           return;
         }
-        if (!(await applyArtistMerge(client, app.user.id, preview, preserveCreditedAs))) {
-          preview = undefined;
-          mergeError = msg`Your library changed. Review the updated preview before merging.`;
-          return;
+        if (!(await applyArtistMerge(client, user.id, preview, preserveCreditedAs))) {
+          throw new LocalizedError(
+            msg`Your library changed. Review the updated preview before merging.`,
+          );
         }
-        preview = undefined;
+        mergePreview.clear();
         mergeDialog?.close();
         await app.sync().catch((error: unknown) => {
           app.error = errorMessage(error, msg`Could not refresh the library.`);
         });
-      } else {
-        await app.library.mergeAlbums(collection.id, mergeTarget);
-        mergeDialog?.close();
-      }
-    } catch (error) {
-      preview = undefined;
-      mergeError = errorMessage(error, msg`Could not merge.`);
-      return;
-    } finally {
-      submitting = false;
+      },
+      msg`Could not merge.`,
+    );
+    if (merged) {
+      await followReplacement(app, goneId, replacement);
+    } else {
+      mergePreview.clear();
     }
-    await followReplacement(app, goneId, replacement);
   }
 
   function openDelete() {
-    void readContents();
+    readContents();
     deleteDialog?.showModal();
   }
 
@@ -553,7 +548,7 @@
         type="button"
         disabled={collection.creditedTrackCount === 0 && !contents}
         onclick={() => {
-          void splitDialog?.open();
+          splitDialog?.open();
         }}
       >
         <span {...style("icon-lucide--split")}></span>
@@ -601,44 +596,52 @@
     <ModalHeader id={`collection-dialog-title-${instanceId}`}>
       {collection.kind === "artist" ? $t`Edit artist` : $t`Edit album`}
     </ModalHeader>
-    <label {...style("form-field")}>
-      {$t`Title`}
-      <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
-    </label>
-    <label {...style("form-field")}>
-      {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
-      <input {...style("form-control")} maxlength={TEXT_MAX_LENGTH} bind:value={sortName} />
-    </label>
-    <LanguageField id={`collection-${instanceId}-language`} bind:value={language} />
-    <label {...style("form-field")}>
-      {$t`Description`}
-      <textarea {...style("form-control")} maxlength={LONG_TEXT_MAX_LENGTH} bind:value={description}
-      ></textarea>
-    </label>
-    {#if collection.kind === "album"}
+    <fieldset
+      {...style("contents")}
+      disabled={!editable}
+      aria-busy={edited.state.status === "loading"}
+    >
       <label {...style("form-field")}>
-        {$t`Release date`}
-        <ReleaseDateInput bind:value={releaseDate} />
+        {$t`Title`}
+        <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
       </label>
-      <CreditEditor bind:credits id={`album-${instanceId}`} />
-      {#if invalidCredits && !creditsAreValid(credits)}
-        <p {...style("text-danger")} role="alert">
-          {$t`Choose an artist for every contributor and credit a primary artist`}
-        </p>
+      <label {...style("form-field")}>
+        {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
+        <input {...style("form-control")} maxlength={TEXT_MAX_LENGTH} bind:value={sortName} />
+      </label>
+      <LanguageField id={`collection-${instanceId}-language`} bind:value={language} />
+      <label {...style("form-field")}>
+        {$t`Description`}
+        <textarea
+          {...style("form-control")}
+          maxlength={LONG_TEXT_MAX_LENGTH}
+          bind:value={description}></textarea>
+      </label>
+      {#if collection.kind === "album"}
+        <label {...style("form-field")}>
+          {$t`Release date`}
+          <ReleaseDateInput bind:value={releaseDate} />
+        </label>
+        <CreditEditor bind:credits id={`album-${instanceId}`} />
+        {#if invalidCredits && !creditsAreValid(credits)}
+          <p {...style("text-danger")} role="alert">
+            {$t`Choose an artist for every contributor and credit a primary artist`}
+          </p>
+        {/if}
+        <TagEditor bind:names={tagNames} id={`album-${instanceId}`} />
+      {:else if collection.kind === "artist"}
+        <AliasEditor
+          bind:aliases
+          bind:draft={aliasDraft}
+          id={`artist-${instanceId}-alias`}
+          artistName={title}
+          {wordings}
+        />
       {/if}
-      <TagEditor bind:names={tagNames} id={`album-${instanceId}`} />
-    {:else if collection.kind === "artist"}
-      <AliasEditor
-        bind:aliases
-        bind:draft={aliasDraft}
-        id={`artist-${instanceId}-alias`}
-        artistName={title}
-        {wordings}
-      />
-    {/if}
-    {#if saveError}
+    </fieldset>
+    {#if editError}
       <p {...style("text-sm text-danger")} role="alert">
-        {typeof saveError === "string" ? saveError : $t(saveError)}
+        {typeof editError === "string" ? editError : $t(editError)}
       </p>
     {/if}
     <div {...style("modal-actions")}>
@@ -651,8 +654,8 @@
       >
         {$t`Cancel`}
       </button>
-      <button {...style("button-primary")} type="submit" disabled={saving}>
-        {saving ? $t`Saving…` : $t`Save`}
+      <button {...style("button-primary")} type="submit" disabled={!editable || saving.running}>
+        {saving.running ? $t`Saving…` : $t`Save`}
       </button>
     </div>
   </form>
@@ -681,7 +684,7 @@
           search={mergeTargets.search}
           selected={mergeTarget || null}
           onselect={(option) => {
-            void selectTarget({
+            selectTarget({
               id: option.id,
               title: option.label,
             });
@@ -716,10 +719,10 @@
             type="checkbox"
             {...style("mt-0.5")}
             checked={preserveCreditedAs}
-            disabled={submitting}
+            disabled={merging.running}
             onchange={(event) => {
               preserveCreditedAs = event.currentTarget.checked;
-              void selectTarget(selectedMergeTarget);
+              selectTarget(selectedMergeTarget);
             }}
           />
           <span>
@@ -737,7 +740,7 @@
           {...style("button-secondary")}
           type="button"
           onclick={() => {
-            void selectTarget(selectedMergeTarget);
+            selectTarget(selectedMergeTarget);
           }}
         >
           {$t`Try again`}
@@ -845,7 +848,7 @@
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={submitting}
+        disabled={merging.running}
         onclick={() => {
           mergeDialog?.close();
         }}
@@ -895,16 +898,16 @@
         </label>
       {/each}
     </div>
-    {#if moveTagsError}
+    {#if movingTags.error}
       <p role="alert" {...style("text-danger")}>
-        {typeof moveTagsError === "string" ? moveTagsError : $t(moveTagsError)}
+        {typeof movingTags.error === "string" ? movingTags.error : $t(movingTags.error)}
       </p>
     {/if}
     <div {...style("modal-actions")}>
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={movingTags}
+        disabled={movingTags.running}
         onclick={() => {
           moveTagsDialog?.close();
         }}
@@ -914,9 +917,9 @@
       <button
         {...style("button-primary")}
         type="submit"
-        disabled={movingTags || movingTagIds.length === 0}
+        disabled={movingTags.running || movingTagIds.length === 0}
       >
-        {movingTags ? $t`Moving…` : $t`Move to tracks`}
+        {movingTags.running ? $t`Moving…` : $t`Move to tracks`}
       </button>
     </div>
   </form>
@@ -962,13 +965,7 @@
         </ul>
       {:else}
         <p {...style("text-sm text-muted")}>
-          {reading
-            ? $t`Loading…`
-            : readFailed
-              ? $t`Could not load this list.`
-              : contents
-                ? $t`No tracks are affected.`
-                : ""}
+          {affectedNote}
         </p>
       {/if}
     </section>

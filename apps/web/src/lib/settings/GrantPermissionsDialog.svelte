@@ -2,7 +2,7 @@
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import PermissionChoices from "#lib/oauth/PermissionChoices.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
@@ -19,8 +19,8 @@
   let element = $state<HTMLDialogElement>();
   let grant = $state.raw<AccountGrant>();
   let chosen = $state<string[]>([]);
-  let pending = $state(false);
-  let error = $state<UiMessage>();
+
+  const saving = new Task();
 
   const optional = $derived(grant?.optionalScopes ?? []);
   const required = $derived(grant?.scopes.filter((scope) => !optional.includes(scope)) ?? []);
@@ -28,23 +28,21 @@
   export function open(next: AccountGrant) {
     grant = next;
     chosen = next.scopes.filter((scope) => next.optionalScopes?.includes(scope));
-    error = undefined;
+    saving.error = null;
     element?.showModal();
   }
 
   async function save() {
-    if (!grant) {
+    const edited = grant;
+    if (!edited) {
       return;
     }
-    pending = true;
-    error = undefined;
-    try {
-      await onsave(grant, chosen);
+    const saved = await saving.run(
+      () => onsave(edited, chosen),
+      msg`Could not change the permissions.`,
+    );
+    if (saved) {
       element?.close();
-    } catch (reason) {
-      error = errorMessage(reason, msg`Could not change the permissions.`);
-    } finally {
-      pending = false;
     }
   }
 </script>
@@ -70,25 +68,30 @@
           {$t`Some agents show new tools only after you connect them again.`}
         {/if}
       </p>
-      <PermissionChoices {required} {optional} disabled={pending} bind:chosen />
+      <PermissionChoices {required} {optional} disabled={saving.running} bind:chosen />
     {/if}
-    {#if error}
+    {#if saving.error}
       <p role="alert" {...style("text-sm text-danger")}>
-        {typeof error === "string" ? error : $t(error)}
+        {typeof saving.error === "string" ? saving.error : $t(saving.error)}
       </p>
     {/if}
     <div {...style("modal-actions")}>
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={pending}
+        disabled={saving.running}
         onclick={() => {
           element?.close();
         }}
       >
         {$t`Cancel`}
       </button>
-      <button {...style("button-primary")} type="submit" disabled={pending} aria-busy={pending}>
+      <button
+        {...style("button-primary")}
+        type="submit"
+        disabled={saving.running}
+        aria-busy={saving.running}
+      >
         {$t`Save`}
       </button>
     </div>

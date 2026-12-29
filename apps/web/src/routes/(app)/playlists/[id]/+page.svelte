@@ -5,9 +5,9 @@
   import { useCollectionPage } from "#lib/library/collection-page.svelte.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CollectionLoading from "#lib/library/CollectionLoading.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import PlaylistActions from "#lib/library/PlaylistActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -15,7 +15,6 @@
   const data = useCollectionPage(app, "playlist");
 
   const collection = $derived(data.collection);
-  const tracks = $derived(data.tracks);
   const entryIds = $derived(data.entryIds);
 </script>
 
@@ -32,16 +31,16 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!(data.complete ? tracks.length : data.total)}
+          disabled={!data.total}
           onclick={() => {
             const source = {
               kind: "playlist",
               id: collection.id,
             } as const;
-            if (!data.complete) {
+            if (!data.whole) {
               void app.player.playListed(app.library.tracksToPlay(collection), source);
-            } else if (tracks[0]) {
-              app.player.play(tracks[0], tracks, {
+            } else if (data.whole.tracks[0]) {
+              app.player.play(data.whole.tracks[0], data.whole.tracks, {
                 source,
               });
             }
@@ -55,25 +54,25 @@
     </CollectionHero>
     <TrackList
       tracks={data.rows}
-      queue={async () => (data.complete ? tracks : await app.library.tracksToPlay(collection))}
+      queue={async () => data.whole?.tracks ?? (await app.library.tracksToPlay(collection))}
       {entryIds}
       playlistId={collection.id}
     />
-    {#if data.failed}
-      <LoadFailed onretry={data.retry} />
-    {/if}
+    <!-- Tells where some of the tracks could not be read. -->
+    <LoadState of={data} />
   </div>
-{:else if data.failed}
-  <LoadFailed onretry={data.retry} />
-{:else if data.pending}
-  <CollectionLoading kind="playlist" />
 {:else}
-  <div {...style("page-container empty-state")}>
-    <h1 {...style("not-found-title")}>
-      {$t`Playlist not found`}
-    </h1>
-    <a href={client.href("/playlists")}>
-      {$t`Return to playlists`}
-    </a>
-  </div>
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionLoading kind="playlist" />
+    {/snippet}
+    <div {...style("page-container empty-state")}>
+      <h1 {...style("not-found-title")}>
+        {$t`Playlist not found`}
+      </h1>
+      <a href={client.href("/playlists")}>
+        {$t`Return to playlists`}
+      </a>
+    </div>
+  </LoadState>
 {/if}

@@ -4,6 +4,10 @@
   import { style } from "stillwind/svelte";
 
   import { ApiRequestError } from "#lib/api.ts";
+  import { LocalizedError } from "#lib/i18n.ts";
+  import { failureOf, shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform } from "#platform/client";
@@ -18,9 +22,10 @@
   // Only browser sessions can edit the policy; token-authenticated native apps show it read-only.
   const nativeClient = platform === "native";
 
-  let saved = $state<LibraryPolicy | null>(null);
+  const policy = new Loaded<LibraryPolicy>();
+  const saved = $derived(shown(policy.state));
   let text = $state("");
-  let saving = $state(false);
+  const saving = new Task();
   let loadedFor: string | null = null;
 
   $effect(() => {
@@ -29,35 +34,40 @@
       return;
     }
     loadedFor = account;
-    getPolicy(client).then(
-      (policy) => {
-        saved = policy;
-        text = policy.text;
-      },
-      () => {
-        feedback.fail(msg`Could not load the library policy`);
-      },
-    );
+    void load();
   });
 
-  async function save() {
-    if (!saved) {
-      return;
+  async function load() {
+    await policy.load(() => getPolicy(client), {
+      done: (read) => {
+        text = read.text;
+      },
+    });
+    if (failureOf(policy.state)) {
+      feedback.fail(msg`Could not load the library policy`);
     }
-    feedback.clear();
-    saving = true;
+  }
+
+  /** Saves the policy over the one that was read, unless that was changed elsewhere since. */
+  async function replace(baseVersion: LibraryPolicy["version"]) {
+    let updated;
     try {
-      saved = await savePolicy(client, { text, baseVersion: saved.version });
-      text = saved.text;
-      feedback.succeed(msg`Library policy saved`);
+      updated = await savePolicy(client, { text, baseVersion });
     } catch (cause) {
-      feedback.fail(
+      throw new LocalizedError(
         cause instanceof ApiRequestError && cause.status === 409
           ? msg`The policy was updated elsewhere. Copy your changes, then reload the page.`
           : msg`Could not save the library policy`,
       );
-    } finally {
-      saving = false;
+    }
+    policy.set(updated);
+    text = updated.text;
+  }
+
+  async function save() {
+    if (saved) {
+      const { version } = saved;
+      await saving.run(() => feedback.run(() => replace(version), msg`Library policy saved`));
     }
   }
 </script>
@@ -80,14 +90,14 @@
       rows="6"
       maxlength={LIMITS.policyText}
       readonly={nativeClient}
-      disabled={!saved || saving}
+      disabled={!saved || saving.running}
       placeholder={$t`For example: Keep "feat." as each release prints it. Leave the genre empty.`}
       bind:value={text}></textarea>
     {#if !nativeClient}
       <button
         {...style("justify-self-end button-secondary button-fit")}
         type="submit"
-        disabled={!app.online || !saved || saving || text === saved.text}
+        disabled={!app.online || !saved || saving.running || text === saved.text}
       >
         {$t`Save policy`}
       </button>

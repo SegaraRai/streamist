@@ -2,7 +2,9 @@ import type { Collection, TagView, Track } from "@streamist/client";
 import { artistNameKey, type PublicLibraryEntity } from "@streamist/core/library";
 import { sortByNameSimilarity } from "@streamist/core/text";
 
-import type { LibraryContents } from "./library-contents.ts";
+import type { Load } from "#lib/loading/load.ts";
+
+import { asWhole, type LibraryContents, type WholeContents } from "./library-contents.ts";
 import { collectionDetail, collectionsOf } from "./library-query.ts";
 import type { LibraryReader, NamedArtist, PlayedRequest } from "./library-reader.ts";
 
@@ -20,8 +22,13 @@ export class DeviceLibrary implements LibraryReader {
     this.#contents = contents;
   }
 
-  contentsOf(): LibraryContents {
-    return this.#contents();
+  /** What this device has is all that there is for now. */
+  stateOf(): Load<WholeContents> {
+    return {
+      status: "ready",
+      value: asWhole(this.#contents()),
+      refresh: null,
+    };
   }
 
   get entities(): readonly PublicLibraryEntity[] {
@@ -45,7 +52,11 @@ export class DeviceLibrary implements LibraryReader {
     );
   }
 
-  collectionContents(): Promise<LibraryContents> {
+  collectionContents(): Promise<WholeContents> {
+    return Promise.resolve(asWhole(this.#contents()));
+  }
+
+  entityContents(): Promise<LibraryContents> {
     return Promise.resolve(this.#contents());
   }
 

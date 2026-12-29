@@ -25,7 +25,7 @@ msgstr "Album"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
-#: src/routes/(public)/(web)/register/+page.svelte:143
+#: src/routes/(public)/(web)/register/+page.svelte:146
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
@@ -69,7 +69,7 @@ msgstr "Change metadata, playlists, and profiles, and delete music."
 msgid "Change your display name and language."
 msgstr "Change your display name and language."
 
-#: src/routes/(public)/(web)/register/+page.svelte:106
+#: src/routes/(public)/(web)/register/+page.svelte:109
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "Choose a username and register a passkey. No password needed."
 
@@ -81,7 +81,7 @@ msgstr "Choose what this app can do. You can change this or disconnect it in Set
 msgid "Close this page and start again from the app."
 msgstr "Close this page and start again from the app."
 
-#: src/routes/(public)/(web)/register/+page.svelte:123
+#: src/routes/(public)/(web)/register/+page.svelte:126
 msgid "Code"
 msgstr "Code"
 
@@ -114,7 +114,7 @@ msgstr "Connected app"
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Continue"
 msgstr "Continue"
 
@@ -142,7 +142,7 @@ msgstr "Copy"
 msgid "Copy this code into your terminal"
 msgstr "Copy this code into your terminal"
 
-#: src/routes/(public)/(web)/register/+page.svelte:43
+#: src/routes/(public)/(web)/register/+page.svelte:47
 msgid "Could not check the link"
 msgstr "Could not check the link"
 
@@ -158,7 +158,7 @@ msgstr "Create and revoke invitation links."
 msgid "Create link"
 msgstr "Create link"
 
-#: src/routes/(public)/(web)/register/+page.svelte:102
+#: src/routes/(public)/(web)/register/+page.svelte:105
 msgid "Create your library"
 msgstr "Create your library"
 
@@ -202,7 +202,7 @@ msgstr "Edit your account details"
 msgid "Edit your library"
 msgstr "Edit your library"
 
-#: src/routes/(public)/(web)/register/+page.svelte:107
+#: src/routes/(public)/(web)/register/+page.svelte:110
 msgid "Enter the code from the link you received."
 msgstr "Enter the code from the link you received."
 
@@ -262,7 +262,7 @@ msgstr "Its tracks stay in the library."
 msgid "Its tracks, images and files are deleted too."
 msgstr "Its tracks, images and files are deleted too."
 
-#: src/routes/(public)/(web)/register/+page.svelte:102
+#: src/routes/(public)/(web)/register/+page.svelte:105
 msgid "Join this Streamist"
 msgstr "Join this Streamist"
 
@@ -396,7 +396,7 @@ msgstr "Playback"
 msgid "Playlist"
 msgstr "Playlist"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Please wait…"
 msgstr "Please wait…"
 
@@ -424,15 +424,15 @@ msgstr "Receives its credits, aliases and images"
 msgid "Receives its tracks and images"
 msgstr "Receives its tracks and images"
 
-#: src/routes/(public)/(web)/register/+page.svelte:81
+#: src/routes/(public)/(web)/register/+page.svelte:84
 msgid "Register"
 msgstr "Register"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Register passkey"
 msgstr "Register passkey"
 
-#: src/routes/(public)/(web)/register/+page.svelte:62
+#: src/routes/(public)/(web)/register/+page.svelte:67
 msgid "Registration failed"
 msgstr "Registration failed"
 
@@ -521,7 +521,7 @@ msgstr "Streamist could not get the app's details. Start again from the app in a
 msgid "Tag"
 msgstr "Tag"
 
-#: src/routes/(public)/(web)/register/+page.svelte:30
+#: src/routes/(public)/(web)/register/+page.svelte:31
 msgid "That username is already taken."
 msgstr "That username is already taken."
 
@@ -587,7 +587,7 @@ msgstr "This app runs on your computer. Connect it if you just started it."
 msgid "This device"
 msgstr "This device"
 
-#: src/routes/(public)/(web)/register/+page.svelte:27
+#: src/routes/(public)/(web)/register/+page.svelte:28
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "This link does not work or has expired. Ask for a new one."
 
@@ -616,7 +616,7 @@ msgid "Upload files"
 msgstr "Upload files"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:345
-#: src/routes/(public)/(web)/register/+page.svelte:111
+#: src/routes/(public)/(web)/register/+page.svelte:114
 msgid "Username"
 msgstr "Username"
 

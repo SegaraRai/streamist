@@ -3,7 +3,7 @@
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
 
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
 
   import ModalDialog from "./ModalDialog.svelte";
   import ModalHeader from "./ModalHeader.svelte";
@@ -26,14 +26,13 @@
     onconfirm: () => void | Promise<void>;
   } = $props();
 
-  let pending = $state(false);
-  let error = $state<UiMessage>();
+  const task = new Task();
 
   // Clear any previous error message when the dialog closes.
   $effect(() => {
     const dialog = element;
     const clear = () => {
-      error = undefined;
+      task.error = null;
     };
     dialog?.addEventListener("close", clear);
     return () => {
@@ -42,15 +41,8 @@
   });
 
   async function confirmAction() {
-    pending = true;
-    error = undefined;
-    try {
-      await onconfirm();
+    if (await task.run(onconfirm, msg`Could not complete this action.`)) {
       element?.close();
-    } catch (reason) {
-      error = errorMessage(reason, msg`Could not complete this action.`);
-    } finally {
-      pending = false;
     }
   }
 </script>
@@ -73,16 +65,16 @@
         {@render message()}
       {/if}
     </p>
-    {#if error}
+    {#if task.error}
       <p role="alert" {...style("text-sm text-danger")}>
-        {typeof error === "string" ? error : $t(error)}
+        {typeof task.error === "string" ? task.error : $t(task.error)}
       </p>
     {/if}
     <div {...style("modal-actions")}>
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={pending}
+        disabled={task.running}
         onclick={() => element?.close()}
       >
         {$t`Cancel`}
@@ -90,8 +82,8 @@
       <button
         {...style("button-primary data-[danger=true]:text-white data-[danger=true]:bg-danger")}
         type="submit"
-        disabled={pending}
-        aria-busy={pending}
+        disabled={task.running}
+        aria-busy={task.running}
         data-danger={danger}
       >
         {confirmLabel}

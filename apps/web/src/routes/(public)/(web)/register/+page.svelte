@@ -9,7 +9,8 @@
   import { ApiRequestError } from "#lib/api.ts";
   import { lookupRegistrationLink, registerPasskey, type RegistrationLink } from "#lib/auth.ts";
   import { useClient } from "#lib/client-context.svelte.ts";
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { LocalizedError } from "#lib/i18n.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import AuthLayout from "#lib/ui/AuthLayout.svelte";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
@@ -19,50 +20,52 @@
   let code = $state("");
   let link = $state<RegistrationLink | null>(null);
   let username = $state("");
-  let pending = $state(false);
-  let error = $state<UiMessage | null>(null);
+  const task = new Task();
 
-  function failure(reason: unknown, fallback: Parameters<typeof errorMessage>[1]): UiMessage {
+  /** Tells what the server refuses in the words of this page. */
+  function refusal(reason: unknown): unknown {
     if (reason instanceof ApiRequestError && [403, 404].includes(reason.status)) {
-      return msg`This link does not work or has expired. Ask for a new one.`;
+      return new LocalizedError(msg`This link does not work or has expired. Ask for a new one.`);
     }
     if (reason instanceof ApiRequestError && reason.status === 409) {
-      return msg`That username is already taken.`;
+      return new LocalizedError(msg`That username is already taken.`);
     }
-    return errorMessage(reason, fallback);
+    return reason;
   }
 
   async function lookup() {
-    pending = true;
-    error = null;
-    try {
-      link = await lookupRegistrationLink(client, code.trim());
-      username = link.username ?? "";
-    } catch (reason) {
-      link = null;
-      error = failure(reason, msg`Could not check the link`);
-    } finally {
-      pending = false;
-    }
+    link = null;
+    await task.run(
+      async () => {
+        try {
+          link = await lookupRegistrationLink(client, code.trim());
+          username = link.username ?? "";
+        } catch (reason) {
+          throw refusal(reason);
+        }
+      },
+      msg`Could not check the link`,
+    );
   }
 
   async function register() {
-    pending = true;
-    error = null;
-    try {
-      await registerPasskey(client, {
-        username,
-        code: code.trim(),
-      });
-      await goto("/", {
-        replace: true,
-        refreshAll: true,
-      });
-    } catch (reason) {
-      error = failure(reason, msg`Registration failed`);
-    } finally {
-      pending = false;
-    }
+    await task.run(
+      async () => {
+        try {
+          await registerPasskey(client, {
+            username,
+            code: code.trim(),
+          });
+          await goto("/", {
+            replace: true,
+            refreshAll: true,
+          });
+        } catch (reason) {
+          throw refusal(reason);
+        }
+      },
+      msg`Registration failed`,
+    );
   }
 
   onMount(() => {
@@ -130,14 +133,14 @@
         />
       </label>
     {/if}
-    {#if error}
+    {#if task.error}
       <p {...style("mt-4 w-full text-left text-danger")} role="alert">
-        {typeof error === "string" ? error : $t(error)}
+        {typeof task.error === "string" ? task.error : $t(task.error)}
       </p>
     {/if}
-    <button {...style("mt-8 button-primary button-full")} type="submit" disabled={pending}>
+    <button {...style("mt-8 button-primary button-full")} type="submit" disabled={task.running}>
       <span {...style("icon-lucide--user-key text-xl")}></span>
-      {pending ? $t`Please wait…` : link ? $t`Register passkey` : $t`Continue`}
+      {task.running ? $t`Please wait…` : link ? $t`Register passkey` : $t`Continue`}
     </button>
     <a {...style("mt-4 text-xs link-muted")} href="/login">
       {$t`Already have an account?`}

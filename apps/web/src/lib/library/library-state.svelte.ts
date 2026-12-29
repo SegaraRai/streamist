@@ -24,6 +24,7 @@ import {
   libraryContents,
   partOf,
   type LibraryContents,
+  type WholeContents,
 } from "#lib/library/library-contents.ts";
 import { collectionsOf } from "#lib/library/library-query.ts";
 import type {
@@ -35,6 +36,7 @@ import type {
 import { isPendingEntry, readableCommands } from "#lib/library/pending-commands.ts";
 import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
+import { shown, type Load } from "#lib/loading/load.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import { savedEntities } from "#lib/offline/saved-entities.ts";
@@ -69,6 +71,14 @@ export interface LibraryHost {
   refreshMediaReadiness(): Promise<boolean>;
   /** Told of a request that failed, whether the server is out of reach or could not answer. */
   readFailed(error: unknown): void;
+}
+
+/** Refuses to edit what was deleted since it was shown. */
+function present<T>(entity: T | undefined): T {
+  if (!entity) {
+    throw new LocalizedError(msg`The requested item was not found.`);
+  }
+  return entity;
 }
 
 /**
@@ -258,12 +268,12 @@ export class LibraryState {
     const [pending, state] = await db.transaction("r", db.commands, db.state, () =>
       Promise.all([db.commands.orderBy("createdAt").toArray(), db.state.get("sync")]),
     );
-    const shown = [state?.updatedAt, ...pending.map(({ commandId }) => commandId)].join();
+    const now = [state?.updatedAt, ...pending.map(({ commandId }) => commandId)].join();
     // The host shows edits only once it has a copy of the library.
-    if (shown === this.#shown && (platform === "web" || this.#given !== null)) {
+    if (now === this.#shown && (platform === "web" || this.#given !== null)) {
       return;
     }
-    this.#shown = shown;
+    this.#shown = now;
     const commands = readableCommands(pending);
     const given = await this.#givePending(commands, state?.revision ?? 0);
     this.server.edited(given ? [] : commands);
@@ -368,24 +378,25 @@ export class LibraryState {
 
   // Reading the library.
 
-  /** What to show for a view. */
+  /** What there is for a view. */
+  stateOf(view: LibraryView): Load<WholeContents, LibraryContents> {
+    const state = this.#reader.stateOf(view);
+    return this.status === "error" && (state.status === "idle" || state.status === "loading")
+      ? {
+          status: "failed",
+          error: null,
+        }
+      : state;
+  }
+
+  /** What to show for a view, which may be nothing yet, old, or not all. */
   contentsOf(view: LibraryView): LibraryContents {
-    return this.#reader.contentsOf(view);
-  }
-
-  /** Whether `contentsOf` has all of a view. */
-  isWhole(view: LibraryView): boolean {
-    return !this.remote || this.server.page.isWhole(view);
-  }
-
-  /** Whether the server could not be asked for a view. */
-  hasFailed(view: LibraryView): boolean {
-    return this.remote && this.server.hasFailed(view);
+    return shown(this.stateOf(view)) ?? NO_LIBRARY;
   }
 
   /** What there is before anything is asked: the library on the device, or what a page came with. */
   get contents(): LibraryContents {
-    return this.remote ? this.server.seed : this.#device.contentsOf();
+    return this.remote ? this.server.seed : this.#offline;
   }
 
   /** For the player: what `contents` has, as `fetcher` gets the others. */
@@ -438,8 +449,28 @@ export class LibraryState {
   }
 
   /** Reads a collection with all its tracks and what they name, for a dialog about it. */
-  collectionContents(id: string): Promise<LibraryContents> {
+  collectionContents(id: string): Promise<WholeContents> {
     return this.#reader.collectionContents(id);
+  }
+
+  async #entityNow(id: string): Promise<LibraryContents> {
+    // The host of a native app answers with edits that wait to be sent; the server has to get them.
+    if (platform === "web" && this.#unsent.size > 0) {
+      await this.#host.sync().catch(() => {});
+    }
+    return this.#reader.entityContents(id);
+  }
+
+  /** Reads an album, artist or playlist as it is now, before it is edited. */
+  async latestCollection({ id }: Collection): Promise<Collection> {
+    const { collections } = await this.#entityNow(id);
+    return present(collections.find((collection) => collection.id === id));
+  }
+
+  /** Reads a track as it is now, before it is edited. */
+  async latestTrack({ id }: Track): Promise<Track> {
+    const { tracks } = await this.#entityNow(id);
+    return present(tracks.find((track) => track.id === id));
   }
 
   collectionById(kind: Collection["kind"], id: string): Collection | undefined {
@@ -529,7 +560,7 @@ export class LibraryState {
   }
 
   /** The tracks of an album, or those that credit an artist, among `contents`. */
-  tracksForCollection(collection: Collection, { tracks }: LibraryContents): Track[] {
+  tracksForCollection(collection: Collection, { tracks }: WholeContents): Track[] {
     return tracks.filter((track) =>
       collection.kind === "album"
         ? track.albumId === collection.id

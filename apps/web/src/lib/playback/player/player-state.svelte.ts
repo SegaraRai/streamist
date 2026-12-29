@@ -8,6 +8,7 @@ import { untrack } from "svelte";
 
 import type { TrackText } from "#lib/api.ts";
 import { errorMessage } from "#lib/i18n.ts";
+import { Turns } from "#lib/loading/turns.svelte.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { HostedPlayer } from "#lib/playback/host/hosted-environment.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
@@ -42,8 +43,10 @@ export class PlayerState extends PlayerCore {
   /** Bridge to the native host player when audio runs outside the webview. */
   readonly #hosted: HostedPlayer | null;
   #stopFollowing: (() => void) | null = null;
-  /** Counts what was chosen to play, so that a list that arrives late does not replace it. */
-  #choices = 0;
+  /** What was chosen to play: a list that arrives late does not replace a later choice. */
+  readonly #choices = new Turns((error) => {
+    this.#host.error = errorMessage(error, msg`Could not start playing`);
+  });
 
   constructor(host: PlayerHost) {
     const metadata = new PlayerMetadata(host);
@@ -192,7 +195,7 @@ export class PlayerState extends PlayerCore {
   }
 
   override play(...[track, context, options]: Parameters<PlayerCore["play"]>): Promise<void> {
-    this.#choices += 1;
+    this.#choices.start();
     this.#remember([track, ...(context ?? [])]);
     return super.play(track, context, options);
   }
@@ -211,28 +214,21 @@ export class PlayerState extends PlayerCore {
     source: PlaybackContext | null,
     { shuffled = false, from }: { shuffled?: boolean; from?: ListedTrack } = {},
   ): Promise<void> {
-    this.#choices += 1;
-    const choice = this.#choices;
-    let tracks: readonly ListedTrack[];
-    try {
-      tracks = await list;
-    } catch (error) {
-      if (choice === this.#choices) {
-        this.#host.error = errorMessage(error, msg`Could not start playing`);
-      }
-      return;
-    }
-    if (choice !== this.#choices) {
-      return;
-    }
-    const first = from ?? tracks[0];
-    if (shuffled) {
-      await this.playShuffled(tracks, source);
-    } else if (first) {
-      await this.play(first, tracks, {
-        source,
-      });
-    }
+    this.#choices.start();
+    let playing: Promise<void> | undefined;
+    await this.#choices.ask(
+      () => list,
+      (tracks) => {
+        const first = from ?? tracks[0];
+        playing = shuffled
+          ? this.playShuffled(tracks, source)
+          : first &&
+            this.play(first, tracks, {
+              source,
+            });
+      },
+    );
+    await playing;
   }
 
   #remember(tracks: readonly ListedTrack[]): void {

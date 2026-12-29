@@ -2,7 +2,10 @@ import type { Collection, TagView, Track } from "@streamist/client";
 import type { LibraryView } from "@streamist/core/library-part";
 import { untrack } from "svelte";
 
-import type { LibraryContents } from "./library-contents.ts";
+import { shown as valueOf, type Load, type Loadable } from "#lib/loading/load.ts";
+import { Loaded } from "#lib/loading/loaded.svelte.ts";
+
+import { NO_LIBRARY, type LibraryContents, type WholeContents } from "./library-contents.ts";
 import type { LibraryState } from "./library-state.svelte.ts";
 import type { RemoteList } from "./remote-list.svelte.ts";
 
@@ -36,21 +39,11 @@ export function watchLibrary(
   });
 }
 
-/**
- * Whether `list` has the server's answer to show. One that could not be read again keeps what it
- * showed, but not in place of another list that could not be read.
- */
-export function serverAnswered(
-  library: LibraryState,
-  list: Pick<RemoteList<unknown>, "ready" | "failed" | "changing">,
-): boolean {
-  return library.remote && list.ready && !(list.failed && list.changing);
-}
-
 /** What a page of a view shows. */
 export function usePageView(library: LibraryState, view: () => LibraryView) {
   const shown = $derived(view());
-  const contents = $derived(library.contentsOf(shown));
+  const state = $derived(library.stateOf(shown));
+  const contents = $derived(valueOf(state) ?? NO_LIBRARY);
 
   $effect(() => {
     if (library.remote) {
@@ -61,12 +54,12 @@ export function usePageView(library: LibraryState, view: () => LibraryView) {
   watchLibrary(library, [library.server.page]);
 
   return {
+    get state(): Load<WholeContents, LibraryContents> {
+      return state;
+    },
+    /** What there is to show, which may be nothing yet, old, or not all. */
     get contents(): LibraryContents {
       return contents;
-    },
-    /** Whether it could not be read the last time; `contents` may have what was read before. */
-    get failed(): boolean {
-      return library.hasFailed(shown);
     },
     retry(): void {
       library.server.retry(shown);
@@ -82,45 +75,41 @@ export function useTracks(
   library: LibraryState,
   ids: () => readonly string[],
 ): (id: string) => Track | null | undefined {
-  let settled = $state(false);
+  const fetched = new Loaded<true>();
 
   $effect(() => {
-    let current = true;
-    settled = false;
-    void library.fetchTracks(ids()).then(() => {
-      if (current) {
-        settled = true;
-      }
-    });
-    return () => {
-      current = false;
-    };
+    void fetched.load(
+      async () => {
+        await library.fetchTracks(ids());
+        return true;
+      },
+      {
+        keep: false,
+      },
+    );
   });
 
-  return (id) => library.track(id) ?? (settled ? null : undefined);
+  return (id) => library.track(id) ?? (fetched.state.status === "ready" ? null : undefined);
 }
 
 /** All tags, with how many albums and tracks carry each. */
 export function useTags(library: LibraryState) {
-  const contents = $derived(library.contentsOf("settings"));
+  const state = $derived(library.stateOf("settings"));
+  const contents = $derived(valueOf(state) ?? NO_LIBRARY);
 
   $effect(() => {
     library.readTags();
   });
 
   return {
-    get contents(): LibraryContents {
-      return contents;
+    get state(): Loadable["state"] {
+      return state;
     },
     get all(): readonly TagView[] {
       return contents.tags;
     },
     get usage(): ReturnType<LibraryState["tagUsage"]> {
       return library.tagUsage();
-    },
-    /** Whether they could not be read the last time. */
-    get failed(): boolean {
-      return library.hasFailed("settings");
     },
     retry(): void {
       library.server.retry("settings");
@@ -138,8 +127,17 @@ export function useRecentPlaylists(library: LibraryState) {
     get all(): readonly Collection[] {
       return library.recentPlaylists();
     },
-    get status(): "ready" | "pending" | "failed" {
-      return library.remote ? library.server.recentPlaylistsStatus : "ready";
+    get state(): Loadable["state"] {
+      return library.remote
+        ? library.server.recentPlaylistsLoading.state
+        : {
+            status: "ready",
+            value: null,
+            refresh: null,
+          };
+    },
+    retry(): void {
+      library.server.recentPlaylistsLoading.retry();
     },
   };
 }

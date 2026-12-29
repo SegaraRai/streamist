@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { formatBytes } from "#lib/format.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
   import {
     OFFLINE_IMAGE_WIDTHS,
@@ -21,12 +22,13 @@
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   let clearDialog = $state<HTMLDialogElement>();
-  let reloadingLibrary = $state(false);
   /**
    * Estimated remaining browser storage quota in bytes. Always null in native apps because
    * offline files live in a host-managed directory whose free space is not queried here.
    */
   let deviceFree = $state<number | null>(null);
+
+  const reloading = new Task();
 
   $effect(() => {
     // Re-query storage estimate whenever offline byte usage changes.
@@ -201,14 +203,11 @@
       <button
         {...style("button-secondary button-fit max-split:self-start")}
         type="button"
-        disabled={!app.online || reloadingLibrary}
-        onclick={async () => {
-          reloadingLibrary = true;
-          try {
-            await feedback.run(() => app.reloadLibraryFromServer(), msg`Library reloaded`);
-          } finally {
-            reloadingLibrary = false;
-          }
+        disabled={!app.online || reloading.running}
+        onclick={() => {
+          void reloading.run(() =>
+            feedback.run(() => app.reloadLibraryFromServer(), msg`Library reloaded`),
+          );
         }}
       >
         {$t`Reload`}

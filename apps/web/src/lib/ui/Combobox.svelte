@@ -14,6 +14,9 @@
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
+  import { failureOf, isReading, shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { rest } from "#lib/loading/turns.svelte.ts";
   import { loadSearchReadings } from "#lib/search/load-readings.ts";
 
   import { scrollbar } from "./scrollbar.ts";
@@ -103,12 +106,11 @@
   /** The last option chosen, which another search may not find. */
   let chosen = $state.raw<ComboboxOption | null>(null);
   /** What `search` found last. */
-  let results = $state.raw<{
+  const found = new Loaded<{
     query: string;
     options: readonly ComboboxOption[];
-  } | null>(null);
-  /** Whether `search` is still to answer, or could not. */
-  let lookup = $state<"waiting" | "failed" | null>(null);
+  }>();
+  const results = $derived(shown(found.state));
   const known = $derived(results ? results.options : options);
   const selectedOption = $derived.by(() => {
     if (!selected) {
@@ -133,7 +135,7 @@
    * matches. Single-select mode filters by the current input (including the selected label);
    * add-only mode lists all non-excluded options until the user types.
    */
-  const found = $derived.by(() => {
+  const ranked = $derived.by(() => {
     const typed = typing || choosing ? normalized(query) : "";
     const offered = known.filter((option) => !exclude?.has(option.id));
     if (!typed) {
@@ -158,7 +160,7 @@
       )
       .slice(0, LIMIT);
   });
-  const matches = $derived(found.map(({ option }) => option));
+  const matches = $derived(ranked.map(({ option }) => option));
   /** Option matching the trimmed input case-insensitively. */
   const exactMatch = $derived(
     matches.find((option) => normalized(option.label) === normalized(query)) ?? null,
@@ -177,11 +179,13 @@
    * Active row index selected on Enter. Prioritizes the "Create" row over phonetic-only matches.
    */
   const active = $derived(
-    moved ?? (creatable && (found[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
+    moved ?? (creatable && (ranked[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
   );
   const expanded = $derived(open && rows > 0);
   /** Shown while there is nothing to choose from yet. */
-  const note = $derived(open && rows === 0 && lookup !== null);
+  const note = $derived(
+    open && rows === 0 && (isReading(found.state) || failureOf(found.state) !== null),
+  );
   const listId = $derived(`${id}-options`);
 
   // Sync input text to the selected option label whenever not actively typing.
@@ -220,45 +224,28 @@
     readings ??= await loadSearchReadings().catch(() => null);
   }
 
-  let pause: ReturnType<typeof setTimeout> | undefined;
-
-  /** Asks `search` for the typed text, once typing pauses. */
+  /** Asks `search` for the typed text, once typing rests for so long. */
   function lookUp(milliseconds: number) {
-    clearTimeout(pause);
     if (!search) {
       return;
     }
     const find = search;
-    lookup = "waiting";
-    pause = setTimeout(() => {
-      const asked = normalized(query);
-      if (!asked && options.length) {
-        results = null;
-        lookup = null;
-        return;
-      }
-      find(query.trim()).then(
-        (answer) => {
-          if (asked === normalized(query)) {
-            lookup = null;
-            results = {
-              query: asked,
-              options: answer,
-            };
-          }
-        },
-        () => {
-          // Typing on tries again.
-          if (asked === normalized(query)) {
-            lookup = "failed";
-          }
-        },
-      );
-    }, milliseconds);
+    const text = query.trim();
+    if (!text && options.length) {
+      found.clear();
+      return;
+    }
+    void found.load(async (signal) => {
+      await rest(milliseconds, signal);
+      return {
+        query: normalized(text),
+        options: await find(text),
+      };
+    });
   }
 
   $effect(() => () => {
-    clearTimeout(pause);
+    found.clear();
   });
 
   /** Opens the listbox and highlights the currently selected option if visible. */
@@ -471,7 +458,7 @@
       popover="manual"
       role="status"
     >
-      {lookup === "failed" ? $t`Could not load this list.` : $t`Loading…`}
+      {failureOf(found.state) ? $t`Could not load this list.` : $t`Loading…`}
     </p>
   {/if}
 </div>

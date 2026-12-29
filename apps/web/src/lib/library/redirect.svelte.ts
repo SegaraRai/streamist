@@ -1,8 +1,10 @@
 import { goto } from "$app/navigation";
 import type { EntityRedirectType } from "@streamist/core/api";
+import { untrack } from "svelte";
 
 import { lookupEntityRedirect } from "#lib/api.ts";
 import { collectionPath, type CollectionSubpage } from "#lib/library/collection-ref.ts";
+import { Loaded } from "#lib/loading/loaded.svelte.ts";
 import type { AppState } from "#lib/state.svelte.ts";
 
 /**
@@ -18,60 +20,62 @@ export function useCollectionRedirect(
     suffix?: CollectionSubpage;
   },
 ) {
-  let checking = $state(false);
-  let checkedId = $state<string | null>(null);
+  /** What was looked up last, and whether it led on to another page. */
+  const looked = new Loaded<{ id: string; moved: boolean }>();
+  const wanted = $derived(options.missing() ? options.id() : "");
+
+  /** Refreshes the local snapshot if the merge happened on another device or via CLI. */
+  async function follow(id: string, signal: AbortSignal) {
+    const targetId = await lookupEntityRedirect(app.client, options.entityType, id);
+    if (!targetId || targetId === id) {
+      return {
+        id,
+        moved: false,
+      };
+    }
+    if (!app.library.remote && !app.library.collectionById(options.entityType, targetId)) {
+      await app.sync().catch(() => {});
+    }
+    if (!signal.aborted) {
+      const target = collectionPath(
+        {
+          kind: options.entityType,
+          id: targetId,
+        },
+        options.suffix ?? "",
+      );
+      void goto(app.client.href(target), {
+        replace: true,
+      });
+    }
+    return {
+      id,
+      moved: true,
+    };
+  }
 
   $effect(() => {
-    const id = options.id();
-    if (!options.missing() || !id) {
-      checking = false;
-      checkedId = null;
-      return undefined;
-    }
-    if (checkedId === id) {
-      return undefined;
-    }
-    let cancelled = false;
-    checking = true;
-    void (async () => {
-      const targetId = await lookupEntityRedirect(app.client, options.entityType, id);
-      if (cancelled) {
-        return;
+    const id = wanted;
+    untrack(() => {
+      if (id) {
+        void looked.load((signal) => follow(id, signal));
+      } else {
+        looked.clear();
       }
-      checkedId = id;
-      if (targetId && targetId !== id) {
-        // Refresh the local snapshot if the merge happened on another device or via CLI.
-        if (!app.library.remote && !app.library.collectionById(options.entityType, targetId)) {
-          await app.sync().catch(() => {});
-          if (cancelled) {
-            return;
-          }
-        }
-        const suffix = options.suffix ?? "";
-        void goto(
-          app.client.href(
-            collectionPath(
-              {
-                kind: options.entityType,
-                id: targetId,
-              },
-              suffix,
-            ),
-          ),
-          { replace: true },
-        );
-        return;
-      }
-      checking = false;
-    })();
+    });
     return () => {
-      cancelled = true;
+      looked.clear();
     };
   });
 
   return {
-    get checking() {
-      return checking;
+    /** Whether it is still to be told that there is nothing here, from the moment it is missing. */
+    get checking(): boolean {
+      const { state } = looked;
+      return (
+        wanted !== "" &&
+        !(state.status === "ready" && !state.value.moved && state.value.id === wanted)
+      );
     },
   };
 }

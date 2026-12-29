@@ -57,8 +57,8 @@ msgstr "戻る (Alt+←)"
 msgid "Back or forward 5 seconds"
 msgstr "5秒戻る・進む"
 
-#: src/lib/ui/ConfirmDialog.svelte:88
-#: src/lib/ui/DestructiveConfirmDialog.svelte:80
+#: src/lib/ui/ConfirmDialog.svelte:80
+#: src/lib/ui/DestructiveConfirmDialog.svelte:72
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -127,8 +127,8 @@ msgstr "オフライン保存を変更できませんでした"
 msgid "Could not check for updates. Try again later."
 msgstr "アップデートを確認できませんでした。しばらくしてからもう一度お試しください。"
 
-#: src/lib/ui/ConfirmDialog.svelte:51
-#: src/lib/ui/DestructiveConfirmDialog.svelte:49
+#: src/lib/ui/ConfirmDialog.svelte:44
+#: src/lib/ui/DestructiveConfirmDialog.svelte:42
 msgid "Could not complete this action."
 msgstr "操作を完了できませんでした。"
 
@@ -136,9 +136,9 @@ msgstr "操作を完了できませんでした。"
 msgid "Could not install the update. Try again later."
 msgstr "アップデートをインストールできませんでした。しばらくしてからもう一度お試しください。"
 
-#: src/lib/ui/Combobox.svelte:474
-#: src/lib/ui/ListPlaceholder.svelte:10
-#: src/lib/ui/MenuLoading.svelte:18
+#: src/lib/loading/ListLoading.svelte:24
+#: src/lib/loading/MenuLoading.svelte:23
+#: src/lib/ui/Combobox.svelte:461
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
@@ -151,11 +151,11 @@ msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:456
+#: src/lib/ui/Combobox.svelte:443
 msgid "Create <0>{0}</0>"
 msgstr "<0>{0}</0> を作成"
 
-#: src/lib/ui/DestructiveConfirmDialog.svelte:83
+#: src/lib/ui/DestructiveConfirmDialog.svelte:80
 msgid "Delete"
 msgstr "削除"
 
@@ -208,7 +208,7 @@ msgstr "前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:71
+#: src/routes/(app)/+page.svelte:73
 msgid "Home"
 msgstr "ホーム"
 
@@ -253,9 +253,9 @@ msgstr "ライセンス"
 msgid "Lists and menus"
 msgstr "リストとメニュー"
 
-#: src/lib/ui/Combobox.svelte:474
-#: src/lib/ui/ListPlaceholder.svelte:10
-#: src/lib/ui/MenuLoading.svelte:22
+#: src/lib/loading/ListLoading.svelte:20
+#: src/lib/loading/MenuLoading.svelte:39
+#: src/lib/ui/Combobox.svelte:461
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -334,21 +334,21 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:142
+#: src/routes/(app)/+page.svelte:146
 msgid "Pause"
 msgstr "一時停止"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:174
+#: src/routes/(app)/+page.svelte:178
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/routes/(app)/+page.svelte:145
+#: src/routes/(app)/+page.svelte:149
 msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:175
+#: src/routes/(app)/+page.svelte:179
 msgid "Play {0}"
 msgstr "{0}を再生"
 
@@ -385,7 +385,7 @@ msgstr "プライベート、ロスレス、そしてどこからでも。"
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:227
+#: src/routes/(app)/+page.svelte:231
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -410,7 +410,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:144
+#: src/routes/(app)/+page.svelte:148
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -557,7 +557,8 @@ msgstr "別の場所でライブラリが変更されました。更新して再
 msgid "The link may be invalid, or the item may have been deleted."
 msgstr "リンクが無効か、対象の項目が削除された可能性があります。"
 
-#: src/lib/ui/feedback.svelte.ts:24
+#: src/lib/loading/task.svelte.ts:23
+#: src/lib/ui/feedback.svelte.ts:26
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
@@ -569,6 +570,10 @@ msgstr "ページを読み込めませんでした。少し時間をおいてお
 #: src/lib/i18n.ts:144
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
+
+#: src/lib/loading/LoadFailed.svelte:22
+msgid "The requested page could not be loaded."
+msgstr "要求されたページを読み込めませんでした。"
 
 #: src/lib/i18n.ts:124
 msgid "The server could not complete the request."
@@ -600,6 +605,10 @@ msgstr "このフォルダーが見つかりません。ドライブを接続す
 msgid "This is the latest version."
 msgstr "最新バージョンです。"
 
+#: src/lib/loading/LoadNote.svelte:14
+msgid "This may be out of date."
+msgstr "最新の内容ではない可能性があります。"
+
 #: src/routes/+error.svelte:69
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
@@ -628,11 +637,15 @@ msgstr "トラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/lib/ui/ListPlaceholder.svelte:13
+#: src/lib/loading/ListLoading.svelte:26
+#: src/lib/loading/LoadFailed.svelte:33
+#: src/lib/loading/LoadNote.svelte:24
+#: src/lib/loading/MenuLoading.svelte:35
 #: src/routes/+error.svelte:84
 msgid "Try again"
 msgstr "再試行"
 
+#: src/lib/loading/LoadFailed.svelte:19
 #: src/lib/state.svelte.ts:313
 #: src/lib/state.svelte.ts:358
 msgid "Unable to load library"
@@ -672,8 +685,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:233
-#: src/routes/(app)/+page.svelte:249
+#: src/routes/(app)/+page.svelte:237
+#: src/routes/(app)/+page.svelte:253
 msgid "View all"
 msgstr "すべて表示"
 
@@ -736,6 +749,6 @@ msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:243
+#: src/routes/(app)/+page.svelte:247
 msgid "Your tracks"
 msgstr "あなたのトラック"

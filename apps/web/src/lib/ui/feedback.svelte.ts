@@ -2,6 +2,8 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { getContext, setContext } from "svelte";
 
+import { LocalizedError } from "#lib/i18n.ts";
+
 const KEY = Symbol("page-feedback");
 
 /**
@@ -32,14 +34,17 @@ export class PageFeedback {
     this.message = null;
   }
 
-  /** Executes `action`, showing `success` on completion or a generic failure message on error. */
+  /**
+   * Executes `action`, showing `success` on completion. On error, shows the reason if it is meant
+   * for the user, or that the operation failed.
+   */
   async run(action: () => Promise<void>, success: MessageDescriptor): Promise<void> {
     this.clear();
     try {
       await action();
       this.succeed(success);
-    } catch {
-      this.fail();
+    } catch (error) {
+      this.fail(error instanceof LocalizedError ? error.descriptor : undefined);
     }
   }
 }

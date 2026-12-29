@@ -25,7 +25,7 @@ msgstr "アルバム"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロファイル、取り込み履歴。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:143
+#: src/routes/(public)/(web)/register/+page.svelte:146
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
@@ -69,7 +69,7 @@ msgstr "メタデータ、プレイリスト、プロファイルの変更と、
 msgid "Change your display name and language."
 msgstr "表示名と言語の変更。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:106
+#: src/routes/(public)/(web)/register/+page.svelte:109
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
@@ -81,7 +81,7 @@ msgstr "このアプリに許可する操作を選んでください。許可す
 msgid "Close this page and start again from the app."
 msgstr "このページを閉じて、アプリからもう一度始めてください。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:123
+#: src/routes/(public)/(web)/register/+page.svelte:126
 msgid "Code"
 msgstr "コード"
 
@@ -114,7 +114,7 @@ msgstr "連携中のアプリ"
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Continue"
 msgstr "続ける"
 
@@ -142,7 +142,7 @@ msgstr "コピー"
 msgid "Copy this code into your terminal"
 msgstr "このコードをターミナルにコピーしてください"
 
-#: src/routes/(public)/(web)/register/+page.svelte:43
+#: src/routes/(public)/(web)/register/+page.svelte:47
 msgid "Could not check the link"
 msgstr "リンクを確認できませんでした"
 
@@ -158,7 +158,7 @@ msgstr "招待リンクの作成と取り消し。"
 msgid "Create link"
 msgstr "リンクを作成"
 
-#: src/routes/(public)/(web)/register/+page.svelte:102
+#: src/routes/(public)/(web)/register/+page.svelte:105
 msgid "Create your library"
 msgstr "ライブラリを作成"
 
@@ -202,7 +202,7 @@ msgstr "アカウント情報の編集"
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
-#: src/routes/(public)/(web)/register/+page.svelte:107
+#: src/routes/(public)/(web)/register/+page.svelte:110
 msgid "Enter the code from the link you received."
 msgstr "受け取ったリンクに含まれるコードを入力してください。"
 
@@ -262,7 +262,7 @@ msgstr "曲はライブラリに残ります。"
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:102
+#: src/routes/(public)/(web)/register/+page.svelte:105
 msgid "Join this Streamist"
 msgstr "このStreamistに参加"
 
@@ -396,7 +396,7 @@ msgstr "再生"
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Please wait…"
 msgstr "お待ちください…"
 
@@ -424,15 +424,15 @@ msgstr "クレジット・別名・画像の移動先"
 msgid "Receives its tracks and images"
 msgstr "曲と画像の移動先"
 
-#: src/routes/(public)/(web)/register/+page.svelte:81
+#: src/routes/(public)/(web)/register/+page.svelte:84
 msgid "Register"
 msgstr "登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:140
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Register passkey"
 msgstr "パスキーを登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:62
+#: src/routes/(public)/(web)/register/+page.svelte:67
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
@@ -521,7 +521,7 @@ msgstr "アプリの情報を取得できませんでした。少し待ってか
 msgid "Tag"
 msgstr "タグ"
 
-#: src/routes/(public)/(web)/register/+page.svelte:30
+#: src/routes/(public)/(web)/register/+page.svelte:31
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
 
@@ -587,7 +587,7 @@ msgstr "このパソコンで動いているアプリです。自分で起動し
 msgid "This device"
 msgstr "この端末"
 
-#: src/routes/(public)/(web)/register/+page.svelte:27
+#: src/routes/(public)/(web)/register/+page.svelte:28
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "このリンクは使えないか、期限が切れています。新しいリンクをもらってください。"
 
@@ -616,7 +616,7 @@ msgid "Upload files"
 msgstr "ファイルのアップロード"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:345
-#: src/routes/(public)/(web)/register/+page.svelte:111
+#: src/routes/(public)/(web)/register/+page.svelte:114
 msgid "Username"
 msgstr "ユーザー名"
 

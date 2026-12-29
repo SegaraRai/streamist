@@ -7,6 +7,8 @@
   import AboutSection from "#lib/about/AboutSection.svelte";
   import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
   import { dateDisplay } from "#lib/dates.ts";
+  import { failureOf } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import AccountSection from "#lib/settings/AccountSection.svelte";
   import ConnectedAppsSection from "#lib/settings/ConnectedAppsSection.svelte";
   import DeviceSection from "#lib/settings/DeviceSection.svelte";
@@ -46,31 +48,34 @@
   let usage = $state<AccountUsage | null>(untrack(() => signins?.usage ?? null));
   let passkeys = $state<AccountPasskey[] | null>(untrack(() => signins?.passkeys ?? null));
   let grants = $state<AccountGrant[] | null>(untrack(() => signins?.grants ?? null));
-  let accountDataFailed = $state(false);
+  const account = new Loaded<true>();
   let loadedFor = $state<string | null>(null);
 
   $effect(() => {
     if (app.activeProfile?.kind === "managed") {
       void goto(client.href("/"));
     }
-    const account = app.user?.id ?? null;
-    if (account && loadedFor !== account) {
-      loadedFor = account;
+    const userId = app.user?.id ?? null;
+    if (userId && loadedFor !== userId) {
+      loadedFor = userId;
       void loadAccountData();
     }
   });
 
   async function loadAccountData() {
-    accountDataFailed = false;
-    try {
-      [sessions, usage, passkeys, grants] = await Promise.all([
+    await account.load(async (signal) => {
+      const read = await Promise.all([
         getSessions(client),
         getUsage(client),
         getPasskeys(client),
         getGrants(client),
       ]);
-    } catch {
-      accountDataFailed = true;
+      if (!signal.aborted) {
+        [sessions, usage, passkeys, grants] = read;
+      }
+      return true;
+    });
+    if (failureOf(account.state)) {
       feedback.fail();
     }
   }
@@ -124,7 +129,7 @@
     </SettingsSection>
     <PolicySection />
   {/if}
-  <PasskeysSection bind:passkeys {dates} failed={accountDataFailed} />
+  <PasskeysSection bind:passkeys {dates} loading={account} />
   <SettingsSection
     id="agents"
     title={$t`AI agents`}
@@ -132,8 +137,8 @@
   >
     <ConnectAgent />
   </SettingsSection>
-  <ConnectedAppsSection bind:grants {dates} failed={accountDataFailed} />
-  <SigninsSection bind:sessions {dates} failed={accountDataFailed} />
+  <ConnectedAppsSection bind:grants {dates} loading={account} />
+  <SigninsSection bind:sessions {dates} loading={account} />
   <AboutSection serverVersion={app.serverVersion} />
   <SignOutActions />
 </div>

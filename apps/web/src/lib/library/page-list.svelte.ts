@@ -2,10 +2,12 @@ import type { Collection, Track } from "@streamist/client";
 import type { ListKind } from "@streamist/core/library-part";
 import type { ListedTrack } from "@streamist/player";
 
+import { shown, type Loadable } from "#lib/loading/load.ts";
+
 import type { LibraryState } from "./library-state.svelte.ts";
 import { collectionListPageData, tracksPageData } from "./page-loads.ts";
 import type { RemoteList } from "./remote-list.svelte.ts";
-import { serverAnswered, watchLibrary } from "./watch-library.svelte.ts";
+import { watchLibrary } from "./watch-library.svelte.ts";
 
 /** Placeholders of a list whose length nothing told yet. */
 const UNKNOWN_LENGTH = 24;
@@ -28,28 +30,46 @@ function usePageList<T>(
   device: () => DeviceList<T>,
 ) {
   const held = $derived(device());
-  const answered = $derived(serverAnswered(library, list));
-  const failed = $derived(held.pending && !answered && library.remote && list.failed);
+  const answer = $derived(library.remote ? shown(list.state) : null);
+  const state = $derived.by((): Loadable["state"] => {
+    if (!library.remote) {
+      return {
+        status: "ready",
+        value: held,
+        refresh: null,
+      };
+    }
+    return answer || held.pending
+      ? list.state
+      : {
+          // What the page came with does until the server answers.
+          status: "ready",
+          value: held,
+          refresh: list.state.status === "failed" ? list.state : { status: "loading" },
+        };
+  });
   /** How many there are, or null as long as nothing told. */
   const total = $derived(
-    answered
-      ? list.items.length
+    answer
+      ? answer.items.length
       : held.pending
         ? (library.server.counts?.[kind] ?? null)
         : held.total,
   );
-  const items: readonly (T | undefined)[] = $derived(
-    answered
-      ? list.items
-      : failed
-        ? []
-        : held.pending
-          ? Array.from({ length: total ?? UNKNOWN_LENGTH }, () => undefined)
-          : Array.from(
-              { length: Math.max(held.total, held.items.length) },
-              (_, index) => held.items[index],
-            ),
-  );
+  const items: readonly (T | undefined)[] = $derived.by(() => {
+    if (answer) {
+      return answer.items;
+    }
+    if (state.status === "failed") {
+      return [];
+    }
+    return Array.from(
+      {
+        length: held.pending ? (total ?? UNKNOWN_LENGTH) : Math.max(held.total, held.items.length),
+      },
+      (_, index) => held.items[index],
+    );
+  });
 
   $effect(() => {
     if (library.remote) {
@@ -62,12 +82,11 @@ function usePageList<T>(
   watchLibrary(library, [list]);
 
   return {
-    /** Whether there is nothing to show because the server could not be asked. */
-    get failed(): boolean {
-      return failed;
+    get state(): Loadable["state"] {
+      return state;
     },
     retry(): void {
-      list.refresh();
+      list.retry();
     },
     get total(): number | null {
       return total;

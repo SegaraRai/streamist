@@ -10,8 +10,8 @@
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CollectionLoading from "#lib/library/CollectionLoading.svelte";
   import CreditList from "#lib/library/CreditList.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
 
@@ -20,7 +20,6 @@
   const data = useCollectionPage(app, "album");
 
   const collection = $derived(data.collection);
-  const tracks = $derived(data.tracks);
   const attachmentCount = $derived(
     collection ? app.library.albumAttachments(collection.id).length : 0,
   );
@@ -39,11 +38,14 @@
   });
   /** What plays on after a track, also while some of it is on its way. */
   const queue = async () =>
-    data.complete || !collection ? tracks : await app.library.tracksToPlay(collection);
+    data.whole?.tracks ?? (collection ? await app.library.tracksToPlay(collection) : []);
   // Total album duration in minutes, computed once all tracks are loaded.
   const minutes = $derived(
-    data.complete
-      ? Math.max(1, Math.round(tracks.reduce((sum, { duration }) => sum + duration, 0) / 60))
+    data.whole
+      ? Math.max(
+          1,
+          Math.round(data.whole.tracks.reduce((sum, { duration }) => sum + duration, 0) / 60),
+        )
       : null,
   );
   const details = $derived(
@@ -75,16 +77,16 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!(data.complete ? tracks.length : data.total)}
+          disabled={!data.total}
           onclick={() => {
             const source = {
               kind: "album",
               id: collection.id,
             } as const;
-            if (!data.complete) {
+            if (!data.whole) {
               void app.player.playListed(app.library.tracksToPlay(collection), source);
-            } else if (tracks[0]) {
-              app.player.play(tracks[0], tracks, {
+            } else if (data.whole.tracks[0]) {
+              app.player.play(data.whole.tracks[0], data.whole.tracks, {
                 source,
               });
             }
@@ -145,21 +147,21 @@
         showAlbum={false}
       />
     {/if}
-    {#if data.failed}
-      <LoadFailed onretry={data.retry} />
-    {/if}
+    <!-- Tells where some of the tracks could not be read. -->
+    <LoadState of={data} />
   </div>
-{:else if data.failed}
-  <LoadFailed onretry={data.retry} />
-{:else if data.pending}
-  <CollectionLoading kind="album" />
 {:else}
-  <div {...style("page-container empty-state")}>
-    <h1 {...style("not-found-title")}>
-      {$t`Album not found`}
-    </h1>
-    <a href={client.href("/albums")}>
-      {$t`Return to albums`}
-    </a>
-  </div>
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionLoading kind="album" />
+    {/snippet}
+    <div {...style("page-container empty-state")}>
+      <h1 {...style("not-found-title")}>
+        {$t`Album not found`}
+      </h1>
+      <a href={client.href("/albums")}>
+        {$t`Return to albums`}
+      </a>
+    </div>
+  </LoadState>
 {/if}

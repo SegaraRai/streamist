@@ -2,8 +2,8 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import MenuLoading from "#lib/loading/MenuLoading.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import MenuLoading from "#lib/ui/MenuLoading.svelte";
 
   import { useRecentPlaylists } from "./watch-library.svelte.ts";
 
@@ -29,15 +29,11 @@
 
   const all = $derived(recent.all.filter(({ id }) => id !== exclude));
   const playlists = $derived(all.slice(0, RECENT));
-  const hasOthers = $derived(all.length > playlists.length || recent.status !== "ready");
+  const settled = $derived(recent.state.status === "ready");
+  const hasOthers = $derived(all.length > playlists.length || !settled);
 </script>
 
-{#if recent.status !== "ready"}
-  <MenuLoading
-    rows={Math.min(RECENT, app.library.server.counts?.playlist ?? RECENT)}
-    failed={recent.status === "failed"}
-  />
-{/if}
+<MenuLoading of={recent} rows={Math.min(RECENT, app.library.server.counts?.playlist ?? RECENT)} />
 {#each playlists as playlist (playlist.id)}
   <button
     {...style("action-menu-item")}
@@ -53,7 +49,7 @@
     </span>
   </button>
 {/each}
-{#if playlists.length || recent.status !== "ready"}
+{#if playlists.length || !settled}
   <div {...style("action-menu-divider")} role="separator"></div>
 {/if}
 <button {...style("action-menu-item")} type="button" onclick={onother}>

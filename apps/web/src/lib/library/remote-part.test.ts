@@ -3,6 +3,8 @@ import type { LibraryView } from "@streamist/core/library-part";
 import type { LibraryCommandEnvelope } from "@streamist/core/management";
 import { expect, it, vi } from "vite-plus/test";
 
+import { failureOf, fresh, shown } from "#lib/loading/load.ts";
+
 import { RemotePart, type PartAnswer } from "./remote-part.svelte.ts";
 
 const ID = "0198ad68-0e00-7000-8000-000000000001";
@@ -64,7 +66,7 @@ const rename = (commandId: string, title: string) =>
     command: { type: "playlist.update", playlistId: ID, patch: { title } },
   }) as unknown as LibraryCommandEnvelope;
 
-const titleOf = (part: RemotePart) => part.contentsOf(VIEW)?.collections[0]?.title;
+const titleOf = (part: RemotePart) => shown(part.stateOf(VIEW))?.collections[0]?.title;
 
 it("shows an edit at once, and until an answer has it", async () => {
   const { state, read, answer } = server();
@@ -108,7 +110,7 @@ it("shows a view left before at once, and drops answers for another", async () =
   part.open(VIEW);
   await answer();
   part.open("home");
-  expect(part.contentsOf("home")).toBeNull();
+  expect(shown(part.stateOf("home"))).toBeNull();
   const [late] = waiting.splice(0);
   state.title = "Fog";
   part.open(VIEW);
@@ -117,7 +119,7 @@ it("shows a view left before at once, and drops answers for another", async () =
   late!.go();
   await Promise.resolve();
   expect(titleOf(part)).toBe("Fog");
-  expect(part.contentsOf("home")).toBeNull();
+  expect(shown(part.stateOf("home"))).toBeNull();
 });
 
 it("tells when the server cannot be read, and recovers", async () => {
@@ -125,11 +127,11 @@ it("tells when the server cannot be read, and recovers", async () => {
   const part = new RemotePart(read);
   part.open(VIEW);
   await answer(true);
-  await vi.waitFor(() => expect(part.failed).toBe(true));
+  await vi.waitFor(() => expect(part.stateOf(VIEW).status).toBe("failed"));
   expect(read).toHaveBeenCalledTimes(1);
   part.open(VIEW);
   await answer();
-  expect(part.failed).toBe(false);
+  expect(part.stateOf(VIEW).status).toBe("ready");
   expect(titleOf(part)).toBe("Rain");
 });
 
@@ -138,20 +140,20 @@ it("reads a view again that is opened after a change that nobody showed", async 
   const part = new RemotePart(read);
   part.open(VIEW);
   await answer();
-  expect(part.latest(VIEW)).not.toBeNull();
+  expect(fresh(part.stateOf(VIEW))).not.toBeNull();
   part.open(VIEW);
   expect(read).toHaveBeenCalledTimes(1);
 
   state.title = "Fog";
   part.outdate();
-  expect(part.latest(VIEW)).toBeNull();
+  expect(fresh(part.stateOf(VIEW))).toBeNull();
   part.open(VIEW);
   part.open(VIEW);
   expect(read).toHaveBeenCalledTimes(2);
   expect(titleOf(part)).toBe("Rain");
   await answer();
   expect(titleOf(part)).toBe("Fog");
-  expect(part.latest(VIEW)).not.toBeNull();
+  expect(fresh(part.stateOf(VIEW))).not.toBeNull();
 });
 
 it("does not take an answer from before a change for the latest", async () => {
@@ -161,5 +163,26 @@ it("does not take an answer from before a change for the latest", async () => {
   part.outdate();
   await answer();
   expect(titleOf(part)).toBe("Rain");
-  expect(part.latest(VIEW)).toBeNull();
+  expect(fresh(part.stateOf(VIEW))).toBeNull();
+});
+
+it("does not take the first tracks of a collection for all of it", async () => {
+  const rest = Promise.withResolvers<PartAnswer>();
+  const answerOf = (view: LibraryView): PartAnswer => ({
+    entities: [],
+    part: { view, counts: { album: 0, artist: 0, playlist: 0, track: 0 }, trackCounts: {} },
+  });
+  const part = new RemotePart((view, _signal, partly) => {
+    partly?.(answerOf(view));
+    return view === "home" ? Promise.resolve(answerOf(view)) : rest.promise;
+  });
+  // The view before has answered in full.
+  part.open("home");
+  await vi.waitFor(() => expect(fresh(part.stateOf("home"))).not.toBeNull());
+  part.open(VIEW);
+  expect(part.stateOf(VIEW)).toMatchObject({ status: "partial", rest: { status: "loading" } });
+  expect(fresh(part.stateOf(VIEW))).toBeNull();
+  rest.reject(new Error("500"));
+  await vi.waitFor(() => expect(failureOf(part.stateOf(VIEW))).not.toBeNull());
+  expect(part.stateOf(VIEW).status).toBe("partial");
 });

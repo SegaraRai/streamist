@@ -10,9 +10,15 @@ import { untrack } from "svelte";
 
 import { readList, readPart } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { libraryContents, type LibraryContents } from "#lib/library/library-contents.ts";
+import {
+  asWhole,
+  libraryContents,
+  type LibraryContents,
+  type WholeContents,
+} from "#lib/library/library-contents.ts";
 import { applyPendingCommands } from "#lib/library/pending-commands.ts";
-import type { ReportFailure } from "#lib/library/remote-list.svelte.ts";
+import type { Load } from "#lib/loading/load.ts";
+import { Turns, type ReportFailure } from "#lib/loading/turns.svelte.ts";
 
 /** Views kept so that returning to one shows it at once, while it is read again. */
 const KEPT_VIEWS = 8;
@@ -77,7 +83,7 @@ export function serverViews(client: () => ClientContext): ReadView {
 /** What the page of a view shows of a library that stays on the server. */
 export class RemotePart {
   readonly #read: ReadView;
-  readonly #onfail: ReportFailure | undefined;
+  readonly #turns: Turns;
   #view = $state<LibraryView | null>(null);
   #base = $state.raw<
     | (PartAnswer & {
@@ -91,13 +97,6 @@ export class RemotePart {
   #edits = $state.raw<readonly LibraryCommandEnvelope[]>([]);
   readonly #kept = new Map<LibraryView, PartAnswer>();
   #unsent: ReadonlySet<string> = new Set();
-  #abort = new AbortController();
-  /** Counts the changes of the library that were told, which of them was read for, and answered. */
-  #changes = 0;
-  #readFor = 0;
-  #answered = 0;
-  /** Whether the server could not be read the last time. What was read before is still shown. */
-  failed = $state(false);
 
   readonly #contents = $derived.by(() => {
     const base = this.#base;
@@ -111,22 +110,26 @@ export class RemotePart {
 
   constructor(read: ReadView, onfail?: ReportFailure) {
     this.#read = read;
-    this.#onfail = onfail;
+    this.#turns = new Turns(onfail);
   }
 
-  /** What `view` shows, or null until it is read. */
-  contentsOf(view: LibraryView): LibraryContents | null {
-    return this.#base?.view === view ? this.#contents : null;
-  }
-
-  /** The same, unless the library changed since it was read. */
-  latest(view: LibraryView): LibraryContents | null {
-    return this.#answered === this.#changes ? this.contentsOf(view) : null;
-  }
-
-  /** Whether all of `view` is there. */
-  isWhole(view: LibraryView): boolean {
-    return this.#base?.view === view && !this.#base.partly;
+  /** What there is of `view`. The first tracks of a long collection come before the others. */
+  stateOf(view: LibraryView): Load<WholeContents, LibraryContents> {
+    const contents = this.#contents;
+    if (contents && this.#base?.view === view) {
+      return this.#base.partly
+        ? {
+            status: "partial",
+            value: contents,
+            rest: this.#turns.reading,
+          }
+        : this.#turns.stateOf(asWhole(contents));
+    }
+    return this.#view === view
+      ? this.#turns.reading
+      : {
+          status: "idle",
+        };
   }
 
   /** What is shown, of whatever view. */
@@ -136,7 +139,7 @@ export class RemotePart {
 
   open(view: LibraryView): void {
     if (view === untrack(() => this.#view)) {
-      if (untrack(() => this.failed) || this.#readFor !== this.#changes) {
+      if (untrack(() => this.#turns.failed || this.#turns.outdated)) {
         void this.#load();
       }
       return;
@@ -155,7 +158,7 @@ export class RemotePart {
 
   /** Notes that the library changed: opened again, a view is read again. */
   outdate(): void {
-    this.#changes += 1;
+    this.#turns.outdate();
     this.#kept.clear();
   }
 
@@ -180,12 +183,7 @@ export class RemotePart {
 
   async #load(): Promise<void> {
     const view = untrack(() => this.#view)!;
-    this.#abort.abort();
-    const abort = new AbortController();
-    this.#abort = abort;
-    this.failed = false;
-    const changes = this.#changes;
-    this.#readFor = changes;
+    this.#turns.start();
     // The answer has the edits that were sent before it was asked for.
     const sent = new Set(
       untrack(() => this.#edits)
@@ -193,9 +191,6 @@ export class RemotePart {
         .filter((commandId) => !this.#unsent.has(commandId)),
     );
     const show = (answer: PartAnswer, partly: boolean) => {
-      if (abort.signal.aborted) {
-        return;
-      }
       this.#base = {
         ...answer,
         view,
@@ -203,26 +198,23 @@ export class RemotePart {
       };
       this.#edits = this.#edits.filter(({ commandId }) => !sent.has(commandId));
     };
-    try {
-      const answer = await this.#read(view, abort.signal, (partly) => {
-        if (this.#base?.view !== view) {
-          show(partly, true);
+    await this.#turns.ask(
+      (signal) =>
+        this.#read(view, signal, (partly) => {
+          if (!signal.aborted && this.#base?.view !== view) {
+            show(partly, true);
+          }
+        }),
+      (answer) => {
+        show(answer, false);
+        if (!this.#turns.outdated) {
+          this.#kept.delete(view);
+          this.#kept.set(view, answer);
+          if (this.#kept.size > KEPT_VIEWS) {
+            this.#kept.delete(this.#kept.keys().next().value!);
+          }
         }
-      });
-      show(answer, false);
-      if (!abort.signal.aborted && changes === this.#changes) {
-        this.#answered = changes;
-        this.#kept.delete(view);
-        this.#kept.set(view, answer);
-        if (this.#kept.size > KEPT_VIEWS) {
-          this.#kept.delete(this.#kept.keys().next().value!);
-        }
-      }
-    } catch (error) {
-      if (!abort.signal.aborted) {
-        this.#onfail?.(error);
-        this.failed = true;
-      }
-    }
+      },
+    );
   }
 }

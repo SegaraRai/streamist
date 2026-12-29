@@ -10,8 +10,8 @@
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CollectionLoading from "#lib/library/CollectionLoading.svelte";
   import { formatCreditRoles } from "#lib/library/credit-role-names.ts";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
@@ -20,8 +20,11 @@
   const data = useCollectionPage(app, "artist");
 
   const collection = $derived(data.collection);
+  /** Null while only what a list showed of the artist is known. */
   const sections = $derived(
-    collection && !data.pending ? artistPageSections(data.contents, collection.id) : null,
+    collection && data.contents.collections.some(({ id }) => id === collection.id)
+      ? artistPageSections(data.contents, collection.id)
+      : null,
   );
   const playableTracks = $derived(sections?.playableTracks ?? []);
   const creditedTrackNotes = $derived(
@@ -50,13 +53,13 @@
         <button
           {...style("button-primary")}
           type="button"
-          disabled={!(data.complete ? playableTracks.length : data.total)}
+          disabled={!(data.whole ? playableTracks.length : data.total)}
           onclick={() => {
             const source = {
               kind: "artist",
               id: collection.id,
             } as const;
-            if (!data.complete) {
+            if (!data.whole) {
               void app.player.playListed(app.library.tracksToPlay(collection), source);
             } else if (playableTracks[0]) {
               app.player.play(playableTracks[0], playableTracks, {
@@ -127,7 +130,7 @@
           {/if}
         </section>
       {/if}
-    {:else if !data.failed && data.rows.length}
+    {:else if data.rows.length}
       <!-- Artists with tracks of their own nearly always have an album. -->
       <section {...style("mt-15")} aria-busy="true">
         <header {...style("section-heading-row")}>
@@ -150,21 +153,21 @@
         <TrackList tracks={data.rows} />
       </section>
     {/if}
-    {#if data.failed}
-      <LoadFailed onretry={data.retry} />
-    {/if}
+    <!-- Tells where some of the tracks could not be read. -->
+    <LoadState of={data} />
   </div>
-{:else if data.failed}
-  <LoadFailed onretry={data.retry} />
-{:else if data.pending}
-  <CollectionLoading kind="artist" />
 {:else}
-  <div {...style("page-container empty-state")}>
-    <h1 {...style("not-found-title")}>
-      {$t`Artist not found`}
-    </h1>
-    <a href={client.href("/artists")}>
-      {$t`Return to artists`}
-    </a>
-  </div>
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionLoading kind="artist" />
+    {/snippet}
+    <div {...style("page-container empty-state")}>
+      <h1 {...style("not-found-title")}>
+        {$t`Artist not found`}
+      </h1>
+      <a href={client.href("/artists")}>
+        {$t`Return to artists`}
+      </a>
+    </div>
+  </LoadState>
 {/if}

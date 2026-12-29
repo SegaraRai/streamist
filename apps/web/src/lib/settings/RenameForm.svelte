@@ -3,6 +3,8 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
+  import { Task } from "#lib/loading/task.svelte.ts";
+
   let {
     value,
     label,
@@ -23,7 +25,8 @@
   } = $props();
 
   let draft = $state(untrack(() => value));
-  let saving = $state(false);
+
+  const saving = new Task();
 
   function focus(node: HTMLInputElement) {
     node.focus();
@@ -40,12 +43,7 @@
       oncancel();
       return;
     }
-    saving = true;
-    try {
-      await onsave(name);
-    } finally {
-      saving = false;
-    }
+    await saving.run(() => onsave(name));
   }}
 >
   <input
@@ -62,10 +60,15 @@
       }
     }}
   />
-  <button {...style("button-icon")} type="submit" aria-label={$t`Save`} disabled={saving}>
+  <button {...style("button-icon")} type="submit" aria-label={$t`Save`} disabled={saving.running}>
     <span {...style("icon-lucide--check")}></span>
   </button>
   <button {...style("button-icon")} type="button" aria-label={$t`Cancel`} onclick={oncancel}>
     <span {...style("icon-lucide--x")}></span>
   </button>
+  {#if saving.error}
+    <p {...style("text-sm text-danger")} role="alert">
+      {typeof saving.error === "string" ? saving.error : $t(saving.error)}
+    </p>
+  {/if}
 </form>

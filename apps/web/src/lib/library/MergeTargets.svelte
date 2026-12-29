@@ -2,9 +2,10 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useAnswer } from "#lib/answer.svelte.ts";
+  import { shown } from "#lib/loading/load.ts";
+  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
+  import MenuLoading from "#lib/loading/MenuLoading.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import MenuLoading from "#lib/ui/MenuLoading.svelte";
 
   // The likest names; the others are found with the dialog.
   const NEAR = 5;
@@ -29,8 +30,7 @@
   } = $props();
 
   const app = useApp();
-
-  const answer = useAnswer(
+  const answer = useLoaded(
     () => id,
     () => app.library.mergeTargets(kind, id),
     () => app.library.version,
@@ -40,9 +40,11 @@
   const others = $derived(
     app.library.server.counts && Math.max(0, app.library.server.counts[kind] - 1),
   );
-  const targets: readonly Target[] | null = $derived(answer.value);
+  const targets: readonly Target[] | null = $derived(shown(answer.state));
 </script>
 
+<!-- One more leads to the others. -->
+<MenuLoading of={answer} rows={Math.min(NEAR + 1, others ?? NEAR + 1)} />
 {#if targets}
   {#each targets.slice(0, NEAR) as target (target.id)}
     <button
@@ -76,7 +78,4 @@
       {kind === "album" ? $t`Other albums` : $t`Other artists`}
     </button>
   {/if}
-{:else}
-  <!-- One more leads to the others. -->
-  <MenuLoading rows={Math.min(NEAR + 1, others ?? NEAR + 1)} failed={answer.failure !== null} />
 {/if}

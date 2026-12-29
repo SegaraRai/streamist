@@ -2,22 +2,39 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { appearance, type Loadable } from "./load.ts";
+  import LoadNote from "./LoadNote.svelte";
+
   let {
+    of,
     rows,
-    failed = false,
   }: {
+    of: Loadable;
     /** How many items are expected. */
     rows: number;
-    failed?: boolean;
   } = $props();
+
+  const looks = $derived(appearance(of.state));
 </script>
 
 <!-- Stands for menu items that are on their way, or tells that they could not be read. -->
-{#if failed}
+{#if looks === "failed"}
   <p {...style("px-3 py-2 text-sm text-muted")} role="status">
     {$t`Could not load this list.`}
   </p>
-{:else}
+  <button
+    {...style("action-menu-item")}
+    type="button"
+    onclick={(event) => {
+      // Choosing an item closes the menu, which is to show what comes.
+      event.stopPropagation();
+      of.retry();
+    }}
+  >
+    <span {...style("icon-lucide--rotate-cw")}></span>
+    {$t`Try again`}
+  </button>
+{:else if looks === "waiting"}
   <span {...style("sr-only")} role="status">
     {$t`Loading…`}
   </span>
@@ -29,4 +46,6 @@
       </span>
     </div>
   {/each}
+{:else if looks === "outdated"}
+  <LoadNote onretry={() => of.retry()} />
 {/if}

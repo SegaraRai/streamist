@@ -7,7 +7,8 @@ import type {
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { libraryContents } from "#lib/library/library-contents.ts";
-import { RemoteList, type ReportFailure } from "#lib/library/remote-list.svelte.ts";
+import { RemoteList } from "#lib/library/remote-list.svelte.ts";
+import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 import { previewVisibility, type EditedRule } from "#lib/settings/settings.ts";
 
 export type VisibilitySubject = VisibilityPreview["items"][number] & {

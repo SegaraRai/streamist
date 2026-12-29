@@ -3,7 +3,9 @@ import type { PublicLibraryEntity } from "@streamist/core/library";
 import type { LibraryView } from "@streamist/core/library-part";
 import type { TrackIdsRequest } from "@streamist/core/playback";
 
-import type { LibraryContents } from "./library-contents.ts";
+import type { Load } from "#lib/loading/load.ts";
+
+import type { LibraryContents, WholeContents } from "./library-contents.ts";
 
 /** An artist found by a name, with how many albums and tracks credit it. */
 export interface NamedArtist {
@@ -27,8 +29,8 @@ export type PlayedRequest = Exclude<TrackIdsRequest, { of: "search" }>;
  * hand; `ServerLibrary` asks the server, and answers with what it has until then.
  */
 export interface LibraryReader {
-  /** What to show for a view. */
-  contentsOf(view: LibraryView): LibraryContents;
+  /** What there is for a view. */
+  stateOf(view: LibraryView): Load<WholeContents, LibraryContents>;
   /** Entities among which to look for one by its ID. */
   readonly entities: readonly PublicLibraryEntity[];
 
@@ -38,8 +40,10 @@ export interface LibraryReader {
   trackIds(request: PlayedRequest): Promise<readonly { id: string }[]>;
 
   /** A collection with all its tracks and what they name. */
-  collectionContents(id: string): Promise<LibraryContents>;
-  /** Finds collections by name; undefined where `contentsOf` has all of them anyway. */
+  collectionContents(id: string): Promise<WholeContents>;
+  /** An entity as it is now, with what it names. */
+  entityContents(id: string): Promise<LibraryContents>;
+  /** Finds collections by name; undefined where the device has all of them anyway. */
   readonly finder: ((kind: Collection["kind"], query: string) => Promise<Collection[]>) | undefined;
   /** The playlists that are known to have changed last, in any order. */
   readonly recentPlaylists: readonly Collection[];

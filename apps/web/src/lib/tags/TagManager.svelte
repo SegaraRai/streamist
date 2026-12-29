@@ -7,12 +7,11 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { shownOf } from "#lib/library/library-contents.ts";
   import { useTags } from "#lib/library/watch-library.svelte.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
-  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
 
   import { searchPath, tagQuery } from "./tag-search.ts";
 
@@ -52,9 +51,9 @@
   }
 </script>
 
-{#if shownOf(tags.contents, "settings") === "pending"}
+{#if tags.state.status !== "ready"}
   <div {...style("item-list")}>
-    <ListPlaceholder failed={tags.failed || app.library.status === "error"} onretry={tags.retry} />
+    <ListLoading of={tags} />
   </div>
 {:else if tags.all.length === 0}
   <div {...style("item-list")}>
@@ -63,6 +62,7 @@
     </p>
   </div>
 {:else}
+  <ListLoading of={tags} />
   <div {...style("item-list")}>
     {#each tags.all as tag (tag.id)}
       {const count = $derived(usage.get(tag.id) ?? { albums: 0, tracks: 0 })}

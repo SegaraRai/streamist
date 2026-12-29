@@ -5,6 +5,7 @@
   import { tick } from "svelte";
 
   import { linkedCollection } from "#lib/library/collection-ref.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import {
     isOverSelection,
@@ -28,12 +29,12 @@
   /** Dialog around the link. It makes everything outside it inert, so the menu moves inside. */
   let dialog = $state.raw<Element | null>(null);
 
-  /** The last click, which outruns those whose collection is still looked up. */
-  let asked: MouseEvent | null = null;
+  /** The collection of the last click, which outruns those that are still looked up. */
+  const looked = new Loaded<Collection | null>();
 
   // Listens in the capture phase so a link's menu takes precedence over that of its row or card.
-  async function oncontextmenu(event: MouseEvent) {
-    asked = event;
+  function oncontextmenu(event: MouseEvent) {
+    looked.clear();
     const link =
       event.target instanceof Element
         ? event.target.closest<HTMLElement>("[data-collection-link]")
@@ -55,10 +56,21 @@
       return;
     }
     event.preventDefault();
-    const target = known ?? (await app.library.findCollection(ref.kind, ref.id).catch(() => null));
-    if (!target || asked !== event || !link.isConnected) {
+    if (known) {
+      void show(known, link, event);
       return;
     }
+    void looked.load(async () => (await app.library.findCollection(ref.kind, ref.id)) ?? null, {
+      done: (found) => {
+        if (found && link.isConnected) {
+          void show(found, link, event);
+        }
+      },
+    });
+  }
+
+  /** Opens the menu of what a link leads to. */
+  async function show(target: Collection, link: HTMLElement, event: MouseEvent) {
     collection = target;
     source = link;
     dialog = link.closest("dialog, [role=dialog]");

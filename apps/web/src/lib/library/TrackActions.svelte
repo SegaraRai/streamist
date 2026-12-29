@@ -20,9 +20,9 @@
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";
 
-  import { useAnswer } from "#lib/answer.svelte.ts";
+  import type { TrackText } from "#lib/api.ts";
   import { formatReleaseDay } from "#lib/dates.ts";
-  import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { LocalizedError, errorMessage } from "#lib/i18n.ts";
   import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import {
@@ -34,6 +34,9 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import { trackSubject } from "#lib/library/menu-subject.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
+  import { shown } from "#lib/loading/load.ts";
+  import { Loaded, useLoaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
@@ -122,9 +125,16 @@
     );
     dialog.showModal();
   }
-  let busy = $state(false);
-  let saving = $state(false);
-  let error = $state<UiMessage | null>(null);
+  /** Whatever the user does here, one after the other. */
+  const task = new Task();
+  /** The track as it is now, with the comment and lyrics, which lists come without. */
+  const latest = new Loaded<{ track: Track; text: TrackText }>();
+  const error = $derived(
+    task.error ??
+      (latest.state.status === "failed"
+        ? errorMessage(latest.state.error, msg`Could not load the comment and lyrics`)
+        : null),
+  );
   let detailMode = $state<"view" | "edit">("view");
   let openedFromView = $state(false);
   let title = $state("");
@@ -140,15 +150,16 @@
   let comment = $state("");
   let lyrics = $state("");
   let lyricsInput = $state<HTMLInputElement>();
-  // The library snapshot omits comment and lyrics; do not overwrite them on save until fetched.
-  let textLoaded = $state(false);
+  /** Whether the form has what it is to be saved over. */
+  const editable = $derived(latest.state.status === "ready");
   let tagNames = $state<string[]>([]);
 
   /** The album of the track, or the one chosen while editing. */
-  const album = useAnswer(
+  const album = useLoaded(
     () => (opened && ((detailMode === "edit" && albumId) || track.albumId)) || null,
     (id) => app.library.findCollection("album", id),
   );
+  const shownAlbum = $derived(shown(album.state));
   const albums = collectionOptions(app.library, {
     kind: () => "album",
     detail: ({ artist }) => artist,
@@ -163,83 +174,99 @@
       ({ role }) => role === "primary",
     );
     if (!primary.length) {
-      error = msg`Credit a primary artist first; a new album takes the track's primary artists.`;
+      task.error = msg`Credit a primary artist first; a new album takes the track's primary artists.`;
       return;
     }
-    try {
-      const created = await app.library.createAlbum(albumTitle, primary);
-      if (created) {
-        albumId = created;
-      }
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not create the album`);
-    }
-  }
-
-  function loadTrackText() {
-    comment = "";
-    lyrics = "";
-    textLoaded = false;
-    const target = track;
-    app.player.trackText(target).then(
-      (text) => {
-        if (track.id === target.id) {
-          comment = text.comment ?? "";
-          lyrics = text.lyrics ?? "";
-          textLoaded = true;
+    await task.run(
+      async () => {
+        const created = await app.library.createAlbum(albumTitle, primary);
+        if (created) {
+          albumId = created;
         }
       },
-      (cause: unknown) => {
-        error = errorMessage(cause, msg`Could not load the comment and lyrics`);
+      msg`Could not create the album`,
+    );
+  }
+
+  /** Reads the track again, and has `done` take it: what a list showed may be out of date. */
+  function readLatest(done?: (track: Track) => void) {
+    comment = "";
+    lyrics = "";
+    const target = track;
+    void latest.load(
+      async () => {
+        const read = await app.library.latestTrack(target);
+        return {
+          track: read,
+          text: await app.player.trackText(read),
+        };
+      },
+      {
+        keep: false,
+        done: (read) => {
+          comment = read.text.comment ?? "";
+          lyrics = read.text.lyrics ?? "";
+          done?.(read.track);
+        },
       },
     );
   }
 
   /** Decodes a local lyrics file into the form field so it can be reviewed and saved. */
   async function loadLyrics(file: File) {
-    error = null;
-    try {
-      if (file.size > LIMITS.textFileBytes) {
-        throw new LocalizedError(msg`The lyrics are too long`);
-      }
-      const text = decodeLyrics(await file.arrayBuffer());
-      if (text.length > LYRICS_MAX_LENGTH) {
-        throw new LocalizedError(msg`The lyrics are too long`);
-      }
-      lyrics = text;
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not read the file`);
-    }
+    await task.run(
+      async () => {
+        if (file.size > LIMITS.textFileBytes) {
+          throw new LocalizedError(msg`The lyrics are too long`);
+        }
+        const decoded = decodeLyrics(await file.arrayBuffer());
+        if (decoded.length > LYRICS_MAX_LENGTH) {
+          throw new LocalizedError(msg`The lyrics are too long`);
+        }
+        lyrics = decoded;
+      },
+      msg`Could not read the file`,
+    );
   }
 
   function openDetails() {
     detailMode = "view";
     openedFromView = false;
-    error = null;
-    loadTrackText();
+    task.error = null;
+    readLatest();
     void show("detail");
   }
 
   function beginEdit(fromView = false) {
-    title = track.title;
-    sortTitle = track.sortTitle ?? "";
-    language = track.language ?? "";
-    albumId = track.albumId ?? "";
-    app.library.rememberArtists(track.credits ?? []);
-    credits = creditDrafts(track.credits ?? []);
-    discNumber = String(track.discNumber ?? 1);
-    trackNumber = String(track.trackNumber ?? 0);
-    releaseDate = track.releaseDate ? formatReleaseDate(track.releaseDate) : "";
-    genre = track.genre ?? "";
-    bpm = track.bpm === null || track.bpm === undefined ? "" : String(track.bpm);
-    tagNames = (track.tags ?? []).map((tag) => tag.name);
-    error = null;
+    const { state } = latest;
+    task.error = null;
     detailMode = "edit";
     openedFromView = fromView;
+    if (fromView && state.status === "ready") {
+      fill(state.value.track);
+      return;
+    }
+    // Shows what is known at once, and lets it be edited once it is up to date.
+    fill(track);
+    readLatest(fill);
     if (!fromView) {
-      loadTrackText();
       void show("detail");
     }
+  }
+
+  function fill(from: Track) {
+    title = from.title;
+    sortTitle = from.sortTitle ?? "";
+    language = from.language ?? "";
+    albumId = from.albumId ?? "";
+    app.library.rememberArtists(from.credits ?? []);
+    credits = creditDrafts(from.credits ?? []);
+    discNumber = String(from.discNumber ?? 1);
+    trackNumber = String(from.trackNumber ?? 0);
+    releaseDate = from.releaseDate ? formatReleaseDate(from.releaseDate) : "";
+    genre = from.genre ?? "";
+    bpm = from.bpm === null || from.bpm === undefined ? "" : String(from.bpm);
+    tagNames = (from.tags ?? []).map((tag) => tag.name);
   }
 
   /** Returns the track's own release date, or null when it matches the album's release date. */
@@ -251,70 +278,64 @@
   }
 
   async function save() {
-    if (saving) {
-      return;
-    }
-    error = null;
-    saving = true;
-    try {
-      if (!creditsAreValid(credits)) {
-        throw new LocalizedError(
-          msg`Choose an artist for every contributor and credit a primary artist`,
-        );
-      }
-      await app.library.updateTrack(track.id, {
-        title: title.trim(),
-        sortTitle: sortTitle.trim() || null,
-        language: language.trim() || null,
-        albumId,
-        credits: creditPayload(credits, app.library.artistNames),
-        discNumber: Number(discNumber),
-        trackNumber: Number(trackNumber),
-        releaseDate: ownReleaseDate(),
-        genre: genre.trim() || null,
-        bpm: bpm ? Number(bpm) : null,
-        ...(textLoaded ? { comment: comment || null, lyrics: lyrics || null } : {}),
-        tagIds: await app.library.resolveTagIds(tagNames),
-      });
+    const saved = await task.run(
+      async () => {
+        if (!creditsAreValid(credits)) {
+          throw new LocalizedError(
+            msg`Choose an artist for every contributor and credit a primary artist`,
+          );
+        }
+        await app.library.updateTrack(track.id, {
+          title: title.trim(),
+          sortTitle: sortTitle.trim() || null,
+          language: language.trim() || null,
+          albumId,
+          credits: creditPayload(credits, app.library.artistNames),
+          discNumber: Number(discNumber),
+          trackNumber: Number(trackNumber),
+          releaseDate: ownReleaseDate(),
+          genre: genre.trim() || null,
+          bpm: bpm ? Number(bpm) : null,
+          comment: comment || null,
+          lyrics: lyrics || null,
+          tagIds: await app.library.resolveTagIds(tagNames),
+        });
+      },
+      msg`Could not save track`,
+    );
+    if (saved) {
       detail?.close();
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not save track`);
-    } finally {
-      saving = false;
     }
   }
 
   async function saveFile(quality: "original" | "encoded") {
-    error = null;
-    try {
-      const { saved } = await app.library.saveMedia([track.id], quality);
-      if (saved === 0) {
-        error = msg`This file is not available`;
-      }
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not export the file`);
-    }
+    await task.run(
+      async () => {
+        const { saved } = await app.library.saveMedia([track.id], quality);
+        if (saved === 0) {
+          throw new LocalizedError(msg`This file is not available`);
+        }
+      },
+      msg`Could not export the file`,
+    );
   }
 
   async function saveCueSheet(path: string) {
-    error = null;
-    try {
-      await app.library.saveMediaPath(path);
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not export the file`);
-    }
+    await task.run(
+      async () => {
+        await app.library.saveMediaPath(path);
+      },
+      msg`Could not export the file`,
+    );
   }
 
   async function addToPlaylist(targetPlaylistId: string) {
-    busy = true;
-    error = null;
-    try {
-      await app.library.addTrackToPlaylist(targetPlaylistId, track.id);
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not save track`);
-    } finally {
-      busy = false;
-    }
+    await task.run(
+      async () => {
+        await app.library.addTrackToPlaylist(targetPlaylistId, track.id);
+      },
+      msg`Could not save track`,
+    );
   }
 
   function openOtherPlaylists() {
@@ -333,15 +354,12 @@
     if (!playlistId || !playlistEntryId) {
       return;
     }
-    busy = true;
-    error = null;
-    try {
-      await app.library.movePlaylistEntry(playlistId, playlistEntryId, direction);
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not reorder the playlist`);
-    } finally {
-      busy = false;
-    }
+    await task.run(
+      async () => {
+        await app.library.movePlaylistEntry(playlistId, playlistEntryId, direction);
+      },
+      msg`Could not reorder the playlist`,
+    );
   }
 </script>
 
@@ -378,7 +396,7 @@
       icon={style("icon-lucide--list-plus")}
     >
       <RecentPlaylists
-        disabled={busy}
+        disabled={task.running}
         onselect={(target) => {
           void addToPlaylist(target);
         }}
@@ -455,7 +473,7 @@
     <button
       {...style("action-menu-item")}
       type="button"
-      disabled={busy || playlistIndex === undefined || playlistIndex === 0}
+      disabled={task.running || playlistIndex === undefined || playlistIndex === 0}
       onclick={() => {
         void moveInPlaylist(-1);
       }}
@@ -466,7 +484,7 @@
     <button
       {...style("action-menu-item")}
       type="button"
-      disabled={busy ||
+      disabled={task.running ||
         playlistIndex === undefined ||
         playlistLength === undefined ||
         playlistIndex === playlistLength - 1}
@@ -613,7 +631,7 @@
               </dd>
             </div>
           {/if}
-          {#if textLoaded && comment}
+          {#if editable && comment}
             <div {...style("definition-row")}>
               <dt {...style("definition-term")}>
                 {$t`Comment`}
@@ -623,7 +641,7 @@
               </dd>
             </div>
           {/if}
-          {#if textLoaded && lyrics}
+          {#if editable && lyrics}
             <div {...style("definition-row")}>
               <dt {...style("definition-term")}>
                 {$t`Lyrics`}
@@ -773,7 +791,11 @@
             Edit <strong>{track.title}</strong>
           </Trans>
         </ModalHeader>
-        <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
+        <fieldset
+          {...style("grid min-w-0 gap-4")}
+          disabled={!app.canManageLibrary || !editable}
+          aria-busy={latest.state.status === "loading"}
+        >
           <div {...style("grid grid-cols-2 gap-4 max-split:grid-cols-1")}>
             <label {...style("form-field")}>
               {$t`Title`}
@@ -795,7 +817,7 @@
             <LanguageField
               id={`track-${instanceId}-language`}
               bind:value={language}
-              inherited={album.value?.id === albumId ? album.value.language : null}
+              inherited={shownAlbum?.id === albumId ? shownAlbum.language : null}
             />
             <label {...style("form-field")}>
               {$t`Album`}
@@ -876,7 +898,6 @@
               {...style("form-control")}
               maxlength={LONG_TEXT_MAX_LENGTH}
               rows="3"
-              disabled={!textLoaded}
               bind:value={comment}></textarea>
           </label>
           <div {...style("form-field")}>
@@ -887,7 +908,6 @@
               <button
                 {...style("text-sm link disabled:opacity-50")}
                 type="button"
-                disabled={!textLoaded}
                 onclick={() => {
                   lyricsInput?.click();
                 }}
@@ -913,7 +933,6 @@
               id={`track-lyrics-${instanceId}`}
               maxlength={LYRICS_MAX_LENGTH}
               rows="5"
-              disabled={!textLoaded}
               aria-describedby={`track-lyrics-hint-${instanceId}`}
               bind:value={lyrics}></textarea>
             <small id={`track-lyrics-hint-${instanceId}`}>
@@ -933,7 +952,7 @@
             onclick={() => {
               if (openedFromView) {
                 detailMode = "view";
-                error = null;
+                task.error = null;
               } else {
                 detail?.close();
               }
@@ -942,8 +961,8 @@
             {openedFromView ? $t`Back` : $t`Cancel`}
           </button>
           {#if app.canManageLibrary}
-            <button {...style("button-primary")} type="submit" disabled={saving}>
-              {saving ? $t`Saving…` : $t`Save`}
+            <button {...style("button-primary")} type="submit" disabled={!editable || task.running}>
+              {task.running ? $t`Saving…` : $t`Save`}
             </button>
           {/if}
         </div>

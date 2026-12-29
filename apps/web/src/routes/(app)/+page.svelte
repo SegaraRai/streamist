@@ -10,11 +10,12 @@
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import HomeFeatureLoading from "#lib/library/HomeFeatureLoading.svelte";
   import HomeLoading from "#lib/library/HomeLoading.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import { usePageView, useTracks } from "#lib/library/watch-library.svelte.ts";
+  import { appearance } from "#lib/loading/load.ts";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import { recentTracks } from "#lib/playback/recent-tracks.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -26,6 +27,7 @@
   const view = usePageView(app.library, () => "home");
 
   const data = $derived(homePageData(view.contents));
+  const looks = $derived(appearance(view.state));
   /** Track IDs from the live playback hub session, or from SSR data before the hub connects. */
   const playedIds = $derived.by(() => {
     const live = app.player.hub.session;
@@ -71,10 +73,12 @@
 <svelte:head><title>{$t`Home`} · Streamist</title></svelte:head>
 
 <div {...style(home, home.asContainer("inline-size"), "page-container")}>
-  {#if data.pending && view.failed}
-    <LoadFailed onretry={view.retry} />
-  {:else if data.pending && known?.track !== 0}
-    <HomeLoading albums={known?.album ?? null} tracks={known?.track ?? null} />
+  {#if looks === "failed" || (looks === "waiting" && known?.track !== 0)}
+    <LoadState of={view}>
+      {#snippet loading()}
+        <HomeLoading albums={known?.album ?? null} tracks={known?.track ?? null} />
+      {/snippet}
+    </LoadState>
   {:else if data.trackCount}
     {#if waiting}
       <HomeFeatureLoading others={Math.min(3, data.trackCount - 1)} />

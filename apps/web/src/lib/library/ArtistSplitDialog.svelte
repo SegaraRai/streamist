@@ -7,9 +7,11 @@
   import { style } from "stillwind/svelte";
 
   import { applyArtistSplit, getArtistSplitPreview, uuidV7 } from "#lib/api.ts";
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { LocalizedError, errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import type { CreditDraft } from "#lib/library/credits.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
@@ -43,11 +45,20 @@
     key: string;
     preview: ArtistSplitPreview;
   }>();
-  let error = $state<UiMessage | null>(null);
-  let busy = $state(false);
-  /** Whether the credits to start from are on their way. */
-  let loading = $state(false);
-  let openings = 0;
+
+  const splitting = new Task();
+  const busy = $derived(splitting.running);
+  /** What the dialog starts from. */
+  const start = new Loaded<{
+    credits: CreditDraft[];
+    wordings: CreditWording[];
+  }>();
+  const error = $derived(
+    splitting.error ??
+      (start.state.status === "failed"
+        ? errorMessage(start.state.error, msg`Could not load the artist's credits`)
+        : null),
+  );
 
   const request = $derived(
     splitRequest(
@@ -120,84 +131,79 @@
       .join(", ");
   }
 
-  export async function open() {
+  export function open() {
     created = {};
     credits = [];
     wordings = [];
     chosen = [];
     reviewed = undefined;
-    error = null;
-    loading = true;
-    openings += 1;
-    const opening = openings;
+    splitting.error = null;
     const artistId = artist.id;
     element?.showModal();
-    let suggested;
-    let contents;
-    try {
-      [suggested, contents] = await Promise.all([
-        suggestedCredits(),
-        app.library.collectionContents(artistId),
-      ]);
-    } catch (cause) {
-      if (opening === openings) {
-        loading = false;
-        error = errorMessage(cause, msg`Could not load the artist's credits`);
-      }
-      return;
-    }
-    if (opening !== openings || artist.id !== artistId) {
-      return;
-    }
-    loading = false;
-    credits = suggested;
-    wordings = creditWordings(contents, artistId);
-    chosen = wordings.some(({ creditedAs }) => creditedAs === null)
-      ? [null]
-      : wordings.map(({ creditedAs }) => creditedAs);
+    void start.load(
+      async () => {
+        const [suggested, contents] = await Promise.all([
+          suggestedCredits(),
+          app.library.collectionContents(artistId),
+        ]);
+        return {
+          credits: suggested,
+          wordings: creditWordings(contents, artistId),
+        };
+      },
+      {
+        keep: false,
+        done: (read) => {
+          credits = read.credits;
+          wordings = read.wordings;
+          chosen = wordings.some(({ creditedAs }) => creditedAs === null)
+            ? [null]
+            : wordings.map(({ creditedAs }) => creditedAs);
+        },
+      },
+    );
   }
 
+  /** Previews the split, or applies it as it was previewed. */
   async function submit() {
-    if (!request || busy) {
+    if (!request) {
       return;
     }
-    busy = true;
-    error = null;
-    try {
-      if (!preview) {
-        const key = requestKey;
-        reviewed = {
-          key,
-          preview: await getArtistSplitPreview(client, request),
-        };
-        return;
-      }
-      if (!app.user) {
-        return;
-      }
-      if (!(await applyArtistSplit(client, app.user.id, preview.revision, request))) {
-        reviewed = undefined;
-        error = msg`Your library changed. Preview the split again.`;
-        return;
-      }
-      // The sync below can take the artist, and this dialog with it, off the page.
-      const { deleted, id: sourceId } = preview.sourceArtist;
-      const [first] = request.parts;
-      element?.close();
-      await app.sync().catch((cause: unknown) => {
-        app.error = errorMessage(cause, msg`Could not refresh the library.`);
-      });
-      if (deleted && first) {
-        await followReplacement(app, sourceId, {
-          kind: "artist",
-          id: first.artistId,
+    const asked = request;
+    const done = await splitting.run(
+      async () => {
+        if (!preview) {
+          const key = requestKey;
+          reviewed = {
+            key,
+            preview: await getArtistSplitPreview(client, asked),
+          };
+          return;
+        }
+        if (!app.user) {
+          return;
+        }
+        if (!(await applyArtistSplit(client, app.user.id, preview.revision, asked))) {
+          throw new LocalizedError(msg`Your library changed. Preview the split again.`);
+        }
+        // The sync below can take the artist, and this dialog with it, off the page.
+        const { deleted, id: sourceId } = preview.sourceArtist;
+        const [first] = asked.parts;
+        element?.close();
+        await app.sync().catch((cause: unknown) => {
+          app.error = errorMessage(cause, msg`Could not refresh the library.`);
         });
-      }
-    } catch (cause) {
+        if (deleted && first) {
+          await followReplacement(app, sourceId, {
+            kind: "artist",
+            id: first.artistId,
+          });
+        }
+      },
+      msg`Could not split the artist.`,
+    );
+    if (!done) {
       reviewed = undefined;
-      error = errorMessage(cause, msg`Could not split the artist.`);
-    } finally {
-      busy = false;
     }
   }
 </script>
@@ -233,14 +239,16 @@
           {/each}
         </fieldset>
       {/if}
-      {#if loading}
-        <!-- Most artists are split in two. -->
-        <div {...style("grid gap-3")} role="status">
-          <span {...style("sr-only")}>{$t`Loading…`}</span>
-          {#each { length: 2 }}
-            <span {...style("h-24 bg-raised rounded-ui-md")}></span>
-          {/each}
-        </div>
+      {#if start.state.status !== "ready"}
+        {#if start.state.status === "loading"}
+          <!-- Most artists are split in two. -->
+          <div {...style("grid gap-3")} role="status">
+            <span {...style("sr-only")}>{$t`Loading…`}</span>
+            {#each { length: 2 }}
+              <span {...style("h-24 bg-raised rounded-ui-md")}></span>
+            {/each}
+          </div>
+        {/if}
       {:else}
         <CreditEditor bind:credits bind:created {id} />
       {/if}
@@ -304,7 +312,7 @@
       <button
         {...style(preview ? "button-danger" : "button-primary")}
         type="submit"
-        disabled={!request || busy || loading}
+        disabled={!request || busy || start.state.status !== "ready"}
       >
         {preview ? $t`Split` : $t`Preview`}
       </button>

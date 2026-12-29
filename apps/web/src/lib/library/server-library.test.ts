@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 import * as api from "#lib/api.ts";
 import { ClientContext } from "#lib/client-context.svelte.ts";
+import { failureOf, shown } from "#lib/loading/load.ts";
 
 import { libraryContents } from "./library-contents.ts";
 import { ServerLibrary } from "./server-library.svelte.ts";
@@ -53,7 +54,7 @@ function answerTag(name: string): void {
 }
 
 const tagNames = (server: ServerLibrary) =>
-  server.contentsOf("settings").tags.map(({ name }) => name);
+  (shown(server.stateOf("settings"))?.tags ?? []).map(({ name }) => name);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -99,7 +100,7 @@ it("shows what the page came with where the server fails, and tells of it for pa
   server.seed = libraryContents([tag("Rain")]);
   server.page.open("home");
   await vi.waitFor(() => expect(onfail).toHaveBeenCalledWith(failure));
-  expect(server.contentsOf("home").tags).toHaveLength(1);
+  expect(shown(server.stateOf("home"))?.tags).toHaveLength(1);
 });
 
 it("asks for the tracks to play, and tells of artists it found", async () => {
@@ -116,13 +117,13 @@ it("keeps what it shows where it cannot be read again, and knows how much there 
   answerTag("Rain");
   const { server, onfail } = library();
   server.page.open("home");
-  await vi.waitFor(() => expect(server.contentsOf("home").tags).toHaveLength(1));
+  await vi.waitFor(() => expect(shown(server.stateOf("home"))?.tags).toHaveLength(1));
   vi.mocked(api.readPart).mockRejectedValue(new Error("500"));
   server.changed();
   server.retry("home");
   await vi.waitFor(() => expect(onfail).toHaveBeenCalled());
-  expect(server.hasFailed("home")).toBe(true);
-  expect(server.contentsOf("home").tags).toHaveLength(1);
+  expect(failureOf(server.stateOf("home"))).not.toBeNull();
+  expect(shown(server.stateOf("home"))?.tags).toHaveLength(1);
   expect(server.counts).toEqual(noCounts);
 });
 
@@ -130,7 +131,7 @@ it("reads tags again for the next that shows them where that failed", async () =
   vi.mocked(api.readPart).mockRejectedValueOnce(new Error("500"));
   const { server } = library();
   server.readTags();
-  await vi.waitFor(() => expect(server.hasFailed("settings")).toBe(true));
+  await vi.waitFor(() => expect(server.stateOf("settings").status).toBe("failed"));
   answerTag("Rain");
   server.readTags();
   await vi.waitFor(() => expect(tagNames(server)).toEqual(["Rain"]));

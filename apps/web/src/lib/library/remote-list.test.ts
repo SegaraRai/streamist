@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { failureOf, shown } from "#lib/loading/load.ts";
+
 import { RemoteList, STRETCH, type ListStretch, type ReadStretch } from "./remote-list.svelte.ts";
 
 const NO_COUNTS = { album: 0, artist: 0, playlist: 0, track: 0 };
@@ -45,6 +47,8 @@ function server(total: number) {
   return { state, read, answer, waiting };
 }
 
+const itemsOf = (list: RemoteList<string>) => shown(list.state)?.items ?? [];
+
 const EVERYTHING = { kinds: ["track"] } as const;
 
 beforeEach(() => {
@@ -58,19 +62,19 @@ it("holds only the stretches that are drawn, and knows how long the list is", as
   const { read, answer } = server(1_000);
   const list = new RemoteList(read);
   list.open(EVERYTHING);
-  expect(list.ready).toBe(false);
+  expect(list.state.status).toBe("loading");
   expect(await answer()).toEqual([0]);
-  expect(list.items).toHaveLength(1_000);
-  expect(list.items[STRETCH - 1]).toBe("all 99");
-  expect(list.items[STRETCH]).toBeUndefined();
+  expect(itemsOf(list)).toHaveLength(1_000);
+  expect(itemsOf(list)[STRETCH - 1]).toBe("all 99");
+  expect(itemsOf(list)[STRETCH]).toBeUndefined();
 
   // Passing by reads nothing; staying reads what is drawn and what is near.
   list.draw(300, 310);
   list.draw(700, 710);
   await vi.advanceTimersByTimeAsync(100);
   expect(await answer()).toEqual([600, 700]);
-  expect(list.items[705]).toBe("all 705");
-  expect(list.items[305]).toBeUndefined();
+  expect(itemsOf(list)[705]).toBe("all 705");
+  expect(itemsOf(list)[305]).toBeUndefined();
 
   // What is held is not read again.
   list.draw(700, 710);
@@ -86,13 +90,13 @@ it("keeps what it shows until another search answers, and drops late answers", a
   list.open({ kinds: ["track"], query: "ab" });
   const [late] = waiting.splice(0);
   list.open({ kinds: ["track"], query: "abc" });
-  expect(list.changing).toBe(true);
-  expect(list.items[0]).toBe("a 0");
+  expect(list.state.status).toBe("partial");
+  expect(itemsOf(list)[0]).toBe("a 0");
   await answer();
-  expect(list.changing).toBe(false);
+  expect(list.state.status).toBe("ready");
   late!.go();
   await vi.advanceTimersByTimeAsync(0);
-  expect(list.items[0]).toBe("abc 0");
+  expect(itemsOf(list)[0]).toBe("abc 0");
 });
 
 it("reads what is drawn again once the library changed", async () => {
@@ -106,11 +110,11 @@ it("reads what is drawn again once the library changed", async () => {
 
   Object.assign(state, { revision: 2, total: 990 });
   list.refresh();
-  expect(list.items).toHaveLength(1_000);
+  expect(itemsOf(list)).toHaveLength(1_000);
   expect(await answer()).toEqual([400, 500]);
-  expect(list.items).toHaveLength(990);
+  expect(itemsOf(list)).toHaveLength(990);
   // Items may have moved, so none of the others is kept.
-  expect(list.items[0]).toBeUndefined();
+  expect(itemsOf(list)[0]).toBeUndefined();
 
   // A stretch of a newer library does not join older ones.
   state.revision = 3;
@@ -118,8 +122,8 @@ it("reads what is drawn again once the library changed", async () => {
   await vi.advanceTimersByTimeAsync(100);
   await answer();
   expect(await answer()).toEqual([700, 800]);
-  expect(list.items[805]).toBe("all 805");
-  expect(list.items[505]).toBeUndefined();
+  expect(itemsOf(list)[805]).toBe("all 805");
+  expect(itemsOf(list)[505]).toBeUndefined();
 });
 
 it("does not ask again and again while the server fails, but when drawn", async () => {
@@ -128,7 +132,7 @@ it("does not ask again and again while the server fails, but when drawn", async 
   const list = new RemoteList(read, { onfail });
   list.open(EVERYTHING);
   await answer(true);
-  expect(list.failed).toBe(true);
+  expect(list.state.status).toBe("failed");
   await vi.advanceTimersByTimeAsync(10_000);
   expect(read).toHaveBeenCalledTimes(1);
   expect(onfail).toHaveBeenCalledTimes(1);
@@ -136,8 +140,8 @@ it("does not ask again and again while the server fails, but when drawn", async 
   list.draw(0, 10);
   await vi.advanceTimersByTimeAsync(100);
   await answer();
-  expect(list.failed).toBe(false);
-  expect(list.items[0]).toBe("all 0");
+  expect(list.state.status).toBe("ready");
+  expect(itemsOf(list)[0]).toBe("all 0");
 });
 
 it("asks for few stretches at a time while scrolling fast", async () => {
@@ -163,7 +167,7 @@ it("tries a list that failed again when it is opened again", async () => {
   await answer(true);
   list.open(EVERYTHING);
   await answer();
-  expect(list.items[0]).toBe("all 0");
+  expect(itemsOf(list)[0]).toBe("all 0");
   list.open(EVERYTHING);
   expect(read).toHaveBeenCalledTimes(2);
 });
@@ -178,13 +182,13 @@ it("stays where it is while the same items show in another light", async () => {
   await answer();
 
   list.open({ kinds: ["track"], query: "lit" }, { stay: true });
-  expect(list.items[505]).toBe("all 505");
+  expect(itemsOf(list)[505]).toBe("all 505");
   expect(await answer()).toEqual([500]);
-  expect(list.items[505]).toBe("lit 505");
+  expect(itemsOf(list)[505]).toBe("lit 505");
   // The others are read as well, and shown as they were until then.
-  expect(list.items[495]).toBe("all 495");
+  expect(itemsOf(list)[495]).toBe("all 495");
   expect(await answer()).toEqual([400]);
-  expect(list.items[495]).toBe("lit 495");
+  expect(itemsOf(list)[495]).toBe("lit 495");
 });
 
 it("reads a list again that is opened after a change that nobody showed", async () => {
@@ -223,19 +227,20 @@ it("keeps every row that is drawn until all of them are read again", async () =>
   list.refresh();
   expect(waiting.length).toBeGreaterThan(1);
   await go(0);
-  expect(list.items).toHaveLength(1_000);
-  expect(list.items[150]).toBe("all 150");
+  expect(itemsOf(list)).toHaveLength(1_000);
+  expect(itemsOf(list)[150]).toBe("all 150");
   while (waiting.length) {
     await go(0);
   }
-  expect(list.items).toHaveLength(900);
-  expect(list.items[150]).toBe("all 150");
+  expect(itemsOf(list)).toHaveLength(900);
+  expect(itemsOf(list)[150]).toBe("all 150");
 
   // What was read stays when it cannot be read again.
   list.refresh();
   while (waiting.length) {
     await go(0, true);
   }
-  expect(list.failed).toBe(true);
-  expect(list.items[150]).toBe("all 150");
+  expect(list.state.status).toBe("ready");
+  expect(failureOf(list.state)).not.toBeNull();
+  expect(itemsOf(list)[150]).toBe("all 150");
 });

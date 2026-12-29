@@ -17,11 +17,12 @@
     searchHistory,
     searchKey,
   } from "#lib/library/history.ts";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { searchPageData } from "#lib/library/page-loads.ts";
   import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
-  import { serverAnswered, watchLibrary } from "#lib/library/watch-library.svelte.ts";
+  import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
+  import { shown, type Load, type Loadable } from "#lib/loading/load.ts";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import { focusSearchField } from "#lib/search/search-field.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -51,60 +52,99 @@
   /** The search that the server was asked for, which follows typing with a pause. */
   let sought = $state(untrack(() => query));
 
-  interface Found {
+  type Results = Pick<NonNullable<ReturnType<typeof searchPageData>>, "counts"> & {
     query: string;
     collections: readonly (Collection | undefined)[];
     tracks: readonly (Track | undefined)[];
-    counts: NonNullable<typeof foundTracks.counts>;
-  }
+  };
 
-  let lastFound: Found | null = null;
-
-  /** Whether results come from the server. */
-  const answered = $derived(
-    serverAnswered(app.library, foundTracks) && serverAnswered(app.library, foundCollections),
-  );
-  /** Whether a search or kind other than the one shown was asked for. */
-  const changing = $derived(foundTracks.changing || foundCollections.changing);
-  const failed = $derived(remote && (foundTracks.failed || foundCollections.failed));
-
-  /** Results from the device, or of the search that the page came with. */
-  const local = $derived.by(() => {
-    if (answered) {
-      return null;
-    }
-    return searchPageData(app.library.contents, query, searchReadings);
-  });
   /** What was found together, so that tracks and collections do not change one after the other. */
-  const found = $derived.by<Found | null>(() => {
-    if (!answered || !foundTracks.counts) {
-      return null;
+  let lastFound: Results | null = null;
+
+  /**
+   * What the server found. While another search or kind is under way, the results of the last one
+   * stand in for them, as a part.
+   */
+  const found = $derived.by((): Load<Results, Results> => {
+    const both = [foundTracks.state, foundCollections.state] as const;
+    const [tracksFound, collectionsFound] = both;
+    const failure = both.find(({ status }) => status === "failed");
+    if (failure?.status === "failed") {
+      return failure;
     }
-    if (changing && lastFound) {
-      return lastFound;
+    if (
+      tracksFound.status === "ready" &&
+      collectionsFound.status === "ready" &&
+      tracksFound.value.counts
+    ) {
+      lastFound = {
+        query: tracksFound.value.subject.query ?? "",
+        collections: collectionsFound.value.items,
+        tracks: tracksFound.value.items,
+        counts: tracksFound.value.counts,
+      };
+      return {
+        ...tracksFound,
+        value: lastFound,
+      };
     }
-    lastFound = {
-      query: foundTracks.shown?.query ?? "",
-      collections: foundCollections.items,
-      tracks: foundTracks.items,
-      counts: foundTracks.counts,
-    };
-    return lastFound;
-  });
-  const results = $derived.by(() => {
-    if (!found) {
-      return local && { ...local, query };
-    }
-    return query.trim()
+    return lastFound
       ? {
-          ...found,
-          pending: false,
+          status: "partial",
+          value: lastFound,
+          rest: {
+            status: "loading",
+          },
         }
-      : null;
+      : {
+          status: "loading",
+        };
   });
+
+  /** Results from the server, from the device, or of the search that the page came with. */
+  const answer = $derived.by((): Load<Results, Results> => {
+    const held =
+      remote && shown(found) ? null : searchPageData(app.library.contents, query, searchReadings);
+    if (!held || held.pending) {
+      return remote
+        ? found
+        : {
+            status: app.library.status === "error" ? "failed" : "loading",
+            error: null,
+          };
+    }
+    const value = {
+      ...held,
+      query,
+    };
+    return remote
+      ? {
+          status: "partial",
+          value,
+          rest: found.status === "failed" ? found : { status: "loading" },
+        }
+      : {
+          status: "ready",
+          value,
+          refresh: null,
+        };
+  });
+  const results = $derived(query.trim() ? shown(answer) : null);
+
+  const search: Loadable = {
+    get state() {
+      return answer;
+    },
+    retry() {
+      foundTracks.retry();
+      foundCollections.retry();
+    },
+  };
 
   /** Whether the results shown are still those of an earlier search. */
-  const searching = $derived(answered && (query !== sought || changing));
+  const searching = $derived(
+    remote && shown(found) !== null && (query !== sought || found.status === "partial"),
+  );
 
   $effect(() => {
     if (!remote) {
@@ -156,12 +196,12 @@
     if (!results || kind === "track") {
       return [];
     }
-    if (found && !changing) {
-      return found.collections;
+    if (answer.status === "ready" && remote) {
+      return answer.value.collections;
     }
     const { counts } = results;
-    const shown = results.collections.filter((item) => item && (!kind || item.kind === kind));
-    return padded(shown, kind ? counts[kind] : counts.album + counts.artist + counts.playlist);
+    const known = results.collections.filter((item) => item && (!kind || item.kind === kind));
+    return padded(known, kind ? counts[kind] : counts.album + counts.artist + counts.playlist);
   });
   const tracks = $derived(
     results && (!kind || kind === "track") ? padded(results.tracks, results.counts.track) : [],
@@ -349,6 +389,9 @@
 <svelte:head><title>{$t`Search`} · Streamist</title></svelte:head>
 
 {#snippet loadingResults()}
+  <p {...style("mt-5 text-muted")} role="status">
+    {$t`Loading…`}
+  </p>
   <div aria-busy="true">
     {#if chosenKind !== "track"}
       <section {...style("mt-10")}>
@@ -406,18 +449,8 @@
       {/if}
     </div>
   </form>
-  {#if results?.pending && (failed || app.library.status === "error")}
-    <LoadFailed
-      onretry={() => {
-        foundTracks.refresh();
-        foundCollections.refresh();
-      }}
-    />
-  {:else if results?.pending}
-    <p {...style("mt-5 text-muted")} role="status">
-      {$t`Loading…`}
-    </p>
-    {@render loadingResults()}
+  {#if query.trim() && !results}
+    <LoadState of={search} loading={loadingResults} />
   {:else if results}
     <p {...style("mt-5 text-muted")}>
       <Trans>
@@ -463,7 +496,7 @@
             {...kind && kind !== "track" && { kind }}
             ondraw={(start, end) => {
               // While another kind is on its way, places are not those of the list.
-              if (remote && !changing) {
+              if (answer.status === "ready" && remote) {
                 foundCollections.draw(start, end);
               }
             }}
@@ -479,7 +512,7 @@
           </header>
           <TrackList
             {tracks}
-            queue={answered ? foundQueue : undefined}
+            queue={remote ? foundQueue : undefined}
             ondraw={(start, end) => {
               if (remote) {
                 foundTracks.draw(start, end);

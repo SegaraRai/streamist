@@ -10,13 +10,15 @@
   import { collectionLink } from "#lib/library/collection-ref.ts";
   import { formatDuration } from "#lib/library/duration.ts";
   import { useTracks } from "#lib/library/watch-library.svelte.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
+  import { failureOf, isReading, shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import BrowserLink from "#lib/ui/BrowserLink.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
-  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
   import { getHistoryOverview } from "./history.remote.ts";
@@ -62,41 +64,39 @@
   // Initial SSR render uses the first page fetched by the remote query.
   const overview = $derived(await getHistoryOverview());
 
-  let plays = $state.raw<PlaySummary[] | null>(untrack(() => overview?.plays ?? null));
+  const pages = new Loaded(
+    untrack(() => overview && { plays: overview.plays, nextCursor: overview.nextCursor }),
+  );
+  const plays = $derived(shown(pages.state)?.plays ?? null);
+  const nextCursor = $derived(shown(pages.state)?.nextCursor ?? null);
   const trackOf = useTracks(app.library, () => (plays ?? []).map(({ trackId }) => trackId));
-  let nextCursor = $state<string | null>(untrack(() => overview?.nextCursor ?? null));
-  let failed = $state(false);
   /** True when the native app's token lacks the `history:read` scope (signed in before it existed). */
-  let forbidden = $state(false);
-  let loadingMore = $state(false);
+  const forbidden = $derived.by(() => {
+    const failure = failureOf(pages.state);
+    return failure?.error instanceof ApiRequestError && failure.error.status === 403;
+  });
 
   let purgeDialog = $state<HTMLDialogElement>();
   /** Single play entry targeted for deletion, or null to erase a time range. */
   let purging = $state<PlaySummary | null>(null);
   let period = $state<Period>("hour");
 
-  async function load() {
-    try {
-      const page = await getPlays(client);
-      plays = page.plays;
-      nextCursor = page.nextCursor;
-      failed = false;
-    } catch (error) {
-      failed = true;
-      forbidden = error instanceof ApiRequestError && error.status === 403;
-    }
+  function load() {
+    return pages.load(() => getPlays(client));
   }
 
   async function loadMore() {
-    loadingMore = true;
-    try {
-      const page = await getPlays(client, nextCursor);
-      plays = [...(plays ?? []), ...page.plays];
-      nextCursor = page.nextCursor;
-    } catch {
+    const before = plays ?? [];
+    const cursor = nextCursor;
+    await pages.load(async () => {
+      const page = await getPlays(client, cursor);
+      return {
+        plays: [...before, ...page.plays],
+        nextCursor: page.nextCursor,
+      };
+    });
+    if (failureOf(pages.state)) {
       feedback.fail();
-    } finally {
-      loadingMore = false;
     }
   }
 
@@ -156,6 +156,7 @@
 <section {...style("mb-10 select-text")}>
   <div {...style("item-list")}>
     {#if plays}
+      <ListLoading of={pages} />
       {#each plays as play (play.playId)}
         {const track = $derived(trackOf(play.trackId))}
         {const albumId = $derived(track?.albumId)}
@@ -221,14 +222,14 @@
         {$t`Sign out of the app and in again to see the history here.`}
       </p>
     {:else}
-      <ListPlaceholder {failed} />
+      <ListLoading of={pages} />
     {/if}
   </div>
   {#if nextCursor}
     <button
       {...style("mt-4 button-secondary button-fit")}
       type="button"
-      disabled={loadingMore}
+      disabled={isReading(pages.state)}
       onclick={() => {
         void loadMore();
       }}

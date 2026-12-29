@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:431
+#: src/lib/upload/ImportJobsSection.svelte:397
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
 #. placeholder {0}: job.otherFiles
-#: src/lib/upload/ImportJobsSection.svelte:308
+#: src/lib/upload/ImportJobsSection.svelte:273
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, other {ほか#件}}"
 
@@ -70,7 +70,7 @@ msgstr "ファイルを確認中"
 msgid "Checking file… {percent}%"
 msgstr "ファイルを確認中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:454
+#: src/lib/upload/ImportJobsSection.svelte:420
 msgid "Choose encoding"
 msgstr "文字コードを選択"
 
@@ -103,15 +103,15 @@ msgid "Continue"
 msgstr "続ける"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:361
+#: src/lib/upload/ImportJobsSection.svelte:326
 msgid "Convert {0} on the server"
 msgstr "{0}をサーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:529
+#: src/lib/upload/ImportJobsSection.svelte:495
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:527
+#: src/lib/upload/ImportJobsSection.svelte:493
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -127,11 +127,11 @@ msgstr "以前のアップロードを中止できませんでした"
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
-#: src/lib/upload/ImportJobsSection.svelte:242
+#: src/lib/upload/ImportJobsSection.svelte:370
 msgid "Could not load the details of this import."
 msgstr "この取り込みの詳細を読み込めませんでした。"
 
-#: src/lib/upload/ImportJobsSection.svelte:136
+#: src/lib/upload/ImportJobsSection.svelte:140
 msgid "Could not remove the import"
 msgstr "取り込みを削除できませんでした"
 
@@ -175,7 +175,7 @@ msgid "File"
 msgstr "ファイル"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:420
+#: src/lib/upload/ImportJobsSection.svelte:386
 msgid "Files of {0}"
 msgstr "{0}のファイル"
 
@@ -187,7 +187,7 @@ msgstr "完了処理中"
 msgid "Finalizing… {percent}%"
 msgstr "完了処理中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:388
+#: src/lib/upload/ImportJobsSection.svelte:352
 msgid "Hide details"
 msgstr "詳細を隠す"
 
@@ -195,7 +195,7 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/upload/ImportJobsSection.svelte:470
+#: src/lib/upload/ImportJobsSection.svelte:436
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
@@ -212,7 +212,7 @@ msgid "Import commit failed"
 msgstr "取り込みを完了できませんでした"
 
 #: src/lib/upload/ImportFailures.svelte:19
-#: src/lib/upload/ImportJobsSection.svelte:264
+#: src/lib/upload/ImportJobsSection.svelte:232
 msgid "Import jobs"
 msgstr "取り込み状況"
 
@@ -221,7 +221,7 @@ msgstr "取り込み状況"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/upload/ImportJobsSection.svelte:494
+#: src/lib/upload/ImportJobsSection.svelte:460
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
 
@@ -229,7 +229,7 @@ msgstr "取り込みを始めると、ここに表示されます。"
 msgid "Interrupted uploads"
 msgstr "中断されたアップロード"
 
-#: src/lib/upload/ImportJobsSection.svelte:507
+#: src/lib/upload/ImportJobsSection.svelte:473
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
@@ -283,7 +283,7 @@ msgstr "処理中"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:324
+#: src/lib/upload/ImportJobsSection.svelte:289
 #: src/lib/upload/UploadQueueSection.svelte:63
 msgid "Processing {0}"
 msgstr "{0}の処理状況"
@@ -292,7 +292,7 @@ msgstr "{0}の処理状況"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/lib/upload/ImportJobsSection.svelte:519
+#: src/lib/upload/ImportJobsSection.svelte:485
 msgid "Remove"
 msgstr "削除"
 
@@ -302,11 +302,11 @@ msgid "Remove {0}"
 msgstr "{0}をキューから削除"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:375
+#: src/lib/upload/ImportJobsSection.svelte:340
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
-#: src/lib/upload/ImportJobsSection.svelte:515
+#: src/lib/upload/ImportJobsSection.svelte:481
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -321,12 +321,12 @@ msgid "Resume {0}"
 msgstr "{0}を再開"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:346
+#: src/lib/upload/ImportJobsSection.svelte:311
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
 #: src/lib/upload/file-uploads.svelte.ts:232
-#: src/lib/upload/ImportJobsSection.svelte:154
+#: src/lib/upload/ImportJobsSection.svelte:156
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
@@ -351,7 +351,7 @@ msgstr "CUEシートと、そこに記載されたすべての音声ファイル
 msgid "Select the original files again to continue, or discard these items."
 msgstr "続けるには元のファイルを選び直すか、不要な項目を破棄してください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:389
+#: src/lib/upload/ImportJobsSection.svelte:352
 msgid "Show details"
 msgstr "詳細を表示"
 
@@ -376,11 +376,11 @@ msgstr "文字コード"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:518
+#: src/lib/upload/ImportJobsSection.svelte:484
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/upload/ImportJobsSection.svelte:517
+#: src/lib/upload/ImportJobsSection.svelte:483
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -406,7 +406,7 @@ msgstr "パート{0}のアップロードURLを取得できませんでした。
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:528
+#: src/lib/upload/ImportJobsSection.svelte:494
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
@@ -445,7 +445,7 @@ msgstr "{0}を再試行"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/upload/ImportJobsSection.svelte:254
+#: src/lib/upload/ImportJobsSection.svelte:221
 msgid "Unable to load jobs"
 msgstr "取り込み履歴を読み込めませんでした"
 

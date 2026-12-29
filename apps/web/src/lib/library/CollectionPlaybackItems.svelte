@@ -3,8 +3,9 @@
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useAnswer } from "#lib/answer.svelte.ts";
   import { errorMessage } from "#lib/i18n.ts";
+  import { fresh } from "#lib/loading/load.ts";
+  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
@@ -32,7 +33,7 @@
   const playable = $derived(app.library.isPlayable(collection));
 
   const list = () => app.library.tracksToPlay(collection);
-  const listed = useAnswer(
+  const listed = useLoaded(
     () => (app.offline.available ? collection.id : null),
     list,
     () => app.library.version,
@@ -127,5 +128,5 @@
 {/if}
 {#if app.offline.available}
   <div {...style("action-menu-divider")} role="separator"></div>
-  <OfflineMenuItems ids={listed.value?.map(({ id }) => id) ?? null} />
+  <OfflineMenuItems ids={fresh(listed.state)?.map(({ id }) => id) ?? null} />
 {/if}

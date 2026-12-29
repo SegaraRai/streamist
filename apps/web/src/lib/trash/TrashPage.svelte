@@ -7,19 +7,22 @@
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { formatBytes } from "#lib/format.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
+  import { shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import BrowserLink from "#lib/ui/BrowserLink.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
-  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
   import { getTrashOverview } from "./trash.remote.ts";
   import { downloadTrashOriginals, getTrash, purgeTrash, restoreTrash } from "./trash.ts";
 
   const DAY = 24 * 60 * 60_000;
+
   /** Threshold in days before permanent purge at which the countdown is highlighted as urgent. */
   const URGENT_DAYS = 3;
 
@@ -43,8 +46,8 @@
   const overview = $derived(await getTrashOverview());
   const now = untrack(() => overview?.readAt ?? Date.now());
 
-  let entries = $state<TrashEntry[] | null>(untrack(() => overview?.entries ?? null));
-  let failed = $state(false);
+  const trash = new Loaded<TrashEntry[]>(untrack(() => overview?.entries ?? null));
+  const entries = $derived(shown(trash.state));
   let purgeDialog = $state<HTMLDialogElement>();
   /** Trash entry targeted for permanent deletion, or null when emptying the entire trash. */
   let purging = $state<TrashEntry | null>(null);
@@ -66,13 +69,8 @@
       }),
   );
 
-  async function load() {
-    try {
-      entries = await getTrash(client);
-      failed = false;
-    } catch {
-      failed = true;
-    }
+  function load() {
+    return trash.load(() => getTrash(client));
   }
 
   // Refresh trash after debounced library changes (e.g. deletions on this or another device).
@@ -219,6 +217,7 @@
 <section {...style("mb-10 select-text")}>
   <div {...style("item-list")}>
     {#if entries}
+      <ListLoading of={trash} />
       {#each sorted ?? [] as entry (entry.id)}
         {const days = $derived(daysLeft(entry))}
         <div {...style("item-row")}>
@@ -304,7 +303,7 @@
         </p>
       {/each}
     {:else}
-      <ListPlaceholder {failed} />
+      <ListLoading of={trash} />
     {/if}
   </div>
 </section>

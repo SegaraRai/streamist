@@ -57,8 +57,8 @@ msgstr "Back (Alt+←)"
 msgid "Back or forward 5 seconds"
 msgstr "Back or forward 5 seconds"
 
-#: src/lib/ui/ConfirmDialog.svelte:88
-#: src/lib/ui/DestructiveConfirmDialog.svelte:80
+#: src/lib/ui/ConfirmDialog.svelte:80
+#: src/lib/ui/DestructiveConfirmDialog.svelte:72
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -127,8 +127,8 @@ msgstr "Could not change the music saved offline"
 msgid "Could not check for updates. Try again later."
 msgstr "Could not check for updates. Try again later."
 
-#: src/lib/ui/ConfirmDialog.svelte:51
-#: src/lib/ui/DestructiveConfirmDialog.svelte:49
+#: src/lib/ui/ConfirmDialog.svelte:44
+#: src/lib/ui/DestructiveConfirmDialog.svelte:42
 msgid "Could not complete this action."
 msgstr "Could not complete this action."
 
@@ -136,9 +136,9 @@ msgstr "Could not complete this action."
 msgid "Could not install the update. Try again later."
 msgstr "Could not install the update. Try again later."
 
-#: src/lib/ui/Combobox.svelte:474
-#: src/lib/ui/ListPlaceholder.svelte:10
-#: src/lib/ui/MenuLoading.svelte:18
+#: src/lib/loading/ListLoading.svelte:24
+#: src/lib/loading/MenuLoading.svelte:23
+#: src/lib/ui/Combobox.svelte:461
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
@@ -151,11 +151,11 @@ msgid "Could not save offline"
 msgstr "Could not save offline"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:456
+#: src/lib/ui/Combobox.svelte:443
 msgid "Create <0>{0}</0>"
 msgstr "Create <0>{0}</0>"
 
-#: src/lib/ui/DestructiveConfirmDialog.svelte:83
+#: src/lib/ui/DestructiveConfirmDialog.svelte:80
 msgid "Delete"
 msgstr "Delete"
 
@@ -208,7 +208,7 @@ msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:116
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:71
+#: src/routes/(app)/+page.svelte:73
 msgid "Home"
 msgstr "Home"
 
@@ -253,9 +253,9 @@ msgstr "Licenses"
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
-#: src/lib/ui/Combobox.svelte:474
-#: src/lib/ui/ListPlaceholder.svelte:10
-#: src/lib/ui/MenuLoading.svelte:22
+#: src/lib/loading/ListLoading.svelte:20
+#: src/lib/loading/MenuLoading.svelte:39
+#: src/lib/ui/Combobox.svelte:461
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -334,21 +334,21 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:142
+#: src/routes/(app)/+page.svelte:146
 msgid "Pause"
 msgstr "Pause"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:174
+#: src/routes/(app)/+page.svelte:178
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/+page.svelte:145
+#: src/routes/(app)/+page.svelte:149
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:175
+#: src/routes/(app)/+page.svelte:179
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -385,7 +385,7 @@ msgstr "Private, lossless, and available wherever you happen to be."
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:227
+#: src/routes/(app)/+page.svelte:231
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -410,7 +410,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:144
+#: src/routes/(app)/+page.svelte:148
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -557,7 +557,8 @@ msgstr "The library changed elsewhere. Refresh and try again."
 msgid "The link may be invalid, or the item may have been deleted."
 msgstr "The link may be invalid, or the item may have been deleted."
 
-#: src/lib/ui/feedback.svelte.ts:24
+#: src/lib/loading/task.svelte.ts:23
+#: src/lib/ui/feedback.svelte.ts:26
 msgid "The operation failed"
 msgstr "The operation failed"
 
@@ -569,6 +570,10 @@ msgstr "The page could not be loaded. Try again in a moment."
 #: src/lib/i18n.ts:144
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
+
+#: src/lib/loading/LoadFailed.svelte:22
+msgid "The requested page could not be loaded."
+msgstr "The requested page could not be loaded."
 
 #: src/lib/i18n.ts:124
 msgid "The server could not complete the request."
@@ -600,6 +605,10 @@ msgstr "This folder cannot be reached. Connect its drive, or choose another fold
 msgid "This is the latest version."
 msgstr "This is the latest version."
 
+#: src/lib/loading/LoadNote.svelte:14
+msgid "This may be out of date."
+msgstr "This may be out of date."
+
 #: src/routes/+error.svelte:69
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
@@ -628,11 +637,15 @@ msgstr "Tracks"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/lib/ui/ListPlaceholder.svelte:13
+#: src/lib/loading/ListLoading.svelte:26
+#: src/lib/loading/LoadFailed.svelte:33
+#: src/lib/loading/LoadNote.svelte:24
+#: src/lib/loading/MenuLoading.svelte:35
 #: src/routes/+error.svelte:84
 msgid "Try again"
 msgstr "Try again"
 
+#: src/lib/loading/LoadFailed.svelte:19
 #: src/lib/state.svelte.ts:313
 #: src/lib/state.svelte.ts:358
 msgid "Unable to load library"
@@ -672,8 +685,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:233
-#: src/routes/(app)/+page.svelte:249
+#: src/routes/(app)/+page.svelte:237
+#: src/routes/(app)/+page.svelte:253
 msgid "View all"
 msgstr "View all"
 
@@ -736,6 +749,6 @@ msgstr "Your server still runs {0}. Update it first, or some things may not work
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:243
+#: src/routes/(app)/+page.svelte:247
 msgid "Your tracks"
 msgstr "Your tracks"

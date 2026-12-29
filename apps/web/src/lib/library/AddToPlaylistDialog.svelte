@@ -4,16 +4,18 @@
   import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useAnswer } from "#lib/answer.svelte.ts";
-  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { errorMessage } from "#lib/i18n.ts";
   import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionDetail } from "#lib/library/library-query.ts";
+  import { fresh, isReading, shown } from "#lib/loading/load.ts";
+  import { useLoaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
-  const app = useApp();
+  const PREVIEW = 8;
 
   let {
     open = $bindable(false),
@@ -30,7 +32,11 @@
     collection?: Collection;
   } = $props();
 
-  const PREVIEW = 8;
+  const app = useApp();
+  const listed = useLoaded(
+    () => (open && collection ? collection.id : null),
+    () => app.library.tracksToPlay(collection!),
+  );
 
   let element = $state<HTMLDialogElement>();
   /** Incremented on each open to remount the combobox and clear its previous input. */
@@ -41,13 +47,15 @@
     if (open && element && !element.open) {
       opening += 1;
       target = null;
-      error = null;
+      adding.error = null;
       element.addEventListener(
         "close",
         () => {
           open = false;
         },
-        { once: true },
+        {
+          once: true,
+        },
       );
       element.showModal();
     }
@@ -55,22 +63,20 @@
 
   /** Selected existing playlist ID, or title for a new playlist to create. */
   let target = $state<{ playlistId: string } | { title: string } | null>(null);
-  let busy = $state(false);
-  let error = $state<UiMessage | null>(null);
 
-  const listed = useAnswer(
-    () => (open && collection ? collection.id : null),
-    () => app.library.tracksToPlay(collection!),
-  );
+  const adding = new Task();
+
   /** The tracks to add; null while those of the collection are on their way. */
-  const added = $derived(collection ? (listed.value?.map((track) => track.id) ?? null) : trackIds);
+  const added = $derived(
+    collection ? (fresh(listed.state)?.map((track) => track.id) ?? null) : trackIds,
+  );
   const addedCount = $derived(
     added?.length ?? collection?.trackCount ?? collection?.trackIds.length ?? 0,
   );
   const problem = $derived(
-    error ??
-      (listed.failure
-        ? errorMessage(listed.failure, msg`Could not add the tracks to the playlist`)
+    adding.error ??
+      (listed.state.status === "failed"
+        ? errorMessage(listed.state.error, msg`Could not add the tracks to the playlist`)
         : null),
   );
 
@@ -82,13 +88,13 @@
   });
 
   /** The chosen playlist with its tracks. A preview, which adding does not need. */
-  const chosen = useAnswer(
+  const chosen = useLoaded(
     () => (target && "playlistId" in target ? target.playlistId : null),
     async (playlistId) =>
       collectionDetail(await app.library.collectionContents(playlistId), playlistId),
   );
-  const playlist = $derived(chosen.value?.collection);
-  const tracks = $derived(chosen.value?.tracks ?? []);
+  const playlist = $derived(shown(chosen.state)?.collection);
+  const tracks = $derived(shown(chosen.state)?.tracks ?? []);
   const already = $derived.by(() => {
     const held = new Set(playlist?.trackIds);
     return added?.filter((trackId) => held.has(trackId)).length ?? 0;
@@ -98,19 +104,20 @@
     if (!target || !added) {
       return;
     }
-    busy = true;
-    error = null;
-    try {
-      if ("playlistId" in target) {
-        await app.library.addTracksToPlaylist(target.playlistId, added);
-      } else {
-        await app.library.createPlaylist(target.title, added);
-      }
+    const chosenTarget = target;
+    const tracksToAdd = added;
+    const done = await adding.run(
+      async () => {
+        if ("playlistId" in chosenTarget) {
+          await app.library.addTracksToPlaylist(chosenTarget.playlistId, tracksToAdd);
+        } else {
+          await app.library.createPlaylist(chosenTarget.title, tracksToAdd);
+        }
+      },
+      msg`Could not add the tracks to the playlist`,
+    );
+    if (done) {
       element?.close();
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not add the tracks to the playlist`);
-    } finally {
-      busy = false;
     }
   }
 </script>
@@ -161,7 +168,7 @@
             A new playlist, <strong>{target.title}</strong>, will hold these tracks.
           </Trans>
         </p>
-      {:else if target && !playlist && !chosen.failure}
+      {:else if target && isReading(chosen.state)}
         <p {...style("text-sm text-muted")} role="status">
           {$t`Loading…`}
         </p>
@@ -216,7 +223,11 @@
         >
           {$t`Cancel`}
         </button>
-        <button {...style("button-primary")} type="submit" disabled={!target || !added || busy}>
+        <button
+          {...style("button-primary")}
+          type="submit"
+          disabled={!target || !added || adding.running}
+        >
           {target && "title" in target ? $t`Create and add` : $t`Add`}
         </button>
       </div>

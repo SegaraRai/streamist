@@ -5,10 +5,11 @@
   import { style } from "stillwind/svelte";
 
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
+  import type { Loadable } from "#lib/loading/load.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
-  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
   import BrowserHint from "./BrowserHint.svelte";
@@ -27,12 +28,12 @@
   let {
     grants = $bindable(),
     dates,
-    failed,
+    loading,
   }: {
     grants: AccountGrant[] | null;
     dates: DateDisplay;
-    /** Whether the list failed to load. */
-    failed: boolean;
+    /** The reading of the list, along with the rest of the page. */
+    loading: Loadable;
   } = $props();
 
   const app = useApp();
@@ -158,7 +159,7 @@
         </p>
       {/each}
     {:else}
-      <ListPlaceholder {failed} />
+      <ListLoading of={loading} />
     {/if}
   </div>
   {#if platform === "native"}

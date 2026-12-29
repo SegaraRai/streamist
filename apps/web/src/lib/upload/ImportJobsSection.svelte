@@ -6,10 +6,13 @@
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick, untrack } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
 
   import { convertJobInCloud, getJob, removeJob, retryJob } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { errorCodeMessage, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
@@ -26,11 +29,10 @@
   const failures = $derived(app.uploads.failures);
 
   let retrying = $state<Record<string, boolean>>({});
-  let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
-  let loadingJobDetails = $state<Record<string, boolean>>({});
-  /** Per-job error message displayed when fetching job details fails. */
-  let detailErrors = $state<Record<string, UiMessage>>({});
-  let loadingMoreJobs = $state(false);
+
+  /** The details of the jobs that are expanded, or about to be. */
+  const jobDetails = new SvelteMap<string, Loaded<Awaited<ReturnType<typeof getJob>>>>();
+  const loadingOlder = new Task();
 
   let removeDialog = $state<HTMLDialogElement>();
   let pendingRemoveId = $state<string | null>(null);
@@ -94,7 +96,9 @@
   $effect(() => {
     void app.library.jobs;
     untrack(() => {
-      void refreshOpenJobDetails();
+      for (const [jobId, details] of jobDetails) {
+        void details.load(() => getJob(client, jobId));
+      }
     });
   });
 
@@ -130,7 +134,7 @@
     try {
       await removeJob(client, jobId);
       delete failures[filename];
-      delete jobDetails[jobId];
+      jobDetails.delete(jobId);
       await app.refreshJobs();
     } catch (error) {
       failures[filename] = errorMessage(error, msg`Could not remove the import`);
@@ -147,9 +151,7 @@
       await app.imports.resume(jobId);
       delete failures[filename];
       await app.refreshJobs();
-      if (jobDetails[jobId]) {
-        jobDetails[jobId] = await getJob(client, jobId);
-      }
+      await jobDetails.get(jobId)?.load(() => getJob(client, jobId));
     } catch (error) {
       failures[filename] = errorMessage(error, msg`Retry failed`);
     } finally {
@@ -200,60 +202,26 @@
     );
   }
 
-  /** Request sequence counter so only the latest concurrent detail refresh applies. */
-  let detailReads = 0;
+  const isExpanded = (jobId: string) =>
+    !["idle", "loading"].includes(jobDetails.get(jobId)?.state.status ?? "idle");
 
-  async function refreshOpenJobDetails() {
-    const openJobIds = Object.keys(jobDetails);
-    if (!openJobIds.length) {
+  function toggleJobDetails(jobId: string) {
+    const known = jobDetails.get(jobId);
+    if (known) {
+      known.clear();
+      jobDetails.delete(jobId);
       return;
     }
-    const read = ++detailReads;
-    const refreshed = await Promise.allSettled(openJobIds.map((jobId) => getJob(client, jobId)));
-    if (read !== detailReads) {
-      return;
-    }
-    for (const [index, result] of refreshed.entries()) {
-      const jobId = openJobIds[index];
-      if (jobId && result.status === "fulfilled" && jobId in jobDetails) {
-        jobDetails[jobId] = result.value;
-      }
-    }
-  }
-
-  async function toggleJobDetails(jobId: string) {
-    if (jobDetails[jobId] || detailErrors[jobId]) {
-      delete jobDetails[jobId];
-      delete detailErrors[jobId];
-      return;
-    }
-    loadingJobDetails[jobId] = true;
-    const listed = app.library.jobs;
-    try {
-      const detail = await getJob(client, jobId);
-      if (loadingJobDetails[jobId]) {
-        jobDetails[jobId] = detail;
-        if (app.library.jobs !== listed) {
-          // Job list changed while fetching details; re-fetch so expanded details stay current.
-          void refreshOpenJobDetails();
-        }
-      }
-    } catch (error) {
-      detailErrors[jobId] = errorMessage(error, msg`Could not load the details of this import.`);
-    } finally {
-      delete loadingJobDetails[jobId];
-    }
+    const details = new Loaded<Awaited<ReturnType<typeof getJob>>>();
+    jobDetails.set(jobId, details);
+    void details.load(() => getJob(client, jobId));
   }
 
   async function loadOlderJobs() {
-    loadingMoreJobs = true;
-    try {
-      await app.loadMoreJobs();
-    } catch (error) {
+    await loadingOlder.run(() => app.loadMoreJobs(), msg`Unable to load jobs`);
+    if (loadingOlder.error) {
       // Record list-level load errors under the empty-string key in failures.
-      failures[""] = errorMessage(error, msg`Unable to load jobs`);
-    } finally {
-      loadingMoreJobs = false;
+      failures[""] = loadingOlder.error;
     }
   }
 </script>
@@ -271,15 +239,12 @@
            Clicks on buttons or `[data-row-text]` are ignored so text remains selectable. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <article
-        {...style(
-          "cursor-pointer upload-item-row",
-          (!!jobDetails[job.id] || !!detailErrors[job.id]) && "border-b-transparent",
-        )}
+        {...style("cursor-pointer upload-item-row", isExpanded(job.id) && "border-b-transparent")}
         onclick={(event) => {
           if ((event.target as Element).closest("button, [data-row-text]")) {
             return;
           }
-          void toggleJobDetails(job.id);
+          toggleJobDetails(job.id);
         }}
       >
         <span
@@ -383,26 +348,27 @@
         <button
           {...style("button-icon")}
           type="button"
-          disabled={loadingJobDetails[job.id]}
-          aria-label={jobDetails[job.id] || detailErrors[job.id]
-            ? $t`Hide details`
-            : $t`Show details`}
-          aria-expanded={Boolean(jobDetails[job.id] || detailErrors[job.id])}
+          disabled={jobDetails.get(job.id)?.state.status === "loading"}
+          aria-label={isExpanded(job.id) ? $t`Hide details` : $t`Show details`}
+          aria-expanded={isExpanded(job.id)}
           aria-controls={`job-details-${job.id}`}
           onclick={() => {
-            void toggleJobDetails(job.id);
+            toggleJobDetails(job.id);
           }}
         >
           <span
             {...style(
               "icon-lucide--chevron-down text-lg transition-transform data-[open=true]:rotate-180",
             )}
-            data-open={Boolean(jobDetails[job.id] || detailErrors[job.id])}
+            data-open={isExpanded(job.id)}
           ></span>
         </button>
       </article>
-      {#if detailErrors[job.id]}
-        {const detailError = $derived(detailErrors[job.id]!)}
+      {const details = $derived(jobDetails.get(job.id)?.state)}
+      {#if details?.status === "failed"}
+        {const detailError = $derived(
+          errorMessage(details.error, msg`Could not load the details of this import.`),
+        )}
         <p
           {...style(
             "-mt-4 py-3 pr-3 pl-14 text-sm text-danger border-line border-b max-split:pl-0",
@@ -412,8 +378,8 @@
         >
           {typeof detailError === "string" ? detailError : $t(detailError)}
         </p>
-      {:else if jobDetails[job.id]}
-        {const detail = $derived(jobDetails[job.id]!)}
+      {:else if details?.status === "ready"}
+        {const detail = $derived(details.value)}
         <ul
           {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b max-split:pl-0")}
           id={`job-details-${job.id}`}
@@ -499,7 +465,7 @@
     <button
       {...style("mt-5 button-secondary")}
       type="button"
-      disabled={loadingMoreJobs}
+      disabled={loadingOlder.running}
       onclick={() => {
         void loadOlderJobs();
       }}

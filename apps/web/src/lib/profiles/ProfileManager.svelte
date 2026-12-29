@@ -11,6 +11,10 @@
   import { untrack } from "svelte";
 
   import { watchLibrary } from "#lib/library/watch-library.svelte.ts";
+  import ListLoading from "#lib/loading/ListLoading.svelte";
+  import { isReading, shown } from "#lib/loading/load.ts";
+  import { Loaded } from "#lib/loading/loaded.svelte.ts";
+  import { Task } from "#lib/loading/task.svelte.ts";
   import {
     createLibraryProfile,
     deleteLibraryProfile,
@@ -24,7 +28,6 @@
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
-  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
@@ -51,10 +54,11 @@
   let activeType = $state<SubjectType>("album");
   let visibilityFilter = $state<VisibilityFilter>("all");
   let message = $state<MessageDescriptor | null>(null);
-  let busy = $state(false);
-  /** Whether `rules` are those of the selected profile, and can be shown and saved. */
-  let ruleState = $state<"loading" | "ready" | "failed">("loading");
-  let edits = 0;
+
+  const task = new Task();
+  const busy = $derived(task.running);
+  /** The rules of the selected profile as they are saved, on which `rules` start. */
+  const savedRules = new Loaded<Awaited<ReturnType<typeof getProfileRules>>>();
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
@@ -76,7 +80,7 @@
       app.readFailed(error);
     },
   );
-  const subjects = $derived(list.items);
+  const subjects = $derived(shown(list.state)?.items ?? []);
   const numbers = $derived(list.numbers);
   const subjectCount = $derived(numbers?.counts[activeType] ?? 0);
 
@@ -84,7 +88,7 @@
   let askedFor = "";
 
   $effect(() => {
-    if (!selectedId || ruleState !== "ready") {
+    if (!selectedId || savedRules.state.status !== "ready") {
       return;
     }
     const question = {
@@ -108,7 +112,7 @@
           stay,
         });
       },
-      untrack(() => list.ready) ? ASK_PAUSE_MS : 0,
+      untrack(() => shown(list.state) !== null) ? ASK_PAUSE_MS : 0,
     );
     return () => {
       clearTimeout(timer);
@@ -245,25 +249,14 @@
     activeType = "album";
     resetFilters();
     rules = {};
-    ruleState = "loading";
-    edits += 1;
-    const own = edits;
-    let loaded;
-    try {
-      loaded = await getProfileRules(client, profile.id);
-    } catch {
-      if (own === edits) {
-        ruleState = "failed";
-      }
-      return;
-    }
-    if (own !== edits) {
-      return;
-    }
-    ruleState = "ready";
-    rules = Object.fromEntries(
-      loaded.map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
-    );
+    await savedRules.load(() => getProfileRules(client, profile.id), {
+      keep: false,
+      done: (saved) => {
+        rules = Object.fromEntries(
+          saved.map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
+        );
+      },
+    });
   }
 
   async function createProfile() {
@@ -271,15 +264,15 @@
     if (!trimmed) {
       return;
     }
-    busy = true;
-    try {
-      const profile = await createLibraryProfile(client, { name: trimmed, defaultVisibility });
-      await refreshProfiles();
-      await edit(profile);
-      message = msg`Profile created`;
-    } finally {
-      busy = false;
-    }
+    await task.run(
+      async () => {
+        const profile = await createLibraryProfile(client, { name: trimmed, defaultVisibility });
+        await refreshProfiles();
+        await edit(profile);
+        message = msg`Profile created`;
+      },
+      msg`Could not save the profile`,
+    );
   }
 
   function serializedRules(): EditedRule[] {
@@ -296,40 +289,41 @@
   }
 
   async function save() {
-    if (!selected || !name.trim() || ruleState !== "ready") {
+    if (!selected || !name.trim() || savedRules.state.status !== "ready") {
       return;
     }
     // Another profile may be selected before all of this one is saved.
     const { id } = selected;
     const saved = serializedRules();
-    busy = true;
-    try {
-      await updateLibraryProfile(client, id, { name: name.trim(), defaultVisibility });
-      await replaceProfileRules(client, id, saved);
-      await refreshProfiles();
-      message = msg`Profile visibility saved`;
-    } finally {
-      busy = false;
-    }
+    await task.run(
+      async () => {
+        await updateLibraryProfile(client, id, { name: name.trim(), defaultVisibility });
+        await replaceProfileRules(client, id, saved);
+        await refreshProfiles();
+        message = msg`Profile visibility saved`;
+      },
+      msg`Could not save the profile`,
+    );
   }
 
   async function remove() {
     if (!selected) {
       return;
     }
-    busy = true;
-    try {
-      await deleteLibraryProfile(client, selected.id);
-      selectedId = null;
-      name = "";
-      rules = {};
-      activeType = "album";
-      resetFilters();
-      await refreshProfiles();
-      message = msg`Profile deleted`;
-    } finally {
-      busy = false;
-    }
+    const { id } = selected;
+    await task.run(
+      async () => {
+        await deleteLibraryProfile(client, id);
+        selectedId = null;
+        name = "";
+        rules = {};
+        activeType = "album";
+        resetFilters();
+        await refreshProfiles();
+        message = msg`Profile deleted`;
+      },
+      msg`Could not delete the profile`,
+    );
   }
 
   const tagRoot = style.ref("visibility-tag");
@@ -433,6 +427,11 @@
 {/snippet}
 
 <div {...style("grid gap-5")}>
+  {#if task.error}
+    <p {...style("text-danger")} role="alert">
+      {typeof task.error === "string" ? task.error : $t(task.error)}
+    </p>
+  {/if}
   {#if message}
     <p {...style("text-accent-text")} aria-live="polite">
       {$t(message)}
@@ -533,7 +532,11 @@
           <button
             {...style("button-primary")}
             type="submit"
-            disabled={busy || ruleState !== "ready" || !name.trim() || reservedName || takenName}
+            disabled={busy ||
+              savedRules.state.status !== "ready" ||
+              !name.trim() ||
+              reservedName ||
+              takenName}
           >
             {$t`Save visibility`}
           </button>
@@ -625,17 +628,8 @@
           </span>
         </div>
 
-        {#if ruleState !== "ready" || !list.ready || (list.changing && list.failed)}
-          <ListPlaceholder
-            failed={ruleState === "failed" || list.failed || !app.online}
-            onretry={() => {
-              if (ruleState === "failed" && selected) {
-                void edit(selected);
-              } else {
-                list.refresh();
-              }
-            }}
-          />
+        {#if savedRules.state.status !== "ready" || shown(list.state) === null}
+          <ListLoading of={savedRules.state.status !== "ready" ? savedRules : list} />
         {:else if !subjectCount}
           <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
             <div {...style("grid justify-items-center gap-2")}>
@@ -652,7 +646,7 @@
               "--vv-offset": `${drawn.offset}px`,
             })}
             role="tabpanel"
-            aria-busy={list.changing}
+            aria-busy={isReading(list.state)}
           >
             <div
               {@attach grid.attach}

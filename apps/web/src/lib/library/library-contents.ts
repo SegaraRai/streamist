@@ -15,6 +15,18 @@ export interface LibraryContents extends LibraryLists {
   readonly extent: "none" | "whole" | LibraryPart;
 }
 
+declare const whole: unique symbol;
+
+/** Contents with all that was asked for, so that what is not in there does not exist. */
+export type WholeContents = LibraryContents & {
+  readonly [whole]: true;
+};
+
+/** Vouches that `contents` have all that was asked for. Only readers can tell. */
+export function asWhole(contents: LibraryContents): WholeContents {
+  return contents as WholeContents;
+}
+
 export const NO_LIBRARY: LibraryContents = {
   entities: [],
   tracks: [],
@@ -62,4 +74,15 @@ export function shownOf(library: LibraryContents, view: LibraryView): "all" | "p
     return "all";
   }
   return partOf(library)?.view === view ? "part" : "pending";
+}
+
+/** Whether a snapshot that covers `view` has all of it: the page of a collection may lack tracks. */
+export function hasAllTracks(library: LibraryContents, view: LibraryView): boolean {
+  const part = partOf(library);
+  const id = view.startsWith("collection:") ? view.slice("collection:".length) : null;
+  if (!part || id === null) {
+    return true;
+  }
+  const total = Math.max(part.trackCounts[id] ?? 0, part.creditedTrackCounts?.[id] ?? 0);
+  return library.tracks.length >= total;
 }

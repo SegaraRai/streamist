@@ -4,8 +4,8 @@
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useCollectionList } from "#lib/library/page-list.svelte.ts";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -29,9 +29,9 @@
   />
   {#if albums.length}
     <CollectionGrid collections={albums} kind="album" ondraw={data.draw} />
-  {:else if data.failed}
-    <LoadFailed onretry={data.retry} />
   {:else}
-    <EmptyLibrary />
+    <LoadState of={data}>
+      <EmptyLibrary />
+    </LoadState>
   {/if}
 </div>

@@ -4,11 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { NO_LIBRARY, libraryContents, shownOf } from "#lib/library/library-contents.ts";
 import { collectionDetail, collectionsOf } from "#lib/library/library-query.ts";
-import {
-  collectionDetailPageData,
-  collectionListPageData,
-  searchPageData,
-} from "#lib/library/page-loads.ts";
+import { collectionListPageData, searchPageData } from "#lib/library/page-loads.ts";
 
 import { fixtureEntitiesFor } from "../src/fixtures/entities.ts";
 import { fixtureLibraryFor } from "../src/fixtures/profiles.ts";
@@ -36,7 +32,7 @@ describe("library page data", () => {
     const album = collectionsOf(library, "album")[0]!;
 
     expect(album).toBeDefined();
-    const detail = collectionDetailPageData(library, album.id).detail;
+    const detail = collectionDetail(library, album.id);
     expect(detail?.tracks.map(({ id }) => id)).toEqual(album.trackIds);
     expect(collectionDetail(library, "missing")).toBeNull();
   });

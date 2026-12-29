@@ -4,8 +4,8 @@
   import { style } from "stillwind/svelte";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useCollectionList } from "#lib/library/page-list.svelte.ts";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
@@ -49,28 +49,28 @@
   </PageIntro>
   {#if playlists.length}
     <CollectionGrid collections={playlists} kind="playlist" ondraw={data.draw} />
-  {:else if data.failed}
-    <LoadFailed onretry={data.retry} />
   {:else}
-    <section {...style("empty-state")}>
-      <h2>
-        {$t`No playlists yet.`}
-      </h2>
-      {#if app.canEditLibrary}
-        <p>
-          {$t`Gather tracks for a moment, a mood, or a trip.`}
-        </p>
-        <button
-          {...style("button-primary")}
-          type="button"
-          onclick={() => {
-            dialog?.showModal();
-          }}
-        >
-          {$t`New playlist`}
-        </button>
-      {/if}
-    </section>
+    <LoadState of={data}>
+      <section {...style("empty-state")}>
+        <h2>
+          {$t`No playlists yet.`}
+        </h2>
+        {#if app.canEditLibrary}
+          <p>
+            {$t`Gather tracks for a moment, a mood, or a trip.`}
+          </p>
+          <button
+            {...style("button-primary")}
+            type="button"
+            onclick={() => {
+              dialog?.showModal();
+            }}
+          >
+            {$t`New playlist`}
+          </button>
+        {/if}
+      </section>
+    </LoadState>
   {/if}
 </div>
 

@@ -13,7 +13,7 @@ import {
 } from "@streamist/core/search";
 
 import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
-import { collectionDetail, collectionsOf } from "./library-query.ts";
+import { collectionsOf } from "./library-query.ts";
 
 // Page data helpers are pure projections over the `LibraryContents` held by `LibraryState`.
 
@@ -39,18 +39,6 @@ export function collectionListPageData(
     pending: shownOf(library, `${kind}s`) === "pending",
     collections,
     total: partOf(library)?.counts[kind] ?? collections.length,
-  };
-}
-
-export function collectionDetailPageData(library: LibraryContents, id: string) {
-  const detail = collectionDetail(library, id);
-  const total = detail ? (detail.collection.trackCount ?? detail.tracks.length) : 0;
-  return {
-    pending: shownOf(library, `collection:${id}`) === "pending",
-    detail,
-    total,
-    /** Whether all tracks in `detail` are loaded so the full collection can be played. */
-    complete: total <= (detail?.tracks.length ?? 0),
   };
 }
 

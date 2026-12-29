@@ -8,10 +8,21 @@ import { SvelteMap } from "svelte/reactivity";
 
 import { readArtistsNamed, readEntities, readList, readSimilar, readTrackIds } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
+import { fresh, shown, type Load, type Loadable, type Reading } from "#lib/loading/load.ts";
+import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 
-import { NO_LIBRARY, libraryContents, partOf, type LibraryContents } from "./library-contents.ts";
+import {
+  NO_LIBRARY,
+  asWhole,
+  hasAllTracks,
+  libraryContents,
+  partOf,
+  shownOf,
+  type LibraryContents,
+  type WholeContents,
+} from "./library-contents.ts";
 import type { LibraryReader, MergeTarget, NamedArtist } from "./library-reader.ts";
-import { RemoteList, serverStretches, type ReportFailure } from "./remote-list.svelte.ts";
+import { RemoteList, serverStretches } from "./remote-list.svelte.ts";
 import { RemotePart, serverViews, type ReadView } from "./remote-part.svelte.ts";
 import { RemoteTracks } from "./remote-tracks.svelte.ts";
 
@@ -56,8 +67,6 @@ export class ServerLibrary implements LibraryReader {
   readonly #titles = new SvelteMap<string, string>();
   /** Images that uploads look for while the page of their owner is not open. */
   #uploaded: readonly PublicLibraryEntity[] = [];
-  /** The version at which each thing that components share was last read. */
-  readonly #readAt = new Map<object, number>();
 
   constructor(host: ServerLibraryHost) {
     this.#host = host;
@@ -96,7 +105,7 @@ export class ServerLibrary implements LibraryReader {
     this.#countsBefore = untrack(() => this.counts);
     this.seed = NO_LIBRARY;
     this.tracks.renew();
-    for (const shown of [
+    for (const read of [
       this.page,
       this.#tagPart,
       this.trackList,
@@ -105,7 +114,7 @@ export class ServerLibrary implements LibraryReader {
       this.#recentPlaylists,
       ...Object.values(this.collectionLists),
     ]) {
-      shown.outdate();
+      read.outdate();
     }
     this.version += 1;
   }
@@ -116,17 +125,33 @@ export class ServerLibrary implements LibraryReader {
     this.#tagPart.edited(pending);
   }
 
-  contentsOf(view: LibraryView): LibraryContents {
-    return this.#partOf(view).contentsOf(view) ?? this.seed;
+  stateOf(view: LibraryView): Load<WholeContents, LibraryContents> {
+    const state = this.#partOf(view).stateOf(view);
+    // What the page came with does until the server answers.
+    if (shown(state) !== null || shownOf(this.seed, view) === "pending") {
+      return state;
+    }
+    const reading: Reading =
+      state.status === "failed"
+        ? state
+        : {
+            status: "loading",
+          };
+    return hasAllTracks(this.seed, view)
+      ? {
+          status: "ready",
+          value: asWhole(this.seed),
+          refresh: reading,
+        }
+      : {
+          status: "partial",
+          value: this.seed,
+          rest: reading,
+        };
   }
 
   #partOf(view: LibraryView): RemotePart {
     return view === "settings" ? this.#tagPart : this.page;
-  }
-
-  /** Whether `view` could not be read the last time. */
-  hasFailed(view: LibraryView): boolean {
-    return this.#partOf(view).failed;
   }
 
   /** Tries to read `view` again. */
@@ -136,16 +161,18 @@ export class ServerLibrary implements LibraryReader {
 
   /** How much the library has, as far as any page told. */
   get counts(): LibraryPart["counts"] | null {
-    const shown = this.page.contents;
-    return (shown && partOf(shown)?.counts) ?? partOf(this.seed)?.counts ?? this.#countsBefore;
+    const { contents } = this.page;
+    return (
+      (contents && partOf(contents)?.counts) ?? partOf(this.seed)?.counts ?? this.#countsBefore
+    );
   }
 
   /** A collection as a list or another page shows it, for while its own page is on its way. */
   glimpse(kind: Collection["kind"], id: string): Collection | undefined {
     for (const collections of [
-      this.collectionLists[kind].items,
+      shown(this.collectionLists[kind].state)?.items ?? [],
       this.page.contents?.collections ?? [],
-      this.foundCollections.items,
+      shown(this.foundCollections.state)?.items ?? [],
       this.seed.collections,
     ]) {
       const found = collections.find((each) => each?.id === id && each.kind === kind);
@@ -175,13 +202,13 @@ export class ServerLibrary implements LibraryReader {
   }
 
   async trackIds(request: TrackIdsRequest): Promise<readonly { id: string }[]> {
-    const shown = "id" in request ? this.#playable(request.id) : null;
-    return shown ?? (await this.tracks.ids(request)).map((id) => ({ id }));
+    const playable = "id" in request ? this.#playable(request.id) : null;
+    return playable ?? (await this.tracks.ids(request)).map((id) => ({ id }));
   }
 
   /** The tracks of a collection, if the open page has all of them. */
   #playable(id: string): readonly Track[] | null {
-    const contents = this.page.latest(`collection:${id}`);
+    const contents = fresh(this.page.stateOf(`collection:${id}`));
     const collection = contents?.collections.find((each) => each.id === id);
     if (!contents || !collection) {
       return null;
@@ -193,18 +220,25 @@ export class ServerLibrary implements LibraryReader {
       : null;
   }
 
-  async collectionContents(id: string): Promise<LibraryContents> {
+  async collectionContents(id: string): Promise<WholeContents> {
     const view = `collection:${id}` as const;
-    return this.page.latest(view) ?? (await this.#ask(view));
+    return fresh(this.page.stateOf(view)) ?? (await this.#ask(view));
   }
 
   async allTags(): Promise<readonly TagView[]> {
     return (await this.#ask("settings")).tags;
   }
 
-  async #ask(view: LibraryView): Promise<LibraryContents> {
+  async entityContents(id: string): Promise<LibraryContents> {
+    return (
+      fresh(this.page.stateOf(`collection:${id}`)) ??
+      libraryContents(await readEntities(this.#host.client, [id], "names"))
+    );
+  }
+
+  async #ask(view: LibraryView): Promise<WholeContents> {
     const { entities, part } = await this.#readView(view, new AbortController().signal);
-    return libraryContents(entities, part);
+    return asWhole(libraryContents(entities, part));
   }
 
   readonly finder = async (kind: Collection["kind"], query: string): Promise<Collection[]> => {
@@ -236,13 +270,12 @@ export class ServerLibrary implements LibraryReader {
   };
 
   get recentPlaylists(): readonly Collection[] {
-    return this.#recentPlaylists.items.filter((item) => item !== undefined);
+    return (shown(this.#recentPlaylists.state)?.items ?? []).filter((item) => item !== undefined);
   }
 
-  /** Whether `recentPlaylists` are there, on their way, or could not be read. */
-  get recentPlaylistsStatus(): "ready" | "pending" | "failed" {
-    const { ready, failed } = this.#recentPlaylists;
-    return ready ? "ready" : failed ? "failed" : "pending";
+  /** Whether `recentPlaylists` are there. */
+  get recentPlaylistsLoading(): Loadable {
+    return this.#recentPlaylists;
   }
 
   async artistsNamed(names: readonly string[]): Promise<readonly NamedArtist[]> {
@@ -261,14 +294,14 @@ export class ServerLibrary implements LibraryReader {
 
   /** Has all tags read, and read again when the library changed. Call it in an effect. */
   readTags(): void {
-    this.#readShared(this.#tagPart, () => {
+    this.#follow(() => {
       this.#tagPart.open("settings");
     });
   }
 
   /** The same for `recentPlaylists`. */
   readRecentPlaylists(): void {
-    this.#readShared(this.#recentPlaylists, () => {
+    this.#follow(() => {
       this.#recentPlaylists.open({
         kinds: ["playlist"],
         order: "recent",
@@ -276,21 +309,12 @@ export class ServerLibrary implements LibraryReader {
     });
   }
 
-  #readShared(shared: { readonly failed: boolean; refresh(): void }, open: () => void): void {
-    const { version } = this;
-    const readAt = this.#readAt.get(shared);
-    // What could not be read is tried again by the next that shows it.
-    if (readAt === version && !untrack(() => shared.failed)) {
-      return;
+  /** Opens what components share, for each that shows it: it is read only if that is needed. */
+  #follow(open: () => void): void {
+    // Reading the version has the effect run again after each change.
+    if (this.version >= 0) {
+      untrack(open);
     }
-    this.#readAt.set(shared, version);
-    untrack(() => {
-      if (readAt === undefined) {
-        open();
-      } else {
-        shared.refresh();
-      }
-    });
   }
 
   /** Has `titles` know these entities. */

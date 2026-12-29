@@ -3,9 +3,9 @@
   import { style } from "stillwind/svelte";
 
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import LoadFailed from "#lib/library/LoadFailed.svelte";
   import { useTrackList } from "#lib/library/page-list.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
+  import LoadState from "#lib/loading/LoadState.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -59,9 +59,9 @@
   </PageIntro>
   {#if list.items.length}
     <TrackList tracks={list.items} queue={everything} ondraw={list.draw} {source} />
-  {:else if list.failed}
-    <LoadFailed onretry={list.retry} />
   {:else}
-    <EmptyLibrary />
+    <LoadState of={list}>
+      <EmptyLibrary />
+    </LoadState>
   {/if}
 </div>

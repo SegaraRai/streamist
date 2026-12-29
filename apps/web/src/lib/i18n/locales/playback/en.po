@@ -15,7 +15,7 @@ msgstr ""
 
 #. placeholder {0}: formatDuration(play.listenedMs / 1000)
 #. placeholder {1}: formatDuration(play.durationMs / 1000)
-#: src/lib/playback/history/HistoryPage.svelte:194
+#: src/lib/playback/history/HistoryPage.svelte:195
 msgid "{0} of {1}"
 msgstr "{0} of {1}"
 
@@ -59,7 +59,7 @@ msgstr "Close sidebar"
 msgid "Connecting to your other devices…"
 msgstr "Connecting to your other devices…"
 
-#: src/lib/playback/player/player-state.svelte.ts:221
+#: src/lib/playback/player/player-state.svelte.ts:48
 msgid "Could not start playing"
 msgstr "Could not start playing"
 
@@ -94,16 +94,16 @@ msgstr "Disable shuffle"
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
-#: src/lib/playback/history/HistoryPage.svelte:245
+#: src/lib/playback/history/HistoryPage.svelte:246
 msgid "Erase"
 msgstr "Erase"
 
 #. placeholder {0}: play.trackTitle
-#: src/lib/playback/history/HistoryPage.svelte:203
+#: src/lib/playback/history/HistoryPage.svelte:204
 msgid "Erase {0} from the history"
 msgstr "Erase {0} from the history"
 
-#: src/lib/playback/history/HistoryPage.svelte:244
+#: src/lib/playback/history/HistoryPage.svelte:245
 msgid "Erase from the history?"
 msgstr "Erase from the history?"
 
@@ -115,7 +115,7 @@ msgstr "Erase history"
 msgid "Erase in browser"
 msgstr "Erase in browser"
 
-#: src/lib/playback/history/HistoryPage.svelte:244
+#: src/lib/playback/history/HistoryPage.svelte:245
 msgid "Erase the playback history?"
 msgstr "Erase the playback history?"
 
@@ -128,11 +128,11 @@ msgstr "Erased “{0}” from the history"
 msgid "Erased the playback history"
 msgstr "Erased the playback history"
 
-#: src/lib/playback/history/HistoryPage.svelte:257
+#: src/lib/playback/history/HistoryPage.svelte:258
 msgid "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
 msgstr "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
 
-#: src/lib/playback/history/HistoryPage.svelte:42
+#: src/lib/playback/history/HistoryPage.svelte:44
 msgid "Everything"
 msgstr "Everything"
 
@@ -145,15 +145,15 @@ msgstr "Everything you've played, on any of your devices."
 msgid "File"
 msgstr "File"
 
-#: src/lib/playback/history/HistoryPage.svelte:34
+#: src/lib/playback/history/HistoryPage.svelte:36
 msgid "Last 24 hours"
 msgstr "Last 24 hours"
 
-#: src/lib/playback/history/HistoryPage.svelte:38
+#: src/lib/playback/history/HistoryPage.svelte:40
 msgid "Last 7 days"
 msgstr "Last 7 days"
 
-#: src/lib/playback/history/HistoryPage.svelte:30
+#: src/lib/playback/history/HistoryPage.svelte:32
 msgid "Last hour"
 msgstr "Last hour"
 
@@ -209,7 +209,7 @@ msgstr "No credits for this track."
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/playback/history/HistoryPage.svelte:216
+#: src/lib/playback/history/HistoryPage.svelte:217
 #: src/lib/playback/PlaybackHistory.svelte:86
 msgid "No playback history yet."
 msgstr "No playback history yet."
@@ -283,7 +283,7 @@ msgstr "Output device"
 msgid "Pause"
 msgstr "Pause"
 
-#: src/lib/playback/history/HistoryPage.svelte:259
+#: src/lib/playback/history/HistoryPage.svelte:260
 msgid "Period to erase"
 msgstr "Period to erase"
 
@@ -403,11 +403,11 @@ msgstr "Repeat one track"
 msgid "Show"
 msgstr "Show"
 
-#: src/lib/playback/history/HistoryPage.svelte:236
+#: src/lib/playback/history/HistoryPage.svelte:237
 msgid "Show more"
 msgstr "Show more"
 
-#: src/lib/playback/history/HistoryPage.svelte:221
+#: src/lib/playback/history/HistoryPage.svelte:222
 msgid "Sign out of the app and in again to see the history here."
 msgstr "Sign out of the app and in again to see the history here."
 
@@ -433,7 +433,7 @@ msgid "This device"
 msgstr "This device"
 
 #. placeholder {0}: purging.trackTitle
-#: src/lib/playback/history/HistoryPage.svelte:251
+#: src/lib/playback/history/HistoryPage.svelte:252
 msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 msgstr "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 
