@@ -58,8 +58,8 @@
   }
 }
 
-/* What is beside the page and starts at the top of the window has the height of the page's header, and
-   so do the drawers in the Windows app, where the window's buttons are in the same row. The width is
+/* The logo in the sidebar is in one row with the page's header where the sidebar is beside the page,
+   and also as a drawer in the Windows app, where the window's buttons are in that row. The width is
    `--breakpoint-shell`. */
 @custom-variant top-row {
   @media (width >= 56.3125rem) {

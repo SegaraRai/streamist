@@ -51,7 +51,7 @@ msgid "Close Now Playing"
 msgstr "Close Now Playing"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:93
-#: src/lib/playback/NowPlayingSidePanel.svelte:137
+#: src/lib/playback/NowPlayingSidePanel.svelte:134
 msgid "Close sidebar"
 msgstr "Close sidebar"
 
@@ -65,7 +65,7 @@ msgstr "Could not start playing"
 
 #: src/lib/playback/FullPlayer.svelte:82
 #: src/lib/playback/FullPlayerShowcase.svelte:79
-#: src/lib/playback/NowPlayingSidePanel.svelte:242
+#: src/lib/playback/NowPlayingSidePanel.svelte:239
 #: src/lib/playback/PlaybackContextSections.svelte:69
 msgid "Credits"
 msgstr "Credits"
@@ -157,15 +157,15 @@ msgstr "Last 7 days"
 msgid "Last hour"
 msgstr "Last hour"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:132
-#: src/lib/playback/NowPlayingSidePanel.svelte:282
+#: src/lib/playback/NowPlayingSidePanel.svelte:129
+#: src/lib/playback/NowPlayingSidePanel.svelte:279
 msgid "Listening activity"
 msgstr "Listening activity"
 
 #: src/lib/playback/FullPlayer.svelte:81
 #: src/lib/playback/FullPlayer.svelte:618
 #: src/lib/playback/FullPlayerShowcase.svelte:78
-#: src/lib/playback/NowPlayingSidePanel.svelte:214
+#: src/lib/playback/NowPlayingSidePanel.svelte:211
 #: src/lib/playback/PlaybackContextSections.svelte:29
 #: src/lib/playback/Player.svelte:452
 msgid "Lyrics"
@@ -255,11 +255,11 @@ msgstr "Now Playing views"
 msgid "Open {0}"
 msgstr "Open {0}"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:272
+#: src/lib/playback/NowPlayingSidePanel.svelte:269
 msgid "Open full player"
 msgstr "Open full player"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:156
+#: src/lib/playback/NowPlayingSidePanel.svelte:153
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
 
@@ -317,7 +317,7 @@ msgid "Playback controls"
 msgstr "Playback controls"
 
 #: src/lib/playback/history/HistoryPage.svelte:117
-#: src/lib/playback/NowPlayingSidePanel.svelte:308
+#: src/lib/playback/NowPlayingSidePanel.svelte:305
 #: src/lib/playback/PlaybackHistory.svelte:43
 #: src/routes/(app)/history/+page.svelte:14
 msgid "Playback history"
@@ -338,7 +338,7 @@ msgstr "Playing"
 msgid "Playing in another tab on this device"
 msgstr "Playing in another tab on this device"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:132
+#: src/lib/playback/NowPlayingSidePanel.svelte:129
 msgid "Playing now"
 msgstr "Playing now"
 
@@ -364,7 +364,7 @@ msgstr "Previous"
 #: src/lib/playback/FullPlayerShowcase.svelte:169
 #: src/lib/playback/FullPlayerShowcase.svelte:171
 #: src/lib/playback/FullPlayerShowcase.svelte:277
-#: src/lib/playback/NowPlayingSidePanel.svelte:295
+#: src/lib/playback/NowPlayingSidePanel.svelte:292
 #: src/lib/playback/Player.svelte:463
 msgid "Queue"
 msgstr "Queue"

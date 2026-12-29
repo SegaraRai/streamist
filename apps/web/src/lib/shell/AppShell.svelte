@@ -95,7 +95,9 @@
   let draggedSidebarWidth = $state<number | null>(null);
   const sidebarWidth = $derived(draggedSidebarWidth ?? app.device.values.panelSizes.sidebarWidth);
   let sidebarProgress = $state(0);
-  let sidebarSettleDuration = $state(220);
+  // Zero until the drawer is opened or closed: the sidebar must not slide away over an open playback
+  // panel when the window gets too narrow for it.
+  let sidebarSettleDuration = $state(0);
   let sidebarDragging = $state(false);
   let sidebarResizing = $state(false);
   let draggedPlaybackSidebarWidth = $state<number | null>(null);
@@ -169,8 +171,10 @@
   }
 
   function setMobileNav(open: boolean) {
-    sidebarSettleDuration = 220;
-    mobileNav = open;
+    if (open !== mobileNav) {
+      sidebarSettleDuration = 220;
+      mobileNav = open;
+    }
   }
 
   function updatePlaybackSidebarWidth(value: number, commit: boolean) {
@@ -249,6 +253,10 @@
     const playbackOverlayQuery = matchMedia(style.media("max-wide-shell"));
     const updateMobileViewport = () => {
       mobileViewport = mobileQuery.matches;
+      if (!mobileViewport) {
+        mobileNav = false;
+        sidebarSettleDuration = 0;
+      }
     };
     const updatePlaybackSidebarOverlay = () => {
       playbackSidebarOverlay = playbackOverlayQuery.matches;
@@ -301,7 +309,9 @@
 
   $effect(() => {
     if (currentRoute) {
-      setMobileNav(false);
+      untrack(() => {
+        setMobileNav(false);
+      });
     }
   });
 
