@@ -71,7 +71,12 @@ import {
   type AppEnv,
 } from "../auth/principal.ts";
 import { OFFLINE_ACCESS } from "../auth/scopes.ts";
-import { currentSessionFirst, isCurrentSession } from "../auth/session-order.ts";
+import {
+  currentGrantFirst,
+  currentSessionFirst,
+  isCurrentGrant,
+  isCurrentSession,
+} from "../auth/signin-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { GUIDES, renderGuide } from "../library/guides.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
@@ -545,7 +550,8 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
     userId: user.id,
     now: Date.now(),
   });
-  const grants = rows.flatMap((row) => {
+  // Place the calling app first: others may have renewed their tokens more recently.
+  const grants = rows.toSorted(currentGrantFirst(credential)).flatMap((row) => {
     const client = grantClient(row.client_id, row.client_name, context.env.APP_ORIGIN);
     if (!client) {
       return [];
@@ -563,7 +569,7 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
         createdAt: new Date(row.created_at).toISOString(),
         lastUsedAt: new Date(row.last_used_at).toISOString(),
         expiresAt: new Date(row.expires_at).toISOString(),
-        current: credential === `grant:${row.id}`,
+        current: isCurrentGrant(row, credential),
       }),
     ];
   });
@@ -656,7 +662,7 @@ management.delete(
     return context.json({
       ok: true,
       data: GrantRevokeResultSchema.parse({
-        revokedCurrent: credential === `grant:${grantId}`,
+        revokedCurrent: isCurrentGrant(grant, credential),
       }),
     });
   }),
