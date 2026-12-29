@@ -352,7 +352,7 @@ export function createJob(
       }
     }
   });
-  lib.announceJobs();
+  lib.announce("jobs");
 }
 
 /** The transform commands of a job, with the status of each item. */
@@ -895,7 +895,7 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
 
 /** Recomputes aggregate job status from item statuses and schedules a client job-update broadcast. */
 export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
-  lib.announceJobs();
+  lib.announce("jobs");
   const counts = countItemsByStatus.runSync(lib.sql, {
     jobId,
   });

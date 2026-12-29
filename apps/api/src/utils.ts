@@ -1,3 +1,5 @@
+import type { Context } from "hono";
+
 const encoder = new TextEncoder();
 
 export function base64Url(bytes: Uint8Array): string {
@@ -52,6 +54,23 @@ export async function secretsMatch(left: string, right: string): Promise<boolean
     difference |= a![index]! ^ b![index]!;
   }
   return difference === 0;
+}
+
+/**
+ * Runs `work` after the response is sent. Requests made in-process, such as in tests, have no
+ * execution context to run it in, and skip it.
+ */
+export function inBackground(
+  context: Pick<Context, "executionCtx">,
+  work: () => Promise<unknown>,
+): void {
+  let execution: Context["executionCtx"];
+  try {
+    execution = context.executionCtx;
+  } catch {
+    return;
+  }
+  execution.waitUntil(work());
 }
 
 /** Builds a JSON API error response; `code` identifies machine-readable errors such as `limit_exceeded`. */

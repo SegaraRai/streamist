@@ -64,6 +64,15 @@ export class PlaybackHistory extends OneAnswer<Plays> {
     }
   }
 
+  /** Keeps the pages that were loaded beyond the first one, as reading again would drop them. */
+  override outdate(): void {
+    if (this.#reads === "all") {
+      super.outdate();
+    } else {
+      this.turns.outdate();
+    }
+  }
+
   protected override read(): void {
     this.#reads = "all";
     super.read();
@@ -78,13 +87,15 @@ export class PlaybackHistory extends OneAnswer<Plays> {
   }
 }
 
-export const historyOf = perApp(
-  (app: AppState) =>
-    new PlaybackHistory(async (cursor) => {
-      if (cursor === null) {
-        // Flush unsynced local playback events before fetching history.
-        await app.player.sendHistory();
-      }
-      return getPlays(app.client, cursor);
-    }),
-);
+export const historyOf = perApp((app: AppState) => {
+  const history = new PlaybackHistory(async (cursor) => {
+    if (cursor === null) {
+      // Flush unsynced local playback events before fetching history.
+      await app.player.sendHistory();
+    }
+    return getPlays(app.client, cursor);
+  });
+  // Plays may be erased on another device.
+  app.account.follow(history);
+  return history;
+});

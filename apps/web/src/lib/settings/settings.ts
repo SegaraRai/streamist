@@ -16,13 +16,16 @@ import {
 } from "@streamist/core/guidance";
 import {
   LibraryProfileCreateRequestSchema,
-  LibraryProfileRulesReplaceRequestSchema,
-  LibraryProfileUpdateRequestSchema,
+  LibraryProfileSaveRequestSchema,
+  ProfileRulesSchema,
   ProfileSchema,
-  ProfileVisibilityRuleSchema,
   ProfilesResponseSchema,
+  UserSchema,
   VisibilityPreviewRequestSchema,
+  type LibraryProfileSaveRequest,
+  type ProfileRules,
   type ProfileVisibilitySubjectType,
+  type User,
   type VisibilityPreviewRequest,
 } from "@streamist/core/library";
 import {
@@ -142,26 +145,22 @@ export async function savePolicy(
 export async function updateAccount(
   client: ClientContext,
   input: {
-    displayName: string;
-    locale: string;
+    displayName?: string;
+    locale?: string;
   },
-): Promise<{
-  locale: string;
-  localeSetting: string;
-}> {
-  const result = data<{ locale?: unknown; localeSetting?: unknown }>(
-    await requestJson(client, "/manage/account", {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    }),
+): Promise<Pick<User, "displayName" | "locale" | "localeSetting">> {
+  return UserSchema.pick({
+    displayName: true,
+    locale: true,
+    localeSetting: true,
+  }).parse(
+    data(
+      await requestJson(client, "/manage/account", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    ),
   );
-  if (typeof result.locale !== "string" || typeof result.localeSetting !== "string") {
-    throw new LocalizedError(msg`Invalid management API response`);
-  }
-  return {
-    locale: result.locale,
-    localeSetting: result.localeSetting,
-  };
 }
 
 export async function getProfiles(client: ClientContext): Promise<{
@@ -210,23 +209,16 @@ export async function createLibraryProfile(
   );
 }
 
-export async function updateLibraryProfile(
+/** Saves a managed profile with its rules, unless it was saved elsewhere since `baseRevision`. */
+export async function saveLibraryProfile(
   client: ClientContext,
   profileId: string,
-  input: {
-    name?: string;
-    defaultVisibility?: "visible" | "hidden";
-  },
-): Promise<LibraryProfile> {
-  const body = LibraryProfileUpdateRequestSchema.parse(input);
-  return ProfileSchema.parse(
-    data(
-      await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}`, {
-        method: "PATCH",
-        body: JSON.stringify(body),
-      }),
-    ),
-  );
+  input: Omit<LibraryProfileSaveRequest, "rules"> & { rules: readonly EditedRule[] },
+): Promise<void> {
+  await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}`, {
+    method: "PUT",
+    body: JSON.stringify(LibraryProfileSaveRequestSchema.parse(input)),
+  });
 }
 
 export async function deleteLibraryProfile(
@@ -245,25 +237,13 @@ export interface EditedRule {
   effect: "include" | "exclude";
 }
 
-export async function getProfileRules(client: ClientContext, profileId: string) {
-  const body = data<{ rules: unknown[] }>(
-    await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}/rules`),
-  );
-  return ProfileVisibilityRuleSchema.array().parse(body.rules);
-}
-
-export async function replaceProfileRules(
+export async function getProfileRules(
   client: ClientContext,
   profileId: string,
-  rules: readonly EditedRule[],
-): Promise<void> {
-  const body = LibraryProfileRulesReplaceRequestSchema.parse({
-    rules,
-  });
-  await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}/rules`, {
-    method: "PUT",
-    body: JSON.stringify(body),
-  });
+): Promise<ProfileRules> {
+  return ProfileRulesSchema.parse(
+    data(await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}/rules`)),
+  );
 }
 
 /** Previews profile visibility on the server using unsaved draft rules. */

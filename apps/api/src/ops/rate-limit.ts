@@ -4,6 +4,7 @@ import { defineMiddleware } from "hono/handler";
 
 import type { AppEnv, Principal } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
+import { inBackground } from "../utils.ts";
 import { requestOperation, structuredLog } from "./observability.ts";
 import { DAILY_REQUESTS, RATE_LIMIT_PERIOD_SECONDS } from "./rate-limits.config.ts";
 
@@ -267,31 +268,25 @@ export function limitDaily(context: Context<AppEnv>, principal: Principal): Resp
   if (overDailyCeiling.get(userId) === day) {
     return rateLimitedResponse(secondsUntilTomorrow());
   }
-  let waitUntil: ExecutionContext["waitUntil"];
-  try {
-    waitUntil = context.executionCtx.waitUntil.bind(context.executionCtx);
-  } catch {
-    // Requests made in-process, such as in tests, have no execution context to count in.
-    return null;
-  }
-  const library = context.env.LIBRARIES.getByName(principal.user.durableObjectName);
-  waitUntil(
-    library.countRequest(day).then(
-      (count) => {
-        if (count > DAILY_REQUESTS) {
-          overDailyCeiling.set(userId, day);
-          if (count === DAILY_REQUESTS + 1) {
-            console.warn(
-              structuredLog("warn", "request.daily_ceiling", {
-                userId,
-                errorCode: RATE_LIMITED,
-              }),
-            );
+  inBackground(context, () =>
+    context.env.LIBRARIES.getByName(principal.user.durableObjectName)
+      .countRequest(day)
+      .then(
+        (count) => {
+          if (count > DAILY_REQUESTS) {
+            overDailyCeiling.set(userId, day);
+            if (count === DAILY_REQUESTS + 1) {
+              console.warn(
+                structuredLog("warn", "request.daily_ceiling", {
+                  userId,
+                  errorCode: RATE_LIMITED,
+                }),
+              );
+            }
           }
-        }
-      },
-      () => {},
-    ),
+        },
+        () => {},
+      ),
   );
   return null;
 }

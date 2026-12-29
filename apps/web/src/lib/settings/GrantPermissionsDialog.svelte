@@ -10,8 +10,11 @@
   import type { AccountGrant } from "./settings.ts";
 
   let {
+    grants,
     onsave,
   }: {
+    /** The connected apps, to notice when the edited one is disconnected on another device. */
+    grants: readonly AccountGrant[] | null;
     /** Called with the selected optional scopes to persist for `grant`. */
     onsave: (grant: AccountGrant, scopes: string[]) => Promise<void>;
   } = $props();
@@ -22,6 +25,9 @@
 
   const saving = new Task();
 
+  const gone = $derived(
+    grant !== undefined && grants !== null && !grants.some(({ id }) => id === grant?.id),
+  );
   const optional = $derived(grant?.optionalScopes ?? []);
   const required = $derived(grant?.scopes.filter((scope) => !optional.includes(scope)) ?? []);
 
@@ -70,7 +76,11 @@
       </p>
       <PermissionChoices {required} {optional} disabled={saving.running} bind:chosen />
     {/if}
-    {#if saving.error}
+    {#if gone}
+      <p role="status" {...style("text-sm text-danger")}>
+        {$t`This app was disconnected on another device.`}
+      </p>
+    {:else if saving.error}
       <p role="alert" {...style("text-sm text-danger")}>
         {typeof saving.error === "string" ? saving.error : $t(saving.error)}
       </p>
@@ -89,7 +99,7 @@
       <button
         {...style("button-primary")}
         type="submit"
-        disabled={saving.running}
+        disabled={saving.running || gone}
         aria-busy={saving.running}
       >
         {$t`Save`}

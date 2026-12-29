@@ -1,6 +1,7 @@
 import { PlayPurgeRequestSchema, RecordPlaysRequestSchema } from "@streamist/core/playback";
 import { Hono } from "hono";
 
+import { announcesAccount } from "../auth/announce.ts";
 import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "./caller.ts";
 import { PlayPageRequestSchema } from "./plays.ts";
@@ -35,6 +36,7 @@ plays.get(
 plays.post(
   "/purge",
   requireScope("history:purge"),
+  announcesAccount,
   defineAppHandler({ json: PlayPurgeRequestSchema })(async (context, { json }) =>
     resultResponse(await callerLibrary(context).purgePlays(libraryCaller(context), json)),
   ),

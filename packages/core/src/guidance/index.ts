@@ -4,9 +4,6 @@ import { LIMITS } from "../limits.ts";
 import { TimestampSchema } from "../primitives.ts";
 import { textInput } from "../text/text.ts";
 
-/** API error code returned when the policy was saved elsewhere since it was read. */
-export const POLICY_CONFLICT = "policy_conflict";
-
 /**
  * Free-text library organization policy written by the owner. Agents read it before editing;
  * only the owner's browser session can update it.

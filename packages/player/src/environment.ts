@@ -12,7 +12,7 @@ import type {
 import type { DeviceId, TrackId } from "@streamist/core/primitives";
 
 import type { NewCell } from "./cell.ts";
-import type { PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";
+import type { ClientNotice, PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";
 import type { RepeatMode } from "./queue.ts";
 import type { PlayerSettings } from "./settings.ts";
 
@@ -58,10 +58,8 @@ export interface PlayerCoreHost {
   } | null;
   readonly library: PlayerLibrary;
   readonly device: PlayerSettings;
-  /** Called when the library changes; see `PlaybackConnectHandlers.onLibrary`. */
-  libraryChanged(revision: number | null): void;
-  /** Called when import jobs update; see `PlaybackConnectHandlers.onJobs`. */
-  jobsChanged(): void;
+  /** Called when something changed on the server; see `PlaybackConnectHandlers.onNotice`. */
+  noticed(notice: ClientNotice): void;
 }
 
 /** Action handlers exposed to system media controls while displaying a track. */

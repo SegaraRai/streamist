@@ -289,19 +289,12 @@ export class HostSession {
       user,
       library,
       device,
-      libraryChanged: (revision) => {
-        const heard = this.#publish(scope, {
-          type: "library",
-          revision,
-        });
-        if (!heard) {
-          void this.#pullLibrary(scope, revision);
+      noticed: (notice) => {
+        const heard = this.#publish(scope, notice);
+        if (!heard && notice.type === "library") {
+          void this.#pullLibrary(scope, notice.revision);
         }
       },
-      jobsChanged: () =>
-        this.#publish(scope, {
-          type: "jobs",
-        }),
     };
     const open: Open = {
       scope,
@@ -548,8 +541,7 @@ export class HostSession {
       onActivate: then((session, command) => handlers.onActivate(session, command)),
       onDeactivate: then(() => handlers.onDeactivate()),
       onCommand: then((command) => handlers.onCommand(command)),
-      onLibrary: (revision) => handlers.onLibrary(revision),
-      onJobs: () => handlers.onJobs(),
+      onNotice: (notice) => handlers.onNotice(notice),
     };
   }
 

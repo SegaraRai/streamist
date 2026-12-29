@@ -17,6 +17,7 @@ import {
 import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
+  LibraryProfileSaveRequestSchema,
   LibraryProfileUpdateRequestSchema,
   ProfileIdSchema,
   VisibilityPreviewRequestSchema,
@@ -60,6 +61,7 @@ import listUserSessions from "../accounts-db/ops/list-user-sessions.sql";
 import renameGrant from "../accounts-db/ops/rename-grant.sql";
 import renamePasskey from "../accounts-db/ops/rename-passkey.sql";
 import updateUserAccount from "../accounts-db/ops/update-user-account.sql";
+import { announcesAccount } from "../auth/announce.ts";
 import { instance } from "../auth/members.ts";
 import { changeGrantScope, endGrant, grantClient, optionalScopes } from "../auth/oauth.ts";
 import {
@@ -153,6 +155,17 @@ export const management = new Hono<AppEnv>();
 
 management.use("*", authenticate);
 
+// Changes of the library itself are announced by the library. Previews and choosing the profile of
+// this browser change nothing for other devices.
+management.post("/profiles", announcesAccount);
+
+management.on(
+  ["PUT", "PATCH", "DELETE"],
+  // A wildcard covers the path before it too.
+  ["/profiles/*", "/library/policy", "/library/trash/*", "/account/*"],
+  announcesAccount,
+);
+
 management.route("/instance", instance);
 
 management.get("/profiles", requireScope("library:read"), async (context) =>
@@ -226,6 +239,23 @@ management.put(
     resultResponse(
       await callerLibrary(context).changeProfile(param.profileId, {
         type: "replaceRules",
+        body: json,
+      }),
+    ),
+  ),
+);
+
+management.put(
+  "/profiles/:profileId",
+  requireScope("library:write"),
+  requireOwnerView,
+  defineAppHandler({
+    param: profileParam,
+    json: LibraryProfileSaveRequestSchema,
+  })(async (context, { param, json }) =>
+    resultResponse(
+      await callerLibrary(context).changeProfile(param.profileId, {
+        type: "save",
         body: json,
       }),
     ),

@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "./text/text.ts";
 
+/** API error code returned when what an edit is based on was saved elsewhere since it was read. */
+export const EDIT_CONFLICT = "edit_conflict";
+
 /** Maximum length for client-generated IDs (e.g., play IDs and command IDs). */
 export const CLIENT_ID_MAX_LENGTH = 64;
 

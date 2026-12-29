@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:639
+#: src/lib/api.ts:665
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -70,7 +70,7 @@ msgstr "アップデートを確認"
 msgid "Choose another folder"
 msgstr "別のフォルダーを選ぶ"
 
-#: src/lib/i18n.ts:150
+#: src/lib/i18n.ts:154
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "続行するには埋め込みCUEシートの文字コードを選択してください。"
 
@@ -167,6 +167,10 @@ msgstr "削除"
 #: src/lib/ui/DiscardChangesDialog.svelte:64
 msgid "Discard"
 msgstr "破棄"
+
+#: src/lib/ui/ChangedElsewhere.svelte:33
+msgid "Discard mine and show the latest"
+msgstr "入力を破棄して最新を表示"
 
 #: src/lib/shell/AppShell.svelte:291
 #: src/lib/ui/DiscardChangesDialog.svelte:62
@@ -288,16 +292,16 @@ msgstr "アップデートを確認しています…"
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
-#: src/lib/i18n.ts:162
+#: src/lib/i18n.ts:166
 msgid "Media processing failed."
 msgstr "メディア処理に失敗しました。"
 
-#: src/lib/i18n.ts:100
-#: src/lib/i18n.ts:132
+#: src/lib/i18n.ts:101
+#: src/lib/i18n.ts:136
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:482
+#: src/lib/state.svelte.ts:487
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -419,7 +423,7 @@ msgid "Repeat"
 msgstr "リピート"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:126
+#: src/lib/i18n.ts:130
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
@@ -499,8 +503,8 @@ msgstr "サインイン"
 msgid "Skip to content"
 msgstr "本文へ移動"
 
-#: src/lib/i18n.ts:118
-#: src/lib/i18n.ts:159
+#: src/lib/i18n.ts:122
+#: src/lib/i18n.ts:163
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
@@ -549,19 +553,19 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:408
+#: src/lib/state.svelte.ts:413
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
-#: src/lib/i18n.ts:164
+#: src/lib/i18n.ts:168
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
-#: src/lib/i18n.ts:156
+#: src/lib/i18n.ts:160
 msgid "The embedded CUE sheet could not be read."
 msgstr "埋め込みCUEシートを読み込めませんでした。"
 
-#: src/lib/i18n.ts:153
+#: src/lib/i18n.ts:157
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "埋め込みCUEシートの位置が音声の長さを超えています。"
 
@@ -573,8 +577,8 @@ msgstr "選んだ場所の「Streamist Offline」フォルダーには、すで�
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "保存した音楽のフォルダーが見つかりません。ドライブを接続するか、設定で別のフォルダーを選んでください。"
 
-#: src/lib/i18n.ts:115
-#: src/lib/i18n.ts:147
+#: src/lib/i18n.ts:119
+#: src/lib/i18n.ts:151
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
@@ -591,8 +595,8 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/i18n.ts:112
-#: src/lib/i18n.ts:144
+#: src/lib/i18n.ts:113
+#: src/lib/i18n.ts:148
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
@@ -600,12 +604,12 @@ msgstr "要求された項目が見つかりません。"
 msgid "The requested page could not be loaded."
 msgstr "要求されたページを読み込めませんでした。"
 
-#: src/lib/i18n.ts:124
+#: src/lib/i18n.ts:128
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:91
-#: src/lib/api.ts:468
+#: src/lib/api.ts:111
+#: src/lib/api.ts:491
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -617,8 +621,8 @@ msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "端末の空き容量がなくなったため、残りの曲はオフラインに保存されませんでした"
 
-#: src/lib/i18n.ts:103
-#: src/lib/i18n.ts:135
+#: src/lib/i18n.ts:104
+#: src/lib/i18n.ts:139
 msgid "This exceeds a service limit."
 msgstr "サービスの上限を超えています。"
 
@@ -642,6 +646,14 @@ msgstr "このプロファイルまたはアカウントでは開けません。
 msgid "This track has no playback version to save offline"
 msgstr "この曲にはオフライン保存できる再生用ファイルがありません"
 
+#: src/lib/i18n.ts:116
+msgid "This was changed on another device, so your changes were not saved."
+msgstr "ほかの端末で変更されたため、保存できませんでした。"
+
+#: src/lib/ui/ChangedElsewhere.svelte:24
+msgid "This was changed on another device. Your changes are not saved yet."
+msgstr "ほかの端末で変更されました。入力中の内容はまだ保存されていません。"
+
 #: src/platform/web/LoginPage.svelte:79
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
@@ -650,7 +662,7 @@ msgstr "このStreamistに参加するには、受け取った招待リンクを
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
-#: src/lib/i18n.ts:121
+#: src/lib/i18n.ts:125
 msgid "Too many requests. Try again shortly."
 msgstr "リクエストが多すぎます。しばらくしてから再試行してください。"
 
@@ -671,8 +683,8 @@ msgid "Try again"
 msgstr "再試行"
 
 #: src/lib/loading/LoadFailed.svelte:19
-#: src/lib/state.svelte.ts:316
-#: src/lib/state.svelte.ts:361
+#: src/lib/state.svelte.ts:321
+#: src/lib/state.svelte.ts:366
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
@@ -755,8 +767,8 @@ msgstr "オフラインです"
 msgid "You cannot open this page"
 msgstr "このページは開けません"
 
-#: src/lib/i18n.ts:109
-#: src/lib/i18n.ts:141
+#: src/lib/i18n.ts:110
+#: src/lib/i18n.ts:145
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
@@ -765,7 +777,7 @@ msgstr "この操作を行う権限がありません。"
 msgid "Your server still runs {0}. Update it first, or some things may not work."
 msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと、一部の機能が動かないことがあります。"
 
-#: src/lib/i18n.ts:106
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:107
+#: src/lib/i18n.ts:142
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"

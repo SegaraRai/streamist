@@ -40,6 +40,7 @@ import updatePasskeyCounter from "../accounts-db/auth/update-passkey-counter.sql
 import usernameTaken from "../accounts-db/auth/username-taken.sql";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
+import { announceAccount, announcesAccount } from "./announce.ts";
 import {
   DBSC_ALGORITHMS,
   SESSION_COOKIE,
@@ -338,7 +339,9 @@ auth.post(
     if (!counterUpdated) {
       return context.json({ error: "credential counter changed during authentication" }, 409);
     }
-    return createSession(context, passkey.user_id);
+    const signedIn = await createSession(context, passkey.user_id);
+    announceAccount(context, passkey.user_id);
+    return signedIn;
   }),
 );
 
@@ -375,6 +378,7 @@ auth.post(
   "/passkeys/verify",
   authenticate,
   requireScope("passkeys:write"),
+  announcesAccount,
   defineAppHandler({ json: RegistrationVerifyRequestSchema })(async (context, { json }) => {
     const { user } = context.var.principal;
     const { challengeId } = json;
@@ -430,7 +434,12 @@ auth.post(
 auth.post("/logout", async (context) => {
   const token = readCookie(context.req.raw, SESSION_COOKIE);
   if (token) {
-    await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(token) });
+    const [ended] = await deleteSessionByHash.run(context.env.ACCOUNTS, {
+      tokenHash: await sha256(token),
+    });
+    if (ended) {
+      announceAccount(context, ended.user_id);
+    }
   }
   context.header("Set-Cookie", sessionCookie("", context.env.STAGE !== "local", 0));
   return context.body(null, 204);

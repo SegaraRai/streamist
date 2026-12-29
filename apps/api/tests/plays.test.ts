@@ -39,7 +39,7 @@ async function open() {
           forgetHistory: async (erased: ErasedPlays) => {
             forgotten.push({ hub, erased });
           },
-          libraryChanged: async () => {},
+          notice: async () => {},
         }),
       },
     } as never,

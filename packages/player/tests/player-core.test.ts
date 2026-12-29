@@ -169,8 +169,7 @@ async function setup({ remote = false } = {}) {
         set() {},
         watch: () => () => {},
       },
-      libraryChanged() {},
-      jobsChanged() {},
+      noticed() {},
     } satisfies PlayerCoreHost,
     environment,
   );

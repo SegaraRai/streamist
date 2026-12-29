@@ -7,7 +7,7 @@ import type {
 } from "@streamist/core/playback";
 import type { DeviceId } from "@streamist/core/primitives";
 
-import type { PlaybackConnectionState } from "../connect.ts";
+import type { ClientNotice, PlaybackConnectionState } from "../connect.ts";
 import type { PlaybackFailure } from "../environment.ts";
 import type { PlaybackSettings } from "../settings.ts";
 
@@ -124,13 +124,7 @@ export type HostMessage = HostScope &
         readonly type: "volume";
         readonly volume: number;
       }
-    | {
-        readonly type: "library";
-        readonly revision: number | null;
-      }
-    | {
-        readonly type: "jobs";
-      }
+    | ClientNotice
     | {
         readonly type: "failure";
         readonly failure: PlaybackFailure;

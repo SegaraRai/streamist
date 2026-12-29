@@ -259,8 +259,7 @@ async function setup({ reachable = true } = {}) {
         set() {},
         watch: () => () => {},
       },
-      libraryChanged() {},
-      jobsChanged() {},
+      noticed() {},
     } satisfies PlayerCoreHost,
     environment,
   );

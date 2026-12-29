@@ -539,29 +539,24 @@ describe("playback hub", () => {
   });
 });
 
-describe("library changes", () => {
-  it("broadcasts library revision updates to all identified connections", () => {
+describe("change notices", () => {
+  it("tells all identified connections what changed", () => {
     const deskPage = connect("desk", desk);
     const phonePage = connect("phone", phone);
     const stranger = new FakeConnection("stranger");
     connections.push(stranger);
 
-    hub.libraryChanged(42);
+    for (const notice of [
+      { type: "library", revision: 42 },
+      { type: "jobs" },
+      { type: "account" },
+    ] as const) {
+      hub.notice(notice);
 
-    expect(deskPage.last("library")).toEqual({ type: "library", revision: 42 });
-    expect(phonePage.last("library")).toEqual({ type: "library", revision: 42 });
+      expect(deskPage.last(notice.type)).toEqual(notice);
+      expect(phonePage.last(notice.type)).toEqual(notice);
+    }
     // Unidentified connections (before hello) do not receive broadcasts.
-    expect(stranger.sent).toEqual([]);
-  });
-
-  it("broadcasts job status notifications to all identified connections", () => {
-    const deskPage = connect("desk", desk);
-    const stranger = new FakeConnection("stranger");
-    connections.push(stranger);
-
-    hub.jobsChanged();
-
-    expect(deskPage.last("jobs")).toEqual({ type: "jobs" });
     expect(stranger.sent).toEqual([]);
   });
 });

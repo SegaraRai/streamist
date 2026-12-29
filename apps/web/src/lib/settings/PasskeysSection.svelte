@@ -68,7 +68,7 @@
   <div {...style("item-list")}>
     <ListLoading of={kept} />
     {#if passkeys}
-      {#each passkeys as passkey}
+      {#each passkeys as passkey (passkey.id)}
         {const device = $derived(
           passkey.deviceType === "multiDevice"
             ? $t`Multi-device passkey`

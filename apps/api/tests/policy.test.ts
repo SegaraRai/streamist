@@ -69,7 +69,7 @@ it("refuses to overwrite a newer policy or to store an oversized one", async () 
   expect((await save("First", 0)).status).toBe(200);
   expect(await save("Second", 0)).toMatchObject({
     status: 409,
-    body: { error: { code: "policy_conflict" } },
+    body: { error: { code: "edit_conflict" } },
   });
   expect((await save("a".repeat(LIMITS.policyText + 1), 1)).status).toBe(400);
   expect(await browserRequest(account, "GET", PATH)).toMatchObject({

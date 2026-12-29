@@ -320,6 +320,9 @@ class PageConnection implements HubConnection {
   }
 }
 
+/** Interval between the changes of a scenario in which another device changes the account. */
+const ELSEWHERE_MS = 10_000;
+
 /**
  * In-page playback hub populated with the preview scenario's simulated devices. Runs the API's
  * `PlaybackHub` state machine so the page behaves as it would against a real server.
@@ -329,6 +332,8 @@ export class FixturePlaybackLink implements PlaybackLink {
   readonly #devices: readonly PreviewDevice[];
   readonly #playback: PreviewPlayback | null;
   readonly #online: boolean;
+  readonly #elsewhere: (() => Promise<void>) | null;
+  #elsewhereTimer: ReturnType<typeof setInterval> | undefined;
   #hub: PlaybackHub | null = null;
   #page: PageConnection | null = null;
   #connections: HubConnection[] = [];
@@ -347,8 +352,11 @@ export class FixturePlaybackLink implements PlaybackLink {
       devices: readonly PreviewDevice[];
       playback: PreviewPlayback | null;
       resolve: ContextResolver;
+      /** Changes the account every now and then, as another device would. */
+      elsewhere?: (() => Promise<void>) | null;
     },
   ) {
+    this.#elsewhere = scenario.elsewhere ?? null;
     this.#resolve = scenario.resolve;
     this.#handlers = handlers;
     this.#online = scenario.online;
@@ -418,9 +426,16 @@ export class FixturePlaybackLink implements PlaybackLink {
       type: "hello",
       device: self,
     });
+    if (this.#elsewhere) {
+      const change = this.#elsewhere;
+      this.#elsewhereTimer = setInterval(() => {
+        void change().then(() => hub.notice({ type: "account" }));
+      }, ELSEWHERE_MS);
+    }
   }
 
   stop(): void {
+    clearInterval(this.#elsewhereTimer);
     this.#connections = [];
     this.#hub = null;
     this.#page = null;
@@ -505,6 +520,11 @@ export class FixturePlaybackLink implements PlaybackLink {
         return;
       case "command":
         this.#handlers.onCommand(message.command);
+        return;
+      case "library":
+      case "jobs":
+      case "account":
+        this.#handlers.onNotice(message);
         return;
       case "result":
         this.#pending.get(message.commandId)?.(message.error);

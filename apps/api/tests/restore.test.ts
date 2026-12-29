@@ -63,7 +63,7 @@ async function instance() {
     },
     PLAYBACK: {
       getByName: (name: string) => ({
-        libraryChanged: async () => {},
+        notice: async () => {},
         disconnect: async () => void disconnected.push(name),
       }),
     },

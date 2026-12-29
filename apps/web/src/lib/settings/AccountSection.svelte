@@ -3,12 +3,12 @@
   import { TEXT_MAX_LENGTH } from "@streamist/core/text";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { untrack } from "svelte";
 
   import { applyLocale } from "#lib/i18n.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import { SyncedDraft } from "#lib/ui/synced-draft.svelte.ts";
 
   import { updateAccount } from "./settings.ts";
 
@@ -20,36 +20,27 @@
   const viewer = $derived(app.user);
   const accountId = $derived(viewer?.id ?? "account");
 
-  let displayName = $state(untrack(() => app.user?.displayName ?? ""));
-  const settingOf = (user: { localeSetting: string }) =>
-    localeSetting(user.localeSetting) ?? AUTO_LOCALE;
-  let locale = $state<string>(untrack(() => (app.user ? settingOf(app.user) : AUTO_LOCALE)));
-  let loadedUserId = $state<string | null>(null);
-
-  // Sync form inputs once the user object loads or changes.
-  $effect(() => {
-    if (app.user && loadedUserId !== app.user.id) {
-      loadedUserId = app.user.id;
-      displayName = app.user.displayName;
-    }
-    locale = app.user ? settingOf(app.user) : locale;
-  });
+  const displayName = new SyncedDraft(() => app.user?.displayName ?? "");
+  const locale = new SyncedDraft<string>(
+    () => (app.user && localeSetting(app.user.localeSetting)) ?? AUTO_LOCALE,
+  );
 
   async function save() {
     feedback.clear();
     try {
+      // Leave out what was not edited, which may have been saved on another device since.
       const updated = await updateAccount(client, {
-        displayName,
-        locale,
+        ...(displayName.changed && { displayName: displayName.value }),
+        ...(locale.changed && { locale: locale.value }),
       });
       if (app.user) {
         app.user = {
           ...app.user,
-          displayName,
-          locale: updated.locale,
-          localeSetting: updated.localeSetting,
+          ...updated,
         };
       }
+      displayName.reset();
+      locale.reset();
       applyLocale(updated.locale);
       feedback.succeed(msg`Account updated`);
     } catch {
@@ -82,19 +73,23 @@
         {...style("form-control")}
         required
         maxlength={TEXT_MAX_LENGTH}
-        bind:value={displayName}
+        bind:value={displayName.value}
       />
     </label>
     <label {...style("form-field")}>
       {$t`Language`}
-      <select {...style("form-control")} bind:value={locale}>
+      <select {...style("form-control")} bind:value={locale.value}>
         <option value={AUTO_LOCALE}>{$t`Same as this device`}</option>
         {#each LOCALES as localeOption}
           <option value={localeOption}>{LOCALE_NAME_MAP[localeOption]}</option>
         {/each}
       </select>
     </label>
-    <button {...style("button-secondary")} type="submit">
+    <button
+      {...style("button-secondary")}
+      type="submit"
+      disabled={!displayName.changed && !locale.changed}
+    >
       {$t`Save account information`}
     </button>
   </form>

@@ -168,6 +168,7 @@
 
 <GrantPermissionsDialog
   bind:this={permissionsDialog}
+  {grants}
   onsave={async (grant, chosen) => {
     feedback.clear();
     const scopes = await updateGrantScopes(client, grant.id, chosen);

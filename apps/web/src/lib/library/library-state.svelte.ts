@@ -46,8 +46,8 @@ import type {
 import { isPendingEntry, readableCommands } from "#lib/library/pending-commands.ts";
 import type { RemoteTracks } from "#lib/library/remote-tracks.svelte.ts";
 import { ServerLibrary } from "#lib/library/server-library.svelte.ts";
-import type { Answer } from "#lib/loading/answer.svelte.ts";
 import { Answers, Asked, type Kept } from "#lib/loading/answers.svelte.ts";
+import { Followers } from "#lib/loading/followers.ts";
 import { shown } from "#lib/loading/load.ts";
 import { OneAnswer } from "#lib/loading/one-answer.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
@@ -124,7 +124,7 @@ export class LibraryState {
   #giving: Promise<"changed" | "same" | null> = Promise.resolve(null);
 
   /** Registered external caches invalidated when the library changes. */
-  readonly #followers = new Set<Pick<Answer<unknown>, "outdate">>();
+  readonly #followers = new Followers();
   readonly #targets = new Answers(
     ({ kind, id }: { kind: "album" | "artist"; id: string }) =>
       new OneAnswer(() => this.#reader.mergeTargets(kind, id), {
@@ -202,20 +202,15 @@ export class LibraryState {
   );
 
   /** Subscribes `answer` to library change notifications until the returned cleanup function is called. */
-  follow(answer: Pick<Answer<unknown>, "outdate">): () => void {
-    this.#followers.add(answer);
-    return () => {
-      this.#followers.delete(answer);
-    };
+  follow(answer: Parameters<Followers["follow"]>[0]): () => void {
+    return this.#followers.follow(answer);
   }
 
   #changed(): void {
     this.#server.changed();
     this.#targets.outdate();
     this.#played.outdate();
-    for (const answer of this.#followers) {
-      answer.outdate();
-    }
+    this.#followers.changed();
   }
 
   /** Populates initial SSR/route data while `status` is still `"idle"`. */

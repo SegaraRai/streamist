@@ -26,6 +26,7 @@ import {
 import {
   packIds,
   playbackSummary,
+  type ChangeNotice,
   type Play,
   type PlaybackContext,
   type PlayPurgeRequest,
@@ -101,7 +102,7 @@ import {
   changeProfile,
   createProfile,
   listProfiles,
-  ownerProfiles,
+  managedProfileIds,
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
@@ -131,14 +132,13 @@ import type { LibraryCaller } from "./types.ts";
 import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 import { visibilityPreview } from "./visibility-preview.ts";
 
-/** Debounce window (ms) before broadcasting library revision updates to connected clients. */
-const ANNOUNCE_DELAY_MILLIS = 200;
-
-/**
- * Debounce window (ms) before broadcasting import job updates to connected clients.
- * Longer than `ANNOUNCE_DELAY_MILLIS` because active imports update job state many times per second.
- */
-const ANNOUNCE_JOBS_DELAY_MILLIS = 5_000;
+/** Debounce window (ms) before telling connected clients about each kind of change. */
+const ANNOUNCE_DELAY_MILLIS: Record<ChangeNotice["type"], number> = {
+  library: 200,
+  // Active imports update job state many times per second.
+  jobs: 5_000,
+  account: 200,
+};
 
 export class LibraryDurableObject extends DurableObject<Env> {
   // The domain modules receive this object; expose the storage and bindings to them.
@@ -148,8 +148,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
   readonly sql: SqlStorage;
   readonly artistCounts = new ArtistCounts();
 
-  #announcing = false;
-  #announcingJobs = false;
+  /** The kinds of changes that clients are about to be told of. */
+  readonly #announcing = new Set<ChangeNotice["type"]>();
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
@@ -199,62 +199,37 @@ export class LibraryDurableObject extends DurableObject<Env> {
     if (!name) {
       return [];
     }
-    return ownerProfiles(this).map((profile) =>
-      this.env.PLAYBACK.getByName(
-        playbackHubName(name, profile.kind === "owner" ? null : profile.id),
-      ),
+    return [null, ...managedProfileIds(this)].map((profileId) =>
+      this.env.PLAYBACK.getByName(playbackHubName(name, profileId)),
     );
   }
 
   /**
-   * Schedules a debounced library-revision notification to all profile playback hubs so connected
-   * clients pull incremental changes.
+   * Schedules a debounced notice to the playback hubs of all profiles, so that connected clients
+   * read again what changed.
    */
-  announceChange(): void {
+  announce(type: ChangeNotice["type"]): void {
     const name = this.ctx.id.name;
-    if (this.#announcing || !name) {
+    if (this.#announcing.has(type) || !name) {
       return;
     }
-    this.#announcing = true;
+    this.#announcing.add(type);
     setTimeout(() => {
-      this.#announcing = false;
-      const revision = currentRevision(this);
+      this.#announcing.delete(type);
+      const notice: ChangeNotice =
+        type === "library" ? { type, revision: currentRevision(this) } : { type };
       for (const hub of this.#playbackHubs()) {
-        hub.libraryChanged(revision).catch((error: unknown) => {
+        hub.notice(notice).catch((error: unknown) => {
           console.warn(
-            structuredLog("warn", "library.announce_change_failed", {
+            structuredLog("warn", "library.announce_failed", {
               libraryName: name,
+              notice: type,
               ...diagnosticError(error),
             }),
           );
         });
       }
-    }, ANNOUNCE_DELAY_MILLIS);
-  }
-
-  /**
-   * Schedules a debounced import-job notification to all profile playback hubs so connected
-   * clients refresh job status without polling.
-   */
-  announceJobs(): void {
-    const name = this.ctx.id.name;
-    if (this.#announcingJobs || !name) {
-      return;
-    }
-    this.#announcingJobs = true;
-    setTimeout(() => {
-      this.#announcingJobs = false;
-      for (const hub of this.#playbackHubs()) {
-        hub.jobsChanged().catch((error: unknown) => {
-          console.warn(
-            structuredLog("warn", "library.announce_jobs_failed", {
-              libraryName: name,
-              ...diagnosticError(error),
-            }),
-          );
-        });
-      }
-    }, ANNOUNCE_JOBS_DELAY_MILLIS);
+    }, ANNOUNCE_DELAY_MILLIS[type]);
   }
 
   // Profile-scoped library reads. Page and media endpoints return Responses to preserve headers and
@@ -309,7 +284,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   /** Whether `profileId` names a managed profile of the library, which has a playback hub. */
   hasManagedProfile(profileId: string): boolean {
-    return ownerProfiles(this).some(({ id, kind }) => id === profileId && kind === "managed");
+    return managedProfileIds(this).includes(profileId);
   }
 
   /** Resolves a playback context that queues refer to, such as the whole library, into its tracks. */

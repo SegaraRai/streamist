@@ -1,9 +1,11 @@
 import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
+  LibraryProfileSaveRequestSchema,
   LibraryProfileUpdateRequestSchema,
   OWNER_PROFILE_SELECTOR,
   ProfileSchema,
+  type LibraryProfileSaveRequest,
   isProfileNameTaken,
   isReservedProfileName,
   projectProfileVisibility,
@@ -32,7 +34,7 @@ import listAlbumTrackIds from "./queries/profiles/list-album-track-ids.sql";
 import listProfileRules from "./queries/profiles/list-profile-rules.sql";
 import listProfilesQuery from "./queries/profiles/list-profiles.sql";
 import updateProfile from "./queries/profiles/update-profile.sql";
-import { fail, limitExceeded, ok } from "./result.ts";
+import { editConflict, fail, limitExceeded, ok } from "./result.ts";
 import { bumpLibraryRevision, entityExists } from "./store.ts";
 import type { LibraryCaller, ProfileRow } from "./types.ts";
 
@@ -74,6 +76,13 @@ export function ensureOwnerProfile(lib: LibraryDurableObject, ownerName = "Owner
     createdAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
   });
+}
+
+/** IDs of the managed profiles. Unlike `ownerProfiles`, this does not create the owner's profile. */
+export function managedProfileIds(lib: LibraryDurableObject): string[] {
+  return listProfilesQuery
+    .runSync(lib.sql)
+    .flatMap((row) => (row.kind === "managed" ? [row.profile_id] : []));
 }
 
 export function ownerProfiles(lib: LibraryDurableObject, ownerName?: string): Profile[] {
@@ -150,6 +159,7 @@ export type ProfileOperation =
   | { type: "rules" }
   | { type: "replaceRules"; body: unknown }
   | { type: "update"; body: unknown }
+  | { type: "save"; body: unknown }
   | { type: "delete" };
 
 export function changeProfile(
@@ -175,6 +185,7 @@ export function changeProfile(
         effect: rule.effect as "include" | "exclude",
       }));
     return ok({
+      profile: profileFromRow(lib, row as ProfileRow),
       rules,
     });
   }
@@ -188,21 +199,7 @@ export function changeProfile(
     }
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
-      deleteProfileRules.runSync(lib.sql, {
-        profileId,
-      });
-      for (const rule of parsed.data.rules) {
-        if (!entityExists(lib, rule.subjectType, rule.subjectId)) {
-          continue;
-        }
-        insertProfileRule.runSync(lib.sql, {
-          profileId,
-          subjectType: rule.subjectType,
-          subjectId: rule.subjectId,
-          effect: rule.effect,
-          updatedAt: now,
-        });
-      }
+      storeRules(lib, profileId, parsed.data.rules, now);
       bumpProfilePolicyRevision.runSync(lib.sql, {
         updatedAt: now,
         profileId,
@@ -226,24 +223,11 @@ export function changeProfile(
     if (row.kind === "owner" && parsed.data.defaultVisibility === "hidden") {
       return fail(409, "Owner visibility cannot be restricted");
     }
-    // A profile that took the name before it was reserved may keep it.
-    if (
-      row.kind === "managed" &&
-      parsed.data.name !== undefined &&
-      parsed.data.name !== row.name &&
-      isReservedProfileName(parsed.data.name)
-    ) {
-      return fail(400, RESERVED_NAME);
-    }
-    // Profiles that shared a name before names were unique may keep it.
-    if (
-      parsed.data.name !== undefined &&
-      parsed.data.name !== row.name &&
-      isProfileNameTaken(ownerProfiles(lib), parsed.data.name, profileId)
-    ) {
-      return fail(409, TAKEN_NAME);
-    }
     const name = parsed.data.name ?? row.name;
+    const refused = refusedName(lib, row as ProfileRow, name);
+    if (refused) {
+      return refused;
+    }
     const visibility = parsed.data.defaultVisibility ?? row.default_visibility;
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
@@ -266,6 +250,42 @@ export function changeProfile(
       ),
     );
   }
+  if (operation.type === "save") {
+    if (row.kind === "owner") {
+      return fail(409, "Owner visibility cannot be restricted");
+    }
+    const parsed = LibraryProfileSaveRequestSchema.safeParse(operation.body);
+    if (!parsed.success) {
+      return fail(400, "Invalid request", z.treeifyError(parsed.error));
+    }
+    const { name, defaultVisibility, rules, baseRevision } = parsed.data;
+    if (baseRevision !== row.policy_revision) {
+      return editConflict("The profile was changed elsewhere");
+    }
+    const refused = refusedName(lib, row as ProfileRow, name);
+    if (refused) {
+      return refused;
+    }
+    const now = Date.now();
+    lib.ctx.storage.transactionSync(() => {
+      updateProfile.runSync(lib.sql, {
+        name,
+        defaultVisibility,
+        updatedAt: now,
+        profileId,
+      });
+      storeRules(lib, profileId, rules, now);
+      bumpLibraryRevision(lib, now);
+    });
+    return ok(
+      profileFromRow(
+        lib,
+        getProfile.runSync(lib.sql, {
+          profileId,
+        })! as ProfileRow,
+      ),
+    );
+  }
   if (row.kind === "owner") {
     return fail(409, "Owner profile cannot be deleted");
   }
@@ -277,6 +297,44 @@ export function changeProfile(
     bumpLibraryRevision(lib);
   });
   return ok(null);
+}
+
+/** The failure for renaming the profile in `row` to `name`, or null if it can have that name. */
+function refusedName(lib: LibraryDurableObject, row: ProfileRow, name: string) {
+  // Profiles may keep a name they had before it was reserved or names had to be unique.
+  if (name === row.name) {
+    return null;
+  }
+  if (row.kind === "managed" && isReservedProfileName(name)) {
+    return fail(400, RESERVED_NAME);
+  }
+  return isProfileNameTaken(ownerProfiles(lib), name, row.profile_id)
+    ? fail(409, TAKEN_NAME)
+    : null;
+}
+
+/** Replaces the rules of a profile, leaving out those about what no longer exists. */
+function storeRules(
+  lib: LibraryDurableObject,
+  profileId: string,
+  rules: LibraryProfileSaveRequest["rules"],
+  now: number,
+): void {
+  deleteProfileRules.runSync(lib.sql, {
+    profileId,
+  });
+  for (const rule of rules) {
+    if (!entityExists(lib, rule.subjectType, rule.subjectId)) {
+      continue;
+    }
+    insertProfileRule.runSync(lib.sql, {
+      profileId,
+      subjectType: rule.subjectType,
+      subjectId: rule.subjectId,
+      effect: rule.effect,
+      updatedAt: now,
+    });
+  }
 }
 
 export function profileRules(

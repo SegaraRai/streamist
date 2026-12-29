@@ -1,10 +1,12 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Job } from "@streamist/client";
+import type { Session } from "@streamist/core/api";
 import type { PublicJobSummary } from "@streamist/core/ingest";
 import type { Profile, User } from "@streamist/core/library";
 import { DEFAULT_LOCALE } from "@streamist/core/locale";
 import type { PlaybackSummary } from "@streamist/core/playback";
+import type { ClientNotice } from "@streamist/player/connect";
 import { getContext, setContext, untrack } from "svelte";
 
 import { AppUpdate } from "#lib/about/app-update.svelte.ts";
@@ -22,6 +24,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
 import type { LayoutRouteData } from "#lib/library/route-data.ts";
+import { Followers } from "#lib/loading/followers.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { WIDE_PLAYER_QUERY } from "#lib/playback/full-player.ts";
@@ -68,6 +71,8 @@ export class AppState {
   readonly client: ClientContext;
   readonly device: DeviceSettingsState;
   readonly library: LibraryState = new LibraryState(this);
+  /** Answers about the account besides its library, such as its settings, to read again on changes. */
+  readonly account = new Followers();
   readonly offline: OfflineState = new OfflineState(this);
   readonly player: PlayerState = new PlayerState(this);
   readonly shortcuts: ShortcutState;
@@ -122,6 +127,8 @@ export class AppState {
   /** Highest library revision received via hub notice not yet pulled, or Infinity if unknown. */
   #libraryNotice: number | null = null;
   #libraryPull: Promise<void> | null = null;
+  /** Number of times the account was read again, to show only the last answer. */
+  #accountReads = 0;
 
   /**
    * Whether readiness should be polled periodically. Otherwise it is checked on startup, on tab
@@ -276,9 +283,7 @@ export class AppState {
       if (!session) {
         return;
       }
-      this.user = session.user;
-      this.instanceOwner = session.instanceOwner;
-      rememberSession(this.client, session);
+      this.#showSession(session);
       if (!this.client.choosesProfile) {
         // When the URL determines the profile, initialize offline playback before any network request.
         await this.offline.start(session.user.id);
@@ -484,9 +489,58 @@ export class AppState {
     return this.mediaTransformAvailable;
   }
 
-  /** Records a hub notification that import jobs have changed. */
-  jobsChanged(): void {
-    this.jobsNotices += 1;
+  /** Reads again what the hub says has changed on the server. */
+  noticed(notice: ClientNotice): void {
+    switch (notice.type) {
+      case "library":
+        this.#libraryChanged(notice.revision);
+        return;
+      case "jobs":
+        this.jobsNotices += 1;
+        return;
+      case "account":
+        void this.#accountChanged();
+        return;
+      default:
+        notice satisfies never;
+    }
+  }
+
+  #showSession(session: Session): void {
+    this.user = session.user;
+    this.instanceOwner = session.instanceOwner;
+    rememberSession(this.client, session);
+  }
+
+  async refreshProfiles(): Promise<void> {
+    this.profiles = (await getProfiles(this.client)).profiles;
+  }
+
+  /** Reads the account and its profiles again, and what pages show of it. */
+  async #accountChanged(): Promise<void> {
+    if (!this.user || !this.loaded) {
+      return;
+    }
+    this.account.changed();
+    this.#accountReads += 1;
+    const read = this.#accountReads;
+    try {
+      const [session, { profiles }] = await Promise.all([
+        getSession(this.client),
+        getProfiles(this.client),
+      ]);
+      if (!session || !this.user || read !== this.#accountReads) {
+        return;
+      }
+      this.#showSession(session);
+      this.profiles = profiles;
+      if (!this.activeProfile && this.ownerProfile) {
+        // The profile in use was deleted, which leaves nothing to show in it.
+        await this.switchProfile(this.ownerProfile.id);
+      }
+    } catch {
+      // The next notice or reconnection tries again.
+    }
   }
 
   /** Whether the account hub connection is active and delivering job-change push notifications. */
@@ -498,7 +552,7 @@ export class AppState {
    * Schedules a sync pull in response to a remote library change notice. Ignores revisions already
    * shown and coalesces rapid notices with exponential backoff.
    */
-  libraryChanged(revision: number | null): void {
+  #libraryChanged(revision: number | null): void {
     this.#libraryNotice = Math.max(this.#libraryNotice ?? -1, revision ?? Infinity);
     if (!this.#libraryPull) {
       this.#libraryPull = this.#pullNoticed().finally(() => {

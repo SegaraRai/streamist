@@ -5,6 +5,7 @@ import {
   PlaybackDeviceInfoSchema,
   PlaybackHub,
   PlaybackSessionSchema,
+  type ChangeNotice,
   type HubConnection,
   type HubStore,
   type PlaybackCommandError,
@@ -137,14 +138,9 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     return this.#hub.overview();
   }
 
-  /** Broadcasts the new library `revision` so connected clients pull incremental changes. */
-  libraryChanged(revision: number): void {
-    this.#hub.libraryChanged(revision);
-  }
-
-  /** Notifies connected clients that import jobs have updated. */
-  jobsChanged(): void {
-    this.#hub.jobsChanged();
+  /** Tells connected clients what to read again. */
+  notice(notice: ChangeNotice): void {
+    this.#hub.notice(notice);
   }
 
   /** Clears erased plays from the hub's last-played session state. */

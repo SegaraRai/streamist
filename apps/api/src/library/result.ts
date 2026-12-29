@@ -1,4 +1,5 @@
 import { LIMIT_EXCEEDED } from "@streamist/core/limits";
+import { EDIT_CONFLICT } from "@streamist/core/primitives";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** `z.treeifyError` output, typed so that it can cross RPC. */
@@ -51,6 +52,16 @@ export function limitExceeded(message: string): LibraryFailure {
     status: 409,
     message,
     code: LIMIT_EXCEEDED,
+  };
+}
+
+/** Returns a 409 `edit_conflict` failure for an edit of something that was saved elsewhere since. */
+export function editConflict(message: string): LibraryFailure {
+  return {
+    ok: false,
+    status: 409,
+    message,
+    code: EDIT_CONFLICT,
   };
 }
 

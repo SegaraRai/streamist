@@ -303,8 +303,7 @@ function app() {
       onConnection: vi.fn(),
       onDevices: vi.fn(),
       onSession: vi.fn<(session: PlaybackSession) => void>(),
-      onLibrary: vi.fn(),
-      onJobs: vi.fn(),
+      onNotice: vi.fn(),
     };
     const volume = vi.fn();
     const link = new HostLink(
@@ -740,16 +739,20 @@ describe("without an open page", () => {
     const { hubs, sent, restart, openPage } = await ended();
     restart().receive({ from: "resume" });
     await settle();
-    hubs.one.handlers.onLibrary(7);
-    hubs.one.handlers.onLibrary(8);
+    hubs.one.handlers.onNotice({ type: "library", revision: 7 });
+    hubs.one.handlers.onNotice({ type: "library", revision: 8 });
+    // Pages read the rest when they open, so the host does nothing about it.
+    hubs.one.handlers.onNotice({ type: "account" });
     await settle();
     expect(sent.filter((path) => path.includes("library"))).toEqual(["one /library/revision"]);
 
     const page = openPage("one");
     await settle();
-    hubs.one.handlers.onLibrary(9);
+    hubs.one.handlers.onNotice({ type: "library", revision: 9 });
     await settle();
-    expect(page.handlers.onLibrary).toHaveBeenLastCalledWith(9);
+    expect(page.handlers.onNotice).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "library", revision: 9 }),
+    );
     expect(sent.filter((path) => path.includes("library"))).toHaveLength(1);
   });
 

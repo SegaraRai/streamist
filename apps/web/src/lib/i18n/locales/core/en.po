@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:639
+#: src/lib/api.ts:665
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -70,7 +70,7 @@ msgstr "Check for updates"
 msgid "Choose another folder"
 msgstr "Choose another folder"
 
-#: src/lib/i18n.ts:150
+#: src/lib/i18n.ts:154
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 
@@ -167,6 +167,10 @@ msgstr "Delete"
 #: src/lib/ui/DiscardChangesDialog.svelte:64
 msgid "Discard"
 msgstr "Discard"
+
+#: src/lib/ui/ChangedElsewhere.svelte:33
+msgid "Discard mine and show the latest"
+msgstr "Discard mine and show the latest"
 
 #: src/lib/shell/AppShell.svelte:291
 #: src/lib/ui/DiscardChangesDialog.svelte:62
@@ -288,16 +292,16 @@ msgstr "Looking for updates…"
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/lib/i18n.ts:162
+#: src/lib/i18n.ts:166
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
-#: src/lib/i18n.ts:100
-#: src/lib/i18n.ts:132
+#: src/lib/i18n.ts:101
+#: src/lib/i18n.ts:136
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:482
+#: src/lib/state.svelte.ts:487
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -419,7 +423,7 @@ msgid "Repeat"
 msgstr "Repeat"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:126
+#: src/lib/i18n.ts:130
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
@@ -499,8 +503,8 @@ msgstr "Sign in"
 msgid "Skip to content"
 msgstr "Skip to content"
 
-#: src/lib/i18n.ts:118
-#: src/lib/i18n.ts:159
+#: src/lib/i18n.ts:122
+#: src/lib/i18n.ts:163
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
@@ -549,19 +553,19 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
-#: src/lib/state.svelte.ts:408
+#: src/lib/state.svelte.ts:413
 msgid "Sync failed"
 msgstr "Sync failed"
 
-#: src/lib/i18n.ts:164
+#: src/lib/i18n.ts:168
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
-#: src/lib/i18n.ts:156
+#: src/lib/i18n.ts:160
 msgid "The embedded CUE sheet could not be read."
 msgstr "The embedded CUE sheet could not be read."
 
-#: src/lib/i18n.ts:153
+#: src/lib/i18n.ts:157
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "The embedded CUE sheet points past the end of the audio."
 
@@ -573,8 +577,8 @@ msgstr "The folder “Streamist Offline” already contains other files. Choose 
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 
-#: src/lib/i18n.ts:115
-#: src/lib/i18n.ts:147
+#: src/lib/i18n.ts:119
+#: src/lib/i18n.ts:151
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
@@ -591,8 +595,8 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/i18n.ts:112
-#: src/lib/i18n.ts:144
+#: src/lib/i18n.ts:113
+#: src/lib/i18n.ts:148
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
@@ -600,12 +604,12 @@ msgstr "The requested item was not found."
 msgid "The requested page could not be loaded."
 msgstr "The requested page could not be loaded."
 
-#: src/lib/i18n.ts:124
+#: src/lib/i18n.ts:128
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
-#: src/lib/api.ts:91
-#: src/lib/api.ts:468
+#: src/lib/api.ts:111
+#: src/lib/api.ts:491
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -617,8 +621,8 @@ msgstr "This app {appVersion} · Server {serverVersion}"
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "This device is out of storage, so the remaining tracks were not saved offline"
 
-#: src/lib/i18n.ts:103
-#: src/lib/i18n.ts:135
+#: src/lib/i18n.ts:104
+#: src/lib/i18n.ts:139
 msgid "This exceeds a service limit."
 msgstr "This exceeds a service limit."
 
@@ -642,6 +646,14 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
+#: src/lib/i18n.ts:116
+msgid "This was changed on another device, so your changes were not saved."
+msgstr "This was changed on another device, so your changes were not saved."
+
+#: src/lib/ui/ChangedElsewhere.svelte:24
+msgid "This was changed on another device. Your changes are not saved yet."
+msgstr "This was changed on another device. Your changes are not saved yet."
+
 #: src/platform/web/LoginPage.svelte:79
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
@@ -650,7 +662,7 @@ msgstr "To join this Streamist, open the invitation link you received. You can a
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
-#: src/lib/i18n.ts:121
+#: src/lib/i18n.ts:125
 msgid "Too many requests. Try again shortly."
 msgstr "Too many requests. Try again shortly."
 
@@ -671,8 +683,8 @@ msgid "Try again"
 msgstr "Try again"
 
 #: src/lib/loading/LoadFailed.svelte:19
-#: src/lib/state.svelte.ts:316
-#: src/lib/state.svelte.ts:361
+#: src/lib/state.svelte.ts:321
+#: src/lib/state.svelte.ts:366
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
@@ -755,8 +767,8 @@ msgstr "You are offline"
 msgid "You cannot open this page"
 msgstr "You cannot open this page"
 
-#: src/lib/i18n.ts:109
-#: src/lib/i18n.ts:141
+#: src/lib/i18n.ts:110
+#: src/lib/i18n.ts:145
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
@@ -765,7 +777,7 @@ msgstr "You do not have permission to do that."
 msgid "Your server still runs {0}. Update it first, or some things may not work."
 msgstr "Your server still runs {0}. Update it first, or some things may not work."
 
-#: src/lib/i18n.ts:106
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:107
+#: src/lib/i18n.ts:142
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."

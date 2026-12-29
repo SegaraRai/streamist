@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import type { ChangeNotice } from "@streamist/core/playback";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
@@ -24,8 +25,8 @@ afterEach(() => {
 
 it("tells the account's playback hubs once about the changes of a moment", async () => {
   vi.useFakeTimers();
-  const libraryChanged = vi.fn(async (_revision: number) => {});
-  const getByName = vi.fn((_name: string) => ({ libraryChanged }));
+  const notice = vi.fn(async (_notice: ChangeNotice) => {});
+  const getByName = vi.fn((_name: string) => ({ notice }));
   const { db, library } = await openLibrary({
     env: { PLAYBACK: { getByName } } as unknown as Partial<Env>,
     name: "account-1",
@@ -51,13 +52,13 @@ it("tells the account's playback hubs once about the changes of a moment", async
       );
     apply({ type: "artist.create", artistId, name: "Artist" });
     apply({ type: "artist.update", artistId, patch: { name: "Renamed" } });
-    expect(libraryChanged).not.toHaveBeenCalled();
+    expect(notice).not.toHaveBeenCalled();
 
     await vi.runAllTimersAsync();
 
     expect(getByName).toHaveBeenCalledWith("account-1");
-    expect(libraryChanged).toHaveBeenCalledTimes(1);
-    expect(libraryChanged).toHaveBeenCalledWith(library.revision());
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice).toHaveBeenCalledWith({ type: "library", revision: library.revision() });
 
     // Each profile has its own playback hub and receives change notifications there.
     const kids = data(
@@ -68,7 +69,7 @@ it("tells the account's playback hubs once about the changes of a moment", async
     ) as { id: string };
     await vi.runAllTimersAsync();
     getByName.mockClear();
-    libraryChanged.mockClear();
+    notice.mockClear();
     apply({
       type: "artist.update",
       artistId,
@@ -81,7 +82,7 @@ it("tells the account's playback hubs once about the changes of a moment", async
       "account-1",
       `account-1/${kids.id}`,
     ]);
-    expect(libraryChanged).toHaveBeenCalledTimes(2);
+    expect(notice).toHaveBeenCalledTimes(2);
   } finally {
     db.close();
   }
@@ -89,9 +90,9 @@ it("tells the account's playback hubs once about the changes of a moment", async
 
 it("debounces import job-update notifications sent to the playback hub", async () => {
   vi.useFakeTimers();
-  const jobsChanged = vi.fn(async () => {});
+  const notice = vi.fn(async (_notice: ChangeNotice) => {});
   const { db, library } = await openLibrary({
-    env: { PLAYBACK: { getByName: () => ({ jobsChanged }) } } as unknown as Partial<Env>,
+    env: { PLAYBACK: { getByName: () => ({ notice }) } } as unknown as Partial<Env>,
     name: "account-1",
   });
   try {
@@ -101,13 +102,13 @@ it("debounces import job-update notifications sent to the playback hub", async (
       recomputeJob(library, jobId);
     }
     await vi.advanceTimersByTimeAsync(4_999);
-    expect(jobsChanged).not.toHaveBeenCalled();
+    expect(notice).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(jobsChanged).toHaveBeenCalledTimes(1);
+    expect(notice).toHaveBeenCalledExactlyOnceWith({ type: "jobs" });
 
     recomputeJob(library, jobId);
     await vi.runAllTimersAsync();
-    expect(jobsChanged).toHaveBeenCalledTimes(2);
+    expect(notice).toHaveBeenCalledTimes(2);
   } finally {
     db.close();
   }

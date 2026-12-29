@@ -11,6 +11,8 @@ export async function browserRequest(
     library: unknown;
     /** Takes the values that the accounts database is asked with. */
     bound?: unknown[];
+    /** Takes the work that runs after the response, which is skipped without it. */
+    background?: Promise<unknown>[];
   },
   method: string,
   path: string,
@@ -73,6 +75,11 @@ export async function browserRequest(
       ...(body === undefined ? {} : { body: new TextEncoder().encode(body) }),
     },
     bindings,
+    account.background && {
+      waitUntil: (work) => void account.background?.push(work),
+      passThroughOnException() {},
+      props: {},
+    },
   );
   return {
     status: response.status,

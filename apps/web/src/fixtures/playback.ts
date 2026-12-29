@@ -1,3 +1,4 @@
+import type { LibraryPolicy } from "@streamist/core/guidance";
 import type { ContextResolver } from "@streamist/core/playback";
 import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
@@ -8,6 +9,7 @@ import { defaultPreviewScenarioId, previewScenarios, type PreviewScenario } from
 
 const SCENARIO_KEY = "streamist:preview-scenario";
 const SCENARIO_PARAM = "preview";
+const POLICY_PATH = "/api/manage/library/policy";
 
 export const fixturesEnabled = true as const;
 
@@ -44,5 +46,19 @@ export function createFixturePlaybackLink(
     online: scenario.online,
     devices: scenario.devices,
     playback: scenario.playback?.(trackIds) ?? null,
+    elsewhere: scenario.savesPolicyElsewhere ? savePolicyElsewhere : null,
+  });
+}
+
+/** Saves the library policy as another device would. */
+async function savePolicyElsewhere(): Promise<void> {
+  const answer = (await (await fetch(POLICY_PATH)).json()) as { data: LibraryPolicy };
+  await fetch(POLICY_PATH, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text: `Saved on another device at ${new Date().toLocaleTimeString()}`,
+      baseVersion: answer.data.version,
+    }),
   });
 }

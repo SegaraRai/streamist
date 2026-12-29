@@ -3,6 +3,7 @@
   import {
     isProfileNameTaken,
     isReservedProfileName,
+    type ProfileRules,
     type ProfileVisibilitySubjectType,
   } from "@streamist/core/library";
   import { PROFILE_NAME_MAX_LENGTH } from "@streamist/core/text";
@@ -18,16 +19,15 @@
     createLibraryProfile,
     deleteLibraryProfile,
     getProfileRules,
-    getProfiles,
-    replaceProfileRules,
-    updateLibraryProfile,
+    saveLibraryProfile,
     type EditedRule,
-    type LibraryProfile,
   } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import ChangedElsewhere from "#lib/ui/ChangedElsewhere.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
+  import { SyncedDraft } from "#lib/ui/synced-draft.svelte.ts";
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
   import { profileAvatarId } from "./avatar.ts";
@@ -36,19 +36,18 @@
   /** Debounce delay (ms) before querying the server after rule or filter changes. */
   const ASK_PAUSE_MS = 150;
 
+  type SubjectType = ProfileVisibilitySubjectType;
+  type RuleEffect = "inherit" | EditedRule["effect"];
+  /** Rules by `subjectKey`, in the order of the keys so that equal rules compare as equal. */
+  type Rules = Record<string, EditedRule["effect"]>;
+  type VisibilityFilter = "all" | "visible" | "hidden" | "override";
+
   const app = useApp();
   const client = app.client;
-
-  type SubjectType = ProfileVisibilitySubjectType;
-  type RuleEffect = "inherit" | "include" | "exclude";
-  type VisibilityFilter = "all" | "visible" | "hidden" | "override";
 
   let selectedId = $state<string | null>(null);
   // The owner profile is selectable to explain that it always has full visibility, with no editable rules.
   let ownerShown = $state(false);
-  let name = $state("");
-  let defaultVisibility = $state<"visible" | "hidden">("hidden");
-  let rules = $state<Record<string, RuleEffect>>({});
   let query = $state("");
   let activeType = $state<SubjectType>("album");
   let visibilityFilter = $state<VisibilityFilter>("all");
@@ -56,11 +55,57 @@
 
   const task = new Task();
   const busy = $derived(task.running);
-  /** Saved rules for the selected profile, used as the initial state for `rules`. */
-  const savedRules = new Loaded<Awaited<ReturnType<typeof getProfileRules>>>();
+  /** The selected profile and its rules as saved. */
+  const savedRules = new Loaded<ProfileRules>();
+
+  $effect(() =>
+    app.account.follow({
+      outdate: () => {
+        if (selectedId) {
+          savedRules.retry();
+        }
+      },
+    }),
+  );
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
+  const gone = $derived(selectedId !== null && !selected);
+
+  const saved = $derived.by(() => {
+    const read = shown(savedRules.state);
+    const profile = read?.profile ?? selected;
+    return {
+      revision: profile?.policyRevision ?? 0,
+      form: {
+        name: profile?.name ?? "",
+        defaultVisibility: profile?.defaultVisibility ?? "hidden",
+        rules: inOrder(
+          (read?.rules ?? []).map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
+        ),
+      },
+    };
+  });
+  /** The form of the selected profile, or of a new one. */
+  const draft = new SyncedDraft(
+    () => saved.form,
+    () => saved.revision,
+  );
+  const { name, defaultVisibility, rules } = $derived(draft.value);
+
+  function inOrder(entries: readonly (readonly [string, EditedRule["effect"]])[]): Rules {
+    return Object.fromEntries(
+      entries.toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+    );
+  }
+
+  function change(patch: Partial<typeof saved.form>) {
+    draft.value = {
+      ...draft.value,
+      ...patch,
+    };
+  }
+
   // "owner" is reserved for the owner profile in the CLI and agents; allow keeping it if already set.
   const reservedName = $derived(
     isReservedProfileName(name) && (!selected || name.trim() !== selected.name),
@@ -219,7 +264,11 @@
   }
 
   function setRule(subject: VisibilitySubject, effect: RuleEffect) {
-    rules[subjectKey(subject)] = effect;
+    const key = subjectKey(subject);
+    const others = Object.entries(rules).filter(([other]) => other !== key);
+    change({
+      rules: inOrder(effect === "inherit" ? others : [...others, [key, effect]]),
+    });
   }
 
   function resetFilters() {
@@ -245,27 +294,20 @@
     return $t`Tracks`;
   }
 
-  async function refreshProfiles() {
-    const result = await getProfiles(client);
-    app.profiles = result.profiles;
-    app.activeProfileId = result.activeProfileId;
-  }
-
-  async function edit(profile: LibraryProfile) {
-    selectedId = profile.id;
-    name = profile.name;
-    defaultVisibility = profile.defaultVisibility;
+  /** Opens the profile `id`, or an empty form for a new one. */
+  async function edit(id: string | null) {
+    selectedId = id;
     activeType = "album";
     resetFilters();
-    rules = {};
-    await savedRules.load(() => getProfileRules(client, profile.id), {
-      keep: false,
-      done: (saved) => {
-        rules = Object.fromEntries(
-          saved.map((rule) => [`${rule.subjectType}:${rule.subjectId}`, rule.effect]),
-        );
-      },
-    });
+    savedRules.clear();
+    draft.reset();
+    if (id) {
+      await readRules(id);
+    }
+  }
+
+  function readRules(id: string) {
+    return savedRules.load(() => getProfileRules(client, id));
   }
 
   async function createProfile() {
@@ -276,8 +318,8 @@
     await task.run(
       async () => {
         const profile = await createLibraryProfile(client, { name: trimmed, defaultVisibility });
-        await refreshProfiles();
-        await edit(profile);
+        await app.refreshProfiles();
+        await edit(profile.id);
         message = msg`Profile created`;
       },
       msg`Could not save the profile`,
@@ -286,14 +328,17 @@
 
   function serializedRules(): EditedRule[] {
     return Object.entries(rules).flatMap(([key, effect]) => {
-      if (effect === "inherit") {
-        return [];
-      }
       const [subjectType, subjectId] = key.split(":");
       if (!subjectId || !isSubjectType(subjectType)) {
         return [];
       }
-      return [{ subjectType, subjectId, effect }];
+      return [
+        {
+          subjectType,
+          subjectId,
+          effect,
+        },
+      ];
     });
   }
 
@@ -301,14 +346,22 @@
     if (!selected || !name.trim() || savedRules.state.status !== "ready") {
       return;
     }
-    // Another profile may be selected before all of this one is saved.
     const { id } = selected;
-    const saved = serializedRules();
+    // Another profile may be selected before this one is saved.
+    const read = async () => {
+      await Promise.all([app.refreshProfiles(), selectedId === id && readRules(id)]);
+    };
     await task.run(
       async () => {
-        await updateLibraryProfile(client, id, { name: name.trim(), defaultVisibility });
-        await replaceProfileRules(client, id, saved);
-        await refreshProfiles();
+        await draft.save(async (form, baseRevision) => {
+          await saveLibraryProfile(client, id, {
+            name: form.name.trim(),
+            defaultVisibility: form.defaultVisibility,
+            rules: serializedRules(),
+            baseRevision,
+          });
+          await read();
+        }, read);
         message = msg`Profile visibility saved`;
       },
       msg`Could not save the profile`,
@@ -323,12 +376,8 @@
     await task.run(
       async () => {
         await deleteLibraryProfile(client, id);
-        selectedId = null;
-        name = "";
-        rules = {};
-        activeType = "album";
-        resetFilters();
-        await refreshProfiles();
+        await edit(null);
+        await app.refreshProfiles();
         message = msg`Profile deleted`;
       },
       msg`Could not delete the profile`,
@@ -441,7 +490,7 @@
       {typeof task.error === "string" ? task.error : $t(task.error)}
     </p>
   {/if}
-  {#if message}
+  {#if message && !gone}
     <p {...style("text-accent-text")} aria-live="polite">
       {$t(message)}
     </p>
@@ -454,21 +503,21 @@
         aria-pressed={ownerShown}
         onclick={() => {
           ownerShown = true;
-          selectedId = null;
+          void edit(null);
         }}
       >
         <Avatar {...style("size-6")} id={profileAvatarId(app.ownerProfile, app.user?.id)} />
         {app.ownerProfile.name}
       </button>
     {/if}
-    {#each managed as profile}
+    {#each managed as profile (profile.id)}
       <button
         {...style("button-secondary")}
         type="button"
         aria-pressed={!ownerShown && selectedId === profile.id}
         onclick={() => {
           ownerShown = false;
-          void edit(profile);
+          void edit(profile.id);
         }}
       >
         <Avatar {...style("size-6")} id={profile.id} />
@@ -480,12 +529,7 @@
       type="button"
       onclick={() => {
         ownerShown = false;
-        selectedId = null;
-        name = "";
-        defaultVisibility = "hidden";
-        rules = {};
-        activeType = "album";
-        resetFilters();
+        void edit(null);
       }}
     >
       <span {...style("icon-lucide--plus")}></span>
@@ -496,6 +540,10 @@
   {#if ownerShown}
     <p {...style("px-1 py-5 text-muted settings-card")}>
       {$t`Your own profile always shows the whole library. Create a profile to show part of it.`}
+    </p>
+  {:else if gone}
+    <p {...style("px-1 py-5 text-muted settings-card")} role="status">
+      {$t`This profile was deleted on another device.`}
     </p>
   {:else}
     <form
@@ -509,6 +557,9 @@
         }
       }}
     >
+      {#if selected}
+        <ChangedElsewhere {draft} />
+      {/if}
       <div {...style("grid gap-4 split:grid-cols-2")}>
         <label {...style("form-field")}>
           {$t`Profile name`}
@@ -516,7 +567,13 @@
             {...style("form-control")}
             maxlength={PROFILE_NAME_MAX_LENGTH}
             aria-invalid={reservedName || takenName}
-            bind:value={name}
+            bind:value={
+              () => name,
+              (value) =>
+                change({
+                  name: value,
+                })
+            }
           />
           {#if reservedName}
             <span {...style("text-sm text-danger")}>
@@ -530,7 +587,16 @@
         </label>
         <label {...style("form-field")}>
           {$t`Default visibility`}
-          <select {...style("form-control")} bind:value={defaultVisibility}>
+          <select
+            {...style("form-control")}
+            bind:value={
+              () => defaultVisibility,
+              (value) =>
+                change({
+                  defaultVisibility: value,
+                })
+            }
+          >
             <option value="visible">{$t`Show the whole library`}</option>
             <option value="hidden">{$t`Show selected music only`}</option>
           </select>

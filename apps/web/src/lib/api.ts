@@ -38,6 +38,8 @@ import {
   type LibraryCommandEnvelope,
 } from "@streamist/core/management";
 import { unpackIds, type TrackIdsRequest } from "@streamist/core/playback";
+import { EDIT_CONFLICT } from "@streamist/core/primitives";
+import { z } from "zod";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts";
@@ -57,13 +59,27 @@ import { purgeOfflineFiles } from "#platform/offline-store";
 
 export class ApiRequestError extends LocalizedError {
   readonly status: number;
+  /** Machine-readable error code, if the server gave one. */
+  readonly code: string | undefined;
 
-  constructor(status: number, message: MessageDescriptor) {
+  constructor(status: number, message: MessageDescriptor, code?: string) {
     super(message);
 
     this.status = status;
+    this.code = code;
   }
 }
+
+/** Whether the server refused to save an edit because something else was saved since it began. */
+export function isEditConflict(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === EDIT_CONFLICT;
+}
+
+const ErrorBodySchema = z.object({
+  error: z.object({
+    code: z.string(),
+  }),
+});
 
 export async function requestJson(
   client: ClientContext,
@@ -81,7 +97,11 @@ export async function requestJson(
       typeof body === "object" && body && "error" in body ? body.error : body,
       response.status,
     );
-    throw new ApiRequestError(response.status, message);
+    throw new ApiRequestError(
+      response.status,
+      message,
+      ErrorBodySchema.safeParse(body).data?.error.code,
+    );
   }
   return response.status === 204 ? null : response.json();
 }
@@ -438,7 +458,10 @@ export async function getTrackText(client: ClientContext, trackId: string): Prom
       await requestJson(client, `/library/tracks/${encodeURIComponent(trackId)}/details`),
     ),
   );
-  return { comment, lyrics };
+  return {
+    comment,
+    lyrics,
+  };
 }
 
 export async function getJob(client: ClientContext, jobId: string) {
@@ -502,7 +525,10 @@ export async function applyArtistSplit(
   revision: number,
   split: ArtistSplitRequest,
 ) {
-  return applyReviewed(client, userId, revision, { type: "artist.split", ...split });
+  return applyReviewed(client, userId, revision, {
+    type: "artist.split",
+    ...split,
+  });
 }
 
 /** Applies a command at the revision its preview was reviewed at; returns false on a conflict. */

@@ -16,14 +16,14 @@ export function setLibraryRevision(lib: LibraryDurableObject, revision: number, 
     revision,
     now,
   });
-  lib.announceChange();
+  lib.announce("library");
 }
 
 export function bumpLibraryRevision(lib: LibraryDurableObject, now = Date.now()): void {
   bumpRevision.runSync(lib.sql, {
     now,
   });
-  lib.announceChange();
+  lib.announce("library");
 }
 
 /** Returns the owning user ID for this library, or null if no entities have been stored yet. */

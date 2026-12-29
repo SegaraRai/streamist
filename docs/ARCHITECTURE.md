@@ -130,6 +130,11 @@ dialogs). `appearance` maps each state to its UI presentation for `LoadState`, `
 `MenuLoading`. Edit dialogs open immediately with known data, but refetch the entity before it can be
 saved, so they do not overwrite newer changes not yet reflected in a list.
 
+A form that is always open, such as those in the settings, holds its values in a `SyncedDraft`: an
+input shows what is saved, wherever it was saved, until it is edited, and then keeps the edit.
+`ChangedElsewhere` says so when something else was saved meanwhile, which the server also checks
+where an edit replaces more than one value (`edit_conflict`).
+
 Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
 Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and
 the page hydrates from that response. `apps/web/tests/built` renders every page against the built
@@ -213,8 +218,9 @@ automatically connects to the Playback Durable Object for its account and active
 hub tracks connected devices. Each profile plays independently, so a client never displays or
 controls playback from another profile (which might include tracks hidden from the current
 profile). The owner's hub uses the library's ID (matching the pre-profile naming scheme); managed
-profile hubs are keyed by both the library ID and the profile ID, and the Library Durable Object
-notifies affected hubs on library changes. One connection holds the active player role; all other
+profile hubs are keyed by both the library ID and the profile ID. The Library Durable Object tells
+all of them what clients should read again (`ChangeNotice`): the library, import jobs, or anything
+else of the account, such as its settings and sign-ins. One connection holds the active player role; all other
 connections display its state and send commands through the hub, and only the active player
 reports playback state. A client that starts playback while no device is playing—or from another
 tab on the currently playing device—claims the player role with its state. Transferring playback

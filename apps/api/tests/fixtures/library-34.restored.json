@@ -3311,6 +3311,15 @@
     },
     "rules": {
       "data": {
+        "profile": {
+          "createdAt": "2026-12-27T00:00:18.000Z",
+          "defaultVisibility": "visible",
+          "id": "01a2b4cc-4e50-73d8-8ee1-ffaebd95262e",
+          "kind": "owner",
+          "name": "Owner",
+          "policyRevision": 0,
+          "updatedAt": "2026-12-27T00:00:18.000Z"
+        },
         "rules": []
       },
       "ok": true
@@ -3493,6 +3502,15 @@
     },
     "rules": {
       "data": {
+        "profile": {
+          "createdAt": "2026-12-27T00:00:43.000Z",
+          "defaultVisibility": "visible",
+          "id": "01a2b4cc-aff8-70ca-9741-b0db2858397f",
+          "kind": "managed",
+          "name": "Guest",
+          "policyRevision": 1,
+          "updatedAt": "2026-12-27T00:00:43.000Z"
+        },
         "rules": [
           {
             "effect": "exclude",
@@ -3638,6 +3656,15 @@
     },
     "rules": {
       "data": {
+        "profile": {
+          "createdAt": "2026-12-27T00:00:43.000Z",
+          "defaultVisibility": "hidden",
+          "id": "01a2b4cc-aff8-763b-b480-d7acdd841423",
+          "kind": "managed",
+          "name": "Kids",
+          "policyRevision": 1,
+          "updatedAt": "2026-12-27T00:00:43.000Z"
+        },
         "rules": [
           {
             "effect": "include",

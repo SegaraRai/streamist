@@ -228,11 +228,10 @@ export class HostLink implements PlaybackLink {
       case "volume":
         this.#page.onVolume(message.volume);
         return;
-      case "library":
-        handlers.onLibrary(message.revision);
-        return;
+      case "account":
       case "jobs":
-        handlers.onJobs();
+      case "library":
+        handlers.onNotice(message);
         return;
       case "failure":
         this.#page.onFailure(message.failure);

@@ -255,6 +255,28 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
 
 export type PlaybackClientMessage = z.input<typeof PlaybackClientMessageSchema>;
 
+/** Tells clients what to read again, as it changed on the server. */
+export const ChangeNoticeSchema = z.discriminatedUnion("type", [
+  /** The library advanced to `revision`. */
+  z.object({
+    type: z.literal("library"),
+    revision: z.int().nonnegative(),
+  }),
+  /** The state of an import or repair job changed. */
+  z.object({
+    type: z.literal("jobs"),
+  }),
+  /**
+   * Something of the account besides its library changed: its name or language, profiles, policy,
+   * sign-ins, trash, or erased history. These change rarely, so clients read all that they show.
+   */
+  z.object({
+    type: z.literal("account"),
+  }),
+]);
+
+export type ChangeNotice = z.infer<typeof ChangeNoticeSchema>;
+
 /** Messages the hub sends to a client. */
 export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
@@ -288,15 +310,7 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("command"),
     command: PlaybackCommandSchema,
   }),
-  /** Notification that the library advanced to `revision` and clients should sync. */
-  z.object({
-    type: z.literal("library"),
-    revision: z.int().nonnegative(),
-  }),
-  /** Notification that import/repair job state changed and clients should refresh jobs. */
-  z.object({
-    type: z.literal("jobs"),
-  }),
+  ChangeNoticeSchema,
   z.object({
     type: z.literal("result"),
     commandId: CommandIdSchema,

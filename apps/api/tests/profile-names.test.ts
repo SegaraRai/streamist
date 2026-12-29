@@ -122,3 +122,36 @@ it("assigns UUIDv7 IDs to new profiles while preserving existing random UUIDs", 
     db.close();
   }
 });
+
+it("saves a profile with its rules at once, unless it changed since it was read", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const caller: LibraryCaller = {
+      userId: randomUUIDv7(),
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const kids = data(library.createProfile(caller, { name: "Kids", defaultVisibility: "hidden" }));
+    const save = (body: object) =>
+      library.changeProfile(kids.id, {
+        type: "save",
+        body: { name: "Kids", defaultVisibility: "hidden", rules: [], ...body },
+      });
+    const first = save({ name: "Children", baseRevision: kids.policyRevision });
+    expect(first).toMatchObject({ ok: true, data: { name: "Children" } });
+    expect(save({ defaultVisibility: "visible", baseRevision: kids.policyRevision })).toMatchObject(
+      { ok: false, status: 409, code: "edit_conflict" },
+    );
+    const read = library.changeProfile(kids.id, { type: "rules" });
+    expect(read).toMatchObject({
+      ok: true,
+      data: { profile: { name: "Children", defaultVisibility: "hidden" }, rules: [] },
+    });
+    expect(
+      save({ name: "Owner", baseRevision: (first as { data: typeof kids }).data.policyRevision }),
+    ).toMatchObject({ ok: false, status: 400 });
+  } finally {
+    db.close();
+  }
+});

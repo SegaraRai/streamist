@@ -1687,7 +1687,7 @@ msgstr "Vocalist for"
 msgid "Vocalists"
 msgstr "Vocalists"
 
-#: src/lib/library/library-state.svelte.ts:404
+#: src/lib/library/library-state.svelte.ts:399
 msgid "You are offline. Connect to the internet to edit your library."
 msgstr "You are offline. Connect to the internet to edit your library."
 

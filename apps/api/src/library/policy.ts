@@ -1,13 +1,9 @@
-import {
-  POLICY_CONFLICT,
-  type LibraryPolicy,
-  type LibraryPolicyUpdateRequest,
-} from "@streamist/core/guidance";
+import type { LibraryPolicy, LibraryPolicyUpdateRequest } from "@streamist/core/guidance";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import getPolicy from "./queries/policy/get-policy.sql";
 import upsertPolicy from "./queries/policy/upsert-policy.sql";
-import { fail, ok, type LibraryResult } from "./result.ts";
+import { editConflict, ok, type LibraryResult } from "./result.ts";
 
 export function readPolicy(lib: LibraryDurableObject): LibraryPolicy {
   const row = getPolicy.runSync(lib.sql);
@@ -34,10 +30,7 @@ export function writePolicy(
 ): LibraryResult<LibraryPolicy> {
   const { version } = readPolicy(lib);
   if (version !== baseVersion) {
-    return {
-      ...fail(409, "The library policy was changed elsewhere"),
-      code: POLICY_CONFLICT,
-    };
+    return editConflict("The library policy was changed elsewhere");
   }
   upsertPolicy.runSync(lib.sql, {
     text,

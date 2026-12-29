@@ -1,6 +1,7 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@streamist/core/locale";
+import { EDIT_CONFLICT } from "@streamist/core/primitives";
 
 import { deviceLocale, localeFrom } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en.ts";
@@ -110,6 +111,9 @@ export function apiErrorMessage(error: unknown, status: number): MessageDescript
   }
   if (status === 404 || /not[_ -]?found/u.test(code)) {
     return msg`The requested item was not found.`;
+  }
+  if (code.includes(EDIT_CONFLICT)) {
+    return msg`This was changed on another device, so your changes were not saved.`;
   }
   if (status === 409 || /conflict|revision/u.test(code)) {
     return msg`The library changed elsewhere. Refresh and try again.`;

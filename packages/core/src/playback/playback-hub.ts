@@ -6,6 +6,7 @@ import {
   anchorPlaybackState,
   playbackPositionMs,
   type AnchoredPlaybackState,
+  type ChangeNotice,
   type PlaybackClientMessageSchema,
   type PlaybackCommand,
   type PlaybackCommandError,
@@ -506,22 +507,10 @@ export class PlaybackHub {
     return next;
   }
 
-  /** Broadcasts a library revision update to all identified connections. */
-  libraryChanged(revision: number): void {
+  /** Tells all identified connections about a change on the server. */
+  notice(notice: ChangeNotice): void {
     for (const connection of this.#identified()) {
-      connection.send({
-        type: "library",
-        revision,
-      });
-    }
-  }
-
-  /** Broadcasts a job status change notification to all identified connections. */
-  jobsChanged(): void {
-    for (const connection of this.#identified()) {
-      connection.send({
-        type: "jobs",
-      });
+      connection.send(notice);
     }
   }
 

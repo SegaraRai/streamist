@@ -10,6 +10,7 @@ import type { DeviceId } from "@streamist/core/primitives";
 
 import type { PlayerAudio } from "./audio.ts";
 import type { Cell } from "./cell.ts";
+import type { ClientNotice } from "./connect.ts";
 import type { PlayerDevice } from "./device.ts";
 import type { PlayerEnvironment } from "./environment.ts";
 import { PlaybackHub } from "./hub.ts";
@@ -18,8 +19,7 @@ import { keepsOwnPlayback } from "./rejoin.ts";
 
 export interface SessionCallbacks {
   readonly userId: () => string | null;
-  readonly onLibraryChanged: (revision: number | null) => void;
-  readonly onJobsChanged: () => void;
+  readonly onNotice: (notice: ClientNotice) => void;
   readonly onTrackChanged: () => void;
   readonly execute: (command: PlaybackCommand) => Promise<void>;
   readonly restore: () => Promise<void>;
@@ -96,11 +96,8 @@ export class PlayerSession {
         onCommand: (command) => {
           void this.schedule(() => this.#callbacks.execute(command), command.type === "setVolume");
         },
-        onLibrary: (revision) => {
-          this.#callbacks.onLibraryChanged(revision);
-        },
-        onJobs: () => {
-          this.#callbacks.onJobsChanged();
+        onNotice: (notice) => {
+          this.#callbacks.onNotice(notice);
         },
       },
       environment.cell,

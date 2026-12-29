@@ -2,20 +2,19 @@
   import { LIMITS } from "@streamist/core/limits";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { untrack } from "svelte";
 
-  import { ApiRequestError } from "#lib/api.ts";
-  import { LocalizedError } from "#lib/i18n.ts";
   import { useKept } from "#lib/loading/answers.svelte.ts";
   import { shown } from "#lib/loading/load.ts";
   import { Task } from "#lib/loading/task.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import ChangedElsewhere from "#lib/ui/ChangedElsewhere.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import { SyncedDraft } from "#lib/ui/synced-draft.svelte.ts";
   import { platform } from "#platform/client";
 
   import { policyOf } from "./account-answers.ts";
   import BrowserHint from "./BrowserHint.svelte";
-  import { savePolicy, type LibraryPolicy } from "./settings.ts";
+  import { savePolicy } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   const feedback = usePageFeedback();
@@ -28,20 +27,12 @@
   const answer = policyOf(app);
   const policy = useKept(() => answer);
 
-  /** Initial policy text; subsequent refreshes do not overwrite unsaved user edits. */
-  let saved = $state.raw<LibraryPolicy | null>(null);
-  let text = $state("");
+  const saved = $derived(shown(policy.state));
+  const text = new SyncedDraft(
+    () => saved?.text ?? "",
+    () => saved?.version ?? 0,
+  );
   const saving = new Task();
-
-  $effect.pre(() => {
-    const read = shown(policy.state);
-    untrack(() => {
-      if (read && (!saved || text === saved.text)) {
-        saved = read;
-        text = read.text;
-      }
-    });
-  });
 
   $effect(() => {
     if (policy.state.status === "failed") {
@@ -49,28 +40,24 @@
     }
   });
 
-  /** Saves the policy using optimistic concurrency against the loaded version. */
-  async function replace(baseVersion: LibraryPolicy["version"]) {
-    let updated;
-    try {
-      updated = await savePolicy(client, { text, baseVersion });
-    } catch (cause) {
-      throw new LocalizedError(
-        cause instanceof ApiRequestError && cause.status === 409
-          ? msg`The policy was updated elsewhere. Copy your changes, then reload the page.`
-          : msg`Could not save the library policy`,
-      );
-    }
-    saved = updated;
-    text = updated.text;
-    answer.set(updated);
-  }
-
   async function save() {
-    if (saved) {
-      const { version } = saved;
-      await saving.run(() => feedback.run(() => replace(version), msg`Library policy saved`));
-    }
+    await saving.run(() =>
+      feedback.run(
+        () =>
+          text.save(
+            async (value, baseVersion) => {
+              answer.set(
+                await savePolicy(client, {
+                  text: value,
+                  baseVersion,
+                }),
+              );
+            },
+            () => answer.load(),
+          ),
+        msg`Library policy saved`,
+      ),
+    );
   }
 </script>
 
@@ -86,6 +73,7 @@
       void save();
     }}
   >
+    <ChangedElsewhere draft={text} />
     <textarea
       {...style("form-control")}
       aria-label={$t`Library policy`}
@@ -94,13 +82,13 @@
       readonly={nativeClient}
       disabled={!saved || saving.running}
       placeholder={$t`For example: Keep "feat." as each release prints it. Leave the genre empty.`}
-      bind:value={text}
+      bind:value={text.value}
     ></textarea>
     {#if !nativeClient}
       <button
         {...style("justify-self-end button-secondary button-fit")}
         type="submit"
-        disabled={!app.online || !saved || saving.running || text === saved.text}
+        disabled={!app.online || !saved || saving.running || !text.changed}
       >
         {$t`Save policy`}
       </button>

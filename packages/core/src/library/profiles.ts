@@ -80,6 +80,23 @@ export const LibraryProfileRulesReplaceRequestSchema = z.object({
     .max(20_000),
 });
 
+/** All that the profile editor shows, saved at once. */
+export const LibraryProfileSaveRequestSchema = LibraryProfileCreateRequestSchema.extend({
+  ...LibraryProfileRulesReplaceRequestSchema.shape,
+  /** Revision of the profile that was edited; returns 409 if the profile changed since. */
+  baseRevision: ProfileSchema.shape.policyRevision,
+});
+
+export type LibraryProfileSaveRequest = z.infer<typeof LibraryProfileSaveRequestSchema>;
+
+/** A managed profile with its visibility rules. */
+export const ProfileRulesSchema = z.object({
+  profile: ProfileSchema,
+  rules: z.array(ProfileVisibilityRuleSchema),
+});
+
+export type ProfileRules = z.infer<typeof ProfileRulesSchema>;
+
 export const ProfilesResponseSchema = z.object({
   profiles: z.array(ProfileSchema),
   activeProfileId: ProfileIdSchema,

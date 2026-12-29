@@ -176,8 +176,7 @@ export class PlayerCore {
     };
     this.#session = new PlayerSession(environment, this.#queue, this.#device, this.#audio, {
       userId: () => this.#host.user?.id ?? null,
-      onLibraryChanged: (revision) => this.#host.libraryChanged(revision),
-      onJobsChanged: () => this.#host.jobsChanged(),
+      onNotice: (notice) => this.#host.noticed(notice),
       onTrackChanged: () => this.trackChanged(),
       execute: (command) => executePlaybackCommand(this.#commandContext, command),
       restore: () => this.#restore(),

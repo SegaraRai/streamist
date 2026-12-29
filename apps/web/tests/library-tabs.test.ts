@@ -74,12 +74,12 @@ afterEach(() => {
 
 it("propagates a library revision change to every tab regardless of which receives it first", async () => {
   const [first, second, late] = [await tab(), await tab(), await tab()];
-  first.app.libraryChanged(7);
-  second.app.libraryChanged(7);
+  first.app.noticed({ type: "library", revision: 7 });
+  second.app.noticed({ type: "library", revision: 7 });
   await vi.advanceTimersByTimeAsync(100);
   // Another tab has already persisted the revision by now.
   expect(noted?.revision).toBe(7);
-  late.app.libraryChanged(7);
+  late.app.noticed({ type: "library", revision: 7 });
   await vi.advanceTimersByTimeAsync(100);
   for (const { app, outdate } of [first, second, late]) {
     expect(app.library.revision).toBe(7);
@@ -87,7 +87,7 @@ it("propagates a library revision change to every tab regardless of which receiv
   }
 
   // Do not re-fetch a revision that is already displayed.
-  first.app.libraryChanged(7);
+  first.app.noticed({ type: "library", revision: 7 });
   await vi.advanceTimersByTimeAsync(5_000);
   expect(first.outdate).toHaveBeenCalledTimes(1);
 });

@@ -1,6 +1,7 @@
 import { SCOPES } from "@streamist/core/scopes";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { announcesAccount } from "../src/auth/announce.ts";
 import { authenticate, isScopeCheck } from "../src/auth/principal.ts";
 import type { Env } from "../src/env.ts";
 import { app } from "../src/index.ts";
@@ -29,9 +30,11 @@ describe("route scopes", () => {
   it("declares a scope on every authenticated route", () => {
     const authentications = app.routes.filter(({ handler }) => handler === authenticate);
     const checks = app.routes.filter(({ handler }) => isScopeCheck(handler));
+    // Middleware answers no request, so it needs no scope.
+    const middleware = new Set<Route["handler"]>([authenticate, announcesAccount]);
     const undeclared = app.routes
-      .filter(({ handler }) => handler !== authenticate && !isScopeCheck(handler))
-      .filter((route) => authentications.some((middleware) => covers(middleware, route)))
+      .filter(({ handler }) => !middleware.has(handler) && !isScopeCheck(handler))
+      .filter((route) => authentications.some((authentication) => covers(authentication, route)))
       .filter((route) => !checks.some((check) => covers(check, route)))
       .map(({ method, path }) => `${method} ${path}`);
     expect(undeclared).toEqual([]);

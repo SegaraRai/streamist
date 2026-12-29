@@ -1,6 +1,7 @@
 import type { ApiTransport } from "@streamist/client/api-transport";
 import {
   PlaybackServerMessageSchema,
+  type ChangeNotice,
   type PlaybackClientMessage,
   type PlaybackCommand,
   type PlaybackCommandError,
@@ -37,14 +38,17 @@ export interface PlaybackConnectHandlers {
   onActivate(session: PlaybackSession, command: PlaybackCommand | null): void;
   onDeactivate(): void;
   onCommand(command: PlaybackCommand): void;
-  /**
-   * Notifies that the library reached `revision`, or null after a reconnect when intermediate
-   * changes may have been missed.
-   */
-  onLibrary(revision: number | null): void;
-  /** Notifies that import job state changed (also fired on reconnect, like `onLibrary`). */
-  onJobs(): void;
+  /** Tells what changed on the server. After a reconnect, everything may have. */
+  onNotice(notice: ClientNotice): void;
 }
+
+/** A `ChangeNotice`, whose library `revision` is null when changes may have been missed. */
+export type ClientNotice =
+  | Exclude<ChangeNotice, { type: "library" }>
+  | {
+      readonly type: "library";
+      readonly revision: number | null;
+    };
 
 /** Interface between the player and the account's playback hub (or native host proxy). */
 export interface PlaybackLink {
@@ -266,17 +270,17 @@ export class PlaybackConnect implements PlaybackLink {
         this.#handlers.onDevices(message.devices);
         this.#handlers.onSession(message.session);
         if (this.#welcomed) {
-          this.#handlers.onLibrary(null);
-          this.#handlers.onJobs();
+          this.#handlers.onNotice({ type: "library", revision: null });
+          this.#handlers.onNotice({ type: "jobs" });
+          this.#handlers.onNotice({ type: "account" });
         }
         this.#welcomed = true;
         return;
       }
       case "library":
-        this.#handlers.onLibrary(message.revision);
-        return;
       case "jobs":
-        this.#handlers.onJobs();
+      case "account":
+        this.#handlers.onNotice(message);
         return;
       case "devices":
         this.#handlers.onDevices(message.devices);

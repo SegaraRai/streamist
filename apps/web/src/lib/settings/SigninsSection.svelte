@@ -46,7 +46,7 @@
   <div {...style("item-list")}>
     <ListLoading of={kept} />
     {#if sessions}
-      {#each sessions as session}
+      {#each sessions as session (session.id)}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>
             <span

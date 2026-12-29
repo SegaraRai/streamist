@@ -63,6 +63,8 @@ export interface PreviewScenario {
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
   /** Density of account sessions, grants, and passkeys in Settings; defaults to `"typical"`. */
   account?: PreviewAccount;
+  /** Whether another device keeps saving the library policy while the page is open. */
+  savesPolicyElsewhere?: boolean;
   /** Library check / repair state shown in Settings → Library. */
   repair?: "clean" | "issues" | "large-backfill" | "running";
   /** Whether this fixture scenario simulates native local conversion availability. */
@@ -232,6 +234,17 @@ export const previewScenarios: readonly PreviewScenario[] = [
     online: true,
     devices: [],
     account: "busy",
+  },
+  {
+    id: "settings-changed-elsewhere",
+    category: "settings",
+    title: "Changes on another device",
+    description:
+      "Another device saves the library policy every ten seconds. Edit it to see what happens to an edit meanwhile.",
+    href: "/settings#policy",
+    online: true,
+    devices: [],
+    savesPolicyElsewhere: true,
   },
   {
     id: "settings-repair-clean",

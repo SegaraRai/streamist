@@ -1,13 +1,13 @@
-import { LibraryPolicyUpdateRequestSchema, POLICY_CONFLICT } from "@streamist/core/guidance";
+import { LibraryPolicyUpdateRequestSchema } from "@streamist/core/guidance";
 import {
+  LibraryProfileSaveRequestSchema,
   VisibilityPreviewRequestSchema,
   previewVisibility,
   type Profile,
-  type ProfileVisibilityRule,
 } from "@streamist/core/library";
 import { libraryIndexOf, selectTracks } from "@streamist/core/library-part";
 import { acceptedLanguages, localeSetting, resolveLocale } from "@streamist/core/locale";
-import { createUuidV7 } from "@streamist/core/primitives";
+import { EDIT_CONFLICT, createUuidV7 } from "@streamist/core/primitives";
 import { isTokenScope, withImplied } from "@streamist/core/scopes";
 import { Hono } from "hono";
 
@@ -22,7 +22,7 @@ export const accountRoutes = new Hono<FixtureEnv>()
     const state = c.get("state");
     const update = LibraryPolicyUpdateRequestSchema.parse(await readJsonBody(c));
     if (update.baseVersion !== state.policy.version) {
-      return fail(c, 409, POLICY_CONFLICT, "The library policy was changed elsewhere");
+      return fail(c, 409, EDIT_CONFLICT, "The library policy was changed elsewhere");
     }
     state.policy = {
       text: update.text,
@@ -57,28 +57,35 @@ export const accountRoutes = new Hono<FixtureEnv>()
     state.profiles = [...state.profiles, created];
     return ok(c, created, 201);
   })
-  .patch("/profiles/:id", async (c) => {
+  .put("/profiles/:id", async (c) => {
     const id = c.req.param("id");
     const state = c.get("state");
-    const body = await readJsonBody(c);
-    let updated: Profile | null = null;
-    state.profiles = state.profiles.map((profile) => {
-      if (profile.id !== id) {
-        return profile;
-      }
-      updated = {
-        ...profile,
-        name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : profile.name,
-        defaultVisibility:
-          body.defaultVisibility === "hidden" || body.defaultVisibility === "visible"
-            ? body.defaultVisibility
-            : profile.defaultVisibility,
-        policyRevision: profile.policyRevision + 1,
-        updatedAt: new Date().toISOString(),
-      };
-      return updated;
-    });
-    return updated ? ok(c, updated) : fail(c, 404, "NOT_FOUND", "Profile not found");
+    const { name, defaultVisibility, rules, baseRevision } = LibraryProfileSaveRequestSchema.parse(
+      await readJsonBody(c),
+    );
+    const profile = state.profiles.find((candidate) => candidate.id === id);
+    if (!profile) {
+      return fail(c, 404, "NOT_FOUND", "Profile not found");
+    }
+    if (profile.policyRevision !== baseRevision) {
+      return fail(c, 409, EDIT_CONFLICT, "The profile was changed elsewhere");
+    }
+    const updated: Profile = {
+      ...profile,
+      name,
+      defaultVisibility,
+      policyRevision: baseRevision + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    state.profiles = state.profiles.map((other) => (other.id === id ? updated : other));
+    state.profileRules.set(
+      id,
+      rules.map((rule) => ({
+        ...rule,
+        profileId: id,
+      })),
+    );
+    return ok(c, updated);
   })
   .delete("/profiles/:id", (c) => {
     const id = c.req.param("id");
@@ -97,22 +104,14 @@ export const accountRoutes = new Hono<FixtureEnv>()
   })
   .get("/profiles/:id/rules", (c) => {
     const id = c.req.param("id");
-    const rules = c.get("state").profileRules.get(id) ?? [];
+    const { profiles, profileRules } = c.get("state");
+    const profile = profiles.find((candidate) => candidate.id === id);
+    if (!profile) {
+      return fail(c, 404, "NOT_FOUND", "Profile not found");
+    }
     return ok(c, {
-      rules,
-    });
-  })
-  .put("/profiles/:id/rules", async (c) => {
-    const id = c.req.param("id");
-    const body = await readJsonBody(c);
-    const incoming = Array.isArray(body.rules) ? body.rules : [];
-    const rules = incoming.map((rule) => ({
-      ...(rule as Record<string, unknown>),
-      profileId: id,
-    })) as ProfileVisibilityRule[];
-    c.get("state").profileRules.set(id, rules);
-    return ok(c, {
-      rules,
+      profile,
+      rules: profileRules.get(id) ?? [],
     });
   })
   .post("/profiles/visibility-preview", async (c) => {

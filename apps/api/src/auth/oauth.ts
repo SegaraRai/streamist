@@ -35,6 +35,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog, type OperationContext } from "../ops/observability.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
+import { announceAccount } from "./announce.ts";
 import {
   clientFailure,
   isMetadataClientId,
@@ -842,6 +843,7 @@ oauth.post("/token", limitOAuth, async (context) => {
         scope: row.scope,
         dpopJkt,
       });
+      announceAccount(context, row.user_id);
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
     } catch {
       return oauthError("invalid_grant", "Authorization code was already used");
@@ -926,6 +928,7 @@ oauth.post("/revoke", limitOAuth, async (context) => {
   });
   if (refresh?.client_id === clientId) {
     await endGrant(context.env, refresh.grant_id);
+    announceAccount(context, refresh.user_id);
   }
   return context.body(null, 200, { "cache-control": "no-store" });
 });
