@@ -1,7 +1,7 @@
-<script lang="ts">
+<script lang="ts" generics="T, Part">
   import type { Snippet } from "svelte";
 
-  import { appearance, type Loadable } from "./load.ts";
+  import { appearance, shown, type Loadable } from "./load.ts";
   import LoadFailed from "./LoadFailed.svelte";
   import LoadNote from "./LoadNote.svelte";
 
@@ -10,11 +10,11 @@
     loading,
     children,
   }: {
-    of: Loadable;
+    of: Loadable<T, Part>;
     /** Stands for it while it is on its way. */
     loading?: Snippet;
-    /** Shown once there is something. */
-    children?: Snippet;
+    /** Shows what there is, which it is given only once there is something. */
+    children?: Snippet<[T | Part]>;
   } = $props();
 
   const looks = $derived(appearance(of.state));
@@ -28,5 +28,5 @@
   {#if looks === "outdated"}
     <LoadNote onretry={() => of.retry()} />
   {/if}
-  {@render children?.()}
+  {@render children?.(shown(of.state) as T | Part)}
 {/if}

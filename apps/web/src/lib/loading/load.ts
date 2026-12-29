@@ -36,8 +36,8 @@ export type Load<T, Part = never> =
     };
 
 /** Something that is read, for the components that stand for it until it is there. */
-export interface Loadable {
-  readonly state: Load<unknown, unknown>;
+export interface Loadable<T = unknown, Part = unknown> {
+  readonly state: Load<T, Part>;
   /** Reads it again. */
   retry(): void;
 }

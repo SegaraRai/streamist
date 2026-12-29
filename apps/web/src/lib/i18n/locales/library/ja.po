@@ -31,7 +31,7 @@ msgid "“<0>{0}</0>” will be moved to the trash, where you can restore it for
 msgstr "「<0>{0}</0>」をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/albums/+page.svelte:25
+#: src/routes/(app)/albums/+page.svelte:23
 msgid "{0, plural, one {# album, ordered by most recently added.} other {# albums, ordered by most recently added.}}"
 msgstr "{0, plural, other {#枚のアルバム（最近追加した順）}}"
 
@@ -233,11 +233,11 @@ msgstr "アルバム"
 msgid "Album not found"
 msgstr "アルバムが見つかりません"
 
-#: src/routes/(app)/albums/+page.svelte:18
-#: src/routes/(app)/albums/+page.svelte:22
+#: src/routes/(app)/albums/+page.svelte:16
+#: src/routes/(app)/albums/+page.svelte:20
 #: src/routes/(app)/artists/[id]/+page.svelte:83
 #: src/routes/(app)/artists/[id]/+page.svelte:138
-#: src/routes/(app)/search/+page.svelte:185
+#: src/routes/(app)/search/+page.svelte:179
 msgid "Albums"
 msgstr "アルバム"
 
@@ -245,7 +245,7 @@ msgstr "アルバム"
 msgid "Aliases"
 msgstr "別名"
 
-#: src/routes/(app)/search/+page.svelte:473
+#: src/routes/(app)/search/+page.svelte:471
 msgid "All"
 msgstr "すべて"
 
@@ -279,13 +279,13 @@ msgstr "アーティスト名（{0}）"
 msgid "Artist not found"
 msgstr "アーティストが見つかりません"
 
-#: src/routes/(app)/artists/+page.svelte:18
-#: src/routes/(app)/artists/+page.svelte:21
-#: src/routes/(app)/search/+page.svelte:186
+#: src/routes/(app)/artists/+page.svelte:16
+#: src/routes/(app)/artists/+page.svelte:19
+#: src/routes/(app)/search/+page.svelte:180
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/routes/(app)/search/+page.svelte:433
+#: src/routes/(app)/search/+page.svelte:427
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
@@ -337,7 +337,7 @@ msgstr "名前順"
 #: src/lib/library/CollectionActions.svelte:915
 #: src/lib/library/PlaylistActions.svelte:205
 #: src/lib/library/TrackActions.svelte:961
-#: src/routes/(app)/playlists/+page.svelte:94
+#: src/routes/(app)/playlists/+page.svelte:97
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -356,7 +356,7 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Clear history"
 msgstr "履歴を消去"
 
-#: src/routes/(app)/search/+page.svelte:444
+#: src/routes/(app)/search/+page.svelte:438
 msgid "Clear search"
 msgstr "検索をクリア"
 
@@ -375,7 +375,7 @@ msgstr "閉じる (Esc)"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:491
+#: src/routes/(app)/search/+page.svelte:489
 msgid "Collections"
 msgstr "コレクション"
 
@@ -497,7 +497,7 @@ msgstr "トラックを保存できませんでした"
 msgid "Could not split the artist."
 msgstr "アーティストを分割できませんでした。"
 
-#: src/routes/(app)/playlists/+page.svelte:97
+#: src/routes/(app)/playlists/+page.svelte:100
 msgid "Create"
 msgstr "作成"
 
@@ -795,7 +795,7 @@ msgstr "ストリーミング用"
 msgid "From the album: <0>{0}</0>"
 msgstr "アルバムから継承したタグ：<0>{0}</0>"
 
-#: src/routes/(app)/playlists/+page.svelte:60
+#: src/routes/(app)/playlists/+page.svelte:62
 msgid "Gather tracks for a moment, a mood, or a trip."
 msgstr "場面や気分、旅に合わせて曲をまとめましょう。"
 
@@ -878,7 +878,7 @@ msgstr "インスト、BGM、ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
 
-#: src/routes/(app)/search/+page.svelte:461
+#: src/routes/(app)/search/+page.svelte:458
 msgid "Kind of results"
 msgstr "結果の種類"
 
@@ -908,8 +908,8 @@ msgstr "ライブラリを読み込んでいます"
 #: src/lib/library/CollectionActions.svelte:750
 #: src/lib/library/CollectionLoading.svelte:23
 #: src/lib/library/HomeLoading.svelte:27
-#: src/routes/(app)/albums/+page.svelte:24
-#: src/routes/(app)/search/+page.svelte:393
+#: src/routes/(app)/albums/+page.svelte:22
+#: src/routes/(app)/search/+page.svelte:387
 #: src/routes/(app)/tracks/+page.svelte:27
 msgid "Loading…"
 msgstr "読み込み中…"
@@ -1017,9 +1017,9 @@ msgid "New artist"
 msgstr "新しいアーティスト"
 
 #: src/lib/library/RecentPlaylists.svelte:57
-#: src/routes/(app)/playlists/+page.svelte:45
-#: src/routes/(app)/playlists/+page.svelte:69
-#: src/routes/(app)/playlists/+page.svelte:86
+#: src/routes/(app)/playlists/+page.svelte:43
+#: src/routes/(app)/playlists/+page.svelte:71
+#: src/routes/(app)/playlists/+page.svelte:89
 msgid "New playlist"
 msgstr "新しいプレイリスト"
 
@@ -1052,7 +1052,7 @@ msgstr "画像も添付ファイルもまだありません"
 msgid "No images yet"
 msgstr "画像はまだありません"
 
-#: src/routes/(app)/playlists/+page.svelte:56
+#: src/routes/(app)/playlists/+page.svelte:58
 msgid "No playlists yet."
 msgstr "プレイリストはまだありません。"
 
@@ -1077,7 +1077,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:528
+#: src/routes/(app)/search/+page.svelte:526
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -1188,9 +1188,9 @@ msgstr "プレイリスト操作"
 msgid "Playlist not found"
 msgstr "プレイリストが見つかりません"
 
-#: src/routes/(app)/playlists/+page.svelte:31
-#: src/routes/(app)/playlists/+page.svelte:34
-#: src/routes/(app)/search/+page.svelte:187
+#: src/routes/(app)/playlists/+page.svelte:29
+#: src/routes/(app)/playlists/+page.svelte:32
+#: src/routes/(app)/search/+page.svelte:181
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -1308,9 +1308,9 @@ msgstr "{0}を復元"
 msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
 
-#. placeholder {0}: results.query
+#. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:456
+#: src/routes/(app)/search/+page.svelte:450
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "「<0>{0}</0>」の検索結果：{1}件"
 
@@ -1356,8 +1356,8 @@ msgstr "保存"
 msgid "Saving…"
 msgstr "保存中…"
 
-#: src/routes/(app)/search/+page.svelte:389
-#: src/routes/(app)/search/+page.svelte:414
+#: src/routes/(app)/search/+page.svelte:383
+#: src/routes/(app)/search/+page.svelte:408
 msgid "Search"
 msgstr "検索"
 
@@ -1398,7 +1398,7 @@ msgstr "シャッフル"
 msgid "Shuffle play"
 msgstr "シャッフル再生"
 
-#: src/routes/(app)/playlists/+page.svelte:34
+#: src/routes/(app)/playlists/+page.svelte:32
 msgid "Small collections for particular moments."
 msgstr "特別な時間のための小さなコレクション。"
 
@@ -1512,7 +1512,7 @@ msgstr "このタグをすべてのアルバムとトラックから外し、ゴ
 msgid "The trash is empty."
 msgstr "ゴミ箱は空です。"
 
-#: src/routes/(app)/artists/+page.svelte:21
+#: src/routes/(app)/artists/+page.svelte:19
 msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
@@ -1551,7 +1551,7 @@ msgstr "このトラックをライブラリとすべてのプレイリストか
 #: src/lib/library/CollectionActions.svelte:605
 #: src/lib/library/PlaylistActions.svelte:194
 #: src/lib/library/TrackActions.svelte:801
-#: src/routes/(app)/playlists/+page.svelte:89
+#: src/routes/(app)/playlists/+page.svelte:92
 msgid "Title"
 msgstr "タイトル"
 
@@ -1570,8 +1570,8 @@ msgstr "トラック番号"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:150
-#: src/routes/(app)/search/+page.svelte:188
-#: src/routes/(app)/search/+page.svelte:510
+#: src/routes/(app)/search/+page.svelte:182
+#: src/routes/(app)/search/+page.svelte:508
 #: src/routes/(app)/tracks/+page.svelte:21
 #: src/routes/(app)/tracks/+page.svelte:25
 msgid "Tracks"
@@ -1596,7 +1596,7 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:531
+#: src/routes/(app)/search/+page.svelte:529
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 

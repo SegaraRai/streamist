@@ -11,19 +11,22 @@
 
   const app = useApp();
   const data = useCollectionList(app.library, "artist");
-
-  const artists = $derived(data.items);
 </script>
 
 <svelte:head><title>{$t`Artists`} · Streamist</title></svelte:head>
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />
-  {#if artists.length}
-    <CollectionGrid collections={artists} kind="artist" ondraw={data.draw} />
-  {:else}
-    <LoadState of={data}>
-      <EmptyLibrary />
-    </LoadState>
-  {/if}
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionGrid collections={data.placeholders} kind="artist" />
+    {/snippet}
+    {#snippet children(items)}
+      {#if items.length}
+        <CollectionGrid collections={items} kind="artist" ondraw={data.draw} />
+      {:else}
+        <EmptyLibrary />
+      {/if}
+    {/snippet}
+  </LoadState>
 </div>

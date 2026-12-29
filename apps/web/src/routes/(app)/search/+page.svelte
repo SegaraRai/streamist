@@ -117,21 +117,15 @@
       ...held,
       query,
     };
-    return remote
-      ? {
-          status: "partial",
-          value,
-          rest: found.status === "failed" ? found : { status: "loading" },
-        }
-      : {
-          status: "ready",
-          value,
-          refresh: null,
-        };
+    return {
+      status: "ready",
+      value,
+      refresh: !remote ? null : found.status === "failed" ? found : { status: "loading" },
+    };
   });
   const results = $derived(query.trim() ? shown(answer) : null);
 
-  const search: Loadable = {
+  const search: Loadable<Results, Results> = {
     get state() {
       return answer;
     },
@@ -196,8 +190,8 @@
     if (!results || kind === "track") {
       return [];
     }
-    if (answer.status === "ready" && remote) {
-      return answer.value.collections;
+    if (found.status === "ready" && remote) {
+      return found.value.collections;
     }
     const { counts } = results;
     const known = results.collections.filter((item) => item && (!kind || item.kind === kind));
@@ -449,89 +443,95 @@
       {/if}
     </div>
   </form>
-  {#if query.trim() && !results}
-    <LoadState of={search} loading={loadingResults} />
-  {:else if results}
-    <p {...style("mt-5 text-muted")}>
-      <Trans>
-        Results for “<strong>{results.query}</strong>” ({app.formatCount(total)})
-      </Trans>
-    </p>
-    {#if foundKinds.length > 1}
-      <div {...style("flex mt-5 flex-wrap gap-2")} role="group" aria-label={$t`Kind of results`}>
-        {#each [null, ...foundKinds] as item}
-          <button
-            {...style(
-              "[--button-gap:0.4rem] [--button-radius:9999px] [--button-size:2.25rem] button-secondary aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:aria-pressed:bg-ink/85",
-            )}
-            type="button"
-            aria-pressed={kind === item}
-            onclick={() => {
-              chosenKind = item;
-            }}
-          >
-            {item ? kindLabels[item] : $t`All`}
-            <span {...style("font-normal text-xs tabular-nums opacity-70")}>
-              {app.formatCount(item ? results.counts[item] : total)}
-            </span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-    <div
-      {@attach rememberOnUse}
-      {...style("transition-opacity data-[searching=true]:opacity-60")}
-      data-searching={searching}
-      aria-busy={searching}
-    >
-      {#if collections.length}
-        <section {...style("mt-10")}>
-          <header {...style("section-heading-row")}>
-            <h2>
-              {kind ? kindLabels[kind] : $t`Collections`}
-            </h2>
-          </header>
-          <CollectionGrid
-            {collections}
-            {...kind && kind !== "track" && { kind }}
-            ondraw={(start, end) => {
-              // While another kind is on its way, places are not those of the list.
-              if (answer.status === "ready" && remote) {
-                foundCollections.draw(start, end);
-              }
-            }}
-          />
-        </section>
-      {/if}
-      {#if tracks.length}
-        <section {...style("mt-10")}>
-          <header {...style("section-heading-row")}>
-            <h2>
-              {$t`Tracks`}
-            </h2>
-          </header>
-          <TrackList
-            {tracks}
-            queue={remote ? foundQueue : undefined}
-            ondraw={(start, end) => {
-              if (remote) {
-                foundTracks.draw(start, end);
-              }
-            }}
-          />
-        </section>
-      {/if}
-    </div>
-    {#if total === 0}
-      <div {...style("empty-state")}>
-        <h2>
-          {$t`Nothing found`}
-        </h2>
-        <p>
-          {$t`Try a title, artist, or album name, or a tag such as tag:BGM.`}
+  {#if query.trim()}
+    <LoadState of={search} loading={loadingResults}>
+      {#snippet children(answered)}
+        <p {...style("mt-5 text-muted")}>
+          <Trans>
+            Results for “<strong>{answered.query}</strong>” ({app.formatCount(total)})
+          </Trans>
         </p>
-      </div>
-    {/if}
+        {#if foundKinds.length > 1}
+          <div
+            {...style("flex mt-5 flex-wrap gap-2")}
+            role="group"
+            aria-label={$t`Kind of results`}
+          >
+            {#each [null, ...foundKinds] as item}
+              <button
+                {...style(
+                  "[--button-gap:0.4rem] [--button-radius:9999px] [--button-size:2.25rem] button-secondary aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:aria-pressed:bg-ink/85",
+                )}
+                type="button"
+                aria-pressed={kind === item}
+                onclick={() => {
+                  chosenKind = item;
+                }}
+              >
+                {item ? kindLabels[item] : $t`All`}
+                <span {...style("font-normal text-xs tabular-nums opacity-70")}>
+                  {app.formatCount(item ? answered.counts[item] : total)}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <div
+          {@attach rememberOnUse}
+          {...style("transition-opacity data-[searching=true]:opacity-60")}
+          data-searching={searching}
+          aria-busy={searching}
+        >
+          {#if collections.length}
+            <section {...style("mt-10")}>
+              <header {...style("section-heading-row")}>
+                <h2>
+                  {kind ? kindLabels[kind] : $t`Collections`}
+                </h2>
+              </header>
+              <CollectionGrid
+                {collections}
+                {...kind && kind !== "track" && { kind }}
+                ondraw={(start, end) => {
+                  // While another kind is on its way, places are not those of the list.
+                  if (found.status === "ready" && remote) {
+                    foundCollections.draw(start, end);
+                  }
+                }}
+              />
+            </section>
+          {/if}
+          {#if tracks.length}
+            <section {...style("mt-10")}>
+              <header {...style("section-heading-row")}>
+                <h2>
+                  {$t`Tracks`}
+                </h2>
+              </header>
+              <TrackList
+                {tracks}
+                queue={remote ? foundQueue : undefined}
+                ondraw={(start, end) => {
+                  if (remote) {
+                    foundTracks.draw(start, end);
+                  }
+                }}
+              />
+            </section>
+          {/if}
+        </div>
+        {#if total === 0}
+          <div {...style("empty-state")}>
+            <h2>
+              {$t`Nothing found`}
+            </h2>
+            <p>
+              {$t`Try a title, artist, or album name, or a tag such as tag:BGM.`}
+            </p>
+          </div>
+        {/if}
+      {/snippet}
+    </LoadState>
   {:else if searches.length}
     <RecentSearches
       {searches}

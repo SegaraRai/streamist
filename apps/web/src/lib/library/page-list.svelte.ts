@@ -2,7 +2,7 @@ import type { Collection, Track } from "@streamist/client";
 import type { ListKind } from "@streamist/core/library-part";
 import type { ListedTrack } from "@streamist/player";
 
-import { shown, type Loadable } from "#lib/loading/load.ts";
+import type { Load } from "#lib/loading/load.ts";
 
 import type { LibraryState } from "./library-state.svelte.ts";
 import { collectionListPageData, tracksPageData } from "./page-loads.ts";
@@ -11,6 +11,9 @@ import { watchLibrary } from "./watch-library.svelte.ts";
 
 /** Placeholders of a list whose length nothing told yet. */
 const UNKNOWN_LENGTH = 24;
+
+/** Those that are `undefined` are still on their way. */
+type ListItems<T> = readonly (T | undefined)[];
 
 /** A list as far as this device has it. */
 interface DeviceList<T> {
@@ -30,45 +33,49 @@ function usePageList<T>(
   device: () => DeviceList<T>,
 ) {
   const held = $derived(device());
-  const answer = $derived(library.remote ? shown(list.state) : null);
-  const state = $derived.by((): Loadable["state"] => {
+  /** How many there are, or null as long as nothing told. */
+  const known = $derived(held.pending ? (library.server.counts?.[kind] ?? null) : held.total);
+  /** What this device has, with places for what the server is still to tell. */
+  const heldItems = $derived(
+    Array.from(
+      {
+        length: held.pending ? 0 : Math.max(held.total, held.items.length),
+      },
+      (_, index): T | undefined => held.items[index],
+    ),
+  );
+  const state = $derived.by((): Load<ListItems<T>> => {
     if (!library.remote) {
       return {
         status: "ready",
-        value: held,
+        value: heldItems,
         refresh: null,
       };
     }
-    return answer || held.pending
-      ? list.state
-      : {
-          // What the page came with does until the server answers.
-          status: "ready",
-          value: held,
-          refresh: list.state.status === "failed" ? list.state : { status: "loading" },
+    const read = list.state;
+    switch (read.status) {
+      case "ready":
+        return {
+          ...read,
+          value: read.value.items,
         };
-  });
-  /** How many there are, or null as long as nothing told. */
-  const total = $derived(
-    answer
-      ? answer.items.length
-      : held.pending
-        ? (library.server.counts?.[kind] ?? null)
-        : held.total,
-  );
-  const items: readonly (T | undefined)[] = $derived.by(() => {
-    if (answer) {
-      return answer.items;
+      // The list of a page has one subject, so nothing stands in for it.
+      case "partial":
+        return read.rest;
+      case "idle":
+      case "loading":
+      case "failed":
+        // What the page came with does until the server answers, and so does knowing there is none.
+        return !held.pending || (known === 0 && read.status !== "failed")
+          ? {
+              status: "ready",
+              value: heldItems,
+              refresh: read.status === "failed" ? read : { status: "loading" },
+            }
+          : read;
+      default:
+        return read satisfies never;
     }
-    if (state.status === "failed") {
-      return [];
-    }
-    return Array.from(
-      {
-        length: held.pending ? (total ?? UNKNOWN_LENGTH) : Math.max(held.total, held.items.length),
-      },
-      (_, index) => held.items[index],
-    );
   });
 
   $effect(() => {
@@ -82,18 +89,18 @@ function usePageList<T>(
   watchLibrary(library, [list]);
 
   return {
-    get state(): Loadable["state"] {
+    get state(): Load<ListItems<T>> {
       return state;
     },
     retry(): void {
       list.retry();
     },
     get total(): number | null {
-      return total;
+      return state.status === "ready" ? state.value.length : known;
     },
-    /** Those that are `undefined` are still on their way. */
-    get items(): readonly (T | undefined)[] {
-      return items;
+    /** As many as there will be items, to stand for them while they are on their way. */
+    get placeholders(): readonly undefined[] {
+      return Array.from({ length: known ?? UNKNOWN_LENGTH }, () => undefined);
     },
     draw(start: number, end: number): void {
       if (library.remote) {
@@ -128,7 +135,7 @@ export function useTrackList(library: LibraryState) {
     list,
     /** Whether all of them can be played. */
     get playable(): boolean {
-      return list.items.length > 0 && (library.remote || data.complete);
+      return (list.total ?? 0) > 0 && (library.remote || data.complete);
     },
     /** All of them, to play on through. */
     everything: (): Promise<readonly ListedTrack[]> =>

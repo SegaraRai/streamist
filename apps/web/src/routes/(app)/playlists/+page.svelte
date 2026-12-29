@@ -14,8 +14,6 @@
   const app = useApp();
   const data = useCollectionList(app.library, "playlist");
 
-  const playlists = $derived(data.items);
-
   let dialog = $state<HTMLDialogElement>();
   let title = $state("");
 
@@ -47,31 +45,36 @@
       {/if}
     {/snippet}
   </PageIntro>
-  {#if playlists.length}
-    <CollectionGrid collections={playlists} kind="playlist" ondraw={data.draw} />
-  {:else}
-    <LoadState of={data}>
-      <section {...style("empty-state")}>
-        <h2>
-          {$t`No playlists yet.`}
-        </h2>
-        {#if app.canEditLibrary}
-          <p>
-            {$t`Gather tracks for a moment, a mood, or a trip.`}
-          </p>
-          <button
-            {...style("button-primary")}
-            type="button"
-            onclick={() => {
-              dialog?.showModal();
-            }}
-          >
-            {$t`New playlist`}
-          </button>
-        {/if}
-      </section>
-    </LoadState>
-  {/if}
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionGrid collections={data.placeholders} kind="playlist" />
+    {/snippet}
+    {#snippet children(items)}
+      {#if items.length}
+        <CollectionGrid collections={items} kind="playlist" ondraw={data.draw} />
+      {:else}
+        <section {...style("empty-state")}>
+          <h2>
+            {$t`No playlists yet.`}
+          </h2>
+          {#if app.canEditLibrary}
+            <p>
+              {$t`Gather tracks for a moment, a mood, or a trip.`}
+            </p>
+            <button
+              {...style("button-primary")}
+              type="button"
+              onclick={() => {
+                dialog?.showModal();
+              }}
+            >
+              {$t`New playlist`}
+            </button>
+          {/if}
+        </section>
+      {/if}
+    {/snippet}
+  </LoadState>
 </div>
 
 <ModalDialog bind:element={dialog} labelledby="new-playlist-title" dismissible={false}>

@@ -57,11 +57,16 @@
       </button>
     {/snippet}
   </PageIntro>
-  {#if list.items.length}
-    <TrackList tracks={list.items} queue={everything} ondraw={list.draw} {source} />
-  {:else}
-    <LoadState of={list}>
-      <EmptyLibrary />
-    </LoadState>
-  {/if}
+  <LoadState of={list}>
+    {#snippet loading()}
+      <TrackList tracks={list.placeholders} />
+    {/snippet}
+    {#snippet children(items)}
+      {#if items.length}
+        <TrackList tracks={items} queue={everything} ondraw={list.draw} {source} />
+      {:else}
+        <EmptyLibrary />
+      {/if}
+    {/snippet}
+  </LoadState>
 </div>

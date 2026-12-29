@@ -11,8 +11,6 @@
 
   const app = useApp();
   const data = useCollectionList(app.library, "album");
-
-  const albums = $derived(data.items);
 </script>
 
 <svelte:head><title>{$t`Albums`} · Streamist</title></svelte:head>
@@ -27,11 +25,16 @@
           other: "# albums, ordered by most recently added.",
         })}
   />
-  {#if albums.length}
-    <CollectionGrid collections={albums} kind="album" ondraw={data.draw} />
-  {:else}
-    <LoadState of={data}>
-      <EmptyLibrary />
-    </LoadState>
-  {/if}
+  <LoadState of={data}>
+    {#snippet loading()}
+      <CollectionGrid collections={data.placeholders} kind="album" />
+    {/snippet}
+    {#snippet children(items)}
+      {#if items.length}
+        <CollectionGrid collections={items} kind="album" ondraw={data.draw} />
+      {:else}
+        <EmptyLibrary />
+      {/if}
+    {/snippet}
+  </LoadState>
 </div>
