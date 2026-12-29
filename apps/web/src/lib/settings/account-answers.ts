@@ -3,7 +3,7 @@ import { perApp } from "#lib/loading/per-app.ts";
 
 import { getGrants, getPasskeys, getPolicy, getSessions, getUsage } from "./settings.ts";
 
-/** Lets bursts of changes, such as those of an import, be read once. */
+/** Debounce delay (ms) to coalesce bursts of library changes (e.g. during imports) into one refresh. */
 const PAUSE_MS = 1000;
 
 export const sessionsOf = perApp((app) => new OneAnswer(() => getSessions(app.client)));
@@ -14,7 +14,7 @@ export const passkeysOf = perApp((app) => new OneAnswer(() => getPasskeys(app.cl
 
 export const policyOf = perApp((app) => new OneAnswer(() => getPolicy(app.client)));
 
-/** What the library holds and takes up, which changes with it. */
+/** Cached library usage and storage statistics, invalidated when the library changes. */
 export const usageOf = perApp((app) => {
   const usage = new OneAnswer(() => getUsage(app.client), {
     pause: PAUSE_MS,

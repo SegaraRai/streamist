@@ -172,7 +172,7 @@ export const LIBRARY_SQL_TABLES = [
       integer("height"),
       text(
         "file_name",
-        "the uploaded file, or a name made up for a picture extracted from an audio file",
+        "uploaded filename, or a generated name for artwork extracted from an audio file",
       ),
       text("file_media_type"),
       integer("file_byte_size"),
@@ -180,7 +180,7 @@ export const LIBRARY_SQL_TABLES = [
       text("file_crc32", "8 hex digits"),
       text(
         "format",
-        "of the original picture, such as jpeg, like the columns after it; null when not measured",
+        "original image format (e.g., jpeg); null when not measured (same applies to the following image metadata columns)",
       ),
       integer("bit_depth", "per channel"),
       text("color_format"),

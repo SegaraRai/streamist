@@ -3,4 +3,4 @@
 "@streamist/web": minor
 ---
 
-In large libraries, every list, album, artist and playlist page and the edit dialogs on the web read only what they show from the server, and music starts playing without waiting for the whole library to load.
+In large libraries, list, album, artist, and playlist pages as well as edit dialogs on the web now fetch only the data they display from the server, and playback starts without waiting for the entire library to load.

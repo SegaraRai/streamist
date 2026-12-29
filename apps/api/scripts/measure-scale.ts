@@ -1,10 +1,10 @@
 /**
- * Measures how the library behaves as it grows, over synthetic libraries of the given sizes:
+ * Benchmarks library operations on synthetic libraries of the given track counts:
  *
  *   vp run @streamist/api#scale 10000 100000
  *
- * Times are of Node.js on this computer and only compare with each other; sizes carry over to
- * Cloudflare. 100,000 tracks take a few minutes.
+ * Timings reflect local Node.js execution and are only useful for relative comparison; byte sizes
+ * match Cloudflare. 100,000 tracks take a few minutes.
  */
 
 import { execFileSync } from "node:child_process";
@@ -19,11 +19,11 @@ const { positionals, values } = parseArgs({
 });
 const sizes = (positionals.length > 0 ? positionals : ["10000"]).map(Number);
 if (!sizes.every((size) => Number.isSafeInteger(size) && size > 0)) {
-  throw new Error("Give the numbers of tracks to measure, such as 10000 100000");
+  throw new Error("Specify track counts to benchmark, e.g. 10000 100000");
 }
 
 if (values.child) {
-  // Durable Objects are run by the code that measures them; only their base class is missing.
+  // Durable Objects are instantiated directly by the benchmark; only the base class stub is needed.
   registerHooks({
     resolve: (specifier, context, next) =>
       specifier === "cloudflare:workers"
@@ -39,7 +39,7 @@ if (values.child) {
   const columns: Measurement[][] = [];
   for (const size of sizes) {
     console.warn(`Measuring ${size.toLocaleString("en")} tracks…`);
-    // A process of its own, so that no size is measured with the memory of another.
+    // Run each size in its own process to isolate memory measurements.
     const output = execFileSync(
       process.execPath,
       [

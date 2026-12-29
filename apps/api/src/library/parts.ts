@@ -60,7 +60,7 @@ const PERFORMING_ROLES_JSON = JSON.stringify([...PERFORMING_CREDIT_ROLES]);
 
 const COLLECTION = "collection:";
 
-/** Lists the tags that the profile sees, and how many albums and tracks carry each themselves. */
+/** Lists tags visible to the profile with direct album and track counts for each tag. */
 export function tagsWithUsage(scope: LibraryScope): {
   id: string;
   name: string;
@@ -75,8 +75,8 @@ export function tagsWithUsage(scope: LibraryScope): {
 const rowIds = (rows: readonly { id: string }[]): string[] => rows.map(({ id }) => id);
 
 /**
- * Collects what a page shows, as `selectLibraryPart` does for a library in memory. A query for each
- * thing reads only that, however large the library is.
+ * Builds a page's library slice, matching `selectLibraryPart` for an in-memory library. Dedicated
+ * queries load only the required records regardless of library size.
  */
 export class PartReader {
   readonly scope: LibraryScope;
@@ -97,7 +97,7 @@ export class PartReader {
     }
   }
 
-  /** Adds albums or tracks with the artists and tags they name. */
+  /** Adds albums or tracks along with their referenced artists and tags. */
   #addNamed(owner: "album" | "track", ids: readonly string[]): void {
     this.#add(ids);
     const query = owner === "album" ? listNamedByAlbums : listNamedByTracks;
@@ -115,7 +115,7 @@ export class PartReader {
     this.countAlbumTracks(ids);
   }
 
-  /** Adds tracks with their albums, and returns the IDs of these. */
+  /** Adds tracks and their albums, returning the album IDs. */
   addTracks(ids: readonly string[]): string[] {
     this.#addNamed("track", ids);
     const albumIds = rowIds(
@@ -217,7 +217,7 @@ export class PartReader {
         track: found?.track.count ?? 0,
       },
     };
-    // The best ranks first; albums, artists and playlists share the room, in this order.
+    // Highest-ranked matches first; albums, artists, and playlists share the result budget in that order.
     const byKind = {
       album: [],
       artist: [],
@@ -251,7 +251,7 @@ export class PartReader {
     ];
   }
 
-  /** The tracks that the page of an album, artist or playlist shows, in its order. */
+  /** Returns the ordered tracks displayed on an album, artist, or playlist page. */
   collectionTracks(
     type: "album" | "artist" | "playlist",
     id: string,
@@ -382,7 +382,7 @@ export class PartReader {
     };
   }
 
-  /** Counts the tracks and albums of what is included; artists also where they are only named. */
+  /** Populates track and album counts for included entities (including non-primary credits for artists). */
   collectionCounts(): Pick<LibraryPart, "trackCounts" | "creditedTrackCounts" | "albumCounts"> {
     const artists = countArtistAlbums.runSync(this.scope.lib.sql, {
       profileId: this.scope.profile.id,
@@ -423,7 +423,7 @@ export class PartReader {
     const entities = publicLibraryEntities(this.scope.lib, {
       ids: this.ids,
       imageOwnerId: this.imageOwnerId,
-      // Lists show how long playlists are; all of their entries together may be too much.
+      // List views only need playlist lengths; loading all entries across playlists may exceed memory limits.
       entriesOf: this.imageOwnerId ?? "",
     });
     withVisibleEntries(this.scope, entities);
@@ -431,7 +431,7 @@ export class PartReader {
   }
 }
 
-/** Reads what the page `view` shows of the library that the profile sees. */
+/** Returns the profile-scoped library slice for `view`. */
 export function libraryPart(
   scope: LibraryScope,
   view: LibraryView,
@@ -465,7 +465,7 @@ function collectionTrackCount(
   return reader.trackCounts[id] ?? 0;
 }
 
-/** Reads a stretch of a list of what the profile sees, as `stretchOfLibrary`. */
+/** Returns a paginated slice of a profile-scoped list, matching `stretchOfLibrary`. */
 export function libraryStretch(
   scope: LibraryScope,
   { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
@@ -520,7 +520,7 @@ export function libraryStretch(
       skipped = Math.max(0, skipped - counts[kind]);
     }
   } else {
-    // The page shows how many there are of every kind.
+    // Include total counts for each entity type.
     const found = searchPage(
       scope,
       q,
@@ -550,7 +550,7 @@ export function libraryStretch(
   };
 }
 
-/** Returns these entities with the albums of tracks, and the artists and tags that both name. */
+/** Returns these entities along with track albums and all referenced artists and tags. */
 export function entitiesWithNames(
   scope: LibraryScope,
   ids: readonly string[],
@@ -570,7 +570,7 @@ export function entitiesWithNames(
   ];
 }
 
-/** Lists the tracks that playing something plays, as `trackIdsOfLibrary`. */
+/** Resolves the track IDs for a playback target, matching `trackIdsOfLibrary`. */
 export function trackIds(
   scope: LibraryScope,
   request: TrackIdsRequest,
@@ -614,7 +614,7 @@ export function trackIds(
   }
 }
 
-/** Lists the artists that have one of these names, or an alias alike. */
+/** Lists artists matching any of the given names or aliases. */
 export function artistsNamed(scope: LibraryScope, names: readonly string[]) {
   const wanted = new Set(names.map(artistNameKey));
   return namesOf(scope, "artist")
@@ -650,7 +650,7 @@ function namesOf(
       }));
 }
 
-/** The other albums or artists, those with the likest names first. */
+/** Lists other albums or artists ordered by name similarity. */
 export function similarCollections(
   scope: LibraryScope,
   { kind, id, limit }: SimilarCollectionsRequest,
@@ -712,7 +712,7 @@ export function contextTrackIds(
 }
 
 export function playerLibrary(scope: LibraryScope): PlayerLibrary {
-  // The tracks of a resolved context need no second look.
+  // Tracks from an already-resolved context do not need a second visibility check.
   const resolved = new Set<string>();
   return {
     resolve(context, startedAt) {

@@ -19,12 +19,12 @@ const pascal = (name: string): string =>
 function field(name: string): string {
   const snake = name.replaceAll(/(?<=[a-z0-9])(?=[A-Z])/gu, "_").toLowerCase();
   if (!/^[a-z_][a-z0-9_]*$/u.test(snake)) {
-    throw new Error(`"${name}" is no name for a field; give the column one with AS`);
+    throw new Error(`"${name}" is not a valid Rust field identifier; alias the column with AS`);
   }
   return KEYWORDS.has(snake) ? `r#${snake}` : snake;
 }
 
-/** What rusqlite reads a value as. Columns go by their declared type, as nothing else is stored. */
+/** Maps a SQL column or parameter type to its corresponding Rust/rusqlite type, preferring declared column types. */
 function rustType(type: Type): "i64" | "f64" | "String" | "Vec<u8>" {
   switch ("label" in type ? type.label?.toUpperCase() : undefined) {
     case "INTEGER":
@@ -56,7 +56,7 @@ const BORROWED: Record<string, string> = {
   "Vec<u8>": "&'a [u8]",
 };
 
-/** Types that comments give instead: `-- @type kind crate::Kind`, or `:kind` for a parameter. */
+/** Parses explicit Rust type overrides from SQL comments (`-- @type col Type` or `-- @type :param Type`). */
 function typesGiven(raw: string): Map<string, string> {
   return new Map(
     [...raw.matchAll(/^-- @type (\S+) (.+)$/gmu)].map((match) => [match[1]!, match[2]!.trim()]),
@@ -82,7 +82,7 @@ function typed(slot: Slot, given: Map<string, string>, borrow: boolean): string 
   return slot.nullable ? `Option<${type}>` : type;
 }
 
-/** The statement and how to run it, as a struct of its parameters. */
+/** Generates a Rust parameter struct and `run()` method for a SQL query. */
 export function rustQuery(query: QueryEntry): string {
   const { descriptor, text } = query;
   const given = typesGiven(query.raw);
@@ -120,7 +120,7 @@ export function rustQuery(query: QueryEntry): string {
   ]);
   for (const other of given.keys()) {
     if (!named.has(other)) {
-      throw new Error(`there is no ${other} to give a type`);
+      throw new Error(`unknown column or parameter "${other}" in @type annotation`);
     }
   }
   let returned = "usize";

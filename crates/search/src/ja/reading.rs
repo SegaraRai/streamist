@@ -59,12 +59,12 @@ fn sounds_of(reading: &str, first: bool, sounds: &mut Vec<String>) {
     }
 }
 
-/// Whether to look for `letters` among readings; one kana alone is that of too many kanji.
+/// Returns `true` if `letters` should be matched against kanji readings; a single kana matches too many kanji.
 pub fn can_be_reading(letters: &str) -> bool {
     utf16_len(letters) > 1 && letters.chars().any(|each| matches!(each, 'ぁ'..='ゖ'))
 }
 
-/// A part of the query, in bytes, that a character or word can be read as.
+/// A byte-offset span within the query matched by a character or word reading.
 type Step = (usize, usize);
 
 #[derive(Default)]
@@ -73,10 +73,10 @@ struct Steps {
     words: HashMap<(&'static str, bool), Vec<Step>>,
 }
 
-/// Finds texts of which some part can be read as the query, or as something that begins with it.
+/// Matches texts containing a substring whose reading matches or starts with the query.
 pub struct ReadingMatcher {
     query: String,
-    /// Remembered, since a library has the same characters over and over.
+    /// Cached reading steps, since libraries repeat the same characters frequently.
     known: Steps,
 }
 
@@ -94,7 +94,7 @@ impl ReadingMatcher {
         }
         let Self { query, known } = self;
         let characters: Vec<(usize, char)> = letters.char_indices().collect();
-        // The parts of the query that were read when arriving at each character.
+        // Query byte offsets reachable at each character position.
         let mut reached: Vec<Vec<usize>> = vec![Vec::new(); characters.len() + 1];
         for (index, &(start, character)) in characters.iter().enumerate() {
             let first = index == 0;
@@ -123,7 +123,7 @@ impl ReadingMatcher {
     }
 }
 
-/// Reads on from where the query was at `from`; tells whether all of it is read.
+/// Advances matching from character index `from` to `to`; returns `true` if the entire query is matched.
 fn follow(query: &str, reached: &mut [Vec<usize>], steps: &[Step], from: usize, to: usize) -> bool {
     for &(start, end) in steps {
         if start != 0 && !reached[from].contains(&start) {

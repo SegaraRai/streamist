@@ -77,7 +77,8 @@ condition changes, not simply because an alternative becomes popular.
 - **Ceilings and rate limits protect the instance; they are not quotas.** Streamist has no plans,
   so every limit is one fixed value for all accounts, chosen far above personal use and kept in
   one place (`LIMITS`, `rate-limits.config.ts`). They bound what makes the instance slow or
-  expensive: how much a library shows (images, playlists, tags), Durable Object storage, and request volume.
+  expensive: per-library metadata volume (images, playlists, tags), Durable Object storage, and
+  request volume.
   Do not turn them into per-user settings; raise the global constant instead if legitimate usage
   reaches a limit.
 - **Registration only through single-use links.** The setup link avoids entering
@@ -92,10 +93,11 @@ condition changes, not simply because an alternative becomes popular.
 
 ## Caching
 
-- **Nothing answers with, or caches, a whole library.** One of 16,000 tracks no longer fits into an
-  RPC, and one of 100,000 not into the memory of an isolate. Pages read what they show, and copies
-  follow `entity_changes`, which holds the last change of each entity instead of every change, so
-  that a first copy, a late one and a recent one are the same operation.
+- **No endpoint returns or caches a full library.** A 16,000-track library exceeds the Workers RPC
+  payload limit, and a 100,000-track library exceeds isolate memory. Pages fetch only the data they
+  display, and replicas sync from `entity_changes`, which records only each entity's latest change
+  rather than full change history—making initial sync, catch-up sync, and incremental sync the same
+  operation.
 - **Media bytes are never stored in KV.** The Worker reads them from R2, including
   byte ranges, and serves them from the app's origin; presigned R2 URLs are only for downloads and
   transcoding. Cache Storage is the only offline media
@@ -290,26 +292,28 @@ condition changes, not simply because an alternative becomes popular.
   displays the document's host as the verified identity. Documents are cached in D1 rather than
   the Cache API because Cache API entries are per-datacenter and token renewals would repeatedly
   refetch them. Revisit if a required MCP client only supports dynamic registration.
-- **Browsers keep only saved tracks and what surrounds them, and do not edit offline.** A phone's
-  browser can neither hold nor synchronize a library of 100,000 tracks. Offline edits would need the
-  parts of the library that are not there, such as other albums to move a track to. Use the apps for
-  a whole library offline. Revisit if SQLite in browsers becomes worth its size.
-- **Links read the contents of their page ahead, but do not render it.** SvelteKit's
-  `forkPreloads` renders the page in a Svelte fork. Effects do not run there, and it is effects that
-  have contents read, so links would have to read them ahead all the same. With SvelteKit 3.5 and
-  Svelte 5.62 it also broke the app: opening a link threw inside Svelte (`reconcile`) and left the
-  old page there. Revisit when it is no longer experimental.
+- **Browsers cache only saved tracks and their related metadata, and do not support offline
+  editing.** Mobile browsers cannot reliably store or sync a 100,000-track library, and offline
+  edits require uncached library data (such as other albums to move a track into). Use the native
+  apps for full offline library access. Revisit if in-browser SQLite becomes practical for its
+  bundle size.
+- **Links prefetch page data without pre-rendering.** SvelteKit's `forkPreloads` renders the target
+  page in a Svelte fork where effects do not run. Because data fetching is triggered by effects,
+  links would still need to prefetch data separately. With SvelteKit 3.5 and Svelte 5.62 it also
+  broke navigation, throwing inside Svelte (`reconcile`) and leaving the previous page mounted.
+  Revisit when `forkPreloads` is no longer experimental.
 - **The native host stores downloaded media and a library cache in SQLite; pending offline edits
   stay in Dexie.** The host must render pages and run downloads offline regardless of which page
   is open, which WebView storage cannot support. Pending edits are validated, applied
-  optimistically, and flushed by code shared with the web app, which gives the host the resulting
-  entities to show in lists and searches; so the host has no second implementation of edits. Revisit if offline edits must
+  optimistically, and flushed by code shared with the web app, which passes the resulting
+  optimistic entities to the host for list and search queries, avoiding a duplicate edit
+  implementation in Rust. Revisit if offline edits must
   flush while no page is open or be visible in Android Auto.
-- **Reylo checks the SQL of the native apps, but a generator of our own writes the Rust code.** The
-  Rust code that Reylo writes needs sqlx. sqlx is asynchronous, while the host reads and writes in
-  short synchronous transactions, and sqlx 0.9 cannot be linked beside rusqlite 0.44, so that all
-  would have to move at once. Only the search puts its SQL together in Rust, as its conditions follow
-  the words of the query. Revisit when Reylo supports rusqlite.
+- **Reylo type-checks the native app SQL, while a custom generator emits the Rust bindings.**
+  Reylo's generated Rust code requires `sqlx`, which is async, whereas the host executes short
+  synchronous transactions; `sqlx` 0.9 also cannot be linked alongside `rusqlite` 0.44, which would
+  force an all-at-once migration. Only search builds SQL dynamically in Rust, since its predicates
+  depend on the query terms. Revisit when Reylo supports `rusqlite`.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.
 - **The Windows title bar is drawn by the pages, with native overlay windows over its buttons.**

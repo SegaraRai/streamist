@@ -87,7 +87,7 @@ const sorted = (rows: Rows): Rows =>
       ]),
   );
 
-/** The rows that a copy must hold, made from the whole library at once. */
+/** Builds the expected replica rows directly from the full library. */
 function expectedRows(library: LibraryDurableObject, caller: LibraryCaller): Rows {
   const entities = projectedLibrary(library, requestedProfile(library, caller));
   const extras = readSqlExtras(
@@ -103,7 +103,7 @@ function expectedRows(library: LibraryDurableObject, caller: LibraryCaller): Row
   return sorted(rows);
 }
 
-/** A copy as the native apps keep it, following the steps for devices as `sync.rs` does. */
+/** Simulates a native-app replica using the device sync protocol like `sync.rs`. */
 function openDevice(library: LibraryDurableObject, caller: LibraryCaller) {
   const entities = new Map<string, PublicLibraryEntity>();
   let position = { copy: "", cursor: 0, revision: 0, seen: "" };
@@ -114,7 +114,7 @@ function openDevice(library: LibraryDurableObject, caller: LibraryCaller) {
   };
   return {
     entities,
-    /** Returns how many entities it took. */
+    /** Returns the number of entities fetched. */
     async catchUp(libraryName = "library"): Promise<number> {
       for (let taken = 0; ;) {
         const response = await library.changes(caller, libraryName, position);
@@ -140,7 +140,7 @@ function openDevice(library: LibraryDurableObject, caller: LibraryCaller) {
             const { data: answer } = await library
               .entities(caller, { ids: wanted })
               .json<{ data: { entities: PublicLibraryEntity[] } }>();
-            // An image without renditions is not shown.
+            // Omit images without renditions.
             for (const id of wanted) {
               entities.delete(id);
             }
@@ -212,26 +212,26 @@ it("keeps copies equal to the library through every kind of change", async () =>
       () => execute({ type: "track.update", trackId: track!.id, patch: { title: "Renamed" } }),
     ],
     [
-      "a comment, which the public track does not show",
+      "track comment (omitted from public track)",
       () => execute({ type: "track.update", trackId: track!.id, patch: { comment: "Text" } }),
     ],
     [
-      "an analysis, and so the album's",
+      "track analysis (and derived album analysis)",
       () =>
         library.ctx.storage.transactionSync(() => {
           storeTrackAnalysis(library, otherTrack!.id, audioAnalysis(-20));
         }),
     ],
     [
-      "a file that tracks show",
+      "source file referenced by tracks",
       () => db.exec("UPDATE source_files SET sha256 = 'ff' || substr(sha256, 3)"),
     ],
     [
-      "a CUE sheet that tracks show through their file",
+      "CUE sheet referenced via track source file",
       () => db.exec("UPDATE source_files SET filename = 'other.cue' WHERE kind = 'cueSheet'"),
     ],
     [
-      "a file that is no longer stored",
+      "source file with cleared object_key",
       () => db.exec("UPDATE source_files SET object_key = NULL WHERE kind = 'audio'"),
     ],
     [
@@ -240,7 +240,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
         db.exec("DELETE FROM audio_variants WHERE id IN (SELECT id FROM audio_variants LIMIT 3)"),
     ],
     [
-      "renditions of an image, without which it is not shown",
+      "deleted image renditions (hiding the image)",
       () => db.exec("DELETE FROM image_variants WHERE image_id = (SELECT id FROM images LIMIT 1)"),
     ],
     [
@@ -248,7 +248,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
       () => db.exec("UPDATE images SET role = NULL WHERE role = 'artwork'"),
     ],
     [
-      "tags of an album, which decide what a profile sees of its tracks",
+      "album tags affecting profile track visibility",
       () =>
         execute({
           type: "album.update",
@@ -257,7 +257,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
         }),
     ],
     [
-      "a track deleted without its playlists being written",
+      "track deleted directly without updating playlists",
       () =>
         db.exec("DELETE FROM tracks WHERE id = (SELECT track_id FROM playlist_entries LIMIT 1)"),
     ],
@@ -267,7 +267,7 @@ it("keeps copies equal to the library through every kind of change", async () =>
       () => execute({ type: "album.delete", albumId: ofType("album").at(-1)!.id }),
     ],
     [
-      "a restored entry of the trash",
+      "restored trash entry",
       () => {
         const [entry] = data(library.trash(owner)).entries;
         data(library.restoreTrash(owner, entry!.id));
@@ -284,51 +284,55 @@ it("keeps copies equal to the library through every kind of change", async () =>
   db.close();
 });
 
-it("copies what a managed profile sees as its rules change", { timeout: 30_000 }, async () => {
-  const { db, library, owner, ofType } = await openFixture();
-  const ids = {
-    album: ofType("album").map(({ id }) => id),
-    track: ofType("track").map(({ id }) => id),
-    playlist: ofType("playlist").map(({ id }) => id),
-    tag: ofType("tag").map(({ id }) => id),
-  };
-  // Tags on tracks of their own and on albums, so that rules meet.
-  const tag = db.prepare(
-    "INSERT OR IGNORE INTO track_tags(track_id, position, tag_id) VALUES (?, 50, ?)",
-  );
-  ids.track.forEach((trackId, index) => tag.run(trackId, ids.tag[index % ids.tag.length]!));
-  const { id: profileId } = data(
-    library.createProfile(owner, { name: "Rules", defaultVisibility: "visible" }),
-  );
-  const check = openCopies(library, owner);
+it(
+  "syncs a managed profile's visible entities as its rules change",
+  { timeout: 30_000 },
+  async () => {
+    const { db, library, owner, ofType } = await openFixture();
+    const ids = {
+      album: ofType("album").map(({ id }) => id),
+      track: ofType("track").map(({ id }) => id),
+      playlist: ofType("playlist").map(({ id }) => id),
+      tag: ofType("tag").map(({ id }) => id),
+    };
+    // Add both track-level and album-level tags so multiple visibility rules overlap.
+    const tag = db.prepare(
+      "INSERT OR IGNORE INTO track_tags(track_id, position, tag_id) VALUES (?, 50, ?)",
+    );
+    ids.track.forEach((trackId, index) => tag.run(trackId, ids.tag[index % ids.tag.length]!));
+    const { id: profileId } = data(
+      library.createProfile(owner, { name: "Rules", defaultVisibility: "visible" }),
+    );
+    const check = openCopies(library, owner);
 
-  let seed = 1;
-  const below = (bound: number) => {
-    seed = (seed * 48_271) % 2_147_483_647;
-    return seed % bound;
-  };
-  for (let round = 0; round < 25; round += 1) {
-    const rules = Object.entries(ids).flatMap(([subjectType, subjects]) =>
-      subjects.flatMap((subjectId) =>
-        below(3) === 0
-          ? [{ subjectType, subjectId, effect: below(2) === 0 ? "include" : "exclude" }]
-          : [],
-      ),
-    );
-    data(library.changeProfile(profileId, { type: "replaceRules", body: { rules } }));
-    data(
-      library.changeProfile(profileId, {
-        type: "update",
-        body: { defaultVisibility: below(2) === 0 ? "visible" : "hidden" },
-      }),
-    );
-    await check();
-  }
-  db.close();
-});
+    let seed = 1;
+    const below = (bound: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % bound;
+    };
+    for (let round = 0; round < 25; round += 1) {
+      const rules = Object.entries(ids).flatMap(([subjectType, subjects]) =>
+        subjects.flatMap((subjectId) =>
+          below(3) === 0
+            ? [{ subjectType, subjectId, effect: below(2) === 0 ? "include" : "exclude" }]
+            : [],
+        ),
+      );
+      data(library.changeProfile(profileId, { type: "replaceRules", body: { rules } }));
+      data(
+        library.changeProfile(profileId, {
+          type: "update",
+          body: { defaultVisibility: below(2) === 0 ? "visible" : "hidden" },
+        }),
+      );
+      await check();
+    }
+    db.close();
+  },
+);
 
 it(
-  "copies a library larger than one step, and only what changed afterwards",
+  "syncs a library across multiple batches and then fetches only incremental changes",
   { timeout: 30_000 },
   async () => {
     const { db, library, owner, execute } = await openFixture();
@@ -350,7 +354,7 @@ it(
   },
 );
 
-it("copies the library again to a device once it is another one", async () => {
+it("triggers a full device resync when the library instance changes", async () => {
   const { db, library, owner } = await openFixture();
   const device = openDevice(library, owner);
   const all = await device.catchUp();
@@ -359,7 +363,7 @@ it("copies the library again to a device once it is another one", async () => {
   db.close();
 });
 
-it("answers with long playlists in several steps, and says where to go on", async () => {
+it("paginates long playlists across multiple responses with a continuation cursor", async () => {
   const { db, library, owner, execute, ofType } = await openFixture();
   const [track] = ofType("track");
   const ids = Array.from({ length: 12 }, () => randomUUIDv7());
@@ -391,7 +395,7 @@ it("answers with long playlists in several steps, and says where to go on", asyn
   db.close();
 }, 30_000);
 
-it("compares a managed profile's copy again when the library changes meanwhile", async () => {
+it("retries managed-profile reconciliation when the library changes concurrently", async () => {
   const { db, library, owner, execute, ofType } = await openFixture();
   const { id: profileId } = data(
     library.createProfile(owner, { name: "Busy", defaultVisibility: "visible" }),
@@ -420,7 +424,7 @@ it("compares a managed profile's copy again when the library changes meanwhile",
   db.close();
 });
 
-it("gives no answer from a copy that is not complete", async () => {
+it("refuses to query an incompletely synced sandbox", async () => {
   const { db, library, owner } = await openFixture();
   const { sandbox } = openSandbox(library);
   const copyStep = vi.spyOn(library, "copyStep");

@@ -7,7 +7,7 @@ import type { Kept } from "#lib/loading/answers.svelte.ts";
 
 import type { LibraryContents, WholeContents } from "./library-contents.ts";
 
-/** An artist found by a name, with how many albums and tracks credit it. */
+/** Artist matched by name, with its album and track credit counts. */
 export interface NamedArtist {
   id: string;
   title: string;
@@ -21,7 +21,7 @@ export interface MergeTarget {
   title: string;
 }
 
-/** What playing a list, a collection or the results of a search plays. */
+/** Playback source: a list, a collection, or search results. */
 export type PlayedRequest = TrackIdsRequest;
 
 export type LibraryCounts = LibraryPart["counts"];
@@ -29,67 +29,67 @@ export type LibraryCounts = LibraryPart["counts"];
 /** Lists collections of these kinds. */
 export interface CollectionSubject {
   kinds: readonly Collection["kind"][];
-  /** Lists what a search finds instead of everything. */
+  /** Filter results by search query instead of listing all items. */
   query?: string;
-  /** Lists what was changed last first. */
+  /** Sort by most recently updated first. */
   order?: "recent";
 }
 
-/** Lists tracks: all, or what a search finds. */
+/** Query for listing all tracks or search results. */
 export interface TrackSubject {
   query?: string;
 }
 
-/** What a view shows. */
+/** Reactive handle for a library view's loaded data. */
 export interface KeptView extends Kept<WholeContents, LibraryContents> {
-  /** Has it read, before anything shows it. */
+  /** Prefetches the view before it is rendered. */
   ahead(): void;
-  /** All of it as it is now, for a dialog or something to do with it. */
+  /** Fetches the latest complete data for the view (e.g. for an edit dialog). */
   whole(): Promise<WholeContents>;
 }
 
-/** A list of which only what is drawn need be there. */
+/** Paginated/virtualized list that only fetches rendered ranges. */
 export interface KeptList<T> extends Kept<ListItems<T>, ListItems<T>> {
-  /** Tells what is drawn. */
+  /** Reports the currently rendered item range. */
   draw(start: number, end: number): void;
 }
 
-/** The items of a list, of which those that are `undefined` were not read yet. */
+/** Sparse list of items; `undefined` entries have not been fetched yet. */
 export interface ListItems<T> {
   items: readonly (T | undefined)[];
-  /** How many there are of each kind; for a search, of every kind, whichever were asked for. */
+  /** Item counts per entity kind (for searches, includes counts for all kinds regardless of the active filter). */
   counts: KindCounts | null;
 }
 
 /**
- * Answers what pages, dialogs and the player ask of the library. `DeviceLibrary` has all of it at
- * hand; `ServerLibrary` asks the server, and answers with what it has until then.
+ * Interface for reading library data for pages, dialogs, and playback. `DeviceLibrary` serves from
+ * local data; `ServerLibrary` fetches from the server and serves cached data in the meantime.
  */
 export interface LibraryReader {
   view(view: LibraryView): KeptView;
   tracks(subject: TrackSubject): KeptList<Track>;
   collections(subject: CollectionSubject): KeptList<Collection>;
-  /** How much the library has, or null as long as nothing told. */
+  /** Known entity counts in the library, or null if not yet fetched. */
   readonly counts: LibraryCounts | null;
 
-  /** Entities among which to look for one by its ID. */
+  /** Cached entities available for ID lookup. */
   readonly entities: ReadonlyMap<string, PublicLibraryEntity>;
-  /** A collection as anything shows it, for while its own page is on its way. */
+  /** Cached collection summary, used while its full page is loading. */
   glimpse(id: string): Collection | undefined;
   track(id: string): Track | null;
   has(id: string): boolean;
-  /** Lists the tracks that playing something plays, in order. */
+  /** Returns the track IDs for a playback context in playback order. */
   trackIds(request: PlayedRequest): Promise<readonly { id: string }[]>;
 
-  /** An entity as it is now, with what it names. */
+  /** Fetches the latest entity by ID along with its referenced entities. */
   entityContents(id: string): Promise<LibraryContents>;
-  /** Finds collections by name; undefined where the device has all of them anyway. */
+  /** Searches collections by name on the server; undefined when all collections are cached locally. */
   readonly finder: ((kind: Collection["kind"], query: string) => Promise<Collection[]>) | undefined;
-  /** Finds the artists that have one of these names, or an alias alike. */
+  /** Finds artists matching any of the given names or aliases. */
   artistsNamed(names: readonly string[]): Promise<readonly NamedArtist[]>;
-  /** Finds the albums or artists to merge one into, those with the likest names first. */
+  /** Finds candidate merge targets for an album or artist, ranked by name similarity. */
   mergeTargets(kind: "album" | "artist", id: string): Promise<readonly MergeTarget[]>;
 
-  /** What downloading the files of these entities needs to know. */
+  /** Fetches the metadata required to export/download files for the given entities. */
   downloadEntities(ids: readonly string[]): Promise<readonly PublicLibraryEntity[]>;
 }

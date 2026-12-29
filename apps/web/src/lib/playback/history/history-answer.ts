@@ -8,18 +8,18 @@ import type { AppState } from "#lib/state.svelte.ts";
 
 import { getPlays } from "./history.ts";
 
-/** The latest plays, as far back as they were read. */
+/** Loaded playback history entries in reverse chronological order. */
 export interface Plays {
   plays: readonly PlaySummary[];
-  /** Where there are more, or null. */
+  /** Cursor for the next page, or null if no more entries exist. */
   nextCursor: string | null;
 }
 
-/** The playback history, which is read from its latest plays on, page by page. */
+/** Paginated playback history store loaded in reverse chronological order. */
 export class PlaybackHistory extends OneAnswer<Plays> {
   readonly #readPage: (cursor: string | null) => Promise<Plays>;
   #first: Plays | null = null;
-  /** Whether it is the next page that is read, or that was read last. */
+  /** Whether the current or most recent request is for a subsequent page (rather than the first). */
   #reads: "all" | "more" = "all";
 
   constructor(readPage: (cursor: string | null) => Promise<Plays>) {
@@ -31,13 +31,13 @@ export class PlaybackHistory extends OneAnswer<Plays> {
     this.#readPage = readPage;
   }
 
-  /** Shows what the page came with, which may lack plays that this device has yet to send. */
+  /** Seeds the first page from SSR data, which may omit unsynced local playback events. */
   prime(first: Plays): void {
     this.#first = first;
     this.show(first);
   }
 
-  /** Reads the next page. Returns whether that could be done. */
+  /** Loads the next page of history. Returns whether the request succeeded. */
   async more(): Promise<boolean> {
     const before = untrack(() => shown(this.state));
     if (before === null || before.nextCursor === null) {
@@ -55,7 +55,7 @@ export class PlaybackHistory extends OneAnswer<Plays> {
     return untrack(() => failureOf(this.state)) === null;
   }
 
-  /** Tries again what failed. */
+  /** Retries the last failed page request. */
   override retry(): void {
     if (this.#reads === "more") {
       void this.more();
@@ -69,7 +69,7 @@ export class PlaybackHistory extends OneAnswer<Plays> {
     super.read();
   }
 
-  /** Shown again, it starts with the first page alone, as it is once that was read. */
+  /** On re-subscription, resets to the first page once refreshed. */
   protected override released(): void {
     super.released();
     if (this.#first) {
@@ -82,7 +82,7 @@ export const historyOf = perApp(
   (app: AppState) =>
     new PlaybackHistory(async (cursor) => {
       if (cursor === null) {
-        // The plays of this device belong to it.
+        // Flush unsynced local playback events before fetching history.
         await app.player.sendHistory();
       }
       return getPlays(app.client, cursor);

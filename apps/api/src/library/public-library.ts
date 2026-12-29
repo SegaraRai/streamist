@@ -184,7 +184,7 @@ const storedValues = (
     entriesOf,
   }) as unknown as Entity[];
 
-/** Builds the public entities with these IDs, of any type; IDs that name none are left out. */
+/** Builds public entities of any type for the given IDs, omitting unknown IDs. */
 export function publicEntitiesByIds(
   lib: LibraryDurableObject,
   ids: readonly string[],
@@ -207,7 +207,7 @@ export function publicLibraryEntities(
   selection?: LibrarySelection & {
     /** Images to include, besides all those of `imageOwnerId`. */
     images?: ReadonlySet<string>;
-    /** The only playlist to read the entries of; by default those of all are. */
+    /** If set, load entries only for this playlist ID; by default, entries are loaded for all playlists. */
     entriesOf?: string;
   },
 ): PublicLibraryEntity[] {
@@ -432,7 +432,8 @@ export async function servePublicMedia(
 }
 
 /**
- * Reads what the SQL tables show of tracks, images and attachments beyond their public entities.
+ * Reads additional SQL-table fields for tracks, images, and attachments that are omitted from public
+ * entities.
  */
 export function readSqlExtras(
   lib: LibraryDurableObject,

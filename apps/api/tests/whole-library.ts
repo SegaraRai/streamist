@@ -8,13 +8,13 @@ import type { LibraryDurableObject } from "../src/library/durable-object.ts";
 import { profileRules } from "../src/library/profiles.ts";
 import { publicLibraryEntities } from "../src/library/public-library.ts";
 
-// The library as a whole, which nothing but tests reads: they compare parts and copies with it.
+// Full-library loader used only in tests as a reference for page slices and replicas.
 
 export function wholeLibrary(lib: LibraryDurableObject): PublicLibraryEntity[] {
   return publicLibraryEntities(lib);
 }
 
-/** What a profile sees, selected in memory instead of by queries. */
+/** Computes a profile's visible library in memory as a reference for SQL queries. */
 export function projectedLibrary(
   lib: LibraryDurableObject,
   profile: Profile,
@@ -50,7 +50,7 @@ export function projectedLibrary(
       }
     }
   }
-  // Name only the tags that something visible carries.
+  // Include only tags attached to at least one visible entity.
   const visibleTagIds = new Set<string>();
   for (const entity of entities) {
     if (

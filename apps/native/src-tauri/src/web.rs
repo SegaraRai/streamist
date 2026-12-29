@@ -2,7 +2,7 @@
 //! the `streamist` URI scheme. No TCP port is opened.
 //!
 //! ```text
-//! window ── streamist URI scheme ─┬─ /        splash screen, which goes on to the last opened account
+//! window ── streamist URI scheme ─┬─ /        splash screen, which redirects to the last opened account
 //!                                 ├─ /a/{account}/p/{profile}/api/*
 //!                                 │           API forwarder for that account and profile
 //!                                 ├─ assets   embedded asset archive
@@ -232,16 +232,16 @@ async fn offline_answer(
 }
 
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
-/// What pages are rendered from.
+/// Target route and context used to render a page.
 const PAGE_PREFIX: &str = "/api/bootstrap?";
 
-/// A request for the library that the host has something to do with.
+/// Library API requests intercepted or handled by the native host.
 enum LibraryRequest {
-    /// Asked by pages to learn of changes, which the host takes over first.
+    /// Polled by pages to check for updates; the host syncs the local replica first.
     Revision,
-    /// Tells what edits that wait to be sent make of the library.
+    /// Updates the local replica's pending-edits overlay.
     Pending(Bytes),
-    /// Asks for a new copy.
+    /// Requests a full resync of the local library replica.
     CopyAgain,
     Read(streamist_library::Request),
 }
@@ -264,8 +264,8 @@ impl LibraryRequest {
 }
 
 impl Host {
-    /// Answers a request from the copy of the library, or returns `None` for the server to answer it,
-    /// as long as the copy is not complete.
+    /// Serves a request from the local library replica, or returns `None` to forward it to the server
+    /// if the initial sync is incomplete.
     async fn answer(
         &self,
         scope: &Scope,
@@ -301,7 +301,7 @@ impl Host {
                     .flatten();
                 match answer {
                     Some(body) => Some(json_response(body)),
-                    // The server does not know this request.
+                    // This endpoint is local-only and not supported by the server.
                     None if stored => Some(api_error(
                         StatusCode::CONFLICT,
                         "The library is not on this device yet",
@@ -323,12 +323,12 @@ impl Host {
         tauri::async_runtime::spawn_blocking(move || run(&offline.database, &account, &profile))
             .await
             .ok()?
-            .inspect_err(|error| eprintln!("the library on this device failed: {error}"))
+            .inspect_err(|error| eprintln!("local library error: {error}"))
             .ok()
     }
 
-    /// Brings the copy up to date and answers with its revision. The first copy is made in the
-    /// background, while pages ask the server.
+    /// Syncs the local replica and returns its revision. The initial sync runs in the background
+    /// while pages query the server directly.
     async fn follow(&self, scope: &Scope, account: &str, profile: &str) -> Option<Response> {
         let ready = self
             .with_library(account, profile, Database::library_revision)
@@ -341,7 +341,7 @@ impl Host {
                 let (account, profile) = (account.to_owned(), profile.to_owned());
                 tauri::async_runtime::spawn(async move {
                     if let Err(error) = sync::sync(&offline, &scope, &account, &profile).await {
-                        eprintln!("could not copy the library: {error}");
+                        eprintln!("failed to sync library: {error}");
                     }
                 });
             }
@@ -364,7 +364,7 @@ impl Host {
                 *response.status_mut() = status;
                 response
             }
-            // Asking the server for its revision fails in the same way.
+            // Requesting the revision from the server fails with the same error.
             Err(SyncError::Auth(_)) => return None,
             Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
         })
@@ -720,7 +720,7 @@ mod tests {
                 .await
             };
 
-            // Without a copy of the library, nothing can be answered.
+            // Without a synced local replica, no library requests can be served locally.
             for path in [
                 "bootstrap?view=settings",
                 "library/part?view=settings",
@@ -760,7 +760,7 @@ mod tests {
             assert_eq!(page["session"]["revision"], 3);
             assert_eq!(page["library"]["part"]["view"], "settings");
             assert_eq!(page["library"]["entities"][0]["name"], "Live");
-            // Pages have all of the library here, whether or not the server is there.
+            // Pages can access the full library locally regardless of server availability.
             let (part, offline) = body("library/part?view=settings").await;
             assert!(!offline);
             assert_eq!(part["entities"][0]["name"], "Live");

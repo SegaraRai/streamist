@@ -45,11 +45,11 @@
     trackNotes,
     ondraw,
   }: {
-    /** The tracks of the list; those that are `undefined` are still on their way. */
+    /** Tracks in the list; `undefined` entries are still loading. */
     tracks: readonly (Track | undefined)[];
     /**
      * Full playback queue to use when playing a track from this list, if larger than `tracks`
-     * (e.g. the entire album when rendering a single disc). A function is asked when playing.
+     * (e.g. the entire album when rendering a single disc). A function is called when playback starts.
      */
     queue?: readonly ListedTrack[] | (() => Promise<readonly ListedTrack[]>) | undefined;
     /** Playback context metadata identifying the source collection for the player. */
@@ -61,7 +61,7 @@
     entryIds?: string[];
     /** Short note shown beside a track's artist line, such as the artist's credit role. */
     trackNotes?: ReadonlyMap<string, string>;
-    /** Called with the range of rows that is drawn. */
+    /** Called with the currently rendered row range. */
     ondraw?: (start: number, end: number) => void;
   } = $props();
 
@@ -92,7 +92,7 @@
     })),
   );
 
-  /** Plays a track with the list around it, or pauses it if it plays. */
+  /** Plays a track within its list context, or pauses it if already playing. */
   async function toggle(track: Track) {
     const around =
       typeof queue === "function" ? queue : (queue ?? tracks.filter((each) => each !== undefined));
@@ -225,7 +225,7 @@
   }
 
   const trackRow = style.ref("track-row");
-  /** The columns of a row, which depend on the attributes below; those of placeholders are the same. */
+  /** Shared grid column layout for track rows and placeholder rows (depends on the data attributes below). */
   const rowLayout = style(
     "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
     "data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
@@ -495,7 +495,7 @@
             <span {...style("h-2.5 w-4 justify-self-center bg-raised rounded-full")}></span>
           {/if}
           <span {...style("size-11 bg-raised rounded-album")}></span>
-          <!-- Each bar has the line height of the text that it stands for. -->
+          <!-- Each skeleton bar matches the line height of the text it represents. -->
           <span {...style("grid min-w-0 gap-0.5")}>
             <span {...style("flex h-lh items-center leading-tight")}>
               <span {...style("h-3 w-3/5 bg-raised rounded-full")}></span>
@@ -508,7 +508,7 @@
             <span {...style("h-2.5 w-3/5 bg-raised rounded-full max-split:hidden")}></span>
           {/if}
           <span {...style("h-2.5 w-7 bg-raised rounded-full max-split:hidden")}></span>
-          <!-- The menu button shows at rest only where there is no pointer to hover with. -->
+          <!-- Show the menu button placeholder by default only on non-hover (touch) devices. -->
           <span
             {...style("hidden h-1 w-4 justify-self-center bg-raised rounded-full hoverless:block")}
           ></span>

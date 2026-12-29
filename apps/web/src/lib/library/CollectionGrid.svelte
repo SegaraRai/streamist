@@ -40,14 +40,14 @@
     rows,
     ondraw,
   }: {
-    /** Those that are `undefined` are still on their way. */
+    /** Grid items; `undefined` entries are still loading. */
     collections: readonly (Collection | undefined)[];
-    /** What those on their way are, if all are the same; it gives their placeholders the shape. */
+    /** Shared item kind for loading items, used to determine placeholder shape. */
     kind?: Collection["kind"];
     context?: string;
     /** Restricts display to a single row fitting the grid's current column count. */
     rows?: 1;
-    /** Called with the range of items that is drawn. */
+    /** Called with the currently rendered item range. */
     ondraw?: (start: number, end: number) => void;
   } = $props();
 
@@ -362,7 +362,7 @@
           aria-setsize={collections.length}
         >
           <span {...style("block aspect-square bg-raised artwork-shape")} data-kind={kind}></span>
-          <!-- Each bar has the line height of the text that it stands for. -->
+          <!-- Each skeleton bar matches the line height of the text it represents. -->
           <div {...style("grid pt-3 gap-1")}>
             <span {...style("flex h-lh items-center leading-snug")}>
               <span {...style("h-3 w-2/3 bg-raised rounded-full")}></span>

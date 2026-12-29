@@ -17,8 +17,8 @@ import type { LibraryFailure } from "../src/library/result.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
 
 /**
- * What SQLite takes in a Durable Object, from `sqlite-policy.h` of workerd. By itself it takes far
- * more, so that a query could pass here only.
+ * SQLite limits enforced in Durable Objects (from workerd's `sqlite-policy.h`). Standard SQLite
+ * allows much higher limits, which could let invalid queries pass in tests.
  */
 export const DURABLE_OBJECT_LIMITS = {
   sqlLength: 100_000,

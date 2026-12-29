@@ -25,7 +25,7 @@ const CACHE_BYTES: u64 = if cfg!(target_os = "android") {
     1_000_000_000
 };
 
-/// Maximum disk cache size for images, which is separate so that they do not push out music.
+/// Maximum disk cache size for images, kept separate so images do not evict cached audio.
 const IMAGE_CACHE_BYTES: u64 = CACHE_BYTES / 2;
 
 pub struct Inner<S> {
@@ -69,7 +69,7 @@ impl<S: Source> MediaStore<S> {
         }))
     }
 
-    /// Returns an image whole, from the disk cache or the server. Does not look in offline storage.
+    /// Returns the full image from the disk cache or server without checking offline storage.
     pub async fn image(&self, media: &MediaRef) -> Result<Image, MediaError> {
         self.0.images.get(&*self.0.source, media).await
     }
@@ -277,7 +277,7 @@ mod tests {
         }
     }
 
-    /// Opens a store that keeps music in `folder` and images beside it.
+    /// Opens a store with audio cached in `folder` and images in a sibling directory.
     fn open(server: &Arc<Server>, folder: &Path, limit: u64) -> MediaStore<Arc<Server>> {
         MediaStore::open_with(
             server.clone(),
@@ -625,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_images_apart_from_music() {
+    fn isolates_image_cache_from_audio_cache() {
         let device = Device::new(2 * BLOCK as usize);
         for (path, name) in [
             ("/media/image/one", "one.image"),
@@ -650,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn loads_an_image_once_for_everyone_who_waits() {
+    fn deduplicates_concurrent_image_requests() {
         let device = Device::new(2 * BLOCK as usize);
         device.server.pace.store(50, Ordering::SeqCst);
         let media = MediaRef::image("a", "owner", "/media/source/one").unwrap();
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn does_not_keep_partial_images_or_other_files() {
+    fn does_not_cache_partial_images_or_non_image_responses() {
         let device = Device::new(2 * BLOCK as usize);
         device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
         let cut = device.image("/media/image/one");
@@ -679,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn does_not_keep_an_image_that_loads_during_a_sign_out() {
+    fn does_not_cache_image_fetched_during_sign_out() {
         let device = Device::new(2 * BLOCK as usize);
         device.server.pace.store(100, Ordering::SeqCst);
         let store = device.store.clone();

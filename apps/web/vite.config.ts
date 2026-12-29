@@ -28,7 +28,7 @@ const cacheExcludes = [
 
 type NativePlatform = "windows" | "android";
 
-/** Builds the pages that the host for a platform embeds. */
+/** Builds the web pages embedded by the native host for a platform. */
 const nativePages = (platform: NativePlatform) => ({
   command: `vp build --mode ${platform}`,
   dependsOn: ["build"],
@@ -43,9 +43,9 @@ const nativePages = (platform: NativePlatform) => ({
 });
 
 /**
- * Packages all that the host for a platform embeds. Building the pages clears their directory, so the
- * playback host bundle is written alongside them afterwards. Kept as a separate task because it
- * consumes build outputs excluded from other tasks' inputs.
+ * Packages all web and playback host artifacts embedded by the native host for a platform. Building
+ * the pages clears the output directory, so the playback host bundle is written afterward. Kept as
+ * a separate task because it consumes build outputs excluded from other tasks' inputs.
  */
 const nativeApp = (platform: NativePlatform) => ({
   command: `fetchlet build dist/playback-host/player.mjs --out dist/native/${platform}/playback --backend quickjs --require crypto`,

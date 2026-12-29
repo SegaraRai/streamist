@@ -15,7 +15,7 @@ it.each<[Load<"all", "some">, ReturnType<typeof appearance>, "all" | "some" | nu
   [{ status: "ready", value: "all", refresh: { status: "due" } }, "shown", "all", null],
   [{ status: "ready", value: "all", refresh: loading }, "shown", "all", null],
   [{ status: "ready", value: "all", refresh: failed }, "outdated", "all", null],
-])("tells %o apart", (load, looks, toShow, toRelyOn) => {
+])("classifies %o load states", (load, looks, toShow, toRelyOn) => {
   expect(appearance(load)).toBe(looks);
   expect(shown(load)).toBe(toShow);
   expect(fresh(load)).toBe(toRelyOn);
@@ -24,11 +24,11 @@ it.each<[Load<"all", "some">, ReturnType<typeof appearance>, "all" | "some" | nu
   expect(failureOf(load)?.error ?? null).toBe(text.includes("why") ? "why" : null);
 });
 
-it("gives out no value without telling the cases apart", () => {
+it("requires narrowing the discriminated union before accessing value", () => {
   const load = { status: "partial", value: "some", rest: loading } as Load<"all", "some">;
-  // @ts-expect-error -- there may be none
+  // @ts-expect-error -- value may not exist on all union variants
   expect(load.value).toBe("some");
-  // @ts-expect-error -- some of it is not all of it
+  // @ts-expect-error -- partial value is not assignable to full value
   const all: "all" | null = shown(load);
   expect(all).toBe("some");
 });

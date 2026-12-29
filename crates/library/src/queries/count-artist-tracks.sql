@@ -1,4 +1,4 @@
--- An artist credits a work once in this table, but a track also through its album.
+-- An artist has at most one credit row per entity, but tracks also inherit credits from their album.
 -- @type performed u32
 -- @type credited u32
 SELECT COUNT(*) FILTER (WHERE performs) AS performed, COUNT(*) AS credited FROM (

@@ -6,7 +6,7 @@ use streamist_search::{fold_text, is_han, letters_of, name_sort_key};
 
 use crate::{Result, queries::*};
 
-/// What is selected and searched by; `PublicLibraryEntity` has the rest.
+/// Subset of entity fields indexed for querying and search; `PublicLibraryEntity` holds the full schema.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Entity<'a> {
@@ -51,7 +51,7 @@ struct Credit {
     role: String,
 }
 
-/// What the texts of an item are made of.
+/// Fields used to build an item's searchable text index.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Named {
@@ -116,7 +116,7 @@ impl<'a> Store<'a> {
 
     pub fn clear(&self) -> Result<()> {
         let copy = self.copy;
-        // Without the rest, which goes by the foreign keys, one row at a time.
+        // Child tables are cleared explicitly instead of relying on row-by-row ON DELETE CASCADE.
         ClearHidden { copy }.run(self.transaction)?;
         ClearSearched { copy }.run(self.transaction)?;
         ClearCredit { copy }.run(self.transaction)?;
@@ -125,14 +125,14 @@ impl<'a> Store<'a> {
         Ok(())
     }
 
-    /// Takes over a change on the server: entities that are new or different, and the IDs of those
-    /// that are gone. Edits that wait to be sent stay in front of it.
+    /// Applies a server delta (upserted entities and deleted IDs) while preserving any pending local
+    /// edits as an overlay.
     pub fn apply<'v>(
         &self,
         entities: impl IntoIterator<Item = &'v str>,
         deleted: impl IntoIterator<Item = &'v str>,
     ) -> Result<()> {
-        // What is shown in place of hidden entities.
+        // Pending local entities currently shadowing server state.
         let pending = ListPending { copy: self.copy }.run(self.transaction)?;
         self.reveal()?;
         self.write(entities, deleted)?;
@@ -145,8 +145,8 @@ impl<'a> Store<'a> {
         )
     }
 
-    /// Compares what the copy has with the IDs of all that it should have. Returns those it lacks, and
-    /// those it has besides. Edits that wait to be sent do not count.
+    /// Diffs stored server entity IDs against the expected IDs, returning `(missing, extra)` while
+    /// ignoring pending local edits.
     pub fn compare(&self, ids: &[String]) -> Result<(Vec<String>, Vec<String>)> {
         let mut held: HashSet<String> = ListHeld { copy: self.copy }
             .run(self.transaction)?
@@ -156,8 +156,7 @@ impl<'a> Store<'a> {
         Ok((missing, held.into_iter().collect()))
     }
 
-    /// Shows these entities, and none for these IDs, in place of what the server has, instead of
-    /// those given before.
+    /// Replaces the pending-edits overlay with the given upserted entities and deleted IDs.
     pub fn set_pending<'v>(
         &self,
         entities: impl IntoIterator<Item = &'v str>,
@@ -167,7 +166,7 @@ impl<'a> Store<'a> {
         self.hide(entities, deleted)
     }
 
-    /// Shows what the server has again.
+    /// Clears the pending-edits overlay and restores the underlying server state.
     pub fn reveal(&self) -> Result<()> {
         let hidden = TakeHidden { copy: self.copy }.run(self.transaction)?;
         self.write(
@@ -291,7 +290,7 @@ impl<'a> Store<'a> {
         Ok(n)
     }
 
-    /// Writes the texts of these items, and of those that show the name of one of them.
+    /// Rebuilds search text entries for the changed items and any items referencing their names.
     fn write_texts(&self, changed: &[i64]) -> Result<()> {
         let shown = ListShownWith {
             copy: self.copy,
@@ -351,7 +350,7 @@ impl<'a> Store<'a> {
     }
 }
 
-/// The names that texts repeat.
+/// Cache of artist and album names reused across multiple items' search texts.
 struct Names<'a> {
     store: &'a Store<'a>,
     artists: HashMap<String, Artist>,

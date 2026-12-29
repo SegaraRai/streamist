@@ -29,7 +29,7 @@
   import { enterList } from "#lib/ui/arrow-focus.ts";
   import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
-  /** How long typing rests before the server is asked. */
+  /** Debounce delay (ms) after typing before querying the server. */
   const SEARCH_PAUSE_MS = 150;
 
   const KINDS = ["album", "artist", "playlist", "track"] as const satisfies LibrarySearchKind[];
@@ -46,7 +46,7 @@
   let container = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
 
-  /** What was searched for last, which follows typing with a pause. */
+  /** Debounced search query string. */
   let sought = $state(untrack(() => query));
 
   $effect(() => {
@@ -74,7 +74,7 @@
     results !== null && (query !== sought || found.state.status === "partial"),
   );
 
-  /** Everything found, to play on through: the list holds only what was drawn. */
+  /** Full playback context for search results, since the virtualized list only holds rendered items. */
   const foundQueue = queueOf(app.library, () => ({
     of: "search",
     q: results?.query ?? sought,
@@ -90,7 +90,7 @@
   /** Active result kind filter, cleared when the current query has no matches of that kind. */
   const kind = $derived(foundKinds.find((item) => item === chosenKind) ?? null);
   const total = $derived(foundKinds.reduce((sum, item) => sum + results!.counts[item], 0));
-  /** What was found of the kind; while that is on its way, what is known of it with places for the rest. */
+  /** Search results for the selected kind, padded with placeholders to the known count while loading. */
   const collections = $derived.by((): readonly (Collection | undefined)[] => {
     if (!results || kind === "track") {
       return [];
@@ -352,11 +352,7 @@
           <Trans>Results for “<strong>{answered.query}</strong>” ({app.formatCount(total)})</Trans>
         </p>
         {#if foundKinds.length > 1}
-          <div
-            {...style("flex mt-5 flex-wrap gap-2")}
-            role="group"
-            aria-label={$t`Kind of results`}
-          >
+          <div {...style("flex mt-5 flex-wrap gap-2")} role="group" aria-label={$t`Result type`}>
             {#each [null, ...foundKinds] as item}
               <button
                 {...style(
@@ -393,7 +389,7 @@
                 {collections}
                 {...kind && kind !== "track" && { kind }}
                 ondraw={(start, end) => {
-                  // While another kind is on its way, places are not those of the list.
+                  // Do not report rendered ranges while switching kinds, as placeholder indices do not match the new list.
                   if (found.state.status === "ready") {
                     found.drawCollections(start, end);
                   }

@@ -2,8 +2,8 @@ import type { SqlStorage, SqlStorageValue } from "@cloudflare/workers-types";
 import type { Query } from "reylo";
 
 /**
- * Runs a query and gives its rows one by one, so that they are never in memory at once, as `runSync`
- * would have them.
+ * Executes a query and yields rows lazily as an iterator, avoiding loading the full result set into
+ * memory like `runSync`.
  */
 export function* eachRow<Params, Row>(
   sql: SqlStorage,

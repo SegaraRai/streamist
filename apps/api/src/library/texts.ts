@@ -18,13 +18,13 @@ import listTracksToWrite from "./queries/texts/list-tracks-to-write.sql";
 import updateTextsState from "./queries/texts/update-texts-state.sql";
 import upsertText from "./queries/texts/upsert-text.sql";
 
-/** Raise it when `foldText`, `nameSortKey` or the searched fields change; all are then written anew. */
+/** Bump when `foldText`, `nameSortKey`, or indexed search fields change to trigger a full rebuild. */
 const TEXTS_VERSION = 1;
 
-/** Entities whose texts are written at a time. */
+/** Batch size for writing entity search texts. */
 const STEP = 1_000;
 
-/** What `searchReadings` have readings for. */
+/** Characters for which `searchReadings` can generate readings. */
 const READABLE = /\p{Script=Han}/u;
 
 interface NamedArtist {
@@ -175,9 +175,10 @@ class TextWriter {
 }
 
 /**
- * Brings `library_texts` up to date: what is searched for, folded, and what artists and playlists are
- * sorted by. JavaScript computes both, so instead of triggers, readers of the table call this first.
- * It follows `entity_changes`; a changed artist or album also renews whatever shows its name.
+ * Updates `library_texts` with folded search text and sort keys for artists and playlists. Because
+ * both are computed in JavaScript rather than SQL triggers, readers call this first. Tracks
+ * incremental updates via `entity_changes`; modifying an artist or album also refreshes dependent
+ * entities that index its name.
  */
 export function refreshTexts(lib: LibraryDurableObject): void {
   const state = getTextsState.runSync(lib.sql);

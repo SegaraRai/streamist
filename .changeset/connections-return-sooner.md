@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-The app notices within seconds that the connection is back, however long it was gone and even while a VPN hides from the browser that it was.
+The app now detects network reconnection within seconds regardless of how long the connection was lost, even when a VPN prevents the browser from reporting offline/online state changes.

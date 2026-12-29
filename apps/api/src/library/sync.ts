@@ -19,7 +19,7 @@ import type { LibraryCaller } from "./types.ts";
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
-/** Prunes receipts that no retry asks for any more: its base revision has long passed. */
+/** Prunes expired mutation receipts whose base revision is too old to be retried. */
 export function pruneReceipts(lib: LibraryDurableObject, now = Date.now()): void {
   pruneMutationReceipts.runSync(lib.sql, {
     cutoff: now - RECEIPT_RETENTION_MILLIS,

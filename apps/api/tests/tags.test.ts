@@ -10,7 +10,7 @@ import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 import { projectedLibrary } from "./whole-library.ts";
 
-/** What a caller sees of the library. */
+/** Creates a profile-scoped library view for the caller. */
 const projected = (library: LibraryDurableObject, caller: LibraryCaller) =>
   projectedLibrary(library, requestedProfile(library, caller));
 

@@ -2,4 +2,4 @@
 "@streamist/native": patch
 ---
 
-The Android app sends what pages submit, such as edits, together with its contents. Its WebView left these out, so that the server refused them.
+The Android app now forwards request bodies (such as metadata edits) from the WebView instead of dropping them and causing the server to reject requests.

@@ -31,7 +31,7 @@ import {
 } from "../primitives.ts";
 import { ERROR_MESSAGE_MAX_LENGTH, TEXT_MAX_LENGTH } from "../text/text.ts";
 
-/** Names that one request looks up. */
+/** Maximum number of artist names accepted in a single lookup request. */
 export const ARTISTS_NAMED_MAX = 200;
 
 const success = <T extends z.ZodType>(data: T) =>
@@ -66,7 +66,7 @@ export type Session = z.infer<typeof SessionSchema>;
 
 export const GetSessionResponseSchema = apiResult(SessionSchema);
 
-/** All that a page is rendered from. */
+/** Initial data payload required to render a page. */
 export const BootstrapResponseSchema = apiResult(
   z.object({
     session: SessionSchema,
@@ -74,7 +74,7 @@ export const BootstrapResponseSchema = apiResult(
     playback: PlaybackSummarySchema.nullable(),
     /** Current player view; null when idle, or omitted when playback state is unavailable. */
     player: PlayerViewSchema.nullish(),
-    /** What the page shows of the library. */
+    /** Partial library subset required by the page view. */
     library: z.object({
       revision: RevisionSchema,
       entities: z.array(PublicLibraryEntitySchema),
@@ -83,15 +83,15 @@ export const BootstrapResponseSchema = apiResult(
   }),
 );
 
-/** Asks for entities by ID, or for the next of a type after an ID. */
+/** Request for entities by ID, or paginated entities of a given type after a cursor ID. */
 export const ReadEntitiesRequestSchema = z.union([
   z.strictObject({
     ids: z.array(z.uuid()).min(1).max(1_000),
-    /** Also what they contain: tracks, albums, credited artists, images and attachments. */
+    /** Include contained and child entities: tracks, albums, credited artists, images, and attachments. */
     contents: z.boolean().optional(),
-    /** Also what they name: the albums of tracks, and the artists and tags of both. */
+    /** Include referenced entities: albums of tracks, plus artists and tags of both. */
     names: z.boolean().optional(),
-    /** The same, and the playlists that tracks are in: what a device needs to show saved tracks. */
+    /** Include the same referenced entities as `names`, plus playlists containing the tracks (used for offline track display). */
     around: z.boolean().optional(),
   }),
   z.strictObject({
@@ -107,8 +107,8 @@ export const ReadEntitiesResponseSchema = apiResult(
     revision: RevisionSchema,
     entities: z.array(PublicLibraryEntitySchema),
     /**
-     * For a type, what to continue after. For IDs alone, the first that is not answered: ask again
-     * for it and those behind it. Null at the end.
+     * Pagination cursor. For type queries, the last returned ID to continue after; for ID queries,
+     * the first omitted ID to request in the next batch along with any remaining IDs. Null when complete.
      */
     next: z.string().nullable(),
   }),
@@ -120,40 +120,40 @@ export const LibraryRevisionResponseSchema = apiResult(
   }),
 );
 
-/** Asks for what a device has to do so that its copy of the library is up to date. */
+/** Request for incremental library changes needed to bring a local replica up to date. */
 export const LibraryChangesRequestSchema = z.object({
-  /** Which library the copy is of, as an earlier answer named it; empty for a new copy. */
+  /** Library replica identifier returned by a previous sync response, or empty for an initial sync. */
   copy: z.string().max(128).default(""),
-  /** The last change that it holds. */
+  /** Cursor of the last change applied to the local replica. */
   cursor: z.coerce.number().int().nonnegative().default(0),
   /** The revision for which it is complete, or 0. */
   revision: z.coerce.number().int().nonnegative().default(0),
-  /** What a managed profile saw then, as `visible.seen` named it. */
+  /** Previous visibility token for a managed profile, as returned in `visible.seen`. */
   seen: z.string().max(128).default(""),
 });
 
 export type LibraryChangesRequest = z.infer<typeof LibraryChangesRequestSchema>;
 
-/** One step of `LibraryChangesRequestSchema`. The native apps read it, in Rust. */
+/** Response page for `LibraryChangesRequestSchema` (consumed by the native Rust apps). */
 export const LibraryChangesResponseSchema = apiResult(
   z.object({
     copy: z.string(),
-    /** Whether to empty the copy first, since it is of another library or in another form. */
+    /** Whether to clear the local replica before applying changes (e.g., different library or incompatible schema). */
     restart: z.boolean(),
     cursor: z.int().nonnegative(),
     revision: RevisionSchema,
-    /** Whether to ask again, as the copy is not complete with this step. */
+    /** Whether more pages must be fetched to complete the sync. */
     more: z.boolean(),
     entities: z.array(PublicLibraryEntitySchema),
-    /** IDs of entities that are no more. */
+    /** IDs of deleted entities. */
     deleted: z.array(z.string()),
-    /** For a managed profile, instead of entities, which it reads by ID; null if nothing changed. */
+    /** Visibility delta for a managed profile (whose entities are fetched by ID separately); null if unchanged. */
     visible: z
       .object({
         seen: z.string(),
-        /** All that it sees, in the form of `packIds`; null if that is the same as before. */
+        /** All entity IDs visible to the profile, encoded with `packIds`; null if unchanged. */
         ids: z.string().nullable(),
-        /** Entities to read again if the copy has them. */
+        /** Entity IDs to re-fetch if present in the local replica. */
         changed: z.array(z.string()),
       })
       .nullable(),
@@ -167,7 +167,7 @@ export type LibraryChanges = Extract<
   }
 >["data"];
 
-/** A stretch of a list, with the entities that its items are and name. */
+/** Paginated slice of a list together with its item entities and their referenced entities. */
 export const LibraryListResponseSchema = apiResult(
   LibraryStretchSchema.extend({
     revision: RevisionSchema,
@@ -175,7 +175,7 @@ export const LibraryListResponseSchema = apiResult(
   }),
 );
 
-/** What a page shows; see `LibraryPartRequestSchema`. */
+/** Response payload for `LibraryPartRequestSchema`. */
 export const LibraryPartResponseSchema = apiResult(
   z.object({
     revision: RevisionSchema,
@@ -184,15 +184,15 @@ export const LibraryPartResponseSchema = apiResult(
   }),
 );
 
-/** What a profile would show; see `VisibilityPreviewRequestSchema`. */
+/** Response payload for `VisibilityPreviewRequestSchema`. */
 export const VisibilityPreviewAnswerSchema = VisibilityPreviewSchema.extend({
   revision: RevisionSchema,
   entities: z.array(PublicLibraryEntitySchema),
-  /** How many albums and tracks carry the tags, for a list of these. */
+  /** Album and track usage counts per tag. */
   tagUsage: LibraryPartSchema.shape.tagUsage,
 });
 
-/** The answer to `TrackIdsRequestSchema`. */
+/** Response payload for `TrackIdsRequestSchema`. */
 export const TrackIdsResponseSchema = apiResult(
   z.object({
     revision: RevisionSchema,
@@ -203,7 +203,7 @@ export const TrackIdsResponseSchema = apiResult(
   }),
 );
 
-/** Asks for the albums or artists whose names are the likest to that of one, to merge it into. */
+/** Request for albums or artists with the most similar names to a given collection as merge candidates. */
 export const SimilarCollectionsRequestSchema = z.object({
   kind: z.enum(["album", "artist"]),
   id: z.uuid(),
@@ -214,7 +214,7 @@ export type SimilarCollectionsRequest = z.infer<typeof SimilarCollectionsRequest
 
 export const SimilarCollectionsResponseSchema = apiResult(
   z.object({
-    /** How many others there are. */
+    /** Total number of other candidate collections. */
     total: z.int().nonnegative(),
     collections: z.array(
       z.object({
@@ -225,7 +225,7 @@ export const SimilarCollectionsResponseSchema = apiResult(
   }),
 );
 
-/** Asks for the artists that have one of these names, as an import matches them. */
+/** Request to look up artists matching any of the given names using import-matching rules. */
 export const ArtistsNamedRequestSchema = z.strictObject({
   names: z.array(z.string().max(TEXT_MAX_LENGTH)).min(1).max(ARTISTS_NAMED_MAX),
 });
@@ -276,7 +276,7 @@ export const MatchTracksRequestSchema = z.object({
 export const MatchTracksResponseSchema = apiResult(
   z.object({
     revision: RevisionSchema,
-    /** How many match; `trackIds` stops at the most that a batch edit takes. */
+    /** Total number of matching tracks; `trackIds` is capped at the batch edit limit. */
     total: z.int().nonnegative(),
     trackIds: z.array(TrackIdSchema),
   }),

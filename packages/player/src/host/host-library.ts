@@ -10,17 +10,17 @@ import { FetchedTracks } from "../fetched-tracks.ts";
 async function read<T>(answer: Promise<Response>): Promise<T> {
   const response = await answer;
   if (!response.ok) {
-    throw new Error(`The library answered with status ${String(response.status)}`);
+    throw new Error(`Library request failed with status ${String(response.status)}`);
   }
   return ((await response.json()) as { data: T }).data;
 }
 
 /**
- * The library as the host's player sees it. It asks as pages do, so that the host answers from this
- * device or, as long as the library is not here, has the server answer.
+ * Library adapter for the host player. Issues the same API requests as web pages so the host
+ * serves them from local storage when synced, or proxies them to the server otherwise.
  */
 export class HostLibrary extends FetchedTracks implements PlayerLibrary {
-  /** Not held in memory; `fetcher` gets those that are played. */
+  /** Empty because tracks are not held in memory; `fetcher` loads played tracks on demand. */
   readonly tracks = [];
   readonly fetcher = this;
 
@@ -54,8 +54,7 @@ export class HostLibrary extends FetchedTracks implements PlayerLibrary {
         },
       },
       {
-        // Little, as phones give the player little memory, but one request for what the queue fetches
-        // at once.
+        // Keep cache small for mobile memory limits while fitting a single queue prefetch batch in one request.
         step: 100,
         kept: 200,
         cell: plainCell,

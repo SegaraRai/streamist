@@ -55,14 +55,14 @@ export const PlayerViewSchema = z.object({
 
 export type PlayerView = z.infer<typeof PlayerViewSchema>;
 
-/** What a player view asks of the library that the profile sees. */
+/** Library interface required to build a `PlayerView` for a profile. */
 export interface PlayerLibrary {
-  /** Returns those of these tracks that it holds. */
+  /** Returns the subset of `ids` present in the library. */
   tracks(ids: readonly TrackId[]): ReadonlySet<string>;
   resolve: ContextResolver;
 }
 
-/** Answers from a library that is in memory. */
+/** Creates a `PlayerLibrary` backed by an in-memory `LibraryIndex`. */
 export function playerLibraryOf(library: LibraryIndex): PlayerLibrary {
   const held = new Set<string>(library.tracks.map(({ id }) => id));
   // Built only to resolve a referenced context.

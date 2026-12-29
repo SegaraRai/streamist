@@ -4,7 +4,7 @@
 
   import type { Loadable } from "./load.ts";
 
-  /** Tells beside the buttons of a form why it cannot be edited yet. */
+  /** Status message displayed beside form buttons while the form is loading or failed to load. */
   let {
     of,
   }: {

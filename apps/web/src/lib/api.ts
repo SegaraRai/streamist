@@ -150,7 +150,7 @@ export async function getSystemReadiness(client: ClientContext) {
   );
 }
 
-/** Reads a stretch of a list or of search results, with the entities it names. */
+/** Fetches a page of a list or search results along with its referenced entities. */
 export async function readList(
   client: ClientContext,
   { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
@@ -171,7 +171,7 @@ export async function readList(
   );
 }
 
-/** Reads what the page of a view shows. */
+/** Fetches the library data for a view. */
 export async function readPart(client: ClientContext, view: LibraryView, signal?: AbortSignal) {
   const params = new URLSearchParams({ view });
   return unwrap(
@@ -181,7 +181,7 @@ export async function readPart(client: ClientContext, view: LibraryView, signal?
   );
 }
 
-/** Reads entities by ID with what they name, or with all that they contain. */
+/** Fetches entities by ID, along with their referenced entities or full contents. */
 export async function readEntities(
   client: ClientContext,
   ids: readonly string[],
@@ -200,7 +200,7 @@ export async function readEntities(
   ).entities;
 }
 
-/** Lists the tracks that playing something plays. */
+/** Lists the track IDs for a playback context in playback order. */
 export async function readTrackIds(client: ClientContext, request: TrackIdsRequest) {
   const params = Object.entries(request).flatMap(([name, value]) =>
     value === undefined ? [] : [[name, value]],
@@ -216,7 +216,7 @@ export async function readTrackIds(client: ClientContext, request: TrackIdsReque
   };
 }
 
-/** Finds the albums or artists whose names are the likest to that of one. */
+/** Finds albums or artists with names most similar to the given one. */
 export async function readSimilar(client: ClientContext, kind: "album" | "artist", id: string) {
   const params = new URLSearchParams({
     kind,
@@ -229,7 +229,7 @@ export async function readSimilar(client: ClientContext, kind: "album" | "artist
   );
 }
 
-/** Finds the artists that have one of these names, or an alias alike. */
+/** Finds artists matching any of the given names or aliases. */
 export async function readArtistsNamed(client: ClientContext, names: readonly string[]) {
   return unwrap(
     ArtistsNamedResponseSchema.parse(
@@ -244,8 +244,8 @@ export async function readArtistsNamed(client: ClientContext, names: readonly st
 }
 
 /**
- * Follows the library on the server. The host of a native app brings its copy of the library up to
- * date before it answers. What shows the library learns of changes by `LibraryState.reload`.
+ * Syncs the library revision with the server. On native apps, the host updates its local copy
+ * before responding. Active views learn of changes via `LibraryState.reload`.
  */
 export async function followLibrary(client: ClientContext, userId: string): Promise<void> {
   const { revision } = unwrap(
@@ -254,7 +254,7 @@ export async function followLibrary(client: ClientContext, userId: string): Prom
   await noteRevision(client, userId, revision);
 }
 
-/** Has the host of a native app copy the library again from the start. */
+/** Instructs the native app host to re-sync the library from scratch. */
 export async function forgetLibraryCopy(client: ClientContext): Promise<void> {
   await requestJson(client, "/library/copy", {
     method: "DELETE",
@@ -262,8 +262,8 @@ export async function forgetLibraryCopy(client: ClientContext): Promise<void> {
 }
 
 /**
- * Gives the host of a native app what edits that wait to be sent make of the library. Returns false
- * as long as it has no copy of the library that could show them.
+ * Sends pending local edits to the native app host so they are reflected in queries. Returns false
+ * if the host does not yet have a local library copy.
  */
 export async function givePendingEdits(
   client: ClientContext,
@@ -303,7 +303,7 @@ export async function givePendingEdits(
   return answer.data.shown;
 }
 
-/** Notes the revision that this device last heard of, for all of its tabs. */
+/** Records the last known library revision on this device across all tabs. */
 async function noteRevision(
   client: ClientContext,
   userId: string,

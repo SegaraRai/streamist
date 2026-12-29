@@ -15,28 +15,28 @@ import { Answer } from "#lib/loading/answer.svelte.ts";
 import type { Load } from "#lib/loading/load.ts";
 import type { ReportFailure } from "#lib/loading/turns.svelte.ts";
 
-/** Items per request, which start at multiples of it. Pages come with the first of them. */
+/** Page size for list requests (offsets are multiples of this; SSR includes the first page). */
 export const STRETCH = PART_LIST_LENGTH;
 
-/** How far beyond what is drawn to read, so that slow scrolling meets no gaps. */
+/** Number of items to prefetch beyond the rendered range to avoid gaps during scrolling. */
 const AHEAD = 60;
 
-/** While scrolling, what is drawn is read this often; what passes in between is skipped. */
+/** Throttle interval (ms) for fetching visible ranges during scrolling, skipping intermediate positions. */
 const DRAW_MS = 80;
 
-/** Requests under way at a time, so that scrolling fast does not queue up what has passed. */
+/** Maximum concurrent page requests, preventing fast scrolling from queueing stale ranges. */
 const AT_ONCE = 4;
 
-/** What a list holds; another `query` or other `kinds` make another list. */
+/** Parameters identifying a list; changing `query` or `kinds` defines a distinct list. */
 export interface ListSubject {
   kinds: readonly ListKind[];
-  /** Lists what a search finds instead of everything. */
+  /** Filter items by search query instead of listing all. */
   query?: string;
-  /** Lists what was changed last first. */
+  /** Sort by most recently updated first. */
   order?: "recent";
 }
 
-/** A stretch of a list as pages show it. */
+/** A single page of list items. */
 export interface ListStretch<T> {
   total: number;
   counts?: KindCounts;
@@ -44,10 +44,10 @@ export interface ListStretch<T> {
   items: readonly T[];
 }
 
-/** What a list shows, and which subject that answers. */
+/** Loaded list state paired with the query subject it corresponds to. */
 export interface ListAnswer<T, S = ListSubject> {
   subject: S;
-  /** Those that are `undefined` were not drawn yet. */
+  /** Sparse item array; `undefined` entries have not been fetched yet. */
   items: readonly (T | undefined)[];
   counts: KindCounts | null;
 }
@@ -61,9 +61,9 @@ export type ReadStretch<T, S = ListSubject> = (
   signal: AbortSignal,
 ) => Promise<ListStretch<T>>;
 
-/** Reads stretches from the server, picking the items out of what came with them. */
+/** Fetches list pages from the server and extracts items from the response. */
 export function serverStretches<T extends { id: string }>(
-  /** Asked for with each request, as state is made before its client is known. */
+  /** Resolved on each request because state is initialized before the API client is available. */
   client: () => ClientContext,
   pick: (contents: LibraryContents) => readonly T[],
 ): ReadStretch<T> {
@@ -78,7 +78,7 @@ export function serverStretches<T extends { id: string }>(
   };
 }
 
-/** Picks the items of a stretch out of what came with them. */
+/** Extracts the ordered items for a page from the API response. */
 export function stretchOf<T extends { id: string }>(
   {
     entities,
@@ -101,7 +101,7 @@ export function stretchOf<T extends { id: string }>(
         view: "none",
         counts: {
           ...counts,
-          // Lists have none, and tell nothing of the library.
+          // List responses do not contain full library counts.
           tag: 0,
         },
         trackCounts,
@@ -119,8 +119,8 @@ export function stretchOf<T extends { id: string }>(
 }
 
 /**
- * A list that stays on the server: it knows how long it is, and holds only the stretches that were
- * drawn. What it does not hold yet is `undefined`.
+ * Server-backed paginated list that tracks total length and caches only fetched pages (`undefined`
+ * for unfetched indices).
  */
 export class RemoteList<T, S extends object = ListSubject> extends Answer<
   ListAnswer<T, S>,
@@ -130,19 +130,19 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
   readonly #stretch: number;
   #subject: S | null = null;
   #key = $state<string | null>(null);
-  /** The key of what `#answer` answers, which trails behind while another subject is read. */
+  /** Cache key for `#answer`, which lags behind while a new subject is loading. */
   #answeredKey = $state<string | null>(null);
   #answer = $state.raw<ListAnswer<T, S> | null>(null);
-  /** Indexes of the stretches that are held or on their way. */
+  /** Page indices that are currently cached or in flight. */
   #asked = new Set<number>();
   #window = { start: 0, end: 0 };
   #timer: ReturnType<typeof setTimeout> | undefined;
   #revision = 0;
-  /** Answers that wait for the others of their turn, so that no row that is drawn goes blank. */
+  /** Buffered page responses waiting for all in-flight pages of the current batch so visible rows do not flicker blank. */
   #arrived: Map<number, ListStretch<T>> | null = new Map();
-  /** Whether the first answers leave the other items as they are. */
+  /** Whether incoming pages merge into existing cached items rather than replacing them. */
   #stays = false;
-  /** The same for the turn to come. */
+  /** Same merge behavior for the next request batch. */
   #stay = false;
 
   constructor(
@@ -152,7 +152,7 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
       stretch = STRETCH,
       onfail,
     }: {
-      /** What it shows, unless `open` is to tell. */
+      /** Initial query subject used before `open` is called. */
       subject?: S;
       stretch?: number;
       onfail?: ReportFailure | undefined;
@@ -168,8 +168,8 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
   }
 
   /**
-   * While another subject is read, the last answer stands in for it as a part. Where that cannot be
-   * read, the last answer would only mislead.
+   * Exposes the previous result as partial data while a new subject loads, unless the new request
+   * failed.
    */
   get state(): Load<ListAnswer<T, S>, ListAnswer<T, S>> {
     if (this.#key === null) {
@@ -191,13 +191,13 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
   }
 
   /**
-   * Shows `subject`, keeping what is shown until its first items arrive. With `stay`, the list shows
-   * the same items in another light: it stays where it is, and they are shown until they are read.
+   * Switches to `subject`, retaining current items until the first page arrives. With `stay`,
+   * preserves the scroll position and existing items while refreshing in place.
    */
   open(subject: S, { stay = false }: { stay?: boolean } = {}): void {
     const key = JSON.stringify(subject);
     if (key === untrack(() => this.#key)) {
-      // Opened again, a list that could not be read is tried again.
+      // Retry a previously failed list when reopened.
       if (untrack(() => this.turns.failed || this.turns.outdated)) {
         this.refresh();
       }
@@ -212,7 +212,7 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
     this.refresh();
   }
 
-  /** Takes the first stretch, which came with the page. */
+  /** Seeds the list with the initial page from SSR. */
   prime(stretch: ListStretch<T>): void {
     untrack(() => {
       this.settle();
@@ -223,7 +223,7 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
     });
   }
 
-  /** Reads what is drawn. What is shown stays until all of it is there. */
+  /** Refreshes the currently rendered pages, keeping existing items visible until all responses arrive. */
   protected read(): void {
     this.#asked = new Set();
     this.#arrived = new Map();
@@ -242,7 +242,7 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
     this.#timer = undefined;
   }
 
-  /** Tells what is drawn, so that it and what is near it is read. */
+  /** Updates the rendered range and fetches any missing pages within the overscan window. */
   draw(start: number, end: number): void {
     this.#window = {
       start,
@@ -264,7 +264,7 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
 
   #loadWindow(): void {
     if (this.#answeredKey !== this.#key) {
-      // The first stretch tells how long the list is.
+      // Fetch the first page to determine total list length.
       void this.#load(0);
       return;
     }
@@ -304,14 +304,14 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
       },
     );
     if (!answered) {
-      // Drawing it again tries again.
+      // Allow retrying the page if it is rendered again.
       asked.delete(index);
     }
   }
 
   #take(index: number, stretch: ListStretch<T>): void {
     if (this.#revision !== 0 && stretch.revision !== this.#revision) {
-      // The library changed in between, which may have moved items across stretches.
+      // The library revision changed in flight, which may have shifted items across page boundaries.
       this.refresh();
       return;
     }
@@ -328,12 +328,12 @@ export class RemoteList<T, S extends object = ListSubject> extends Answer<
     this.#show(this.#arrived, this.#stays ? this.#items : []);
     this.#arrived = null;
     if (this.#window.end > 0) {
-      // It may have been scrolled on while this was on its way.
+      // The viewport may have scrolled while this page was in flight.
       this.#loadWindow();
     }
   }
 
-  /** Shows stretches of the same revision, along with what is held. */
+  /** Merges pages from the same revision into the cached items. */
   #show(
     stretches: Iterable<readonly [number, ListStretch<T>]>,
     held: readonly (T | undefined)[],

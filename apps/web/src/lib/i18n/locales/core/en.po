@@ -278,7 +278,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:479
+#: src/lib/state.svelte.ts:478
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -526,7 +526,7 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
-#: src/lib/state.svelte.ts:405
+#: src/lib/state.svelte.ts:404
 msgid "Sync failed"
 msgstr "Sync failed"
 

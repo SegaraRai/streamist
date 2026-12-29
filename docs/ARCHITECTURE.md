@@ -16,8 +16,8 @@
 - **Query sandbox Durable Object**: one per account and profile. It stores a copy of only the
   data visible to that profile and executes the read-only SQL for `streamist library query` and
   the `query_library` agent tool, isolating queries from the primary Library Durable Object. Before
-  each query it copies what changed since the last one, following the library's `entity_changes`. It
-  expires and deletes itself one day after the last query.
+  each query, it applies incremental updates since the previous query by reading the library's
+  `entity_changes` table. It expires and deletes itself one day after the last query.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
   Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.
@@ -104,31 +104,31 @@ the requested view. The Library Durable Object selects only the entities needed 
 (`library-part` in `packages/core`), keeping memory usage within the Workers 128 MB limit and
 preventing page payloads from growing with library size. The app layout initializes `AppState` with
 the bootstrap response on both the server and the browser, and pages and dialogs read exclusively
-from `AppState` so SSR and client rendering match. What the response has
-is put among the answers that pages ask for, so that nothing is read twice, and an empty state shows
-only once an answer tells that there is nothing. The bootstrap response also includes the current player view, fetched once from the
+from `AppState` so SSR and client rendering match. The bootstrap response seeds the client query
+cache so data is not fetched twice, and an empty state is rendered only once a response confirms
+there are no results. The bootstrap response also includes the current player view, fetched once from the
 Playback Durable Object during SSR (not during client-side navigation).
 
-After that, pages ask for each view they show, again whenever the library changes. In the native
-apps the host answers these requests, online and offline, from its copy of the whole library; it
-passes them on to the server as long as the first copy is not complete. Browsers ask the server, and
-offline show the tracks they saved. `LibraryState` hides the difference: a `LibraryReader` answers,
-either `ServerLibrary` or, in browsers that are offline, `DeviceLibrary`.
+After initial load, pages request each view they render and refetch whenever the library changes. In
+the native apps, the host serves these requests (both online and offline) from its local SQLite
+replica of the library, forwarding requests to the server until the initial sync completes. Browsers
+query the server when online and display saved tracks when offline. `LibraryState` abstracts this
+behind a `LibraryReader`: either `ServerLibrary` or, when a browser is offline, `DeviceLibrary`.
 
-What other pages read, such as the trash, the playback history and the settings, is kept the same way
-(`OneAnswer` in `loading/one-answer.svelte.ts`), once per account and profile. The server reads it
-with the page. Opened in the browser, a page does not wait for it: it shows what was kept, or
-placeholders, and reads it again.
+Data for other pages—such as trash, playback history, and settings—is cached the same way
+(`OneAnswer` in `loading/one-answer.svelte.ts`), scoped per account and profile. The server fetches
+it during SSR. On client navigation, the page does not block on the request: it renders cached data
+or placeholders immediately and revalidates in the background.
 
-Components do not keep track of requests themselves; `src/lib/loading` does it for them. `Turns`
-decides which answers still count when requests outrun each other or the library changes, `Loaded`
-holds one value that is read, and `Task` runs what the user does, such as saving a form. What there
-is of something that is read is a `Load`: nothing yet, a failure, a part, or all of it, perhaps out
-of date. Its value can only be taken out after telling these apart, a part has a type of its own,
-and `WholeContents` is required wherever something missing would mislead, such as in dialogs that
-merge or split. `appearance` decides how each case looks, for `LoadState`, `ListLoading` and
-`MenuLoading` alike. Dialogs that edit read the entity again first, so that they do not save over
-changes that a list has not shown yet.
+Components do not track requests themselves; `src/lib/loading` handles request lifecycle. `Turns`
+discards stale responses when requests complete out of order or the library changes, `Loaded` holds
+a fetched value, and `Task` manages user-triggered async actions such as saving a form. Fetched
+state is represented by `Load`: pending, failed, partial, or complete (optionally stale). Callers
+must discriminate these states before accessing the value; partial results have a distinct type, and
+`WholeContents` is required wherever incomplete data would be misleading (such as merge or split
+dialogs). `appearance` maps each state to its UI presentation for `LoadState`, `ListLoading`, and
+`MenuLoading`. Edit dialogs open immediately with known data, but refetch the entity before it can be
+saved, so they do not overwrite newer changes not yet reflected in a list.
 
 Data specific to a single page—such as trash, sign-ins, or members—is excluded from `AppState`.
 Instead, a page-level remote query (`*.remote.ts`) fetches it using the page's credentials, and
@@ -142,12 +142,13 @@ read `localStorage` immediately on load. Theme selection is applied before first
 inline script in `<head>` without needing a cookie.
 
 When offline, the web service worker responds to all navigations with a single cached page,
-`/offline`. That page loads what the browser keeps from Dexie into the initial app query and navigates to
-the requested route; library pages themselves are never cached, so that they are not stale. A browser keeps only the
-saved tracks with their albums, artists, tags and playlists (`SavedLibrary`), read again once the
-library changed, and does not edit offline. In the native apps, edits wait in the command queue: the
-page computes what they make of the entities, and the host shows that in place of its own until they
-are sent. The app shell is cached per release, and the previous release's cache is retained until the
+`/offline`. That page loads the locally stored metadata from Dexie into the initial app query and
+navigates to the requested route; library pages themselves are never cached, preventing stale
+snapshots. Browsers store only saved tracks and their related albums, artists, tags, and playlists
+(`SavedLibrary`), refreshed when the library changes, and do not support offline editing. In the
+native apps, offline edits are queued in the command queue: the web layer computes the optimistic
+entity state and passes it to the host to overlay on local query results until the edits are
+flushed. The app shell is cached per release, and the previous release's cache is retained until the
 new cache is complete. Cached media is served only to pages whose active profile is
 authorized to read it, enforced via an allow-list that the page sends to the service worker.
 
@@ -162,17 +163,19 @@ stored in SQLite (`offline.db`), and media files are stored alongside it in the 
 directory under one per-account folder shared across profiles. Downloads continue regardless of
 which page is open.
 
-The host also keeps a copy of the library that each profile sees, in tables that `crates/library`
-selects and searches. When a page asks for the revision, the host first reads `/library/changes` step
-by step (`offline/sync.rs`) from where its copy is. The owner's copy gets the entities that changed; a
-managed profile's gets the IDs of all that it sees whenever that differs, and reads what it lacks.
-The server starts a copy anew when it is of another library or when what entities hold changed. For
-pages to render while the server is unreachable, the host answers `/api/bootstrap` from its copy with
-the last session, and tags what it cannot answer with `x-streamist-offline`. The API transport converts tagged
-responses into the same `TypeError` that a failed browser `fetch` throws, so both platforms share
-the same offline handling. The host also keeps played music and shown images, including originals,
-in two size-limited disk caches (`src/media_store`), since WebViews do not cache what custom
-protocols serve across restarts, and on Android not at all. Signing out deletes the account's
+The host also maintains a local SQLite replica of each profile's visible library, queried by
+`crates/library`. When a page requests the library revision, the host first pulls incremental
+updates from `/library/changes` in pages (`offline/sync.rs`) starting from its change cursor.
+The owner's replica receives changed entities directly; a managed profile's replica reconciles its
+visible entity IDs whenever visibility changes and fetches any missing entities. The server triggers
+a full resync if the client points to a different library or if the entity schema version has
+changed. So pages can render while the server is unreachable, the host serves `/api/bootstrap` from
+its local replica using the last known session, and tags requests it cannot serve locally with
+`x-streamist-offline`. The API transport converts tagged responses into the same `TypeError` that a
+failed browser `fetch` throws, so both platforms share the same offline handling. The host also
+caches played audio and loaded images (including originals) in two size-limited disk caches
+(`src/media_store`), since WebViews do not persist responses from custom protocols across restarts
+(and on Android do not cache them at all). Signing out deletes the account's
 offline records, cached library, and media files.
 
 Exported files use self-authorized URLs so external download managers can fetch them: single
@@ -197,7 +200,8 @@ to a browser.
 
 Profiles are sparse visibility policies inside the owning Library Durable Object, not accounts
 or media namespaces. A request carries its active profile as authorization context, which the
-Durable Object turns into conditions of its queries (`scope.ts`), also those that authorize media. Track rules override
+Durable Object applies as SQL filter predicates (`scope.ts`), including in media authorization
+queries. Track rules override
 album rules, which override tag rules, which override the profile default; among tag rules an
 exclusion wins. Playlists only show visible tracks. Media URLs never contain a profile, so all
 profiles share the same cache keys. Profiles are not a security boundary.

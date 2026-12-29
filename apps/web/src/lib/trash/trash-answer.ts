@@ -3,10 +3,10 @@ import { perApp } from "#lib/loading/per-app.ts";
 
 import { getTrash } from "./trash.ts";
 
-/** Lets many deletions, here or on another device, be read once. */
+/** Debounce delay (ms) to coalesce rapid deletions into a single trash refresh. */
 const PAUSE_MS = 1000;
 
-/** What is in the trash, which changes with the library. */
+/** Cached trash contents, invalidated when the library changes. */
 export const trashOf = perApp((app) => {
   const trash = new OneAnswer(() => getTrash(app.client), {
     pause: PAUSE_MS,

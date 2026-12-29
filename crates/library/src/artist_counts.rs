@@ -18,13 +18,13 @@ pub(crate) struct ArtistCount {
 
 #[derive(Debug, Default)]
 struct Kept {
-    /// Tells apart the states of the database that a connection sees.
+    /// Distinguishes database revisions visible to a connection.
     state: (i64, i64),
     counts: HashMap<(i64, String), ArtistCount>,
 }
 
-/// Keeps what was counted for artists until the database changes. Nearly every page names artists,
-/// and one who is on much of a library takes long to count. Use it with one connection only.
+/// Caches per-artist track and album counts until the database changes. Nearly every page references
+/// artists, and counting a prolific artist is expensive. Must be used with a single connection.
 #[derive(Debug, Default)]
 pub struct ArtistCounts(Mutex<Kept>);
 
@@ -33,8 +33,8 @@ impl ArtistCounts {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Forgets what was counted before the last change. Changes that come while a page is read are
-    /// noticed by the next page.
+    /// Invalidates cached counts if the database has changed since the last read. Concurrent writes
+    /// during a read are picked up on the next request.
     pub(crate) fn refresh(&self, connection: &Connection) -> Result<()> {
         let seen = GetDatabaseState.run(connection)?;
         let state = (seen.others, seen.own);

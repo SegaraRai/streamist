@@ -4,7 +4,7 @@ import { untrack } from "svelte";
 
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 
-/** Something that the user has done, such as saving a form: one at a time, with what went wrong. */
+/** Manages a single user-triggered async action (e.g. form submission), preventing concurrent runs and tracking errors. */
 export class Task {
   #running = $state(false);
   /** Shown until the next run, or until it is set to null. */
@@ -15,8 +15,8 @@ export class Task {
   }
 
   /**
-   * Runs `action`, unless one runs already. Returns whether it succeeded; otherwise `error` tells
-   * why, in the words of `failure` where the error has none for the user.
+   * Runs `action` if not already running. Returns whether it succeeded; on error, sets `error` to
+   * the user-facing error message or `failure` as a fallback.
    */
   async run(
     action: () => void | Promise<void>,

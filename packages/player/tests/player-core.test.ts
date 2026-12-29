@@ -130,7 +130,7 @@ async function setup({ remote = false } = {}) {
     },
     sendPlays: async () => {},
   };
-  // A library on the server gives out its tracks only when asked.
+  // Remote libraries fetch tracks on demand.
   const fetched = new Map<string, Track | null>();
   const contexts = new Map<string, readonly TrackId[]>();
   const fetcher = {
@@ -270,7 +270,7 @@ it("records play history and forwards controls when playback transfers away", as
   });
 });
 
-it("plays a library that stays on the server, fetching what it needs", async () => {
+it("plays a remote library by fetching tracks on demand", async () => {
   const { player, backend, fetcher, command, session } = await setup({ remote: true });
   await command(
     {
@@ -289,7 +289,7 @@ it("plays a library that stays on the server, fetching what it needs", async () 
     currentTrackId: "b",
   });
   player.follow();
-  // The track after it turned out to be gone.
+  // The following track is missing from the library.
   expect(backend.prefetch.mock.lastCall?.[0].map(({ source }) => source)).toEqual([
     address("d"),
     address("e"),
@@ -305,7 +305,7 @@ it("starts the library when nothing was playing", async () => {
   expect(player.playQueue.context).toEqual({ kind: "library", id: null });
 });
 
-it("keeps the account's queue when its tracks cannot be read on taking over", async () => {
+it("preserves the account's queue when its tracks cannot be fetched on takeover", async () => {
   const other = await setup({
     remote: true,
   });
@@ -348,7 +348,7 @@ it("keeps the account's queue when its tracks cannot be read on taking over", as
   });
   expect(player.current).toBeNull();
 
-  // Playing on asks for them again, instead of starting something else.
+  // Pressing play retries fetching the queue tracks instead of starting a new context.
   await command(
     {
       type: "play",

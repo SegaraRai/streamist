@@ -256,16 +256,16 @@ export class LibraryDurableObject extends DurableObject<Env> {
     }, ANNOUNCE_JOBS_DELAY_MILLIS);
   }
 
-  // Library reads, as the caller's profile sees them. Pages and media stay Responses:
-  // their headers and streamed bodies are the point.
+  // Profile-scoped library reads. Page and media endpoints return Responses to preserve headers and
+  // streamed bodies.
 
   revision(): number {
     return currentRevision(this);
   }
 
   /**
-   * Answers with what rendering a page takes. With `playback`, that includes what the caller's profile
-   * plays and played last.
+   * Returns the data needed to render a page. When `playback` is true, includes the profile's
+   * current playback state and recent plays.
    */
   async bootstrap(
     caller: LibraryCaller,
@@ -315,7 +315,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return contextTrackIds(new LibraryScope(this, caller), context, startedAt);
   }
 
-  /** Reads entities by ID, with what they contain if `contents` is set, or the next of a type. */
+  /** Reads entities by ID (including related records if `contents` is set), or paginates entities of a given type. */
   entities(caller: LibraryCaller, request: ReadEntitiesRequest): Response {
     const scope = new LibraryScope(this, caller);
     const all = (entities: PublicLibraryEntity[]) => ({
@@ -343,7 +343,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** Tells a device what to do so that its copy of the library is up to date. */
+  /** Returns the next sync instructions to bring a device's local library up to date. */
   async changes(
     caller: LibraryCaller,
     library: string,
@@ -359,7 +359,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** Reads what the page of a view shows. */
+  /** Returns the library data for a view page. */
   part(caller: LibraryCaller, { view, q }: LibraryPartRequest): Response {
     const { entities, part } = libraryPart(new LibraryScope(this, caller), view, {
       query: q,
@@ -374,7 +374,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** Tells what a profile would show with rules that are not saved yet. */
+  /** Previews profile visibility for unsaved rules. */
   visibilityPreview(caller: LibraryCaller, request: VisibilityPreviewRequest): Response {
     const { entities, ...preview } = visibilityPreview(new LibraryScope(this, caller), request);
     return Response.json({
@@ -387,7 +387,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** Lists the tracks that playing something plays. */
+  /** Resolves the track list for a playback target. */
   trackIds(caller: LibraryCaller, request: TrackIdsRequest): Response {
     const { startedAt, ids } = trackIds(new LibraryScope(this, caller), request);
     return Response.json({
@@ -408,7 +408,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return ok(similarCollections(new LibraryScope(this, caller), request));
   }
 
-  /** Reads a stretch of a list or of search results for a page. */
+  /** Returns a paginated slice of a list or search results. */
   list(caller: LibraryCaller, request: LibraryListRequest): Response {
     const { entities, stretch } = libraryStretch(new LibraryScope(this, caller), request);
     return Response.json({
@@ -493,7 +493,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(404, "Track not found");
   }
 
-  /** Tells the query sandbox at `position` what to copy next. */
+  /** Returns the next sync step for the query sandbox at `position`. */
   copyStep(caller: LibraryCaller, position: CopyPosition): CopyStep {
     return copyStep(this, caller, position);
   }

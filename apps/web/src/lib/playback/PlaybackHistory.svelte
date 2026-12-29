@@ -25,7 +25,7 @@
     ...new Set(app.player.hub.session?.history?.map((item) => item.trackId) ?? []),
   ]);
   const trackOf = useTracks(app.library, () => playedIds);
-  /** Those without a track are still on their way; those that are gone are left out. */
+  /** History entries; items without a track are still loading, and deleted tracks are omitted. */
   const items = $derived(
     playedIds.flatMap((id) => {
       const track = trackOf(id);

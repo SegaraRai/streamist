@@ -4,8 +4,8 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::chars::is_space;
 
-/// A key whose plain order is that of names: width, case and kana do not matter, and numbers go by
-/// their value. `nameSortKey` of `packages/core` explains the characters between.
+/// Builds a lexicographic sort key for names: folds width, case, and kana, and pads numbers for
+/// numeric ordering. See `nameSortKey` in `packages/core` for separator details.
 #[must_use]
 pub fn name_sort_key(name: &str) -> String {
     let folded: String = ComposingNormalizerBorrowed::new_nfkc()

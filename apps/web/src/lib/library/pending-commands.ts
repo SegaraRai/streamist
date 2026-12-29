@@ -10,7 +10,7 @@ type PlaylistEntry = PublicPlaylist["entries"][number];
 
 const PENDING_ENTRY = "pending-";
 
-/** Fields of commands that name what they edit. */
+/** Command fields that reference target entity IDs. */
 const EDITED: ReadonlySet<string> = new Set([
   "albumId",
   "artistId",
@@ -50,13 +50,13 @@ export function applyPendingCommands(
   );
 }
 
-/** What edits make of entities: those that are new or different, and the IDs of those that are gone. */
+/** Result of applying pending commands: created/modified entities and deleted entity IDs. */
 export interface PendingChanges {
   readonly entities: readonly PublicLibraryEntity[];
   readonly deleted: readonly string[];
 }
 
-/** Returns what `pending` changes in `entities`, which `entitiesToEdit` selected. */
+/** Applies `pending` commands to the `entities` selected by `entitiesToEdit` and returns the diff. */
 export function pendingChanges(
   entities: readonly PublicLibraryEntity[],
   pending: readonly LibraryCommandEnvelope[],
@@ -71,8 +71,8 @@ export function pendingChanges(
 }
 
 /**
- * Selects the entities that `pendingChanges` needs: `ids`, and what belongs to, carries or lists one
- * of `referred`.
+ * Selects all entities required by `pendingChanges`: direct `ids` plus any entities belonging to,
+ * tagged with, or referencing `referred`.
  */
 export function entitiesToEdit(pending: readonly LibraryCommandEnvelope[]): {
   ids: string[];

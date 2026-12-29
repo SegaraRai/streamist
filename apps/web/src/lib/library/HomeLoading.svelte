@@ -12,7 +12,7 @@
     albums,
     tracks,
   }: {
-    /** How many the library has, or null while nothing told. */
+    /** Known entity counts in the library, or null if not yet loaded. */
     albums: number | null;
     tracks: number | null;
   } = $props();
@@ -21,7 +21,7 @@
     Array.from({ length: Math.min(known ?? most, most) }, () => undefined);
 </script>
 
-<!-- The shape of the home page, while it is on its way. -->
+<!-- Skeleton placeholder for the home page while loading. -->
 <div aria-busy="true">
   <span {...style("sr-only")} role="status">
     {$t`Loading…`}

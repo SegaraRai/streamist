@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-Placeholders show in menus and line up with the tracks of the queue and of lists, forms tell while they cannot be edited yet, and artists and profiles no longer show zero while their numbers are loading.
+Loading placeholders now appear in menus and align with track rows in lists and the playback queue. Forms indicate when they are not yet editable, and artists and profiles no longer display zero while counts are loading.

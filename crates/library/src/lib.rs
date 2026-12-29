@@ -1,6 +1,5 @@
-//! Copies of libraries on a device, one for each account and profile, in SQLite. They hold what the
-//! server shows of a library and answer the same requests, with the same JSON, as
-//! `apps/api/src/library/parts.ts` and `search.ts` do.
+//! Per-(account, profile) local SQLite replicas of the library. They mirror the server's visible
+//! library state and serve the same JSON responses as `apps/api/src/library/parts.ts` and `search.ts`.
 
 mod answer;
 mod artist_counts;

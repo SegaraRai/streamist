@@ -51,8 +51,8 @@
     label: string;
     options?: readonly ComboboxOption[];
     /**
-     * Finds the options for a text on the server, instead of among `options`, which are then those
-     * to offer before anything is typed.
+     * Remote search callback for typed queries; when provided, `options` serves as the initial list
+     * before typing.
      */
     search?: ((query: string) => Promise<readonly ComboboxOption[]>) | undefined;
     /** Label of the selected option, in case `options` does not have it. */
@@ -105,7 +105,7 @@
   const choosing = $derived(selected !== undefined);
   /** The last option chosen, which another search may not find. */
   let chosen = $state.raw<ComboboxOption | null>(null);
-  /** What `search` found last. */
+  /** Results from the most recent `search` call. */
   const found = new Loaded<{
     query: string;
     options: readonly ComboboxOption[];
@@ -170,7 +170,7 @@
     Boolean(oncreate) &&
       typing &&
       Boolean(query.trim()) &&
-      // Until the search answers, there may be one by this name.
+      // While the search is in flight, an existing option with this name may still be returned.
       (!search || results?.query === normalized(query)) &&
       !known.some((option) => normalized(option.label) === normalized(query)),
   );
@@ -182,7 +182,7 @@
     moved ?? (creatable && (ranked[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
   );
   const expanded = $derived(open && rows > 0);
-  /** Shown while there is nothing to choose from yet. */
+  /** Whether to show the loading/error status row when no options are available yet. */
   const note = $derived(
     open && rows === 0 && (isReading(found.state) || failureOf(found.state) !== null),
   );
@@ -224,7 +224,7 @@
     readings ??= await loadSearchReadings().catch(() => null);
   }
 
-  /** Asks `search` for the typed text, once typing rests for so long. */
+  /** Queries `search` with the input text after a debounce delay. */
   function lookUp(milliseconds: number) {
     if (!search) {
       return;

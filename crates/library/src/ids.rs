@@ -26,7 +26,7 @@ pub fn pack_ids(ids: &[String]) -> String {
     packed
 }
 
-/// The reverse of `packIds`, or `None` if the text is something else.
+/// Inverse of `packIds`, or `None` if the input is not valid packed UUIDs.
 #[must_use]
 pub fn unpack_ids(packed: &str) -> Option<Vec<String>> {
     let mut digits = String::with_capacity(packed.len() * 3 / 2);

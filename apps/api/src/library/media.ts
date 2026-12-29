@@ -183,7 +183,7 @@ export function resolveMediaArchive(
   return ok(plan);
 }
 
-/** Whether the profile sees something that this file belongs to. */
+/** Returns whether this file belongs to an entity visible to the profile. */
 export function canAccessMedia(
   scope: LibraryScope,
   resource: "source" | "audio" | "image",

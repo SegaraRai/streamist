@@ -4,4 +4,4 @@
 "@streamist/native": patch
 ---
 
-The image viewer loads original images from an address that stays the same, so an image you have already seen opens from the cache instead of being downloaded again.
+The image viewer now loads original images from a stable URL, so previously viewed images open from cache instead of being re-downloaded.

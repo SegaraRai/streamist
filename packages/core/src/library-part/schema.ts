@@ -9,10 +9,10 @@ export const PART_LIST_LENGTH = 96;
 /** Maximum tracks included in a partial response for a single collection. */
 export const PART_COLLECTION_TRACKS = 300;
 
-/** The most items that one request for a stretch of a list returns. */
+/** Maximum number of items returned by a single paginated list request. */
 export const LIST_STRETCH_MAX = 500;
 
-/** The kinds of things that a list or a search can hold. */
+/** Entity kinds supported by list and search queries. */
 export const LIST_KINDS = ["album", "artist", "playlist", "track"] as const;
 
 /** Additional inputs needed by specific views beyond the library index. */
@@ -23,7 +23,7 @@ export interface LibraryViewOptions {
   query?: string | undefined;
 }
 
-/** How many there are of each kind that a list or a search can hold. */
+/** Item counts per list/search entity kind. */
 const CountsSchema = z.object({
   album: z.int().nonnegative(),
   artist: z.int().nonnegative(),
@@ -74,15 +74,15 @@ export const LibraryPartSchema = z.object({
     tag: z.int().nonnegative(),
   }),
   /**
-   * Total playable track count per included collection, also of artists that are only named. It may exceed the tracks in the response, and
-   * playlists come without entries unless the view is of one.
+   * Total playable track count per included collection, including referenced-only artists. May
+   * exceed the tracks in the response, and playlist entries are omitted unless viewing that specific playlist.
    */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
   /**
    * Total tracks crediting each included artist in any role (directly or via the track's album).
    */
   creditedTrackCounts: z.record(z.string(), z.int().nonnegative()),
-  /** Albums of which each included artist is a primary artist, also of those that are only named. */
+  /** Primary album count per included artist, including referenced-only artists. */
   albumCounts: z.record(z.string(), z.int().nonnegative()),
   /** Direct album and track counts per tag, included for views that list tags. */
   tagUsage: z
@@ -102,8 +102,8 @@ export const LibraryPartSchema = z.object({
     })
     .optional(),
   /**
-   * How the lists of the page begin: the first `PART_LIST_LENGTH` items of each, in the order in which
-   * `/library/list` lists these kinds, or what the search finds of them.
+   * Initial page slices: the first `PART_LIST_LENGTH` item IDs for each list on the page, in
+   * `/library/list` order or search relevance order.
    */
   lists: z
     .array(
@@ -118,8 +118,8 @@ export const LibraryPartSchema = z.object({
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
 
 /**
- * Asks for a stretch of a list: everything of one kind in the order that its page shows, or with
- * `q` what a search finds of these kinds, the best matches first.
+ * Request for a paginated slice of a list: all items of a kind in default page order, or search
+ * matches for `q` ordered by relevance.
  */
 export const LibraryListRequestSchema = z.object({
   kinds: z
@@ -127,9 +127,9 @@ export const LibraryListRequestSchema = z.object({
     .transform((value) => value.split(","))
     .pipe(z.array(ListKindSchema).min(1).max(LIST_KINDS.length)),
   q: z.string().max(512).optional(),
-  /** Lists the tracks of this album, artist or playlist, as its page does, instead of all. */
+  /** Restricts results to tracks belonging to the specified album, artist, or playlist in its default order. */
   in: z.uuid().optional(),
-  /** Lists what was changed last first, instead of the order of its page. */
+  /** Sorts by most recently updated instead of the default page order. */
   order: z.literal("recent").optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(LIST_STRETCH_MAX).default(PART_LIST_LENGTH),
@@ -144,7 +144,7 @@ export interface LibraryListRequest {
   limit: number;
 }
 
-/** Asks for what the page of a view shows. */
+/** Request for the partial library data needed by a page view. */
 export const LibraryPartRequestSchema = z.object({
   view: LibraryViewSchema,
   q: z.string().max(512).optional(),
@@ -152,11 +152,11 @@ export const LibraryPartRequestSchema = z.object({
 
 export type LibraryPartRequest = z.infer<typeof LibraryPartRequestSchema>;
 
-/** A stretch of a list, without the entities that it names. */
+/** Paginated slice of a list containing IDs and counts without the full entity objects. */
 export const LibraryStretchSchema = z.object({
-  /** How many items the whole list has. */
+  /** Total number of items in the list. */
   total: z.int().nonnegative(),
-  /** How many items of each kind it has; for a search, of every kind, whichever were asked for. */
+  /** Item counts by kind; for search queries, includes counts for all kinds regardless of the requested filter. */
   counts: CountsSchema,
   /** The items from `offset` on, in order. */
   ids: z.array(z.string()),

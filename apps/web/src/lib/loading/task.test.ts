@@ -18,7 +18,7 @@ it("runs one action at a time", async () => {
   expect(task.running).toBe(false);
 });
 
-it("tells why the last action failed", async () => {
+it("records the error message from the last failed action", async () => {
   const task = new Task();
   const reason = msg`The lyrics are too long`;
   const failed = await task.run(

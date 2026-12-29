@@ -1,4 +1,4 @@
--- The replaced cookie never outlives its own expiry.
+-- Do not extend the replaced cookie past its original expiration.
 UPDATE sessions
 SET previous_token_hash = token_hash,
     previous_token_expires_at = MIN(token_expires_at, :previousTokenExpiresAt),

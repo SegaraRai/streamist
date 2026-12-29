@@ -20,7 +20,7 @@ export function endHydration() {
   hydrated = true;
 }
 
-/** Whether what is made now is not part of the page that the server rendered. */
+/** Returns whether rendering is occurring after initial SSR hydration. */
 export function isHydrated(): boolean {
   return hydrated;
 }

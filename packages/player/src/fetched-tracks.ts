@@ -6,13 +6,13 @@ import type { Cell, NewCell } from "./cell.ts";
 import type { ListedTrack } from "./commands.ts";
 import type { TrackFetcher } from "./environment.ts";
 
-/** Contexts kept, as each may name every track of the library. */
+/** Maximum number of cached playback contexts, since each may contain all track IDs in the library. */
 const KEPT_CONTEXTS = 4;
 
 export interface TrackSource {
   /** Reads tracks by ID, leaving out those that are not in the library. */
   tracks(ids: readonly string[]): Promise<readonly Track[]>;
-  /** Lists the tracks that playing something plays. */
+  /** Returns the ordered track IDs for a playback source. */
   ids(request: TrackIdsRequest): Promise<{
     startedAt: string;
     ids: readonly string[];
@@ -25,17 +25,17 @@ const contextKey = ({ kind, id }: PlaybackContext, startedAt: string) =>
 export interface FetchedTracksOptions {
   /** Tracks per request. */
   readonly step: number;
-  /** Tracks kept at hand; those asked for longest ago go first. */
+  /** Maximum number of tracks cached in memory (LRU eviction). */
   readonly kept: number;
 
-  // What components of a page react to.
+  // Reactive state primitives for UI bindings.
   readonly cell: NewCell;
   readonly map: <K, V>() => Map<K, V>;
-  /** Reads without reacting. */
+  /** Executes a read without subscribing to reactive updates. */
   readonly untrack: <T>(read: () => T) => T;
 }
 
-/** Tracks that were fetched one by one from a library that is elsewhere, for playback. */
+/** On-demand cache of tracks fetched from a remote library for playback. */
 export class FetchedTracks implements TrackFetcher {
   readonly #source: TrackSource;
   readonly #options: FetchedTracksOptions;
@@ -44,14 +44,14 @@ export class FetchedTracks implements TrackFetcher {
   readonly #missing: Cell<ReadonlySet<string>>;
   /** Held tracks that may have changed since. */
   #stale = new Set<string>();
-  /** Has effects that fetch tracks do so again once the library changed. */
+  /** Reactive counter bumped on library changes to re-trigger track-fetching effects. */
   readonly #renewals: Cell<number>;
-  /** Numbers the state of the library that requests were sent for. */
+  /** Monotonic generation counter for invalidating in-flight requests after a library change. */
   #generation = 0;
   readonly #coming = new Map<string, Promise<void>>();
   readonly #contexts = new Map<string, readonly TrackId[]>();
   readonly #comingContexts = new Map<string, Promise<string>>();
-  /** When the contexts that were last fetched without a start began, by context. */
+  /** Maps each context key to the `startedAt` timestamp of its latest unpinned fetch. */
   readonly #starts = new Map<string, string>();
 
   constructor(source: TrackSource, options: FetchedTracksOptions) {
@@ -71,7 +71,7 @@ export class FetchedTracks implements TrackFetcher {
     return this.#missing.value.has(id);
   }
 
-  /** Takes tracks that a page has already, so that playing them does not wait. */
+  /** Seeds the cache with tracks already loaded by the page to avoid a fetch delay on playback. */
   remember(listed: readonly ListedTrack[]): void {
     const tracks = listed.filter((track): track is Track => "title" in track);
     for (const track of tracks.slice(0, this.#options.kept / 2)) {
@@ -80,11 +80,11 @@ export class FetchedTracks implements TrackFetcher {
     this.#trim(new Set(tracks.map(({ id }) => id)));
   }
 
-  /** Has what is held read again when asked for next, after the library changed. */
+  /** Marks cached tracks as stale after a library change so they are re-fetched on next access. */
   renew(): void {
     this.#stale = new Set(this.#options.untrack(() => [...this.#held.keys()]));
     this.#starts.clear();
-    // Answers on their way may be from before the change, so nothing that is asked now waits for them.
+    // In-flight responses may be stale, so new requests should not coalesce with them.
     this.#generation += 1;
     this.#coming.clear();
     this.#comingContexts.clear();
@@ -143,7 +143,7 @@ export class FetchedTracks implements TrackFetcher {
     return coming;
   }
 
-  /** Lists the tracks that playing something plays. */
+  /** Returns the ordered track IDs for a playback source. */
   async ids(request: TrackIdsRequest): Promise<readonly string[]> {
     if (request.of === "library" || request.of === "artist") {
       const context = {
@@ -188,7 +188,7 @@ export class FetchedTracks implements TrackFetcher {
     const generation = this.#generation;
     const found = new Map((await this.#source.tracks(ids)).map((track) => [track.id, track]));
     if (generation !== this.#generation) {
-      // The library changed in between: this does until the next answer, but is not relied on.
+      // The library changed while this request was in flight; cache the results as stale placeholders only.
       for (const [id, track] of found) {
         if (!this.#options.untrack(() => this.#held.has(id))) {
           this.#held.set(id, track);

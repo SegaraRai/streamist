@@ -1,4 +1,7 @@
-// Writes the Rust code of the SQL files of the native apps, checked against their schemas.
+#!/usr/bin/env node
+
+// Generates Rust bindings for native app SQL queries, type-checked against their schemas.
+
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +16,7 @@ const REYLO = join(dirname(fileURLToPath(import.meta.resolve("reylo"))), "cli.js
 const LIBRARY = "crates/library/src";
 const OFFLINE = "apps/native/src-tauri/src/offline";
 
-/** Folders with `queries/`, from which `queries.rs` is made, and what makes their database. */
+/** Directories containing `queries/` (to generate `queries.rs`) paired with their SQL schema files. */
 const FOLDERS = [
   {
     folder: LIBRARY,
@@ -43,7 +46,7 @@ function run(command: string, args: string[], cwd: string): boolean {
   return status === 0;
 }
 
-/** Returns the code, or nothing once it is said what is wrong with the SQL. */
+/** Returns generated Rust code, or undefined after printing SQL validation errors. */
 function write(folder: string, schema: string[], temporary: string): string | undefined {
   const name = folder.replaceAll("/", "-");
   const database = join(temporary, `${name}.sqlite`);

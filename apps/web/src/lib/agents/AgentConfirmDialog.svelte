@@ -12,7 +12,7 @@
 
   import type { AgentConfirmation, AgentConfirmations } from "./agent-confirmations.svelte.ts";
 
-  /** Entities to look up the names of: more than anyone reads in a dialog. */
+  /** Maximum number of entities to resolve names for in a confirmation dialog. */
   const NAMED = 200;
 
   let {
@@ -62,7 +62,7 @@
 
   const nameOf = (id: string) => app.library.titleOf(id) ?? id;
 
-  // Names of what the call is about, where they are not on this device.
+  // Resolve entity names referenced by the tool call that are not cached locally.
   $effect(() => {
     const ids = JSON.stringify(shown?.input ?? null).match(
       /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gu,

@@ -105,7 +105,7 @@ async function libraryOf(count: number) {
 const ids = (entities: readonly PublicLibraryEntity[], type: PublicLibraryEntity["entityType"]) =>
   entities.filter(({ entityType }) => entityType === type).map(({ id }) => id as string);
 
-it("returns what each view shows of a large library", async () => {
+it("returns page data for each view of a large library", async () => {
   const { db, lib, albums, artists, tag, tracks, playlistId, read } = await libraryOf(100);
   try {
     const wholeById = new Map(wholeLibrary(lib).map((entity) => [entity.id as string, entity]));
@@ -125,7 +125,7 @@ it("returns what each view shows of a large library", async () => {
     );
     expect(ids(album.entities, "artist")).toEqual([artists[0]!.id]);
     expect(ids(album.entities, "tag")).toEqual([tag.id]);
-    // The page only names this artist, whose other album it does not show.
+    // The page only references this artist; their other album is not included.
     expect(album.part?.albumCounts).toEqual({ [artists[0]!.id]: 2 });
 
     const playlist = await read(`collection:${playlistId}`);
@@ -231,7 +231,7 @@ it("excludes profile-hidden entities from partial snapshots and player state", a
     const listed = await read("albums", profile.id);
     expect(listed.part?.counts).toMatchObject({ album: 99, track: 198 });
     expect(ids(listed.entities, "album")).not.toContain(hidden);
-    // Of the two albums of the artist of the hidden one, the profile is told of the other.
+    // For the artist with one hidden album, the profile's count reflects only the visible album.
     expect(listed.part?.albumCounts[artists[29]!.id]).toBe(1);
     expect((await read(`collection:${hidden}`, profile.id)).entities).toEqual([]);
   } finally {
@@ -239,7 +239,7 @@ it("excludes profile-hidden entities from partial snapshots and player state", a
   }
 });
 
-it("counts the tracks of artists again once the library or the rules of a profile change", async () => {
+it("invalidates cached artist track counts when library data or profile rules change", async () => {
   const { db, lib, caller, artists, albums, tracks, read } = await libraryOf(3);
   try {
     const { id: artistId } = artists[0]!;
@@ -276,7 +276,7 @@ it("counts the tracks of artists again once the library or the rules of a profil
         body: { rules: [{ subjectType: "album", subjectId: albums[0]!.id, effect: "exclude" }] },
       }),
     );
-    // Nothing that this profile sees names the artist any more.
+    // The artist is no longer referenced by any entity visible to this profile.
     expect([await counted(), await counted(profileId)]).toEqual([
       [1, 1],
       [undefined, undefined],
@@ -286,7 +286,7 @@ it("counts the tracks of artists again once the library or the rules of a profil
   }
 });
 
-it("returns what a view shows of a small library too", async () => {
+it("returns page data for a small library", async () => {
   const { db, read } = await libraryOf(3);
   try {
     const answer = await read("albums");
@@ -325,10 +325,10 @@ function bootstrapSession(id: string) {
   };
 }
 
-it("names one revision, and media by address for the native apps", async () => {
+it("returns a single revision and absolute media URLs for native apps", async () => {
   const { db, lib, caller } = await libraryOf(3);
   try {
-    // Stands for the paths of images and files, which these artists have none of.
+    // Placeholder media path to verify URL rewriting, since these artists have no images or files.
     db.exec("UPDATE artists SET description = '/media/image/one'");
     const read = async (mediaOrigin: string | null) => {
       const response = servePage(
@@ -405,7 +405,7 @@ function overviewOf(
   };
 }
 
-it("includes what plays and the tracks around it in what a page is rendered from", async () => {
+it("includes active playback state and neighboring queue tracks in the page bootstrap response", async () => {
   const { db, lib, caller, tracks } = await libraryOf(100);
   try {
     const read = async (view: LibraryView, overview: PlaybackOverview | null) =>

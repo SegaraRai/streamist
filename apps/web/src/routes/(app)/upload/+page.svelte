@@ -28,7 +28,7 @@
 
   let selectionError = $state<UiMessage | null>(null);
 
-  // Opened in the browser, the page shows what `app` has already, and keeps it up to date.
+  // On client-side navigation, render existing jobs from `app` and keep them updated.
   const overview = $derived(await withPage(getImportOverview));
   const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 

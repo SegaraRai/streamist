@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ClientContext } from "#lib/client-context.svelte.ts";
 import { AppState } from "#lib/state.svelte.ts";
 
-/** What all tabs of a browser share. */
+/** Shared IndexedDB sync state across browser tabs. */
 let noted: { revision: number; updatedAt: string } | undefined;
 
-// Has styles, whose modules a cached test run does not find again.
+// Mocked because its style modules are not resolved in cached test runs.
 vi.mock("#lib/playback/full-player.ts", () => ({
   WIDE_PLAYER_QUERY: "",
 }));
@@ -27,7 +27,7 @@ vi.mock("#lib/offline/db.ts", () => ({
   }),
 }));
 
-/** A page that shows the library, and how often it was told that this changed. */
+/** Creates a simulated browser tab with an `AppState` and a spy tracking library invalidations. */
 async function tab() {
   const app = new AppState(
     new ClientContext({
@@ -72,12 +72,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows a change in every tab, whichever hears of it first", async () => {
+it("propagates a library revision change to every tab regardless of which receives it first", async () => {
   const [first, second, late] = [await tab(), await tab(), await tab()];
   first.app.libraryChanged(7);
   second.app.libraryChanged(7);
   await vi.advanceTimersByTimeAsync(100);
-  // Another tab has noted the revision by now.
+  // Another tab has already persisted the revision by now.
   expect(noted?.revision).toBe(7);
   late.app.libraryChanged(7);
   await vi.advanceTimersByTimeAsync(100);
@@ -86,7 +86,7 @@ it("shows a change in every tab, whichever hears of it first", async () => {
     expect(outdate).toHaveBeenCalledTimes(1);
   }
 
-  // What is shown already is not read again.
+  // Do not re-fetch a revision that is already displayed.
   first.app.libraryChanged(7);
   await vi.advanceTimersByTimeAsync(5_000);
   expect(first.outdate).toHaveBeenCalledTimes(1);

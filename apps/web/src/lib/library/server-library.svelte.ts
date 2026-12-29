@@ -39,10 +39,10 @@ import {
 import { RemoteTracks } from "./remote-tracks.svelte.ts";
 import { RemoteView, serverViews } from "./remote-view.svelte.ts";
 
-/** Collections offered for a name typed. */
+/** Maximum number of collections returned for autocomplete queries. */
 const FOUND_COLLECTIONS = 50;
 
-/** Items read at a time of what was changed last, for menus, which offer fewer. */
+/** Page size for recently modified items fetched for menus. */
 const RECENT = 10;
 
 const tracksOf = ({ tracks }: LibraryContents) => tracks;
@@ -50,9 +50,9 @@ const collectionsIn = ({ collections }: LibraryContents) => collections;
 
 export interface ServerLibraryHost {
   readonly client: ClientContext;
-  /** Told of pages and lists that could not be read. */
+  /** Callback invoked when a view or list fetch fails. */
   readonly onfail: ReportFailure;
-  /** Told of artists that were offered to choose from. */
+  /** Callback invoked with artists returned by lookup queries. */
   readonly onartists: (artists: readonly { id: string; title: string }[]) => void;
 }
 
@@ -78,7 +78,7 @@ class AskedList<T>
   }
 }
 
-/** Lists of one type of items. Searches are apart, so that typing does not drop the lists of pages. */
+/** Cache of paginated lists for one item type. Search lists are cached separately so typing does not evict page lists. */
 class ServerLists<T extends { id: string }> {
   readonly read: ReadStretch<T>;
   readonly #lists: Answers<ListSubject, RemoteList<T>>;
@@ -102,7 +102,7 @@ class ServerLists<T extends { id: string }> {
     return query === undefined ? this.#lists : this.#searches;
   }
 
-  /** The list of `subject` for a page to show. */
+  /** Returns the reactive list handle for `subject`. */
   list(subject: ListSubject): KeptList<T> {
     return new AskedList(this.#among(subject), subject);
   }
@@ -125,11 +125,11 @@ class ServerLists<T extends { id: string }> {
 }
 
 /**
- * Asks the server, and keeps the answers for what shows them. There is one for each request, and what
- * the page came with is put among them.
+ * Server-backed library reader that caches and deduplicates responses per query, seeded with SSR
+ * data.
  */
 export class ServerLibrary implements LibraryReader {
-  /** Fetches tracks one by one, for playing them. */
+  /** On-demand track cache for playback. */
   readonly fetcher: RemoteTracks;
 
   counts = $state.raw<LibraryCounts | null>(null);
@@ -138,7 +138,7 @@ export class ServerLibrary implements LibraryReader {
   readonly #views: Answers<LibraryView, RemoteView>;
   readonly #tracks: ServerLists<Track>;
   readonly #collections: ServerLists<Collection>;
-  /** What was asked for by ID, such as to name it. */
+  /** Entities fetched individually by ID (e.g. for resolving names). */
   #asked = $state.raw<ReadonlyMap<string, PublicLibraryEntity>>(new Map());
   #pending: readonly LibraryCommandEnvelope[] = [];
 
@@ -157,7 +157,7 @@ export class ServerLibrary implements LibraryReader {
           onanswer: ({ counts }) => {
             this.counts = counts;
           },
-          // Tags tell of it where they are shown.
+          // Tag views include entity counts when loaded.
           onfail: name === "settings" ? undefined : onfail,
           get pending() {
             return pending();
@@ -172,11 +172,11 @@ export class ServerLibrary implements LibraryReader {
     });
   }
 
-  /** Takes what the page came with. */
+  /** Seeds caches with initial SSR data. */
   prime(entities: readonly PublicLibraryEntity[], part: LibraryPart, revision: number): void {
     const contents = libraryContents(entities, part);
     this.counts = part.counts;
-    // The player shows some of them, whichever page this is.
+    // Seed the track cache so the player can display tracks on any page.
     this.fetcher.remember(contents.tracks);
     if (!part.lists) {
       this.#views.of(part.view).prime(
@@ -209,7 +209,7 @@ export class ServerLibrary implements LibraryReader {
     }
   }
 
-  /** The library changed: what is shown is read again now, and the rest once it is shown. */
+  /** Handles a library revision change: re-fetches active views immediately and marks cached ones stale. */
   changed(): void {
     this.fetcher.renew();
     this.#views.outdate();
@@ -217,7 +217,7 @@ export class ServerLibrary implements LibraryReader {
     this.#collections.outdate();
   }
 
-  /** Shows edits that wait to be sent. */
+  /** Applies pending local edits to cached views. */
   edited(pending: readonly LibraryCommandEnvelope[]): void {
     const known = new Set(this.#pending.map(({ commandId }) => commandId));
     const added = pending.filter(({ commandId }) => !known.has(commandId));
@@ -239,7 +239,7 @@ export class ServerLibrary implements LibraryReader {
   }
 
   collections({ kinds, query, order }: CollectionSubject): KeptList<Collection> {
-    // Written alike, so that the same list is found.
+    // Use a canonical query shape so the cache key matches.
     return this.#collections.list({
       kinds,
       ...(query !== undefined && { query }),
@@ -254,11 +254,11 @@ export class ServerLibrary implements LibraryReader {
         ({ contents }) => contents?.collections.find((collection) => collection.id === id) ?? [],
       ),
     ];
-    // Where a page only names it, how many tracks it has is not told.
+    // Views that only reference a collection do not include its track count.
     return known.find(({ trackCount }) => trackCount !== undefined) ?? known[0];
   }
 
-  /** What was asked for by ID, and what pages show, which is newer. */
+  /** Merged entity map from ID lookups and newer view snapshots. */
   readonly #entities = $derived.by(
     () =>
       new Map([
@@ -348,18 +348,18 @@ export class ServerLibrary implements LibraryReader {
     return readEntities(this.#host.client, ids, "contents");
   }
 
-  /** Has `entities` know these by name. */
+  /** Fetches the given entities by ID so they are available in `entities`. */
   async askNames(ids: readonly string[]): Promise<void> {
     const named = await readEntities(this.#host.client, ids, "names");
     this.#asked = new Map([...this.#asked, ...named.map((entity) => [entity.id, entity] as const)]);
   }
 
-  /** Has `entities` know the images of these collections, whose page may not be open. */
+  /** Fetches images for the given collections into `entities` even when their pages are closed. */
   async askImages(ownerIds: readonly string[]): Promise<void> {
     const contents = await readEntities(this.#host.client, ownerIds, "contents");
     const owners = new Set(ownerIds);
     this.#asked = new Map([
-      // Those that are gone since are not told of.
+      // Deleted entities are omitted from the response.
       ...[...this.#asked].filter(
         ([, entity]) => entity.entityType !== "image" || !owners.has(entity.owner.id),
       ),

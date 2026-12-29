@@ -15,23 +15,23 @@ import { LibraryScope, visibleEntities, withVisibleEntries } from "./scope.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** Entities in one answer; RPC takes 32 MiB, and one is about 2 KB. */
+/** Maximum entities per response (RPC limit is 32 MiB; each entity is ~2 KB). */
 export const COPY_STEP = 500;
 
-/** Playlists that the copy of a managed profile asks for at once; see `ENTRIES_AT_ONCE`. */
+/** Maximum playlists requested per batch by a managed-profile replica; see `ENTRIES_AT_ONCE`. */
 const PLAYLISTS_PER_REQUEST = ENTRIES_AT_ONCE / LIMITS.playlistTracks;
 
-/** Devices take more at once: answers to them are streams, and the number of requests is limited. */
+/** Larger batch size for device sync: responses are streamed and request count is rate-limited. */
 const DEVICE_STEP = 2_000;
 
-/** Raise it when what public entities hold changes; the native apps then copy the library again. */
+/** Bump when the public entity schema changes to force native apps to perform a full resync. */
 const DEVICE_COPY_VERSION = 1;
 
-/** How far a copy of the library has got. */
+/** Sync cursor representing a replica's current position. */
 export interface CopyPosition {
-  /** Number of the last change it holds. */
+  /** Sequence number of the last applied change. */
   cursor: number;
-  /** Library revision it is complete for, or 0 while it is not. */
+  /** Library revision this replica is fully synced to, or 0 if incomplete. */
   revision: number;
 }
 
@@ -41,18 +41,18 @@ export interface CopiedEntity {
 }
 
 export type CopyStep =
-  /** The next changes of the whole library. */
+  /** Incremental changes for the full library. */
   | {
       kind: "changes";
       entities: CopiedEntity[];
-      /** Keys of entities that are no more. */
+      /** Keys of deleted entities. */
       gone: string[];
       position: CopyPosition;
       more: boolean;
     }
   /**
-   * What a managed profile sees. Its rules and the tags of albums change that without changing the
-   * entities themselves, so its copies compare everything they hold.
+   * Visible snapshot for a managed profile. Because visibility rules and album tags can alter
+   * visibility without modifying entities themselves, replicas diff their full entity set.
    */
   | {
       kind: "visible";
@@ -71,7 +71,7 @@ function copied(lib: LibraryDurableObject, ids: readonly string[]): CopiedEntity
   }));
 }
 
-/** The next changes of the whole library, and how far they go. */
+/** Returns the next batch of full-library changes and the updated cursor. */
 function changesAfter(lib: LibraryDurableObject, cursor: number, limit = COPY_STEP) {
   const rows = listChanges.runSync(lib.sql, {
     after: cursor,
@@ -80,7 +80,7 @@ function changesAfter(lib: LibraryDurableObject, cursor: number, limit = COPY_ST
   return rows.slice(0, fittingAtOnce(rows.map(({ entries }) => entries)));
 }
 
-/** Answers a copy of the library at `position` with what it has to do next. */
+/** Returns the next sync step for a replica at `position`. */
 export function copyStep(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -125,8 +125,8 @@ export function copyStep(
 }
 
 /**
- * Returns entities for the copy of a managed profile, which asks for those that `copyStep` listed.
- * Playlists hold only the tracks that the profile sees.
+ * Returns entities requested by a managed-profile replica from a previous `copyStep`. Playlists
+ * are filtered to tracks visible to the profile.
  */
 export function copyEntities(
   lib: LibraryDurableObject,
@@ -147,7 +147,7 @@ export function copyEntities(
   };
 }
 
-/** Splits what the copy of a managed profile asks for into requests that `copyEntities` can answer. */
+/** Chunks a managed-profile replica's requested entity IDs into batches within `copyEntities` limits. */
 export function copyRequests<T extends { key: string }>(wanted: readonly T[]): T[][] {
   const playlistPrefix = entityKey("playlist", "");
   const chunks = (items: readonly T[], size: number) =>
@@ -164,11 +164,11 @@ export function copyRequests<T extends { key: string }>(wanted: readonly T[]): T
   ];
 }
 
-/** The same for a device, which keeps the public entities themselves. */
+/** Returns the next sync step for a device replica storing public entities. */
 export async function deviceStep(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
-  /** Tells the library from others, such as the one that a restored backup replaced. */
+  /** Distinguishes this library instance from others (e.g. a library replaced by a restored backup). */
   library: string,
   request: LibraryChangesRequest,
 ): Promise<LibraryChanges> {
@@ -191,7 +191,7 @@ export async function deviceStep(
   const current = cursor === latest && revision === answer.revision;
   const scope = new LibraryScope(lib, caller);
   if (!scope.isOwner) {
-    // Rules can change without the library doing so.
+    // Visibility rules can change without modifying library data.
     const rules = `${String(scope.profile.policyRevision)}:`;
     if (current && seen.startsWith(rules)) {
       return answer;
@@ -206,7 +206,7 @@ export async function deviceStep(
         seen: now,
         ids: same ? null : ids,
         changed: visible.flatMap(({ type, id, seq }) =>
-          // The tracks that a playlist shows depend on the rules too.
+          // Visible playlist tracks also depend on profile visibility rules.
           seq > cursor || (!same && type === "playlist") ? [id] : [],
         ),
       },

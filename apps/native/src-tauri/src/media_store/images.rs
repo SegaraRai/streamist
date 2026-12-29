@@ -1,5 +1,5 @@
-//! Whole images for the pages. WebViews do not keep them: wry marks every response of a custom
-//! protocol `no-store` on Android, and WebView2 forgets them when the app exits.
+//! Full-image disk cache for web pages. WebViews do not persist these responses: wry marks custom-protocol
+//! responses `no-store` on Android, and WebView2 clears its in-memory cache on exit.
 
 use std::{
     collections::HashMap,
@@ -32,7 +32,7 @@ pub(super) struct Images {
     cache: Arc<Cache>,
     /// Images being loaded, so that later requests wait for the first.
     loading: Mutex<Turns>,
-    /// Number of sign-outs, after which images that were still loading are not kept.
+    /// Sign-out generation counter; in-flight image downloads from before a sign-out are not written to cache.
     sign_outs: Arc<AtomicU64>,
 }
 
@@ -45,8 +45,8 @@ impl Images {
         })
     }
 
-    /// Returns `media` from disk or the server. The image is kept in the background, so the caller
-    /// does not wait for the disk.
+    /// Returns `media` from the disk cache or fetches it from the server. Disk caching runs in the background
+    /// so the caller is not blocked on I/O.
     pub async fn get(&self, source: &impl Source, media: &MediaRef) -> Result<Image, MediaError> {
         if let Some(image) = self.kept(media).await {
             return Ok(image);
@@ -106,7 +106,7 @@ impl Images {
             let head = format!("{}\n", image.content_type).into_bytes();
             let wanted = || now.load(Ordering::SeqCst) == sign_outs;
             if let Err(error) = cache.put(&media, &[head.into(), image.bytes.into()], wanted) {
-                eprintln!("could not keep an image: {error}");
+                eprintln!("failed to cache image: {error}");
             }
             drop(turn);
         });

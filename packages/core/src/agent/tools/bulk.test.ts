@@ -50,7 +50,7 @@ it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async
   });
 });
 
-it("updates the tracks that the server finds for a query, but not more than one edit takes", async () => {
+it("updates tracks matching a query, enforcing the single-batch limit", async () => {
   const trackA = "01934c3a-0000-7000-8000-000000000010";
   const matching = {
     revision: 3,

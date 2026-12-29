@@ -68,7 +68,7 @@ const WORDS =
     " ",
   );
 
-/** Numbers that are the same on every run. */
+/** Deterministic PRNG for repeatable test fixtures. */
 function numbers(seed: number) {
   let state = seed;
   return (bound: number) => {
@@ -262,7 +262,7 @@ async function randomLibrary() {
     })),
   );
   for (let start = 0; start < entities.length; start += 500) {
-    // Tracks come after what they name, and analyses before their tracks.
+    // Insert tracks after their referenced entities, and analyses before their tracks.
     const batch = { entities: entities.slice(start, start + 500), trackAnalyses: [] as object[] };
     const inBatch = new Set(batch.entities.map((entity) => (entity as { id: string }).id));
     batch.trackAnalyses = trackAnalyses.filter((analysis) =>
@@ -300,7 +300,7 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-/** Each profile's scope with its library in memory, which the queries must agree with. */
+/** Pairs each profile scope with its in-memory library reference for parity testing. */
 const eachProfile = () =>
   made.callers.map((caller) => {
     const scope = new LibraryScope(made.library, caller);
@@ -332,7 +332,7 @@ const QUERIES = [
   "nothing like it",
 ];
 
-it("selects what every page shows as from a library in memory", { timeout: 30_000 }, () => {
+it("matches in-memory page selection for every view", { timeout: 30_000 }, () => {
   const { albums, artists, playlists, tracks } = made;
   const views: [LibraryView, object?][] = [
     ["home", { recent: tracks.slice(10, 30) }],
@@ -364,7 +364,7 @@ it("selects what every page shows as from a library in memory", { timeout: 30_00
   }
 });
 
-it("reads stretches of lists and searches as from a library in memory", { timeout: 30_000 }, () => {
+it("matches in-memory pagination for lists and search results", { timeout: 30_000 }, () => {
   const requests: LibraryListRequest[] = [
     ...(["album", "artist", "playlist", "track"] as const).flatMap((kind) =>
       [0, 5, 1_000].map((offset) => ({ kinds: [kind], offset, limit: 20 })),
@@ -398,7 +398,7 @@ it("reads stretches of lists and searches as from a library in memory", { timeou
   }
 });
 
-it("lists the tracks that playing something plays", { timeout: 30_000 }, () => {
+it("resolves playback target track lists matching in-memory behavior", { timeout: 30_000 }, () => {
   const { albums, artists, playlists } = made;
   const startedAt = "2024-01-15T00:00:00.000Z";
   const requests: TrackIdsRequest[] = [
@@ -424,7 +424,7 @@ it("lists the tracks that playing something plays", { timeout: 30_000 }, () => {
   }
 });
 
-it("finds the likest names and what entities name", () => {
+it("finds similar names and referenced entities", () => {
   const { albums, artists, playlists, tracks } = made;
   for (const { scope, entities } of eachProfile()) {
     const held = new Map(entities.map((entity) => [entity.id as string, entity]));
@@ -494,7 +494,7 @@ it("finds the likest names and what entities name", () => {
   }
 });
 
-it("reads what surrounds saved tracks", () => {
+it("loads related entities for a set of tracks", () => {
   const { tracks } = made;
   const saved = tracks.slice(0, 12);
   for (const { scope, entities } of eachProfile()) {
@@ -514,7 +514,7 @@ it("reads what surrounds saved tracks", () => {
   }
 });
 
-it("previews what a profile shows as the profile then does", { timeout: 30_000 }, () => {
+it("visibility preview matches actual profile visibility once saved", { timeout: 30_000 }, () => {
   const [owner, ...managed] = eachProfile();
   const kinds = { album: "album", track: "track", playlist: "playlist" } as const;
   for (const { scope, entities } of managed) {
@@ -546,7 +546,7 @@ it("previews what a profile shows as the profile then does", { timeout: 30_000 }
       expect(visible.items.map(({ id }) => id).toSorted()).toEqual(expected.toSorted());
       expect(all.visible).toBe(expected.length);
       expect(all.total).toBe(all.counts[type]);
-      // What the saved rules show comes first.
+      // Saved rules' current visibility is included first.
       expect(all.items.slice(0, expected.length).every((item) => item.visible)).toBe(true);
       const overrides = visibilityPreview(owner!.scope, {
         ...request,
@@ -614,7 +614,7 @@ it("finds the tracks to edit by width and case only, within one name", () => {
     ].some((name) => name.toLowerCase().includes("love")),
   );
   expect(trackIds.toSorted()).toEqual(expected.map(({ id }) => id).toSorted());
-  // Search reads kanji and ignores marks; an edit must not.
+  // Search uses kanji readings and strips diacritics; batch edits must not.
   expect(tracksMatching(scope, "よぞら", 10).total).toBe(0);
   expect(tracksMatching(scope, "cafe", 10).total).toBe(0);
   expect(tracksMatching(scope, "", 10).total).toBe(0);
@@ -630,7 +630,7 @@ it("resolves playback contexts as devices do", () => {
       { kind: "tag", id: null },
       ...artists.map((id): PlaybackContext => ({ kind: "artist", id })),
     ];
-    // At the very time that some tracks were created, and just before.
+    // Test boundary timestamps at and just before track creation.
     for (const startedAt of ["2024-01-15T00:00:00.000Z", "2024-01-14T23:59:59.999Z"]) {
       for (const context of contexts) {
         expect(contextTrackIds(scope, context, startedAt)).toEqual(
@@ -644,30 +644,34 @@ it("resolves playback contexts as devices do", () => {
   }
 });
 
-it("reads collections with all that downloads need", { timeout: 30_000 }, () => {
-  const { albums, artists, playlists } = made;
-  for (const { scope, entities } of eachProfile()) {
-    for (const id of [...albums, ...artists, ...playlists]) {
-      const contents = entitiesWithContents(scope, [id]);
-      const selection = {
-        ids: [id],
-        quality: "original",
-        includeArtwork: true,
-        includeAttachments: true,
-      } as const;
-      expect(planMediaDownloads(contents, selection)).toEqual(
-        planMediaDownloads(entities, selection),
-      );
-      for (const kind of ["album", "artist"] as const) {
-        expect(collectionTrackIds(contents, kind, id).toSorted()).toEqual(
-          collectionTrackIds(entities, kind, id).toSorted(),
+it(
+  "loads collections with all related entities required for downloads",
+  { timeout: 30_000 },
+  () => {
+    const { albums, artists, playlists } = made;
+    for (const { scope, entities } of eachProfile()) {
+      for (const id of [...albums, ...artists, ...playlists]) {
+        const contents = entitiesWithContents(scope, [id]);
+        const selection = {
+          ids: [id],
+          quality: "original",
+          includeArtwork: true,
+          includeAttachments: true,
+        } as const;
+        expect(planMediaDownloads(contents, selection)).toEqual(
+          planMediaDownloads(entities, selection),
         );
+        for (const kind of ["album", "artist"] as const) {
+          expect(collectionTrackIds(contents, kind, id).toSorted()).toEqual(
+            collectionTrackIds(entities, kind, id).toSorted(),
+          );
+        }
       }
     }
-  }
-});
+  },
+);
 
-it("reads and lists only entities that the profile sees", () => {
+it("reads and lists only entities visible to the profile", () => {
   for (const { scope, entities } of eachProfile()) {
     const all = projectedLibrary(made.library, eachProfile()[0]!.scope.profile);
     expect(
@@ -691,7 +695,7 @@ it("reads and lists only entities that the profile sees", () => {
   }
 });
 
-it("serves only files of what the profile sees", () => {
+it("serves media files only for entities visible to the profile", () => {
   const paths = (entities: readonly PublicLibraryEntity[]) =>
     new Set(JSON.stringify(entities).match(/\/media\/(?:source|audio|image)\/[0-9a-f-]+/gu));
   const all = paths(eachProfile()[0]!.entities);
@@ -707,7 +711,7 @@ it("serves only files of what the profile sees", () => {
   }
 });
 
-it("keeps search and lists right as names change", () => {
+it("updates search indexes and sort order when entity names change", () => {
   const { library, callers, artists } = made;
   const [owner] = callers;
   const scope = new LibraryScope(library, owner!);
@@ -827,7 +831,7 @@ it("edits a track by its title, its artists' names and its tags, and by nothing 
     "高橋",
     "snow-flakes",
     "たかはし",
-    // Sort titles, more than one name, album titles, and tags that are left out.
+    // Exclude sort titles, multi-field matches, album titles, and excluded tags.
     "first",
     "flakes 髙橋",
     "soundtrack",

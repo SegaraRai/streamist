@@ -100,7 +100,7 @@ export function agentClient(runtime: AgentToolRuntime) {
     return response.json();
   }
 
-  /** Reads entities by ID; with `contents`, also what collections contain and what tracks name. */
+  /** Fetches entities by ID; when `contents` is true, also includes collection contents and entities referenced by tracks. */
   const entities = async (ids: readonly string[], { contents = false } = {}) => {
     const read = async (asked: readonly string[]) =>
       data(

@@ -80,7 +80,7 @@ const PLAY_REASONS = {
 
 export interface AudioCallbacks {
   readonly current: () => Track | null;
-  /** Fetches the current track, if it is not at hand. */
+  /** Fetches the current track if it is not cached locally. */
   readonly prepareCurrent: () => Promise<void> | undefined;
   readonly playQueue: () => PlayQueue;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
@@ -416,7 +416,7 @@ export class PlayerAudio {
     }
   }
 
-  /** Has the current track at hand; returns false if playback was canceled meanwhile. */
+  /** Ensures the current track is loaded; returns false if playback was canceled while waiting. */
   async #prepare(): Promise<boolean> {
     const epoch = this.#epoch;
     await this.#callbacks.prepareCurrent();

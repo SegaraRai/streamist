@@ -64,7 +64,7 @@ it("executes a query and returns structured errors for query failures", async ()
   }
 });
 
-it("lists the raw tags of a track's file only when asked to", async () => {
+it("includes raw file tags only when requested", async () => {
   const trackId = TrackIdSchema.parse("01934c3a-0000-7000-8000-000000000010");
   const details = { id: trackId, comment: null, lyrics: null, sourceTags: null, revision: 1 };
   const tags = [{ format: "vorbis", key: "ENCODER", value: "Lavf" }];

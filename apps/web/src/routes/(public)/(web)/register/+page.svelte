@@ -22,7 +22,7 @@
   let username = $state("");
   const task = new Task();
 
-  /** Tells what the server refuses in the words of this page. */
+  /** Maps server rejection errors to user-facing messages for the registration page. */
   function refusal(reason: unknown): unknown {
     if (reason instanceof ApiRequestError && [403, 404].includes(reason.status)) {
       return new LocalizedError(msg`This link does not work or has expired. Ask for a new one.`);

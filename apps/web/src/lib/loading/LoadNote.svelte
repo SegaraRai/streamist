@@ -5,7 +5,7 @@
   let {
     onretry,
   }: {
-    /** Told along with something that could not be read again. */
+    /** Inline notice shown when cached data could not be refreshed. */
     onretry: () => void;
   } = $props();
 </script>
@@ -16,7 +16,7 @@
     {...style("ms-2 underline link-muted")}
     type="button"
     onclick={(event) => {
-      // In a menu, choosing an item closes it, though this is to show what comes.
+      // Prevent clicks inside a menu from closing it so the user sees the retry result.
       event.stopPropagation();
       onretry();
     }}

@@ -15,7 +15,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-/** A library with enough text to be sent in several parts. */
+/** Creates a library large enough to span multiple backup chunks. */
 async function largeLibrary() {
   const { db, library: lib } = await openLibrary();
   Object.assign(lib.ctx.storage, { getCurrentBookmark: async () => "bookmark" });

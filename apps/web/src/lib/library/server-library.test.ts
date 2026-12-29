@@ -52,7 +52,7 @@ const tagPart = (view: LibraryView) => ({
   creditedTrackCounts: {},
 });
 
-/** Has the server answer every view with a tag of this name. */
+/** Configures the mock server to return a tag with the given name for every view. */
 function answerTag(name: string): void {
   vi.mocked(api.readPart).mockImplementation(async (_client, view) => ({
     entities: [tag(name)],
@@ -70,7 +70,7 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-it("reads tags once for all that show them, and again after a change", async () => {
+it("deduplicates tag requests across views and re-fetches after a library change", async () => {
   answerTag("Rain");
   const { server } = library();
   server.view("settings").hold();
@@ -80,13 +80,13 @@ it("reads tags once for all that show them, and again after a change", async () 
 
   answerTag("Snow");
   server.changed();
-  // What was shown stays until the answer is there.
+  // Keep the previous data visible until the refresh completes.
   expect(tagNames(server)).toEqual(["Rain"]);
   await vi.waitFor(() => expect(tagNames(server)).toEqual(["Snow"]));
   expect(api.readPart).toHaveBeenCalledTimes(2);
 });
 
-it("asks for what is held or read ahead, not for what is looked at", () => {
+it("fetches subscribed and prefetched views, but not passive cache reads", () => {
   answerTag("Rain");
   const { server } = library();
   const home = server.view("home");
@@ -100,7 +100,7 @@ it("asks for what is held or read ahead, not for what is looked at", () => {
   expect(api.readPart).toHaveBeenCalledTimes(1);
 });
 
-it("does not ask for what the page came with until the library changes", async () => {
+it("reuses SSR data without re-fetching until the library changes", async () => {
   const { server } = library();
   server.prime([tag("Rain")], tagPart("settings"), 1);
   const release = server.view("settings").hold();
@@ -117,7 +117,7 @@ it("does not ask for what the page came with until the library changes", async (
   await vi.waitFor(() => expect(tagNames(server)).toEqual(["Snow"]));
 });
 
-it("takes how a list begins from the page, and reads on from there", async () => {
+it("seeds a list with the initial SSR page and fetches subsequent pages", async () => {
   const { server } = library();
   const id = (index: number) => `0198ad68-0e00-7000-8000-${String(index).padStart(12, "0")}`;
   const playlist = (index: number) =>
@@ -168,7 +168,7 @@ it("takes how a list begins from the page, and reads on from there", async () =>
   release();
 });
 
-it("shows what the page came with where the server fails, and tells of it for pages", async () => {
+it("retains SSR data on refresh failure and reports page errors", async () => {
   const failure = new TypeError("Failed to fetch");
   vi.mocked(api.readPart).mockRejectedValue(failure);
   const { server, onfail } = library();
@@ -179,7 +179,7 @@ it("shows what the page came with where the server fails, and tells of it for pa
   expect(shown(stateOf(server, "home"))?.tags).toHaveLength(1);
 });
 
-it("asks for the tracks to play, and tells of artists it found", async () => {
+it("fetches playback tracks and reports discovered artists", async () => {
   vi.mocked(api.readTrackIds).mockResolvedValue({ startedAt: AT, ids: ["b", "a"] });
   const artists = [{ id: "x", title: "Aoi", aliases: [], credits: 2 }];
   vi.mocked(api.readArtistsNamed).mockResolvedValue(artists);
@@ -189,7 +189,7 @@ it("asks for the tracks to play, and tells of artists it found", async () => {
   expect(onartists).toHaveBeenCalledWith(artists);
 });
 
-it("keeps what it shows where it cannot be read again, and knows how much there is", async () => {
+it("retains cached data when refresh fails and preserves library counts", async () => {
   answerTag("Rain");
   const { server, onfail } = library();
   server.view("home").hold();
@@ -202,7 +202,7 @@ it("keeps what it shows where it cannot be read again, and knows how much there 
   expect(server.counts).toEqual(noCounts);
 });
 
-it("reads tags again for the next that shows them where that failed", async () => {
+it("retries fetching tags for subsequent subscribers after a failure", async () => {
   vi.mocked(api.readPart).mockRejectedValueOnce(new Error("500"));
   const { server } = library();
   server.view("settings").hold();

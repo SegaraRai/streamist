@@ -55,7 +55,7 @@ export class HostPlayer extends PlayerCore {
     }
   }
 
-  /** Reads what plays now and next again. Resolves once it is there, also where it could not be read. */
+  /** Re-fetches the current and upcoming tracks. Always resolves, even if the fetch fails. */
   async renew(): Promise<void> {
     await this.parts.queue.fetchNearest();
   }

@@ -1,5 +1,5 @@
 //! Unified media file access for playback, abstracting offline files, local cache, and
-//! authenticated on-demand streaming from the server. Pages get whole images from here too.
+//! authenticated on-demand streaming from the server, as well as full-image caching for web pages.
 
 mod cache;
 mod fetch;
@@ -34,8 +34,8 @@ impl MediaRef {
         })
     }
 
-    /// Constructs a reference to an image that pages show: `/media/image/{id}`, or the original
-    /// file `/media/source/{id}`. Returns `None` for any other path.
+    /// Constructs a reference to a displayable image path (`/media/image/{id}` or the original
+    /// `/media/source/{id}`). Returns `None` for any other path.
     pub fn image(account: &str, profile: &str, path: &str) -> Option<Self> {
         let name = match path.strip_prefix("/media/source/") {
             Some(id) => safe_id(id).then(|| format!("{id}.source"))?,

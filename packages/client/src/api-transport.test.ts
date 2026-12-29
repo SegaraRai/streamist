@@ -76,7 +76,7 @@ describe("scoped API transport", () => {
     }
   });
 
-  it("sends through another function where there is one", async () => {
+  it("uses a custom send function when provided", async () => {
     const fetch = stubFetch();
     const send = vi.fn(async () => new Response());
     const transport = createApiTransport(browserScope, () => null, undefined, send);

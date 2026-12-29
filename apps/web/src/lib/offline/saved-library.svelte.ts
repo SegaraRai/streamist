@@ -12,34 +12,34 @@ export interface SavedLibraryStorage {
 }
 
 /**
- * What a browser keeps of the library to show and play saved tracks while it is offline: the tracks
- * with their albums, artists, tags and playlists.
+ * Local library metadata cached by a browser for displaying and playing saved tracks offline
+ * (tracks, albums, artists, tags, and playlists).
  */
 export class SavedLibrary {
   readonly #storage: SavedLibraryStorage;
   readonly #readAround: (trackIds: readonly string[]) => Promise<readonly PublicLibraryEntity[]>;
-  /** Changes run one after the other, as each builds on what the last one left. */
+  /** Serializes updates because each operation depends on the previous state. */
   #work: Promise<unknown> = Promise.resolve();
 
   entities = $state.raw<readonly PublicLibraryEntity[]>([]);
 
   constructor(
     storage: SavedLibraryStorage,
-    /** Reads tracks from the server with everything around them, leaving out those that are gone. */
+    /** Fetches tracks and their related entities from the server, omitting deleted tracks. */
     readAround: (trackIds: readonly string[]) => Promise<readonly PublicLibraryEntity[]>,
   ) {
     this.#storage = storage;
     this.#readAround = readAround;
   }
 
-  /** Takes what this device keeps, which another tab may have changed. */
+  /** Loads the saved library snapshot from local storage, picking up changes from other tabs. */
   load(): Promise<void> {
     return this.#next(async () => {
       this.entities = await this.#storage.read();
     });
   }
 
-  /** Keeps exactly these tracks, reading only those that are new. */
+  /** Syncs local cache to exactly these track IDs, fetching only newly added ones. */
   keep(trackIds: readonly string[]): Promise<void> {
     return this.#next(async () => {
       const wanted = new Set(trackIds);
@@ -56,7 +56,7 @@ export class SavedLibrary {
     });
   }
 
-  /** Reads all of it again, and returns the IDs of the tracks that the library still has. */
+  /** Re-fetches metadata for all saved tracks and returns the IDs that still exist in the library. */
   refresh(trackIds: readonly string[]): Promise<ReadonlySet<string>> {
     return this.#next(async () => {
       const entities = await this.#read(trackIds);

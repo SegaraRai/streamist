@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { failureOf, fresh, shown } from "./load.ts";
 import { OneAnswer } from "./one-answer.svelte.ts";
 
-/** Requests that wait until they are let go. */
+/** Helper that creates deferred requests resolved manually in tests. */
 function requests() {
   const waiting: PromiseWithResolvers<string>[] = [];
   const ask = vi.fn((_signal: AbortSignal) => {
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("is read once it is shown, and does not read what the page came with", async () => {
+it("fetches on subscription and skips fetching when seeded with SSR data", async () => {
   const { ask, waiting } = requests();
   const answer = new OneAnswer(ask);
   expect(answer.state.status).toBe("idle");
@@ -35,7 +35,7 @@ it("is read once it is shown, and does not read what the page came with", async 
   expect(other).not.toHaveBeenCalled();
 });
 
-it("is read again when it is shown again, and shows what it was until then", async () => {
+it("re-fetches on re-subscription while showing the cached value", async () => {
   const { ask, waiting } = requests();
   const answer = new OneAnswer(ask);
   answer.set("before");
@@ -48,7 +48,7 @@ it("is read again when it is shown again, and shows what it was until then", asy
   await vi.waitFor(() => expect(fresh(answer.state)).toBe("after"));
 });
 
-it("is not read again when it is shown again if it is told of changes", () => {
+it("skips re-fetching on re-subscription when invalidation is managed externally", () => {
   const { ask } = requests();
   const answer = new OneAnswer(ask, { followed: true });
   answer.set("there");
@@ -61,7 +61,7 @@ it("is not read again when it is shown again if it is told of changes", () => {
   expect(ask).toHaveBeenCalledTimes(1);
 });
 
-it("reads many changes once, but does not wait where it has nothing to show", async () => {
+it("coalesces rapid invalidations when data is cached, but fetches immediately when empty", async () => {
   vi.useFakeTimers();
   const { ask, waiting } = requests();
   const answer = new OneAnswer(ask, { pause: 1000 });
@@ -81,7 +81,7 @@ it("reads many changes once, but does not wait where it has nothing to show", as
   expect(ask).toHaveBeenCalledTimes(3);
 });
 
-it("takes what became of its value over what is under way", async () => {
+it("prefers an in-place update over an in-flight response", async () => {
   const { ask, waiting } = requests();
   const answer = new OneAnswer(ask);
   const edit = vi.fn((value: string) => `${value}, edited`);
@@ -95,7 +95,7 @@ it("takes what became of its value over what is under way", async () => {
   expect(fresh(answer.state)).toBe("there, edited");
 });
 
-it("resolves where it cannot be read, and keeps what it has", async () => {
+it("resolves on fetch failure and retains the cached value", async () => {
   const { ask, waiting } = requests();
   const answer = new OneAnswer(ask);
   answer.set("there");

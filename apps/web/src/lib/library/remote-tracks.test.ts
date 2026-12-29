@@ -6,7 +6,7 @@ import { RemoteTracks } from "./remote-tracks.svelte.ts";
 
 const track = (id: string, title = id) => ({ id, title }) as Track;
 
-/** A library whose tracks can change, and which counts what is asked of it. */
+/** Mock mutable track source that counts API calls. */
 function library(ids: readonly string[]) {
   const titles = new Map(ids.map((id) => [id, id]));
   const source = {
@@ -21,7 +21,7 @@ function library(ids: readonly string[]) {
   return { titles, source, tracks: new RemoteTracks(source) };
 }
 
-it("fetches each track once, and knows those that are missing", async () => {
+it("caches fetched tracks and records missing IDs", async () => {
   const { source, tracks } = library(["a", "b"]);
   expect(tracks.track("a")).toBeNull();
   expect(tracks.misses("c")).toBe(false);
@@ -34,7 +34,7 @@ it("fetches each track once, and knows those that are missing", async () => {
   expect(source.tracks).toHaveBeenCalledTimes(2);
 });
 
-it("shows what it holds until a changed track is fetched again", async () => {
+it("returns cached tracks until updated versions are fetched", async () => {
   const { titles, tracks } = library(["a", "b"]);
   tracks.remember([track("a", "from a page"), { id: "b" }]);
   expect(tracks.knows("a")).toBe(true);
@@ -51,7 +51,7 @@ it("shows what it holds until a changed track is fetched again", async () => {
   expect(tracks.misses("a")).toBe(true);
 });
 
-it("tries again after a request that failed", async () => {
+it("retries fetching after a failed request", async () => {
   const { source, tracks } = library(["a"]);
   source.tracks.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await expect(tracks.fetchTracks(["a"])).rejects.toThrow("Failed to fetch");
@@ -59,7 +59,7 @@ it("tries again after a request that failed", async () => {
   expect(tracks.track("a")?.title).toBe("a");
 });
 
-it("lists a context once until the library changes", async () => {
+it("caches playback context track lists until the library changes", async () => {
   const { source, tracks } = library(["a", "b"]);
   const context = { kind: "library", id: null } as const;
   const [first, second] = await Promise.all([
@@ -82,7 +82,7 @@ it("lists a context once until the library changes", async () => {
   });
 });
 
-it("does not rely on answers from before a change", async () => {
+it("invalidates responses from before a library change", async () => {
   let title = "old";
   let ids = ["a"];
   const waiting: (() => void)[] = [];
@@ -116,7 +116,7 @@ it("does not rely on answers from before a change", async () => {
   expect(tracks.knows("a")).toBe(true);
 });
 
-it("keeps the newer answer when an older one arrives last", async () => {
+it("ignores stale responses that resolve out of order", async () => {
   let title = "old";
   const waiting: (() => void)[] = [];
   const tracks = new RemoteTracks({

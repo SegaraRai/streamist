@@ -1,9 +1,9 @@
-/** Raise it when the tables below change; copies made with another version are built anew. */
+/** Bump when the schema below changes to force existing sandboxes to rebuild. */
 export const SANDBOX_VERSION = 2;
 
 /**
- * `cursor` is the number of the last change that was copied (see `changes-schema.ts`). `revision` is
- * the library revision that the copy is complete for, or 0 while it is not.
+ * `cursor` is the sequence number of the last synced change (see `changes-schema.ts`). `revision`
+ * is the library revision the sandbox is fully synced to, or 0 if incomplete.
  */
 export const SANDBOX_STATE_SCHEMA = [
   `CREATE TABLE sandbox_state (

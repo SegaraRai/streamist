@@ -6,7 +6,7 @@
 
   const app = useApp();
 
-  /** Shown in place of what the server could not be asked for. */
+  /** Error fallback shown when a page or view fails to load. */
   let {
     onretry,
   }: {
@@ -25,7 +25,7 @@
     {...style("button-secondary")}
     type="button"
     onclick={() => {
-      // What went wrong is told again if it still does.
+      // Errors will be reported again if the retry also fails.
       app.error = null;
       onretry();
     }}

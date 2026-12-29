@@ -1,14 +1,14 @@
 <script lang="ts">
   import { style } from "stillwind/svelte";
 
-  /** `others` are the tracks shown below the one to resume. */
+  /** Number of recent tracks shown below the resumed track. */
   let { others }: { others: number } = $props();
 
   const root = style.ref("home-loading");
   const compact = style.when(root.at("width < 36rem"));
 </script>
 
-<!-- The shape of the track to resume and of those played before it. -->
+<!-- Skeleton placeholder for the resume track and recently played tracks. -->
 <div {...style(root, root.asContainer("inline-size"))} aria-busy="true">
   <div {...style("mb-4 home-feature", { [compact]: "home-feature-compact" })}>
     <div {...style("grid gap-4 home-copy", { [compact]: "home-copy-compact" })}>

@@ -16,7 +16,7 @@ const WORDS =
     " ",
   );
 
-/** Repeatable numbers below a bound (mulberry32), so that runs measure the same names. */
+/** Deterministic PRNG (mulberry32) returning an integer below `bound` so runs generate identical fixtures. */
 function numbers(seed: number): (bound: number) => number {
   let state = seed;
   return (bound) => {

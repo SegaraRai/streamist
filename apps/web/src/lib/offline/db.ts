@@ -17,8 +17,8 @@ export interface SyncState {
   revision: number;
   updatedAt: string;
   /**
-   * The release, revision and policy at which the saved tracks were last read. Without it,
-   * `entities` is the whole library that earlier versions kept.
+   * Release, revision, and policy when saved-track metadata was last synced. Absent on legacy
+   * records where `entities` stored the full library.
    */
   savedAt?: string;
 }

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
-// Writes the data on kanji that Japanese search uses, from the single kanji data of Mozc: their
-// readings, and which are other forms of a common one. `packages/core` and `crates/search` read
-// them.
+// Generates Japanese search kanji data (readings and variant mappings) from Mozc's single-kanji
+// dataset for `packages/core` and `crates/search`.
 //
 //   vp run @streamist/tool-search#kanji-readings    after changing the revision below
 

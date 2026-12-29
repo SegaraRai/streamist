@@ -23,7 +23,7 @@ export const SCOPED_TYPES = [
 
 export type ScopedType = (typeof SCOPED_TYPES)[number];
 
-/** What the caller's profile sees of the library, which the views of `seen-schema.ts` decide. */
+/** Profile-scoped read interface backed by the visibility views in `seen-schema.ts`. */
 export class LibraryScope {
   readonly lib: LibraryDurableObject;
   readonly profile: Profile;
@@ -37,12 +37,12 @@ export class LibraryScope {
     return this.profile.kind === "owner";
   }
 
-  /** Whether the entity exists and the profile sees it. */
+  /** Returns whether the entity exists and is visible to the profile. */
   has(type: ScopedType, id: string): boolean {
     return this.visible(type, [id]).has(id);
   }
 
-  /** Returns those of `ids` that exist and that the profile sees. */
+  /** Filters `ids` to entities that exist and are visible to the profile. */
   visible(type: ScopedType, ids: readonly string[]): Set<string> {
     const found = new Set<string>();
     for (let start = 0; start < ids.length; start += IDS_AT_ONCE) {
@@ -57,7 +57,7 @@ export class LibraryScope {
     return found;
   }
 
-  /** Returns how many entities of a type the profile sees. */
+  /** Counts entities of a given type visible to the profile. */
   count(type: ScopedType): number {
     return countSeen.runSync(this.lib.sql, {
       profileId: this.profile.id,
@@ -66,7 +66,7 @@ export class LibraryScope {
   }
 }
 
-/** Lists every entity that the profile sees and the number of its last change. */
+/** Lists all entities visible to the profile with their latest change sequence number. */
 export function visibleEntities(
   scope: LibraryScope,
 ): { type: ScopedType; id: string; seq: number }[] {
@@ -84,7 +84,7 @@ export function visibleEntities(
   );
 }
 
-/** Takes the tracks that the profile does not see out of the playlists among `entities`. */
+/** Removes tracks not visible to the profile from any playlists in `entities`. */
 export function withVisibleEntries(
   scope: LibraryScope,
   entities: readonly PublicLibraryEntity[],

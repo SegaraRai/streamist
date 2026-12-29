@@ -1,4 +1,4 @@
 import type { PlaybackDeviceKind } from "@streamist/core/playback";
 
-/** What this build is for. */
+/** Target platform for this build. */
 export const target: PlaybackDeviceKind = "web";

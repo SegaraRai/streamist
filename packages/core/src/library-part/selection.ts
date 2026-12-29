@@ -92,7 +92,7 @@ export class PartSelection {
     }
   }
 
-  /** Counts the tracks and albums of what is included; artists also where they are only named. */
+  /** Computes track and album counts for all included collections, including referenced-only artists. */
   collectionCounts(): Pick<LibraryPart, "trackCounts" | "creditedTrackCounts" | "albumCounts"> {
     const { library } = this;
     const count = (artistsOf: Iterable<Iterable<string>>) => {

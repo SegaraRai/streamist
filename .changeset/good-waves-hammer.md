@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-A change made on another device now shows in every open tab of the browser, not only in the one that heard of it first.
+Library changes made on another device now update in every open browser tab, not just the first tab to receive the notification.

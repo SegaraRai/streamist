@@ -67,7 +67,7 @@
       return;
     }
     const timer = setInterval(() => {
-      // One that takes longer than this is not started over.
+      // Do not restart a check that exceeds this duration.
       if (isReading(answer.state)) {
         return;
       }

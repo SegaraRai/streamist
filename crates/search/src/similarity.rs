@@ -3,10 +3,10 @@ use crate::{
     fold::fold_text,
 };
 
-/// How much of a name is compared, in UTF-16 units as `packages/core` counts.
+/// Maximum prefix length compared for name similarity, in UTF-16 code units (matching `packages/core`).
 const COMPARED_LENGTH: usize = 64;
 
-/// A name, prepared to tell how alike it is to others.
+/// Preprocessed name representation for computing similarity distances.
 #[derive(Clone, Debug)]
 pub struct ComparedName(Vec<u16>);
 
@@ -26,7 +26,7 @@ impl ComparedName {
         Self(compared.encode_utf16().take(COMPARED_LENGTH).collect())
     }
 
-    /// From 0 for names that are the same to 4, as `nameDistance` of `packages/core`.
+    /// Returns the similarity distance from 0 (identical) to 4, matching `nameDistance` in `packages/core`.
     #[must_use]
     pub fn distance(&self, other: &Self) -> f64 {
         let (left, right) = (&self.0, &other.0);

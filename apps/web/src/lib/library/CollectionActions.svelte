@@ -97,7 +97,7 @@
     id: string;
     title: string;
   }>();
-  /** The albums or artists with the likest names, to offer first in the dialog. */
+  /** Albums or artists with the most similar names, shown first in the merge dialog. */
   let nearMergeTargets = $state.raw<
     readonly {
       id: string;
@@ -124,7 +124,7 @@
       : (collection.creditedTrackCount ?? collection.trackCount ?? 0),
   );
 
-  /** Stands for the affected tracks where there are none to list. */
+  /** Fallback message shown when no affected tracks can be listed. */
   const affectedNote = $derived.by(() => {
     switch (read.state.status) {
       case "idle":
@@ -138,7 +138,7 @@
     }
   });
 
-  /** Reads the contents again for a dialog that opens. The dialogs can do without. */
+  /** Refreshes the collection contents when opening a dialog, if available. */
   function readContents(done?: (contents: WholeContents) => void) {
     const { id } = collection;
     void read.load(() => app.library.collectionContents(id), {
@@ -211,13 +211,13 @@
     }
   }
 
-  /** What is edited, as it is now: what a list showed may be out of date. */
+  /** Latest collection data for editing, since list data may be stale. */
   const edited = new Loaded<Collection>();
   const editable = $derived(edited.state.status === "ready");
   const editError = $derived(
     saving.error ??
       (edited.state.status === "failed"
-        ? errorMessage(edited.state.error, msg`Could not load what to edit`)
+        ? errorMessage(edited.state.error, msg`Could not load item details`)
         : null),
   );
 
@@ -226,7 +226,7 @@
     invalidCredits = false;
     saving.error = null;
     wordings = [];
-    // Shows what is known at once, and lets it be edited once it is up to date.
+    // Displays cached data immediately and enables editing once fresh data loads.
     fill(known);
     void edited.load(() => app.library.latestCollection(known), {
       keep: false,

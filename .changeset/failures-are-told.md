@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-Profiles and names that could not be saved say so, and lists on settings pages, the trash and the playback history that could not be read can be tried again.
+Failed profile and name saves now display an error message, and lists on the settings pages, trash, and playback history that fail to load can be retried.

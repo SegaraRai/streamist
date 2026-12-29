@@ -1,4 +1,4 @@
-//! Copies of the library that each profile sees, from which the host answers pages and playback.
+//! Per-profile local SQLite replicas of the library, used by the host to serve web page and playback requests.
 
 use rusqlite::Transaction;
 use serde::Deserialize;
@@ -15,7 +15,7 @@ pub enum LibraryError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Library(#[from] streamist_library::Error),
-    #[error("the server answered with IDs that do not fit the request")]
+    #[error("server returned entity IDs that do not match the request")]
     Ids,
 }
 
@@ -26,7 +26,7 @@ struct Answer<T> {
     data: T,
 }
 
-/// How far a copy has got; the parameters of `GET /library/changes`.
+/// Sync cursor state for a local library replica, passed as query parameters to `GET /library/changes`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Position {
     pub name: String,
@@ -60,7 +60,7 @@ impl Step {
         Ok(serde_json::from_slice::<Answer<Self>>(body)?.data)
     }
 
-    /// How far the copy is once it took this step over.
+    /// Computes the next sync position after applying this change batch.
     pub fn position(&self, before: &Position) -> Position {
         Position {
             name: self.copy.clone(),
@@ -74,12 +74,12 @@ impl Step {
     }
 }
 
-/// The answer to `POST /library/entities`.
+/// Response payload for `POST /library/entities`.
 #[derive(Deserialize)]
 struct Entities {
     revision: i64,
     entities: Vec<Box<RawValue>>,
-    /// The first ID that is not answered.
+    /// The first requested ID omitted from the response.
     next: Option<String>,
 }
 
@@ -100,7 +100,7 @@ pub struct SavedPage {
     pub session: String,
     /// The `x-streamist-profile-id` header.
     pub profile_id: Option<String>,
-    /// The library, as far as the page shows it.
+    /// Initial library snapshot payload used to render a page.
     pub library: String,
 }
 
@@ -120,7 +120,7 @@ pub(super) fn forget(transaction: &Transaction<'_>, account: &str) -> rusqlite::
 }
 
 impl Database {
-    /// Keeps the session and profiles that came with a page, to render pages offline.
+    /// Persists the session and profile metadata from a server-rendered page for offline rendering.
     pub fn save_session(&self, account: &str, profile: &str, body: &[u8]) -> Result<()> {
         #[derive(Deserialize)]
         struct Aggregate {
@@ -155,8 +155,8 @@ impl Database {
         }))
     }
 
-    /// Takes over a step. Returns the IDs of entities to read before `finish`, which only managed
-    /// profiles have to.
+    /// Applies a sync step to the local replica. Returns missing entity IDs that must be fetched before calling `finish`
+    /// (only needed for managed profiles).
     pub fn apply(&self, account: &str, profile: &str, step: &Step) -> Result<Vec<String>> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
@@ -190,8 +190,8 @@ impl Database {
         Ok(wanted)
     }
 
-    /// Takes over entities that a step asked for. Returns the revision they are of, and how many of the
-    /// IDs were answered: long playlists take several requests.
+    /// Applies entities fetched for a sync step. Returns their revision and the number of requested IDs
+    /// fulfilled (large playlists may span multiple requests).
     pub fn apply_entities(
         &self,
         account: &str,
@@ -201,7 +201,7 @@ impl Database {
     ) -> Result<(i64, usize)> {
         let Answer { data } = serde_json::from_slice::<Answer<Entities>>(body)?;
         let answered = match &data.next {
-            // Some have to be answered, or asking would not end.
+            // At least one ID must be fulfilled to guarantee progress and avoid an infinite loop.
             Some(next) => asked
                 .iter()
                 .position(|id| id == next)
@@ -213,14 +213,14 @@ impl Database {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         let copy = PutCopy { account, profile }.run(&transaction)?;
-        // Those that are not in the answer are not shown, such as images without renditions.
+        // Omitted IDs correspond to non-visible entities, such as images without renditions.
         Store::new(&transaction, copy)
             .apply(texts(&data.entities), asked.iter().map(String::as_str))?;
         transaction.commit()?;
         Ok((data.revision, answered))
     }
 
-    /// Notes how far a step took the copy.
+    /// Persists the updated sync cursor after completing a step.
     pub fn finish(&self, account: &str, profile: &str, step: &Step) -> Result<()> {
         FinishStep {
             account,
@@ -234,13 +234,13 @@ impl Database {
         Ok(())
     }
 
-    /// Has the next sync copy the library from the start.
+    /// Resets sync state so the next sync performs a full copy from scratch.
     pub fn copy_again(&self, account: &str, profile: &str) -> Result<()> {
         ForgetCopyName { account, profile }.run(&self.lock())?;
         Ok(())
     }
 
-    /// Returns the revision of a copy that can answer, or `None` while there is none.
+    /// Returns the revision of a complete local replica, or `None` if not yet synced.
     pub fn library_revision(&self, account: &str, profile: &str) -> Result<Option<i64>> {
         Ok(self.ready(account, profile)?.map(|(_, revision)| revision))
     }
@@ -250,7 +250,7 @@ impl Database {
         Ok(copy.map(|copy| (copy.n, copy.revision)))
     }
 
-    /// Answers a request, or returns `None` if the copy cannot.
+    /// Serves a library request from the local replica, or returns `None` if the replica is not ready.
     pub fn answer(
         &self,
         account: &str,
@@ -274,7 +274,7 @@ impl Database {
         )?))
     }
 
-    /// Shows what edits that wait to be sent make of entities. Returns whether the copy can.
+    /// Applies pending local edits as an overlay on the replica. Returns `false` if the replica is not ready.
     pub fn set_pending(&self, account: &str, profile: &str, body: &[u8]) -> Result<bool> {
         let pending: Pending = serde_json::from_slice(body)?;
         let Some((copy, _)) = self.ready(account, profile)? else {
@@ -290,7 +290,7 @@ impl Database {
         Ok(true)
     }
 
-    /// Returns what a page needs to be rendered offline.
+    /// Returns the cached session, profiles, and library data needed to render a page offline.
     pub fn saved_page(
         &self,
         account: &str,
@@ -364,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn answers_once_all_of_the_library_is_here() {
+    fn serves_requests_only_after_initial_sync_completes() {
         let database = Database::in_memory();
         let first = step(&json!({
             "restart": true, "more": true, "entities": [tag(ONE, "One")],
@@ -381,7 +381,7 @@ mod tests {
         assert_eq!(database.library_revision("a", "owner").unwrap(), Some(5));
         assert_eq!(names(&database, "other"), None);
 
-        // Another library took the place of this one, or it is to be copied again.
+        // The replica was replaced by a different library or reset for a full resync.
         database.copy_again("a", "owner").unwrap();
         assert_eq!(database.position("a", "owner").unwrap().name, "");
         assert!(names(&database, "owner").is_some());
@@ -399,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn follows_what_a_managed_profile_sees() {
+    fn syncs_managed_profile_visible_entities() {
         let database = Database::in_memory();
         let visible = |restart: bool, ids: Value, changed: Value| {
             step(&json!({

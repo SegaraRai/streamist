@@ -59,7 +59,7 @@ function credits(
 
 const year = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : null);
 
-/** What the SQL tables show of an entity that clients do not sync, to keep their snapshot small. */
+/** Server-only entity fields exposed in SQL tables but omitted from client sync snapshots to keep snapshots small. */
 export interface LibrarySqlExtras {
   /** Digests of the entity's uploaded file; null until measured. */
   sha256: string | null;

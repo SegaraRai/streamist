@@ -171,7 +171,7 @@ function replaceTables(lib: LibraryDurableObject, head: BackupHead, rows: Staged
   };
   sql.exec("PRAGMA defer_foreign_keys = ON");
   const replaced = listBackupSchema.runSync(sql);
-  // Dropping a table deletes the rows that refer to it, whose triggers may need one dropped before.
+  // Dropping a table cascades deletes to referencing tables whose triggers may reference already-dropped tables.
   for (const { type, name } of replaced) {
     if ((type === "trigger" || type === "view") && name) {
       sql.exec(`DROP ${type.toUpperCase()} ${quote(name)}`);

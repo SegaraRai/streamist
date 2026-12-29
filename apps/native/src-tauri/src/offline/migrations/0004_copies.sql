@@ -1,17 +1,17 @@
--- Copies of libraries, whose entities are in the tables of `streamist_library`. Libraries that were
--- kept in another form before are read again.
+-- Local library replicas whose entities live in the `streamist_library` tables. Libraries stored
+-- in the previous format are re-synced.
 DROP TABLE entity;
 DROP TABLE library;
 CREATE TABLE copy (
   n INTEGER PRIMARY KEY,
   account TEXT NOT NULL,
   profile TEXT NOT NULL,
-  -- What pages need besides, from the last one that the server rendered.
+  -- Cached session and profile metadata from the last server-rendered page.
   session TEXT,
   profile_id TEXT,
-  -- Whether all of the library was here once, so that pages can be answered from it.
+  -- Whether an initial full sync has completed so requests can be served locally.
   ready INTEGER NOT NULL DEFAULT 0,
-  -- How far it has got; see `LibraryChangesRequestSchema` in `packages/core`.
+  -- Sync cursor state; see `LibraryChangesRequestSchema` in `packages/core`.
   name TEXT NOT NULL DEFAULT '',
   cursor INTEGER NOT NULL DEFAULT 0,
   revision INTEGER NOT NULL DEFAULT 0,

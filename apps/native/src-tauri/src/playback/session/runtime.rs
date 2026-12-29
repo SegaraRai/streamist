@@ -335,7 +335,7 @@ mod tests {
             let accounts =
                 Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
             let offline = Offline::open(&directory, accounts.clone(), |_, _, _| {}).unwrap();
-            // The host answers this from its copy of the library.
+            // The host serves this request from the local library replica.
             let library = json!({ "data": { "revision": 1, "next": null, "entities": [{
                     "entityType": "track", "id": TRACK, "albumId": "b", "title": "One",
                     "durationMs": 60_000, "credits": [], "analysis": {}, "tagIds": [],

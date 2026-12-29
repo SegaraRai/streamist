@@ -1,4 +1,4 @@
-//! A copy follows what the server sends, in whatever order.
+//! Tests for applying server deltas to a local library replica regardless of arrival order.
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -138,11 +138,11 @@ fn counts_the_tracks_of_artists_by_role() {
 }
 
 #[test]
-fn counts_artists_again_once_something_changed() {
+fn recomputes_artist_counts_after_mutation() {
     let path = std::env::temp_dir().join(format!("streamist-counts-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let write = |entities: &[Value], deleted: &[&str]| {
-        // As in the app, another connection writes than the one that reads.
+        // Use separate read and write connections, matching production behavior.
         let mut writer = Connection::open(&path).unwrap();
         let transaction = writer.transaction().unwrap();
         let entities: Vec<_> = entities.iter().map(Value::to_string).collect();
@@ -182,7 +182,7 @@ fn counts_artists_again_once_something_changed() {
 }
 
 #[test]
-fn keeps_copies_apart_and_forgets_what_is_gone() {
+fn isolates_replicas_and_removes_deleted_entities() {
     let mut library = Library::new();
     let playlist = json!({
         "entityType": "playlist", "id": "p", "title": "Set",
@@ -208,7 +208,7 @@ fn keeps_copies_apart_and_forgets_what_is_gone() {
             )
             .ids
     };
-    // Lists count the tracks of playlists instead of naming them.
+    // List responses include playlist track counts instead of full entry lists.
     let listed = library.read(
         2,
         StretchRequest {
@@ -232,7 +232,7 @@ fn keeps_copies_apart_and_forgets_what_is_gone() {
 }
 
 #[test]
-fn reads_entities_with_what_goes_with_them() {
+fn reads_entities_with_related_entities() {
     let mut library = Library::new();
     library.apply(
         1,
@@ -266,7 +266,7 @@ fn reads_entities_with_what_goes_with_them() {
 }
 
 #[test]
-fn shows_edits_that_wait_in_place_of_what_the_server_has() {
+fn overlays_pending_edits_over_server_state() {
     let mut library = Library::new();
     library.apply(
         1,
@@ -284,7 +284,7 @@ fn shows_edits_that_wait_in_place_of_what_the_server_has() {
     assert_eq!(library.found(1, "sora"), ["new"]);
     assert!(library.found(1, "one").is_empty());
 
-    // The server has none of it yet, which computing the edits again starts from.
+    // The server does not have this entity yet, so recomputing pending edits starts from an empty base.
     let stored = library.ask(
         "/library/pending/entities",
         &json!({ "ids": ["x", "new"], "referred": ["a"] }),
@@ -295,7 +295,7 @@ fn shows_edits_that_wait_in_place_of_what_the_server_has() {
     assert_eq!(stored[2]["name"], "Aoi");
     assert_eq!(library.found(1, "haru"), ["a", "x"]);
 
-    // Changes on the server stay behind the edits until these are gone.
+    // Server updates remain shadowed by pending edits until the pending overlay is cleared.
     library.apply(1, &[artist("x", "Umi"), album("a", "Evening", "x")], &[]);
     assert_eq!(library.found(1, "haru evening"), ["a"]);
     library.set_pending(1, &[], &[]);

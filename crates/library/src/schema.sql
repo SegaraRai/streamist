@@ -16,7 +16,7 @@ CREATE TABLE item (
   number INTEGER,
   created TEXT NOT NULL,
   updated TEXT NOT NULL,
-  -- Of artists and playlists, which are listed by name.
+  -- Sort key for artists and playlists, which are ordered by name.
   sort_key TEXT
 );
 CREATE INDEX item_created ON item (copy, type, created, id);
@@ -27,7 +27,7 @@ CREATE TABLE credit (
   copy INTEGER NOT NULL,
   artist TEXT NOT NULL,
   owner INTEGER NOT NULL REFERENCES item (n) ON DELETE CASCADE,
-  -- Whether a track is one of the artist's own by this credit.
+  -- Whether this credit counts as a performing role on the track.
   performs INTEGER NOT NULL,
   PRIMARY KEY (copy, artist, owner)
 ) WITHOUT ROWID;
@@ -46,19 +46,19 @@ CREATE TABLE entry (
   PRIMARY KEY (playlist, position)
 ) WITHOUT ROWID;
 CREATE INDEX entry_track ON entry (track);
--- What edits that wait to be sent hide: the entity as the server has it, or NULL if it has none.
+-- Base server entities shadowed by pending local edits (NULL if the entity does not exist on the server).
 CREATE TABLE hidden (
   copy INTEGER NOT NULL,
   id TEXT NOT NULL,
   value TEXT,
   PRIMARY KEY (copy, id)
 ) WITHOUT ROWID;
--- What is searched for, one line for each text of an item.
+-- Search index table, one row per searchable text field of an item.
 CREATE TABLE searched (
   n INTEGER PRIMARY KEY REFERENCES item (n) ON DELETE CASCADE,
   copy INTEGER NOT NULL,
   folded TEXT NOT NULL,
   letters TEXT NOT NULL,
-  -- Whether there are kanji, which may be read as what is searched for.
+  -- Whether the text contains kanji that may match kana reading queries.
   readable INTEGER NOT NULL
 );

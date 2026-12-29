@@ -49,7 +49,7 @@ export type EntityWrite =
 /** Writes entities as synced changes, one revision each. */
 export interface EntityWriter {
   /**
-   * Applies one change and returns an ID for it, which receipts name. When `objectReason` is
+   * Applies one change and returns its ID, referenced by mutation receipts. When `objectReason` is
    * provided on a delete, queues the entity's R2 object for deletion; otherwise leaves it in R2.
    */
   write(change: EntityWrite, objectReason?: string): string;

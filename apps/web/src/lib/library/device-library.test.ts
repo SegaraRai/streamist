@@ -44,13 +44,13 @@ const library = new DeviceLibrary(() => contents);
 const played = async (request: Parameters<DeviceLibrary["trackIds"]>[0]) =>
   (await library.trackIds(request)).map(({ id }) => id);
 
-it("plays the library and collections in their order", async () => {
+it("returns track IDs for the library and collections in playback order", async () => {
   expect(await played({ of: "library" })).toEqual(["t1", "t2", "t3"]);
   expect(await played({ of: "album", id: "Morning" })).toEqual(["t2", "t1"]);
   expect(await played({ of: "album", id: "gone" })).toEqual([]);
 });
 
-it("knows which tracks there are", () => {
+it("checks whether tracks exist by ID", () => {
   expect(library.track("t1")?.title).toBe("t1");
   expect(library.track("t9")).toBeNull();
   expect(library.has("t9")).toBe(false);
@@ -73,7 +73,7 @@ it("finds artists by name or alias, counting each album and track once", async (
   ]);
 });
 
-it("offers the others of a kind to merge into, the likest first", async () => {
+it("returns merge target candidates ranked by name similarity", async () => {
   const targets = await library.mergeTargets("album", "Morning");
   expect(targets.map(({ id }) => id)).toEqual(["Mornings", "Evening"]);
 });

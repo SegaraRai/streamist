@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-Placeholders of lists that are still loading have the shape and columns of the albums, artists, playlists and tracks that take their place.
+Loading placeholders for lists now match the layout and columns of the album, artist, playlist, and track rows they replace.

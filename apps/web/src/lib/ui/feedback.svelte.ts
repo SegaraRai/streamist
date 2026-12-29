@@ -35,8 +35,8 @@ export class PageFeedback {
   }
 
   /**
-   * Executes `action`, showing `success` on completion. On error, shows the reason if it is meant
-   * for the user, or that the operation failed.
+   * Executes `action` and displays `success` on completion, or the user-facing error message
+   * (falling back to a generic failure message) on error.
    */
   async run(action: () => Promise<void>, success: MessageDescriptor): Promise<void> {
     this.clear();

@@ -4,4 +4,4 @@
 "@streamist/web": patch
 ---
 
-The page of an artist shows at once how many tracks there are, wherever its link was, and as many placeholders as there will be albums. The list of tags does the same.
+Artist pages now immediately display the track count regardless of where they were navigated from, and render the exact number of album placeholders. The tags list does the same.

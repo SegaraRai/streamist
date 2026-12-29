@@ -3,22 +3,22 @@ import { untrack } from "svelte";
 import type { Answer } from "./answer.svelte.ts";
 import type { Load, Loadable } from "./load.ts";
 
-/** Answers kept that nothing shows, so that returning to one shows it at once. */
+/** Maximum number of unsubscribed cache entries retained for instant back-navigation. */
 const KEPT = 8;
 
-/** What a page shows of the answer to a request, whoever answers it. `useKept` has it read. */
+/** Reactive handle to a cached request result; call `useKept` to subscribe and trigger loading. */
 export interface Kept<T, Part = never> extends Loadable<T, Part> {
-  /** Has it read, and kept up to date until the returned function is called. Call it in an effect. */
+  /** Subscribes to the entry and keeps it fresh until the returned cleanup function is called. Must be called inside an effect. */
   hold(): () => void;
 }
 
 /**
- * Keeps one answer for each request, for all that show it: those that ask at the same time share it,
- * and returning to one shows it at once.
+ * Cache storing one shared entry per request key, deduplicating concurrent requests and retaining
+ * recently used entries.
  */
 export class Answers<Request, A extends Answer<unknown, unknown>> {
   readonly #make: (request: Request) => A;
-  /** Those held last come last. Replaced as a whole, for those that looked one up. */
+  /** LRU-ordered map (most recently used last); replaced immutably to notify reactive lookups. */
   #kept = $state.raw<ReadonlyMap<string, A>>(new Map());
   #last = $state.raw<A | null>(null);
 
@@ -26,12 +26,12 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     this.#make = make;
   }
 
-  /** The answer to `request`, if there is one. */
+  /** Returns the cached entry for `request`, if present. */
   known(request: Request): A | undefined {
     return this.#kept.get(JSON.stringify(request));
   }
 
-  /** The same, but it is made if there is none. What is derived cannot call this, as that changes state. */
+  /** Returns the cached entry for `request`, creating it if absent. Must not be called inside derived computations because it mutates state. */
   of(request: Request): A {
     return untrack(() => {
       const key = JSON.stringify(request);
@@ -44,7 +44,7 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     });
   }
 
-  /** Has `request` answered if it never was, before anything shows it. */
+  /** Prefetches `request` if not already cached. */
   ahead(request: Request): void {
     this.of(request).begin();
     this.#tidy();
@@ -64,19 +64,19 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
     });
   }
 
-  /** Notes that what all of them tell about changed. */
+  /** Invalidates all cached entries. */
   outdate(): void {
     for (const answer of untrack(() => this.#kept).values()) {
       answer.outdate();
     }
   }
 
-  /** All that are kept, those held last first. */
+  /** Returns all cached entries, most recently used first. */
   get all(): readonly A[] {
     return [...this.#kept.values()].toReversed();
   }
 
-  /** Those that are held, and the one that was held last. */
+  /** Active subscribers plus the most recently subscribed entry. */
   get shown(): readonly A[] {
     return this.all.filter((answer) => answer.held || answer === this.#last);
   }
@@ -84,7 +84,7 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
   #tidy(): void {
     const idle = [...this.#kept].filter(([, answer]) => !answer.held && answer !== this.#last);
     const dropped = new Set<string>();
-    // Reading ahead does not drop what was shown.
+    // Prefetching does not evict previously rendered entries.
     for (const wasHeld of [true, false]) {
       const alike = idle.filter(([, answer]) => answer.wasHeld === wasHeld);
       for (const [key] of alike.slice(0, Math.max(0, alike.length - KEPT))) {
@@ -97,7 +97,7 @@ export class Answers<Request, A extends Answer<unknown, unknown>> {
   }
 }
 
-/** The answer to `request` among `answers`, for a page to show. It is made once it is held. */
+/** Creates a lazy handle for `request` in `answers`; the cache entry is allocated on subscription. */
 export class Asked<Request, A extends Answer<T, Part>, T, Part = never> implements Kept<T, Part> {
   protected readonly answers: Answers<Request, A>;
   protected readonly request: Request;
@@ -124,7 +124,7 @@ export class Asked<Request, A extends Answer<T, Part>, T, Part = never> implemen
   }
 }
 
-/** Shows `kept` while the component is there; null asks for nothing. Call it while one initializes. */
+/** Subscribes to `kept` for the lifetime of the component (null is a no-op). Call during component initialization. */
 export function useKept<T, Part>(kept: () => Kept<T, Part> | null): Loadable<T, Part> {
   const answer = $derived(kept());
   const state = $derived<Load<T, Part>>(

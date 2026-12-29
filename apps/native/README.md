@@ -46,8 +46,8 @@ The apps are a Tauri 2 shell around the web application (`apps/web`), built with
 in-process with QuickJS; the window loads it over the `streamist` URI scheme
 (`http://streamist.localhost`) without opening a TCP port. The import conditions `native`, `windows`
 and `android` (`#platform/*` in `apps/web/package.json`) select what differs from the Web or between
-the apps. A small difference can go by the constant `target` of `#platform/target`; never look at the
-user agent for it. How sign-in and offline storage work is in
+the apps. For small platform differences, check the `target` constant from `#platform/target`
+instead of inspecting the user agent. How sign-in and offline storage work is in
 [Architecture](../../docs/ARCHITECTURE.md).
 
 ### Run and build

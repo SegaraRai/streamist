@@ -69,7 +69,7 @@ function bucketOf(keys: string[]) {
   };
 }
 
-/** Fills a library with `tracks` tracks and measures what reads much of it. */
+/** Populates a library with `tracks` tracks and benchmarks full-scan and high-volume read operations. */
 export async function measure(tracks: number): Promise<Measurement[]> {
   const results: Measurement[] = [];
   const time = async <T>(name: string, run: () => T | Promise<T>): Promise<T> => {
@@ -82,7 +82,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
     });
     return result;
   };
-  /** Time to make something, and the memory it takes while it is held. */
+  /** Measures execution time and retained heap memory for an operation. */
   const hold = async <T>(name: string, run: () => T | Promise<T>): Promise<T> => {
     const before = memoryMb();
     const result = await time(name, run);
@@ -123,7 +123,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
   });
 
   const scope = new LibraryScope(library, caller);
-  await time("search texts: written first", () => refreshTexts(library));
+  await time("search texts: initial build", () => refreshTexts(library));
   for (const view of ["home", "albums", "artists", "tracks"] as const) {
     await time(`page: ${view}`, () => libraryPart(scope, view));
   }
@@ -144,7 +144,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       new Date().toISOString(),
     ),
   );
-  const order = await hold("order of everything, for browsers", () =>
+  const order = await hold("full library track order (browser)", () =>
     packIds(
       trackIds(scope, {
         of: "library",
@@ -152,7 +152,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
     ),
   );
   results.push({
-    name: "order of everything: sent",
+    name: "full library track order: serialized",
     value: order.length / 1e6,
     unit: "MB",
   });
@@ -165,7 +165,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       limit: 1,
     }).stretch;
     await time(`page of one ${kind}`, () => libraryPart(scope, `collection:${id!}`));
-    await time(`${kind}s to merge one into`, () =>
+    await time(`${kind} merge candidates`, () =>
       similarCollections(scope, {
         kind,
         id: id!,
@@ -173,7 +173,7 @@ export async function measure(tracks: number): Promise<Measurement[]> {
       }),
     );
   }
-  await time("rules of a profile previewed", () =>
+  await time("profile visibility preview", () =>
     visibilityPreview(scope, {
       defaultVisibility: "hidden",
       rules: [],
@@ -252,8 +252,8 @@ export async function measure(tracks: number): Promise<Measurement[]> {
     ...caller,
     profileId,
   });
-  await time("page of a profile: tracks", () => libraryPart(profileScope, "tracks"));
-  await time("page of a profile: search for e", () =>
+  await time("profile page: tracks", () => libraryPart(profileScope, "tracks"));
+  await time("profile page: search for e", () =>
     libraryPart(profileScope, "search", {
       query: "e",
     }),

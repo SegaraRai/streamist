@@ -297,7 +297,7 @@
 @utility action-menu-divider {
   @apply border-line my-1 border-t;
 
-  /* Which items there are depends on the connection, among other things. */
+  /* Visible menu items can vary depending on online status and other state. */
   &:last-child,
   [role="separator"] + & {
     @apply hidden;

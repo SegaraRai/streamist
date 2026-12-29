@@ -10,13 +10,13 @@ import { MATCH_RANKS } from "../search/index.ts";
 import { contextStartTime, referencedContextTrackIds } from "./shared-queue.ts";
 
 /**
- * Asks which tracks playing something plays, in order: the library, a collection, or what a search
- * finds.
+ * Request for the ordered track IDs of a playback source: the full library, a collection, or a
+ * search query.
  */
 export const TrackIdsRequestSchema = z.discriminatedUnion("of", [
   z.object({
     of: z.literal("library"),
-    /** Leaves out tracks added later, as queues do; by default nothing is left out. */
+    /** Excludes tracks added after this timestamp, matching queue snapshot semantics; omitted by default. */
     startedAt: z.iso.datetime().optional(),
   }),
   z.object({
@@ -39,7 +39,7 @@ export type TrackIdsRequest = z.infer<typeof TrackIdsRequestSchema>;
 /** UUIDs in base64, 16 bytes each, as there may be a hundred thousand. */
 export function packIds(ids: readonly string[]): string {
   let packed = "";
-  // Whole groups of three bytes, so that the pieces can be joined.
+  // Encode in multiples of 3 bytes so base64 chunks can be concatenated without intermediate padding.
   const step = 3 * 256;
   for (let start = 0; start < ids.length; start += step) {
     const hex = ids
@@ -76,7 +76,7 @@ export function unpackIds(packed: string): string[] {
   });
 }
 
-/** Answers from a library in memory. */
+/** Resolves a `TrackIdsRequest` against an in-memory library. */
 export function trackIdsOfLibrary(
   entities: readonly PublicLibraryEntity[],
   request: TrackIdsRequest,

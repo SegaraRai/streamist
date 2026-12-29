@@ -95,7 +95,7 @@ it("produces identical API output after migrating a schema-26 library", async ()
   restored.db.close();
 });
 
-it("gives queries the digests of the files behind images and attachments", async () => {
+it("exposes source file digests for images and attachments in SQL queries", async () => {
   const { db, library } = await restore(LIBRARY_26);
   const files = activeEntities(library).flatMap((entity) =>
     entity.entityType === "image" || entity.entityType === "attachment" ? [entity] : [],

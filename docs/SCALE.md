@@ -24,29 +24,30 @@ the work was to stop holding the library in memory, not to split its database.
 
 ## Design
 
-**Pages ask for what they show.** A page requests its view (`library-part`), including further
-stretches of long lists, and holds nothing else. Who answers differs:
+**Pages fetch only what they display.** Each page requests its view (`library-part`), including
+additional pages of long lists, and retains nothing else. The data source varies by client:
 
-| Client           | Answered by                                                          |
-| ---------------- | -------------------------------------------------------------------- |
-| Browser, online  | The Library Durable Object                                           |
-| Browser, offline | The tracks saved on the device, with their albums, artists and lists |
-| Native apps      | The host, from its SQLite copy of the whole library                  |
+| Client           | Served by                                                      |
+| ---------------- | -------------------------------------------------------------- |
+| Browser, online  | The Library Durable Object                                     |
+| Browser, offline | Locally saved tracks with their albums, artists, and playlists |
+| Native apps      | The native host, from its local SQLite replica of the library  |
 
-- A browser never mixes the two: online it asks the server, offline it shows what was saved.
-- Browsers do not edit offline. Their queue of commands only spans the moment until the server
-  answers. The apps keep offline editing.
-- SQLite in the browser is not needed. It could later answer the same requests if waiting for the
-  server proves too slow.
+- A browser never mixes the two: online it queries the server; offline it reads locally saved
+  tracks.
+- Browsers do not support offline editing. Their command queue only buffers mutations until the
+  server responds. Native apps retain offline editing.
+- In-browser SQLite is not needed. It could later serve the same requests if server latency proves
+  too high.
 
-**One way to synchronize.** A table holds, for every public entity, the revision that last changed it
-and whether it is deleted. A copy reads the rows after its position, some hundreds at a time, until
-none are left. The first copy, later changes and deletions are the same operation, and an entity that
-changes meanwhile comes again on a later page. Two things need care:
+**Unified synchronization.** A table records each public entity's latest revision and deletion flag.
+Replicas pull rows after their cursor in batches of a few hundred until caught up.
+Initial sync, incremental updates, and deletions use the same mechanism; any entity modified
+mid-sync reappears on a later page. Two details require care:
 
-- A change to a file, an image, a rendition or an analysis marks every public entity that shows it.
-- The rules of a managed profile change what is visible without changing entities, so its copies
-  compare the visible IDs as well.
+- Changes to a file, image, rendition, or analysis must mark every public entity that references it.
+- Managed profile rules change visibility without modifying entities, so managed-profile replicas
+  also reconcile their visible ID sets.
 
 **Selections run in SQL.** Tracks are listed by album, disc and number, and albums by creation, which
 indexes cover. Artists and playlists are ordered by `compareNames`, which needs a stored sort key.
@@ -57,61 +58,64 @@ documents that contain every word, and the existing matcher ranks those, which g
 as matching everything. Readings of kanji cannot be found that way and are matched once per distinct
 text; in QuickJS that took 1.3 s for 100,000 tracks, so the native host gets a matcher in Rust.
 
-**Playing everything sends no list.** The order of a queue made from the library is resolved where
-the library is, and pages receive the entries around the current one.
+**Playback queues are not sent in full.** Queue ordering for library-wide playback is resolved where
+the library resides (the server or native host), and clients receive only a window of entries around
+the current track.
 
 ## Stages
 
 Each stage can be released on its own.
 
 1. **Operations.** Done. The integrity check compares each page of the bucket's listing with the same
-   range of keys in the database. A compressed backup waits in the database and is streamed from there,
-   and restores already read theirs as a stream. With 100,000 tracks each ran in a heap of 100 MB. A
-   backup is still read in a single turn, so that no write falls between two tables: that took 11 s on
-   a computer, during which the library answers nothing, and has to stay below the 30 s of CPU time
-   that Cloudflare allows. Check this on Cloudflare in the next stage.
-2. **Synchronization.** Done, but for measuring it on Cloudflare. Triggers fill the table of changes
-   (`changes-schema.ts`), and the SQL copy follows it in steps of 500 entities (`changes.ts`). With
-   100,000 tracks, the copy follows one edit in 3 ms instead of 4.8 s. What a managed profile sees is
-   computed in SQL (`scope.ts`).
-3. **Reads on the server.** Done, but for measuring it on Cloudflare. What a profile sees is a condition
-   in SQL (`scope.ts`), with which pages, contexts to play (`parts.ts`), search (`search.ts`), media
-   and the play history query the database. Folded texts to search and keys to sort names by are kept in
-   `library_texts`, which follows `entity_changes` when it is read (`texts.ts`). The agent tools and
+   range of keys in the database. Compressed backups are staged in the database and streamed out,
+   and restores already consume their input as a stream. With 100,000 tracks, each ran within a
+   100 MB heap. A backup is still read in a single turn so writes cannot interleave across tables:
+   that took 11 s locally, during which the Library Durable Object cannot serve requests, and must
+   stay below Cloudflare's 30 s CPU limit. Check this on Cloudflare in the next stage.
+2. **Synchronization.** Done, but for measuring it on Cloudflare. Triggers populate `entity_changes`
+   (`changes-schema.ts`), and the query sandbox replica syncs from it in batches of 500 entities
+   (`changes.ts`). With 100,000 tracks, the replica applies a single edit in 3 ms instead of 4.8 s.
+   Managed-profile visibility is evaluated in SQL (`scope.ts`).
+3. **Reads on the server.** Done, but for measuring it on Cloudflare. Profile visibility is
+   expressed as a SQL predicate (`scope.ts`) applied to queries for pages, playback contexts
+   (`parts.ts`), search (`search.ts`), media authorization, and playback history. Folded search text
+   and name sort keys are stored in `library_texts`, which syncs lazily from `entity_changes` on
+   read (`texts.ts`). The agent tools and
    the CLI read entities by ID, search and match on the server (`contents.ts`). With 100,000 tracks a
    page takes about 10 ms, a search 0.1 to 0.3 s, and one by reading 1.1 s.
-4. **Pages.** Done, but for measuring them on Cloudflare. In browsers that are online, pages and
-   dialogs ask the server for what they show. Judged on a phone in December 2026, waiting for it is
-   acceptable. Lists read stretches of 96 items from `/library/list`, as far as they are drawn
-   (`remote-list.svelte.ts`). Home and the pages of collections read `/library/part`, with all tracks
-   of the collection (`remote-view.svelte.ts`), and show edits before they are sent. Pickers search on
-   the server. The player fetches the order of tracks from `/library/track-ids`, 16 bytes per track,
-   and the tracks themselves shortly before they play (`remote-tracks.svelte.ts`). Playing no longer
-   waits for the library.
-   There is one answer per request (`loading/answer.svelte.ts`), kept in one place for all that show it
-   (`loading/answers.svelte.ts`): what a page comes with is put there, pointing at a link reads ahead
-   into it, and it reads what is shown again when the library changes.
-   Components take what they show from the functions of `use-library.svelte.ts`,
-   `use-search.svelte.ts` and `collection-page.svelte.ts`. They ask `LibraryState`, which has a
-   `LibraryReader` answer: `ServerLibrary`, or `DeviceLibrary` for what a browser saved. Pages cannot
-   tell which.
-   Browsers no longer load the library. Offline they show the saved tracks and what surrounds them
-   (`saved-library.svelte.ts`), read again at most once a minute while the library changes. What a
-   profile would show with rules being edited is computed on the server (`visibility-preview.ts`),
-   which takes 0.4 s with 100,000 tracks.
-5. **Native apps.** Done, but for measuring the first copy from Cloudflare. The host answers what
-   `ServerLibrary` asks from its SQLite copy, online and offline, so that the apps show pages as
-   browsers do. `crates/search` folds, ranks and sorts names in Rust as `packages/core/src/search`
-   does, with the same tables and test cases. `crates/library` keeps the copy and reads from it; its
-   answers are compared with those of `packages/core`. The copy follows `/library/changes` in steps of
-   2,000 entities (`offline/sync.rs`). The player in the host asks for tracks as pages do.
+4. **Pages.** Done, but for measuring them on Cloudflare. In online browsers, pages and dialogs
+   fetch only the data they display from the server. Tested on a phone in December 2026, the request
+   latency is acceptable. Lists paginate `/library/list` in chunks of 96 items as needed for the
+   viewport (`remote-list.svelte.ts`). Home and collection pages fetch `/library/part` with all
+   tracks in the collection (`remote-view.svelte.ts`) and apply optimistic updates before edits are
+   sent. Pickers run search queries on the server. The player fetches track order from
+   `/library/track-ids` (16 bytes per track) and fetches track metadata shortly before playback
+   (`remote-tracks.svelte.ts`), so playback no longer waits for the library to load.
+   Each request maps to a single cached entry (`loading/answer.svelte.ts`) stored in a shared cache
+   (`loading/answers.svelte.ts`): SSR bootstrap data seeds the cache, link hover prefetches into it,
+   and active entries revalidate when the library changes.
+   Components read data via `use-library.svelte.ts`, `use-search.svelte.ts`, and
+   `collection-page.svelte.ts`. They query `LibraryState`, which delegates to a `LibraryReader`
+   (`ServerLibrary` online, or `DeviceLibrary` for locally saved tracks offline) transparently to
+   pages.
+   Browsers no longer load the full library. Offline, they display saved tracks and their related
+   metadata (`saved-library.svelte.ts`), refreshed at most once per minute during library changes.
+   Profile visibility previews during rule editing are computed on the server
+   (`visibility-preview.ts`), taking 0.4 s with 100,000 tracks.
+5. **Native apps.** Done, but for measuring the first copy from Cloudflare. The host serves
+   `ServerLibrary` requests from its local SQLite replica (both online and offline), so native apps
+   render pages identically to browsers. `crates/search` folds, ranks, and sorts names in Rust
+   identically to `packages/core/src/search`, sharing the same tables and test cases.
+   `crates/library` maintains and queries the replica, and its results are tested for parity against
+   `packages/core`. The replica syncs from `/library/changes` in batches of 2,000 entities
+   (`offline/sync.rs`). The native host's player fetches tracks through the same interface as pages.
 
-   Measured with 100,000 tracks on a Pixel 10a (`crates/library/examples/measure.rs`): writing the
-   first copy takes 7.5 s and 303 MB, a page of a list 7 to 14 ms, a search 18 to 365 ms, and taking
-   over one edit less than 20 ms.
+   Measured with 100,000 tracks on a Pixel 10a (`crates/library/examples/measure.rs`): initial sync
+   takes 7.5 s and 303 MB, a list page takes 7–14 ms, a search takes 18–365 ms, and applying a
+   single edit takes under 20 ms.
 
 6. **Removal.** Done. The server no longer has `/library/sync`, `/library/snapshot` and `/bootstrap`
-   without a view, nor `sync_events` and the caches behind them. Apps from before stage 5 ask for these:
-   they have to be updated before or right after the server.
+   without a view, nor `sync_events` and the caches behind them. Native apps from before stage 5
+   depend on these endpoints and must be updated before or right after the server.
 
 What is left is to measure a large library on Cloudflare: a page, a first copy and a backup.

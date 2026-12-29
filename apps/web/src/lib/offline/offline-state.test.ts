@@ -9,7 +9,7 @@ vi.mock("#platform/offline-store", () => ({
   createOfflineStore: vi.fn(),
 }));
 
-/** A device whose store starts, or fails to. */
+/** Creates an `OfflineState` fixture with a configurable store `start` handler. */
 function setup(start: OfflineStore["start"]) {
   const refreshTracks = vi.fn(async () => () => true);
   const store = {
@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-it("reads again what is kept of the tracks that are saved", async () => {
+it("refreshes metadata for saved and queued tracks", async () => {
   const { offline, store, refreshTracks } = setup(async (listener) => {
     listener.changed({
       saved: [
@@ -60,7 +60,7 @@ it("reads again what is kept of the tracks that are saved", async () => {
   expect(store.update).toHaveBeenCalledTimes(1);
 });
 
-it("leaves what is kept alone while it is unknown what is saved", async () => {
+it("skips refreshing metadata when offline storage fails to open", async () => {
   const { offline, refreshTracks } = setup(async () => {
     throw new DOMException("The cache cannot be opened", "UnknownError");
   });

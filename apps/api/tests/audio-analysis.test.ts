@@ -84,7 +84,7 @@ it("projects track analysis and measures albums as one programme across moves", 
       });
       revision = data(response).revision;
     }
-    // As a device follows the library.
+    // Simulates a device syncing with the library.
     let position = { copy: "", cursor: 0, revision: 0, seen: "" };
     async function pull() {
       const response = await library.changes(caller, "library", position);

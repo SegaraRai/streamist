@@ -36,7 +36,7 @@ export interface PlaybackQueueItem<TTrack> {
   index: number;
 }
 
-/** How many tracks after the current one to fetch when any of the nearest is not at hand. */
+/** Number of upcoming tracks to prefetch when any nearby track is not cached. */
 const FETCHED_AHEAD = 60;
 const NEAREST = 20;
 
@@ -162,7 +162,7 @@ export class PlayerQueue {
     this.#fetcher?.context(context, startedAt) ??
     referencedContextTrackIds(this.#library().tracks, context, startedAt);
 
-  /** Whether the library stays on the server, which gives out tracks when asked. */
+  /** Whether tracks are fetched on demand from a remote library rather than held locally. */
   get fetchesTracks(): boolean {
     return this.#fetcher !== null;
   }
@@ -171,7 +171,7 @@ export class PlayerQueue {
     return this.#library().fetcher ?? null;
   }
 
-  /** Fetches the tracks of a queue's context, unless `applyWire` can do without. */
+  /** Prefetches context track IDs for a wire queue if `applyWire` requires them. */
   readonly prepareWire = (wire: PlaybackQueueWire): Promise<void> | undefined => {
     const fetcher = this.#fetcher;
     const { context, startedAt } = wire;
@@ -187,12 +187,12 @@ export class PlayerQueue {
     return fetcher.fetchContext(context, startedAt).then(() => {});
   };
 
-  /** Fetches the tracks of a context that is about to start, and returns when it starts. */
+  /** Prefetches track IDs for a context about to start and returns its `startedAt` timestamp. */
   async prepareContext(context: PlaybackContext): Promise<string> {
     return (await this.#fetcher?.fetchContext(context)) ?? this.#startedAt();
   }
 
-  /** Fetches the current track, and first the tracks of the queue's context, where that failed before. */
+  /** Retries fetching the queue's context tracks (if previously failed) and the current track. */
   async recover(): Promise<void> {
     const { wire } = this;
     const preparing = this.prepareWire(wire);
@@ -207,8 +207,8 @@ export class PlayerQueue {
   }
 
   /**
-   * Fetches the current track and the next ones. Returns a promise only while the current one is
-   * missing, so that starting a track at hand does not wait.
+   * Prefetches the current track and upcoming tracks. Returns a promise only when the current track
+   * is not yet cached, avoiding delay when starting a cached track.
    */
   prepareCurrent(): Promise<void> | undefined {
     const fetching = this.fetchNearest();
@@ -216,7 +216,7 @@ export class PlayerQueue {
     return entry && !this.track(entry.trackId) ? fetching : undefined;
   }
 
-  /** Fetches the current track and the next ones, unless the nearest are known as they are now. */
+  /** Prefetches the current and upcoming tracks unless they are already cached and up to date. */
   fetchNearest(): Promise<void> | undefined {
     const fetcher = this.#fetcher;
     const { entries, current } = this.playQueue;
@@ -229,7 +229,7 @@ export class PlayerQueue {
     if (near.slice(0, NEAREST).every((id) => fetcher.knows(id))) {
       return undefined;
     }
-    // Tracks out of reach play like those that are gone.
+    // Treat unreachable tracks the same as missing tracks during playback.
     return fetcher.fetchTracks(near).catch(() => {});
   }
 

@@ -17,7 +17,7 @@
   const looks = $derived(appearance(of.state));
 </script>
 
-<!-- Stands for menu items that are on their way, or tells that they could not be read. -->
+<!-- Placeholder for loading menu items, or an error message with retry on failure. -->
 {#if looks === "failed"}
   <p {...style("px-3 py-2 text-sm text-muted")} role="status">
     {$t`Could not load this list.`}
@@ -26,7 +26,7 @@
     {...style("action-menu-item")}
     type="button"
     onclick={(event) => {
-      // Choosing an item closes the menu, which is to show what comes.
+      // Prevent the retry click from closing the menu so the loaded items remain visible.
       event.stopPropagation();
       of.retry();
     }}

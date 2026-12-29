@@ -3,7 +3,7 @@ name = "streamist-library"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "A copy of a library on a device, which answers what pages ask of the server"
+description = "Local SQLite library replica that serves library API requests offline"
 publish.workspace = true
 
 [dependencies]

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { failureOf, fresh } from "./load.ts";
 import { Loaded } from "./loaded.svelte.ts";
 
-/** Requests that wait until they are let go. */
+/** Helper that creates deferred requests resolved manually in tests. */
 function requests() {
   const waiting: PromiseWithResolvers<string>[] = [];
   const request = vi.fn((_signal: AbortSignal) => {
@@ -14,7 +14,7 @@ function requests() {
   return { waiting, request };
 }
 
-it("shows only what was asked for last", async () => {
+it("applies only the response from the latest request", async () => {
   const { waiting, request } = requests();
   const loaded = new Loaded<string>();
   const done = vi.fn();
@@ -29,7 +29,7 @@ it("shows only what was asked for last", async () => {
   expect(done.mock.calls).toEqual([["second"]]);
 });
 
-it("keeps its value while it is read again, and where that fails", async () => {
+it("retains the previous value while refreshing and on refresh failure", async () => {
   const { waiting, request } = requests();
   const loaded = new Loaded("before");
   const again = loaded.load(request);
@@ -45,7 +45,7 @@ it("keeps its value while it is read again, and where that fails", async () => {
   expect(failureOf(loaded.state)?.error).toBeInstanceOf(TypeError);
 });
 
-it("fails without a value, and takes the value of another try", async () => {
+it("enters failed state without a value and recovers on retry", async () => {
   const { waiting, request } = requests();
   const loaded = new Loaded("about something else");
   const done = vi.fn();
@@ -62,7 +62,7 @@ it("fails without a value, and takes the value of another try", async () => {
   expect(done).toHaveBeenCalledExactlyOnceWith("there");
 });
 
-it("forgets what is under way once it is cleared", async () => {
+it("cancels in-flight requests when cleared", async () => {
   const { waiting, request } = requests();
   const loaded = new Loaded<string>();
   const coming = loaded.load(request);

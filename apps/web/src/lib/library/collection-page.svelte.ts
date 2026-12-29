@@ -10,15 +10,15 @@ import { collectionDetail } from "./library-query.ts";
 import { useCollectionRedirect } from "./redirect.svelte.ts";
 import { useView } from "./use-library.svelte.ts";
 
-/** Rows that stand for the tracks while nothing told how many there are. */
+/** Default number of placeholder rows when the track count is unknown. */
 const UNKNOWN_LENGTH = 8;
 
 /** A collection with all its tracks in order. */
 type WholeCollection = NonNullable<ReturnType<typeof collectionDetail>>;
 
 /**
- * What a page about the collection of the route's `id` shows. That of an album or artist which was
- * merged into another leads on to that one, at the same `subpage`.
+ * Loads and manages state for a collection route by `id`, redirecting merged albums or artists to
+ * the target at the same `subpage`.
  */
 export function useCollectionPage(
   app: AppState,
@@ -28,12 +28,12 @@ export function useCollectionPage(
   const id = $derived(page.params.id ?? "");
   const view = useView(app.library, () => `collection:${id}`);
   const detail = $derived(collectionDetail(view.contents, id));
-  /** What a list showed of it; pages about its files need more. */
+  /** Summary metadata from a list cache; file subpages require the full record. */
   const glimpse = $derived(
     !subpage && !detail && view.state.status !== "ready" ? app.library.glimpse(id) : undefined,
   );
   const collection = $derived(detail?.collection ?? glimpse);
-  /** Null while nothing told: a page that only names a collection does not know. */
+  /** Track count, or null if not yet loaded (pages that only reference a collection do not include its track count). */
   const total = $derived(collection?.trackCount ?? detail?.tracks.length ?? null);
 
   const redirect =
@@ -56,7 +56,7 @@ export function useCollectionPage(
             value: detail,
           };
         }
-        // It may still turn up elsewhere.
+        // The entity may have been merged into another ID.
         return redirect?.checking
           ? {
               status: "loading",
@@ -87,7 +87,7 @@ export function useCollectionPage(
     }
   });
   const whole = $derived(state.status === "ready" ? state.value : null);
-  /** What is on its way has its place already. */
+  /** Loading entries are pre-filled as undefined placeholders. */
   const rows = $derived.by((): readonly (Track | undefined)[] => {
     const tracks = detail?.tracks ?? [];
     return whole || (state.status === "partial" && state.rest.status === "failed")
@@ -99,15 +99,15 @@ export function useCollectionPage(
   });
 
   return {
-    /** The library as far as the page shows it. */
+    /** Library snapshot available for this page. */
     get contents(): LibraryContents {
       return view.contents;
     },
-    /** `"partial"` if only what a list showed or its first tracks are known, null if there is none. */
+    /** `"partial"` if only summary metadata or initial tracks are loaded, or null if nothing is loaded. */
     get state(): Load<WholeCollection | null, Collection> {
       return state;
     },
-    /** What is known of it, for the page to show. */
+    /** Currently loaded collection data for display. */
     get collection(): Collection | undefined {
       return collection;
     },
@@ -115,15 +115,15 @@ export function useCollectionPage(
     get whole(): WholeCollection | null {
       return whole;
     },
-    /** Its tracks to show; those that are `undefined` are still on their way. */
+    /** Track rows for display; `undefined` entries are still loading. */
     get rows(): readonly (Track | undefined)[] {
       return rows;
     },
-    /** The entries of a playlist that `rows` are, as far as they are there. */
+    /** Loaded playlist entries corresponding to `rows`. */
     get entryIds(): string[] {
       return detail?.entryIds ?? [];
     },
-    /** How many tracks it has, though perhaps not all in `rows`, or null while nothing told. */
+    /** Total track count (even if not all are loaded in `rows`), or null if unknown. */
     get total(): number | null {
       return whole?.tracks.length ?? total;
     },

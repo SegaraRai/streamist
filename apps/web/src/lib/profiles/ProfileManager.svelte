@@ -33,7 +33,7 @@
   import { profileAvatarId } from "./avatar.ts";
   import { VisibilityList, type VisibilitySubject } from "./visibility-list.svelte.ts";
 
-  /** How long rules and filters rest before the server is asked. */
+  /** Debounce delay (ms) before querying the server after rule or filter changes. */
   const ASK_PAUSE_MS = 150;
 
   const app = useApp();
@@ -56,7 +56,7 @@
 
   const task = new Task();
   const busy = $derived(task.running);
-  /** The rules of the selected profile as they are saved, on which `rules` start. */
+  /** Saved rules for the selected profile, used as the initial state for `rules`. */
   const savedRules = new Loaded<Awaited<ReturnType<typeof getProfileRules>>>();
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
@@ -72,7 +72,7 @@
       isProfileNameTaken(app.profiles, name, selected?.id),
   );
 
-  /** The subjects of rules, from the server: their visibility follows from the whole library. */
+  /** Server-evaluated visibility list for the profile's rule subjects. */
   const list = new VisibilityList(
     () => client,
     (error) => {
@@ -82,10 +82,10 @@
   const subjects = $derived(shown(list.state)?.items ?? []);
   const numbers = $derived(list.numbers);
   const subjectCount = $derived(numbers?.counts[activeType] ?? 0);
-  /** Whether the list and its numbers are those of the selected profile. */
+  /** Whether the loaded visibility list and counts match the currently selected profile. */
   const listed = $derived(savedRules.state.status === "ready" && shown(list.state) !== null);
 
-  /** What was asked last, but for the rules. */
+  /** Last query parameters excluding the draft rules. */
   let askedFor = "";
 
   $effect(() => {
@@ -145,7 +145,7 @@
     list.draw(drawn.start, drawn.end);
   });
 
-  /** How many subjects of a type there are, as pages told before the list does, or a dash. */
+  /** Formatted count of items for a subject type (from cached library counts before the list loads), or a dash. */
   function countOf(type: SubjectType): string {
     const count = numbers?.counts[type] ?? app.library.counts?.[type];
     return count === undefined ? "–" : app.formatCount(count);
@@ -163,7 +163,7 @@
     return rules[subjectKey(subject)] ?? "inherit";
   }
 
-  /** The rule of the subject itself shows at once; the others once the server answered. */
+  /** Direct rules on the subject take effect immediately; inherited effects update once the server responds. */
   function isSubjectVisible(subject: VisibilitySubject) {
     const effect = ruleFor(subject);
     return effect === "inherit" || subject.type === "album"
@@ -600,7 +600,7 @@
         </div>
 
         {#if subjectCount || !listed}
-          <!-- Has its place already while the list is on its way. -->
+          <!-- Reserve layout space while the list is loading. -->
           <fieldset
             disabled={!listed}
             {...style("grid gap-3 split:grid-cols-[minmax(15rem,1fr)_auto] split:items-end")}

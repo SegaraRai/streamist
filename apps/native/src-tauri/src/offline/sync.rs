@@ -1,4 +1,4 @@
-//! Keeps the copy of a library up to date with the server, a step at a time.
+//! Incrementally syncs the local library replica with the server.
 
 use std::{
     collections::HashMap,
@@ -18,10 +18,10 @@ use super::{
     library::{LibraryError, Position, Step},
 };
 
-/// The most that `ReadEntitiesRequestSchema` takes.
+/// Maximum number of entity IDs accepted by `ReadEntitiesRequestSchema`.
 const ENTITIES: usize = 1_000;
 
-/// How often to start over when the library changes while a managed profile's part of it is read.
+/// Maximum retry attempts when the library revision changes mid-sync for a managed profile.
 const ATTEMPTS: usize = 5;
 
 #[derive(Debug, thiserror::Error)]
@@ -32,12 +32,12 @@ pub enum SyncError {
     Library(#[from] LibraryError),
     #[error(transparent)]
     Offline(#[from] OfflineError),
-    /// The server's answer, to pass on.
-    #[error("the server answered with status {0}")]
+    /// Error response from the server to forward to the caller.
+    #[error("server returned status {0}")]
     Refused(StatusCode, Vec<u8>),
-    #[error("the library keeps changing")]
+    #[error("library revision changed repeatedly during sync")]
     Busy,
-    #[error("the task ended: {0}")]
+    #[error("background sync task failed: {0}")]
     Task(#[from] tauri::Error),
 }
 
@@ -45,10 +45,10 @@ type Result<T> = std::result::Result<T, SyncError>;
 
 type Turns = Mutex<HashMap<(String, String), Arc<tokio::sync::Mutex<()>>>>;
 
-/// Has each copy written by one at a time; whoever waits then finds little left to do.
+/// Per-(account, profile) mutexes serializing sync writes so waiting callers only catch up on remaining deltas.
 static TURNS: LazyLock<Turns> = LazyLock::new(Turns::default);
 
-/// Whether the copy is being written. Whoever only wants it to start need not wait then.
+/// Returns `true` if a sync is currently running for this profile, allowing fire-and-forget callers to skip waiting.
 pub fn is_running(account: &str, profile: &str) -> bool {
     turn(account, profile).try_lock().is_err()
 }
@@ -62,7 +62,7 @@ fn turn(account: &str, profile: &str) -> Arc<tokio::sync::Mutex<()>> {
         .clone()
 }
 
-/// Where the library is copied from.
+/// Upstream server interface for library sync requests.
 pub trait Server {
     async fn ask(&self, method: &Method, path: &str, body: Vec<u8>) -> Result<Vec<u8>>;
 }
@@ -83,7 +83,7 @@ impl Server for Scope {
             if status.is_success() {
                 return Ok(answer);
             }
-            // The limit is per minute, and a first copy takes many requests.
+            // Rate limits are per minute, and an initial sync requires multiple requests.
             let wait = answered
                 .get("retry-after")
                 .filter(|_| status == StatusCode::TOO_MANY_REQUESTS)
@@ -105,7 +105,7 @@ struct Copy<'a, S> {
 }
 
 impl<S: Server> Copy<'_, S> {
-    /// Runs what waits for the database outside the async runtime.
+    /// Runs blocking database operations on a dedicated blocking thread.
     async fn write<T: Send + 'static>(
         &self,
         run: impl FnOnce(&Offline, &str, &str) -> std::result::Result<T, LibraryError> + Send + 'static,
@@ -140,7 +140,7 @@ impl<S: Server> Copy<'_, S> {
         Ok((position, step))
     }
 
-    /// Reads the entities that a step asked for. Returns whether they are of the same revision.
+    /// Fetches the entity IDs required by a sync step. Returns `true` if all responses match the step's revision.
     async fn read(&self, step: &Step, wanted: Vec<String>) -> Result<bool> {
         let mut same = true;
         let mut rest = wanted.as_slice();
@@ -165,8 +165,8 @@ impl<S: Server> Copy<'_, S> {
     }
 }
 
-/// Brings the copy up to date, and returns the revision it is of. While it was never complete, the
-/// copy answers nothing, and pages ask the server.
+/// Syncs the local replica to the latest server revision and returns that revision. Until the initial
+/// sync completes, requests fall through to the server.
 pub async fn sync(
     offline: &Offline,
     server: &impl Server,
@@ -223,7 +223,7 @@ mod tests {
 
     const ONE: &str = "0298ad68-0e00-7000-8000-000000000001";
 
-    /// Answers in this order, and notes what was asked.
+    /// Mock server that returns queued responses in order and records requested paths.
     struct Script {
         answers: Mutex<Vec<Value>>,
         asked: Mutex<Vec<String>>,
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn starts_over_when_the_library_changes_while_a_profile_is_read() {
+    fn retries_when_revision_changes_during_managed_profile_sync() {
         let visible = json!({ "seen": "0:s", "ids": "ApitaA4AcACAAAAAAAAAAQ==", "changed": [] });
         let answer = |revision: i64, name: &str| json!({ "revision": revision, "entities": [tag(ONE, name)] });
         let mut changed = visible.clone();
@@ -332,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn asks_on_where_an_answer_ends() {
+    fn continues_fetching_from_last_returned_entity_id() {
         const TWO: &str = "0298ad68-0e00-7000-8000-000000000002";
         let visible = json!({
             "seen": "0:s", "changed": [],

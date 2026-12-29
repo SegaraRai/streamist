@@ -7,7 +7,7 @@
 
   import { useRecentPlaylists } from "./use-library.svelte.ts";
 
-  // The playlists that changed last; the others are found with the dialog.
+  // Show the most recently modified playlists inline; others can be found in the dialog.
   const RECENT = 5;
 
   let {
@@ -16,7 +16,7 @@
     onselect,
     onother,
   }: {
-    /** A playlist to leave out, such as the one whose tracks are added. */
+    /** Playlist ID to exclude (for example, the current playlist). */
     exclude?: string | undefined;
     disabled?: boolean;
     onselect: (playlistId: string) => void;

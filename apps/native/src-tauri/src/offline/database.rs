@@ -35,9 +35,9 @@ pub struct Waiting {
 
 pub struct Database {
     writer: Mutex<Connection>,
-    /// Reads libraries while another step of one is written; without it, the writer does.
+    /// Dedicated read-only connection for concurrent library queries during sync writes; falls back to the write connection if absent.
     reader: Option<Mutex<Connection>>,
-    /// Belongs to the connection that `read` returns.
+    /// Cached artist counts scoped to the connection returned by `read()`.
     pub(super) artist_counts: ArtistCounts,
 }
 

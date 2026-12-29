@@ -16,7 +16,7 @@ import { LibraryScope } from "./scope.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
-/** The player as the profile sees it, with the entities and texts that it shows. */
+/** Profile-scoped playback state with its referenced entities and text fields. */
 function pagePlayer(
   lib: LibraryDurableObject,
   scope: LibraryScope,
@@ -44,7 +44,7 @@ function pagePlayer(
   return player;
 }
 
-/** What the profile plays or played last, without tracks that it does not see. */
+/** Returns current playback and recent plays filtered to tracks visible to the profile. */
 function pagePlayback(scope: LibraryScope, overview: BootstrapMetadata["overview"]) {
   const playback = overview ? playbackSummary(overview.session) : null;
   if (!playback || scope.isOwner) {
@@ -64,7 +64,7 @@ function pagePlayback(scope: LibraryScope, overview: BootstrapMetadata["overview
   };
 }
 
-/** Answers with all that rendering a page takes: the session, the player and what `view` shows. */
+/** Returns the bootstrap payload for a page: session info, playback state, and view data. */
 export function servePage(
   lib: LibraryDurableObject,
   caller: LibraryCaller,

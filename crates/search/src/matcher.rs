@@ -6,16 +6,16 @@ use crate::{
     ja::{ReadingMatcher, can_be_reading},
 };
 
-/// How well a text matches, the best first.
+/// Match quality rank, ordered from strongest to weakest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MatchRank {
-    /// The query is in the text.
+    /// Direct substring match.
     Written = 1,
-    /// It is, but for spaces and punctuation.
+    /// Substring match ignoring spaces and punctuation.
     Letters = 2,
-    /// All of its words are, in any order.
+    /// All query words appear in the text, in any order.
     Words = 3,
-    /// The text can be read so.
+    /// Matches via Japanese kanji reading.
     Read = 4,
 }
 
@@ -89,8 +89,8 @@ impl Word {
     }
 }
 
-/// Ranks items against a query, as `textMatcher` of `packages/core` does. It remembers the texts it
-/// has seen, since a library repeats the names of artists and albums.
+/// Ranks items against a query, matching `textMatcher` in `packages/core`. Caches per-text results
+/// because artist and album names repeat across a library.
 pub struct TextMatcher {
     needle: String,
     letters: String,
@@ -159,8 +159,8 @@ impl TextMatcher {
         rank
     }
 
-    /// Ranks an item by its texts; `together` are all of them with spaces between, which finds a query
-    /// that goes from one into the next.
+    /// Ranks an item across its individual searchable texts and their space-joined concatenation (`together`),
+    /// allowing queries that span adjacent fields.
     pub fn rank(&mut self, each: &[SearchText<'_>], together: &str) -> Option<MatchRank> {
         if together.contains(&self.needle) {
             return Some(MatchRank::Written);

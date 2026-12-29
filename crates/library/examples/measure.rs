@@ -31,8 +31,12 @@ fn time<T>(name: &str, run: impl Fn() -> T) -> T {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let source = arguments.next().ok_or("which entities?")?;
-    let path = arguments.next().ok_or("which database?")?;
+    let source = arguments
+        .next()
+        .ok_or("missing entities NDJSON path argument")?;
+    let path = arguments
+        .next()
+        .ok_or("missing output database path argument")?;
     if !std::path::Path::new(&path).exists() {
         let mut connection = open(&path)?;
         connection.execute_batch(SCHEMA)?;
@@ -51,7 +55,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             slowest = slowest.max(begun.elapsed().as_secs_f64() * 1e3);
         }
         println!(
-            "first copy, 500 at a time                    {:>8.1} s, slowest step {slowest:.0} ms",
+            "initial sync (batch size 500)                {:>8.1} s, slowest step {slowest:.0} ms",
             start.elapsed().as_secs_f64()
         );
         connection.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?;
@@ -101,7 +105,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         recent: true,
         ..page(&[Kind::Album], 0)
     };
-    stretch("albums changed last", recent);
+    stretch("recently updated albums", recent);
     let artists = stretch(
         "artists, 100 in the middle",
         page(&[Kind::Artist], tracks / 30),

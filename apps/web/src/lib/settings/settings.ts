@@ -231,7 +231,7 @@ export async function deleteLibraryProfile(
   });
 }
 
-/** A rule as the editor has it. */
+/** Profile visibility rule in the editor's draft format. */
 export interface EditedRule {
   subjectType: ProfileVisibilitySubjectType;
   subjectId: string;
@@ -259,7 +259,7 @@ export async function replaceProfileRules(
   });
 }
 
-/** Asks what a profile would show with rules that are not saved yet. */
+/** Previews profile visibility on the server using unsaved draft rules. */
 export async function previewVisibility(
   client: ClientContext,
   request: Omit<VisibilityPreviewRequest, "rules"> & { rules: readonly EditedRule[] },

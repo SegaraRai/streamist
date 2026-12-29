@@ -105,7 +105,7 @@ export async function repair(
   executor: "cloud" | "local" = "cloud",
   trigger: "manual" | "scheduled" = "manual",
 ) {
-  // Queries find what is wrong; only entities to repair are loaded, as all would not fit in memory.
+  // Detect issues via SQL queries and load only the entities that need repair, since the full library may not fit in memory.
   const repairedEntities: Entity[] = [];
   const deletions: PlannedEntityWrite[] = [];
   const now = new Date();

@@ -57,7 +57,7 @@ beforeEach(() => {
   }
 });
 
-it("drops a 400-rejected command, continues flushing remaining commands, and asks for the revision", async () => {
+it("drops a 400-rejected command, continues flushing remaining commands, and fetches the latest revision", async () => {
   const requests = serve((id) => (id === ids[0] ? unreadable() : receipt(id, "applied")));
 
   await expect(flushLibraryCommands(client, "user")).rejects.toThrow();

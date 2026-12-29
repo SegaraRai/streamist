@@ -529,7 +529,7 @@ it("updates the system controls when the playing track is edited", async () => {
   expect(player.log).toEqual(["metadata -"]);
 });
 
-it("plays once the library answers", async () => {
+it("starts playback once the library responds", async () => {
   const { player, openPage, setLibraryAnswers } = app();
   setLibraryAnswers(false);
   const page = openPage("one");

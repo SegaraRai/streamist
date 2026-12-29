@@ -18,8 +18,8 @@ const NONE: ArtistTracks = {
 const PERFORMING_ROLES_JSON = JSON.stringify([...PERFORMING_CREDIT_ROLES]);
 
 /**
- * Counts the tracks of artists, and keeps the counts until the library or what a profile sees of it
- * changes. Nearly every page names artists, and one who is on much of a library takes long to count.
+ * Caches per-artist track counts until the library or profile visibility rules change. Most pages
+ * reference artists, and counting tracks for prolific artists is expensive.
  */
 export class ArtistCounts {
   #revision: number | null = null;
@@ -31,7 +31,7 @@ export class ArtistCounts {
     }
   >();
 
-  /** Counts the tracks of these artists that the profile sees. */
+  /** Counts tracks visible to the profile for the given artists. */
   read(scope: LibraryScope, artistIds: readonly string[]): Map<string, ArtistTracks> {
     const counts = this.#countsOf(scope);
     const missing = artistIds.filter((id) => !counts.has(id));

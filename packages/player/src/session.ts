@@ -390,7 +390,7 @@ export class PlayerSession {
             this.#mirror();
           }
         },
-        // The next state that the hub sends tries again.
+        // Retry on the next state update from the hub.
         () => {},
       );
       return;
@@ -445,7 +445,7 @@ export class PlayerSession {
       if (epoch !== this.#audio.epoch) {
         return;
       }
-      // Also without its tracks: what this device reports from now on replaces the account's queue.
+      // Apply the wire queue even without its tracks so subsequent state reports preserve the account's queue.
       this.#queue.applyWire(state.queue);
       this.#callbacks.onTrackChanged();
       this.#queue.repeat = state.repeat;

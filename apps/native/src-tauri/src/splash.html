@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Streamist</title>
-    <!-- The colors, the key of the theme, the buttons of the window and the wordmark are those of
-         apps/web (theme.css, theme-constants.ts, title-bar.css, Wordmark.svelte), so that the page
-         after this one fits. -->
+    <!-- Colors, theme storage keys, window controls, and wordmark match apps/web (theme.css,
+         theme-constants.ts, title-bar.css, Wordmark.svelte) for a seamless transition to the main
+         page. -->
     <style nonce="">
       :root {
         user-select: none;
@@ -31,7 +31,7 @@
         user-select: none;
       }
 
-      /* Only a start that takes long shows that it goes on. */
+      /* Delay the loading animation so it only appears during slow startups. */
       .wordmark {
         pointer-events: none;
         width: 208px;
@@ -123,13 +123,13 @@
           theme = localStorage.getItem("streamist:color-scheme");
           accent = localStorage.getItem("streamist:accent-color");
         } catch {
-          // The theme of the system will do.
+          // Fall back to the system color scheme.
         }
         if (theme !== "light" && theme !== "dark") {
           theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
         }
         root.dataset.theme = theme;
-        // Pages also make a chosen color readable as text, which the mark can do without.
+        // App pages also adjust the accent color for text contrast, which the SVG mark does not need.
         if (/^#[\da-f]{6}$/i.test(accent ?? "")) {
           root.style.setProperty("--accent", accent);
         }

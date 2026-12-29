@@ -28,7 +28,7 @@
   );
   const discs = $derived.by(() => {
     const grouped = new Map<number, (typeof data.rows)[number][]>();
-    // Those on their way come after the others.
+    // Place loading entries after loaded tracks.
     let discNumber = 1;
     for (const track of data.rows) {
       discNumber = track ? (track.discNumber ?? 1) : discNumber;
@@ -36,7 +36,7 @@
     }
     return [...grouped.entries()].toSorted(([left], [right]) => left - right);
   });
-  /** What plays on after a track, also while some of it is on its way. */
+  /** Playback context for continuing after a track, even while some tracks are still loading. */
   const queue = async () =>
     data.whole?.tracks ?? (collection ? await app.library.tracksToPlay(collection) : []);
   // Total album duration in minutes, computed once all tracks are loaded.
@@ -151,7 +151,7 @@
         showAlbum={false}
       />
     {/if}
-    <!-- Tells where some of the tracks could not be read. -->
+    <!-- Show an error notice if some tracks failed to load. -->
     <LoadState of={data} />
   </div>
 {:else}

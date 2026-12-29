@@ -3,4 +3,4 @@
 "@streamist/native": minor
 ---
 
-The trash, the playback history, the settings, imports and the instance page open without waiting for the server, and show what they had at once when you return to them. Lists in the settings and on the instance page that could not be read can be tried again one by one.
+The trash, playback history, settings, imports, and instance pages now open without blocking on the server and immediately display cached data when revisited. Individual lists on the settings and instance pages that fail to load can be retried separately.

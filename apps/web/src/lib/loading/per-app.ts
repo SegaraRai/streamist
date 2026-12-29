@@ -1,9 +1,9 @@
 import type { AppState } from "#lib/state.svelte.ts";
 
 /**
- * Keeps what `make` makes for as long as the app shows the same account and profile, for all pages
- * alike. It is made when it is first asked for, so that `AppState` need not know what each page reads.
- * Ask while a component initializes: nothing that is derived follows what it makes itself.
+ * Lazily creates and caches a shared instance scoped to the active account and profile, decoupling
+ * `AppState` from page-specific stores. Call during component initialization (not inside derived
+ * computations).
  */
 export function perApp<T>(make: (app: AppState) => T): (app: AppState) => T {
   const made = new WeakMap<AppState, { value: T }>();

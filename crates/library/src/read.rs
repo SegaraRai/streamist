@@ -18,7 +18,7 @@ use crate::{
 /// `PART_COLLECTION_TRACKS` of `packages/core`.
 const COLLECTION_TRACKS: u32 = 300;
 
-/// What has lists, in the order in which results show them.
+/// Listable entity types, ordered as they appear in search results.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -61,7 +61,7 @@ pub struct Counts {
     pub track: u32,
 }
 
-/// The counts of a whole library, which has tags as well.
+/// Total entity counts across the library, including tags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct LibraryCounts {
     #[serde(flatten)]
@@ -93,7 +93,7 @@ impl Counts {
     }
 }
 
-/// How many tracks and albums the collections of an answer have, by ID.
+/// Track and album counts keyed by collection ID for a response.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionCounts {
@@ -108,13 +108,13 @@ pub struct StretchRequest<'a> {
     pub kinds: &'a [Kind],
     pub query: Option<&'a str>,
     pub collection: Option<&'a str>,
-    /// Whether what changed last goes first.
+    /// Whether to sort by most recently updated first.
     pub recent: bool,
     pub offset: u32,
     pub limit: u32,
 }
 
-/// `LibraryStretch`, with the entities that it names.
+/// `LibraryStretch` payload along with its referenced entities.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stretch {
@@ -148,7 +148,7 @@ pub struct PartDescription {
     pub lists: Option<Vec<Listed>>,
 }
 
-/// How a list of the page begins.
+/// Initial page of IDs for a list in a view.
 #[derive(Debug, Serialize)]
 pub struct Listed {
     pub kinds: &'static [Kind],
@@ -167,7 +167,7 @@ pub struct Searched {
     pub counts: Counts,
 }
 
-/// Returns which of these IDs the copy has as entities of a type.
+/// Filters `ids` to those present in the replica with the given entity type.
 fn among(
     connection: &Connection,
     copy: i64,
@@ -183,7 +183,7 @@ fn among(
     .run(connection)?)
 }
 
-/// Reads one copy of a library. It collects the entities to answer with, and counts their tracks.
+/// Query reader for a single local library replica; accumulates referenced entities and computes their track counts.
 pub struct Reader<'a> {
     connection: &'a Connection,
     copy: i64,
@@ -204,14 +204,14 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Uses what was counted for artists before, and keeps what is counted now.
+    /// Attaches an `ArtistCounts` cache to reuse and store computed artist counts.
     #[must_use]
     pub fn keeping(mut self, artist_counts: &'a ArtistCounts) -> Self {
         self.artist_counts = Some(artist_counts);
         self
     }
 
-    /// Adds albums or tracks with the artists and tags they name.
+    /// Adds albums or tracks along with their referenced artists and tags.
     fn add_named(&mut self, ids: &[String]) -> Result<()> {
         self.ids.extend(ids.iter().cloned());
         let named = ListNamed {
@@ -289,7 +289,7 @@ impl<'a> Reader<'a> {
         Ok(count)
     }
 
-    /// Counts the tracks and albums of what is included; artists also where they are only named.
+    /// Computes track and album counts for included collections, including non-performing credits for artists.
     fn collection_counts(&self) -> Result<CollectionCounts> {
         let ids: Vec<&String> = self.ids.iter().collect();
         let mut counts = CollectionCounts {
@@ -366,7 +366,7 @@ impl<'a> Reader<'a> {
         Ok(kind.and_then(|kind| Kind::named(&kind)))
     }
 
-    /// The tracks that the page of an album, artist or playlist shows, in its order.
+    /// Returns paginated track IDs for an album, artist, or playlist in display order.
     pub fn collection_tracks(&self, id: &str, limit: u32, offset: u32) -> Result<Vec<String>> {
         let (copy, limit, offset) = (self.copy, limit.into(), offset.into());
         Ok(match self.kind_of(id)? {
@@ -395,8 +395,8 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// The tracks of the library, or those an artist performs, that were there at `started_at`, as
-    /// `contextTrackIds`.
+    /// Returns track IDs for the library (or performed by `artist`) created at or before `started_at`,
+    /// matching `contextTrackIds`.
     pub fn context_tracks(&self, artist: Option<&str>, started_at: &str) -> Result<Vec<String>> {
         let copy = self.copy;
         Ok(match artist {
@@ -410,7 +410,7 @@ impl<'a> Reader<'a> {
         }?)
     }
 
-    /// The tracks that a search finds, the best first.
+    /// Returns matching track IDs for a search query, ordered by relevance.
     pub fn found_tracks(&self, query: &str, limit: usize) -> Result<Vec<String>> {
         let matches = search::search(self.connection, self.copy, query)?;
         Ok(matches
@@ -421,8 +421,8 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
-    /// Reads entities by ID with what goes with them, as `entitiesWithNames`, `entitiesWithContents`
-    /// and `entitiesAround` do.
+    /// Reads entities by ID along with their related entities, matching `entitiesWithNames`, `entitiesWithContents`,
+    /// and `entitiesAround`.
     pub fn asked(mut self, ids: &[String], besides: Besides) -> Result<Vec<Box<RawValue>>> {
         let list = serde_json::to_string(ids)?;
         self.ids.extend(ids.iter().cloned());
@@ -452,7 +452,7 @@ impl<'a> Reader<'a> {
         self.entities()
     }
 
-    /// Reads entities, with those that belong to, carry or list some that are referred to.
+    /// Reads entities by ID along with any entities that belong to, credit, or include the referenced IDs.
     pub fn referring(mut self, ids: &[String], referred: &[String]) -> Result<Vec<Box<RawValue>>> {
         self.ids.extend(ids.iter().cloned());
         let found = ListReferring {
@@ -469,7 +469,7 @@ impl<'a> Reader<'a> {
         self.add_named(&among(self.connection, self.copy, "album", ids)?)
     }
 
-    /// Reads what the page of a view shows, as `libraryPart` does.
+    /// Builds the initial data payload for a library view, matching `libraryPart`.
     pub fn part(mut self, view: &str, query: &str) -> Result<Part> {
         let mut tag_usage = None;
         let mut searched = None;
@@ -563,7 +563,7 @@ impl<'a> Reader<'a> {
 
     fn add_search(&mut self, query: &str) -> Result<(Searched, Vec<Listed>)> {
         let matches = search::search(self.connection, self.copy, query)?;
-        // Albums, artists and playlists share their room.
+        // Albums, artists, and playlists share a single result limit.
         let begin = |tracks: bool| -> Vec<&search::Match> {
             matches
                 .iter()
@@ -639,7 +639,7 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    /// Reads a stretch of a list with what it names, as `libraryStretch` does.
+    /// Reads a page/slice of a list along with its referenced entities, matching `libraryStretch`.
     pub fn stretch(mut self, request: &StretchRequest<'_>) -> Result<Stretch> {
         let (offset, limit) = (request.offset, request.limit);
         let mut items: Vec<(Kind, String)> = Vec::new();
@@ -659,7 +659,7 @@ impl<'a> Reader<'a> {
         } else if let Some(query) = request.query {
             let matches = search::search(self.connection, self.copy, query)?;
             counts = Counts::found(&matches);
-            // The best go first, and among equals the kinds as they were asked for.
+            // Sort by match rank first, then by entity type in the requested order.
             let mut wanted: Vec<_> = matches
                 .into_iter()
                 .filter_map(|each| {
@@ -712,7 +712,7 @@ impl<'a> Reader<'a> {
         self.read(|id| GetEntity { copy, id }.run(self.connection))
     }
 
-    /// The same for lists, with the entries of no playlist but the one that a page is of.
+    /// Same as `entities()`, but omits playlist entries except for the currently viewed playlist.
     fn listed(&self, shown: Option<&str>) -> Result<Vec<Box<RawValue>>> {
         let copy = self.copy;
         let shown = shown.unwrap_or_default();

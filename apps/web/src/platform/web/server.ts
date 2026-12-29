@@ -5,7 +5,7 @@ import { fixtureApiRequest } from "#fixtures/server";
 
 const DECODED_RESPONSE_HEADERS = ["content-encoding", "content-length", "transfer-encoding"];
 
-/** Whether pages draw the title bar of their window. */
+/** Whether pages render a custom window title bar. */
 export const drawsTitleBar: boolean = false;
 
 export type WebBindings = (typeof import("cloudflare:workers"))["env"];

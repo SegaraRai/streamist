@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-Pages, search results, menus and the playback history show placeholders in the place of what is loading, and pages that could not be loaded can be tried again. The visibility of a profile can be saved only once its rules are loaded.
+Pages, search results, menus, and playback history now display loading placeholders, and failed page loads can be retried. Profile visibility can only be saved after its rules have finished loading.

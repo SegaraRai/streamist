@@ -12,14 +12,14 @@ const page = (ids: readonly string[], nextCursor: string | null): Plays => ({
 
 const idsOf = (history: PlaybackHistory) => shown(history.state)?.plays.map(({ playId }) => playId);
 
-it("reads on page by page, and starts with the first when it is shown again", async () => {
+it("paginates through history and resets to the first page on re-subscription", async () => {
   const read = vi.fn((cursor: string | null) =>
     Promise.resolve(cursor === null ? page(["c", "b"], "2") : page(["a"], null)),
   );
   const history = new PlaybackHistory(read);
   history.prime(page(["b"], "1"));
   expect(idsOf(history)).toEqual(["b"]);
-  // This device may have plays to send yet.
+  // This device may still have unsynced playback events.
   const leave = history.hold();
   await vi.waitFor(() => expect(fresh(history.state)).not.toBeNull());
   expect(idsOf(history)).toEqual(["c", "b"]);
@@ -34,7 +34,7 @@ it("reads on page by page, and starts with the first when it is shown again", as
   expect(read).toHaveBeenLastCalledWith(null);
 });
 
-it("tries the page again that could not be read", async () => {
+it("retries a failed page fetch", async () => {
   const read = vi
     .fn<(cursor: string | null) => Promise<Plays>>()
     .mockResolvedValueOnce(page(["b"], "1"))

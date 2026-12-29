@@ -126,12 +126,12 @@
     dialog.showModal();
   }
 
-  /** Whatever the user does here, one after the other. */
+  /** Serializes user-triggered actions in this component. */
   const task = new Task();
-  /** The track as it is now, with the comment and lyrics, which lists come without. */
+  /** Full track data including comment and lyrics, which are omitted from list responses. */
   const latest = new Loaded<{
     track: Track;
-    /** Null where it could not be read, such as in an app that is offline: only servers have it. */
+    /** Null if track text could not be fetched (for example, while offline, since only the server stores it). */
     text: TrackText | null;
   }>();
 
@@ -144,9 +144,9 @@
           ? msg`Could not load the comment and lyrics`
           : null),
   );
-  /** Whether the form has what it is to be saved over. */
+  /** Whether the latest track data has loaded and the form can be saved. */
   const editable = $derived(latest.state.status === "ready");
-  /** Whether that includes the comment and lyrics, which are left as they are otherwise. */
+  /** Whether comment and lyrics loaded and can be edited (omitted from the save payload otherwise). */
   const textEditable = $derived(editable && !textFailed);
 
   let detailMode = $state<"view" | "edit">("view");
@@ -200,7 +200,7 @@
     );
   }
 
-  /** Reads the track again, and has `done` take it: what a list showed may be out of date. */
+  /** Fetches the latest track data and passes it to `done`, since list data may be stale. */
   function readLatest(done?: (track: Track) => void) {
     comment = "";
     lyrics = "";
@@ -258,7 +258,7 @@
       fill(state.value.track);
       return;
     }
-    // Shows what is known at once, and lets it be edited once it is up to date.
+    // Displays cached data immediately and enables editing once fresh data loads.
     fill(track);
     readLatest(fill);
     if (!fromView) {

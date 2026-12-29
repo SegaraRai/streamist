@@ -2,19 +2,19 @@ import { untrack } from "svelte";
 
 import type { Load, Reading } from "./load.ts";
 
-/** Told of requests that failed. */
+/** Callback invoked when a request fails. */
 export type ReportFailure = (error: unknown) => void;
 
 /**
- * Keeps requests that supersede each other apart. Those of a turn belong together, and the next turn
- * outruns them: they are aborted, and neither what they answer nor how they fail counts any more.
+ * Coordinates groups ("turns") of async requests where each new turn aborts and ignores the results
+ * and errors of previous turns.
  */
 export class Turns {
   readonly #onfail: ReportFailure | undefined;
   #abort = new AbortController();
   #underWay = $state(0);
   #failure = $state.raw<{ error: unknown } | null>(null);
-  /** Whether what is asked about changed since the turn started. */
+  /** Whether the underlying data changed since the current turn started. */
   #outdated = $state(false);
   #answered = $state(false);
 
@@ -22,22 +22,22 @@ export class Turns {
     this.#onfail = onfail;
   }
 
-  /** How many requests of the turn are still to answer. */
+  /** Number of in-flight requests in the current turn. */
   get underWay(): number {
     return this.#underWay;
   }
 
-  /** Whether the last answers of the turn were failures. */
+  /** Whether the current turn has a recorded failure. */
   get failed(): boolean {
     return this.#failure !== null;
   }
 
-  /** Whether what the turn asks about changed since it started. */
+  /** Whether the data was invalidated since the current turn started. */
   get outdated(): boolean {
     return this.#outdated;
   }
 
-  /** What is under way or went wrong in the turn, if it did not answer. */
+  /** Pending or failed status of the current turn when no data is available. */
   get reading(): Reading {
     return this.#failure
       ? {
@@ -49,7 +49,7 @@ export class Turns {
         };
   }
 
-  /** What there is of a value that an answer brought, in this turn or before. */
+  /** Refresh status for an existing value from the current or a previous turn. */
   stateOf<T>(value: T): Load<T> {
     return {
       status: "ready",
@@ -65,12 +65,12 @@ export class Turns {
     };
   }
 
-  /** Notes that what is asked about changed. The turn goes on; it is for its owner to start another. */
+  /** Marks the current turn stale without aborting it; the caller decides when to start a new turn. */
   outdate(): void {
     this.#outdated = true;
   }
 
-  /** Outruns the requests that are under way. */
+  /** Aborts all in-flight requests and begins a new turn. */
   start(): void {
     this.#abort.abort();
     this.#abort = new AbortController();
@@ -80,15 +80,16 @@ export class Turns {
     this.#failure = null;
   }
 
-  /** Starts a turn whose answer is there already. */
+  /** Begins a new turn that is already settled (e.g. seeded externally). */
   settle(): void {
     this.start();
     this.#answered = true;
   }
 
   /**
-   * Has `done` take the answer of `request`, unless the turn is over by then. An effect that calls
-   * this follows what `request` reads before it waits, but not the state of the turn.
+   * Runs `request` within the current turn and passes its result to `done` if the turn is still
+   * active. Reactive reads inside `request` before the first await are tracked, but turn state is
+   * untracked.
    */
   async ask<T>(
     request: (signal: AbortSignal) => Promise<T>,
@@ -124,7 +125,7 @@ export class Turns {
   }
 }
 
-/** Waits this long, or until the turn is over: a request that starts with it lets typing rest. */
+/** Delays for `milliseconds` or until aborted, used to debounce requests while typing. */
 export function rest(milliseconds: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, milliseconds);

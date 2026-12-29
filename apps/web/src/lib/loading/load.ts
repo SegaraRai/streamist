@@ -1,4 +1,4 @@
-/** What is under way or went wrong while something is read. */
+/** In-flight or error status for a load operation. */
 export type Reading =
   | {
       status: "loading";
@@ -9,25 +9,25 @@ export type Reading =
     };
 
 /**
- * What there is of something that is read. A value can only be taken out after telling the cases
- * apart, and what is less than the whole has a type of its own, `Part`.
+ * Discriminated union representing async load state. Callers must narrow the status before reading
+ * `value`, and partial data has its own type `Part`.
  */
 export type Load<T, Part = never> =
-  /** Nothing was asked for, such as in a dialog that is closed. */
+  /** Idle state when no request is active (e.g. a closed dialog). */
   | {
       status: "idle";
     }
-  /** Nothing is there yet, or nothing because it could not be read. */
+  /** No data loaded yet, either in flight or failed. */
   | Reading
-  /** Some of it, or something that stands in for it, such as the answer to the last question. */
+  /** Partial or fallback data (such as the previous query's result) while loading. */
   | {
       status: "partial";
       value: Part;
       rest: Reading;
     }
   /**
-   * All of it. With `refresh` it may have changed since: it is read again, or could not be, or
-   * (`"due"`) nobody has asked yet. Null means that it is as it was last told to be.
+   * Complete data. When `refresh` is non-null, the data may be stale (refreshing, failed, or
+   * `"due"` for re-fetch). Null means up to date.
    */
   | {
       status: "ready";
@@ -35,24 +35,24 @@ export type Load<T, Part = never> =
       refresh: Reading | { status: "due" } | null;
     };
 
-/** Something that is read, for the components that stand for it until it is there. */
+/** Loadable resource interface consumed by loading/error placeholder components. */
 export interface Loadable<T = unknown, Part = unknown> {
   readonly state: Load<T, Part>;
-  /** Reads it again. */
+  /** Retries or refreshes the request. */
   retry(): void;
 }
 
-/** Whatever there is to show, even if it is old or not all: not for deciding what to change. */
+/** Returns any available data (including stale or partial) for display only; do not use as a base for edits. */
 export function shown<T, Part>(load: Load<T, Part>): T | Part | null {
   return load.status === "ready" || load.status === "partial" ? load.value : null;
 }
 
-/** All of it as it is now, or null. */
+/** Returns complete, up-to-date data, or null. */
 export function fresh<T>(load: Load<T, unknown>): T | null {
   return load.status === "ready" && load.refresh === null ? load.value : null;
 }
 
-/** Whether something is under way. */
+/** Returns whether a request is currently in flight. */
 export function isReading(load: Load<unknown, unknown>): boolean {
   switch (load.status) {
     case "idle":
@@ -69,23 +69,23 @@ export function isReading(load: Load<unknown, unknown>): boolean {
   }
 }
 
-/** How the last reading failed, or null, whether or not there is something to show. */
+/** Returns the error from the last failed fetch, or null (regardless of whether cached data exists). */
 export function failureOf(load: Load<unknown, unknown>): { error: unknown } | null {
   const last =
     load.status === "partial" ? load.rest : load.status === "ready" ? load.refresh : load;
   return last?.status === "failed" ? last : null;
 }
 
-/** What stands in the place of something: itself, a placeholder, or that it could not be read. */
+/** Visual state to render for a loadable resource: content, placeholder, or error. */
 export type Appearance = "waiting" | "failed" | "outdated" | "shown";
 
 /**
- * Decides how something appears where it is shown, for all components alike. `"outdated"` is shown
- * along with a note that it could not be read again.
+ * Maps a `Load` state to a consistent UI presentation state. `"outdated"` indicates stale data
+ * whose refresh failed.
  */
 export function appearance(load: Load<unknown, unknown>): Appearance {
   switch (load.status) {
-    // Whoever shows it is about to ask.
+    // Treat idle as loading because the rendering component is about to initiate a fetch.
     case "idle":
     case "loading":
       return "waiting";

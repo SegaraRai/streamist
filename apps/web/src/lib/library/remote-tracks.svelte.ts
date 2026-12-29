@@ -4,7 +4,7 @@ import { SvelteMap } from "svelte/reactivity";
 
 import { reactiveCell } from "#lib/playback/player/reactive-cell.svelte.ts";
 
-/** Tracks for playback and for showing them one by one, to which components react. */
+/** Reactive cache of individual tracks fetched on demand for playback and UI display. */
 export class RemoteTracks extends FetchedTracks {
   constructor(source: TrackSource) {
     super(source, {

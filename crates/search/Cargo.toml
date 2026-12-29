@@ -3,7 +3,7 @@ name = "streamist-search"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Matches and sorts names as packages/core does, for libraries kept on a device"
+description = "Name matching and sorting matching packages/core for on-device library search"
 publish.workspace = true
 
 [dependencies]

@@ -24,10 +24,10 @@ SELECT track.id, track.title, (
 ) AS names_json
 FROM seen_tracks AS track CROSS JOIN library_texts AS text ON text.id = track.id
 WHERE track.profile_id = :profileId
-  -- Folding only makes texts more alike, so this keeps every match.
+  -- Text folding is lossy (only merges distinct strings), so this prefilter never drops valid matches.
   AND instr(text.folded, :folded) > 0
-  -- A tag of each name that is asked for, and none of those that are not wanted. These do not depend
-  -- on the row, so SQLite looks them up before it decides what the profile sees.
+  -- Require every included tag and exclude every excluded tag. These subqueries are uncorrelated, so
+  -- SQLite evaluates them before checking profile visibility.
   AND (:includedNames = 0 OR track.id IN (
     SELECT tagged.id FROM included CROSS JOIN tagged ON tagged.tag_id = included.tag_id
     GROUP BY tagged.id HAVING COUNT(DISTINCT included.name) = :includedNames

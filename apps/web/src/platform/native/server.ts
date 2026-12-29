@@ -17,7 +17,7 @@ const HOST_API_ORIGIN = "https://streamist.internal";
 // route group.
 const WEB_ONLY_ROUTE_PREFIX = "/(public)/(web)/";
 
-/** Whether pages draw the title bar of their window. */
+/** Whether pages render a custom window title bar. */
 export const drawsTitleBar: boolean = target === "windows";
 
 export async function proxyApiRequest(

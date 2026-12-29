@@ -1,4 +1,4 @@
--- Of how many albums artists are a primary artist. IDs of other entities are left out.
+-- Counts albums where each artist is a primary artist; non-artist IDs are ignored.
 SELECT artist.id,
   (
     SELECT COUNT(DISTINCT album.id)

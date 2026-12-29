@@ -53,7 +53,7 @@ describe("operation observability", () => {
     expect(log).not.toHaveProperty("userId");
   });
 
-  it("names a request without the tokens in its path or its query", () => {
+  it("redacts tokens from the path and query in the logged operation name", () => {
     const operation = (method: string, path: string) =>
       requestOperation(new Request(`https://example.test${path}`, { method }));
     const token = randomToken();

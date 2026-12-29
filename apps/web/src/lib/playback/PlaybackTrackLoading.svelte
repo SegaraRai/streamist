@@ -2,7 +2,7 @@
   import { style } from "stillwind/svelte";
 </script>
 
-<!-- The shape of a `PlaybackTrackRow` whose track is on its way. Each bar has the line of its text. -->
+<!-- Skeleton placeholder for a loading `PlaybackTrackRow`; each bar matches its text line height. -->
 <div {...style("flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b")} aria-busy="true">
   <span {...style("size-11 flex-none bg-raised rounded-artwork")}></span>
   <div {...style("grid min-w-0 flex-1")}>
@@ -13,6 +13,6 @@
       <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
     </small>
   </div>
-  <!-- The menu button shows at rest only where there is no pointer to hover with. -->
+  <!-- Show the menu button placeholder by default only on non-hover (touch) devices. -->
   <span {...style("hidden mr-3 h-1 w-4 bg-raised rounded-full hoverless:block")}></span>
 </div>

@@ -2,4 +2,4 @@
 "@streamist/api": patch
 ---
 
-The server's own logs no longer contain the tokens in the addresses of export links and app connection requests.
+Server logs no longer include tokens from export link URLs or app connection request URLs.

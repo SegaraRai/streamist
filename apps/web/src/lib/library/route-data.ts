@@ -12,7 +12,7 @@ export type LibrarySnapshotData = {
   entities: PublicLibraryEntity[];
   revision: number;
   profileId?: string | null;
-  /** What the page shows; absent on the page for offline use, which has what the browser keeps. */
+  /** Initial SSR payload for the page; omitted on the offline route, which uses local browser storage. */
   part?: LibraryPart | undefined;
 };
 

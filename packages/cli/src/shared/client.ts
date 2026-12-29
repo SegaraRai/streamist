@@ -61,7 +61,7 @@ import { z } from "zod";
 
 import type { Api } from "../auth/session.ts";
 
-/** The most that `ReadEntitiesRequestSchema` takes. */
+/** Maximum number of entity IDs accepted by `ReadEntitiesRequestSchema`. */
 const ENTITIES_PER_REQUEST = 1_000;
 
 const UUIDS = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gu;
@@ -109,9 +109,9 @@ export class StreamistClient {
     this.api = api;
   }
 
-  /** Reads entities by ID; with `contents`, also what collections contain and what tracks name. */
+  /** Fetches entities by ID; when `contents` is true, also includes collection contents and entities referenced by tracks. */
   async entities(ids: readonly string[], { contents = false } = {}) {
-    // Anything else names nothing, which the caller reports.
+    // Non-UUID IDs cannot match any entity; the caller reports them as missing.
     const known = [...new Set(ids)].filter((id) => z.uuid().safeParse(id).success);
     const found = new Map<string, PublicLibraryEntity>();
     let revision = 0;

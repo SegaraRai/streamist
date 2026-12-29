@@ -9,9 +9,9 @@
     of,
     rows = 0,
   }: {
-    /** Stands for the items of a list that is not there, and tells if it could not be read. */
+    /** Renders loading placeholders for a list, or an error state with retry if loading failed. */
     of: Loadable;
-    /** How many items there will be, if known, to keep their places. */
+    /** Expected item count, if known, to reserve layout space. */
     rows?: number | undefined;
   } = $props();
 

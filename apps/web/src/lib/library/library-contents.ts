@@ -17,12 +17,12 @@ export interface LibraryContents extends LibraryLists {
 
 declare const whole: unique symbol;
 
-/** Contents with all that was asked for, so that what is not in there does not exist. */
+/** Complete query result; any entity absent from it does not exist. */
 export type WholeContents = LibraryContents & {
   readonly [whole]: true;
 };
 
-/** Vouches that `contents` have all that was asked for. Only readers can tell. */
+/** Marks `contents` as a complete result; intended to be called only by library readers. */
 export function asWhole(contents: LibraryContents): WholeContents {
   return contents as WholeContents;
 }
@@ -65,7 +65,7 @@ export function partOf({ extent }: LibraryContents): LibraryPart | null {
   return typeof extent === "object" ? extent : null;
 }
 
-/** Whether a snapshot that covers `view` has all of it: the page of a collection may lack tracks. */
+/** Returns whether the snapshot contains the complete data for `view` (collection pages may have partial tracks). */
 export function hasAllTracks(library: LibraryContents, view: LibraryView): boolean {
   const part = partOf(library);
   const id = view.startsWith("collection:") ? view.slice("collection:".length) : null;

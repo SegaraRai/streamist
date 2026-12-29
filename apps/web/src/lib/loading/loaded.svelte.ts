@@ -4,19 +4,19 @@ import type { Load, Loadable } from "./load.ts";
 import { Turns } from "./turns.svelte.ts";
 
 interface LoadOptions<T> {
-  /** Whether the last value stays until the new one is there; otherwise it is forgotten at once. */
+  /** Whether to retain the previous value while loading the next one; if false, clears immediately. */
   keep?: boolean;
-  /** Takes each new value, also after `retry`. */
+  /** Callback invoked with each resolved value, including after `retry`. */
   done?: (value: T) => void;
 }
 
-/** One value that is read, and read again. Only the request that was made last counts. */
+/** Reactive container for a reloadable async value, ignoring responses from superseded requests. */
 export class Loaded<T> implements Loadable {
   readonly #turns = new Turns();
   #held = $state.raw<{ value: T } | null>(null);
   #again = $state.raw<(() => Promise<void>) | null>(null);
 
-  /** Starts with `value`, such as one that the page came with, unless that is null. */
+  /** Initializes with an existing `value` (e.g. from SSR) if non-null. */
   constructor(value: T | null = null) {
     this.#held = value === null ? null : { value };
   }
@@ -60,7 +60,7 @@ export class Loaded<T> implements Loadable {
     void untrack(() => this.#again)?.();
   }
 
-  /** Takes a value that came another way, in place of what is under way. */
+  /** Sets the value directly from an external source, cancelling any in-flight request. */
   set(value: T): void {
     this.#turns.settle();
     this.#held = {
@@ -68,7 +68,7 @@ export class Loaded<T> implements Loadable {
     };
   }
 
-  /** Forgets the value, and what is under way. */
+  /** Clears the current value and cancels any in-flight request. */
   clear(): void {
     this.#turns.start();
     this.#held = null;
@@ -77,8 +77,8 @@ export class Loaded<T> implements Loadable {
 }
 
 /**
- * Reads what `ask` tells about `subject` whenever that changes; null asks nothing. Call it while a
- * component initializes.
+ * Calls `ask(subject)` whenever `subject` changes (clearing when null). Must be called during
+ * component initialization.
  */
 export function useLoaded<S, T>(
   subject: () => S | null,
@@ -94,14 +94,14 @@ export function useLoaded<S, T>(
         loaded.clear();
       } else {
         void loaded.load(() => ask(about), {
-          // What was known of another subject would only mislead.
+          // Clear the previous subject's value so stale data is not shown for the new subject.
           keep: false,
         });
       }
     });
   });
 
-  // An answer that comes after the component is gone has nobody to tell.
+  // Cancel in-flight requests when the component unmounts.
   $effect(() => () => {
     loaded.clear();
   });

@@ -122,7 +122,7 @@ export class HostSession {
         const open = this.#open;
         if (open?.scope.account === event.account && open.scope.profile === event.profile) {
           open.library.renew();
-          // The track shown by the system may be one that changed.
+          // The track shown in system media controls may have changed.
           void open.player.renew().then(() => this.#changed());
         }
       }

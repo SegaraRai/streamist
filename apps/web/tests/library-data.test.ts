@@ -31,7 +31,7 @@ describe("library page data", () => {
     expect(collectionDetail(library, "missing")).toBeNull();
   });
 
-  it("begins lists on the server as this device lists them", () => {
+  it("matches the first page of server lists with local list ordering", () => {
     const large = fixtureEntitiesFor("large");
     const albums = collectionsOf(libraryContents(large), "album");
     const { part } = partOfLibrary(large, "albums");
@@ -44,7 +44,7 @@ describe("library page data", () => {
     ]);
   });
 
-  it("finds the same in the same order on the server and on this device", () => {
+  it("returns identical search results in the same order on server and client", () => {
     const large = fixtureEntitiesFor("large");
     const named = large.map((entity, index) => {
       const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4]!;

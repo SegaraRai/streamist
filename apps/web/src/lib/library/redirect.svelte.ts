@@ -20,7 +20,7 @@ export function useCollectionRedirect(
     suffix?: CollectionSubpage;
   },
 ) {
-  /** What was looked up last, and whether it led on to another page. */
+  /** Last checked entity ID and whether it redirected to a merged target. */
   const looked = new Loaded<{ id: string; moved: boolean }>();
   const wanted = $derived(options.missing() ? options.id() : "");
 
@@ -69,7 +69,7 @@ export function useCollectionRedirect(
   });
 
   return {
-    /** Whether it is still to be told that there is nothing here, from the moment it is missing. */
+    /** Whether a redirect check is still pending for a missing entity. */
     get checking(): boolean {
       const { state } = looked;
       return (

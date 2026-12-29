@@ -65,7 +65,7 @@ export interface FileUploadsHost {
     albumAttachments(albumId: string): readonly unknown[];
     imageOfFile(sourceFileId: string): { id: string } | undefined;
     attachment(id: string): { id: string } | undefined;
-    /** Has `imageOfFile` find the images of collections whose page is not open. */
+    /** Fetches images for the given collections so `imageOfFile` can resolve them when their pages are closed. */
     lookForImages(ownerIds: readonly string[]): Promise<void>;
   };
   sync(): Promise<void>;

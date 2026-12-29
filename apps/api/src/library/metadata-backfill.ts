@@ -49,9 +49,9 @@ export function outdatedMetadata(
   lib: LibraryDurableObject,
   excludeImageIds: ReadonlySet<string> = new Set(),
 ): {
-  /** All of them, also those queued already. */
+  /** Total count, including already-queued items. */
   count: number;
-  /** What a repair can queue: every such image, but only the first audio files not queued yet. */
+  /** Items eligible to enqueue during repair: all matching images and the first unqueued audio files. */
   items: OutdatedMetadataItem[];
 } {
   const items: OutdatedMetadataItem[] = [];

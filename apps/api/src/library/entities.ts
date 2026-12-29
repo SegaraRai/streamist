@@ -54,7 +54,7 @@ const releaseDate = (row: { release_date: string | null; release_precision: stri
 
 interface ReadOptions {
   withTexts: boolean;
-  /** The only playlist to read the entries of; null reads those of all. */
+  /** If set, load entries only for this playlist ID; if null, load entries for all playlists. */
   entriesOf: string | null;
 }
 

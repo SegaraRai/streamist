@@ -16,7 +16,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-it("forgets old receipts when the library starts", async () => {
+it("prunes expired receipts on library startup", async () => {
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();

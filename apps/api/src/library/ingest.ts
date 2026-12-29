@@ -151,12 +151,12 @@ const HEADS_AT_ONCE = 20;
 const afterPrefix = (prefix: string) => `${prefix.slice(0, -1)}0`;
 
 /**
- * Compares the objects that the library names with those in R2, calling `missing` for every
- * rendition without its object and `unreferenced` for every finished artifact that nothing names.
+ * Reconciles object keys referenced in the database against R2, invoking `missing` for renditions
+ * whose R2 object is absent and `unreferenced` for completed artifacts with no database reference.
  *
- * R2 lists keys in order, so each page is compared with the same range of keys in the database, and
- * neither side is ever held whole. Renditions written after the check began are left out, because
- * their objects may be newer than the page.
+ * Since R2 lists keys lexicographically, each page is compared against the matching key range in
+ * SQLite without loading either full set into memory. Renditions created after the check started
+ * are excluded because their objects may not appear in earlier pages.
  */
 async function compareObjects(
   lib: LibraryDurableObject,
@@ -209,7 +209,7 @@ async function compareObjects(
   } while (cursor);
 }
 
-/** Returns those of `objectKeys` that R2 does not hold. */
+/** Returns the subset of `objectKeys` missing from R2. */
 async function missingObjects(
   lib: LibraryDurableObject,
   objectKeys: Iterable<string>,
@@ -259,7 +259,7 @@ export async function reconcileIngestIntegrity(
     }
   });
 
-  // Commands are large, so of those to run again only what is needed below is kept.
+  // Commands are large, so retain only the fields needed to re-enqueue them.
   const itemsToRequeue = new Map<string, { jobId: string; sourceObjectKey: string }>();
   const requeue = (command: TransformCommand | undefined) => {
     if (command) {

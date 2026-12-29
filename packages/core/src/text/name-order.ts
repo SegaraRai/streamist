@@ -47,9 +47,9 @@ function nameKey(name: string): (string | number)[] {
 }
 
 /**
- * A key whose plain order is that of {@link compareNames}, for databases to sort by. Digits are
- * preceded by their count, so that longer numbers come later; text ends with a character lower than
- * any other, so that a name comes before those it begins.
+ * Produces a lexicographic sort key equivalent to {@link compareNames} for database ordering.
+ * Digit runs are length-prefixed so longer numbers sort later; text runs end with a low sentinel
+ * character so shorter prefixes sort first.
  */
 export function nameSortKey(name: string): string {
   return runsOf(name)

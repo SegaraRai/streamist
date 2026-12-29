@@ -1,9 +1,10 @@
-/** The types of entities that clients see, as in `records`. */
+/** Public entity types exposed to clients, matching `records.type`. */
 const PUBLIC_TYPES = "'album', 'artist', 'attachment', 'image', 'playlist', 'tag', 'track'";
 
 /**
- * Gives the entities that `ids` selects the next numbers in `entity_changes`. Every write must do so,
- * even of the entity that was written last: a copy may have read it in between.
+ * Assigns the next sequence numbers in `entity_changes` to the entities selected by `ids`. Every
+ * write must bump the sequence—even for the most recently modified entity—because a replica may
+ * have synced in between.
  */
 const mark = (ids: string) => `
     UPDATE entity_changes SET seq = latest.seq + changed.place
@@ -23,17 +24,18 @@ const trigger = (name: string, event: string, ...marked: string[]) => `
 const one = (id: string) => `SELECT ${id} AS id`;
 const owner = (row: "NEW" | "OLD") =>
   one(`COALESCE(${row}.album_id, ${row}.artist_id, ${row}.playlist_id)`);
-/** An image, and what shows it as artwork. */
+/** Selects an image and the entity that uses it as artwork. */
 const imageOf = (row: "NEW" | "OLD") =>
   `SELECT ${row}.image_id AS id
     UNION SELECT COALESCE(album_id, artist_id, playlist_id) FROM images WHERE id = ${row}.image_id`;
 
 /**
- * Which entities changed, in the order of their last change. A copy of the library remembers the
- * number it has read up to and asks for what follows, however long ago that was.
+ * Tracks changed entities ordered by their most recent modification sequence. Replicas persist
+ * their last synced cursor and request subsequent changes regardless of how far behind they are.
  *
- * Triggers fill it, so that no write can be left out: also of rows that an entity merely shows, such
- * as the file and the analysis of a track. A deleted entity keeps its row, like its record.
+ * Populated by triggers so no write is missed, including updates to related rows surfaced on an
+ * entity (such as a track's source file or analysis). Deleted entities retain a tombstone row,
+ * matching `records`.
  */
 export const ENTITY_CHANGES_MIGRATION = `
   CREATE TABLE entity_changes (
@@ -85,7 +87,7 @@ ${[
   trigger("album_measured", "AFTER INSERT ON album_analysis", one("NEW.album_id")),
   trigger("album_remeasured", "AFTER UPDATE ON album_analysis", one("NEW.album_id")),
   trigger("album_unmeasured", "AFTER DELETE ON album_analysis", one("OLD.album_id")),
-  // Deleting a track takes it out of playlists, which name it only until then.
+  // Deleting a track removes its playlist entries, so affected playlists must be recorded before the delete.
   trigger(
     "track_deleted",
     "BEFORE DELETE ON tracks",

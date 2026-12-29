@@ -32,7 +32,7 @@ const LIBRARY = [
 const idsOf = (entities: readonly PublicLibraryEntity[]) =>
   entities.map(({ id }) => id as string).toSorted();
 
-/** A device that keeps what a library on the server has around tracks. */
+/** Test fixture simulating local storage synced with server track metadata. */
 function setup(kept: readonly PublicLibraryEntity[] = []) {
   let server = [...LIBRARY];
   let stored = [...kept];
@@ -61,7 +61,7 @@ function setup(kept: readonly PublicLibraryEntity[] = []) {
   };
 }
 
-it("keeps saved tracks with what shows them, and playlists with only these", () => {
+it("retains saved tracks with their related entities and filters playlist entries", () => {
   const saved = savedEntities(LIBRARY, (id) => id === "t1");
   expect(idsOf(saved)).toEqual(["calm", "glass", "mira", "mix", "t1"]);
   expect(saved.find(({ id }) => id === "mix")).toMatchObject({
@@ -69,7 +69,7 @@ it("keeps saved tracks with what shows them, and playlists with only these", () 
   });
 });
 
-it("reads only tracks that are new, and drops what others leave behind", async () => {
+it("fetches only newly saved tracks and prunes orphaned entities", async () => {
   const { saved, readAround, stored } = setup();
   await saved.keep(["t1"]);
   await saved.keep(["t1", "t3"]);
@@ -85,7 +85,7 @@ it("reads only tracks that are new, and drops what others leave behind", async (
   expect(stored()).toEqual([]);
 });
 
-it("replaces the whole library that earlier versions kept, and tells which tracks are left", async () => {
+it("migrates legacy full-library caches and returns the surviving track IDs", async () => {
   const { saved, stored, remove } = setup(LIBRARY);
   await saved.load();
   remove("t3");
@@ -93,7 +93,7 @@ it("replaces the whole library that earlier versions kept, and tells which track
   expect(idsOf(stored())).toEqual(["calm", "glass", "mira", "mix", "t1"]);
 });
 
-it("keeps what it has when the server cannot be read", async () => {
+it("preserves cached data when the server request fails", async () => {
   const { saved, readAround, stored } = setup();
   await saved.keep(["t1"]);
   readAround.mockRejectedValueOnce(new TypeError("Failed to fetch"));

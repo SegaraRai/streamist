@@ -73,8 +73,8 @@ fn json<T: Serialize>(revision: i64, data: T) -> Result<String> {
     })?)
 }
 
-/// Answers a request from a copy, as the server would at this revision. `Request::Stored` needs a
-/// connection that can write.
+/// Serves a library request from the local replica, matching the server's response at the given
+/// revision. `Request::Stored` requires a writable connection.
 pub fn answer(
     connection: &Connection,
     artist_counts: &ArtistCounts,
@@ -241,7 +241,7 @@ fn similar(
     Ok(Similar { total, collections })
 }
 
-/// A response to `GET /bootstrap` without what the host adds: `{"revision":…,"entities":…,"part":…}`.
+/// Builds the library portion of a `GET /bootstrap` response (`{"revision":…,"entities":…,"part":…}`), excluding host-added fields.
 pub fn page(
     connection: &Connection,
     artist_counts: &ArtistCounts,

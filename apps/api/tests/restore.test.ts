@@ -287,7 +287,7 @@ it("restores a backup into a new library identically and supports activating and
   });
   expect(t.inUse()).toBe(t.restoredName);
   expect(t.disconnected).toContain(t.userId);
-  // A device with a copy of the other library starts anew, however far it was.
+  // A device synced to the previous library performs a full resync regardless of its cursor.
   const position = { copy: "", cursor: 0, revision: 0, seen: "" };
   const step = async (library: LibraryDurableObject, name: string, from: typeof position) =>
     (await (await library.changes(t.caller, name, from)).json<{ data: LibraryChanges }>()).data;

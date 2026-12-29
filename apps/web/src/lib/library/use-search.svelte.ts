@@ -8,7 +8,7 @@ import type { LibraryState } from "./library-state.svelte.ts";
 
 const COLLECTION_KINDS = ["album", "artist", "playlist"] as const;
 
-/** What a search found, as far as it is drawn. */
+/** Reactive search results for the currently rendered range. */
 export interface SearchResults {
   query: string;
   collections: readonly (Collection | undefined)[];
@@ -17,8 +17,8 @@ export interface SearchResults {
 }
 
 /**
- * Searches the library for `query`, with collections of the `chosen` kind only. While that is on its
- * way, the same search for all kinds stands in for it, or the results of the last one, as a part.
+ * Searches the library for `query`, filtered to `chosen` collection kind. While loading, falls back
+ * to the unfiltered results for the same query or the previous search results as partial data.
  */
 export function useSearch(
   library: LibraryState,
@@ -51,7 +51,7 @@ export function useSearch(
   const collections = useKept(() => (asks ? collectionList : null));
   const tracks = useKept(() => (asks ? trackList : null));
 
-  /** What the last search found. */
+  /** Results from the most recent completed search. */
   let last = $state.raw<SearchResults | null>(null);
 
   const state = $derived.by((): Load<SearchResults, SearchResults> => {

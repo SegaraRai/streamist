@@ -73,7 +73,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
   };
 }
 
-/** Who is signed in, and what a page is rendered from. */
+/** Returns the current session and page bootstrap data. */
 export const session = new Hono<AppEnv>();
 
 session.get("/session", authenticate, requireIdentity, async (context) => {

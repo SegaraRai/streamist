@@ -43,7 +43,7 @@ export class PlayerState extends PlayerCore {
   /** Bridge to the native host player when audio runs outside the webview. */
   readonly #hosted: HostedPlayer | null;
   #stopFollowing: (() => void) | null = null;
-  /** What was chosen to play: a list that arrives late does not replace a later choice. */
+  /** Tracks the active playback selection so late-arriving track lists do not override newer selections. */
   readonly #choices = new Turns((error) => {
     this.#host.error = errorMessage(error, msg`Could not start playing`);
   });
@@ -184,7 +184,7 @@ export class PlayerState extends PlayerCore {
         });
       }
       $effect(() => {
-        // While the library is on the server, what plays next has to be fetched ahead.
+        // When the library is server-backed, prefetch upcoming tracks.
         void this.parts.queue.prepareCurrent();
       });
       $effect(() => {
@@ -206,8 +206,7 @@ export class PlayerState extends PlayerCore {
   }
 
   /**
-   * Plays what a list names, whose tracks may have to be asked for: from its start, or from the
-   * track `from`.
+   * Plays a track list (fetching track IDs if needed), starting from the beginning or from `from`.
    */
   async playListed(
     list: Promise<readonly ListedTrack[]>,

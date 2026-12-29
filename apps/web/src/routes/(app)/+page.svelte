@@ -47,14 +47,14 @@
   const trackById = {
     get: (id: string) => byId.get(id) ?? trackOf(id) ?? undefined,
   };
-  /** Whether nothing can be told of what played last yet; other tracks would only take its place. */
+  /** Whether playback history is still loading, preventing fallback tracks from flashing in its place. */
   const waiting = $derived(
     !app.player.current &&
       playedIds[0] !== undefined &&
       trackOf(playedIds[0]) === undefined &&
       !byId.has(playedIds[0]),
   );
-  /** What the library is known to have before the page is there. */
+  /** Cached library entity counts available before the home page loads. */
   const known = $derived(app.library.counts);
   const recentlyPlayed = $derived.by(() => {
     const tracks = recentTracks(app.player.current, playedIds, trackById, 5);

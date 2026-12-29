@@ -11,17 +11,17 @@ import { SEARCH_QUERY_MAX_LENGTH } from "./search.ts";
 
 const SubjectTypeSchema = z.enum(["album", "track", "playlist", "tag"]);
 
-/** Asks what a profile would show with rules that are not saved yet, a stretch of one kind at a time. */
+/** Request to preview unsaved profile visibility rules for a paginated slice of a single entity kind. */
 export const VisibilityPreviewRequestSchema = LibraryProfileRulesReplaceRequestSchema.extend({
   defaultVisibility: ProfileDefaultVisibilitySchema,
   type: SubjectTypeSchema,
-  /** Lists only what is shown or hidden, or what has a rule of its own. */
+  /** Filters results to visible items, hidden items, or items with an explicit rule override. */
   only: z.enum(["visible", "hidden", "override"]).optional(),
-  /** Lists only what a search for this finds. */
+  /** Filters results to items matching this search query. */
   q: z.string().max(SEARCH_QUERY_MAX_LENGTH).optional(),
   /**
-   * A profile whose saved rules put what they show first. The order thus stays as it is while rules
-   * are edited.
+   * Profile ID whose saved visibility determines the initial sort order (visible items first),
+   * keeping the list order stable while editing rules.
    */
   orderedBy: z.uuid().optional(),
   offset: z.int().nonnegative().default(0),
@@ -33,23 +33,24 @@ export type VisibilityPreviewRequest = z.infer<typeof VisibilityPreviewRequestSc
 const CountSchema = z.int().nonnegative();
 
 export const VisibilityPreviewSchema = z.object({
-  /** How many there are of each kind. */
+  /** Total item counts per entity kind. */
   counts: z.object({
     album: CountSchema,
     track: CountSchema,
     playlist: CountSchema,
     tag: CountSchema,
   }),
-  /** Of the kind asked for, whatever `only` and `q` leave. */
+  /** Number of visible items of the requested kind, regardless of the `only` and `q` filters. */
   visible: CountSchema,
+  /** Number of items of the requested kind with a rule of their own, regardless of the filters. */
   overrides: CountSchema,
-  /** How many are left by `only` and `q`. */
+  /** Total number of items matching the `only` and `q` filters. */
   total: CountSchema,
   items: z.array(
     z.object({
       id: z.string(),
       visible: z.boolean(),
-      /** Why it is not as the profile's default or its own rule says. */
+      /** Explanation when effective visibility differs from the profile default or the item's own rule. */
       reason: z.string().nullable(),
     }),
   ),
@@ -59,7 +60,7 @@ export type VisibilityPreview = z.infer<typeof VisibilityPreviewSchema>;
 
 type Rules = z.infer<typeof LibraryProfileRulesReplaceRequestSchema>["rules"];
 
-/** What rules can be about, each kind in the order of its list. */
+/** Subjects that visibility rules can target, ordered by each kind's default list order. */
 export interface VisibilitySubjects {
   album: readonly {
     id: string;
@@ -78,7 +79,7 @@ export interface VisibilitySubjects {
   }[];
 }
 
-/** Tells for each subject of a kind whether it is shown. */
+/** Computes effective visibility for all subjects of a given kind. */
 function visibilityOf(
   subjects: VisibilitySubjects,
   type: ProfileVisibilitySubjectType,
@@ -107,7 +108,7 @@ function visibilityOf(
   return {
     effects,
     reasons: projection.visibilityReasons,
-    // Tags have no visibility of their own, but show what their rule does.
+    // Tags do not have intrinsic visibility; report the effective state of their rule.
     visible: (id: string) =>
       type === "tag"
         ? effectiveProfileSubjectVisibility({
@@ -125,9 +126,9 @@ export function previewVisibility(
     found,
     saved,
   }: {
-    /** What the search found, if there is one. */
+    /** Set of matching subject IDs when a search query is active. */
     found?: ReadonlySet<string> | undefined;
-    /** The policy of the profile that `orderedBy` names. */
+    /** Saved visibility policy of the profile specified by `orderedBy`. */
     saved?:
       | {
           defaultVisibility: "visible" | "hidden";

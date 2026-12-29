@@ -2,4 +2,4 @@
 "@streamist/api": patch
 ---
 
-SQL queries answer much sooner after an edit in a large library, and work with libraries that were too large for them.
+SQL queries now return results much faster after edits in large libraries and support larger libraries than before.

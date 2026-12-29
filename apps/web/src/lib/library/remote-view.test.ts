@@ -11,7 +11,7 @@ import { RemoteView, type PartAnswer, type ReadView } from "./remote-view.svelte
 const ID = "0198ad68-0e00-7000-8000-000000000001";
 const VIEW = `collection:${ID}` as const;
 
-/** A playlist on the server, whose answers wait until `answer` lets them go. */
+/** Mock server playlist whose responses stay pending until resolved via `answer`. */
 function server() {
   const state = { title: "Rain" };
   const waiting: { view: LibraryView; go: (fail?: boolean) => void }[] = [];
@@ -69,13 +69,13 @@ const rename = (commandId: string, title: string) =>
     command: { type: "playlist.update", playlistId: ID, patch: { title } },
   }) as unknown as LibraryCommandEnvelope;
 
-/** Views kept as the library keeps them. */
+/** Test harness mirroring how the library caches views. */
 function viewsOf(read: ReadView, onfail?: (error: unknown) => void) {
   const host = { read, onfail, pending: [] as readonly LibraryCommandEnvelope[] };
   const views = new Answers((view: LibraryView) => new RemoteView(view, host));
   return {
     views,
-    /** Has the view show edits, of which only `waiting` are still to be sent. */
+    /** Applies optimistic edits to the view, with `waiting` remaining unsynced. */
     edit: (
       added: readonly LibraryCommandEnvelope[],
       waiting: readonly LibraryCommandEnvelope[],
@@ -92,7 +92,7 @@ const stateOf = (views: Views, view: LibraryView = VIEW) => views.of(view).state
 
 const titleOf = (views: Views) => shown(stateOf(views))?.collections[0]?.title;
 
-it("shows an edit at once, and until an answer has it", async () => {
+it("applies an edit immediately and keeps it until included in a server response", async () => {
   const { state, read, answer } = server();
   const { views, edit } = viewsOf(read);
   views.hold(VIEW);
@@ -107,7 +107,7 @@ it("shows an edit at once, and until an answer has it", async () => {
   await answer();
   expect(titleOf(views)).toBe("Snow");
 
-  // It was sent; what another device did after it shows with the next answer.
+  // Once synced, subsequent server responses include edits from other devices.
   edit([], []);
   expect(titleOf(views)).toBe("Snow");
   state.title = "Fog";
@@ -117,7 +117,7 @@ it("shows an edit at once, and until an answer has it", async () => {
   expect(titleOf(views)).toBe("Fog");
 });
 
-it("drops an edit that the server refused", async () => {
+it("reverts an optimistic edit rejected by the server", async () => {
   const { read, answer } = server();
   const { views, edit } = viewsOf(read);
   views.hold(VIEW);
@@ -128,7 +128,7 @@ it("drops an edit that the server refused", async () => {
   expect(titleOf(views)).toBe("Rain");
 });
 
-it("shows a view left before at once, and reads it only if the library changed", async () => {
+it("serves a previously cached view immediately and only re-fetches if the library changed", async () => {
   const { state, read, answer } = server();
   const { views } = viewsOf(read);
   const leave = views.hold(VIEW);
@@ -151,7 +151,7 @@ it("shows a view left before at once, and reads it only if the library changed",
   expect(titleOf(views)).toBe("Fog");
 });
 
-it("reads ahead once, and has the page that shows it wait for the same answer", async () => {
+it("prefetches once and shares the in-flight request when the page mounts", async () => {
   const { read, answer } = server();
   const onfail = vi.fn();
   const { views } = viewsOf(read, onfail);
@@ -174,7 +174,7 @@ it("reads ahead once, and has the page that shows it wait for the same answer", 
   expect(read).toHaveBeenCalledTimes(3);
 });
 
-it("lets go of views that nothing shows any more", async () => {
+it("evicts unused views from the cache", async () => {
   const { read, answer } = server();
   const { views } = viewsOf(read);
   views.hold(VIEW);
@@ -187,7 +187,7 @@ it("lets go of views that nothing shows any more", async () => {
     stateOf(views, `collection:0198ad68-0e00-7000-8000-0000000000${index}`).status;
   expect(status(10)).toBe("idle");
   expect(status(21)).toBe("ready");
-  // Reading ahead does not drop those that were shown.
+  // Prefetching does not evict previously rendered views.
   for (let index = 30; index < 42; index += 1) {
     views.ahead(`collection:0198ad68-0e00-7000-8000-0000000000${index}`);
     await answer();
@@ -198,7 +198,7 @@ it("lets go of views that nothing shows any more", async () => {
   expect(titleOf(views)).toBe("Rain");
 });
 
-it("tells when the server cannot be read, and recovers", async () => {
+it("reports fetch failures and recovers on retry", async () => {
   const { read, answer } = server();
   const { views } = viewsOf(read);
   views.hold(VIEW);
@@ -211,7 +211,7 @@ it("tells when the server cannot be read, and recovers", async () => {
   expect(titleOf(views)).toBe("Rain");
 });
 
-it("reads what is shown again after a change", async () => {
+it("re-fetches mounted views after a library change", async () => {
   const { state, read, answer } = server();
   const { views } = viewsOf(read);
   views.hold(VIEW);
@@ -231,7 +231,7 @@ it("reads what is shown again after a change", async () => {
   expect(fresh(stateOf(views))).not.toBeNull();
 });
 
-it("does not take an answer from before a change for the latest", async () => {
+it("does not treat a response from before a change as up to date", async () => {
   const { read, answer } = server();
   const { views } = viewsOf(read);
   views.hold(VIEW)();
@@ -241,7 +241,7 @@ it("does not take an answer from before a change for the latest", async () => {
   expect(fresh(stateOf(views))).toBeNull();
 });
 
-it("does not take the first tracks of a collection for all of it", async () => {
+it("treats initial paginated tracks as partial until all pages load", async () => {
   const rest = Promise.withResolvers<PartAnswer>();
   const answerOf = (view: LibraryView): PartAnswer => ({
     entities: [],
@@ -257,7 +257,7 @@ it("does not take the first tracks of a collection for all of it", async () => {
     partly?.(answerOf(view));
     return view === "home" ? Promise.resolve(answerOf(view)) : rest.promise;
   });
-  // The view before has answered in full.
+  // The previous view finished loading completely.
   views.hold("home");
   await vi.waitFor(() => expect(fresh(stateOf(views, "home"))).not.toBeNull());
   views.hold(VIEW);
@@ -268,7 +268,7 @@ it("does not take the first tracks of a collection for all of it", async () => {
   expect(stateOf(views).status).toBe("partial");
 });
 
-it("reads the rest of a collection that a page came with the beginning of", async () => {
+it("fetches remaining tracks for a collection seeded with an initial SSR page", async () => {
   const { read, answer } = server();
   const { views } = viewsOf(read);
   views.of(VIEW).prime(
@@ -292,7 +292,7 @@ it("reads the rest of a collection that a page came with the beginning of", asyn
   expect(fresh(stateOf(views))).not.toBeNull();
 });
 
-it("has a dialog and a page share a request, and tells the dialog of failures", async () => {
+it("shares an in-flight request between a dialog and a page, propagating errors to the dialog", async () => {
   const { read, answer } = server();
   const { views } = viewsOf(read);
   views.hold(VIEW);

@@ -21,7 +21,7 @@ async function backups() {
   return { db, library, kept };
 }
 
-it("keeps a backup in the database only until it is read or given up", async () => {
+it("drops the staged backup table once the stream is consumed or cancelled", async () => {
   const { db, library, kept } = await backups();
   const read = await library.backup();
   expect(kept()).toBe(1);
@@ -34,7 +34,7 @@ it("keeps a backup in the database only until it is read or given up", async () 
   db.close();
 });
 
-it("replaces a backup that was never read to its end, and leaves it out of the next", async () => {
+it("replaces an unconsumed backup and excludes its table from the next backup", async () => {
   const { db, library, kept } = await backups();
   const abandoned = await library.backup();
   const { body } = await library.backup();

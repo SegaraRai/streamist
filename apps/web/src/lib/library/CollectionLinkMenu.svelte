@@ -29,7 +29,7 @@
   /** Dialog around the link. It makes everything outside it inert, so the menu moves inside. */
   let dialog = $state.raw<Element | null>(null);
 
-  /** The collection of the last click, which outruns those that are still looked up. */
+  /** Collection from the most recent click, superseding any in-flight lookups. */
   const looked = new Loaded<Collection | null>();
 
   // Listens in the capture phase so a link's menu takes precedence over that of its row or card.
@@ -69,7 +69,7 @@
     });
   }
 
-  /** Opens the menu of what a link leads to. */
+  /** Opens the context menu for the linked collection. */
   async function show(target: Collection, link: HTMLElement, event: MouseEvent) {
     collection = target;
     source = link;

@@ -17,7 +17,7 @@ export class GzipText {
   #crc = 0;
   #size = 0;
 
-  /** `write` receives the compressed file in parts, in order. */
+  /** Calls `write` sequentially with each compressed chunk. */
   constructor(write: (part: Uint8Array<ArrayBuffer>) => void) {
     this.#write = write;
     write(HEADER);

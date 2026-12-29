@@ -5,7 +5,7 @@ WITH
 SELECT artist.id, text.folded, text.letters
 FROM library_texts AS text JOIN seen_artists AS artist ON artist.id = text.id
 WHERE text.type = 'artist' AND artist.profile_id = :profileId
-  -- Every match has these, so that the matcher sees few others.
+  -- Prefilter candidates so the JS matcher inspects minimal non-matching rows.
   AND instr(text.folded, :symbols) > 0
   AND NOT EXISTS (
     SELECT 1 FROM word

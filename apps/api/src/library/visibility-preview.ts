@@ -19,7 +19,7 @@ import { searchPage } from "./search.ts";
 /** No limit, in SQLite. */
 const ALL = -1;
 
-/** What a profile shows as it is saved; undefined if there is no such profile. */
+/** Returns the current visibility counts for a saved profile, or undefined if the profile does not exist. */
 function savedPolicy({ lib }: LibraryScope, profileId: string | undefined) {
   const profile = ownerProfiles(lib).find(({ id }) => id === profileId);
   return (
@@ -30,7 +30,7 @@ function savedPolicy({ lib }: LibraryScope, profileId: string | undefined) {
   );
 }
 
-/** The tags of each album or track itself. */
+/** Direct tags attached to each album or track. */
 function tagsOf(scope: LibraryScope, owner: "album" | "track"): Map<string, string[]> {
   const tags = new Map<string, string[]>();
   const query = owner === "album" ? listTagsOfAlbums : listTagsOfTracks;
@@ -45,7 +45,7 @@ function tagsOf(scope: LibraryScope, owner: "album" | "track"): Map<string, stri
   return tags;
 }
 
-/** Tells what a profile would show with rules that are not saved yet, as `previewVisibility`. */
+/** Previews profile visibility for unsaved rules, matching `previewVisibility`. */
 export function visibilityPreview(
   scope: LibraryScope,
   request: VisibilityPreviewRequest,

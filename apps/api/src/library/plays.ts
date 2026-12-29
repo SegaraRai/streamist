@@ -91,7 +91,7 @@ export function recordPlays(
   return ok(null);
 }
 
-/** Keeps the plays whose track the profile still sees; the owner's list deleted tracks too. */
+/** Filters plays to tracks visible to the profile; the owner's history also includes deleted tracks. */
 function seenPlays<T extends { track_id: string }>(
   lib: LibraryDurableObject,
   caller: LibraryCaller,

@@ -10,9 +10,9 @@ type Named = Pick<Collection, "id" | "title"> & Partial<Collection>;
 
 interface CollectionOptionsRequest {
   kind: () => Collection["kind"];
-  /** A collection to leave out, such as the one to merge into another. */
+  /** Collection ID to exclude (for example, the source item being merged). */
   exclude?: () => string | undefined;
-  /** Collections to offer before anything is typed, instead of all on this device. */
+  /** Initial collections shown before the user types, instead of all locally cached collections. */
   offer?: () => readonly Named[];
   /** The secondary line of an option. */
   detail?: (collection: Named) => string | undefined;
@@ -20,7 +20,7 @@ interface CollectionOptionsRequest {
   before?: () => readonly ComboboxOption[];
 }
 
-/** What a `Combobox` needs to choose a collection, found on this device or on the server. */
+/** `Combobox` option source for selecting a collection locally or via server search. */
 export function collectionOptions(
   library: LibraryState,
   { kind, exclude, offer, detail, before }: CollectionOptionsRequest,
@@ -40,7 +40,7 @@ export function collectionOptions(
     ];
   };
 
-  /** All collections of the kind on this device; playlists by their last change, as in menus. */
+  /** All locally available collections of this kind; playlists are sorted by most recently updated, matching menus. */
   const held = () =>
     (
       shown(
@@ -61,7 +61,7 @@ export function collectionOptions(
     get options(): readonly ComboboxOption[] {
       return options;
     },
-    /** Finds others on the server; undefined where `options` has all of them. */
+    /** Server search callback, or undefined when `options` already contains all collections. */
     get search() {
       return search;
     },

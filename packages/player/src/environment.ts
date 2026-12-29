@@ -29,15 +29,15 @@ export interface PlayerLibrary {
   readonly fetcher?: TrackFetcher | null;
 }
 
-/** Fetches what playback needs from a library that stays on the server. */
+/** Fetches track and context data on demand from a remote library. */
 export interface TrackFetcher {
-  /** The tracks of a context, once `fetchContext` got them. */
+  /** Returns the cached track IDs for a context after `fetchContext` resolves. */
   context(context: PlaybackContext, startedAt: string): readonly TrackId[] | undefined;
-  /** Fetches the tracks of a context, and returns when it starts: now, unless given. */
+  /** Fetches track IDs for a context and returns its `startedAt` timestamp (defaults to now). */
   fetchContext(context: PlaybackContext, startedAt?: string): Promise<string>;
-  /** Whether the track, or that there is none, is known as it is now. */
+  /** Returns whether the track's current state (present or missing) is cached and fresh. */
   knows(id: string): boolean;
-  /** Fetches those of these tracks that are not known. */
+  /** Fetches any tracks in `ids` that are not yet cached or are stale. */
   fetchTracks(ids: readonly string[]): Promise<void>;
 }
 
@@ -130,7 +130,7 @@ export interface PlayerEnvironment {
   loadPlayer(
     userId: string,
     resolve: ContextResolver,
-    /** Fetches what `resolve` needs for a queue. */
+    /** Prefetches context data required by `resolve` for the queue. */
     prepare: (wire: PlaybackQueueWire) => Promise<void> | undefined,
   ): Promise<RestoredPlayerState | null>;
   savePlayer(userId: string, snapshot: SavedPlayerSnapshot): Promise<void>;

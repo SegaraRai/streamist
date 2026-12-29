@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  /** Rows drawn while nothing tells how many there are. */
+  /** Default number of placeholder rows rendered when the total count is unknown. */
   const ROWS = 8;
 </script>
 
@@ -10,7 +10,7 @@
 
   import TrackList from "./TrackList.svelte";
 
-  /** The shape of a collection's page, while not even its title is known. */
+  /** Skeleton placeholder for a collection page before its metadata loads. */
   let {
     kind,
   }: {

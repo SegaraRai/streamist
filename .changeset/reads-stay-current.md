@@ -2,4 +2,4 @@
 "@streamist/web": patch
 ---
 
-Lists, pages, menus and the player no longer keep what was read before the library changed, and what they show stays when it cannot be read again. A list chosen to play no longer replaces one that was chosen after it.
+Lists, pages, menus, and the player now invalidate cached data when the library changes while retaining displayed data if a refresh fails. Starting playback from a list no longer overwrites a list selected more recently.

@@ -77,7 +77,7 @@ it("counts each track crediting an artist in any role (directly or via album) on
   });
 });
 
-it("counts the tracks and albums of artists that are only named", () => {
+it("counts tracks and albums for referenced-only artists", () => {
   const { part } = selectLibraryPart(library, "tracks");
   expect(part.trackCounts).toEqual({ singer: 3, composer: 0, producer: 0 });
   expect(part.creditedTrackCounts).toEqual({ singer: 3, composer: 2, producer: 2 });

@@ -1,6 +1,6 @@
 import { vi } from "vite-plus/test";
 
-/** Gives tests the stream of the Workers runtime that fails unless exactly its length passes. */
+/** Polyfill of the Workers runtime FixedLengthStream for tests; errors if the byte count does not match the declared length. */
 export function stubFixedLengthStream(): void {
   vi.stubGlobal(
     "FixedLengthStream",

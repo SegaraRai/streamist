@@ -1,13 +1,13 @@
 /**
- * What each profile sees of the library, as views with a row for each profile and entity: queries ask
- * for those of one `profile_id`. The owner sees everything.
+ * SQL views defining per-profile library visibility, with one row per visible (profile_id, entity)
+ * pair. Queries filter by `profile_id`; the owner has full access.
  *
- * They decide as `projectProfileVisibility` does: a track follows its own rule, else that of its
- * album, else those of its tags, where an exclusion wins, else the profile's default. Everything else
- * is seen with a visible track, except playlists, which have rules of their own.
+ * Visibility precedence matches `projectProfileVisibility`: track rule, then album rule, then tag
+ * rules (exclusions take precedence), then the profile default. Other entities are visible if
+ * linked to a visible track, except playlists which have independent rules.
  *
- * SQLite checks views when a table that they read is renamed or a column of it is dropped, so a
- * migration that does so drops the views first and makes them anew.
+ * Because SQLite validates views when referenced tables are renamed or columns dropped, migrations
+ * that do so must drop and recreate these views.
  */
 export const SEEN_VIEWS_MIGRATION = `
   CREATE VIEW seen_tracks AS
@@ -79,7 +79,7 @@ export const SEEN_VIEWS_MIGRATION = `
     IIF(profile.default_visibility = 'visible', 'include', 'exclude')
   ) = 'include';
 
-  -- Everything that is asked for by its type alone. Durable Objects take five SELECTs in a UNION.
+  -- Entities queried by type alone. Durable Object SQLite limits UNION to 5 SELECTs.
   CREATE VIEW seen_entities AS
   SELECT profile_id, type, id FROM (
     SELECT profile_id, 'album' AS type, id FROM seen_albums

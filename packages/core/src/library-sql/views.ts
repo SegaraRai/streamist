@@ -71,7 +71,10 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       real("true_peak_dbtp"),
       real("loudness_range_lu"),
       integer("mono", "1 for a mono recording"),
-      integer("audible_start_ms", "where the leading silence ends; null when all is silent"),
+      integer(
+        "audible_start_ms",
+        "end of leading silence in ms; null if the track is completely silent",
+      ),
       integer("audible_end_ms", "where the trailing silence begins"),
       text(
         "pcm_sha256",

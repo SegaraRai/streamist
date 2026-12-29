@@ -22,18 +22,18 @@ import { refreshTexts } from "./texts.ts";
 export const SEARCHED_KINDS = ["album", "artist", "playlist", "track"] as const;
 export type SearchedKind = (typeof SEARCHED_KINDS)[number];
 
-/** What a search found of one kind. */
+/** Search results for a single entity type. */
 export interface KindMatches {
-  /** How many match. */
+  /** Total match count. */
   count: number;
-  /** IDs by rank, each in the order of the library's lists and at most as many as asked for. */
+  /** Matching IDs grouped by rank, in library list order, capped at the requested limit. */
   ids: Record<Exclude<MatchRank, 0>, string[]>;
 }
 
 /**
- * What every match of `text` fulfils, for the queries, so that the matcher sees few others. Each word
- * is in some field with punctuation left out, or can be read there, which needs characters with
- * readings.
+ * Computes SQL prefilter criteria that every match for `text` must satisfy, reducing non-matching
+ * rows passed to the JS matcher. Each word must appear in a punctuation-stripped field or match via
+ * kana/reading conversion (which requires readable characters).
  */
 function narrowing(text: string): {
   symbols: string;
@@ -56,7 +56,7 @@ function narrowing(text: string): {
   };
 }
 
-/** The tags that albums and tracks need, themselves or from the album, and those they must not have. */
+/** Required and excluded tags for albums and tracks (matched directly or inherited from the album). */
 function tagFilter(
   scope: LibraryScope,
   includeTags: readonly string[],
@@ -83,9 +83,9 @@ function tagFilter(
 }
 
 /**
- * Finds what matches `query` among what the profile sees, keeping up to `keep` IDs of each kind and
- * rank. Returns null when the query is empty. SQL leaves out most of the library, and the rest is
- * matched row by row, so that it is never in memory at once.
+ * Searches entities visible to the profile for `query`, retaining up to `keep` IDs per entity type
+ * and rank. Returns null for an empty query. SQL prefilters most rows and the remaining candidates
+ * are matched streaming row-by-row to bound memory usage.
  */
 export function searchLibraryTexts(
   scope: LibraryScope,
@@ -121,7 +121,7 @@ export function searchLibraryTexts(
     if (!kinds.includes(kind) || (byTag && (kind === "artist" || kind === "playlist"))) {
       return matches;
     }
-    // Fields repeat, such as the album of its tracks, and the matcher remembers those it has seen.
+    // Repeated field values (such as an album title shared across tracks) are memoized by the matcher.
     const known = new Map<string, { folded: string; letters: string }>();
     for (const row of rowsOf[kind]()) {
       const letters = row.letters.split("\n");
@@ -152,7 +152,7 @@ export function searchLibraryTexts(
   };
 }
 
-/** Returns a stretch of the matches of `kinds`, the best first, and how many there are. */
+/** Returns a paginated slice of matches for `kinds` ordered by rank, along with the total count. */
 export function searchPage(
   scope: LibraryScope,
   query: string,
@@ -165,7 +165,7 @@ export function searchPage(
     offset: number;
     limit: number;
   },
-  /** Kinds to count besides. */
+  /** Additional entity types for which to return match counts. */
   counted: readonly SearchedKind[] = kinds,
 ): {
   total: number;
@@ -195,7 +195,7 @@ export function searchPage(
   };
 }
 
-/** Lists the matches of all kinds, the best first, from `offset`. */
+/** Returns ranked matches across all entity types starting at `offset`. */
 export function searchResults(
   scope: LibraryScope,
   query: string,

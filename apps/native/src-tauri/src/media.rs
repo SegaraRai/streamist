@@ -55,8 +55,8 @@ fn image_response(content_type: &str, body: Vec<u8>) -> http::Response<Vec<u8>> 
         .header(http::header::CONTENT_LENGTH, body.len().to_string())
         .header(
             http::header::CACHE_CONTROL,
-            // Files never change under their ID, and the URL names the account and profile. WebView2
-            // keeps them in memory; wry replaces this header with `no-store` on Android.
+            // Media files are immutable per ID, and the URL scopes them by account and profile. WebView2
+            // caches them in memory; wry replaces this header with `no-store` on Android.
             if content_type.starts_with("image/") {
                 "private, max-age=31536000, immutable"
             } else {
@@ -104,8 +104,8 @@ pub fn handle<R: Runtime>(
     // Image paths are immutable, so files saved offline can be served directly.
     let saved = app.state::<Offline>().file(account, path);
     let store = app.state::<MediaStore>().inner().clone();
-    // On Android, wry gives up on a response after 30 seconds. The image still arrives and is kept,
-    // so it shows the next time.
+    // On Android, wry times out responses after 30 seconds. The image download still completes and is cached,
+    // so subsequent requests succeed.
     tauri::async_runtime::spawn(async move {
         if let Some((file, content_type)) = saved
             && let Ok(body) = tokio::fs::read(file).await
@@ -153,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn lets_the_page_keep_only_images() {
+    fn sets_immutable_cache_control_only_for_images() {
         let cache_control = |content_type| {
             image_response(content_type, vec![1]).headers()[http::header::CACHE_CONTROL].clone()
         };

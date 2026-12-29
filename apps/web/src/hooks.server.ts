@@ -98,8 +98,8 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
   });
   if (response.headers.get("content-type")?.startsWith("text/html")) {
     addThemePreludeCspHash(response);
-    // HTML must not outlive its release: it refers to that release's immutable client assets. It
-    // also depends on the account, the language and cookies.
+    // Do not cache HTML across releases: it references that release's immutable client assets, and
+    // also depends on the account, language, and cookies.
     response.headers.set("cache-control", "no-store");
     response.headers.set(VERSION_HEADER, version);
   }

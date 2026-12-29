@@ -113,7 +113,7 @@ export class AppState {
   #readinessWatchers = $state(0);
   /** Whether readiness has been fetched on the client, preventing stale SSR seeds from overwriting it. */
   #readinessKnown = false;
-  /** Consecutive readiness requests that the server answered with an error. */
+  /** Number of consecutive readiness checks that returned a server error. */
   #readinessRefusals = $state(0);
   #jobsLoaded = false;
   #visible = $state(true);
@@ -158,17 +158,17 @@ export class AppState {
     return this.profiles.find(({ kind }) => kind === "owner") ?? null;
   }
 
-  /** Whether tracks can be saved offline now: browsers have to read what surrounds them. */
+  /** Whether tracks can currently be saved offline (browsers must be online to fetch related metadata). */
   get canSaveOffline(): boolean {
     return platform !== "web" || this.online;
   }
 
-  /** Whether files can be exported now: the server makes the links to them, for the apps too. */
+  /** Whether files can currently be exported (requires the server to generate download links, including on native apps). */
   get canExport(): boolean {
     return this.online;
   }
 
-  /** Whether the library can be edited here and now: browsers need the server for that. */
+  /** Whether library edits are currently allowed (browsers require an online connection). */
   get canEditLibrary(): boolean {
     return this.canManageLibrary && (platform !== "web" || this.online);
   }
@@ -343,13 +343,13 @@ export class AppState {
     await this.refreshJobs();
   }
 
-  /** Shows what this device keeps, now that the server is out of reach. */
+  /** Switches to locally cached data when the server is unreachable. */
   #disconnected(): void {
     this.online = false;
     void this.library.saved.load();
   }
 
-  /** Called when a page or dialog could not read the library from the server. */
+  /** Handles a failed library fetch from a page or dialog. */
   readFailed(error: unknown): void {
     if (error instanceof TypeError) {
       this.#disconnected();
@@ -359,8 +359,7 @@ export class AppState {
   }
 
   /**
-   * Reads everything that this device shows and keeps of the library from the server again. Audio
-   * files that are saved offline stay.
+   * Re-fetches all cached library metadata from the server. Offline audio files are preserved.
    */
   async reloadLibraryFromServer(): Promise<void> {
     if (!this.user) {
@@ -513,7 +512,7 @@ export class AppState {
       if (!user || !this.loaded) {
         return;
       }
-      // Another tab may have noted the revision already, so only what this one shows tells.
+      // Another tab may have already persisted the revision, so compare against this tab's displayed revision.
       const shown = this.library.revision;
       if (revision <= shown) {
         continue;

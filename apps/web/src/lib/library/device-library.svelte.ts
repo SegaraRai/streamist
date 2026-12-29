@@ -35,7 +35,7 @@ const ready = <T>(value: T): Load<T> => ({
   refresh: null,
 });
 
-/** What is at hand needs neither to be read nor to be kept, but for what it `needs` to be found. */
+/** Wraps locally available data as a loaded `ViewAnswer` without fetching or caching. */
 function kept<T>(state: () => Load<T>, needs?: Loaded<SearchReadings>) {
   const load = () => {
     void needs?.load(readSearchReadings);
@@ -55,23 +55,23 @@ function kept<T>(state: () => Load<T>, needs?: Loaded<SearchReadings>) {
   } satisfies Kept<T> & Pick<KeptList<unknown>, "draw">;
 }
 
-/** Answers from what this device has: the whole library, or what a browser saved of it. */
+/** Library reader backed by local device data (full library on native, or offline-saved subset in browsers). */
 export class DeviceLibrary implements LibraryReader {
   readonly #contents: () => LibraryContents;
-  /** Needed only to search, and larger than the rest. */
+  /** Search index; built lazily because it is larger than the rest of the state. */
   readonly #readings = new Loaded<SearchReadings>();
   readonly #tracks = $derived.by(
     () => new Map(this.#contents().tracks.map((track) => [track.id, track])),
   );
 
-  /** Everything there is to choose from is at hand. */
+  /** All collections are available locally, so no remote search is needed. */
   readonly finder = undefined;
 
   constructor(contents: () => LibraryContents) {
     this.#contents = contents;
   }
 
-  /** What this device has is all that there is for now. */
+  /** Local data is already complete; refresh is a no-op. */
   view(): KeptView {
     const contents = this.#contents;
     const now = () => asWhole(contents());
@@ -93,7 +93,7 @@ export class DeviceLibrary implements LibraryReader {
     });
   }
 
-  /** The items of `all`, or those that a search finds. */
+  /** Returns all items in `all`, or the subset matching the search query. */
   #list<T extends Track | Collection>(
     query: string | undefined,
     all: () => readonly T[],
@@ -207,7 +207,7 @@ export class DeviceLibrary implements LibraryReader {
     return Promise.resolve(this.likest(kind, id));
   }
 
-  /** The other albums or artists, those with the likest names first. */
+  /** Returns other albums or artists ranked by name similarity. */
   likest(kind: "album" | "artist", id: string): readonly Collection[] {
     const collections = collectionsOf(this.#contents(), kind);
     const subject = collections.find((collection) => collection.id === id);

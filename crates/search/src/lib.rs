@@ -1,6 +1,6 @@
-//! What `packages/core` does in `search` and `text/name-order.ts`, for the native apps, which search
-//! the library on the device. Both have to agree: `tests/parity.rs` and the tests of `packages/core`
-//! share the cases in `packages/core/src/search/cases.json`.
+//! Rust port of `packages/core`'s `search` and `text/name-order.ts` for on-device library search
+//! in the native apps. Parity is verified via shared test cases in `packages/core/src/search/cases.json`
+//! (see `tests/parity.rs`).
 
 mod chars;
 mod fold;

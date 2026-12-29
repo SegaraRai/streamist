@@ -35,7 +35,7 @@
     rowHeight: 64,
   });
 
-  // The entries look their tracks up themselves.
+  // Each queue entry resolves its own track from the cache.
   useTracks(app.library, () => rows.slice(allItems).map(({ item }) => item.trackId));
 
   const queueRoot = style.ref("queue");

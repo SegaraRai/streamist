@@ -1,4 +1,4 @@
-/** Whether `credential`, that of the request's principal, is this browser session. */
+/** Returns whether the request principal's `credential` matches this browser session. */
 export function isCurrentSession(session: { id: string }, credential: string): boolean {
   return credential === `session:${session.id}`;
 }

@@ -244,7 +244,7 @@ msgstr "アルバム"
 msgid "Aliases"
 msgstr "別名"
 
-#: src/routes/(app)/search/+page.svelte:371
+#: src/routes/(app)/search/+page.svelte:367
 msgid "All"
 msgstr "すべて"
 
@@ -374,7 +374,7 @@ msgstr "閉じる (Esc)"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:389
+#: src/routes/(app)/search/+page.svelte:385
 msgid "Collections"
 msgstr "コレクション"
 
@@ -436,6 +436,10 @@ msgstr "ファイルを書き出せませんでした"
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
 
+#: src/lib/library/CollectionActions.svelte:220
+msgid "Could not load item details"
+msgstr "項目の詳細を読み込めませんでした"
+
 #: src/lib/library/ArtistSplitDialog.svelte:59
 msgid "Could not load the artist's credits"
 msgstr "アーティストのクレジットを読み込めませんでした"
@@ -455,10 +459,6 @@ msgstr "曲を読み込めませんでした"
 #: src/lib/library/CollectionActions.svelte:135
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
-
-#: src/lib/library/CollectionActions.svelte:220
-msgid "Could not load what to edit"
-msgstr "編集する内容を読み込めませんでした"
 
 #: src/lib/library/CollectionActions.svelte:359
 msgid "Could not merge."
@@ -881,10 +881,6 @@ msgstr "インスト、BGM、ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
 
-#: src/routes/(app)/search/+page.svelte:358
-msgid "Kind of results"
-msgstr "結果の種類"
-
 #: src/lib/library/LanguageField.svelte:50
 msgid "Language"
 msgstr "言語"
@@ -1082,7 +1078,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:418
+#: src/routes/(app)/search/+page.svelte:414
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -1094,7 +1090,7 @@ msgstr "オフラインで聴ける音楽は、まだ保存されていません
 msgid "Nothing to play here yet."
 msgstr "まだ再生できるものはありません。"
 
-#: src/routes/(app)/search/+page.svelte:457
+#: src/routes/(app)/search/+page.svelte:453
 msgid "Offline, this finds the music saved on this device."
 msgstr "オフラインのときは、この端末に保存した音楽を検索します。"
 
@@ -1312,6 +1308,10 @@ msgstr "{0}を復元"
 #: src/lib/trash/TrashPage.svelte:131
 msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
+
+#: src/routes/(app)/search/+page.svelte:355
+msgid "Result type"
+msgstr "結果の種類"
 
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
@@ -1576,7 +1576,7 @@ msgstr "トラック番号"
 #: src/routes/(app)/artists/[id]/+page.svelte:108
 #: src/routes/(app)/artists/[id]/+page.svelte:160
 #: src/routes/(app)/search/+page.svelte:87
-#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/search/+page.svelte:404
 #: src/routes/(app)/tracks/+page.svelte:27
 #: src/routes/(app)/tracks/+page.svelte:32
 msgid "Tracks"
@@ -1601,7 +1601,7 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:421
+#: src/routes/(app)/search/+page.svelte:417
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
@@ -1659,7 +1659,7 @@ msgstr "ライブラリが更新されました。もう一度プレビューし
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/routes/(app)/search/+page.svelte:454
+#: src/routes/(app)/search/+page.svelte:450
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 

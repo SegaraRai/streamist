@@ -14,7 +14,7 @@ import { nextProgress, type OfflineProgress } from "./offline-progress.ts";
 import type { OfflineSnapshot, OfflineStore, OfflineTrack, SavedTrack } from "./offline-store.ts";
 import { offlineTracks } from "./offline-tracks.ts";
 
-/** Browsers do not read what they keep again more often than this while the library changes. */
+/** Minimum interval (ms) between automatic refreshes of offline metadata in browsers. */
 const UPDATE_PAUSE_MS = 60_000;
 
 function canonicalMediaPath(url: string): string {
@@ -54,10 +54,10 @@ export class OfflineState {
   /** Non-reactive map of saved track URLs for the player so saving another track does not re-trigger playback effects. */
   #urls: ReadonlyMap<string, string> = new Map();
   #kept = 0;
-  /** When what is kept of saved tracks was last read again. */
+  /** Timestamp of the last offline metadata refresh. */
   #updatedAt = -Infinity;
   #later: ReturnType<typeof setTimeout> | undefined;
-  /** Whether it is unknown what is saved, which is not the same as nothing. */
+  /** Whether offline storage failed to initialize (distinct from having no saved tracks). */
   #broken = false;
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
@@ -158,12 +158,12 @@ export class OfflineState {
     this.#host.device.set("offlineImageMaxWidth", width);
   }
 
-  /** The tracks that are saved or wait for it. */
+  /** IDs of tracks that are saved offline or queued for download. */
   get #ids(): string[] {
     return [...new Set([...this.#saved.keys(), ...this.#waiting])];
   }
 
-  /** Drops what is kept for tracks that are not saved any more. */
+  /** Removes cached metadata for tracks that are no longer saved offline. */
   #forgetRemoved(): void {
     const { size } = new Set(this.#ids);
     if (this.#store && size < this.#kept) {
@@ -213,8 +213,8 @@ export class OfflineState {
   }
 
   /**
-   * Removes offline copies of tracks that are no longer in the library, and reads again what is kept
-   * about the others, unless that is as the library is now. Never starts downloads.
+   * Removes offline copies of deleted tracks and refreshes cached metadata for remaining saved
+   * tracks if out of date. Never starts new downloads.
    */
   async update({ force = false }: { force?: boolean } = {}): Promise<void> {
     if (this.#broken || this.#host.library.status !== "ready") {

@@ -8,8 +8,8 @@ import listSeenAfter from "./queries/seen/list-seen-after.sql";
 import { IDS_AT_ONCE, SCOPED_TYPES, withVisibleEntries, type LibraryScope } from "./scope.ts";
 
 /**
- * Entries of playlists in one answer, about 95 bytes each. Building an answer takes several times its
- * size, of the 128 MB that the object has.
+ * Maximum playlist entries per response (~95 bytes each). Serialization allocates several times the
+ * payload size against the Durable Object's 128 MB memory limit.
  */
 export const ENTRIES_AT_ONCE = 100_000;
 
@@ -21,7 +21,7 @@ const PAGE = 500;
 
 export type ListedType = "album" | "artist" | "playlist" | "tag";
 
-/** Returns how many of these playlists, from the first on, one answer can hold: at least one. */
+/** Returns how many leading playlists fit within a single response (at least one). */
 export function fittingAtOnce(entries: readonly number[]): number {
   let sum = 0;
   const over = entries.findIndex((count) => (sum += count) > ENTRIES_AT_ONCE);
@@ -29,8 +29,8 @@ export function fittingAtOnce(entries: readonly number[]): number {
 }
 
 /**
- * Returns those of these entities that the profile sees, and the ID to ask for next if the playlists
- * among them are too long for one answer.
+ * Returns the visible subset of the requested entities, plus a continuation ID if playlist entries
+ * exceed the single-response limit.
  */
 export function entitiesByIds(
   scope: LibraryScope,
@@ -53,7 +53,7 @@ export function entitiesByIds(
   };
 }
 
-/** Returns those of these entities that the profile sees. */
+/** Returns the requested entities visible to the profile. */
 export function scopedEntities(scope: LibraryScope, ids: readonly string[]): PublicLibraryEntity[] {
   const visible = scope.isOwner
     ? new Set(ids)
@@ -68,9 +68,9 @@ export function scopedEntities(scope: LibraryScope, ids: readonly string[]): Pub
 }
 
 /**
- * Returns these entities with what they contain: the tracks of albums, artists and playlists, the
- * albums of tracks, the artists that these credit, and the images and attachments of the entities
- * asked for and of the albums.
+ * Returns the requested entities along with their related records: tracks of albums, artists, and
+ * playlists; albums of tracks; credited artists; and images and attachments for the requested
+ * entities and their albums.
  */
 export function entitiesWithContents(
   scope: LibraryScope,
@@ -93,7 +93,7 @@ export function entitiesWithContents(
   return scopedEntities(scope, [...found]);
 }
 
-/** Returns the next entities of a type in the order of their IDs, which is that of their creation. */
+/** Returns the next page of entities of a given type, ordered by ID (creation order). */
 export function listEntities(
   scope: LibraryScope,
   type: ListedType,

@@ -28,14 +28,14 @@ export interface PartAnswer {
   part: LibraryPart;
 }
 
-/** Reads a view, telling `partly` what is there before the tracks of a long collection are. */
+/** Fetches a view, invoking `partly` with partial data before all pages of a large collection finish loading. */
 export type ReadView = (
   view: LibraryView,
   signal: AbortSignal,
   partly?: (answer: PartAnswer) => void,
 ) => Promise<PartAnswer>;
 
-/** Reads a view from the server; that of a collection with all of its tracks. */
+/** Fetches a view from the server, paginating through all tracks for collection views. */
 export function serverViews(client: () => ClientContext): ReadView {
   return async function read(view, signal, partly) {
     const { part, entities, revision } = await readPart(client(), view, signal);
@@ -78,24 +78,24 @@ export function serverViews(client: () => ClientContext): ReadView {
   };
 }
 
-/** What `RemoteView` needs of those that it is among. */
+/** Host callbacks and state required by `RemoteView`. */
 export interface ViewHost {
   readonly read: ReadView;
   readonly onfail?: ReportFailure | undefined;
-  /** Told of what each answer tells of the library. */
+  /** Called with library metadata returned by each response. */
   readonly onanswer?: ((part: LibraryPart) => void) | undefined;
-  /** Edits that wait to be sent. */
+  /** Pending local edits not yet synced to the server. */
   readonly pending: readonly LibraryCommandEnvelope[];
 }
 
-/** What a page shows of a library that stays on the server, with the edits that wait to be sent. */
+/** Cached server view with optimistic pending edits applied on top. */
 export class RemoteView extends Answer<WholeContents, LibraryContents> {
   readonly #view: LibraryView;
   readonly #host: ViewHost;
   #base: PartAnswer | null = null;
   /** `#base` with `#edits`. */
   #contents = $state.raw<LibraryContents | null>(null);
-  /** Whether more of `#base` is on its way. */
+  /** Whether additional pages of `#base` are still loading. */
   #partly = $state(false);
   /** Edits that `#base` may not have yet. */
   #edits: readonly LibraryCommandEnvelope[];
@@ -131,7 +131,7 @@ export class RemoteView extends Answer<WholeContents, LibraryContents> {
     return this.#contents;
   }
 
-  /** All of it as it is now, which is read if need be. */
+  /** Returns the latest complete view data, fetching it if necessary. */
   async whole(): Promise<WholeContents> {
     const now = untrack(() => fresh(this.state));
     if (now) {
@@ -148,14 +148,14 @@ export class RemoteView extends Answer<WholeContents, LibraryContents> {
       if (failure) {
         throw failure.error;
       }
-      // Another reading may have outrun it.
+      // A newer fetch may have superseded this one.
       if (state.status === "ready" && reading === this.#reading) {
         return state.value;
       }
     }
   }
 
-  /** Takes what came with the page for the first answer, or for the beginning of it. */
+  /** Seeds the view with SSR data (either complete or the initial page). */
   prime(answer: PartAnswer, partly: boolean): void {
     this.#show(answer, partly);
     if (!partly) {
@@ -171,7 +171,7 @@ export class RemoteView extends Answer<WholeContents, LibraryContents> {
   }
 
   protected read(): void {
-    // The answer has the edits that were sent before it was asked for.
+    // The response already includes edits synced before the request started.
     const unsent = new Set(this.#host.pending.map(({ commandId }) => commandId));
     const sent = new Set(
       this.#edits.map(({ commandId }) => commandId).filter((commandId) => !unsent.has(commandId)),

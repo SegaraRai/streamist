@@ -6,7 +6,7 @@ use crate::{
     queries::{GetPlace, ListTagNames},
 };
 
-/// A match, in the order of results: by rank, then kind, then as its list goes.
+/// A search match, ordered by rank, then entity kind, then the kind's default list order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Match {
     pub n: i64,
@@ -15,7 +15,7 @@ pub struct Match {
     pub rank: MatchRank,
 }
 
-/// The conditions that every match fulfils, so that the matcher sees few others.
+/// SQL pre-filter predicates to narrow candidate rows before running the full matcher.
 fn narrowing(needle: &str, parameters: &mut Vec<Value>) -> String {
     let words: Vec<String> = needle
         .split_whitespace()
@@ -23,7 +23,7 @@ fn narrowing(needle: &str, parameters: &mut Vec<Value>) -> String {
         .filter(|letters| !letters.is_empty())
         .collect();
     if words.is_empty() {
-        // Punctuation alone is found as it is, within one text unless it has spaces.
+        // Punctuation-only queries are matched literally within a single text field unless they contain spaces.
         if needle.is_empty() || needle.contains(char::is_whitespace) {
             return "TRUE".to_owned();
         }
@@ -46,7 +46,7 @@ fn narrowing(needle: &str, parameters: &mut Vec<Value>) -> String {
         .join(" AND ")
 }
 
-/// A query without its `tag:` filters, and the keys of the tags that these name.
+/// Parsed search query with `tag:` filters extracted into normalized include/exclude tag keys.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Query {
     text: String,
@@ -55,7 +55,7 @@ struct Query {
 }
 
 impl Query {
-    /// Takes out `tag:name`, `tag:"two words"` and `-tag:name`, as `parseLibraryQuery` does.
+    /// Extracts `tag:name`, `tag:"two words"`, and `-tag:name` filters, matching `parseLibraryQuery`.
     fn parse(query: &str) -> Self {
         let mut parsed = Self::default();
         let mut rest = query;
@@ -109,7 +109,7 @@ fn tag_filter(text: &str) -> Option<(&str, bool, &str)> {
     (end > 0).then(|| (&named[..end], without, &named[end..]))
 }
 
-/// The condition that an album or track has, itself or from its album, a tag with one of these keys.
+/// Builds a SQL predicate matching albums or tracks that have (directly or via their album) any of the given tag keys.
 fn tagged(
     connection: &Connection,
     copy: i64,
@@ -136,7 +136,7 @@ fn tagged(
     ))
 }
 
-/// Finds what matches a query among all kinds; nothing for an empty one.
+/// Searches all entity kinds for `query`; returns an empty list for an empty query.
 pub fn search(connection: &Connection, copy: i64, query: &str) -> Result<Vec<Match>> {
     let Query {
         text,
@@ -178,7 +178,7 @@ pub fn search(connection: &Connection, copy: i64, query: &str) -> Result<Vec<Mat
             let letters = row.get_ref(2)?.as_str().map_err(rusqlite::Error::from)?;
             together.clear();
             together.extend(folded.chars().map(|c| if c == '\n' { ' ' } else { c }));
-            // The rows go before the next is read, but the matcher keeps what it needs of them.
+            // Candidate rows are consumed as they are streamed; the matcher caches any reusable text state.
             each.clear();
             each.extend(
                 folded
@@ -233,7 +233,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn takes_tag_filters_out_of_a_query() {
+    fn extracts_tag_filters_from_query() {
         let query = |text: &str, with: &[&str], without: &[&str]| Query {
             text: text.to_owned(),
             with: with.iter().map(|&each| each.to_owned()).collect(),

@@ -76,11 +76,11 @@ export interface LibraryHost {
   /** Flushes queued commands and pulls server updates, surfacing errors in app state. */
   syncInBackground(): void;
   refreshMediaReadiness(): Promise<boolean>;
-  /** Told of a request that failed, whether the server is out of reach or could not answer. */
+  /** Callback invoked when a request fails due to network or server errors. */
   readFailed(error: unknown): void;
 }
 
-/** Refuses to edit what was deleted since it was shown. */
+/** Throws if the target item was deleted after it was rendered. */
 function present<T>(entity: T | undefined): T {
   if (!entity) {
     throw new LocalizedError(msg`The requested item was not found.`);
@@ -89,35 +89,35 @@ function present<T>(entity: T | undefined): T {
 }
 
 /**
- * The active profile's library as the app sees it. Pages, dialogs and the player ask it, and it has
- * the server or this device answer. It also takes edits, and follows the library as it changes.
+ * State for the active profile's library. Serves queries from the server or local storage, applies
+ * edits, and tracks library revisions.
  *
- * In native apps the host takes the place of the server: it has the whole library, online and offline.
- * Browsers that are offline show what they saved.
+ * On native apps, the host holds the full library online and offline; offline browsers serve saved
+ * tracks.
  */
 export class LibraryState {
   /** Import job summaries (tracked separately from library entities). */
   jobs = $state<Job[]>([]);
-  /** Whether what this device has of the library is loaded. */
+  /** Whether local library data has finished loading. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
 
-  /** Answers in native apps, and in browsers that are online. */
+  /** Library reader used on native apps and online browsers. */
   readonly #server: ServerLibrary;
-  /** What is kept about tracks that are saved offline. */
+  /** Local metadata store for tracks saved offline. */
   readonly saved: SavedLibrary;
 
-  /** Answers in browsers that are offline. */
+  /** Library reader used in offline browsers. */
   readonly #device: DeviceLibrary;
-  /** Names of artists that dialogs offered or show, by ID. */
+  /** Cached artist names by ID, populated from dialog lookups. */
   readonly #artistNames = new SvelteMap<string, string>();
-  /** Commands that wait to be sent, as of the last `reload`. */
+  /** Pending write commands queued for sync as of the last `reload`. */
   #unsent: ReadonlySet<string> = new Set();
   #revision = 0;
-  /** The edits that the host of a native app was last given, and at which revision. */
+  /** Last set of pending edits sent to the native host, along with their base revision. */
   #given: string | null = null;
   #giving: Promise<"changed" | "same" | null> = Promise.resolve(null);
 
-  /** Answers about the library that others keep. */
+  /** Registered external caches invalidated when the library changes. */
   readonly #followers = new Set<Pick<Answer<unknown>, "outdate">>();
   readonly #targets = new Answers(
     ({ kind, id }: { kind: "album" | "artist"; id: string }) =>
@@ -136,7 +136,7 @@ export class LibraryState {
   /** Cache key for the last rendered IndexedDB state + pending command IDs; see `reload`. */
   #shown: string | null = null;
 
-  /** What this device knows of tracks to save, or that are saved. */
+  /** Local metadata for saved tracks and tracks queued for offline download. */
   readonly keptContents: LibraryContents = $derived.by(() => libraryContents(this.saved.entities));
 
   constructor(host: LibraryHost) {
@@ -171,12 +171,12 @@ export class LibraryState {
     }
   }
 
-  /** The revision of the library that pages show, or are about to. */
+  /** Library revision currently displayed (or being loaded) by active pages. */
   get revision(): number {
     return this.#revision;
   }
 
-  /** Whether the server answers, or the host in native apps, which is always there. */
+  /** Whether the remote reader (server, or local host on native apps) is active. */
   get remote(): boolean {
     return platform !== "web" || this.#host.online;
   }
@@ -185,7 +185,7 @@ export class LibraryState {
     return this.remote ? this.#server : this.#device;
   }
 
-  /** What browsers show offline: tracks that are saved, not those still waiting for it. */
+  /** Library subset shown in offline browsers (completed offline tracks only, excluding pending downloads). */
   readonly #offline = $derived.by(() =>
     libraryContents(
       savedEntities(
@@ -195,7 +195,7 @@ export class LibraryState {
     ),
   );
 
-  /** Has `answer` told when the library is known to have changed, until the returned function is called. */
+  /** Subscribes `answer` to library change notifications until the returned cleanup function is called. */
   follow(answer: Pick<Answer<unknown>, "outdate">): () => void {
     this.#followers.add(answer);
     return () => {
@@ -221,7 +221,7 @@ export class LibraryState {
       return;
     }
     if (!part) {
-      // The page for offline use passes on what this device keeps.
+      // The offline page uses the locally cached library snapshot.
       this.saved.entities = entities;
       return;
     }
@@ -229,22 +229,22 @@ export class LibraryState {
     this.#revision = revision;
   }
 
-  /** Takes up what this device keeps, before the server is asked for anything. */
+  /** Loads locally cached library data before querying the server. */
   async open(): Promise<void> {
     await this.saved.load();
     this.status = "ready";
     this.#publishProfileMediaAccess();
   }
 
-  /** Has tracks at hand that are to be saved, along with those that are. */
+  /** Ensures metadata is cached locally for both saved tracks and tracks queued to be saved. */
   async keepTracks(ids: readonly string[]): Promise<void> {
     await this.saved.keep(ids);
     this.#publishProfileMediaAccess();
   }
 
   /**
-   * Reads what is kept of saved tracks again if the library has changed since. Returns which tracks
-   * the library still has, or null if nothing was read.
+   * Refreshes cached metadata for saved tracks if the library revision changed. Returns the track
+   * IDs that still exist, or null if no refresh was needed.
    */
   async refreshTracks(
     ids: readonly string[],
@@ -296,7 +296,7 @@ export class LibraryState {
     }
   }
 
-  /** Shows edits that wait to be sent, and has pages ask again once the library changed. */
+  /** Applies pending edits optimistically and invalidates active views when the library changes. */
   async reload(): Promise<void> {
     const user = this.#host.user;
     if (!user) {
@@ -307,7 +307,7 @@ export class LibraryState {
       Promise.all([db.commands.orderBy("createdAt").toArray(), db.state.get("sync")]),
     );
     const now = [state?.updatedAt, ...pending.map(({ commandId }) => commandId)].join();
-    // The host shows edits only once it has a copy of the library.
+    // The native host can only apply pending edits after it has a local copy of the library.
     if (now === this.#shown && (platform === "web" || this.#given !== null)) {
       return;
     }
@@ -326,14 +326,14 @@ export class LibraryState {
   }
 
   /**
-   * Has the host of a native app show what edits that wait to be sent make of the library, also in
-   * lists and to searches. Otherwise only the open page shows them. Returns whether the host does.
+   * Sends pending edits to the native host so they appear in lists and search results (otherwise
+   * they are only applied to the open page). Returns whether the host accepted them.
    */
   #givePending(
     commands: readonly LibraryCommandEnvelope[],
     revision: number,
   ): Promise<"changed" | "same" | null> {
-    // One after the other, so that the last ones stay.
+    // Serialize updates so the latest pending edits win.
     this.#giving = this.#giving
       .catch(() => {})
       .then(async () => {
@@ -352,7 +352,7 @@ export class LibraryState {
             return "changed";
           }
         } catch (error) {
-          console.error("The edits that wait to be sent are not shown in lists", error);
+          console.error("Failed to apply pending edits to native host lists", error);
         }
         return null;
       });
@@ -392,7 +392,7 @@ export class LibraryState {
     });
   }
 
-  /** Browsers keep too little of the library to edit it offline. */
+  /** Rejects edits in offline browsers, which only cache saved tracks. */
   #requireServer(): void {
     if (platform === "web" && !this.#host.online) {
       throw new LocalizedError(msg`You are offline. Connect to the internet to edit your library.`);
@@ -416,7 +416,7 @@ export class LibraryState {
 
   // Reading the library.
 
-  /** What a page shows of the library; `useView` and the like take it while a component is there. */
+  /** Active library reader; consumed by `useView` and related hooks while components are mounted. */
   view(view: LibraryView): KeptView {
     return this.#reader.view(view);
   }
@@ -429,34 +429,34 @@ export class LibraryState {
     return this.#reader.collections(subject);
   }
 
-  /** How much the library has, as far as any page told. */
+  /** Known entity counts in the library, aggregated from loaded views. */
   get counts(): LibraryCounts | null {
     return this.#reader.counts;
   }
 
-  /** Has pages read what they show again, although the library is not known to have changed. */
+  /** Forces active views to re-fetch even if the library revision has not changed. */
   readAgain(): void {
     this.#changed();
   }
 
-  /** What is known of a view, for what is not a page of it. */
+  /** Returns cached data for a view without subscribing to updates. */
   #known(view: LibraryView): LibraryContents {
     return shown(this.view(view).state) ?? NO_LIBRARY;
   }
 
-  /** For the player: all tracks, unless they are not on this device; `fetcher` gets them then. */
+  /** Local track map for the player, or null when tracks must be fetched on demand via `fetcher`. */
   get tracks(): Track[] {
     return this.remote ? [] : this.#offline.tracks;
   }
 
-  /** Fetches tracks for playback while the library is not on this device. */
+  /** Track fetcher for playback when the full library is not stored locally. */
   get fetcher(): RemoteTracks | null {
     return this.remote ? this.#server.fetcher : null;
   }
 
-  /** Returns the track with `id`, or null if it is not at hand. */
+  /** Returns the track for `id` from local cache, or null if not loaded. */
   track(id: string): Track | null {
-    // What was fetched plays on after the connection is lost.
+    // Previously fetched tracks remain playable if the connection drops.
     return this.#reader.track(id) ?? this.#server.track(id);
   }
 
@@ -464,21 +464,21 @@ export class LibraryState {
     return this.#reader.has(id);
   }
 
-  /** Has `track` return these tracks, if they are not on this device. Resolves even if it cannot. */
+  /** Prefetches the given tracks into local cache so `track()` can return them. Resolves even on failure. */
   async fetchTracks(ids: readonly string[]): Promise<void> {
     const { fetcher } = this;
     if (fetcher && ids.length) {
-      // What is missing shows as such, and is asked for again with the next change.
+      // Missing tracks remain unloaded and will be retried on the next update.
       await fetcher.fetchTracks(ids).catch(() => {});
     }
   }
 
-  /** Lists the tracks that playing something plays, in order. */
+  /** Returns track IDs for a playback context in playback order. */
   trackIds(request: PlayedRequest): Promise<readonly { id: string }[]> {
     return this.#reader.trackIds(request);
   }
 
-  /** Lists the tracks that playing a collection plays. */
+  /** Returns track IDs for a collection in playback order. */
   tracksToPlay({ kind, id }: Collection): Promise<readonly { id: string }[]> {
     return this.trackIds({
       of: kind,
@@ -486,7 +486,7 @@ export class LibraryState {
     });
   }
 
-  /** The same, for a component to show. */
+  /** Reactive version of `collectionTrackIds` for components. */
   playedTracks({ kind, id }: Collection): Kept<readonly { id: string }[]> {
     return new Asked(this.#played, {
       of: kind,
@@ -494,33 +494,34 @@ export class LibraryState {
     });
   }
 
-  /** Whether playing a collection plays anything. */
+  /** Returns whether a collection has any playable tracks. */
   isPlayable({ trackCount, trackIds }: Collection): boolean {
     return this.remote
       ? (trackCount ?? trackIds.length) > 0
       : trackIds.some((id) => this.#device.has(id));
   }
 
-  /** Reads a collection with all its tracks and what they name, for a dialog about it. */
+  /** Fetches a collection with all its tracks and referenced entities for a dialog. */
   collectionContents(id: string): Promise<WholeContents> {
     return this.view(`collection:${id}`).whole();
   }
 
   async #entityNow(id: string): Promise<LibraryContents> {
-    // The host of a native app answers with edits that wait to be sent; the server has to get them.
+    // On native apps, the host's answer already includes pending edits; on the web, send them to the
+    // server before reading.
     if (platform === "web" && this.#unsent.size > 0) {
       await this.#host.sync().catch(() => {});
     }
     return this.#reader.entityContents(id);
   }
 
-  /** Reads an album, artist or playlist as it is now, before it is edited. */
+  /** Fetches the latest album, artist, or playlist before editing. */
   async latestCollection({ id }: Collection): Promise<Collection> {
     const { collections } = await this.#entityNow(id);
     return present(collections.find((collection) => collection.id === id));
   }
 
-  /** Reads a track as it is now, before it is edited. */
+  /** Fetches the latest track before editing. */
   async latestTrack({ id }: Track): Promise<Track> {
     const { tracks } = await this.#entityNow(id);
     return present(tracks.find((track) => track.id === id));
@@ -532,7 +533,7 @@ export class LibraryState {
     );
   }
 
-  /** Finds a collection by ID, whether or not it is at hand. */
+  /** Looks up a collection by ID, fetching from the server if not cached locally. */
   async findCollection(kind: Collection["kind"], id: string): Promise<Collection | undefined> {
     const known = this.collectionById(kind, id);
     if (known) {
@@ -542,17 +543,17 @@ export class LibraryState {
     return collections.find((collection) => collection.id === id && collection.kind === kind);
   }
 
-  /** Finds collections by name; undefined where `collections` has all of them. */
+  /** Server search function for collections by name, or undefined if `collections` has all of them locally. */
   get finder(): LibraryReader["finder"] {
     return this.#reader.finder;
   }
 
-  /** A collection as anything shows it, for while its own page is on its way. */
+  /** Returns cached summary data for a collection while its full page loads. */
   glimpse(id: string): Collection | undefined {
     return this.#reader.glimpse(id);
   }
 
-  /** All tags, as far as something has shown them. */
+  /** All tags currently loaded in cache. */
   get tags(): readonly TagView[] {
     return this.#known("settings").tags;
   }
@@ -581,7 +582,7 @@ export class LibraryState {
     return usage;
   }
 
-  /** Finds the albums or artists to merge one into, those with the likest names first. */
+  /** Finds candidate merge targets for an album or artist, ranked by name similarity. */
   mergeTargets(kind: "album" | "artist", id: string): Kept<readonly MergeTarget[]> {
     return new Asked(this.#targets, {
       kind,
@@ -589,12 +590,12 @@ export class LibraryState {
     });
   }
 
-  /** The same at once, but none where `finder` is there to look for them. */
+  /** Synchronous merge candidates when all collections are local; empty when `finder` queries the server. */
   collectionTargets(kind: "album" | "artist", id: string): readonly Collection[] {
     return this.remote ? [] : this.#device.likest(kind, id);
   }
 
-  /** The tracks of an album, or those that credit an artist, among `contents`. */
+  /** Filters `contents` for tracks belonging to an album or crediting an artist. */
   tracksForCollection(collection: Collection, { tracks }: WholeContents): Track[] {
     return tracks.filter((track) =>
       collection.kind === "album"
@@ -612,7 +613,7 @@ export class LibraryState {
     );
   }
 
-  /** Finds the artists that have one of these names, or an alias alike, with their credits. */
+  /** Finds artists matching any of the given names or aliases, including their credit counts. */
   artistsNamed(names: readonly string[]): Promise<readonly NamedArtist[]> {
     return this.#reader.artistsNamed(names);
   }
@@ -625,7 +626,7 @@ export class LibraryState {
     }
   }
 
-  /** The names of the artists at hand, and of those that dialogs offered or show. */
+  /** Map of known artist names by ID from local cache and dialog lookups. */
   readonly artistNames: ReadonlyMap<string, string> = $derived.by(
     () =>
       new Map([
@@ -636,7 +637,7 @@ export class LibraryState {
       ]),
   );
 
-  /** Has `titleOf` know these entities. */
+  /** Caches entity titles for `titleOf` lookups. */
   async fetchTitles(ids: readonly string[]): Promise<void> {
     if (this.remote && ids.length) {
       await this.#server.askNames(ids);
@@ -677,7 +678,7 @@ export class LibraryState {
     );
   }
 
-  /** Has `imageOfFile` find the images of collections whose page is not open. */
+  /** Fetches images for the given collections so `imageOfFile` can resolve them even when their pages are closed. */
   async lookForImages(ownerIds: readonly string[]): Promise<void> {
     if (this.remote) {
       await this.#server.askImages(ownerIds);
@@ -918,7 +919,7 @@ export class LibraryState {
     if (!user) {
       return [];
     }
-    // Those that wait to be created, and all others: an edit must not add a tag that there is already.
+    // Include pending and existing tags so edits do not create duplicates.
     const known = [...this.tags, ...(await this.view("settings").whole()).tags];
     const byName = new Map(known.map((tag) => [tagNameKey(tag.name), tag.id]));
     const ids: string[] = [];

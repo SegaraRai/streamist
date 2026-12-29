@@ -49,7 +49,7 @@ fn rate_limit_wait(response: &reqwest::Response) -> Option<Duration> {
     (seconds <= 60).then(|| Duration::from_secs(seconds.max(1)))
 }
 
-/// How many times smaller entities of a library are with gzip, to make room for them at once.
+/// Estimated gzip compression ratio for library entities, used to preallocate the decompression buffer.
 const ZIPPED: usize = 15;
 
 fn unzip(body: &[u8]) -> Result<Vec<u8>, AuthError> {
@@ -137,7 +137,7 @@ impl AuthManager {
             .request(method.clone(), url)
             .bearer_auth(token)
             .header("sec-streamist-native", "1")
-            // Pages need no compression, but a library is many times smaller with it.
+            // HTML pages do not need compression, but library sync payloads compress significantly.
             .header("accept-encoding", if large { "gzip" } else { "identity" });
         let mut forwarded: HeaderMap = headers
             .iter()

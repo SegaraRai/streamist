@@ -14,7 +14,7 @@ import { previewVisibility, type EditedRule } from "#lib/settings/settings.ts";
 export type VisibilitySubject = VisibilityPreview["items"][number] & {
   type: ProfileVisibilitySubjectType;
   label: string;
-  /** The album or track that it is, or how much a tag is used. */
+  /** Secondary detail text (e.g. artist/album for a track, or usage count for a tag). */
   about:
     | {
         kind: "collection";
@@ -32,15 +32,15 @@ export type VisibilitySubject = VisibilityPreview["items"][number] & {
   artwork?: ArtworkSource | undefined;
 };
 
-/** What the editor shows of a profile: everything but which stretch of it. */
+/** Query parameters for the profile visibility editor (excluding pagination offset). */
 export type VisibilityQuestion = Omit<VisibilityPreviewRequest, "offset" | "limit" | "rules"> & {
   rules: readonly EditedRule[];
 };
 
-/** Numbers about the kind of subjects that is listed. */
+/** Summary counts for the currently listed subject kind. */
 export type VisibilityNumbers = Pick<VisibilityPreview, "counts" | "visible" | "overrides">;
 
-/** The subjects of a profile's rules, with whether rules that are not saved yet show each. */
+/** Paginated list of rule subjects with their evaluated visibility under the unsaved draft rules. */
 export class VisibilityList extends RemoteList<VisibilitySubject, VisibilityQuestion> {
   readonly #numbers: { value: VisibilityNumbers | null };
 

@@ -12,7 +12,7 @@ import {
 } from "./public-library.ts";
 
 describe("public library contract", () => {
-  it("does not admit internal storage entities into responses", () => {
+  it("excludes internal storage entities from responses", () => {
     const result = ReadEntitiesResponseSchema.safeParse({
       ok: true,
       data: {

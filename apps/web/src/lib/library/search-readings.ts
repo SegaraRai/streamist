@@ -1,2 +1,2 @@
-// Loaded on its own where a browser searches what it saved.
+// Dynamically imported when an offline browser searches locally saved music.
 export { searchReadings } from "@streamist/core/search";

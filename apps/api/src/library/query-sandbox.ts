@@ -50,7 +50,7 @@ import type { LibraryCaller } from "./types.ts";
 /** Maximum serialized response size in characters, in addition to the row limit. */
 const MAX_ANSWER_CHARACTERS = 512 * 1024;
 
-/** How often a changing library is compared with a managed profile's copy before a query gives up. */
+/** Maximum reconciliation retries when the library changes concurrently during a managed-profile sandbox sync. */
 const MAX_COMPARISONS = 10;
 
 /** Idle retention duration (ms) before an unused sandbox deletes its local SQLite copy. */
@@ -228,7 +228,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     }
   }
 
-  /** Copies what changed since this sandbox's position, in steps that each fit in memory. */
+  /** Syncs incremental changes since the sandbox's current cursor in memory-bounded batches. */
   async #catchUpLibrary(name: string, caller: LibraryCaller): Promise<number> {
     const library = this.env.LIBRARIES.getByName(name);
     let comparisons = 0;
@@ -249,7 +249,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         continue;
       }
       if (comparisons === MAX_COMPARISONS) {
-        throw new Error("The library keeps changing while it is copied");
+        throw new Error("Library changed repeatedly during sandbox sync");
       }
       comparisons += 1;
       if (await this.#compare(library, caller, step)) {
@@ -259,8 +259,8 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   /**
-   * Makes the copy hold exactly what a managed profile sees. Returns whether it is complete, which
-   * it is not when the library changed meanwhile.
+   * Reconciles the sandbox to match a managed profile's visible entities. Returns false if the
+   * library changed concurrently and reconciliation must be retried.
    */
   async #compare(
     library: DurableObjectStub<LibraryDurableObject>,
@@ -269,7 +269,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   ): Promise<boolean> {
     const held = new Set(listFingerprintKeys.runSync(this.#sql).map(({ key }) => key));
     const { cursor } = getSandboxPosition.runSync(this.#sql)!;
-    // The tracks that a playlist shows depend on the rules too.
+    // Visible playlist tracks also depend on profile visibility rules.
     const wanted = visible.filter(
       ({ key, changed }) => changed || !held.has(key) || key.startsWith("playlist:"),
     );
@@ -284,7 +284,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         request.map(({ id }) => id),
       )) as ReturnType<typeof copyEntities>;
       complete &&= revision === position.revision;
-      // An image without renditions is not shown.
+      // Omit images that have no renditions.
       const found = new Set<string>(entities.map(({ entity }) => entity.id));
       this.#apply(
         entities,

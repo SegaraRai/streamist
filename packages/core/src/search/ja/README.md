@@ -10,8 +10,8 @@ Both `packages/core` and `crates/search`, which the native apps search with, rea
 | `more-kanji-variants.json`        | Variants, mostly in names, that `generated/` lacks                  |
 | `word-readings.json`              | A common word that is not read as its kanji are, and how it is read |
 
-Leave out of `word-readings.json` words that the readings of their kanji already match, rare names,
-and readings particular to one title: `sortName` and `sortTitle` are for those.
+Omit words from `word-readings.json` whose readings are already matched by their individual kanji,
+as well as rare names and title-specific readings—use `sortName` and `sortTitle` for those.
 
 `vp run @streamist/tool-search#kanji-readings` writes `generated/` from the single kanji data of
 [Mozc](https://github.com/google/mozc), Copyright 2010-2018, Google Inc., under the

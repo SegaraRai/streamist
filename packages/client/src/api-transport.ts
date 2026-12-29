@@ -27,7 +27,7 @@ export interface ApiTransport {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
-/** Sends one request, as `fetch` does, which it is in browsers. */
+/** Sends a single HTTP request (defaults to `fetch` in browsers). */
 export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Pending retry delay and reason for an API request. */
@@ -57,7 +57,7 @@ function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<
  * selected profile in `x-streamist-profile`; in the native app, the URI-scheme host attaches the
  * access token and path-encoded profile. Retryable responses (rate limits or server updates)
  * wait according to `retryAfter`, notify `onWaiting`, and retry. Offline responses throw
- * `TypeError` to match `fetch`. `send` stands in for `fetch` where that does not do.
+ * `TypeError` to match `fetch`. `send` overrides `fetch` in environments where `fetch` is unavailable or unsuitable.
  */
 export function createApiTransport(
   scope: ClientScope,

@@ -47,9 +47,9 @@ a new UI state of this kind.
 
 ## Large libraries
 
-`vp run @streamist/api#scale 10000 100000` fills synthetic libraries of those sizes and measures what
-reads much of them, next to Cloudflare's limits. [SCALE.md](SCALE.md) describes how Streamist was
-made to hold 100,000 tracks.
+`vp run @streamist/api#scale 10000 100000` populates synthetic libraries of those sizes and
+benchmarks library-wide operations against Cloudflare's limits. [SCALE.md](SCALE.md) describes how
+Streamist was scaled to support 100,000-track libraries.
 
 ## Repository
 

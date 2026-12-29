@@ -11,14 +11,14 @@ WITH
 SELECT album.id, text.folded, text.letters
 FROM seen_albums AS album CROSS JOIN library_texts AS text ON text.id = album.id
 WHERE album.profile_id = :profileId
-  -- Every match has these, so that the matcher sees few others.
+  -- Prefilter candidates so the JS matcher inspects minimal non-matching rows.
   AND instr(text.folded, :symbols) > 0
   AND NOT EXISTS (
     SELECT 1 FROM word
     WHERE instr(text.letters, word.letters) = 0 AND NOT (word.readable AND text.readable)
   )
-  -- A tag of each name that is asked for, and none of those that are not wanted. These do not depend
-  -- on the row, so SQLite looks them up before it decides what the profile sees.
+  -- Require every included tag and exclude every excluded tag. These subqueries are uncorrelated, so
+  -- SQLite evaluates them before checking profile visibility.
   AND (:includedNames = 0 OR album.id IN (
     SELECT tagged.id FROM included CROSS JOIN tagged ON tagged.tag_id = included.tag_id
     GROUP BY tagged.id HAVING COUNT(DISTINCT included.name) = :includedNames

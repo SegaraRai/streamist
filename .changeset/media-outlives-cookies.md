@@ -2,4 +2,4 @@
 "@streamist/api": patch
 ---
 
-Browsers keep images and music they have already loaded. Chrome used to download them again whenever a cookie changed, which could be every ten minutes while you were signed in.
+Browsers now keep previously loaded images and audio cached across session cookie renewals. Chrome previously re-downloaded them whenever a cookie changed, which could happen every ten minutes while signed in.

@@ -3,7 +3,7 @@ import type { PlaybackQueueEntry } from "@streamist/core/playback";
 import type { TrackId } from "@streamist/core/primitives";
 import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
 
-/** An entry of the queue; its track is looked up when shown, as the queue may name all of them. */
+/** Queue entry whose track metadata is resolved lazily when rendered, since the queue may contain the entire library. */
 export type QueueListItem = PlaybackQueueItem<Track | null> & { readonly trackId: TrackId };
 
 class QueueItem implements QueueListItem {

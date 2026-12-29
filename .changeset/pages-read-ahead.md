@@ -4,4 +4,4 @@
 "@streamist/native": minor
 ---
 
-Pages of albums, artists and playlists open with their contents when the pointer rested on the link before. Opening a page directly no longer reads what it shows twice, also for lists and searches, and returning to one shows it at once, also after the library changed.
+Album, artist, and playlist pages now prefetch their data on link hover. Direct page loads (including lists and search results) no longer fetch data twice, and revisiting a page renders cached data immediately even after library changes.

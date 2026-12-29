@@ -361,13 +361,13 @@ it("scans all user objects in R2 and requeues jobs with missing variant objects"
   expect(records.commandBytes).toBeGreaterThan(1_000);
 });
 
-it("tells artifacts of deleted variants from variants whose objects are elsewhere", async () => {
+it("distinguishes orphaned artifacts of deleted variants from variants with external object keys", async () => {
   const { db, library, userId, finish, find } = await importFiles("01.flac");
   finish("01.flac", { title: "One", album: "Album", trackNumber: 1 });
   const [deleted, moved] = find("audioVariant");
   const listed = libraryObjectKeys(db);
   db.prepare("DELETE FROM audio_variants WHERE id = ?").run(deleted!.id);
-  // Outside the user's part of the bucket, which the check lists.
+  // Outside the user's bucket prefix listed by the integrity check.
   db.prepare("UPDATE audio_variants SET object_key = 'elsewhere' WHERE id = ?").run(moved!.id);
   Object.assign(library, {
     env: {
@@ -378,7 +378,7 @@ it("tells artifacts of deleted variants from variants whose objects are elsewher
   });
   expect(await reconcileIngestIntegrity(library, true, userId)).toMatchObject({
     missingVariantObjects: 1,
-    // The object that was moved away from is named by nothing either.
+    // The previous object key is also unreferenced.
     unreferencedArtifactObjects: 2,
     queuedArtifactDeletions: 1,
   });

@@ -22,7 +22,7 @@
   import CreditEditor from "./CreditEditor.svelte";
   import { followReplacement } from "./follow-replacement.ts";
 
-  /** Each round looks up names that the last one led to; more than a few find nothing new. */
+  /** Maximum number of lookup rounds for discovering related artist names. */
   const LOOKUP_ROUNDS = 4;
 
   const app = useApp();
@@ -48,7 +48,7 @@
 
   const splitting = new Task();
   const busy = $derived(splitting.running);
-  /** What the dialog starts from. */
+  /** Initial artist and credit data for the split dialog. */
   const start = new Loaded<{
     credits: CreditDraft[];
     wordings: CreditWording[];
@@ -82,7 +82,7 @@
     const asked = new Set<string>();
     let others: Awaited<ReturnType<typeof app.library.artistsNamed>> = [];
     let parts: SuggestedPart[] | null = null;
-    // Which names to look up shows as the split tries them, and what is found leads to others.
+    // Names to look up are discovered iteratively as split candidates are evaluated.
     for (let round = 0; round < LOOKUP_ROUNDS; round += 1) {
       const names = new Set(
         others.flatMap(({ title, aliases }) => [title, ...aliases].map(artistNameKey)),
@@ -186,7 +186,7 @@
         if (!(await applyArtistSplit(client, app.user.id, preview.revision, asked))) {
           throw new LocalizedError(msg`Your library changed. Preview the split again.`);
         }
-        // The sync below can take the artist, and this dialog with it, off the page.
+        // The sync below may remove the artist and unmount this dialog.
         const { deleted, id: sourceId } = preview.sourceArtist;
         const [first] = asked.parts;
         element?.close();

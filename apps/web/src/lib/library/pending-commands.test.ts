@@ -171,7 +171,7 @@ it("filters out queued commands that do not match the current schema", () => {
   expect(readableCommands([old, known])).toEqual([known]);
 });
 
-it("tells what edits change, given what they need", () => {
+it("computes entity diffs from pending commands and their required entities", () => {
   const at = "2024-01-01T00:00:00.000Z";
   const entity = (value: object) =>
     ({ ...value, createdAt: at, updatedAt: at, revision: 1 }) as unknown as PublicLibraryEntity;

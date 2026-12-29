@@ -9,7 +9,7 @@ pub const LIST_LENGTH: u32 = 96;
 /// `LIST_STRETCH_MAX`
 const STRETCH_MAX: u32 = 500;
 
-/// What to read besides entities asked for by ID.
+/// Additional related entities to include alongside requested entity IDs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Besides {
     Nothing,
@@ -18,7 +18,7 @@ pub enum Besides {
     Around,
 }
 
-/// What playing something plays.
+/// Playback context specifying which tracks to queue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Played {
     Library,
@@ -27,7 +27,7 @@ pub enum Played {
     Search(String),
 }
 
-/// A request to the server for the library that a copy can answer.
+/// Library API request that can be served from a local replica.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// `GET /library/part`
@@ -51,8 +51,8 @@ pub enum Request {
     Entities { ids: Vec<String>, besides: Besides },
     /// `POST /library/artists/named`
     ArtistsNamed { names: Vec<String> },
-    /// `POST /library/pending/entities`, which only the host has: entities without the edits that wait
-    /// to be sent, and those that refer to some of them, to compute what the edits make of them.
+    /// Local-only `POST /library/pending/entities`: fetches base server entities (without pending edits)
+    /// and referring entities so pending edits can be recomputed.
     Stored {
         ids: Vec<String>,
         referred: Vec<String>,
@@ -84,7 +84,7 @@ struct Names {
 }
 
 impl Request {
-    /// Reads a request by its path below `/api`, or returns `None` if only the server can answer it.
+    /// Parses a request path under `/api`, or returns `None` if it must be handled by the server.
     #[must_use]
     pub fn parse(method: &str, path: &str, query: &str, body: &[u8]) -> Option<Self> {
         let parameters: Vec<(Cow<'_, str>, Cow<'_, str>)> =

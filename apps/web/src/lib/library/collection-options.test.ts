@@ -30,7 +30,7 @@ const device = new DeviceLibrary(() => ({
   collections: [...ALBUMS, ...LISTS],
 }));
 
-/** A library on this device, or one that the server searches. */
+/** Mock library that either searches locally or delegates to the server. */
 const library = (finder?: LibraryState["finder"]) =>
   ({
     finder,
@@ -39,7 +39,7 @@ const library = (finder?: LibraryState["finder"]) =>
 
 const idsOf = (options: readonly { id: string }[]) => options.map(({ id }) => id);
 
-it("offers all of a kind that this device has, but the one to leave out", () => {
+it("lists all local collections of a kind except the excluded one", () => {
   const albums = collectionOptions(library(), {
     kind: () => "album",
     detail: ({ artist }) => artist,
@@ -57,7 +57,7 @@ it("offers all of a kind that this device has, but the one to leave out", () => 
   expect(idsOf(playlists.options)).toEqual(["q"]);
 });
 
-it("searches the server for those that this device does not have", async () => {
+it("queries the server when collections are not cached locally", async () => {
   const asked: string[] = [];
   const albums = collectionOptions(
     library(async (kind, query) => {
@@ -75,7 +75,7 @@ it("searches the server for those that this device does not have", async () => {
   expect(asked).toEqual(["album the"]);
 });
 
-it("offers what it is given before anything is typed", () => {
+it("shows the provided initial options before any query is typed", () => {
   const albums = collectionOptions(
     library(async () => []),
     {

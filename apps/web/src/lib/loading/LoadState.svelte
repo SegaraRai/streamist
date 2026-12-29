@@ -11,9 +11,9 @@
     children,
   }: {
     of: Loadable<T, Part>;
-    /** Stands for it while it is on its way. */
+    /** Placeholder snippet rendered while loading. */
     loading?: Snippet;
-    /** Shows what there is, which it is given only once there is something. */
+    /** Content snippet rendered once data is available. */
     children?: Snippet<[T | Part]>;
   } = $props();
 

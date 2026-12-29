@@ -2,4 +2,4 @@
 "@streamist/native": patch
 ---
 
-The apps keep images they have shown on the device, also after a restart, so covers and scans open faster and use less data. Signing out removes them. On Android, a large scan that takes longer than 30 seconds to load now opens on the next try.
+The native apps now cache loaded images on disk across restarts, so covers and scans open faster and use less data. Signing out clears the cache. On Android, large scans that time out after 30 seconds now load on retry.

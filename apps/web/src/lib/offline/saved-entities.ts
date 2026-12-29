@@ -1,8 +1,8 @@
 import type { PublicLibraryEntity } from "@streamist/core/library";
 
 /**
- * Picks what shows the tracks that `isSaved` names, out of entities that hold more: the tracks, their
- * albums, the artists and tags of both, and playlists with only these of their entries.
+ * Extracts the minimal entity subset needed to display and play tracks matching `isSaved`: the
+ * tracks, their albums, related artists and tags, and playlists filtered to only those tracks.
  */
 export function savedEntities(
   entities: readonly PublicLibraryEntity[],

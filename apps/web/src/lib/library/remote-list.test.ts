@@ -8,7 +8,7 @@ const STRETCH = 100;
 
 const NO_COUNTS = { album: 0, artist: 0, playlist: 0, track: 0 };
 
-/** A server whose answers wait until `answer` lets them go. */
+/** Mock server whose responses remain pending until resolved via `answer`. */
 function server(total: number) {
   const state = { total, revision: 1 };
   const waiting: { offset: number; query: string | undefined; go: (fail?: boolean) => void }[] = [];
@@ -37,7 +37,7 @@ function server(total: number) {
         });
       }),
   );
-  /** Lets the requests under way go, and returns where they started. */
+  /** Resolves all in-flight requests and returns their offsets. */
   const answer = async (fail = false) => {
     const gone = waiting.splice(0);
     for (const { go } of gone) {
@@ -60,7 +60,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("holds only the stretches that are drawn, and knows how long the list is", async () => {
+it("fetches only rendered pages and tracks total list length", async () => {
   const { read, answer } = server(1_000);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -70,7 +70,7 @@ it("holds only the stretches that are drawn, and knows how long the list is", as
   expect(itemsOf(list)[STRETCH - 1]).toBe(`all ${String(STRETCH - 1)}`);
   expect(itemsOf(list)[STRETCH]).toBeUndefined();
 
-  // Passing by reads nothing; staying reads what is drawn and what is near.
+  // Fast scrolling skips intermediate ranges; settling fetches the visible range and overscan.
   list.draw(300, 310);
   list.draw(700, 710);
   await vi.advanceTimersByTimeAsync(100);
@@ -78,13 +78,13 @@ it("holds only the stretches that are drawn, and knows how long the list is", as
   expect(itemsOf(list)[705]).toBe("all 705");
   expect(itemsOf(list)[305]).toBeUndefined();
 
-  // What is held is not read again.
+  // Cached pages are not re-fetched.
   list.draw(700, 710);
   await vi.advanceTimersByTimeAsync(100);
   expect(await answer()).toEqual([]);
 });
 
-it("keeps what it shows until another search answers, and drops late answers", async () => {
+it("retains previous results while a new search loads and ignores stale responses", async () => {
   const { read, answer, waiting } = server(10);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open({ kinds: ["track"], query: "a" });
@@ -101,7 +101,7 @@ it("keeps what it shows until another search answers, and drops late answers", a
   expect(itemsOf(list)[0]).toBe("abc 0");
 });
 
-it("reads what is drawn again once the library changed", async () => {
+it("re-fetches rendered pages after the library changes", async () => {
   const { state, read, answer } = server(1_000);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -118,7 +118,7 @@ it("reads what is drawn again once the library changed", async () => {
   // Items may have moved, so none of the others is kept.
   expect(itemsOf(list)[0]).toBeUndefined();
 
-  // A stretch of a newer library does not join older ones.
+  // Do not mix pages from different library revisions.
   state.revision = 3;
   list.draw(800, 810);
   await vi.advanceTimersByTimeAsync(100);
@@ -128,7 +128,7 @@ it("reads what is drawn again once the library changed", async () => {
   expect(itemsOf(list)[505]).toBeUndefined();
 });
 
-it("does not ask again and again while the server fails, but when drawn", async () => {
+it("does not retry failed pages automatically until rendered again", async () => {
   const { read, answer } = server(1_000);
   const onfail = vi.fn();
   const list = new RemoteList(read, { onfail, stretch: STRETCH });
@@ -147,7 +147,7 @@ it("does not ask again and again while the server fails, but when drawn", async 
   expect(itemsOf(list)[0]).toBe("all 0");
 });
 
-it("asks for few stretches at a time while scrolling fast", async () => {
+it("limits concurrent page requests during fast scrolling", async () => {
   const { read, answer, waiting } = server(5_000);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -163,7 +163,7 @@ it("asks for few stretches at a time while scrolling fast", async () => {
   expect(await answer()).toContain(4_900);
 });
 
-it("tries a list that failed again when it is opened again", async () => {
+it("retries a failed list when reopened", async () => {
   const { read, answer } = server(1_000);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -175,7 +175,7 @@ it("tries a list that failed again when it is opened again", async () => {
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-it("stays where it is while the same items show in another light", async () => {
+it("preserves scroll position and cached items during an in-place refresh", async () => {
   const { read, answer } = server(1_000);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -188,13 +188,13 @@ it("stays where it is while the same items show in another light", async () => {
   expect(itemsOf(list)[505]).toBe("all 505");
   expect(await answer()).toEqual([500]);
   expect(itemsOf(list)[505]).toBe("lit 505");
-  // The others are read as well, and shown as they were until then.
+  // Remaining pages are also refreshed while keeping their cached items visible.
   expect(itemsOf(list)[495]).toBe("all 495");
   expect(await answer()).toEqual([400]);
   expect(itemsOf(list)[495]).toBe("lit 495");
 });
 
-it("reads a list again that is opened after a change that nobody showed", async () => {
+it("re-fetches a list reopened after an unobserved library change", async () => {
   const { read, answer } = server(10);
   const list = new RemoteList(read, { stretch: STRETCH });
   list.open(EVERYTHING);
@@ -204,12 +204,12 @@ it("reads a list again that is opened after a change that nobody showed", async 
   list.outdate();
   list.open(EVERYTHING);
   expect(read).toHaveBeenCalledTimes(2);
-  // An effect that runs again does not ask again.
+  // Re-running the effect does not trigger a duplicate request.
   list.open(EVERYTHING);
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-it("keeps every row that is drawn until all of them are read again", async () => {
+it("keeps all rendered rows visible until every refreshed page arrives", async () => {
   const { state, read, waiting } = server(1_000);
   const go = async (index: number, fail = false) => {
     waiting.splice(index, 1)[0]!.go(fail);
@@ -237,7 +237,7 @@ it("keeps every row that is drawn until all of them are read again", async () =>
   expect(itemsOf(list)).toHaveLength(900);
   expect(itemsOf(list)[150]).toBe("all 150");
 
-  // What was read stays when it cannot be read again.
+  // Retain cached items when a refresh fails.
   list.refresh();
   while (waiting.length) {
     await go(0, true);

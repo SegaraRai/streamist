@@ -169,18 +169,18 @@ export async function writeBackupObject(
   });
 }
 
-/** Passes a library's backup on to R2 without holding it. */
+/** Streams a library backup directly to R2 without buffering it in memory. */
 async function writeLibraryBackup(
   bucket: R2Bucket,
   key: string,
   { body, size, sha256 }: LibraryBackup,
 ): Promise<void> {
-  // R2 takes a stream only when it knows the length.
+  // R2 requires a known Content-Length when uploading a stream.
   const { readable, writable } = new FixedLengthStream(size);
   await Promise.all([
     body.pipeTo(writable),
     bucket.put(key, readable, {
-      // R2 refuses the object when what arrived is something else.
+      // R2 rejects the upload if the received bytes do not match the expected SHA-256.
       sha256,
       httpMetadata: {
         contentType: "application/gzip",

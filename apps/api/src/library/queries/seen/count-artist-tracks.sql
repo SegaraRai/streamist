@@ -1,5 +1,5 @@
--- How many tracks artists perform, and how many credit them in any role, themselves or through
--- their album. Artists without any are left out.
+-- Counts tracks performed by each artist and tracks crediting them in any role (directly or via
+-- their album). Artists with zero tracks are omitted.
 SELECT artist_id AS id, COUNT(*) FILTER (WHERE performs) AS performed, COUNT(*) AS credited
 FROM (
   SELECT work.artist_id, MAX(work.performs) AS performs

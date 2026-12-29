@@ -244,7 +244,7 @@ msgstr "Albums"
 msgid "Aliases"
 msgstr "Aliases"
 
-#: src/routes/(app)/search/+page.svelte:371
+#: src/routes/(app)/search/+page.svelte:367
 msgid "All"
 msgstr "All"
 
@@ -374,7 +374,7 @@ msgstr "Close (Esc)"
 msgid "Collection actions"
 msgstr "Collection actions"
 
-#: src/routes/(app)/search/+page.svelte:389
+#: src/routes/(app)/search/+page.svelte:385
 msgid "Collections"
 msgstr "Collections"
 
@@ -436,6 +436,10 @@ msgstr "Could not export the file"
 msgid "Could not export the files"
 msgstr "Could not export the files"
 
+#: src/lib/library/CollectionActions.svelte:220
+msgid "Could not load item details"
+msgstr "Could not load item details"
+
 #: src/lib/library/ArtistSplitDialog.svelte:59
 msgid "Could not load the artist's credits"
 msgstr "Could not load the artist's credits"
@@ -455,10 +459,6 @@ msgstr "Could not load the track"
 #: src/lib/library/CollectionActions.svelte:135
 msgid "Could not load this list."
 msgstr "Could not load this list."
-
-#: src/lib/library/CollectionActions.svelte:220
-msgid "Could not load what to edit"
-msgstr "Could not load what to edit"
 
 #: src/lib/library/CollectionActions.svelte:359
 msgid "Could not merge."
@@ -881,10 +881,6 @@ msgstr "Instrumental, BGM, ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 
-#: src/routes/(app)/search/+page.svelte:358
-msgid "Kind of results"
-msgstr "Kind of results"
-
 #: src/lib/library/LanguageField.svelte:50
 msgid "Language"
 msgstr "Language"
@@ -1082,7 +1078,7 @@ msgstr "Not carried over"
 msgid "Not used"
 msgstr "Not used"
 
-#: src/routes/(app)/search/+page.svelte:418
+#: src/routes/(app)/search/+page.svelte:414
 msgid "Nothing found"
 msgstr "Nothing found"
 
@@ -1094,7 +1090,7 @@ msgstr "Nothing is saved here for listening offline."
 msgid "Nothing to play here yet."
 msgstr "Nothing to play here yet."
 
-#: src/routes/(app)/search/+page.svelte:457
+#: src/routes/(app)/search/+page.svelte:453
 msgid "Offline, this finds the music saved on this device."
 msgstr "Offline, this finds the music saved on this device."
 
@@ -1312,6 +1308,10 @@ msgstr "Restore {0}"
 #: src/lib/trash/TrashPage.svelte:131
 msgid "Restored “{0}”"
 msgstr "Restored “{0}”"
+
+#: src/routes/(app)/search/+page.svelte:355
+msgid "Result type"
+msgstr "Result type"
 
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
@@ -1576,7 +1576,7 @@ msgstr "Track number"
 #: src/routes/(app)/artists/[id]/+page.svelte:108
 #: src/routes/(app)/artists/[id]/+page.svelte:160
 #: src/routes/(app)/search/+page.svelte:87
-#: src/routes/(app)/search/+page.svelte:408
+#: src/routes/(app)/search/+page.svelte:404
 #: src/routes/(app)/tracks/+page.svelte:27
 #: src/routes/(app)/tracks/+page.svelte:32
 msgid "Tracks"
@@ -1601,7 +1601,7 @@ msgstr "Tracks in {0}"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/routes/(app)/search/+page.svelte:421
+#: src/routes/(app)/search/+page.svelte:417
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
@@ -1659,7 +1659,7 @@ msgstr "Your library changed. Preview the split again."
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 
-#: src/routes/(app)/search/+page.svelte:454
+#: src/routes/(app)/search/+page.svelte:450
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 

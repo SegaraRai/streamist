@@ -155,7 +155,7 @@ const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOpti
   none: () => {},
 };
 
-/** All tracks that the page of an album, artist or playlist shows, in its order. */
+/** Returns all tracks for an album, artist, or playlist in its default display order. */
 function collectionTracks(library: LibraryIndex, id: string): LibraryIndex["tracks"][number][] {
   const playlist = library.playlists.find((candidate) => candidate.id === id);
   if (playlist) {
@@ -236,7 +236,7 @@ export function selectLibraryPart(
   return part.finish(view);
 }
 
-/** Takes out what lists do not show: the entries of playlists other than the one that a page is of. */
+/** Strips playlist entries from all playlists except the one currently being viewed. */
 function asListed(
   entities: readonly PublicLibraryEntity[],
   shownId: string | null = null,
@@ -273,14 +273,14 @@ export function partOfLibrary(
   };
 }
 
-/** Reads a stretch of a list from a library in memory. */
+/** Returns a paginated slice of a list from an in-memory library. */
 export function stretchOfLibrary(
   entities: readonly PublicLibraryEntity[],
   { kinds, q, in: collectionId, order, offset, limit }: LibraryListRequest,
 ): { entities: PublicLibraryEntity[]; stretch: LibraryStretch } {
   const library = libraryIndexOf(entities);
   const found = q === undefined ? null : searchIndex(library, q);
-  /** The IDs of a kind, all or those of a rank, in the order of its list. */
+  /** Returns entity IDs of a given kind (optionally filtered by match rank) in list order. */
   const idsOf = (kind: ListKind, rank?: MatchRank): string[] => {
     const name = KIND_ITEMS[kind];
     const items: readonly { id: string }[] =

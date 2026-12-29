@@ -24,7 +24,7 @@ export class TrackSwipe {
   offset = $state(0);
   /** CSS transition duration in milliseconds (0 while actively dragging). */
   duration = $state(0);
-  /** The entries around the current one, once their tracks are at hand. */
+  /** Adjacent queue entries (previous and next) once their track metadata is loaded. */
   readonly neighbors = $derived.by(() => {
     const { previous, next } = queueNeighbors(
       this.#player.queue,

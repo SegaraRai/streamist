@@ -29,7 +29,7 @@
     kind: collection.kind,
     id: collection.id,
   });
-  /** Whether there is something to play, though perhaps not on this device. */
+  /** Whether the collection has playable tracks, even if not yet loaded locally. */
   const playable = $derived(app.library.isPlayable(collection));
 
   const list = () => app.library.tracksToPlay(collection);

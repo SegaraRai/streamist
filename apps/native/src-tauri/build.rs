@@ -125,7 +125,7 @@ fn embed_web_artifact() {
         return;
     }
     let manifest_directory = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    // Checks of the host on other systems take the pages for Windows.
+    // Host checks on non-Windows/Android platforms use the Windows web build.
     let platform = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("android") => "android",
         _ => "windows",

@@ -9,15 +9,15 @@ export type Ask<T> = (signal: AbortSignal) => Promise<T>;
 
 interface Options {
   /**
-   * Whether it is told of all that changes it. Otherwise it is read again whenever it is shown again,
-   * and shows what it was until then.
+   * Whether external invalidation covers all changes. If false, re-fetches on every re-mount while
+   * showing cached data in the meantime.
    */
   followed?: boolean;
-  /** Lets this many milliseconds pass once it is outdated, so that many changes are read once. */
+  /** Debounce delay (ms) after invalidation to coalesce rapid changes into a single fetch. */
   pause?: number;
 }
 
-/** The answer to a request that is read as a whole. */
+/** Cached result for a non-paginated request. */
 export class OneAnswer<T> extends Answer<T> implements Kept<T> {
   readonly #ask: Ask<T>;
   readonly #followed: boolean;
@@ -44,13 +44,13 @@ export class OneAnswer<T> extends Answer<T> implements Kept<T> {
         };
   }
 
-  /** Takes a value that came another way, such as with the page, in place of what is under way. */
+  /** Sets the value from an external source (such as SSR), cancelling any in-flight request. */
   set(value: T): void {
     this.settle();
     this.show(value);
   }
 
-  /** Takes what became of its value, if it has one. */
+  /** Updates the cached value in place if one is currently loaded. */
   change(edit: (value: T) => T): void {
     const taken = untrack(() => this.#taken);
     if (taken) {
@@ -58,14 +58,14 @@ export class OneAnswer<T> extends Answer<T> implements Kept<T> {
     }
   }
 
-  /** Shows `value` until it is read. */
+  /** Displays `value` as partial data until the request resolves. */
   protected show(value: T): void {
     this.#taken = {
       value,
     };
   }
 
-  /** Reads it again. Resolves once that is through, also where it failed. */
+  /** Refreshes the value. Resolves when the request settles, even on failure. */
   async load(): Promise<void> {
     this.refresh();
     await this.#reading;
@@ -93,7 +93,7 @@ export class OneAnswer<T> extends Answer<T> implements Kept<T> {
     });
   }
 
-  /** Shows what `ask` answers. */
+  /** Runs `ask` in the current turn and stores its result. */
   protected answer(ask: Ask<T>): Promise<void> {
     this.#reading = this.turns.ask(ask, (value) => {
       this.show(value);

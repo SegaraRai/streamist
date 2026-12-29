@@ -28,7 +28,7 @@
   const answer = policyOf(app);
   const policy = useKept(() => answer);
 
-  /** What `text` started from. A policy that is read later does not take the place of edits. */
+  /** Initial policy text; subsequent refreshes do not overwrite unsaved user edits. */
   let saved = $state.raw<LibraryPolicy | null>(null);
   let text = $state("");
   const saving = new Task();
@@ -49,7 +49,7 @@
     }
   });
 
-  /** Saves the policy over the one that was read, unless that was changed elsewhere since. */
+  /** Saves the policy using optimistic concurrency against the loaded version. */
   async function replace(baseVersion: LibraryPolicy["version"]) {
     let updated;
     try {

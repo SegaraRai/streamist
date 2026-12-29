@@ -20,7 +20,7 @@
   const data = useCollectionPage(app, "artist");
 
   const collection = $derived(data.collection);
-  /** Null while only what a list showed of the artist is known. */
+  /** Full artist details, or null while only list summary metadata is loaded. */
   const sections = $derived(
     collection && data.contents.collections.some(({ id }) => id === collection.id)
       ? artistPageSections(data.contents, collection.id)
@@ -143,7 +143,7 @@
               {$t`Albums`}
             </h2>
           </header>
-          <!-- Without a count, a row: artists with tracks of their own nearly always have an album. -->
+          <!-- Default to one placeholder row when the count is unknown, since artists with tracks usually have at least one album. -->
           <CollectionGrid
             collections={Array.from(
               { length: collection.albumCount ?? MAX_COLUMNS },
@@ -163,7 +163,7 @@
         <TrackList tracks={data.rows} />
       </section>
     {/if}
-    <!-- Tells where some of the tracks could not be read. -->
+    <!-- Show an error notice if some tracks failed to load. -->
     <LoadState of={data} />
   </div>
 {:else}

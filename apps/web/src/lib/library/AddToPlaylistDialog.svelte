@@ -64,7 +64,7 @@
 
   const adding = new Task();
 
-  /** The tracks to add; null while those of the collection are on their way. */
+  /** Track IDs to add, or null while loading tracks for the collection. */
   const added = $derived(
     collection ? (fresh(listed.state)?.map((track) => track.id) ?? null) : trackIds,
   );
@@ -85,7 +85,7 @@
       $plural(trackCount ?? ids?.length ?? 0, { one: "# track", other: "# tracks" }),
   });
 
-  /** The chosen playlist with its tracks. A preview, which adding does not need. */
+  /** Selected playlist with its tracks, loaded for preview only (not required to add tracks). */
   const chosenId = $derived(target && "playlistId" in target ? target.playlistId : null);
   const chosen = useKept(() =>
     chosenId === null ? null : app.library.view(`collection:${chosenId}`),

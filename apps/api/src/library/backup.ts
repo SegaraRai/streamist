@@ -9,10 +9,10 @@ import { currentRevision } from "./store.ts";
 /** Prefix of the tables that hold a compressed backup until it is sent. */
 const PARTS = "backup:";
 
-/** Tables that `texts.ts` derives from the others; a restored library fills them again. */
+/** Derived tables managed by `texts.ts` that are rebuilt after restore. */
 const DERIVED: ReadonlySet<string | null> = new Set(["library_texts", "library_texts_state"]);
 
-/** Bytes in one row of such a table; a row holds at most 2 MB. */
+/** Maximum bytes per chunk row (row limit is 2 MB). */
 const PART_BYTES = 1024 * 1024;
 
 export interface LibraryBackup {
@@ -25,9 +25,10 @@ export interface LibraryBackup {
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /**
- * Exports the library database as gzipped JSON, one row per line. All rows are read in a single
- * turn, so that no write falls between two tables. The compressed file waits in the database, not
- * in memory, and is deleted once `body` is read or cancelled.
+ * Exports the library database as gzipped NDJSON (one row per line). All rows are read
+ * synchronously in a single turn so writes cannot interleave across tables. Compressed chunks are
+ * staged in a temporary table rather than held in memory, and dropped once `body` is consumed or
+ * cancelled.
  */
 export async function backup(lib: LibraryDurableObject): Promise<LibraryBackup> {
   const pitrBookmark = await lib.ctx.storage.getCurrentBookmark();
@@ -43,7 +44,7 @@ export async function backup(lib: LibraryDurableObject): Promise<LibraryBackup> 
   });
 }
 
-/** Deletes backups that were not read to their end, such as when the Durable Object restarted. */
+/** Drops temporary backup tables that were not fully consumed (e.g. after a Durable Object restart). */
 function dropBackups(lib: LibraryDurableObject): void {
   const left = lib.sql
     .exec<{ name: string }>(
@@ -106,7 +107,7 @@ function storeBackup(lib: LibraryDurableObject, table: string, pitrBookmark: str
   };
 }
 
-/** Reads the parts one by one as they are wanted. A newer backup deletes them, which is an error here. */
+/** Streams backup chunks on demand. A newer backup drops this table, causing subsequent reads to fail. */
 function storedParts(
   lib: LibraryDurableObject,
   table: string,

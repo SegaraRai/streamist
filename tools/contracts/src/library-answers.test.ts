@@ -10,13 +10,13 @@ import { TrackIdsRequestSchema, trackIdsOfLibrary } from "@streamist/core/playba
 import { sortByNameSimilarity } from "@streamist/core/text";
 import { expect, it } from "vite-plus/test";
 
-// Writes down how `packages/core` answers requests about a small library. `crates/library`, which
-// answers them in the native apps, is tested with the same file. After a change to the answers, run
-// the tests with `-u` and look at the difference.
+// Generates contract snapshots of `packages/core` responses for a small fixture library.
+// `crates/library` is tested against the same snapshot file. After changing responses, update
+// snapshots with `-u` and review the diff.
 
 const AT = "2024-01-01T00:00:00.000Z";
 
-/** Repeatable numbers below a bound. */
+/** Deterministic pseudo-random integer generator in `[0, bound)`. */
 function numbers(seed: number): (bound: number) => number {
   let state = seed;
   return (bound) => {
@@ -223,7 +223,7 @@ function answer(path: string): object {
   }
 }
 
-it("answers as the native apps do", async () => {
+it("matches native app library responses", async () => {
   const lines = [{ entities }, ...paths.map((path) => ({ path, answer: answer(path) }))].map(
     (line) => JSON.stringify(line),
   );

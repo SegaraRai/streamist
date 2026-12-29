@@ -1,4 +1,4 @@
-//! Disk cache for played media files and shown images to avoid re-fetching them. Files are stored atomically
+//! Disk cache for played media files and displayed images to avoid re-fetching them. Files are stored atomically
 //! (complete or absent) with modification timestamps tracking last playback time for LRU eviction.
 
 use std::{

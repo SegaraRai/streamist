@@ -1,4 +1,4 @@
-//! The classes of characters that the regular expressions of `packages/core` name.
+//! Character class predicates matching the regular expressions in `packages/core`.
 
 use icu_properties::{
     CodePointMapData,
@@ -41,7 +41,7 @@ pub fn is_letter(character: char) -> bool {
     )
 }
 
-/// Characters within words of scripts that put spaces between them.
+/// Word characters in space-delimited scripts.
 pub fn is_spaced(character: char) -> bool {
     if character.is_ascii() {
         return character.is_ascii_alphanumeric();

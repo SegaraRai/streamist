@@ -14,11 +14,11 @@ macro_rules! data {
             "../../../../packages/core/src/search/ja/",
             $file
         )))
-        .expect(concat!($file, " fits its type"))
+        .expect(concat!($file, " must deserialize to expected type"))
     };
 }
 
-/// Strings by a string, as most of the files have them.
+/// String-to-string lookup map used by most table files.
 type Texts = HashMap<&'static str, &'static str>;
 
 static COMMON: LazyLock<HashMap<char, char>> = LazyLock::new(|| {

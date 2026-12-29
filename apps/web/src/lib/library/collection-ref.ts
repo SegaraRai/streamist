@@ -21,7 +21,7 @@ export function collectionFilesPath(collection: CollectionRef) {
   return collectionPath(collection, collection.kind === "album" ? "/files" : "/images");
 }
 
-/** The view that the page of a collection at this path shows, or one of its subpages. */
+/** Returns the library view for a collection path or one of its subpages. */
 export function linkedView(path: string): `collection:${string}` | undefined {
   const [, id] = /^\/(?:album|artist|playlist)s\/([^/]+)(?:\/(?:images|files))?$/.exec(path) ?? [];
   return id ? `collection:${decodeURIComponent(id)}` : undefined;

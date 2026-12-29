@@ -36,8 +36,8 @@ export const DBSC_ALGORITHMS = ["ES384", "ES256", "RS256"] as const;
 const DEVICE_TOKEN_GRACE_MILLIS = 60 * 1_000;
 
 /**
- * How long a replaced cookie keeps working. Browsers renew ahead of expiry without holding back
- * other requests, so some still carry the replaced cookie when they arrive.
+ * Grace period during which a rotated cookie remains valid. Browsers renew cookies before expiry
+ * without blocking concurrent requests, so in-flight requests may still send the previous cookie.
  */
 const PREVIOUS_TOKEN_MILLIS = 60 * 1_000;
 

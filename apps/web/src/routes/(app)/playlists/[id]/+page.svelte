@@ -64,7 +64,7 @@
       {entryIds}
       playlistId={collection.id}
     />
-    <!-- Tells where some of the tracks could not be read. -->
+    <!-- Show an error notice if some tracks failed to load. -->
     <LoadState of={data} />
   </div>
 {:else}

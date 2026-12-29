@@ -188,7 +188,7 @@ describe("library SQL rows", () => {
     });
   });
 
-  it("describes the original picture of an image where it was measured", () => {
+  it("populates original image metadata columns when available", () => {
     const measured = parse({
       ...image,
       sourceInfo: {

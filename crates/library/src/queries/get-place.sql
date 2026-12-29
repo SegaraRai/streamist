@@ -1,4 +1,4 @@
--- By what an item is listed among those of its kind.
+-- Sort key used to order an item within its entity type.
 -- @type type crate::Kind
 -- @type listed_by Option<String>
 -- @type disc i64

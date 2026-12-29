@@ -30,7 +30,7 @@
 
   let retrying = $state<Record<string, boolean>>({});
 
-  /** The details of the jobs that are expanded, or about to be. */
+  /** Loaded job details for expanded or expanding job rows. */
   const jobDetails = new SvelteMap<string, Loaded<Awaited<ReturnType<typeof getJob>>>>();
   const loadingOlder = new Task();
 

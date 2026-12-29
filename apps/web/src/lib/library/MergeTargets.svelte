@@ -7,7 +7,7 @@
   import MenuLoading from "#lib/loading/MenuLoading.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
-  // The likest names; the others are found with the dialog.
+  // Show the most similar names inline; other targets can be searched in the dialog.
   const NEAR = 5;
 
   interface Target {
@@ -25,7 +25,7 @@
     /** The album or artist to merge into another. */
     id: string;
     onselect: (target: Target) => void;
-    /** Opens the dialog to find others, given those to offer first. */
+    /** Opens the merge dialog with the initial candidate list. */
     onother: (near: readonly Target[]) => void;
   } = $props();
 
@@ -33,12 +33,12 @@
 
   const answer = useKept(() => app.library.mergeTargets(kind, id));
 
-  /** How many there are besides this one, if known. */
+  /** Number of other collections of this kind, if known. */
   const others = $derived(app.library.counts && Math.max(0, app.library.counts[kind] - 1));
   const targets: readonly Target[] | null = $derived(shown(answer.state));
 </script>
 
-<!-- One more leads to the others. -->
+<!-- Extra placeholder row for the "Other ..." trigger item. -->
 <MenuLoading of={answer} rows={Math.min(NEAR + 1, others ?? NEAR + 1)} />
 {#if targets}
   {#each targets.slice(0, NEAR) as target (target.id)}

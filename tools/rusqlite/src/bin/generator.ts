@@ -1,4 +1,7 @@
-// Run by `reylo generate`, which sends what it found out about the queries.
+#!/usr/bin/env node
+
+// Invoked by `reylo generate` with the analyzed SQL query metadata.
+
 import { writeFileSync } from "node:fs";
 
 import { defineGenerator } from "reylo/generator";

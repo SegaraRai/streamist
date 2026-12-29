@@ -1,7 +1,7 @@
 import { partOf, type LibraryContents } from "./library-contents.ts";
 import { collectionsOf } from "./library-query.ts";
 
-/** What the home page shows of the library. */
+/** Derives the library data displayed on the home page. */
 export function homePageData(library: LibraryContents) {
   return {
     tracks: library.tracks,

@@ -72,7 +72,7 @@ it.each([
   expect(constant(path, name)).toBe(shared);
 });
 
-it("compares as much of a name in Rust as in the shared core", () => {
+it("uses the same name comparison length limit in Rust and core", () => {
   expect(constant("crates/search/src/similarity.rs", "COMPARED_LENGTH")).toBe(
     constant("packages/core/src/text/name-similarity.ts", "COMPARED_LENGTH"),
   );

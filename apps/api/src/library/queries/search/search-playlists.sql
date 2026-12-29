@@ -5,7 +5,7 @@ WITH
 SELECT playlist.id, text.folded, text.letters
 FROM library_texts AS text JOIN seen_playlists AS playlist ON playlist.id = text.id
 WHERE text.type = 'playlist' AND playlist.profile_id = :profileId
-  -- Every match has these, so that the matcher sees few others.
+  -- Prefilter candidates so the JS matcher inspects minimal non-matching rows.
   AND instr(text.folded, :symbols) > 0
   AND NOT EXISTS (
     SELECT 1 FROM word

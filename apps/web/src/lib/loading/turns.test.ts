@@ -2,7 +2,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { Turns, rest } from "./turns.svelte.ts";
 
-it("counts requests of the same turn together, and drops those of earlier ones", async () => {
+it("tracks requests within the same turn together and ignores earlier turns", async () => {
   const onfail = vi.fn();
   const turns = new Turns(onfail);
   const late = Promise.withResolvers<string>();
@@ -24,7 +24,7 @@ it("counts requests of the same turn together, and drops those of earlier ones",
   expect(onfail).not.toHaveBeenCalled();
 });
 
-it("tells of a failure until something is answered", async () => {
+it("retains error state until a subsequent request succeeds", async () => {
   const onfail = vi.fn();
   const turns = new Turns(onfail);
   const failure = new Error("no");
@@ -35,7 +35,7 @@ it("tells of a failure until something is answered", async () => {
   expect(turns.failed).toBe(false);
 });
 
-it("knows whether a value is as it was last told to be", async () => {
+it("tracks whether the current value has been invalidated", async () => {
   const turns = new Turns();
   const refresh = () => {
     const state = turns.stateOf("value");
@@ -57,7 +57,7 @@ it("knows whether a value is as it was last told to be", async () => {
   expect(refresh()).toBeNull();
 });
 
-it("rests until the turn is over", async () => {
+it("aborts the delay timer when a new turn starts", async () => {
   const turns = new Turns();
   const request = vi.fn(async () => "typed");
   const taken = vi.fn();

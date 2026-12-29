@@ -1,5 +1,5 @@
-//! The page that a window opens with. Rendering the first page of the app can take as long as the
-//! server takes to answer, and until then the window would be empty.
+//! Initial splash screen shown when a window opens. Rendering the first app page can block on a
+//! server response, which would otherwise leave the window blank.
 
 use axum::{
     http::{HeaderValue, header},
@@ -9,13 +9,13 @@ use tauri::window::Color;
 
 use crate::web::escape_attribute;
 
-/// The canvas of the dark theme, as in `splash.html`.
+/// Dark theme background color, matching `splash.html`.
 pub const DARK: Color = Color(0x10, 0x10, 0x10, 0xff);
-/// The canvas of the light theme, as in `splash.html`.
+/// Light theme background color, matching `splash.html`.
 #[cfg(target_os = "windows")]
 pub const LIGHT: Color = Color(0xf7, 0xf8, 0xfa, 0xff);
 
-/// Serves the splash screen, which goes on to the page at `next` by itself.
+/// Serves the splash screen, which automatically navigates to `next`.
 pub fn page(next: &str) -> Response {
     let nonce = oauth2::CsrfToken::new_random();
     let nonce = nonce.secret();
@@ -62,7 +62,7 @@ mod tests {
     }
 
     #[test]
-    fn goes_on_to_the_next_page() {
+    fn embeds_next_page_url() {
         tauri::async_runtime::block_on(async {
             let (_, html) = served("/a/x/p/owner").await;
             assert!(html.contains(r#"<body data-next="/a/x/p/owner">"#));
@@ -72,7 +72,7 @@ mod tests {
     }
 
     #[test]
-    fn allows_only_its_own_code() {
+    fn sets_strict_csp_nonce() {
         tauri::async_runtime::block_on(async {
             let (policy, html) = served("/login").await;
             let nonce = policy

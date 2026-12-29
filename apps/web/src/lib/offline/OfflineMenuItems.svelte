@@ -9,7 +9,7 @@
   let {
     ids,
   }: {
-    /** The track, or all tracks of a collection; null while they are on their way. */
+    /** Track or collection tracks, or null while loading. */
     ids: readonly string[] | null;
   } = $props();
 

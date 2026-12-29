@@ -1,4 +1,4 @@
--- Items, and those that show the name of one of them.
+-- Returns the given items along with any items that reference their names.
 WITH changed AS MATERIALIZED (
   SELECT item.n, item.type, item.id FROM json_each(:changed) CROSS JOIN item ON item.n = value
 )

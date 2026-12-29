@@ -2,18 +2,18 @@ import type { LibraryView } from "@streamist/core/library-part";
 
 import { linkedView } from "./collection-ref.ts";
 
-/** The pointer passes over links on its way to another; it stays this long on one to be opened. */
+/** Hover delay (ms) before prefetching a link, to avoid triggering while the pointer passes over it. */
 const REST_MS = 60;
 
 interface ReadAheadHost {
-  /** The path within the app of one on the server. */
+  /** Extracts the app-relative path from an internal link href. */
   route: (pathname: string) => string;
   read: (view: LibraryView) => void;
 }
 
 /**
- * Has the collection read that a link leads to while the pointer rests on it, so that its page
- * opens with its contents. Touches do not: most of them scroll. Returns what ends it.
+ * Prefetches the target collection when the pointer hovers over a link (ignoring touch events,
+ * which are usually scrolls). Returns a cleanup function.
  */
 export function readLinksAhead({ route, read }: ReadAheadHost): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;

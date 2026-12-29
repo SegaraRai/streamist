@@ -192,8 +192,8 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
     sql: ENTITY_CHANGES_MIGRATION,
   },
   {
-    // Derived from the other tables by `texts.ts`, which fills it when it is first read.
-    // The new indexes list albums and tracks in the order that pages show them.
+    // Derived from other tables by `texts.ts`, populated lazily on first read.
+    // Indexes order albums and tracks to match page display order.
     version: 32,
     sql: `
       CREATE TABLE library_texts (
@@ -216,14 +216,14 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX albums_listed ON albums(created_at, id)`,
   },
   {
-    // Copies follow `entity_changes` instead.
+    // Replicas sync via `entity_changes` instead.
     version: 33,
     sql: `
       DROP TABLE sync_events;
       DROP TABLE analysis_changes`,
   },
   {
-    // What each profile sees, for the queries that read the library.
+    // Profile visibility views used by library read queries.
     version: 34,
     sql: SEEN_VIEWS_MIGRATION,
   },
