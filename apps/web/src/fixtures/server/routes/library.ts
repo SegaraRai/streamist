@@ -9,6 +9,7 @@ import {
   LibraryListRequestSchema,
   LibraryPartRequestSchema,
   LibraryViewSchema,
+  PartSelection,
   libraryIndexOf,
   partOfLibrary,
   selectTracks,
@@ -164,21 +165,18 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     const { ids, contents, around } = request.data;
     const entities = fixtureEntitiesFor(c.get("profile"));
     const wanted = new Set<string>(ids);
-    const tracks = entities.filter(
-      (entity) =>
-        entity.entityType === "track" &&
-        (wanted.has(entity.id) || (contents && wanted.has(entity.albumId))),
-    );
-    const named = selectTracks(
-      libraryIndexOf(entities),
-      tracks.map(({ id }) => id),
+    const index = libraryIndexOf(entities);
+    const named = new PartSelection(index);
+    named.addAlbums(index.albums.filter(({ id }) => wanted.has(id)));
+    named.addTracks(
+      index.tracks.filter(({ id, albumId }) => wanted.has(id) || (contents && wanted.has(albumId))),
     );
     return ok(c, {
       revision: c.get("state").revision,
       entities: entities.filter(
         (entity) =>
           wanted.has(entity.id) ||
-          named.has(entity.id) ||
+          named.ids.has(entity.id) ||
           (contents && entity.entityType === "image" && wanted.has(entity.owner.id)) ||
           (around &&
             entity.entityType === "playlist" &&

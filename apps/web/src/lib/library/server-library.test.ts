@@ -189,6 +189,32 @@ it("fetches playback tracks and reports discovered artists", async () => {
   expect(onartists).toHaveBeenCalledWith(artists);
 });
 
+it("names the artists of albums to merge into, which tell those of the same title apart", async () => {
+  const stamps = { revision: 1, createdAt: AT, updatedAt: AT };
+  const same = ["x", "y"].map((id) => ({ id, title: "Best" }));
+  vi.mocked(api.readSimilar).mockResolvedValue({ total: 2, collections: same });
+  vi.mocked(api.readEntities).mockResolvedValue(
+    ["y", "x"].flatMap((id) => [
+      { entityType: "artist", id: `artist-${id}`, name: `Band ${id}`, aliases: [], ...stamps },
+      {
+        entityType: "album",
+        id,
+        title: "Best",
+        credits: [{ artistId: `artist-${id}`, role: "primary" }],
+        discs: [],
+        tagIds: [],
+        ...stamps,
+      },
+    ]) as unknown as PublicLibraryEntity[],
+  );
+  const { server } = library();
+  expect(await server.mergeTargets("album", TAG)).toEqual([
+    { id: "x", title: "Best", artist: "Band x" },
+    { id: "y", title: "Best", artist: "Band y" },
+  ]);
+  expect(api.readEntities).toHaveBeenCalledWith(expect.anything(), ["x", "y"], "names");
+});
+
 it("retains cached data when refresh fails and preserves library counts", async () => {
   answerTag("Rain");
   const { server, onfail } = library();

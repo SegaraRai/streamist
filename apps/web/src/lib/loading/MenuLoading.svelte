@@ -8,10 +8,13 @@
   let {
     of,
     rows,
+    detailed = false,
   }: {
     of: Loadable;
     /** How many items are expected. */
     rows: number;
+    /** Whether the items have a second, smaller line. */
+    detailed?: boolean;
   } = $props();
 
   const looks = $derived(appearance(of.state));
@@ -41,11 +44,22 @@
   {#each { length: rows }, index}
     <div {...style("pointer-events-none action-menu-item")} aria-hidden="true">
       <span {...style("size-[1em] flex-none bg-ink/10 rounded-sm")}></span>
-      <span {...style("flex h-lh flex-1 items-center")}>
-        <span {...style("h-2.5 w-32 bg-ink/10 rounded-full", index % 2 === 1 && "w-24")}></span>
+      <span {...style("grid flex-1")}>
+        <span {...style("flex h-lh items-center")}>
+          <span {...style("h-2.5 w-32 bg-ink/10 rounded-full", index % 2 === 1 && "w-24")}></span>
+        </span>
+        {#if detailed}
+          <span {...style("flex h-lh items-center text-xs")}>
+            <span {...style("h-2 w-20 bg-ink/10 rounded-full")}></span>
+          </span>
+        {/if}
       </span>
     </div>
   {/each}
 {:else if looks === "outdated"}
-  <LoadNote onretry={() => of.retry()} />
+  <LoadNote
+    onretry={() => {
+      of.retry();
+    }}
+  />
 {/if}

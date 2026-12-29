@@ -19,6 +19,8 @@ export interface NamedArtist {
 export interface MergeTarget {
   id: string;
   title: string;
+  /** The artist line of an album, which tells albums of the same title apart. */
+  artist?: string | undefined;
 }
 
 /** Playback source: a list, a collection, or search results. */

@@ -22,6 +22,7 @@
     type CreditDraft,
   } from "#lib/library/credits.ts";
   import type { WholeContents } from "#lib/library/library-contents.ts";
+  import type { MergeTarget } from "#lib/library/library-reader.ts";
   import { collectionSubject } from "#lib/library/menu-subject.ts";
   import FormLoading from "#lib/loading/FormLoading.svelte";
   import { fresh, shown } from "#lib/loading/load.ts";
@@ -93,22 +94,15 @@
 
   let artworkInput = $state<HTMLInputElement>();
 
-  let selectedMergeTarget = $state.raw<{
-    id: string;
-    title: string;
-  }>();
+  let selectedMergeTarget = $state.raw<MergeTarget>();
   /** Albums or artists with the most similar names, shown first in the merge dialog. */
-  let nearMergeTargets = $state.raw<
-    readonly {
-      id: string;
-      title: string;
-    }[]
-  >([]);
+  let nearMergeTargets = $state.raw<readonly MergeTarget[]>([]);
 
   const mergeTargets = collectionOptions(app.library, {
     kind: () => kind,
     exclude: () => collection.id,
     offer: () => nearMergeTargets,
+    detail: ({ artist }) => artist,
   });
 
   /** The collection with all its tracks, while a dialog needs them. */
@@ -299,7 +293,7 @@
     aliasDraft = "";
   }
 
-  function selectTarget(target: { id: string; title: string } | undefined) {
+  function selectTarget(target: MergeTarget | undefined) {
     const { id } = collection;
     selectedMergeTarget = target;
     mergeTarget = target?.id ?? "";
@@ -313,7 +307,7 @@
     });
   }
 
-  function openMerge(target?: { id: string; title: string }) {
+  function openMerge(target?: MergeTarget) {
     if (merging.running) {
       return;
     }
@@ -325,7 +319,7 @@
     mergeDialog?.showModal();
   }
 
-  function openOtherMerge(near: readonly { id: string; title: string }[]) {
+  function openOtherMerge(near: readonly MergeTarget[]) {
     nearMergeTargets = near;
     openMerge();
   }
@@ -693,6 +687,7 @@
             selectTarget({
               id: option.id,
               title: option.label,
+              artist: option.detail,
             });
           }}
         />
@@ -709,6 +704,11 @@
           <strong {...style("block truncate mt-1")}>
             {preview?.removedArtist.name ?? collection.title}
           </strong>
+          {#if collection.artist}
+            <span {...style("block truncate text-sm text-muted")}>
+              {collection.artist}
+            </span>
+          {/if}
         </article>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
           <span {...style("detail-label")}>
@@ -717,6 +717,11 @@
           <strong {...style("block truncate mt-1")}>
             {preview?.retainedArtist.name ?? selectedMergeTarget.title}
           </strong>
+          {#if selectedMergeTarget.artist}
+            <span {...style("block truncate text-sm text-muted")}>
+              {selectedMergeTarget.artist}
+            </span>
+          {/if}
         </article>
       </div>
       {#if collection.kind === "artist"}

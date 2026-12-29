@@ -341,7 +341,22 @@ export class ServerLibrary implements LibraryReader {
   }
 
   async mergeTargets(kind: "album" | "artist", id: string): Promise<readonly MergeTarget[]> {
-    return (await readSimilar(this.#host.client, kind, id)).collections;
+    const { client } = this.#host;
+    const { collections } = await readSimilar(client, kind, id);
+    if (kind === "artist" || collections.length === 0) {
+      return collections;
+    }
+    const ids = collections.map((collection) => collection.id);
+    const albums = new Map(
+      libraryContents(await readEntities(client, ids, "names")).collections.map((album) => [
+        album.id,
+        album,
+      ]),
+    );
+    return collections.map((collection) => ({
+      ...collection,
+      artist: albums.get(collection.id)?.artist,
+    }));
   }
 
   downloadEntities(ids: readonly string[]): Promise<readonly PublicLibraryEntity[]> {

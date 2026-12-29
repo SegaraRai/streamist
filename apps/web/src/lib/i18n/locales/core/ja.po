@@ -137,7 +137,7 @@ msgid "Could not install the update. Try again later."
 msgstr "アップデートをインストールできませんでした。しばらくしてからもう一度お試しください。"
 
 #: src/lib/loading/ListLoading.svelte:39
-#: src/lib/loading/MenuLoading.svelte:23
+#: src/lib/loading/MenuLoading.svelte:26
 #: src/lib/ui/Combobox.svelte:459
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
@@ -256,7 +256,7 @@ msgstr "リストとメニュー"
 #: src/lib/loading/FormLoading.svelte:17
 #: src/lib/loading/ListLoading.svelte:23
 #: src/lib/loading/ListLoading.svelte:35
-#: src/lib/loading/MenuLoading.svelte:39
+#: src/lib/loading/MenuLoading.svelte:42
 #: src/lib/ui/Combobox.svelte:459
 msgid "Loading…"
 msgstr "読み込み中…"
@@ -646,7 +646,7 @@ msgstr "ゴミ箱"
 #: src/lib/loading/ListLoading.svelte:41
 #: src/lib/loading/LoadFailed.svelte:33
 #: src/lib/loading/LoadNote.svelte:24
-#: src/lib/loading/MenuLoading.svelte:35
+#: src/lib/loading/MenuLoading.svelte:38
 #: src/routes/+error.svelte:90
 msgid "Try again"
 msgstr "再試行"
