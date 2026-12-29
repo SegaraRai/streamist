@@ -346,7 +346,9 @@
         data-title-bar-content
       >
         <button
-          {...style("text-inherit button-icon-shape button-size-lg actionable:ah:bg-hover")}
+          {...style(
+            "text-inherit button-icon-shape button-size-lg title-bar-fade actionable:ah:bg-hover",
+          )}
           type="button"
           aria-label={$t`Close Now Playing`}
           onclick={() => {
@@ -362,7 +364,7 @@
         </button>
 
         {#if playback.current}
-          <div {...style("flex items-center gap-1 pointer-events-auto")}>
+          <div {...style("flex items-center gap-1 pointer-events-auto title-bar-fade")}>
             <!-- The device name needs a background of its own to stay readable over the lyrics. -->
             <PlaybackDevicePicker
               id="mobile-playback-devices"

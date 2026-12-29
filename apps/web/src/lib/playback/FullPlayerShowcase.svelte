@@ -113,7 +113,7 @@
   >
     <button
       {...style(
-        "text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg actionable:ah:bg-[linear-gradient(var(--hover),var(--hover))]",
+        "text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg title-bar-fade actionable:ah:bg-[linear-gradient(var(--hover),var(--hover))]",
       )}
       type="button"
       aria-label={$t`Close Now Playing`}
@@ -128,7 +128,7 @@
     {#if playback.current}
       <div
         {...style(
-          "flex p-1 items-center gap-1 bg-surface/60 rounded-full backdrop-blur-xl title-bar:p-0",
+          "flex p-1 items-center gap-1 bg-surface/60 rounded-full backdrop-blur-xl title-bar-fade title-bar:p-0",
         )}
         role="toolbar"
         aria-label={$t`Now Playing views`}

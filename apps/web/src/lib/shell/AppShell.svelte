@@ -446,7 +446,7 @@
   >
     <div
       {...style(
-        "flex h-(--app-header-height) px-2.5 pt-(--safe-area-top) flex-none items-center justify-between gap-2 text-lg tracking-tight",
+        "flex h-(--app-header-height) px-2.5 pt-(--safe-area-top) flex-none items-center justify-between gap-2 text-lg tracking-tight title-bar-fade",
       )}
       data-title-bar-content
     >
@@ -628,7 +628,10 @@
       </button>
       <HistoryButtons />
       {#if compactPageHeaderVisible && pageHeader.info}
-        <div {...style("flex min-w-0 items-center gap-3")} transition:pageHeaderTransition>
+        <div
+          {...style("flex min-w-0 items-center gap-3 title-bar-fade")}
+          transition:pageHeaderTransition
+        >
           {#if pageHeader.info.artwork && showsHeaderArtwork(pageHeader.info.artwork)}
             <Artwork
               id={pageHeader.info.artwork.id}
@@ -643,14 +646,18 @@
           </strong>
         </div>
       {:else}
-        <span {...style("absolute left-1/2 -translate-x-1/2 shell:hidden")}>
+        <span {...style("absolute left-1/2 -translate-x-1/2 title-bar-fade shell:hidden")}>
           <Wordmark />
         </span>
       {/if}
       <!-- Flex spacer keeping status indicators right-aligned regardless of whether the compact title is shown. -->
       <div {...style("flex-1")}></div>
       {#if !app.online}
-        <span {...style("inline-flex flex-none items-center gap-1.5 text-xs text-muted")}>
+        <span
+          {...style(
+            "inline-flex flex-none items-center gap-1.5 text-xs text-muted title-bar-fade-status",
+          )}
+        >
           <span {...style("icon-lucide--cloud-off text-sm")}></span>
           <span {...style("max-split:sr-only")}>
             {$t`Offline`}
@@ -660,7 +667,7 @@
       {#if app.offline.progress}
         <a
           {...style(
-            "inline-flex flex-none items-center gap-1.5 text-xs text-muted tabular-nums actionable:ah:text-accent-text",
+            "inline-flex flex-none items-center gap-1.5 text-xs text-muted tabular-nums title-bar-fade-status actionable:ah:text-accent-text",
           )}
           href={client.href("/settings#offline")}
           aria-label={$t`Saving offline: ${app.offline.progress.done} of ${app.offline.progress.total}`}
@@ -675,7 +682,7 @@
       {#if updateReady}
         <a
           {...style(
-            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold max-shell:button-icon-shape max-shell:actionable:ah:bg-hover shell:actionable:ah:underline",
+            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold title-bar-fade-status max-shell:button-icon-shape max-shell:actionable:ah:bg-hover shell:actionable:ah:underline",
           )}
           href={client.href("/settings#about")}
           aria-label={$t`Update available`}
@@ -693,7 +700,9 @@
       {/if}
       {#if app.player.current}
         <button
-          {...style("button-icon aria-expanded:text-accent-text shell:hidden")}
+          {...style(
+            "button-icon title-bar-button-colors aria-expanded:text-accent-text shell:hidden",
+          )}
           aria-label={$t`Queue`}
           aria-expanded={app.player.ui.queueOpen}
           onclick={() => {

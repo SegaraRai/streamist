@@ -95,7 +95,7 @@
     )}
     data-title-bar-content
   >
-    <strong {...style("block truncate text-sm text-accent-text")}>
+    <strong {...style("block truncate text-sm text-accent-text title-bar-fade")}>
       {nowPlaying ? $t`Playing now` : $t`Listening activity`}
     </strong>
     <button

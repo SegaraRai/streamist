@@ -3,4 +3,4 @@
 "@streamist/native": patch
 ---
 
-In the Windows app, the back, forward, and menu buttons at the top left have the same color as the window's buttons at the top right, and fade with them while the window is inactive.
+In the Windows app, the back, forward, menu, and queue buttons in the title bar have the same color as the window's buttons. While the window is inactive, the whole title bar fades with those buttons: the logo, the title of the page, the status of the app, and the controls of Now Playing and the image viewer.

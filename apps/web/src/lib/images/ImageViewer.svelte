@@ -511,7 +511,7 @@
         <WindowButtons />
       </div>
       <!-- Use a back arrow in title-bar mode to avoid showing a second X next to the window close button. -->
-      <div {...style("hidden flex-none title-bar:flex")}>
+      <div {...style("hidden flex-none title-bar-fade title-bar:flex")}>
         <button
           {...style("text-white bg-transparent button-icon-shape hover:bg-white/10")}
           type="button"
@@ -523,7 +523,7 @@
         </button>
       </div>
       <div {...style("me-3 min-w-0 flex-1 not-title-bar:select-text")}>
-        <h2 {...style("truncate text-base font-semibold title-bar:text-sm")}>
+        <h2 {...style("truncate text-base font-semibold title-bar-fade title-bar:text-sm")}>
           {image.name}
         </h2>
         <div {...style("title-bar:hidden")}>

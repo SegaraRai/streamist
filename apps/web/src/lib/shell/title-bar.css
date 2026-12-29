@@ -85,13 +85,36 @@
 @utility title-bar-button-colors {
   :root[data-title-bar] & {
     --hover: color-mix(in srgb, currentColor 10%, transparent);
+  }
 
+  /* An expanded button keeps the color its caller gives it, as with `button-icon`. */
+  :root[data-title-bar] &:not([aria-expanded="true"]) {
     color: var(--ink);
   }
 
   :root[data-title-bar][data-window-active="false"] &:not(:hover, :focus-visible) > * {
     opacity: 0.45;
   }
+}
+
+/*
+ * Everything else in the title bar fades with the window's buttons too, as Windows has it. A control
+ * under the pointer brings back what it is in.
+ */
+@utility title-bar-fade {
+  :root[data-title-bar][data-window-active="false"]
+    &:not(
+      :is(a, button):is(:hover, :focus-visible),
+      :has(:is(a, button):is(:hover, :focus-visible))
+    ) {
+    opacity: var(--title-bar-faded, 0.45);
+  }
+}
+
+/* The status of the app is in a muted color already, and fades to about the contrast of the rest. */
+@utility title-bar-fade-status {
+  @apply title-bar-fade;
+  --title-bar-faded: 0.65;
 }
 
 /* One right beside the window's own takes their shape too. */
@@ -111,6 +134,10 @@
   font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
   font-size: 10px;
   line-height: 1;
+
+  /* Now Playing on a large screen puts its controls away while nobody moves the pointer. Only this
+     takes time: the buttons fade at once with the rest of the title bar. */
+  transition: opacity 500ms;
 
   :root[data-window-fullscreen="true"] & {
     display: none;
@@ -144,12 +171,7 @@
     opacity: 0.45;
   }
 
-  /* Now Playing on a large screen puts its controls away while nobody moves the pointer. */
-  & > ::before {
-    transition: opacity 500ms;
-  }
-
-  :root:has([role="dialog"][data-idle="true"]) & > ::before {
+  :root:has([role="dialog"][data-idle="true"]) & {
     opacity: 0;
   }
 
@@ -163,6 +185,7 @@
     background: #c42b1c;
   }
 
+  :root[data-window-button]:not([data-window-button=""]) &,
   :root[data-window-button]:not([data-window-button=""]) & > ::before {
     opacity: 1;
   }
