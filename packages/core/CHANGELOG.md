@@ -1,5 +1,7 @@
 # @streamist/core
 
+## 0.12.1
+
 ## 0.12.0
 
 ### Minor Changes

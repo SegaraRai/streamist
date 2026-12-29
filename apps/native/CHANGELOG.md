@@ -1,5 +1,25 @@
 # @streamist/native
 
+## 0.12.1
+
+### Patch Changes
+
+- Changes to the display name, language, profiles, library policy, connected apps, sign-ins, passkeys, trash, and erased history show on other devices at once. What is being edited there is kept: for the library policy and the visibility of a profile, a notice says that something else was saved and offers to show it.
+
+- Buttons that cannot be used no longer react to the pointer: back and forward in the title bar of an inactive window, a device that cannot play in the device menu, and permissions while they are being saved.
+
+- The background of the page's header reaches its lower edge: a gap of 1px showed what scrolled behind it. In the Windows app, the logo, the buttons, and the title of the page are 1px higher in the title bar, where they looked low.
+
+- Saving the visibility of a profile no longer overwrites what was saved on another device since the page was opened.
+
+- A click on the lower edge of the player's buttons no longer seeks in the track. The area around the seek bar and the volume slider that reacts to the mouse is smaller, and on touch screens the buttons come before it.
+
+- In the settings, a line separates "Members and invitations" from the account's form, and one ends each section of the apps that has an "Open in browser" button.
+
+- In the Windows app, the back, forward, menu, and queue buttons in the title bar have the same color as the window's buttons. While the window is inactive, the whole title bar fades with those buttons: the logo, the title of the page, the status of the app, and the controls of Now Playing and the image viewer.
+
+- The Windows app keeps its data, including the music saved offline, in `%LOCALAPPDATA%\app.streamist.player\data` instead of `%APPDATA%`, which Windows can synchronize between PCs. The first start after the update moves what is there. A folder that you chose for the saved music stays where it is.
+
 ## 0.12.0
 
 ### Minor Changes
