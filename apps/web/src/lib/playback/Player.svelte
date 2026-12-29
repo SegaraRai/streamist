@@ -21,10 +21,10 @@
   import type { FullPlayerView } from "./full-player.ts";
   import FullPlayer from "./FullPlayer.svelte";
   import { SHEET_LIP, type NowPlayingSheetControl } from "./now-playing-sheet.ts";
-  import NowPlayingSidePanel from "./NowPlayingSidePanel.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
+  import PlaybackSidePanel from "./PlaybackSidePanel.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";
   import { TrackSwipe } from "./track-swipe.svelte.ts";
@@ -216,7 +216,7 @@
   const playerBar = style.ref("player");
 </script>
 
-<NowPlayingSidePanel />
+<PlaybackSidePanel />
 
 {#if sheetVisible}
   <div

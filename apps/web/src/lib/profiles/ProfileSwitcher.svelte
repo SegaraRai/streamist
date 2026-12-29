@@ -30,7 +30,7 @@
 </script>
 
 {#if active}
-  <div {...style(switcher, style.anchorScope([trigger]), "mt-4 pt-3 border-line border-t")}>
+  <div {...style(switcher, style.anchorScope([trigger]), "pt-3 border-line border-t")}>
     <button
       {...style(
         trigger,

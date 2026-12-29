@@ -58,19 +58,6 @@
   }
 }
 
-/* The logo in the sidebar is in one row with the page's header where the sidebar is beside the page,
-   and also as a drawer in the Windows app, where the window's buttons are in that row. The width is
-   `--breakpoint-shell`. */
-@custom-variant top-row {
-  @media (width >= 56.3125rem) {
-    @slot;
-  }
-
-  &:where(:root[data-title-bar] *) {
-    @slot;
-  }
-}
-
 @custom-variant playback-sidebar {
   &:where([data-playback-view-transition-target="sidebar"] *) {
     @slot;

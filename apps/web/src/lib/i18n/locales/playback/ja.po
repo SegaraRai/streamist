@@ -50,8 +50,7 @@ msgstr "閉じる (Esc)"
 msgid "Close Now Playing"
 msgstr "再生中画面を閉じる"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:93
-#: src/lib/playback/NowPlayingSidePanel.svelte:134
+#: src/lib/playback/PlaybackSidePanel.svelte:91
 msgid "Close sidebar"
 msgstr "サイドバーを閉じる"
 
@@ -65,7 +64,7 @@ msgstr "再生を始められませんでした"
 
 #: src/lib/playback/FullPlayer.svelte:82
 #: src/lib/playback/FullPlayerShowcase.svelte:79
-#: src/lib/playback/NowPlayingSidePanel.svelte:239
+#: src/lib/playback/NowPlayingOverview.svelte:141
 #: src/lib/playback/PlaybackContextSections.svelte:69
 msgid "Credits"
 msgstr "クレジット"
@@ -157,15 +156,15 @@ msgstr "過去7日間"
 msgid "Last hour"
 msgstr "過去1時間"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:129
-#: src/lib/playback/NowPlayingSidePanel.svelte:279
+#: src/lib/playback/PlaybackSidePanel.svelte:86
+#: src/lib/playback/PlaybackSidePanel.svelte:111
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
 #: src/lib/playback/FullPlayer.svelte:81
 #: src/lib/playback/FullPlayer.svelte:618
 #: src/lib/playback/FullPlayerShowcase.svelte:78
-#: src/lib/playback/NowPlayingSidePanel.svelte:211
+#: src/lib/playback/NowPlayingOverview.svelte:113
 #: src/lib/playback/PlaybackContextSections.svelte:29
 #: src/lib/playback/Player.svelte:452
 msgid "Lyrics"
@@ -238,7 +237,7 @@ msgstr "再生中の曲はありません"
 msgid "Now Playing"
 msgstr "再生中"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:113
+#: src/lib/playback/PlaybackSidePanel.svelte:71
 msgid "Now Playing overview"
 msgstr "再生中の概要"
 
@@ -255,11 +254,11 @@ msgstr "再生中画面の表示"
 msgid "Open {0}"
 msgstr "{0}を開く"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:269
+#: src/lib/playback/NowPlayingOverview.svelte:171
 msgid "Open full player"
 msgstr "フルプレイヤーを開く"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:153
+#: src/lib/playback/NowPlayingOverview.svelte:59
 msgid "Open Now Playing"
 msgstr "再生中画面を開く"
 
@@ -317,8 +316,8 @@ msgid "Playback controls"
 msgstr "再生コントロール"
 
 #: src/lib/playback/history/HistoryPage.svelte:117
-#: src/lib/playback/NowPlayingSidePanel.svelte:305
 #: src/lib/playback/PlaybackHistory.svelte:43
+#: src/lib/playback/PlaybackSidePanel.svelte:137
 #: src/routes/(app)/history/+page.svelte:14
 msgid "Playback history"
 msgstr "再生履歴"
@@ -338,7 +337,7 @@ msgstr "再生中"
 msgid "Playing in another tab on this device"
 msgstr "この端末の別のタブで再生中"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:129
+#: src/lib/playback/PlaybackSidePanel.svelte:86
 msgid "Playing now"
 msgstr "再生中"
 
@@ -364,12 +363,12 @@ msgstr "前へ"
 #: src/lib/playback/FullPlayerShowcase.svelte:169
 #: src/lib/playback/FullPlayerShowcase.svelte:171
 #: src/lib/playback/FullPlayerShowcase.svelte:277
-#: src/lib/playback/NowPlayingSidePanel.svelte:292
+#: src/lib/playback/PlaybackSidePanel.svelte:124
 #: src/lib/playback/Player.svelte:463
 msgid "Queue"
 msgstr "キュー"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:113
+#: src/lib/playback/PlaybackSidePanel.svelte:71
 msgid "Queue and playback history"
 msgstr "キューと再生履歴"
 

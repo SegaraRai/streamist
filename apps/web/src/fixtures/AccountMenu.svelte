@@ -40,7 +40,7 @@
 </script>
 
 <!-- Development-only fixture trigger in the app sidebar; stays in English and is excluded from i18n. -->
-<div {...style("mt-4 pt-3 border-line border-t")}>
+<div {...style("pt-3 border-line border-t")}>
   <button
     {...style(
       "flex min-h-12 w-full px-2 py-1.5 items-center gap-2.5 text-left rounded-ui-sm actionable:afvh:bg-surface",

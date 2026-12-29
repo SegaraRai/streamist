@@ -26,24 +26,23 @@
   }
 }
 
-@utility app-sidebar-scrim {
+/* What dims the page behind a side panel (`DrawerScrim.svelte`). */
+@utility drawer-scrim {
   visibility: hidden;
-  opacity: var(--sidebar-progress, 0);
+  opacity: var(--drawer-progress);
   pointer-events: none;
   transition:
-    opacity var(--sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
-    visibility 0s linear var(--sidebar-settle-duration, 220ms);
+    opacity var(--drawer-settle-duration) cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear var(--drawer-settle-duration);
 
-  &[data-active="true"] {
+  &[data-visible="true"] {
     visibility: visible;
     pointer-events: auto;
     transition-delay: 0s;
   }
 
-  @variant max-shell {
-    &[data-dragging="true"] {
-      transition: none;
-    }
+  &[data-dragging="true"] {
+    transition: none;
   }
 
   @variant motion-reduce {
@@ -112,29 +111,6 @@
     visibility: visible;
     transform: none;
     transition-delay: 0s;
-  }
-
-  @variant motion-reduce {
-    transition: none;
-  }
-}
-
-@utility playback-sidebar-scrim {
-  visibility: hidden;
-  opacity: var(--playback-sidebar-progress, 0);
-  pointer-events: none;
-  transition:
-    opacity var(--panel-motion),
-    visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
-
-  [data-playback-sidebar-active="true"] & {
-    visibility: visible;
-    pointer-events: auto;
-    transition-delay: 0s;
-  }
-
-  [data-playback-sidebar-dragging="true"] & {
-    transition: none;
   }
 
   @variant motion-reduce {
@@ -249,12 +225,6 @@
     background: color-mix(in oklab, var(--surface) 84%, transparent);
     backdrop-filter: blur(24px);
   }
-}
-
-@utility queue-drawer {
-  padding-top: calc(1.25rem + var(--safe-area-top));
-  padding-right: calc(1.25rem + var(--safe-area-right));
-  padding-bottom: calc(1.25rem + var(--safe-area-bottom));
 }
 
 @utility player-bar {

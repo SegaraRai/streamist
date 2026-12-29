@@ -48,11 +48,6 @@
   initial-value: 50%;
 }
 
-@utility now-playing-panel {
-  padding-top: calc(1.25rem + var(--safe-area-top));
-  padding-bottom: calc(1.25rem + var(--safe-area-bottom));
-}
-
 @utility now-playing-panel-bottom {
   padding-bottom: calc(1.25rem + var(--safe-area-bottom));
 }

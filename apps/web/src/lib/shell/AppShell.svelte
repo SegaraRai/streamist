@@ -28,11 +28,8 @@
   import { askBeforeClosing, usesServiceWorker } from "#platform/client";
   import HistoryButtons from "#platform/HistoryButtons.svelte";
 
-  import {
-    drawerGesture,
-    drawerGesture as playbackDrawerGesture,
-    drawerSettleDuration,
-  } from "./drawer-gesture.ts";
+  import { DrawerMotion } from "./drawer-motion.svelte.ts";
+  import DrawerScrim from "./DrawerScrim.svelte";
   import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
   import { pageHeader, showsHeaderArtwork } from "./page-header.svelte";
   import {
@@ -50,15 +47,6 @@
   // Scroll distance over which the header fades from transparent (showing page ambience) to opaque.
   const HEADER_COVER_DISTANCE = 160;
 
-  const nativeGestureEdgeSize = 24;
-
-  const app = useApp();
-  const client = app.client;
-  const currentRoute = $derived(app.client.route(page.url.pathname));
-
-  const agentConfirmations = new AgentConfirmations();
-  offerAgentTools(app, agentConfirmations);
-
   let {
     children,
     data,
@@ -66,6 +54,12 @@
     children: import("svelte").Snippet;
     data: LayoutRouteData;
   } = $props();
+
+  const app = useApp();
+  const client = app.client;
+
+  const agentConfirmations = new AgentConfirmations();
+  offerAgentTools(app, agentConfirmations);
 
   // Seed AppState synchronously before child components render, since they read exclusively from it.
   untrack(() => {
@@ -86,6 +80,8 @@
       y: -8,
       duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180,
     });
+  const sidebarMotion = new DrawerMotion();
+  const playbackSidebarMotion = new DrawerMotion();
   let mobileNav = $state(false);
   let mobileViewport = $state(false);
   let playbackSidebarOverlay = $state(false);
@@ -94,25 +90,15 @@
   // Temporary sidebar width during an active resize drag before persisting.
   let draggedSidebarWidth = $state<number | null>(null);
   const sidebarWidth = $derived(draggedSidebarWidth ?? app.device.values.panelSizes.sidebarWidth);
-  let sidebarProgress = $state(0);
-  // Zero until the drawer is opened or closed: the sidebar must not slide away over an open playback
-  // panel when the window gets too narrow for it.
-  let sidebarSettleDuration = $state(0);
-  let sidebarDragging = $state(false);
   let sidebarResizing = $state(false);
   let draggedPlaybackSidebarWidth = $state<number | null>(null);
   const playbackSidebarWidth = $derived(
     draggedPlaybackSidebarWidth ?? app.device.values.panelSizes.playbackSidebarWidth,
   );
-  let playbackSidebarProgress = $state(0);
-  let playbackSidebarSettleDuration = $state(220);
-  let playbackSidebarDragging = $state(false);
   let playbackSidebarResizing = $state(false);
-  let playbackSidebarGestureSettling = false;
   let headerCover = $state(0);
 
-  let observedPlaybackSidebarOpen = false;
-
+  const currentRoute = $derived(app.client.route(page.url.pathname));
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
@@ -167,13 +153,6 @@
         ...app.device.values.panelSizes,
         [key]: value,
       });
-    }
-  }
-
-  function setMobileNav(open: boolean) {
-    if (open !== mobileNav) {
-      sidebarSettleDuration = 220;
-      mobileNav = open;
     }
   }
 
@@ -254,8 +233,10 @@
     const updateMobileViewport = () => {
       mobileViewport = mobileQuery.matches;
       if (!mobileViewport) {
+        // The sidebar must not slide away over an open playback panel when the window gets too narrow
+        // for it.
         mobileNav = false;
-        sidebarSettleDuration = 0;
+        sidebarMotion.reset();
       }
     };
     const updatePlaybackSidebarOverlay = () => {
@@ -309,9 +290,7 @@
 
   $effect(() => {
     if (currentRoute) {
-      untrack(() => {
-        setMobileNav(false);
-      });
+      mobileNav = false;
     }
   });
 
@@ -332,23 +311,11 @@
   });
 
   $effect(() => {
-    if (!sidebarDragging) {
-      sidebarProgress = mobileNav ? 1 : 0;
-    }
+    sidebarMotion.follow(mobileNav);
   });
 
   $effect(() => {
-    const open = app.player.ui.queueOpen;
-    if (open !== observedPlaybackSidebarOpen) {
-      if (!playbackSidebarGestureSettling) {
-        playbackSidebarSettleDuration = 220;
-      }
-      observedPlaybackSidebarOpen = open;
-      playbackSidebarGestureSettling = false;
-    }
-    if (!playbackSidebarDragging) {
-      playbackSidebarProgress = open ? 1 : 0;
-    }
+    playbackSidebarMotion.follow(app.player.ui.queueOpen);
   });
 </script>
 
@@ -360,75 +327,44 @@
 </svelte:head>
 
 <div
-  {@attach drawerGesture({
+  {@attach sidebarMotion.gesture({
     enabled: mobileViewport && !playbackRoute && !app.player.ui.queueOpen,
     open: mobileNav,
-    edgeSize: Number.POSITIVE_INFINITY,
-    nativeEdgeSize: nativeGestureEdgeSize,
     getSize: () => sidebar?.offsetWidth ?? 0,
-    onProgress: (progress, dragging) => {
-      sidebarProgress = progress;
-      sidebarDragging = dragging;
-    },
-    onSettle: (open, detail) => {
-      sidebarSettleDuration = drawerSettleDuration(
-        detail.progress,
-        open,
-        detail.velocity,
-        sidebar?.offsetWidth ?? 0,
-      );
+    onOpenChange: (open) => {
       mobileNav = open;
-      sidebarDragging = false;
     },
   })}
-  {@attach playbackDrawerGesture({
+  {@attach playbackSidebarMotion.gesture({
     enabled: mobileViewport && !playbackRoute && !mobileNav,
     open: app.player.ui.queueOpen,
     side: "right",
-    edgeSize: Number.POSITIVE_INFINITY,
-    nativeEdgeSize: nativeGestureEdgeSize,
     getSize: () => Math.min(384, innerWidth),
     onStart: showQueueOnSwipe,
-    onProgress: (progress, dragging) => {
-      playbackSidebarProgress = progress;
-      playbackSidebarDragging = dragging;
-    },
-    onSettle: (open, detail) => {
-      playbackSidebarSettleDuration = drawerSettleDuration(
-        detail.progress,
-        open,
-        detail.velocity,
-        Math.min(384, innerWidth),
-      );
-      playbackSidebarGestureSettling = true;
+    onOpenChange: (open) => {
       if (open) {
         showQueueOnSwipe();
       }
       app.player.ui.queueOpen = open;
-      playbackSidebarDragging = false;
     },
   })}
   {@attach scrollLock(
     !playbackRoute &&
-      ((mobileViewport && (mobileNav || sidebarDragging || sidebarProgress > 0)) ||
-        (playbackSidebarOverlay &&
-          (app.player.ui.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0))),
+      ((mobileViewport && sidebarMotion.visible) ||
+        (playbackSidebarOverlay && playbackSidebarMotion.visible)),
   )}
   {...style(
     "min-h-svh [--queue-drawer-width:var(--playback-sidebar-desktop-width)] [--sidebar-width:var(--sidebar-desktop-width)] max-shell:[--queue-drawer-width:min(24rem,100vw)] max-shell:[--sidebar-width:min(18rem,calc(100vw-3rem))]",
     {
       "--panel-motion": "var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1)",
-      "--sidebar-progress": sidebarProgress,
-      "--sidebar-settle-duration": `${sidebarSettleDuration}ms`,
-      "--playback-sidebar-progress": playbackSidebarProgress,
-      "--playback-sidebar-settle-duration": `${playbackSidebarSettleDuration}ms`,
+      "--sidebar-progress": sidebarMotion.progress,
+      "--sidebar-settle-duration": `${sidebarMotion.settleDuration}ms`,
+      "--playback-sidebar-progress": playbackSidebarMotion.progress,
+      "--playback-sidebar-settle-duration": `${playbackSidebarMotion.settleDuration}ms`,
     },
   )}
-  data-playback-sidebar-active={
-    app.player.ui.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0
-  }
-  data-playback-sidebar-dragging={playbackSidebarDragging}
   data-has-player={Boolean(app.player.current)}
+  data-playback-sidebar-dragging={playbackSidebarMotion.dragging}
 >
   <button
     {...style("fixed top-3 left-3 z-80 shadow-soft button-secondary not-focus-visible:sr-only")}
@@ -440,39 +376,33 @@
   >
     {$t`Skip to content`}
   </button>
-  <button
-    {...style(
-      "fixed inset-0 z-60 hidden bg-black/55 backdrop-blur-xs app-sidebar-scrim max-shell:block",
-    )}
-    aria-label={$t`Close navigation`}
-    data-tooltip=""
-    data-active={mobileNav || sidebarDragging || sidebarProgress > 0}
-    data-dragging={sidebarDragging}
+  <DrawerScrim
+    {...style("z-60 max-shell:block")}
+    motion={sidebarMotion}
+    label={$t`Close navigation`}
     hidden={playbackRoute}
-    onclick={() => {
-      setMobileNav(false);
+    onclose={() => {
+      mobileNav = false;
     }}
-  ></button>
+  />
   <aside
     bind:this={sidebar}
-    {@attach scrollbar()}
     {...style(
-      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto overscroll-contain w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar",
-      "max-shell:z-70 shell:data-[has-player=true]:pb-26 top-row:pt-0",
+      "fixed inset-y-0 left-0 z-40 flex w-(--sidebar-width) px-3 pb-5 flex-col bg-sidebar border-line border-r app-sidebar",
+      "max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
     hidden={playbackRoute}
     inert={(mobileViewport && !mobileNav) || Boolean(page.state.nowPlayingSheet)}
     aria-hidden={mobileViewport && !mobileNav}
     data-inert-managed
     data-open={mobileNav}
-    data-dragging={sidebarDragging}
+    data-dragging={sidebarMotion.dragging}
     data-has-player={Boolean(app.player.current)}
   >
     <div
-      {...style("flex px-2.5 pb-9 items-center justify-between gap-2 text-lg tracking-tight", {
-        "top-row:":
-          "sticky top-0 z-1 mb-5 h-(--app-header-height) pt-(--safe-area-top) pb-0 flex-none bg-sidebar",
-      })}
+      {...style(
+        "flex h-(--app-header-height) px-2.5 pt-(--safe-area-top) flex-none items-center justify-between gap-2 text-lg tracking-tight",
+      )}
       data-title-bar-content
     >
       <Wordmark />
@@ -480,96 +410,105 @@
         {...style("button-icon shell:hidden")}
         aria-label={$t`Close navigation`}
         onclick={() => {
-          setMobileNav(false);
+          mobileNav = false;
         }}
       >
         <span {...style("icon-lucide--x text-2xl")}></span>
       </button>
     </div>
-    <nav {...style("grid gap-1")} aria-label={$t`Main navigation`}>
-      {#each links as link}
-        <a
-          {...style("sidebar-nav-link")}
-          aria-current={
-            currentRoute === link.href || (link.href !== "/" && currentRoute.startsWith(link.href))
-              ? "page"
-              : undefined
-          }
-          href={client.href(link.href)}
-          onclick={() => {
-            setMobileNav(false);
-          }}
-        >
-          <span {...style(link.icon, "flex-none text-[19px]")}></span>
-          <span>{link.label}</span>
-        </a>
-      {/each}
-    </nav>
-    <div {...style("flex-1")}></div>
-    {#if app.canManageLibrary}
-      <nav {...style("grid gap-1")} aria-label={$t`Library tools`}>
-        <a
-          {...style("sidebar-nav-link")}
-          aria-current={currentRoute.startsWith("/upload") ? "page" : undefined}
-          href={client.href("/upload")}
-          onclick={() => {
-            setMobileNav(false);
-          }}
-        >
-          <span {...style("icon-lucide--upload flex-none text-[19px]")}></span>
-          <span>{$t`Import`}</span>
-        </a>
-        <a
-          {...style("sidebar-nav-link")}
-          aria-current={currentRoute.startsWith("/trash") ? "page" : undefined}
-          href={client.href("/trash")}
-          onclick={() => {
-            setMobileNav(false);
-          }}
-        >
-          <span {...style("icon-lucide--trash-2 flex-none text-[19px]")}></span>
-          <span>{$t`Trash`}</span>
-        </a>
-        <a
-          {...style("sidebar-nav-link")}
-          aria-current={currentRoute.startsWith("/settings") ? "page" : undefined}
-          href={client.href("/settings")}
-          onclick={() => {
-            setMobileNav(false);
-          }}
-        >
-          <span {...style("icon-lucide--settings flex-none text-[19px]")}></span>
-          <span>{$t`Settings`}</span>
-        </a>
-        {#if app.instanceOwner}
+    <!-- Only the links scroll in a low window, so that the profile switcher stays above the player. -->
+    <div
+      {@attach scrollbar()}
+      {...style(
+        "flex overflow-y-auto overscroll-contain -mx-3 min-h-0 px-3 pt-5 pb-4 flex-1 flex-col",
+      )}
+    >
+      <nav {...style("grid gap-1")} aria-label={$t`Main navigation`}>
+        {#each links as link}
           <a
             {...style("sidebar-nav-link")}
-            aria-current={currentRoute.startsWith("/instance") ? "page" : undefined}
-            href={client.href("/instance")}
+            aria-current={
+              currentRoute === link.href ||
+              (link.href !== "/" && currentRoute.startsWith(link.href))
+                ? "page"
+                : undefined
+            }
+            href={client.href(link.href)}
             onclick={() => {
-              setMobileNav(false);
+              mobileNav = false;
             }}
           >
-            <span {...style("icon-lucide--users flex-none text-[19px]")}></span>
-            <span>{$t`Instance`}</span>
+            <span {...style(link.icon, "flex-none text-[19px]")}></span>
+            <span>{link.label}</span>
           </a>
-        {/if}
+        {/each}
       </nav>
-    {/if}
+      <div {...style("flex-1")}></div>
+      {#if app.canManageLibrary}
+        <nav {...style("grid gap-1")} aria-label={$t`Library tools`}>
+          <a
+            {...style("sidebar-nav-link")}
+            aria-current={currentRoute.startsWith("/upload") ? "page" : undefined}
+            href={client.href("/upload")}
+            onclick={() => {
+              mobileNav = false;
+            }}
+          >
+            <span {...style("icon-lucide--upload flex-none text-[19px]")}></span>
+            <span>{$t`Import`}</span>
+          </a>
+          <a
+            {...style("sidebar-nav-link")}
+            aria-current={currentRoute.startsWith("/trash") ? "page" : undefined}
+            href={client.href("/trash")}
+            onclick={() => {
+              mobileNav = false;
+            }}
+          >
+            <span {...style("icon-lucide--trash-2 flex-none text-[19px]")}></span>
+            <span>{$t`Trash`}</span>
+          </a>
+          <a
+            {...style("sidebar-nav-link")}
+            aria-current={currentRoute.startsWith("/settings") ? "page" : undefined}
+            href={client.href("/settings")}
+            onclick={() => {
+              mobileNav = false;
+            }}
+          >
+            <span {...style("icon-lucide--settings flex-none text-[19px]")}></span>
+            <span>{$t`Settings`}</span>
+          </a>
+          {#if app.instanceOwner}
+            <a
+              {...style("sidebar-nav-link")}
+              aria-current={currentRoute.startsWith("/instance") ? "page" : undefined}
+              href={client.href("/instance")}
+              onclick={() => {
+                mobileNav = false;
+              }}
+            >
+              <span {...style("icon-lucide--users flex-none text-[19px]")}></span>
+              <span>{$t`Instance`}</span>
+            </a>
+          {/if}
+        </nav>
+      {/if}
+    </div>
     {#if fixturesEnabled}
       <FixtureAccountMenu
         onNavigate={() => {
-          setMobileNav(false);
+          mobileNav = false;
         }}
       />
     {:else if app.activeProfile}
       <ProfileSwitcher
         onNavigate={() => {
-          setMobileNav(false);
+          mobileNav = false;
         }}
       />
     {:else}
-      <div {...style("flex mt-4 px-2 pt-4 items-center gap-2.5 border-line border-t")}>
+      <div {...style("flex px-2 pt-4 items-center gap-2.5 border-line border-t")}>
         <Avatar {...style("size-8 flex-none")} id={viewer?.id ?? "account"} />
         <strong {...style("truncate min-w-0 flex-1")}>
           {accountName}
@@ -631,7 +570,7 @@
         aria-label={$t`Open navigation`}
         onclick={() => {
           app.player.ui.queueOpen = false;
-          setMobileNav(true);
+          mobileNav = true;
         }}
       >
         <span {...style("icon-lucide--menu text-2xl")}></span>
@@ -707,7 +646,7 @@
           aria-label={$t`Queue`}
           aria-expanded={app.player.ui.queueOpen}
           onclick={() => {
-            setMobileNav(false);
+            mobileNav = false;
             app.player.ui.togglePanel("queue");
           }}
         >
@@ -759,6 +698,15 @@
       {@render children()}
     </main>
   </section>
+  <DrawerScrim
+    {...style("z-55 max-wide-shell:block")}
+    motion={playbackSidebarMotion}
+    label={$t`Close sidebar`}
+    hidden={playbackRoute}
+    onclose={() => {
+      app.player.ui.queueOpen = false;
+    }}
+  />
   {#if !playbackRoute}
     <Player>
       <MobilePrimaryNavigation />
