@@ -1,6 +1,7 @@
 import { defineConfig } from "vite-plus";
 
 import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+import { testLimits } from "../../vite.test-limits.ts";
 
 const task = (command: string, output: string[] = []) => ({
   command,
@@ -17,6 +18,7 @@ const task = (command: string, output: string[] = []) => ({
 });
 
 export default defineConfig({
+  test: testLimits,
   pack: [
     {
       entry: {

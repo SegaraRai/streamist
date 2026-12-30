@@ -1,8 +1,10 @@
 import { defineConfig } from "vite-plus";
 
 import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+import { testLimits } from "../../vite.test-limits.ts";
 
 export default defineConfig({
+  test: testLimits,
   run: {
     tasks: {
       check: {

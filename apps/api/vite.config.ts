@@ -5,6 +5,7 @@ import reylo from "reylo/vite";
 import { defineConfig, normalizePath, type Plugin } from "vite-plus";
 
 import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+import { testLimits } from "../../vite.test-limits.ts";
 
 const isVitest = Boolean(process.env.VITEST);
 
@@ -66,6 +67,7 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
   },
   test: {
+    ...testLimits,
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
   },
   run: {

@@ -8,6 +8,7 @@ import linguiMacro from "unplugin-lingui-macro/vite";
 import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite-plus";
 
 import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+import { testLimits } from "../../vite.test-limits.ts";
 import { checkBundledPackages } from "./config/bundled-packages.ts";
 import { streamistCspDirectives } from "./config/csp.ts";
 import { streamistThemePrelude } from "./config/theme-prelude.ts";
@@ -170,6 +171,7 @@ export default defineConfig(({ command, mode }) => {
       }),
     ],
     test: {
+      ...testLimits,
       // Built-server SSR tests require a completed build and run via `test:built`.
       include: [testsBuild ? "tests/built/**/*.test.ts" : "**/*.test.ts"],
       exclude: ["**/node_modules/**", ...(testsBuild ? [] : ["tests/built/**"])],

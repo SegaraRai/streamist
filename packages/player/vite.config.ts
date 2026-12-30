@@ -1,6 +1,9 @@
 import { defineConfig } from "vite-plus";
 
+import { testLimits } from "../../vite.test-limits.ts";
+
 export default defineConfig({
+  test: testLimits,
   run: {
     tasks: {
       check: {
