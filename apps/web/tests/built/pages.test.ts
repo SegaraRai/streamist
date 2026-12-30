@@ -281,3 +281,20 @@ it("renders device settings from the request cookie", async () => {
   expect(html).toMatch(/<option value="dark" selected/u);
   expect(html).toContain('value="Desk"');
 });
+
+it.each([
+  ["/albums?sort=title", `${ORIGIN}/albums?sort=title`],
+  ["/.//evil.example/", `${ORIGIN}//evil.example/`],
+  ["https://evil.example/", `${ORIGIN}/`],
+])("sends a signed-in user from the login page with returnTo=%s to %s", async (returnTo, to) => {
+  const response = await server.respond(
+    new Request(`${ORIGIN}/login?returnTo=${encodeURIComponent(returnTo)}`, {
+      headers: {
+        cookie: "streamist_fixture_profile=standard; streamist_preview_scenario=remote",
+      },
+    }),
+    { getClientAddress: () => "127.0.0.1" },
+  );
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe(to);
+});

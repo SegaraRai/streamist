@@ -8,7 +8,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
   const response = await fetch("/api/session");
   const returnTo = url.searchParams.get("returnTo");
   if (response.ok) {
-    redirect(303, safeReturnTo(returnTo));
+    redirect(303, safeReturnTo(returnTo, url.origin));
   }
   return {};
 };

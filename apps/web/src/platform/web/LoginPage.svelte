@@ -23,7 +23,7 @@
   onMount(async () => {
     const session = await fetch("/api/session").catch(() => null);
     if (session?.ok && !pending) {
-      window.location.replace(safeReturnTo(returnTo));
+      window.location.replace(safeReturnTo(returnTo, window.location.origin));
     }
   });
 
@@ -33,7 +33,7 @@
     try {
       await loginWithPasskey(client);
       // Use a full navigation because `returnTo` may target a server-only route (e.g. OAuth authorize).
-      window.location.replace(safeReturnTo(returnTo));
+      window.location.replace(safeReturnTo(returnTo, window.location.origin));
     } catch (reason) {
       error = errorMessage(reason, msg`Authentication failed`);
       pending = false;
