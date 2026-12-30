@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:665
+#: src/lib/api.ts:682
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -301,7 +301,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:487
+#: src/lib/state.svelte.ts:496
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -553,7 +553,7 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:413
+#: src/lib/state.svelte.ts:422
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -608,8 +608,8 @@ msgstr "要求されたページを読み込めませんでした。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:111
-#: src/lib/api.ts:491
+#: src/lib/api.ts:114
+#: src/lib/api.ts:508
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -683,8 +683,8 @@ msgid "Try again"
 msgstr "再試行"
 
 #: src/lib/loading/LoadFailed.svelte:19
-#: src/lib/state.svelte.ts:321
-#: src/lib/state.svelte.ts:366
+#: src/lib/state.svelte.ts:330
+#: src/lib/state.svelte.ts:375
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 

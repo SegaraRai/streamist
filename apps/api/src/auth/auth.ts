@@ -38,9 +38,11 @@ import registerAccount from "../accounts-db/auth/register-account.sql";
 import trimUserSessions from "../accounts-db/auth/trim-user-sessions.sql";
 import updatePasskeyCounter from "../accounts-db/auth/update-passkey-counter.sql";
 import usernameTaken from "../accounts-db/auth/username-taken.sql";
+import { cookieProfileId, profileCookie } from "../library/profile-cookie.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
-import { announceAccount, announcesAccount } from "./announce.ts";
+import { libraryName } from "./accounts.ts";
+import { announceAccount, announcesAccount, closeConnections } from "./announce.ts";
 import {
   DBSC_ALGORITHMS,
   SESSION_COOKIE,
@@ -53,10 +55,13 @@ import {
   authenticate,
   defineAppHandler,
   readCookie,
+  refuseOtherUser,
   requireScope,
+  sessionUser,
   type AppEnv,
 } from "./principal.ts";
 import { applicationOrigins } from "./security.ts";
+import { sessionCredential } from "./signin-order.ts";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
@@ -431,29 +436,54 @@ auth.post(
   }),
 );
 
-auth.post("/logout", async (context) => {
+/** Ends the session of the browser's cookie, if any, and returns the ID of its user. */
+async function endBrowserSession(context: AuthContext): Promise<string | null> {
   const token = readCookie(context.req.raw, SESSION_COOKIE);
-  if (token) {
-    const [ended] = await deleteSessionByHash.run(context.env.ACCOUNTS, {
-      tokenHash: await sha256(token),
-    });
-    if (ended) {
-      announceAccount(context, ended.user_id);
-    }
+  if (!token) {
+    return null;
   }
-  context.header("Set-Cookie", sessionCookie("", context.env.STAGE !== "local", 0));
+  const [ended] = await deleteSessionByHash.run(context.env.ACCOUNTS, {
+    tokenHash: await sha256(token),
+  });
+  if (!ended) {
+    return null;
+  }
+  closeConnections(context, ended.user_id, sessionCredential(ended.id));
+  return ended.user_id;
+}
+
+auth.post("/logout", async (context) => {
+  const user = await sessionUser(context.req.raw, context.env);
+  const refused = user && refuseOtherUser(context.req.raw, user);
+  if (refused) {
+    return refused;
+  }
+  const userId = await endBrowserSession(context);
+  if (userId) {
+    announceAccount(context, userId);
+  }
+  const secure = context.env.STAGE !== "local";
+  context.header("Set-Cookie", sessionCookie("", secure, 0));
+  context.header("Set-Cookie", profileCookie("", secure, 0), { append: true });
   return context.body(null, 204);
 });
+
+/** Whether the profile cookie names a profile of another account, or one that was deleted. */
+async function hasForeignProfile(context: AuthContext, userId: string): Promise<boolean> {
+  const profileId = cookieProfileId(context.req.raw);
+  if (profileId === null) {
+    return false;
+  }
+  const name = await libraryName(context.env.ACCOUNTS, userId);
+  return !name || !(await context.env.LIBRARIES.getByName(name).hasManagedProfile(profileId));
+}
 
 async function createSession(context: AuthContext, userId: string): Promise<Response> {
   const token = randomToken();
   const deviceChallenge = randomToken();
   const now = Date.now();
   // A browser that signs in again replaces its session rather than adding one.
-  const previous = readCookie(context.req.raw, SESSION_COOKIE);
-  if (previous) {
-    await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(previous) });
-  }
+  await endBrowserSession(context);
   await insertSession.run(context.env.ACCOUNTS, {
     id: crypto.randomUUID(),
     tokenHash: await sha256(token),
@@ -470,14 +500,17 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     userId,
     limit: LIMITS.signedInDevices,
   });
-  context.header(
-    "Set-Cookie",
-    sessionCookie(token, context.env.STAGE !== "local", SESSION_SECONDS),
-  );
+  const secure = context.env.STAGE !== "local";
+  context.header("Set-Cookie", sessionCookie(token, secure, SESSION_SECONDS));
+  if (await hasForeignProfile(context, userId)) {
+    context.header("Set-Cookie", profileCookie("", secure, 0), { append: true });
+  }
   // A browser with Device Bound Session Credentials then exchanges this cookie for a short-lived bound cookie.
   context.header(
     "Secure-Session-Registration",
     registrationHeader(deviceChallenge, await availableAlgorithms(DBSC_ALGORITHMS)),
   );
-  return context.json({ ok: true });
+  return context.json({
+    ok: true,
+  });
 }

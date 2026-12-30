@@ -6,8 +6,9 @@ import {
   type ApiTransport,
   type ClientScope,
 } from "@streamist/client/api-transport";
+import { ACCOUNT_CHANGED, USER_HEADER } from "@streamist/core/primitives";
 import type { RetryReason } from "@streamist/core/request-retry";
-import { getContext, setContext } from "svelte";
+import { getContext, setContext, untrack } from "svelte";
 
 import { sendRequest } from "#platform/request";
 import { scopeFromPath } from "#platform/scope";
@@ -21,6 +22,18 @@ const SIGNED_OUT_SCOPE: ClientScope = {
 
 const ACTIVE_PROFILE_KEY = "streamist:active-profile";
 
+/** Whether the server refused a request because the browser is signed in to another account now. */
+async function isAccountChanged(response: Response): Promise<boolean> {
+  if (response.status !== 409) {
+    return false;
+  }
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: { code?: unknown } } | null;
+  return body?.error?.code === ACCOUNT_CHANGED;
+}
+
 /**
  * Per-document context for communicating with a single account: its URL scope, API transport,
  * scoped storage keys, and active profile. Created by the root layout and passed down via
@@ -29,6 +42,8 @@ const ACTIVE_PROFILE_KEY = "streamist:active-profile";
 export class ClientContext {
   readonly scope: ClientScope;
   readonly api: ApiTransport;
+  /** Returns the ID of the user whose account this page shows, or null while signed out. */
+  signedInUser: () => string | null = () => null;
   /** Active profile ID for API requests. Native pages derive this from the URL and keep it fixed. */
   profile = $state<string | null>(null);
   /**
@@ -48,7 +63,7 @@ export class ClientContext {
         : browser
           ? localStorage.getItem(this.key(ACTIVE_PROFILE_KEY))
           : null;
-    this.api = createApiTransport(
+    const transport = createApiTransport(
       scope,
       () => this.profile,
       ({ reason }, waiting) => {
@@ -59,6 +74,35 @@ export class ClientContext {
       },
       sendRequest,
     );
+    // Native requests name their account in the path, and the host attaches that account's token.
+    this.api = this.choosesProfile ? this.#forUser(transport) : transport;
+  }
+
+  /**
+   * Names this page's user in every request, since the tabs of a browser share one session cookie.
+   * Once another tab has signed in to another account, the server refuses them and the page reloads
+   * for that account. What this page has not sent yet stays stored for its own user.
+   */
+  #forUser(transport: ApiTransport): ApiTransport {
+    return {
+      scope: transport.scope,
+      request: async (path, init = {}) => {
+        const user = untrack(() => this.signedInUser());
+        if (user === null) {
+          return transport.request(path, init);
+        }
+        const headers = new Headers(init.headers);
+        headers.set(USER_HEADER, user);
+        const response = await transport.request(path, {
+          ...init,
+          headers,
+        });
+        if (await isAccountChanged(response)) {
+          location.reload();
+        }
+        return response;
+      },
+    };
   }
 
   /** Whether the client selects its profile in-page (web) rather than via the URL path (native). */

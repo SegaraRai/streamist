@@ -1,2 +1,2 @@
-INSERT INTO playback_tickets (ticket, expires_at)
-VALUES (:ticket, :expiresAt);
+INSERT INTO playback_tickets (ticket, credential, expires_at)
+VALUES (:ticket, :credential, :expiresAt);

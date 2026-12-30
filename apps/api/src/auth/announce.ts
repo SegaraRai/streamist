@@ -7,24 +7,46 @@ import { inBackground } from "../utils.ts";
 import { libraryName } from "./accounts.ts";
 import type { AppEnv } from "./principal.ts";
 
+type BackgroundContext = Pick<Context<{ Bindings: Env }>, "env" | "executionCtx">;
+
 /**
  * Tells the connected devices of an account to read again what they show of it besides the library,
  * such as its settings and sign-ins. Runs after the response, which it neither delays nor fails.
  */
-export function announceAccount(
-  context: Pick<Context<{ Bindings: Env }>, "env" | "executionCtx">,
+export function announceAccount(context: BackgroundContext, userId: string): void {
+  tellLibrary(context, userId, "account.announce_failed", (library) => library.announce("account"));
+}
+
+/**
+ * Closes the playback connections opened with a sign-in that has ended, which would otherwise stay
+ * open and keep controlling the account's playback. Runs after the response.
+ */
+export function closeConnections(
+  context: BackgroundContext,
   userId: string,
+  credential: string,
+): void {
+  tellLibrary(context, userId, "account.disconnect_failed", (library) =>
+    library.closeConnections(credential),
+  );
+}
+
+function tellLibrary(
+  context: BackgroundContext,
+  userId: string,
+  failure: string,
+  tell: (library: ReturnType<Env["LIBRARIES"]["getByName"]>) => Promise<unknown>,
 ): void {
   const { env } = context;
   inBackground(context, async () => {
     try {
       const name = await libraryName(env.ACCOUNTS, userId);
       if (name) {
-        await env.LIBRARIES.getByName(name).announce("account");
+        await tell(env.LIBRARIES.getByName(name));
       }
     } catch (error) {
       console.warn(
-        structuredLog("warn", "account.announce_failed", {
+        structuredLog("warn", failure, {
           userId,
           ...diagnosticError(error),
         }),

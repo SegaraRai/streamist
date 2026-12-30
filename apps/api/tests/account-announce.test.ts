@@ -15,6 +15,7 @@ function open({ refuses = false } = {}) {
   const answer = async () => (refuses ? editConflict("Changed elsewhere") : ok({}));
   const library = {
     announce,
+    closeConnections: async () => {},
     countRequest: async () => 1,
     policy: async () => ({ text: "", version: 0, updatedAt: null }),
     savePolicy: answer,

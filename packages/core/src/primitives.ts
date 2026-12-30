@@ -5,6 +5,15 @@ import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "
 /** API error code returned when what an edit is based on was saved elsewhere since it was read. */
 export const EDIT_CONFLICT = "edit_conflict";
 
+/**
+ * Header naming the user whose page sends a request. The tabs of a browser share one session cookie,
+ * so a page may outlive the sign-in that it was opened with.
+ */
+export const USER_HEADER = "x-streamist-user";
+
+/** API error code returned when the browser is now signed in as another user than `USER_HEADER`. */
+export const ACCOUNT_CHANGED = "account_changed";
+
 /** Maximum length for client-generated IDs (e.g., play IDs and command IDs). */
 export const CLIENT_ID_MAX_LENGTH = 64;
 

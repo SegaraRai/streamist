@@ -9,6 +9,10 @@ import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 const ORIGIN = "https://music.example";
 const RP_ID = "music.example";
 
+/** The only managed profile of the libraries. */
+const OWN_PROFILE = "0197a3a6-6f6c-7000-8000-000000000001";
+const FOREIGN_PROFILE = "0197a3a6-6f6c-7000-8000-000000000002";
+
 const encoder = new TextEncoder();
 
 /** What a browser returns for a new ES256 passkey with user verification and no attestation. */
@@ -83,13 +87,16 @@ async function instance() {
     RP_ID,
     STAGE: "production",
     ACCOUNTS: fakeD1(db),
+    LIBRARIES: {
+      getByName: () => ({ hasManagedProfile: async (id: string) => id === OWN_PROFILE }),
+    },
   } as unknown as Env;
-  const post = (path: string, body: unknown) =>
+  const post = (path: string, body: unknown, cookie?: string) =>
     auth.request(
       path,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(cookie && { cookie }) },
         body: JSON.stringify(body),
       },
       env,
@@ -138,6 +145,32 @@ it("refuses a username that an account has, in any letter case", async () => {
       const response = await post("/register/options", { code: "open", username });
       expect(response.status, username).toBe(409);
     }
+  } finally {
+    db.close();
+  }
+});
+
+it.each([
+  ["forgets the profile of another account", FOREIGN_PROFILE, true],
+  ["keeps a profile of the same account", OWN_PROFILE, false],
+])("%s when a browser signs in", async (_name, profileId, forgets) => {
+  const { db, post } = await instance();
+  try {
+    const started = await post("/register/options", { code: "open", username: "newcomer" });
+    const { challengeId, options } = await started.json<{
+      challengeId: string;
+      options: { challenge: string };
+    }>();
+    const response = await createPasskey(options.challenge);
+    const finished = await post(
+      "/register/verify",
+      { challengeId, response },
+      `streamist_profile=${profileId}`,
+    );
+    expect(finished.status).toBe(200);
+    const cookies = finished.headers.getSetCookie();
+    expect(cookies[0]).toMatch(/^streamist_session=[^;]/u);
+    expect(cookies.some((cookie) => cookie.startsWith("streamist_profile=;"))).toBe(forgets);
   } finally {
     db.close();
   }

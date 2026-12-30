@@ -95,6 +95,12 @@ profiles, remembered devices, sessions and grants, and open invitations. Limits 
 all accounts. Requests exceeding a limit fail with error code `limit_exceeded` and library
 commands are rejected; for sessions, grants, and devices, the oldest entries are evicted instead.
 
+The tabs of a browser share one session cookie, so a page can outlive the sign-in it was opened with.
+Pages therefore name their user in `x-streamist-user`, and the API refuses a request whose user is not
+the signed-in one with HTTP `409` and error code `account_changed`, so that plays and uploads of one
+account never reach another. The page then reloads; it also reloads as soon as another tab signs out
+or signs in to another account. Ending a sign-in closes the playback connections opened with it.
+
 Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.

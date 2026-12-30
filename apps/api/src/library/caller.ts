@@ -2,9 +2,9 @@ import { ProfileIdSchema } from "@streamist/core/library";
 import type { Context, MiddlewareHandler } from "hono";
 
 import type { AppEnv } from "../auth/principal.ts";
-import { readCookie } from "../auth/principal.ts";
 import type { SessionUser } from "../env.ts";
 import { jsonError } from "../utils.ts";
+import { cookieProfileId } from "./profile-cookie.ts";
 import type { LibraryCaller } from "./types.ts";
 
 /** Resolves the requested profile ID from `x-streamist-profile`, falling back to the profile cookie. */
@@ -17,16 +17,7 @@ export function requestedProfileId(request: Request): string | null {
   if (header && ProfileIdSchema.safeParse(header).success) {
     return header;
   }
-  const encoded = readCookie(request, "streamist_profile");
-  if (!encoded) {
-    return null;
-  }
-  try {
-    const candidate = decodeURIComponent(encoded);
-    return ProfileIdSchema.safeParse(candidate).success ? candidate : null;
-  } catch {
-    return null;
-  }
+  return cookieProfileId(request);
 }
 
 /** The library Durable Object of the authenticated account. */

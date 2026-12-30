@@ -55,7 +55,10 @@ import {
 } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
+import { watchStorage } from "#lib/storage-sync.ts";
 import { purgeOfflineFiles } from "#platform/offline-store";
+
+const LAST_SESSION_KEY = "streamist:last-session";
 
 export class ApiRequestError extends LocalizedError {
   readonly status: number;
@@ -121,7 +124,7 @@ export async function getSession(client: ClientContext): Promise<Session | null>
     return session;
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
-      localStorage.removeItem(client.key("streamist:last-session"));
+      localStorage.removeItem(client.key(LAST_SESSION_KEY));
       return null;
     }
     if (error instanceof TypeError) {
@@ -136,13 +139,27 @@ export async function getSession(client: ClientContext): Promise<Session | null>
 
 /** Persists the session in localStorage so the app can open offline. */
 export function rememberSession(client: ClientContext, session: Session): void {
-  localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
+  localStorage.setItem(client.key(LAST_SESSION_KEY), JSON.stringify(session));
+}
+
+/** Invokes `changed` when another tab signs out or signs in to another account than `userId`. */
+export function watchSignIn(client: ClientContext, userId: string, changed: () => void): void {
+  watchStorage(client.key(LAST_SESSION_KEY), () => {
+    if (savedSession(client)?.user.id !== userId) {
+      changed();
+    }
+  });
 }
 
 function savedSession(client: ClientContext): Session | null {
-  const saved = localStorage.getItem(client.key("streamist:last-session"));
+  const saved = localStorage.getItem(client.key(LAST_SESSION_KEY));
   return saved
-    ? unwrap(GetSessionResponseSchema.parse({ ok: true, data: JSON.parse(saved) }))
+    ? unwrap(
+        GetSessionResponseSchema.parse({
+          ok: true,
+          data: JSON.parse(saved),
+        }),
+      )
     : null;
 }
 
@@ -397,7 +414,7 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
   }
   localStorage.removeItem(client.key("streamist:profiles"));
   localStorage.removeItem(client.key("streamist:active-profile"));
-  localStorage.removeItem(client.key("streamist:last-session"));
+  localStorage.removeItem(client.key(LAST_SESSION_KEY));
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.controller?.postMessage({ type: "PURGE_USER", userId });
   }

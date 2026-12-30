@@ -65,7 +65,7 @@ it("issues and consumes single-use playback tickets via Reylo SQL queries", asyn
     } as unknown as DurableObjectState;
 
     const hub = new PlaybackDurableObject(state, {} as never);
-    const ticket = hub.issueTicket();
+    const ticket = hub.issueTicket("session:1");
     expect(ticket).toBeTruthy();
 
     // Missing upgrade header is rejected before consuming the ticket.
@@ -263,6 +263,37 @@ it("preserves playback_devices rows when migrating legacy nullable primary keys"
         db.exec("INSERT INTO playback_devices VALUES (NULL, '', 0)");
       }).toThrow("NOT NULL");
     }
+  } finally {
+    db.close();
+  }
+});
+
+it("closes only the connections and tickets of the sign-in that ended", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const open = (credential: string) => ({
+      deserializeAttachment: () => ({ id: credential, credential, deviceId: null, focusedAt: 0 }),
+      close: vi.fn(),
+    });
+    const ended = open("session:1");
+    const other = open("grant:1");
+    const hub = new PlaybackDurableObject(
+      {
+        storage: {
+          transactionSync: <T>(run: () => T) => run(),
+          sql: createSqlStorage(db),
+        },
+        getWebSockets: () => [ended, other],
+        setWebSocketAutoResponse() {},
+      } as unknown as DurableObjectState,
+      {} as never,
+    );
+    hub.issueTicket("session:1");
+    const kept = hub.issueTicket("grant:1");
+    hub.closeConnections("session:1");
+    expect(ended.close).toHaveBeenCalledOnce();
+    expect(other.close).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT ticket FROM playback_tickets").all()).toEqual([{ ticket: kept }]);
   } finally {
     db.close();
   }

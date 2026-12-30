@@ -707,6 +707,11 @@ export class LibraryDurableObject extends DurableObject<Env> {
     await Promise.all(this.#playbackHubs().map((hub) => hub.disconnect()));
   }
 
+  /** Closes the playback connections that were opened with a sign-in that has ended. */
+  async closeConnections(credential: string): Promise<void> {
+    await Promise.all(this.#playbackHubs().map((hub) => hub.closeConnections(credential)));
+  }
+
   /** Deletes all Durable Object state for this library while preserving its R2 media objects. */
   discard(): Promise<void> {
     return emptyLibrary(this);

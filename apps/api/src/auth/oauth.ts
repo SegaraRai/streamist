@@ -35,7 +35,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog, type OperationContext } from "../ops/observability.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
-import { announceAccount } from "./announce.ts";
+import { announceAccount, closeConnections } from "./announce.ts";
 import {
   clientFailure,
   isMetadataClientId,
@@ -49,6 +49,7 @@ import {
 import { DPOP_ALGORITHMS, dpopProof } from "./dpop.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
+import { grantCredential } from "./signin-order.ts";
 
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = CONNECTED_APP_IDLE_DAYS * 24 * 60 * 60;
@@ -490,6 +491,16 @@ export async function endGrant(env: Env, grantId: string): Promise<void> {
   });
 }
 
+/** Revokes a grant and closes the playback connections that were opened with it. */
+export async function revokeGrant(
+  context: Pick<Context<{ Bindings: Env }>, "env" | "executionCtx">,
+  grantId: string,
+  userId: string,
+): Promise<void> {
+  await endGrant(context.env, grantId);
+  closeConnections(context, userId, grantCredential(grantId));
+}
+
 type OAuthEnv = {
   Bindings: Env;
   /** Set by the app that mounts these routes. */
@@ -863,7 +874,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("invalid_grant", "Refresh token is invalid or expired");
     }
     if (row.replaced_by_hash) {
-      await endGrant(context.env, row.grant_id);
+      await revokeGrant(context, row.grant_id, row.user_id);
       return oauthError("invalid_grant", "Refresh token reuse was detected");
     }
     // Bound refresh tokens require a matching DPoP key. Leave the token intact on mismatch so an
@@ -892,7 +903,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("temporarily_unavailable", "The token could not be renewed now", 503);
     }
     if (!pair) {
-      await endGrant(context.env, row.grant_id);
+      await revokeGrant(context, row.grant_id, row.user_id);
       return oauthError("invalid_grant", "Concurrent refresh token use was detected");
     }
     return context.json(pair, 200, {
@@ -927,7 +938,7 @@ oauth.post("/revoke", limitOAuth, async (context) => {
     tokenHash: await sha256(token),
   });
   if (refresh?.client_id === clientId) {
-    await endGrant(context.env, refresh.grant_id);
+    await revokeGrant(context, refresh.grant_id, refresh.user_id);
     announceAccount(context, refresh.user_id);
   }
   return context.body(null, 200, { "cache-control": "no-store" });

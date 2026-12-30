@@ -61,9 +61,9 @@ import listUserSessions from "../accounts-db/ops/list-user-sessions.sql";
 import renameGrant from "../accounts-db/ops/rename-grant.sql";
 import renamePasskey from "../accounts-db/ops/rename-passkey.sql";
 import updateUserAccount from "../accounts-db/ops/update-user-account.sql";
-import { announcesAccount } from "../auth/announce.ts";
+import { announcesAccount, closeConnections } from "../auth/announce.ts";
 import { instance } from "../auth/members.ts";
-import { changeGrantScope, endGrant, grantClient, optionalScopes } from "../auth/oauth.ts";
+import { changeGrantScope, grantClient, optionalScopes, revokeGrant } from "../auth/oauth.ts";
 import {
   authenticate,
   defineAppHandler,
@@ -78,9 +78,11 @@ import {
   currentSessionFirst,
   isCurrentGrant,
   isCurrentSession,
+  sessionCredential,
 } from "../auth/signin-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { GUIDES, renderGuide } from "../library/guides.ts";
+import { profileCookie } from "../library/profile-cookie.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 import { archiveLink } from "../media/routes.ts";
 import { jsonError } from "../utils.ts";
@@ -193,11 +195,7 @@ management.post(
     if (!data.profiles.some(({ id }) => id === profileId)) {
       return context.json({ error: "Profile not found" }, 404);
     }
-    const secure = context.env.STAGE === "local" ? "" : "; Secure";
-    context.header(
-      "set-cookie",
-      `streamist_profile=${encodeURIComponent(profileId)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
-    );
+    context.header("set-cookie", profileCookie(profileId, context.env.STAGE !== "local"));
     return context.json({
       ok: true,
       data: {
@@ -561,6 +559,7 @@ management.delete(
     if (!session) {
       return context.json({ error: "session not found" }, 404);
     }
+    closeConnections(context, user.id, sessionCredential(session.id));
     return context.json({
       ok: true,
       data: SessionRevokeResultSchema.parse({
@@ -688,7 +687,7 @@ management.delete(
     if (!grant) {
       return context.json({ error: "grant not found" }, 404);
     }
-    await endGrant(context.env, grant.id);
+    await revokeGrant(context, grant.id, user.id);
     return context.json({
       ok: true,
       data: GrantRevokeResultSchema.parse({

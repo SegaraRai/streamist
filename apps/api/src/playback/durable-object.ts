@@ -21,6 +21,7 @@ import type { Env } from "../env.ts";
 import type { ErasedPlays } from "../library/plays.ts";
 import { randomToken } from "../utils.ts";
 import consumeTicket from "./consume-ticket.sql";
+import deleteTickets from "./delete-tickets.sql";
 import getDevice from "./get-device.sql";
 import getSession from "./get-session.sql";
 import insertTicket from "./insert-ticket.sql";
@@ -42,6 +43,8 @@ const DEVICE_RETENTION_MILLIS = 180 * 24 * 60 * 60 * 1000;
 
 interface Attachment {
   id: string;
+  /** The sign-in that opened the connection, which closes with it. */
+  credential: string;
   deviceId: DeviceId | null;
   focusedAt: number;
 }
@@ -80,8 +83,8 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** A single-use ticket for `fetch` to accept a connection with. */
-  issueTicket(): string {
+  /** A single-use ticket for `fetch` to accept a connection of the sign-in `credential` with. */
+  issueTicket(credential: string): string {
     const ticket = randomToken();
     const now = Date.now();
     pruneExpiredTickets.runSync(this.#sql, {
@@ -89,6 +92,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     });
     insertTicket.runSync(this.#sql, {
       ticket,
+      credential,
       expiresAt: now + TICKET_MILLIS,
     });
     return ticket;
@@ -122,6 +126,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     const [client, server] = [pair[0], pair[1]];
     const attachment: Attachment = {
       id: crypto.randomUUID(),
+      credential: consumed.credential,
       deviceId: null,
       focusedAt: 0,
     };
@@ -152,6 +157,18 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   disconnect(): void {
     for (const socket of this.ctx.getWebSockets()) {
       socket.close(1012, "The library was replaced");
+    }
+  }
+
+  /** Closes the connections of a sign-in that has ended, and drops the tickets it has left. */
+  closeConnections(credential: string): void {
+    deleteTickets.runSync(this.#sql, {
+      credential,
+    });
+    for (const socket of this.ctx.getWebSockets()) {
+      if ((socket.deserializeAttachment() as Attachment).credential === credential) {
+        socket.close(1008, "Signed out");
+      }
     }
   }
 

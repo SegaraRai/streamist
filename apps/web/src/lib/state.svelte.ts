@@ -19,6 +19,7 @@ import {
   getSession,
   getSystemReadiness,
   rememberSession,
+  watchSignIn,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -153,6 +154,7 @@ export class AppState {
 
   constructor(client: ClientContext) {
     this.client = client;
+    client.signedInUser = () => this.user?.id ?? null;
     this.device = new DeviceSettingsState(client);
     this.shortcuts = new ShortcutState(this.device);
     this.imports = new ImportState(client, this.device);
@@ -284,7 +286,14 @@ export class AppState {
         return;
       }
       this.#showSession(session);
-      if (!this.client.choosesProfile) {
+      if (this.client.choosesProfile) {
+        watchSignIn(this.client, session.user.id, () => {
+          // Not after signing out here, which leaves for the sign-in page.
+          if (this.user) {
+            location.reload();
+          }
+        });
+      } else {
         // When the URL determines the profile, initialize offline playback before any network request.
         await this.offline.start(session.user.id);
       }

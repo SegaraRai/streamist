@@ -5,6 +5,8 @@ export const PLAYBACK_SCHEMA = `
   );
   CREATE TABLE IF NOT EXISTS playback_tickets (
     ticket TEXT PRIMARY KEY NOT NULL,
+    -- The sign-in that asked for it.
+    credential TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS playback_devices (
@@ -14,19 +16,23 @@ export const PLAYBACK_SCHEMA = `
   );
 `;
 
-/** Initializes playback tables, rebuilding legacy tables whose primary keys lacked `NOT NULL`. */
+/**
+ * Initializes playback tables, rebuilding legacy tables: those whose primary keys lacked
+ * `NOT NULL`, and tickets without a credential.
+ */
 export function preparePlayback(sql: SqlStorage): void {
-  const key = sql
-    .exec<{ name: string; notnull: number }>("PRAGMA table_info(playback_devices)")
-    .toArray()
-    .find(({ name }) => name === "device_id");
+  const columns = (table: string) =>
+    sql.exec<{ name: string; notnull: number }>(`PRAGMA table_info(${table})`).toArray();
+  // Tickets are short-lived; clients whose ticket is dropped simply request a new one.
+  if (!columns("playback_tickets").some(({ name }) => name === "credential")) {
+    sql.exec("DROP TABLE IF EXISTS playback_tickets");
+  }
+  const key = columns("playback_devices").find(({ name }) => name === "device_id");
   if (key?.notnull !== 0) {
     sql.exec(PLAYBACK_SCHEMA);
     return;
   }
-  // Tickets are short-lived; clients whose ticket is dropped simply request a new one.
   sql.exec(`
-    DROP TABLE playback_tickets;
     ALTER TABLE playback_devices RENAME TO old_playback_devices;
     ${PLAYBACK_SCHEMA}
     INSERT INTO playback_devices SELECT device_id, payload, updated_at FROM old_playback_devices;

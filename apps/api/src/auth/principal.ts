@@ -1,3 +1,4 @@
+import { ACCOUNT_CHANGED, USER_HEADER } from "@streamist/core/primitives";
 import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core/scopes";
 import type { Context } from "hono";
 import { createFactory } from "hono/factory";
@@ -19,6 +20,7 @@ import {
 } from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
 import { grantedScopes } from "./scopes.ts";
+import { grantCredential, sessionCredential } from "./signin-order.ts";
 
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
@@ -162,7 +164,7 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
     user,
     scopes: grantedScopes(row.scope, user.owner),
     clientId: row.client_id,
-    credential: `grant:${row.grant_id}`,
+    credential: grantCredential(row.grant_id),
   };
 }
 
@@ -183,9 +185,21 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
           browser: true,
         }),
         clientId: null,
-        credential: `session:${session.sessionId}`,
+        credential: sessionCredential(session.sessionId),
       }
     : null;
+}
+
+/**
+ * Refuses a request of a page that was opened as another user than `user`, so that what it still
+ * holds, such as unsent plays and uploads, cannot end up in the account that is signed in now.
+ */
+export function refuseOtherUser(request: Request, user: SessionUser): Response | null {
+  const expected = request.headers.get(USER_HEADER);
+  if (expected !== null && expected !== user.id) {
+    return jsonError("This browser is signed in to another account now", 409, ACCOUNT_CHANGED);
+  }
+  return null;
 }
 
 export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
@@ -199,6 +213,10 @@ export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
       (await recordUnauthenticatedFailure(context.env, context.req.raw)) ??
       jsonError("Authentication required", 401)
     );
+  }
+  const otherUser = refuseOtherUser(context.req.raw, principal.user);
+  if (otherUser) {
+    return otherUser;
   }
   const limited = limitDaily(context, principal) ?? (await limitPrincipal(context, principal));
   if (limited) {

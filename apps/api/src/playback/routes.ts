@@ -132,7 +132,9 @@ playback.get(
 /** A single-use ticket to open a connection with, valid for a few seconds. */
 playback.post("/tickets", authenticate, requireScope("playback"), async (context) => {
   const profileId = await playbackProfile(context);
-  const ticket = await (await playbackHub(context, profileId)).issueTicket();
+  const ticket = await (
+    await playbackHub(context, profileId)
+  ).issueTicket(context.var.principal.credential);
   const url = new URL("/api/playback/connect", context.env.APP_ORIGIN);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   url.searchParams.set(
