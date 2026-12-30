@@ -43,7 +43,8 @@ impl IntoResponse for AppError {
         let (status, code) = match self {
             Self::Invalid(_) => (StatusCode::BAD_REQUEST, "invalid_job"),
             Self::IdempotencyConflict => (StatusCode::CONFLICT, "idempotency_conflict"),
-            Self::AlreadyRunning => (StatusCode::CONFLICT, "already_running"),
+            // The caller waits for the job as it does for a busy transcoder, then gets its result.
+            Self::AlreadyRunning => (StatusCode::TOO_MANY_REQUESTS, "already_running"),
             Self::Busy => (StatusCode::TOO_MANY_REQUESTS, "busy"),
             Self::SizeLimit => (StatusCode::PAYLOAD_TOO_LARGE, "size_limit"),
             Self::Timeout => (StatusCode::GATEWAY_TIMEOUT, "timeout"),

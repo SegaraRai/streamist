@@ -15,7 +15,7 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -32,10 +32,7 @@ use streamist_media::{
     tags,
 };
 use tempfile::TempDir;
-use tokio::{
-    sync::{Mutex, Semaphore},
-    time::timeout,
-};
+use tokio::{sync::Semaphore, time::timeout};
 use tracing::{info, warn};
 
 use crate::{
@@ -61,7 +58,7 @@ pub struct Executor {
     config: Config,
     client: Client,
     permits: Arc<Semaphore>,
-    jobs: Arc<Mutex<HashMap<String, JobState>>>,
+    jobs: Jobs,
     #[cfg(test)]
     io_counts: Arc<TestIoCounts>,
 }
@@ -82,6 +79,32 @@ enum InputSource<'a> {
 enum JobState {
     Running(u64),
     Completed(u64, Box<JobResult>),
+}
+
+/// The jobs that are running or completed, by ID.
+#[derive(Default)]
+struct Jobs(Mutex<HashMap<String, JobState>>);
+
+impl Jobs {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, JobState>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Forgets a job that is still running when this is dropped. The server drops the job's future when
+/// the caller disconnects, and the caller must then be able to send the job again.
+struct ForgetUnfinished<'a> {
+    jobs: &'a Jobs,
+    job_id: &'a str,
+}
+
+impl Drop for ForgetUnfinished<'_> {
+    fn drop(&mut self) {
+        let mut jobs = self.jobs.lock();
+        if matches!(jobs.get(self.job_id), Some(JobState::Running(_))) {
+            jobs.remove(self.job_id);
+        }
+    }
 }
 
 enum AudioOutcome {
@@ -111,7 +134,7 @@ impl Executor {
         Ok(Self {
             client: http_io::client()?,
             permits: Arc::new(Semaphore::new(config.concurrency)),
-            jobs: Arc::new(Mutex::new(HashMap::new())),
+            jobs: Jobs::default(),
             #[cfg(test)]
             io_counts: Arc::new(TestIoCounts::default()),
             config,
@@ -122,7 +145,7 @@ impl Executor {
         validate_job(&request, self.config.allow_http_localhost)?;
         let fingerprint = fingerprint(&request)?;
         {
-            let mut jobs = self.jobs.lock().await;
+            let mut jobs = self.jobs.lock();
             match jobs.get(&request.job_id) {
                 Some(JobState::Running(saved)) if *saved == fingerprint => {
                     return Err(AppError::AlreadyRunning);
@@ -147,18 +170,20 @@ impl Executor {
             }
         }
 
+        let unfinished = ForgetUnfinished {
+            jobs: &self.jobs,
+            job_id: &request.job_id,
+        };
         let result = self.execute_inner(&request, InputSource::Download).await;
-        match &result {
-            Ok(value) if matches!(value.status, JobStatus::Completed) => {
-                self.jobs.lock().await.insert(
-                    request.job_id.clone(),
-                    JobState::Completed(fingerprint, Box::new(value.clone())),
-                );
-            }
-            _ => {
-                self.jobs.lock().await.remove(&request.job_id);
-            }
+        if let Ok(value) = &result
+            && matches!(value.status, JobStatus::Completed)
+        {
+            self.jobs.lock().insert(
+                request.job_id.clone(),
+                JobState::Completed(fingerprint, Box::new(value.clone())),
+            );
         }
+        drop(unfinished);
 
         if let Some(callback) = &request.callback_url {
             let callback_body = match &result {

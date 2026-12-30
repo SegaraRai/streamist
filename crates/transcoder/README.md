@@ -151,9 +151,11 @@ If `expected_sha256` is given and the input differs, nothing is converted or upl
 | `POST /v1/jobs` | Runs the job and answers with its result |
 
 `job_id` makes a job idempotent within one process: repeating a finished request answers the stored
-result, and reusing the ID for a different request answers 409. The query and fragment of signed
-URLs do not count as a difference, so a retry may carry newly signed ones. Idempotency beyond the
-process is up to the caller. The result is also sent to `callback_url`, if there is one.
+result, repeating a running one answers 429, and reusing the ID for a different request answers 409.
+A job whose caller disconnects is stopped and forgotten, so it can be sent again. The query and
+fragment of signed URLs do not count as a difference, so a retry may carry newly signed ones.
+Idempotency beyond the process is up to the caller. The result is also sent to `callback_url`, if
+there is one.
 
 URLs must use HTTPS, without user information, and redirects are not followed. Signed URLs are never
 logged. At startup the service checks that its encoders work, and exits if they do not.

@@ -831,7 +831,37 @@ async fn rejects_work_instead_of_building_an_unbounded_queue() {
         allow_embedded_cue: false,
     });
     assert!(matches!(executor.execute(job).await, Err(AppError::Busy)));
-    assert!(executor.jobs.lock().await.is_empty());
+    assert!(executor.jobs.lock().is_empty());
+}
+
+#[tokio::test]
+async fn runs_a_job_again_after_its_caller_disconnected() {
+    let server = Server::start(png(120, 80)).await;
+    // Accepts connections and never answers, so the first run stays at its download.
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let executor = Executor::new(config()).unwrap();
+    let inspect = |address| -> JobRequest {
+        serde_json::from_value(serde_json::json!({
+            "job_id": "dropped",
+            "input": { "url": format!("http://{address}/input") },
+            "operation": { "type": "inspect", "kind": "image" },
+        }))
+        .unwrap()
+    };
+
+    let stalled = inspect(silent.local_addr().unwrap());
+    {
+        let mut first = std::pin::pin!(executor.execute(stalled.clone()));
+        let waited = timeout(std::time::Duration::from_millis(100), &mut first).await;
+        assert!(waited.is_err());
+        assert!(matches!(
+            executor.execute(stalled).await,
+            Err(AppError::AlreadyRunning)
+        ));
+    }
+
+    let result = executor.execute(inspect(server.address)).await.unwrap();
+    assert_eq!(result.outputs.len(), 1);
 }
 
 #[tokio::test]
