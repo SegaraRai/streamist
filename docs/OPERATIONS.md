@@ -72,7 +72,8 @@ destructive command requires an explicit environment, account, and confirmation 
 The API Worker backs up the account database and every Library Durable Object daily at 03:15 UTC
 as immutable snapshots in `<prefix>-backups`. Each library backup is a single gzipped JSON file
 containing the schema and all rows. An R2 lifecycle rule configured by `setup.ts` expires backups
-after 90 days; Durable Object point-in-time recovery covers shorter windows. Each run is logged
+after 90 days; Durable Object point-in-time recovery covers shorter windows. Libraries that fail,
+for example because a deployment restarts them, are tried again up to twice. Each run is logged
 in the `backup_runs` table, and the instance owner can inspect the latest run on the Instance
 page, via `streamist backups`, or via the `get_backup_status` agent tool.
 

@@ -20,6 +20,7 @@ import type { Env } from "../env.ts";
 import type { LibraryBackup } from "../library/backup.ts";
 import { sha256Hex } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
+import { structuredLog } from "./observability.ts";
 import { BACKUP_QUIET_MINUTES, BACKUP_TIME_UTC } from "./schedules.config.ts";
 
 const MINUTE_MILLIS = 60 * 1_000;
@@ -28,6 +29,12 @@ const DAY_MILLIS = 24 * 60 * MINUTE_MILLIS;
 
 /** A run that has not finished after this long was stopped: each may take 15 minutes. */
 const RUN_DEADLINE_MILLIS = 20 * MINUTE_MILLIS;
+
+/**
+ * Waits before the libraries that failed are backed up again. A deployment restarts a library, which
+ * stops the backup it is sending, and takes about a minute to reach every library.
+ */
+const RETRY_WAITS_MILLIS = [30 * 1_000, 2 * MINUTE_MILLIS];
 
 /** Backup retention window in milliseconds; matches the R2 lifecycle rule in `setup.ts`. */
 export const BACKUP_RETENTION_MILLIS = BACKUP_RETENTION_DAYS * DAY_MILLIS;
@@ -356,45 +363,58 @@ async function backUpEverything(
       size: d1Backup.size,
     },
   ];
-  const users = await listBackupUsers.run(env.ACCOUNTS);
-  const failures = outcome.failures;
-  for (const user of users) {
-    const userId = user.id;
-    try {
-      const backup = await env.LIBRARIES.getByName(user.durable_object_name).backup();
-      const key = `${root}/users/${userId}/library/${generation}.json.gz`;
-      await writeLibraryBackup(env.BACKUPS, key, backup);
-      objects.push({
-        scope: "user",
-        userId,
-        key,
-        sha256: backup.sha256,
-        size: backup.size,
-      });
-      await writeBackupManifest(
-        env.BACKUPS,
-        `${root}/users/${userId}/manifests/${generation}.json`,
-        {
-          kind: "streamist.user-backup-manifest",
-          schemaVersion: 1,
-          stage: env.STAGE,
-          userId,
-          createdAt,
-          generation,
-          objects: [
-            {
-              key,
-              sha256: backup.sha256,
-              size: backup.size,
-            },
-          ],
-        },
-      );
-      outcome.libraries += 1;
-    } catch (error) {
-      // The other libraries are still backed up.
-      failures.push(`@${user.username}: ${diagnosticError(error).errorMessage}`);
+  const backUpLibrary = async (userId: string, libraryName: string) => {
+    const backup = await env.LIBRARIES.getByName(libraryName).backup();
+    const key = `${root}/users/${userId}/library/${generation}.json.gz`;
+    await writeLibraryBackup(env.BACKUPS, key, backup);
+    const object = {
+      key,
+      sha256: backup.sha256,
+      size: backup.size,
+    };
+    await writeBackupManifest(env.BACKUPS, `${root}/users/${userId}/manifests/${generation}.json`, {
+      kind: "streamist.user-backup-manifest",
+      schemaVersion: 1,
+      stage: env.STAGE,
+      userId,
+      createdAt,
+      generation,
+      objects: [object],
+    });
+    objects.push({
+      scope: "user",
+      userId,
+      ...object,
+    });
+    outcome.libraries += 1;
+  };
+  let pending = await listBackupUsers.run(env.ACCOUNTS);
+  for (let attempt = 0; pending.length > 0; attempt += 1) {
+    const failed: typeof pending = [];
+    outcome.failures = [];
+    for (const user of pending) {
+      try {
+        await backUpLibrary(user.id, user.durable_object_name);
+      } catch (error) {
+        // The other libraries are still backed up.
+        const diagnostic = diagnosticError(error);
+        console.warn(
+          structuredLog("warn", "backup.library_failed", {
+            userId: user.id,
+            attempt,
+            ...diagnostic,
+          }),
+        );
+        failed.push(user);
+        outcome.failures.push(`@${user.username}: ${diagnostic.errorMessage}`);
+      }
     }
+    const wait = RETRY_WAITS_MILLIS[attempt];
+    if (failed.length === 0 || wait === undefined) {
+      break;
+    }
+    await scheduler.wait(wait);
+    pending = failed;
   }
   await writeBackupManifest(env.BACKUPS, `${root}/global/manifests/${generation}.json`, {
     kind: "streamist.backup-manifest",
@@ -403,7 +423,7 @@ async function backUpEverything(
     createdAt,
     generation,
     objects,
-    failures,
+    failures: outcome.failures,
   });
 }
 

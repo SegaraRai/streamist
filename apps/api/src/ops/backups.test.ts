@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { stubFixedLengthStream } from "../../tests/fixed-length-stream.ts";
 import type { Env } from "../env.ts";
@@ -70,11 +70,15 @@ function accounts() {
   return db;
 }
 
-/** Seeds an instance with two members where the library of `broken` throws on backup. */
-function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
+/**
+ * Seeds an instance with two members where the library of `broken` throws on its first `failures`
+ * backups.
+ */
+function instance(db: DatabaseSync, refuse?: RegExp, broken = "b", failures = Infinity) {
   db.exec(`INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
     VALUES ('a','a','A','lib-a',1,1,1), ('b','b','B','lib-b',1,1,0)`);
   const written: string[] = [];
+  let failed = 0;
   const env = {
     STAGE: "production",
     ACCOUNTS: fakeD1(db, refuse),
@@ -89,7 +93,8 @@ function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
     LIBRARIES: {
       getByName: (name: string) => ({
         async backup() {
-          if (name === `lib-${broken}`) {
+          if (name === `lib-${broken}` && failed < failures) {
+            failed += 1;
             throw new Error("Durable Object exceeded its CPU time limit and was reset.");
           }
           return { body: new Response("{}").body, size: 2, sha256: "00" };
@@ -100,8 +105,18 @@ function instance(db: DatabaseSync, refuse?: RegExp, broken = "b") {
   return { env, written };
 }
 
-beforeAll(stubFixedLengthStream);
+const wait = vi.fn(async () => {});
+
+beforeAll(() => {
+  stubFixedLengthStream();
+  vi.stubGlobal("scheduler", { wait });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+beforeEach(() => {
+  wait.mockClear();
+});
 afterAll(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -152,6 +167,19 @@ it("records a partial backup when one library fails and reports the failure to t
     lastSucceededAt: null,
   });
   expect(status.latest?.finishedAt).not.toBeNull();
+  expect(wait).toHaveBeenCalledTimes(2);
+});
+
+it("backs up again only the library that failed, such as during a deployment", async () => {
+  const { env, written } = instance(accounts(), undefined, "a", 1);
+  await runScheduledBackups(env, Date.now());
+  expect(wait).toHaveBeenCalledTimes(1);
+  expect(
+    written.filter((key) => key.includes("/library/")).map((key) => key.split("/").at(-3)),
+  ).toEqual(["b", "a"]);
+  expect(await backupStatus(env.ACCOUNTS, Date.now())).toMatchObject({
+    latest: { outcome: "succeeded", libraries: 2, failures: [] },
+  });
 });
 
 it("records a failed backup while preserving the previous lastSucceededAt timestamp", async () => {
