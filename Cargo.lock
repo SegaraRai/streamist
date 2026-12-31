@@ -5136,7 +5136,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "streamist-library"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "form_urlencoded",
  "rusqlite",
@@ -5148,7 +5148,7 @@ dependencies = [
 
 [[package]]
 name = "streamist-media"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "ape-decoder",
  "bytemuck",
@@ -5172,7 +5172,7 @@ dependencies = [
 
 [[package]]
 name = "streamist-media-sys"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "cc",
  "cmake",
@@ -5180,7 +5180,7 @@ dependencies = [
 
 [[package]]
 name = "streamist-native"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "android-native-keyring-store",
  "axum",
@@ -5228,7 +5228,7 @@ dependencies = [
 
 [[package]]
 name = "streamist-search"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
@@ -5237,11 +5237,11 @@ dependencies = [
 
 [[package]]
 name = "streamist-tak"
-version = "0.12.1"
+version = "0.13.0"
 
 [[package]]
 name = "streamist-transcoder"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "axum",
  "crc32fast",
@@ -5265,7 +5265,7 @@ dependencies = [
 
 [[package]]
 name = "streamist-tta"
-version = "0.12.1"
+version = "0.13.0"
 
 [[package]]
 name = "strength_reduce"
@@ -5913,7 +5913,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-streamist-playback"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -5921,7 +5921,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-streamist-update"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "serde",
  "tauri",

@@ -1,5 +1,36 @@
 # @streamist/api
 
+## 0.13.0
+
+### Minor Changes
+
+- The language of an album, a track or an artist now says that it is the language of its title or name, not of its lyrics: "Title language" and "Name language" in the edit dialogs, `titleLanguage` and `nameLanguage` for the CLI (`--set titleLanguage=ja`) and agents, and `title_language`, `title_language_from_album` and `name_language` in SQL queries. Commands and queries that use `language` have to be changed; what you have set is kept.
+
+- Added two guides: `streamist` (covering what can be undone, user-only actions, apps, and updating—referenced in MCP server instructions so agents can answer questions about Streamist itself) and `metadata` (recommendations for album, track, and artist metadata including editions, sort names, release dates, and tags). Read them with `streamist guide streamist` and `streamist guide metadata`.
+
+### Patch Changes
+
+- A tab left open after signing in to another account in the same browser no longer sends its plays and uploads to that account. It reloads for the account that is signed in.
+
+- The dialog that edits an artist calls the name "Name" instead of "Title".
+
+- The play buttons of albums, artists, playlists and the Tracks page pause and resume while what they show is in the queue, instead of starting it over.
+
+- An import no longer fails with "job is already running" when the connection to the transcoder drops, such as during a deployment: the file is converted again.
+
+- Registering with an invitation works again: every username was refused as already taken.
+
+- Previous on the first track goes back to the track that played before the queue started over, and to the last track while repeating.
+
+- Signing out a browser or an app also closes its connection to the account's playback, and signing in to another account no longer keeps the profile chosen before.
+
+- Adding albums no longer changes the albums for today on the home page. They are picked from the albums that were in the library at midnight.
+
+- A backup tries each library that failed again, up to twice, so that a deployment in the middle no longer leaves a library without its daily backup.
+
+- Updated dependencies:
+  - @streamist/core@0.13.0
+
 ## 0.12.1
 
 ### Patch Changes
