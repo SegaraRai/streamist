@@ -316,6 +316,21 @@ export const previewScenarios: readonly PreviewScenario[] = [
     },
   },
   {
+    id: "settings-update-older-server",
+    category: "settings",
+    title: "App update: older server",
+    description: "The Windows app found a version that its server does not run yet.",
+    href: "/settings#about",
+    online: true,
+    devices: [],
+    account: "typical",
+    appUpdate: {
+      version: "99.0.0",
+      installs: true,
+      reopens: true,
+    },
+  },
+  {
     id: "settings-update-portable",
     category: "settings",
     title: "App update: portable, older server",

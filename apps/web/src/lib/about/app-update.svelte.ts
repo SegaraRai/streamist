@@ -14,6 +14,16 @@ export class AppUpdate {
   /** Download progress percentage while an update is downloading. */
   progress = $state<number | null>(null);
 
+  readonly #refreshServerVersion: () => Promise<void>;
+
+  /**
+   * `refreshServerVersion` reads the version of the server again, which decides whether to recommend
+   * an update. It must not reject.
+   */
+  constructor(refreshServerVersion: () => Promise<void>) {
+    this.#refreshServerVersion = refreshServerVersion;
+  }
+
   async start(): Promise<void> {
     this.supported = await canUpdate();
     if (!this.supported) {
@@ -35,7 +45,8 @@ export class AppUpdate {
     }
     this.checking = true;
     try {
-      this.available = await checkForUpdate();
+      const [available] = await Promise.all([checkForUpdate(), this.#refreshServerVersion()]);
+      this.available = available;
       this.upToDate = this.available === null;
     } finally {
       this.checking = false;

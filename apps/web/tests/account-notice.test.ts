@@ -90,6 +90,7 @@ it("reads the account, its profiles, and what pages show of it again once told",
   app.noticed({ type: "account" });
   expect(outdate).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(app.user?.displayName).toBe("After"));
+  expect(app.serverVersion).toBe("1.0.0");
   expect(app.profiles.map(({ name }) => name)).toEqual(["After", "Kids"]);
 });
 

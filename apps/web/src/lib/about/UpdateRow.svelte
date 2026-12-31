@@ -6,7 +6,7 @@
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
-  import { isServerOlder, releaseUrl } from "./app-update.svelte.ts";
+  import { releaseUrl } from "./app-update.svelte.ts";
 
   const app = useApp();
   const update = app.update;
@@ -41,8 +41,10 @@
       <p {...style("tabular-nums item-row-description")} role="status">
         {#if update.progress !== null}
           {$t`Downloading: ${update.progress}%`}
+        {:else if update.checking}
+          {$t`Looking for updates…`}
         {:else if available}
-          {#if app.serverVersion && isServerOlder(app.serverVersion, available.version)}
+          {#if app.serverVersion && app.serverBehindUpdate}
             {$t`Your server still runs ${app.serverVersion}. Update it first, or some things may not work.`}
           {:else if available.reopens}
             {$t`Streamist closes for the update and opens again.`}
@@ -51,8 +53,6 @@
           {:else}
             {$t`Download the portable archive and replace your current installation.`}
           {/if}
-        {:else if update.checking}
-          {$t`Looking for updates…`}
         {:else if update.upToDate}
           {$t`This is the latest version.`}
         {:else}
@@ -75,28 +75,39 @@
         </p>
       {/if}
     </div>
-    {#if available?.installs}
-      <button
-        {...style("button-primary button-fit")}
-        type="button"
-        disabled={update.progress !== null}
-        onclick={() => {
-          void run(() => update.install(), msg`Could not install the update. Try again later.`);
-        }}
-      >
-        {update.progress === null ? $t`Update now` : $t`Updating…`}
-      </button>
-    {:else if !available}
-      <button
-        {...style("button-secondary button-fit")}
-        type="button"
-        disabled={update.checking}
-        onclick={() => {
-          void run(() => update.check(), msg`Could not check for updates. Try again later.`);
-        }}
-      >
-        {$t`Check for updates`}
-      </button>
-    {/if}
+    <div
+      {...style(
+        "item-row-actions",
+        // Two buttons leave no room for the text on a narrow screen, so they go below it.
+        available?.installs &&
+          app.serverBehindUpdate &&
+          "max-split:mt-1 max-split:pl-10.5 max-split:basis-full max-split:flex-row-reverse max-split:justify-end",
+      )}
+    >
+      {#if !available || app.serverBehindUpdate}
+        <button
+          {...style("button-secondary button-fit")}
+          type="button"
+          disabled={update.checking || update.progress !== null}
+          onclick={() => {
+            void run(() => update.check(), msg`Could not check for updates. Try again later.`);
+          }}
+        >
+          {available ? $t`Check again` : $t`Check for updates`}
+        </button>
+      {/if}
+      {#if available?.installs}
+        <button
+          {...style("button-primary button-fit")}
+          type="button"
+          disabled={update.progress !== null}
+          onclick={() => {
+            void run(() => update.install(), msg`Could not install the update. Try again later.`);
+          }}
+        >
+          {update.progress === null ? $t`Update now` : $t`Updating…`}
+        </button>
+      {/if}
+    </div>
   </div>
 {/if}

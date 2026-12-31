@@ -9,7 +9,6 @@
 
   import FixtureAccountMenu from "#fixtures/AccountMenu.svelte";
   import { fixturesEnabled } from "#fixtures/playback";
-  import { isServerOlder } from "#lib/about/app-update.svelte.ts";
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
@@ -117,7 +116,7 @@
     app.canManageLibrary &&
       app.update.available !== null &&
       app.serverVersion !== undefined &&
-      !isServerOlder(app.serverVersion, app.update.available.version),
+      !app.serverBehindUpdate,
   );
   const accountName = $derived(viewer?.displayName ?? $t`Account`);
   const links = $derived([

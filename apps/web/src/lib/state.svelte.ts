@@ -9,7 +9,7 @@ import type { PlaybackSummary } from "@streamist/core/playback";
 import type { ClientNotice } from "@streamist/player/connect";
 import { getContext, setContext, untrack } from "svelte";
 
-import { AppUpdate } from "#lib/about/app-update.svelte.ts";
+import { AppUpdate, isServerOlder } from "#lib/about/app-update.svelte.ts";
 import {
   ApiRequestError,
   flushLibraryCommands,
@@ -81,7 +81,7 @@ export class AppState {
   readonly uploads: UploadQueue = new UploadQueue(this);
   /** Active image and attachment uploads for library items. */
   readonly files: FileUploads = new FileUploads(this);
-  readonly update: AppUpdate = new AppUpdate();
+  readonly update: AppUpdate = new AppUpdate(() => this.#refreshServerVersion());
   readonly unsaved: UnsavedChanges = new UnsavedChanges();
 
   user = $state<User | null>(null);
@@ -130,6 +130,7 @@ export class AppState {
   #libraryPull: Promise<void> | null = null;
   /** Number of times the account was read again, to show only the last answer. */
   #accountReads = 0;
+  #serverVersionRead: Promise<void> | null = null;
 
   /**
    * Whether readiness should be polled periodically. Otherwise it is checked on startup, on tab
@@ -186,6 +187,16 @@ export class AppState {
 
   get canManageLibrary(): boolean {
     return this.activeProfile?.kind !== "managed";
+  }
+
+  /** Whether the server is older than the available app update, and should be updated first. */
+  get serverBehindUpdate(): boolean {
+    const { available } = this.update;
+    return (
+      available !== null &&
+      this.serverVersion !== undefined &&
+      isServerOlder(this.serverVersion, available.version)
+    );
   }
 
   formatCount(value: number): string {
@@ -269,6 +280,15 @@ export class AppState {
         void this.refreshMediaReadiness();
       }
     });
+    // Whoever was told to update the server first may come back from doing so. A window that was only
+    // covered by another gets the focus without a change of visibility.
+    const returned = () => {
+      if (this.#visible && this.serverBehindUpdate) {
+        void this.#refreshServerVersion();
+      }
+    };
+    document.addEventListener("visibilitychange", returned);
+    window.addEventListener("focus", returned);
     $effect.root(() => {
       $effect(() => {
         const timer =
@@ -518,7 +538,29 @@ export class AppState {
   #showSession(session: Session): void {
     this.user = session.user;
     this.instanceOwner = session.instanceOwner;
+    this.serverVersion = session.serverVersion;
     rememberSession(this.client, session);
+  }
+
+  /** Reads the server's version again. Keeps the known one while the server cannot be reached. */
+  #refreshServerVersion(): Promise<void> {
+    return (this.#serverVersionRead ??= this.#readServerVersion().finally(() => {
+      this.#serverVersionRead = null;
+    }));
+  }
+
+  async #readServerVersion(): Promise<void> {
+    if (!this.user) {
+      return;
+    }
+    try {
+      const session = await getSession(this.client);
+      if (session && this.user) {
+        this.serverVersion = session.serverVersion;
+      }
+    } catch (error) {
+      console.warn("Could not read the version of the server", error);
+    }
   }
 
   async refreshProfiles(): Promise<void> {

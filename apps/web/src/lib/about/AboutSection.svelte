@@ -16,6 +16,7 @@
   } = $props();
 
   const client = useClient();
+  const versionsDiffer = $derived(Boolean(serverVersion) && serverVersion !== appVersion);
 </script>
 
 <SettingsSection id="about" title={$t`About Streamist`}>
@@ -24,18 +25,28 @@
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--info")}></span>
       </span>
-      <div {...style("item-row-content")}>
-        <strong>
-          {$t`Version`}
-        </strong>
+      <!-- Two versions leave no room for the name on a narrow screen, so they go below it. -->
+      <div
+        {...style(versionsDiffer ? "item-row-body" : "flex min-w-0 flex-1 items-center gap-x-3.5")}
+      >
+        <div {...style("item-row-content")}>
+          <strong>
+            {$t`Version`}
+          </strong>
+        </div>
+        <span
+          {...style(
+            "pr-2.5 text-right text-muted tabular-nums select-text",
+            versionsDiffer && "max-split:text-left",
+          )}
+        >
+          {#if serverVersion && versionsDiffer}
+            {$t`This app ${appVersion} · Server ${serverVersion}`}
+          {:else}
+            {appVersion}
+          {/if}
+        </span>
       </div>
-      <span {...style("pr-2.5 text-right text-muted tabular-nums select-text")}>
-        {#if serverVersion && serverVersion !== appVersion}
-          {$t`This app ${appVersion} · Server ${serverVersion}`}
-        {:else}
-          {appVersion}
-        {/if}
-      </span>
     </div>
     <UpdateRow />
     <a {...style("item-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
