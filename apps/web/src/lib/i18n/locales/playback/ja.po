@@ -166,7 +166,7 @@ msgstr "再生アクティビティ"
 #: src/lib/playback/FullPlayerShowcase.svelte:78
 #: src/lib/playback/NowPlayingOverview.svelte:113
 #: src/lib/playback/PlaybackContextSections.svelte:29
-#: src/lib/playback/Player.svelte:459
+#: src/lib/playback/Player.svelte:445
 msgid "Lyrics"
 msgstr "歌詞"
 
@@ -233,7 +233,7 @@ msgstr "再生中の曲はありません"
 #: src/lib/playback/FullPlayer.svelte:76
 #: src/lib/playback/FullPlayer.svelte:330
 #: src/lib/playback/FullPlayerShowcase.svelte:96
-#: src/lib/playback/Player.svelte:446
+#: src/lib/playback/Player.svelte:456
 msgid "Now Playing"
 msgstr "再生中"
 
@@ -372,7 +372,7 @@ msgstr "前へ"
 #: src/lib/playback/FullPlayerShowcase.svelte:171
 #: src/lib/playback/FullPlayerShowcase.svelte:275
 #: src/lib/playback/PlaybackSidePanel.svelte:137
-#: src/lib/playback/Player.svelte:470
+#: src/lib/playback/Player.svelte:469
 msgid "Queue"
 msgstr "キュー"
 
@@ -476,7 +476,7 @@ msgstr "次に再生する曲"
 msgid "View all"
 msgstr "すべて表示"
 
-#: src/lib/playback/Player.svelte:507
+#: src/lib/playback/Player.svelte:508
 msgid "Volume"
 msgstr "音量"
 

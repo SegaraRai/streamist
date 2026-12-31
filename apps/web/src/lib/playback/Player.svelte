@@ -439,20 +439,6 @@
           playbackFooterTransition.for("extra"),
         )}
       >
-        <PlaybackDevicePicker placement="above" />
-        <button
-          {...style("button-icon aria-expanded:text-accent-text")}
-          type="button"
-          aria-label={$t`Now Playing`}
-          aria-expanded={
-            playback.mode === "desktop-panel" && app.player.ui.panelView === "now-playing"
-          }
-          onclick={() => {
-            app.player.ui.togglePanel("now-playing");
-          }}
-        >
-          <span {...style("icon-lucide--panel-right-open text-xl")}></span>
-        </button>
         <button
           {...style("button-icon")}
           type="button"
@@ -467,6 +453,19 @@
         <button
           {...style("button-icon aria-expanded:text-accent-text")}
           type="button"
+          aria-label={$t`Now Playing`}
+          aria-expanded={
+            playback.mode === "desktop-panel" && app.player.ui.panelView === "now-playing"
+          }
+          onclick={() => {
+            app.player.ui.togglePanel("now-playing");
+          }}
+        >
+          <span {...style("icon-lucide--panel-right-open text-xl")}></span>
+        </button>
+        <button
+          {...style("button-icon aria-expanded:text-accent-text")}
+          type="button"
           aria-label={$t`Queue`}
           aria-expanded={
             playback.mode === "desktop-panel" && app.player.ui.panelView !== "now-playing"
@@ -477,6 +476,7 @@
         >
           <span {...style("icon-lucide--list-music text-xl")}></span>
         </button>
+        <PlaybackDevicePicker placement="above" />
         <div
           {...style("flex min-w-0 items-center gap-1.5")}
           onwheel={(event) => {
@@ -494,6 +494,7 @@
           >
             <span
               {...style(
+                "text-xl",
                 playback.volume === 0
                   ? "icon-ui--volume-mute"
                   : playback.volume < 0.5

@@ -166,7 +166,7 @@ msgstr "Listening activity"
 #: src/lib/playback/FullPlayerShowcase.svelte:78
 #: src/lib/playback/NowPlayingOverview.svelte:113
 #: src/lib/playback/PlaybackContextSections.svelte:29
-#: src/lib/playback/Player.svelte:459
+#: src/lib/playback/Player.svelte:445
 msgid "Lyrics"
 msgstr "Lyrics"
 
@@ -233,7 +233,7 @@ msgstr "Nothing playing"
 #: src/lib/playback/FullPlayer.svelte:76
 #: src/lib/playback/FullPlayer.svelte:330
 #: src/lib/playback/FullPlayerShowcase.svelte:96
-#: src/lib/playback/Player.svelte:446
+#: src/lib/playback/Player.svelte:456
 msgid "Now Playing"
 msgstr "Now Playing"
 
@@ -372,7 +372,7 @@ msgstr "Previous"
 #: src/lib/playback/FullPlayerShowcase.svelte:171
 #: src/lib/playback/FullPlayerShowcase.svelte:275
 #: src/lib/playback/PlaybackSidePanel.svelte:137
-#: src/lib/playback/Player.svelte:470
+#: src/lib/playback/Player.svelte:469
 msgid "Queue"
 msgstr "Queue"
 
@@ -476,7 +476,7 @@ msgstr "Upcoming tracks"
 msgid "View all"
 msgstr "View all"
 
-#: src/lib/playback/Player.svelte:507
+#: src/lib/playback/Player.svelte:508
 msgid "Volume"
 msgstr "Volume"
 
