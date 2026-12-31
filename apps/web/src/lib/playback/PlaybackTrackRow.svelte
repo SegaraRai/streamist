@@ -14,12 +14,15 @@
 
   let {
     track,
+    current = false,
     playing = false,
     showDuration = false,
     onplay,
     actions,
   }: {
     track: Track;
+    /** Whether this row's track is the current one, playing or paused. */
+    current?: boolean;
     /** Whether this row's track is playing, so that `onplay` pauses it. */
     playing?: boolean;
     showDuration?: boolean;
@@ -55,7 +58,7 @@
     />
     <span
       {...style(
-        "absolute inset-0 grid place-items-center text-white bg-black/55 opacity-0 transition-opacity motion-reduce:transition-none",
+        "absolute inset-0 grid place-items-center text-white bg-black/50 opacity-0 transition-opacity motion-reduce:transition-none",
         "data-[playing=true]:opacity-100",
         { [trackRow("or(focus-within,hover)")]: "opacity-100" },
       )}
@@ -71,7 +74,7 @@
       ></span>
       {#if playing}
         <PlayingBars
-          {...style("text-lg [grid-area:1/1]", {
+          {...style("text-lg text-accent-text [grid-area:1/1]", {
             [trackRow("or(focus-within,hover)")]: "opacity-0",
           })}
         />
@@ -82,6 +85,7 @@
     <button
       {...style(
         "line-clamp-2 max-w-full p-0 justify-self-start text-left text-sm leading-tight font-bold bg-transparent",
+        current && "text-accent-text",
       )}
       type="button"
       tabindex="-1"

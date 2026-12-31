@@ -405,7 +405,7 @@
                 ></span>
                 {#if playing}
                   <PlayingBars
-                    {...style("text-lg transition-opacity [grid-area:1/1]", {
+                    {...style("text-lg text-accent-text transition-opacity [grid-area:1/1]", {
                       [trackRow("or(focus-within,hover)")]: "opacity-0",
                     })}
                   />

@@ -19,12 +19,12 @@ msgstr ""
 msgid "{0} of {1}"
 msgstr "{0} / {1}"
 
-#: src/lib/playback/PlaybackQueue.svelte:82
+#: src/lib/playback/PlaybackQueue.svelte:83
 msgid "{total, plural, one {# track} other {# tracks}}"
 msgstr "{total, plural, other {#曲}}"
 
 #. placeholder {0}: track.title
-#: src/lib/playback/PlaybackQueue.svelte:128
+#: src/lib/playback/PlaybackQueue.svelte:129
 msgid "Actions for {0}"
 msgstr "{0}の操作"
 
@@ -181,11 +181,11 @@ msgstr "歌詞と詳細"
 msgid "Lyrics are not available for this track."
 msgstr "この曲の歌詞はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:176
+#: src/lib/playback/PlaybackQueue.svelte:177
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/playback/PlaybackQueue.svelte:158
+#: src/lib/playback/PlaybackQueue.svelte:159
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
@@ -217,11 +217,11 @@ msgstr "再生履歴はまだありません。"
 msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:205
+#: src/lib/playback/PlaybackQueue.svelte:206
 msgid "Nothing is queued after this track."
 msgstr "この曲の後に再生する曲はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:203
+#: src/lib/playback/PlaybackQueue.svelte:204
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
@@ -284,7 +284,7 @@ msgid "Pause"
 msgstr "一時停止"
 
 #. placeholder {0}: track.title
-#: src/lib/playback/PlaybackTrackRow.svelte:47
+#: src/lib/playback/PlaybackTrackRow.svelte:50
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -301,11 +301,11 @@ msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: track.title
-#: src/lib/playback/PlaybackTrackRow.svelte:47
+#: src/lib/playback/PlaybackTrackRow.svelte:50
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:144
+#: src/lib/playback/PlaybackQueue.svelte:145
 msgid "Play next"
 msgstr "次に再生"
 
@@ -384,7 +384,7 @@ msgstr "キューと再生履歴"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
-#: src/lib/playback/PlaybackQueue.svelte:186
+#: src/lib/playback/PlaybackQueue.svelte:187
 msgid "Remove"
 msgstr "削除"
 
@@ -452,7 +452,7 @@ msgstr "「<0>{0}</0>」のこの再生の記録を消去します。この操�
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
-#: src/lib/playback/PlaybackQueue.svelte:207
+#: src/lib/playback/PlaybackQueue.svelte:208
 msgid "This track repeats."
 msgstr "この曲を繰り返し再生します。"
 
@@ -464,11 +464,11 @@ msgstr "曲の詳細"
 msgid "Unmute"
 msgstr "ミュート解除"
 
-#: src/lib/playback/PlaybackQueue.svelte:79
+#: src/lib/playback/PlaybackQueue.svelte:80
 msgid "Up next"
 msgstr "次に再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:97
+#: src/lib/playback/PlaybackQueue.svelte:98
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 

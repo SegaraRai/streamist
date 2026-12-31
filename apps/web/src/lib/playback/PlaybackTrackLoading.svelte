@@ -1,5 +1,11 @@
 <script lang="ts">
   import { style } from "stillwind/svelte";
+
+  let {
+    showDuration = false,
+  }: {
+    showDuration?: boolean;
+  } = $props();
 </script>
 
 <!-- Skeleton placeholder for a loading `PlaybackTrackRow`; each bar matches its text line height. -->
@@ -13,6 +19,11 @@
       <span {...style("h-2.5 w-2/5 bg-raised rounded-full")}></span>
     </small>
   </div>
-  <!-- Show the menu button placeholder by default only on non-hover (touch) devices. -->
-  <span {...style("hidden mr-3 h-1 w-4 bg-raised rounded-full hoverless:block")}></span>
+  {#if showDuration}
+    <span {...style("h-2.5 w-7 flex-none bg-raised rounded-full")}></span>
+  {/if}
+  <!-- The menu button takes its space everywhere, but is seen by default only on non-hover (touch) devices. -->
+  <span {...style("grid w-9 flex-none place-items-center")}>
+    <span {...style("hidden h-1 w-4 bg-raised rounded-full hoverless:block")}></span>
+  </span>
 </div>

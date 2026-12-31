@@ -58,6 +58,7 @@
       </h2>
       <PlaybackTrackRow
         {track}
+        current
         playing={playback.playing}
         showDuration
         onplay={() => {
@@ -189,7 +190,7 @@
               {/snippet}
             </PlaybackTrackRow>
           {:else}
-            <PlaybackTrackLoading />
+            <PlaybackTrackLoading showDuration />
           {/if}
         </div>
       {:else}
