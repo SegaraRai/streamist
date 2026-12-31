@@ -165,34 +165,34 @@ it("GET /library/jobs rejects invalid limit or cursor parameters", async () => {
   }
 });
 
-it("GET /manage/library/artist-merge-preview validates artist IDs and preserveCreditedAs", async () => {
+it("POST /manage/library/artist-merge-preview validates artist IDs and preserveCreditedAs", async () => {
   const opened = await account(2);
   const [source, target] = opened.ids as [string, string];
-  const preview = (query: Record<string, string>) =>
-    browserRequest(
-      opened,
-      "GET",
-      `/manage/library/artist-merge-preview?${String(new URLSearchParams(query))}`,
-    );
+  const preview = (merge: object) =>
+    browserRequest(opened, "POST", "/manage/library/artist-merge-preview", {
+      body: JSON.stringify(merge),
+    });
   const artists = { sourceArtistId: source, targetArtistId: target };
-  for (const query of [
+  for (const merge of [
     artists,
-    { ...artists, preserveCreditedAs: "true" },
-    { ...artists, preserveCreditedAs: "false" },
-    { ...artists, preserveCreditedAs: "maybe" },
+    { ...artists, preserveCreditedAs: true },
+    { ...artists, preserveCreditedAs: false },
   ]) {
-    const { status, body } = await preview(query);
+    const { status, body } = await preview(merge);
     expect(status).toBe(200);
-    // The preview is the whole answer, without an envelope.
-    expect(body).toMatchObject({ revision: 2, removedArtist: { id: source } });
+    expect(body).toMatchObject({
+      ok: true,
+      data: { revision: 2, removedArtist: { id: source } },
+    });
   }
-  for (const query of [
+  for (const merge of [
     {},
+    { ...artists, preserveCreditedAs: "maybe" },
     { sourceArtistId: source },
     { sourceArtistId: source, targetArtistId: "x" },
     { sourceArtistId: source, targetArtistId: source },
-  ] as Record<string, string>[]) {
-    expect((await preview(query)).status, JSON.stringify(query)).toBe(400);
+  ]) {
+    expect((await preview(merge)).status, JSON.stringify(merge)).toBe(400);
   }
   expect(
     (

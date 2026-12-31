@@ -265,15 +265,27 @@ const ArtistDeleteCommandSchema = z.object({
   artistId: ArtistIdSchema,
 });
 
+/** Fields shared by the artist merge preview request and the merge command. */
+const artistMergeFields = {
+  sourceArtistId: ArtistIdSchema,
+  targetArtistId: ArtistIdSchema,
+  /** Keep the source artist's name as `creditedAs` on credits that had none (default true). */
+  preserveCreditedAs: z.boolean().optional(),
+};
+
+const artistsDiffer = (merge: { sourceArtistId: string; targetArtistId: string }) =>
+  merge.sourceArtistId !== merge.targetArtistId;
+
+export const ArtistMergeRequestSchema = z
+  .object(artistMergeFields)
+  .refine(artistsDiffer, "Artists must differ");
+
 export const ArtistMergeCommandSchema = z
   .object({
     type: z.literal("artist.merge"),
-    sourceArtistId: ArtistIdSchema,
-    targetArtistId: ArtistIdSchema,
-    /** Keep the source artist's name as `creditedAs` on credits that had none (default true). */
-    preserveCreditedAs: z.boolean().optional(),
+    ...artistMergeFields,
   })
-  .refine((value) => value.sourceArtistId !== value.targetArtistId, "Artists must differ");
+  .refine(artistsDiffer, "Artists must differ");
 
 const splitCredit = ArtistCreditInputSchema.shape;
 

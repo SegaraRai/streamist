@@ -245,9 +245,9 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
   async function preview<T>(
     schema: z.ZodType<T>,
     path: string,
-    body?: unknown,
+    body: unknown,
   ): Promise<{ preview: T } | { refusal: AgentToolResult }> {
-    const response = await send(path, body ? "POST" : "GET", body);
+    const response = await send(path, "POST", body);
     if (response.status === 422) {
       const { error } = z
         .object({
@@ -333,25 +333,24 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
       offset = 0,
       limit = 25,
     }) {
-      const params = new URLSearchParams({
-        sourceArtistId,
-        targetArtistId,
-      });
-      if (!preserveCreditedAs) {
-        params.set("preserveCreditedAs", "false");
-      }
-      const impact = ArtistMergePreviewSchema.parse(
-        await request("/manage/library/artist-merge-preview?" + params),
+      const answer = await preview(
+        ArtistMergePreviewSchema,
+        "/manage/library/artist-merge-preview",
+        {
+          sourceArtistId,
+          targetArtistId,
+          preserveCreditedAs,
+        },
       );
-      if (
-        impact.removedArtist.id !== sourceArtistId ||
-        impact.retainedArtist.id !== targetArtistId
-      ) {
+      if ("refusal" in answer) {
+        return answer.refusal;
+      }
+      const { revision, removedArtist, retainedArtist, albums, tracks, images } = answer.preview;
+      if (removedArtist.id !== sourceArtistId || retainedArtist.id !== targetArtistId) {
         return err({
           outcome: "invalid_preview",
         });
       }
-      const { revision, removedArtist, retainedArtist, albums, tracks, images } = impact;
       const changes = [
         ...albums.map((album) => ({ album })),
         ...tracks.map((track) => ({ track })),

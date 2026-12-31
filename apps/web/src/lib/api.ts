@@ -507,14 +507,20 @@ export async function getArtistMergePreview(
   targetArtistId: string,
   preserveCreditedAs = true,
 ) {
-  const params = new URLSearchParams({ sourceArtistId, targetArtistId });
-  if (!preserveCreditedAs) {
-    params.set("preserveCreditedAs", "false");
-  }
   const preview = ArtistMergePreviewSchema.parse(
-    await requestJson(client, "/manage/library/artist-merge-preview?" + params, {
-      cache: "no-store",
-    }),
+    unwrap(
+      (await requestJson(client, "/manage/library/artist-merge-preview", {
+        method: "POST",
+        body: JSON.stringify({
+          sourceArtistId,
+          targetArtistId,
+          preserveCreditedAs,
+        }),
+      })) as {
+        ok: boolean;
+        data?: unknown;
+      },
+    ),
   );
   if (preview.removedArtist.id !== sourceArtistId || preview.retainedArtist.id !== targetArtistId) {
     throw new LocalizedError(msg`The server returned an invalid response.`);

@@ -271,12 +271,19 @@ describe("fixture Hono server", () => {
     const artists = snap.ok
       ? snap.data.library.entities.filter((e) => e.entityType === "artist")
       : [];
-    const mergeRes = await fixtureApp.request(
-      `/api/manage/library/artist-merge-preview?sourceArtistId=${artists[0]!.id}&targetArtistId=${artists[1]!.id}`,
-      { headers: cookie("alone") },
-    );
+    const mergeRes = await fixtureApp.request("/api/manage/library/artist-merge-preview", {
+      method: "POST",
+      headers: {
+        ...cookie("alone"),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sourceArtistId: artists[0]!.id,
+        targetArtistId: artists[1]!.id,
+      }),
+    });
     expect(mergeRes.status).toBe(200);
-    ArtistMergePreviewSchema.parse(await mergeRes.json());
+    ArtistMergePreviewSchema.parse(((await mergeRes.json()) as { data: unknown }).data);
 
     const splitRes = await fixtureApp.request("/api/manage/library/artist-split-preview", {
       method: "POST",

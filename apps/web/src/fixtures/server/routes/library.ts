@@ -17,6 +17,7 @@ import {
   stretchOfLibrary,
 } from "@streamist/core/library-part";
 import {
+  ArtistMergeRequestSchema,
   ArtistSplitRequestSchema,
   LibraryCommandPlanError,
   planLibraryCommand,
@@ -381,10 +382,12 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       targetId: null,
     }),
   )
-  .get("/manage/library/artist-merge-preview", (c) => {
-    const sourceId = c.req.query("sourceArtistId") ?? "";
-    const targetId = c.req.query("targetArtistId") ?? "";
-    const preserveCreditedAs = c.req.query("preserveCreditedAs") !== "false";
+  .post("/manage/library/artist-merge-preview", async (c) => {
+    const {
+      sourceArtistId: sourceId,
+      targetArtistId: targetId,
+      preserveCreditedAs = true,
+    } = ArtistMergeRequestSchema.parse(await readJsonBody(c));
     const entities = fixtureEntitiesFor(c.get("profile"));
     const artists = entities.filter((entity) => entity.entityType === "artist");
     const source = artists.find((artist) => artist.id === sourceId);
@@ -425,8 +428,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
           credits: track.credits.map(rewriteCredit),
         },
       }));
-    // Like the API, this route returns the preview without an envelope.
-    return c.json({
+    return ok(c, {
       revision: c.get("state").revision,
       removedArtist: {
         id: source.id,

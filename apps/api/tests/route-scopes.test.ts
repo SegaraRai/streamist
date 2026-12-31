@@ -233,7 +233,7 @@ describe("route scopes", () => {
     const managed = { "x-streamist-profile": PROFILE_ID };
     for (const [method, path] of [
       ["POST", "/api/manage/library/commands"],
-      ["GET", "/api/manage/library/artist-merge-preview"],
+      ["POST", "/api/manage/library/artist-merge-preview"],
       ["POST", "/api/manage/library/album-merge-preview"],
       ["POST", "/api/manage/library/artist-split-preview"],
       ["POST", "/api/manage/library/track-batch-preview"],

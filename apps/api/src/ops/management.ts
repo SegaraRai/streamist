@@ -41,7 +41,8 @@ import {
   AlbumMergeRequestSchema,
   ArtistSplitPreviewSchema,
   ArtistSplitRequestSchema,
-  ArtistMergeCommandSchema,
+  ArtistMergePreviewSchema,
+  ArtistMergeRequestSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   TrackBatchPreviewSchema,
@@ -97,23 +98,6 @@ const profileParam = orNotFound(
     profileId: ProfileIdSchema,
   }),
 );
-
-/** Query schema for artist merge previews; unrecognized `preserveCreditedAs` values fall back to default. */
-const ArtistMergePreviewRequestSchema = z
-  .object({
-    sourceArtistId: z.string(),
-    targetArtistId: z.string(),
-    preserveCreditedAs: z
-      .enum(["true", "false"])
-      .transform((value) => value === "true")
-      .optional()
-      .catch(undefined),
-  })
-  .transform((merge) => ({
-    type: "artist.merge" as const,
-    ...merge,
-  }))
-  .pipe(ArtistMergeCommandSchema);
 
 const RepairRequestSchema = z.object({
   /** Execution target for re-encoding outdated media. */
@@ -324,16 +308,22 @@ management.get("/guides/:id", requireScope("library:read"), (context) => {
 
 // Previews inspect the full library and prepare mutations, so managed profiles are not allowed.
 
-management.get(
+management.post(
   "/library/artist-merge-preview",
   requireScope("library:read"),
   requireOwnerView,
-  defineAppHandler({ query: ArtistMergePreviewRequestSchema })(async (context, { query }) => {
-    const result = await callerLibrary(context).previewArtistMerge(libraryCaller(context), query);
+  defineAppHandler({ json: ArtistMergeRequestSchema })(async (context, { json }) => {
+    const result = await callerLibrary(context).previewArtistMerge(libraryCaller(context), {
+      ...json,
+      type: "artist.merge",
+    });
     if (!result.ok) {
       return failureResponse(result);
     }
-    return context.json(result.data);
+    return context.json({
+      ok: true,
+      data: ArtistMergePreviewSchema.parse(result.data),
+    });
   }),
 );
 

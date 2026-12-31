@@ -22,7 +22,7 @@ msgstr "「{0}」をアップロードできませんでした。再試行する
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:694
+#: src/lib/api.ts:700
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -636,7 +636,7 @@ msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
 #: src/lib/api.ts:114
-#: src/lib/api.ts:520
+#: src/lib/api.ts:526
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 

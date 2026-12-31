@@ -159,17 +159,20 @@ async function connect(
           },
         });
       }
-      if (url.includes("/artist-merge-preview?")) {
-        expect(init.method).toBe("GET");
+      if (url.endsWith("/artist-merge-preview")) {
+        expect(init.method).toBe("POST");
         const before = { credits: [{ artistId: id, role: "primary" }] };
         const after = { credits: [{ artistId: user, role: "primary" }] };
         return Response.json({
-          revision: 5,
-          removedArtist: { id, name: "Source", aliases: [], sortName: null, description: "" },
-          retainedArtist: { id: user, name: "Target", previousAliases: [], aliases: ["Source"] },
-          albums: [{ id, title: "Record", before, after }],
-          tracks: [{ id, title: "Song", before, after }],
-          images: [],
+          ok: true,
+          data: {
+            revision: 5,
+            removedArtist: { id, name: "Source", aliases: [], sortName: null, description: "" },
+            retainedArtist: { id: user, name: "Target", previousAliases: [], aliases: ["Source"] },
+            albums: [{ id, title: "Record", before, after }],
+            tracks: [{ id, title: "Song", before, after }],
+            images: [],
+          },
         });
       }
       if (url.endsWith("/commands")) {

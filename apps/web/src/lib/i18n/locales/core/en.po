@@ -22,7 +22,7 @@ msgstr "“{0}” could not be uploaded. Try again or remove it from the list be
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:694
+#: src/lib/api.ts:700
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -636,7 +636,7 @@ msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
 #: src/lib/api.ts:114
-#: src/lib/api.ts:520
+#: src/lib/api.ts:526
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
