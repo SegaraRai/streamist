@@ -1,5 +1,25 @@
 # @streamist/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- Merging albums now lets you remap each source disc's number on the target album so two single-disc albums do not get combined onto disc 1. The merge dialog suggests unused disc numbers when track numbers conflict; the CLI accepts `streamist album merge SOURCE TARGET --disc 1:2`, and agents pass `discNumbers`. Each disc's title and catalog number move with it, and when both albums define metadata for the same disc number, missing fields are filled in rather than dropped. Files that finish importing after the merge, and tracks restored from the trash, get the remapped disc numbers too.
+
+- Importing files from multiple albums at once now creates a separate album for each instead of combining all tracks into one. The Import page and `streamist upload` read album title and album artist tags from loose audio files (without a CUE sheet) and match lyrics files by track filename. Ambiguous companion files (artwork, rip logs, notes) are skipped when multiple albums are detected and reported so you can add them on each album's page. `streamist upload` also no longer silently skips unmatched lyrics files: single-album imports now attach them to the album.
+
+### Patch Changes
+
+- `streamist upload` and `streamist hash` now include loose audio files in a directory that are not referenced by its CUE sheets, matching the Import page (previously they were silently ignored). Alternate-format duplicates of audio referenced by a CUE sheet—such as `disc.flac` alongside `disc.wav`—are skipped and reported instead of being imported as a duplicate single-track file on the Import page. Rip logs, images, and other companion files are matched to the CUE sheet or audio file with the same filename stem (such as `Disc1.log` with `Disc1.cue`), even when importing multiple albums.
+
+- Artist and album merge previews are now requested with `POST`, like the other previews. Update the CLI and the apps along with the server: older ones can no longer preview a merge. An agent whose artist merge preview is refused now gets the reason.
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.14.0
+  - @streamist/cli-linux-arm64@0.14.0
+  - @streamist/cli-linux-x64@0.14.0
+  - @streamist/cli-win32-x64@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

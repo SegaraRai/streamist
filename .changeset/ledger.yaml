@@ -55,6 +55,13 @@
     - signing-out-closes-playback
     - today-stays-today
     - weak-dodos-film
+"@streamist/api@0.14.0":
+  dir: apps/api
+  intents:
+    - even-previews-post
+    - quiet-discs-meet
+    - silent-kiwis-give
+    - tidy-crabs-sing
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -233,6 +240,13 @@
   dir: packages/cli
   intents:
     - chilly-jobs-promise
+"@streamist/cli@0.14.0":
+  dir: packages/cli
+  intents:
+    - ancient-fishes-boil
+    - even-previews-post
+    - quiet-discs-meet
+    - tidy-crabs-sing
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -739,6 +753,25 @@
     - sign-in-stays-on-the-instance
     - today-stays-today
     - weak-pots-study
+"@streamist/web@0.14.0":
+  dir: apps/web
+  intents:
+    - ancient-fishes-boil
+    - ancient-grapes-smell
+    - bright-bars-hum
+    - calm-dialogs-align
+    - calm-otters-rest
+    - eager-geckos-give
+    - even-previews-post
+    - fair-frogs-trade
+    - patient-rows-wait
+    - proud-discs-speak
+    - purple-olives-obey
+    - quiet-discs-meet
+    - silent-kiwis-give
+    - soft-moose-type
+    - tidy-crabs-sing
+    - wise-worms-fly
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
