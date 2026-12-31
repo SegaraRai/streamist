@@ -204,7 +204,17 @@ export async function getSystemReadiness(client: ClientContext) {
 /** Fetches a page of a list or search results along with its referenced entities. */
 export async function readList(
   client: ClientContext,
-  { kinds, q, in: collectionId, order, seed, offset, limit }: LibraryListRequest,
+  {
+    kinds,
+    q,
+    in: collectionId,
+    order,
+    seed,
+    before,
+    skipNewest,
+    offset,
+    limit,
+  }: LibraryListRequest,
   signal?: AbortSignal,
 ) {
   const params = new URLSearchParams({
@@ -215,6 +225,8 @@ export async function readList(
     ...(collectionId && { in: collectionId }),
     ...(order && { order }),
     ...(seed && { seed }),
+    ...(before && { before }),
+    ...(skipNewest && { skipNewest: String(skipNewest) }),
   });
   return unwrap(
     LibraryListResponseSchema.parse(

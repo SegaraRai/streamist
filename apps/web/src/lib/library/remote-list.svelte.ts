@@ -6,6 +6,7 @@ import {
   type LibraryStretch,
   type ListKind,
   type ListOrder,
+  type Shuffle,
 } from "@streamist/core/library-part";
 import { untrack } from "svelte";
 
@@ -37,8 +38,8 @@ export interface ListSubject {
   order?: ListOrder;
   /** Set for a menu that shows only the first few and reports failures itself. */
   brief?: true;
-  /** Shuffle by this text instead of sorting. */
-  seed?: string;
+  /** Lists items picked at random instead of sorting all of them. */
+  shuffle?: Shuffle;
 }
 
 /** A single page of list items. */
@@ -72,13 +73,13 @@ export function serverStretches<T extends { id: string }>(
   client: () => ClientContext,
   pick: (contents: LibraryContents) => readonly T[],
 ): ReadStretch<T> {
-  return async ({ kinds, query, order, seed }, at, signal) => {
+  return async ({ kinds, query, order, shuffle }, at, signal) => {
     const request: LibraryListRequest = {
       kinds,
       ...at,
       ...(query !== undefined && { q: query }),
       ...(order && { order }),
-      ...(seed && { seed }),
+      ...shuffle,
     };
     return stretchOf(await readList(client(), request, signal), pick);
   };

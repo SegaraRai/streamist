@@ -138,6 +138,10 @@ export const LibraryListRequestSchema = z.object({
   order: ListOrderSchema.optional(),
   /** Shuffles all items of each kind by this text instead of sorting them; see `shuffledBySeed`. */
   seed: z.string().min(1).max(200).optional(),
+  /** With `seed`, leaves out albums added at this time or later. */
+  before: z.iso.datetime().optional(),
+  /** With `before`, also leaves out this many of the newest albums added before that time. */
+  skipNewest: z.coerce.number().int().nonnegative().default(0),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(LIST_STRETCH_MAX).default(PART_LIST_LENGTH),
 });
@@ -148,6 +152,8 @@ export interface LibraryListRequest {
   in?: string | undefined;
   order?: ListOrder | undefined;
   seed?: string | undefined;
+  before?: string | undefined;
+  skipNewest?: number | undefined;
   offset: number;
   limit: number;
 }

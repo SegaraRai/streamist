@@ -45,6 +45,7 @@ import countArtistCredits from "./queries/seen/count-artist-credits.sql";
 import countPlaylistTracks from "./queries/seen/count-playlist-tracks.sql";
 import listAlbumTitles from "./queries/seen/list-album-titles.sql";
 import listAlbumTracks from "./queries/seen/list-album-tracks.sql";
+import listAlbumsBefore from "./queries/seen/list-albums-before.sql";
 import listAlbumsToSort from "./queries/seen/list-albums-to-sort.sql";
 import listAlbums from "./queries/seen/list-albums.sql";
 import listArtistAlbums from "./queries/seen/list-artist-albums.sql";
@@ -162,6 +163,17 @@ export class PartReader {
       listAlbums.runSync(this.scope.lib.sql, {
         profileId: this.scope.profile.id,
         limit,
+        offset,
+      }),
+    );
+  }
+
+  /** Albums added before a time, newest first. */
+  albumsBefore(before: string, offset: number): string[] {
+    return rowIds(
+      listAlbumsBefore.runSync(this.scope.lib.sql, {
+        profileId: this.scope.profile.id,
+        before,
         offset,
       }),
     );
@@ -527,13 +539,24 @@ function collectionTrackCount(
 /** Returns a paginated slice of a profile-scoped list, matching `stretchOfLibrary`. */
 export function libraryStretch(
   scope: LibraryScope,
-  { kinds, q, in: collectionId, order, seed, offset, limit }: LibraryListRequest,
+  {
+    kinds,
+    q,
+    in: collectionId,
+    order,
+    seed,
+    before,
+    skipNewest = 0,
+    offset,
+    limit,
+  }: LibraryListRequest,
 ): {
   entities: PublicLibraryEntity[];
   stretch: LibraryStretch;
 } {
   const reader = new PartReader(scope);
   let counts: KindCounts;
+  let total: number | undefined;
   const items: {
     id: string;
     kind: ListKind;
@@ -557,17 +580,23 @@ export function libraryStretch(
   } else if (q === undefined) {
     const { tag: _tag, ...kindCounts } = reader.counts();
     counts = kindCounts;
-    let skipped = offset;
+    total = 0;
     for (const kind of kinds) {
+      const shuffled =
+        seed === undefined
+          ? null
+          : shuffledBySeed(
+              kind === "album" && before !== undefined
+                ? reader.albumsBefore(before, skipNewest)
+                : reader.listed(kind, undefined, counts[kind]),
+              seed,
+            );
+      const length = shuffled?.length ?? counts[kind];
+      const skipped = Math.max(0, offset - total);
       const room = limit - items.length;
-      if (room > 0 && skipped < counts[kind]) {
+      if (room > 0 && skipped < length) {
         const ids =
-          seed === undefined
-            ? reader.listed(kind, order, room, skipped)
-            : shuffledBySeed(reader.listed(kind, order, counts[kind]), seed).slice(
-                skipped,
-                skipped + room,
-              );
+          shuffled?.slice(skipped, skipped + room) ?? reader.listed(kind, order, room, skipped);
         items.push(
           ...ids.map((id) => ({
             id,
@@ -575,7 +604,7 @@ export function libraryStretch(
           })),
         );
       }
-      skipped = Math.max(0, skipped - counts[kind]);
+      total += length;
     }
   } else {
     // Include total counts for each entity type.
@@ -600,7 +629,7 @@ export function libraryStretch(
   return {
     entities: reader.entities(),
     stretch: {
-      total: kinds.reduce((sum, kind) => sum + counts[kind], 0),
+      total: total ?? kinds.reduce((sum, kind) => sum + counts[kind], 0),
       counts,
       ids: items.map(({ id }) => id),
       ...reader.collectionCounts(),

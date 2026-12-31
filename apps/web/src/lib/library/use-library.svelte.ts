@@ -5,7 +5,7 @@ import { useKept } from "#lib/loading/answers.svelte.ts";
 import { shown, type Load, type Loadable } from "#lib/loading/load.ts";
 import { Loaded } from "#lib/loading/loaded.svelte.ts";
 
-import { DAILY_ALBUMS, dailyAlbumCount } from "./home.ts";
+import { DAILY_ALBUMS, RECENTLY_ADDED, dailyAlbumCount } from "./home.ts";
 import { NO_LIBRARY, type LibraryContents, type WholeContents } from "./library-contents.ts";
 import type { KeptList, ListItems, PlayedRequest } from "./library-reader.ts";
 import type { LibraryState } from "./library-state.svelte.ts";
@@ -169,20 +169,22 @@ export function useTags(library: LibraryState) {
 
 /**
  * Subscribes to albums picked at random, the same for a profile on every device all day.
- * A device in another time zone changes them at its own midnight. `alreadyShown` are the albums already on
- * the page, which are left out.
+ * A device in another time zone changes them at its own midnight. They are picked from the library
+ * as it was at midnight, without the albums that were recently added then, so adding albums does not
+ * change them. The page shows those apart, along with the ones added since.
  */
-export function useDailyAlbums(
-  library: LibraryState,
-  profileId: () => string | null,
-  alreadyShown: () => readonly Collection[],
-) {
-  const now = new Date();
-  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-");
+export function useDailyAlbums(library: LibraryState, profileId: () => string | null) {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const day = [midnight.getFullYear(), midnight.getMonth() + 1, midnight.getDate()].join("-");
   const kept = useKept(() =>
     library.collectionList({
       kinds: ["album"],
-      seed: `${day}:${profileId() ?? ""}`,
+      shuffle: {
+        seed: `${day}:${profileId() ?? ""}`,
+        before: midnight.toISOString(),
+        skipNewest: RECENTLY_ADDED,
+      },
     }),
   );
   const albums = $derived.by(() => {
@@ -190,11 +192,7 @@ export function useDailyAlbums(
     if (!list) {
       return Array.from({ length: dailyAlbumCount(library.counts?.album ?? 0) }, () => undefined);
     }
-    const left = new Set(alreadyShown().map(({ id }) => id));
-    return list.items
-      .filter((album) => album !== undefined)
-      .filter(({ id }) => !left.has(id))
-      .slice(0, DAILY_ALBUMS);
+    return list.items.filter((album) => album !== undefined).slice(0, DAILY_ALBUMS);
   });
 
   return {

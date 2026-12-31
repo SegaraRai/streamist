@@ -91,6 +91,8 @@ pub fn answer(
             collection,
             order,
             seed,
+            before,
+            skip_newest,
             offset,
             limit,
         } => json(
@@ -101,6 +103,8 @@ pub fn answer(
                 collection: collection.as_deref(),
                 order: *order,
                 seed: seed.as_deref(),
+                before: before.as_deref(),
+                skip_newest: *skip_newest,
                 offset: *offset,
                 limit: *limit,
             })?,

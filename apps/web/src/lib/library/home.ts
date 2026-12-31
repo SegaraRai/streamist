@@ -12,7 +12,10 @@ export const DAILY_ROWS = 2;
 /** The most albums of the day that a page shows, which is on the widest viewport. */
 export const DAILY_ALBUMS = MAX_COLUMNS * DAILY_ROWS;
 
-/** How many albums of the day a library of `albums` has, as those recently added are left out. */
+/**
+ * How many albums of the day a library of `albums` has at most, as those recently added are left
+ * out. Those added today are too, which is not known before the albums load.
+ */
 export function dailyAlbumCount(albums: number): number {
   return Math.min(Math.max(0, albums - RECENTLY_ADDED), DAILY_ALBUMS);
 }

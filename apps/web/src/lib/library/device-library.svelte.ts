@@ -1,6 +1,6 @@
 import type { Collection, Track } from "@streamist/client";
 import { artistNameKey, type PublicLibraryEntity } from "@streamist/core/library";
-import { itemsInOrder, libraryIndexOf, shuffledBySeed } from "@streamist/core/library-part";
+import { itemsInOrder, libraryIndexOf, shuffledItems } from "@streamist/core/library-part";
 import type { SearchReadings } from "@streamist/core/search";
 import { sortByNameSimilarity } from "@streamist/core/text";
 
@@ -83,20 +83,16 @@ export class DeviceLibrary implements LibraryReader {
     return this.#list(query, () => this.#contents().tracks);
   }
 
-  collections({ kinds, query, order, seed }: CollectionSubject): KeptList<Collection> {
+  collections({ kinds, query, order, shuffle }: CollectionSubject): KeptList<Collection> {
     return this.#list(query, () => {
       const collections = this.#contents().collections.filter(({ kind }) => kinds.includes(kind));
       const inOrder = (ids: readonly string[]) => {
         const byId = new Map(collections.map((collection) => [collection.id, collection]));
         return ids.flatMap((id) => byId.get(id) ?? []);
       };
-      if (seed) {
-        return inOrder(
-          shuffledBySeed(
-            collections.map(({ id }) => id),
-            seed,
-          ),
-        );
+      if (shuffle) {
+        const entities = libraryIndexOf(this.#contents().entities);
+        return inOrder(kinds.flatMap((kind) => shuffledItems(entities, kind, shuffle)));
       }
       if (order) {
         const entities = libraryIndexOf(this.#contents().entities);

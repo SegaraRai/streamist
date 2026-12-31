@@ -1,6 +1,12 @@
 import type { Collection, Track } from "@streamist/client";
 import type { PublicLibraryEntity } from "@streamist/core/library";
-import type { KindCounts, LibraryPart, LibraryView, ListOrder } from "@streamist/core/library-part";
+import type {
+  KindCounts,
+  LibraryPart,
+  LibraryView,
+  ListOrder,
+  Shuffle,
+} from "@streamist/core/library-part";
 import type { TrackIdsRequest } from "@streamist/core/playback";
 
 import type { Kept } from "#lib/loading/answers.svelte.ts";
@@ -37,8 +43,8 @@ export interface CollectionSubject {
   order?: ListOrder;
   /** Set for a menu that shows only the first few and reports failures itself. */
   brief?: true;
-  /** Shuffle by this text instead of sorting; see `shuffledBySeed`. */
-  seed?: string;
+  /** Lists items picked at random instead of sorting all of them. */
+  shuffle?: Shuffle;
 }
 
 /** Query for listing all tracks or search results. */

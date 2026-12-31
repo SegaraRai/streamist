@@ -1,4 +1,5 @@
 import type { Collection, Track } from "@streamist/client";
+import type { Shuffle } from "@streamist/core/library-part";
 import { expect, it } from "vite-plus/test";
 
 import { DeviceLibrary } from "./device-library.svelte.ts";
@@ -50,16 +51,30 @@ it("returns track IDs for the library and collections in playback order", async 
   expect(await played({ of: "album", id: "gone" })).toEqual([]);
 });
 
-it("lists albums shuffled by a seed", () => {
-  const listed = (seed: string) => {
-    const { state } = library.collections({ kinds: ["album"], seed });
-    return state.status === "ready" ? state.value.items.map((album) => album?.id) : [];
+it("lists albums picked at random from those added before a time", () => {
+  const album = (id: string, day: number) => ({
+    entityType: "album",
+    id,
+    title: id,
+    credits: [],
+    createdAt: `2024-01-0${String(day)}T00:00:00.000Z`,
+  });
+  const entities = [album("Morning", 1), album("Evening", 2), album("Mornings", 3)];
+  const picking = new DeviceLibrary(() => ({
+    ...contents,
+    entities: entities as unknown as LibraryContents["entities"],
+  }));
+  const listed = (shuffle: Shuffle) => {
+    const { state } = picking.collections({ kinds: ["album"], shuffle });
+    return state.status === "ready" ? state.value.items.map((item) => item?.id) : [];
   };
-  expect(new Set(listed("a"))).toEqual(new Set(["Evening", "Morning", "Mornings"]));
-  expect(listed("a")).toEqual(listed("a"));
+  expect(new Set(listed({ seed: "a" }))).toEqual(new Set(["Evening", "Morning", "Mornings"]));
   expect(
-    new Set(["a", "b", "c", "d", "e", "f"].map((seed) => listed(seed).join())).size,
+    new Set(["a", "b", "c", "d", "e", "f"].map((seed) => listed({ seed }).join())).size,
   ).toBeGreaterThan(1);
+  const before = "2024-01-03T00:00:00.000Z";
+  expect(new Set(listed({ seed: "a", before }))).toEqual(new Set(["Evening", "Morning"]));
+  expect(listed({ seed: "a", before, skipNewest: 1 })).toEqual(["Morning"]);
 });
 
 it("lists albums in the chosen order", () => {

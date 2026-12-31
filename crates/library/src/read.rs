@@ -114,6 +114,10 @@ pub struct StretchRequest<'a> {
     pub order: Option<Order>,
     /// Shuffles all items of each kind by this text instead of sorting them.
     pub seed: Option<&'a str>,
+    /// With `seed`, leaves out albums added at this time or later.
+    pub before: Option<&'a str>,
+    /// With `before`, also leaves out this many of the newest albums added before that time.
+    pub skip_newest: u32,
     pub offset: u32,
     pub limit: u32,
 }
@@ -694,6 +698,7 @@ impl<'a> Reader<'a> {
         let (offset, limit) = (request.offset, request.limit);
         let mut items: Vec<(Kind, String)> = Vec::new();
         let counts;
+        let mut total = None;
         if let Some(collection) = request.collection {
             let ids = self.collection_tracks(collection, u32::MAX, 0)?;
             counts = Counts {
@@ -727,25 +732,42 @@ impl<'a> Reader<'a> {
             );
         } else {
             counts = self.counts()?;
-            let mut skipped = offset;
+            let mut passed = 0;
             for &kind in request.kinds {
+                let shuffled = match request.seed {
+                    Some(seed) => {
+                        let ids = match request.before {
+                            Some(before) if kind == Kind::Album => ListAlbumsBefore {
+                                copy: self.copy,
+                                before,
+                                offset: request.skip_newest.into(),
+                            }
+                            .run(self.connection)?,
+                            _ => self.first(kind, None, counts.of(kind), 0)?,
+                        };
+                        Some(shuffled_by_seed(ids, seed))
+                    }
+                    None => None,
+                };
+                let length = shuffled
+                    .as_ref()
+                    .map_or(counts.of(kind), |ids| ids.len() as u32);
+                let skipped = offset.saturating_sub(passed);
                 let room = limit - items.len() as u32;
-                if room > 0 && skipped < counts.of(kind) {
-                    let ids = match request.seed {
-                        Some(seed) => shuffled_by_seed(
-                            self.first(kind, request.order, counts.of(kind), 0)?,
-                            seed,
-                        )
-                        .into_iter()
-                        .skip(skipped as usize)
-                        .take(room as usize)
-                        .collect(),
+                if room > 0 && skipped < length {
+                    let ids = match shuffled {
+                        Some(ids) => ids
+                            .into_iter()
+                            .skip(skipped as usize)
+                            .take(room as usize)
+                            .collect(),
                         None => self.first(kind, request.order, room, skipped)?,
                     };
                     items.extend(ids.into_iter().map(|id| (kind, id)));
                 }
-                skipped = skipped.saturating_sub(counts.of(kind));
+                passed += length;
             }
+            total = Some(passed);
         }
         let of = |kind: Kind| -> Vec<String> {
             items
@@ -759,7 +781,7 @@ impl<'a> Reader<'a> {
         self.add_artists(&of(Kind::Artist));
         self.add_playlists(&of(Kind::Playlist))?;
         Ok(Stretch {
-            total: request.kinds.iter().map(|&kind| counts.of(kind)).sum(),
+            total: total.unwrap_or_else(|| request.kinds.iter().map(|&kind| counts.of(kind)).sum()),
             counts,
             entities: self.listed(None)?,
             collections: self.collection_counts()?,

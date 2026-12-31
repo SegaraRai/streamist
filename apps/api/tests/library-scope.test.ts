@@ -382,6 +382,14 @@ it("matches in-memory pagination for lists and search results", { timeout: 30_00
     ),
     { kinds: ["album"], seed: "2026-12-30:p", offset: 0, limit: 12 },
     { kinds: ["artist", "album"], seed: "2026-12-31:p", offset: 9, limit: 20 },
+    ...[0, 3, 100].map((skipNewest) => ({
+      kinds: ["album", "artist"] as const,
+      seed: "2026-12-31:p",
+      before: "2024-01-20T00:00:00.000Z",
+      skipNewest,
+      offset: 4,
+      limit: 50,
+    })),
     ...QUERIES.flatMap((q) => [
       { kinds: ["track"], q, offset: 3, limit: 10 } as const,
       { kinds: ["album", "artist", "playlist"], q, offset: 0, limit: 10 } as const,

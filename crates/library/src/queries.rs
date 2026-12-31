@@ -512,6 +512,27 @@ ORDER BY owner, disc, number, id LIMIT ?3 OFFSET ?4"#;
     }
 }
 
+/// `list-albums-before.sql`
+#[derive(Clone, Copy, Debug)]
+pub struct ListAlbumsBefore<'a> {
+    pub copy: i64,
+    pub before: &'a str,
+    pub offset: i64,
+}
+impl ListAlbumsBefore<'_> {
+    pub const SQL: &str = r#"SELECT id FROM item WHERE copy = ?1 AND type = 'album' AND created < ?2
+ORDER BY created DESC, id DESC LIMIT -1 OFFSET ?3"#;
+
+    pub fn run(&self, connection: &Connection) -> rusqlite::Result<Vec<String>> {
+        connection
+            .prepare_cached(Self::SQL)?
+            .query_map(params![self.copy, self.before, self.offset], |row| {
+                row.get(0)
+            })?
+            .collect()
+    }
+}
+
 /// `list-albums-of.sql`
 #[derive(Clone, Copy, Debug)]
 pub struct ListAlbumsOf<'a> {

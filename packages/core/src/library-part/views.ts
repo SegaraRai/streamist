@@ -94,6 +94,28 @@ export function itemsInOrder<Kind extends ListKind>(
   return reversed ? sorted.toReversed() : sorted;
 }
 
+/** How to pick items at random; see `LibraryListRequest`. */
+export type Shuffle = Pick<LibraryListRequest, "before" | "skipNewest"> & { seed: string };
+
+/** Returns the IDs of the items of `kind` that `shuffle` does not leave out, in its order. */
+export function shuffledItems(
+  library: LibraryIndex,
+  kind: ListKind,
+  { seed, before, skipNewest = 0 }: Shuffle,
+): string[] {
+  const items: readonly { id: string }[] =
+    kind === "album" && before !== undefined
+      ? library.albums
+          .filter(({ createdAt }) => createdAt < before)
+          .toSorted(compareAlbums)
+          .slice(skipNewest)
+      : library[KIND_ITEMS[kind]];
+  return shuffledBySeed(
+    items.map(({ id }) => id),
+    seed,
+  );
+}
+
 /** Selects recent albums, initial tracks, and recently played tracks for the `home` view. */
 function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
   const { albums, tracks } = part.library;
@@ -336,7 +358,17 @@ export function partOfLibrary(
 /** Returns a paginated slice of a list from an in-memory library. */
 export function stretchOfLibrary(
   entities: readonly PublicLibraryEntity[],
-  { kinds, q, in: collectionId, order, seed, offset, limit }: LibraryListRequest,
+  {
+    kinds,
+    q,
+    in: collectionId,
+    order,
+    seed,
+    before,
+    skipNewest,
+    offset,
+    limit,
+  }: LibraryListRequest,
 ): { entities: PublicLibraryEntity[]; stretch: LibraryStretch } {
   const library = libraryIndexOf(entities);
   const found = q === undefined ? null : searchIndex(library, q);
@@ -348,10 +380,7 @@ export function stretchOfLibrary(
         ? library[name]
         : (found?.[name] ?? []).flatMap((match) => (match.rank === rank ? [match.item] : []));
     if (seed !== undefined && q === undefined) {
-      return shuffledBySeed(
-        items.map(({ id }) => id),
-        seed,
-      );
+      return shuffledItems(library, kind, { seed, before, skipNewest });
     }
     if (order && q === undefined) {
       return itemsInOrder(library, kind, order).map(({ id }) => id);

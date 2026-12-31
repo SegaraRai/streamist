@@ -26,11 +26,7 @@
   const view = useView(app.library, () => "home");
 
   const data = $derived(homePageData(view.contents));
-  const daily = useDailyAlbums(
-    app.library,
-    () => app.activeProfileId,
-    () => data.recentlyAdded,
-  );
+  const daily = useDailyAlbums(app.library, () => app.activeProfileId);
   const looks = $derived(appearance(view.state));
   /** Track IDs from the live playback hub session, or from SSR data before the hub connects. */
   const playedIds = $derived.by(() => {

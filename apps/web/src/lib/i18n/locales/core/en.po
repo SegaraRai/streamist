@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:682
+#: src/lib/api.ts:694
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -33,7 +33,7 @@ msgstr "Account"
 msgid "Albums"
 msgstr "Albums"
 
-#: src/routes/(app)/+page.svelte:258
+#: src/routes/(app)/+page.svelte:254
 msgid "Albums for today"
 msgstr "Albums for today"
 
@@ -226,7 +226,7 @@ msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:124
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:78
+#: src/routes/(app)/+page.svelte:74
 msgid "Home"
 msgstr "Home"
 
@@ -359,21 +359,21 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:154
+#: src/routes/(app)/+page.svelte:150
 msgid "Pause"
 msgstr "Pause"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:187
+#: src/routes/(app)/+page.svelte:183
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/+page.svelte:157
+#: src/routes/(app)/+page.svelte:153
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/routes/(app)/+page.svelte:188
+#: src/routes/(app)/+page.svelte:184
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -410,7 +410,7 @@ msgstr "Primary navigation"
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:241
+#: src/routes/(app)/+page.svelte:237
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -435,7 +435,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:156
+#: src/routes/(app)/+page.svelte:152
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -609,7 +609,7 @@ msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
 #: src/lib/api.ts:114
-#: src/lib/api.ts:508
+#: src/lib/api.ts:520
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -722,7 +722,7 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:247
+#: src/routes/(app)/+page.svelte:243
 msgid "View all"
 msgstr "View all"
 
