@@ -1,5 +1,5 @@
 import { randomUUIDv7 } from "node:crypto";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 
 import {
   EntitySchema,
@@ -51,6 +51,14 @@ export async function openLibrary(
   const db = new DatabaseSync(":memory:", {
     limits: DURABLE_OBJECT_LIMITS,
   });
+  // Durable Objects keep prepared statements too. Preparing took half the time of the tests that
+  // read a library many times.
+  const statements = new Map<string, StatementSync>();
+  const prepared = (sql: string) => {
+    const statement = statements.get(sql) ?? db.prepare(sql);
+    statements.set(sql, statement);
+    return statement;
+  };
   const kv = new Map<string, unknown>();
   let ready: Promise<void> | undefined;
   let depth = 0;
@@ -101,8 +109,8 @@ export async function openLibrary(
               toArray: () => [],
             });
           }
-          const rows = db.prepare(sql).all(...args);
-          const rowsWritten = reads ? 0 : Number(db.prepare("SELECT changes() AS n").get()!.n);
+          const rows = prepared(sql).all(...args);
+          const rowsWritten = reads ? 0 : Number(prepared("SELECT changes() AS n").get()!.n);
           return Object.assign(rows, {
             rowsWritten,
             toArray: () => rows,
