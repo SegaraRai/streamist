@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { albumOfLyrics, groupByAlbum } from "./album-groups.ts";
+import { groupByAlbum, importOfCompanion } from "./album-groups.ts";
 import type { AlbumTags } from "./album-tags.ts";
 
 async function group(...files: [name: string, album: string | null, albumArtist?: string][]) {
@@ -47,13 +47,21 @@ describe("grouping audio by album", () => {
     expect(await groupByAlbum(["1"], read)).toEqual([{ title: null, files: ["1"] }]);
     expect(await groupByAlbum([], read)).toEqual([]);
   });
+});
 
-  it("matches a lyrics file to the album containing the audio file with the same stem", () => {
-    const albums = [
-      { title: "A", files: [{ name: "01.flac" }] },
-      { title: "B", files: [{ name: "02.flac" }] },
-    ];
-    expect(albumOfLyrics(albums, "02.LRC")).toBe(albums[1]);
-    expect(albumOfLyrics(albums, "03.lrc")).toBeUndefined();
-  });
+it("matches a companion file to the import with a CUE sheet or audio file of the same stem", () => {
+  const disc = {
+    files: [
+      { kind: "cueSheet", name: "Disc1.cue" },
+      { kind: "audio", name: "CDImage.wav" },
+      { kind: "image", name: "cover.jpg" },
+    ],
+  } as const;
+  const loose = { files: [{ kind: "audio", name: "Disc2.wav" }] } as const;
+  const match = (name: string) => importOfCompanion([disc, loose], name, (file) => file.name);
+  expect(match("disc1.LOG")).toBe(disc);
+  expect(match("CDImage.log")).toBe(disc);
+  expect(match("Disc2.lrc")).toBe(loose);
+  // Only the CUE sheet and audio name an import, not its other files.
+  expect(match("cover.pdf")).toBeUndefined();
 });

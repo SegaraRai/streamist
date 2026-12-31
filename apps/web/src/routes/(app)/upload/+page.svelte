@@ -31,6 +31,7 @@
 
   let selectionError = $state<UiMessage | null>(null);
   let leftOut = $state.raw<File[]>([]);
+  let copies = $state.raw<File[]>([]);
   let readingTags = $state(false);
 
   // On client-side navigation, render existing jobs from `app` and keep them updated.
@@ -62,6 +63,7 @@
   async function accept(files: FileList | File[]) {
     selectionError = null;
     leftOut = [];
+    copies = [];
     if (!canImport) {
       selectionError = readinessMessage ?? msg`Media processing is temporarily unavailable.`;
       return;
@@ -84,6 +86,7 @@
           const selection = await planSelection(group, chooseCueEncoding);
           planned.push(...selection.imports);
           leftOut = [...leftOut, ...selection.leftOut];
+          copies = [...copies, ...selection.copies];
         } catch (error) {
           // Continue planning remaining folders if one folder fails.
           selectionError = errorMessage(error, msg`Upload failed`);
@@ -127,6 +130,19 @@
     }
   });
 </script>
+
+{#snippet skippedFiles(files: readonly File[], reason: string)}
+  {#if files.length}
+    <p {...style("mt-1 mb-1.5 text-muted")}>
+      {reason}
+    </p>
+    <ul {...style("wrap-anywhere")}>
+      {#each files as file}
+        <li>{file.webkitRelativePath || file.name}</li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
 
 <svelte:head>
   <title>{$t`Import music`} · Streamist</title>
@@ -194,7 +210,7 @@
       {$t`Reading file tags…`}
     </p>
   {/if}
-  {#if leftOut.length}
+  {#if leftOut.length || copies.length}
     <div
       {...style(
         "grid mt-4 p-4 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 bg-raised rounded-xl border border-line select-text",
@@ -205,14 +221,14 @@
         <strong>
           {$t`Some files were not imported`}
         </strong>
-        <p {...style("mt-1 mb-1.5 text-muted")}>
-          {$t`Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page.`}
-        </p>
-        <ul {...style("wrap-anywhere")}>
-          {#each leftOut as file}
-            <li>{file.webkitRelativePath || file.name}</li>
-          {/each}
-        </ul>
+        {@render skippedFiles(
+          leftOut,
+          $t`Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page.`,
+        )}
+        {@render skippedFiles(
+          copies,
+          $t`These files match the name of audio referenced by a CUE sheet in a different format, so they were skipped as duplicates.`,
+        )}
       </div>
       <button
         {...style("button-icon")}
@@ -220,6 +236,7 @@
         aria-label={$t`Close`}
         onclick={() => {
           leftOut = [];
+          copies = [];
         }}
       >
         <span {...style("icon-lucide--x")} aria-hidden="true"></span>

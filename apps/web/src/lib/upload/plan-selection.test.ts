@@ -79,6 +79,37 @@ describe("planning a selection", () => {
     });
   });
 
+  it("assigns rip logs to the discs they are named after, with or without a CUE sheet", async () => {
+    const files = ["Disc1.log", "Disc2.log", "notes.txt"].map(text);
+    expect(await plan(cue("Disc1"), audio("Disc1.tak"), audio("Disc2.tak"), ...files)).toEqual({
+      imports: [
+        ["Disc1.cue", "Disc1.log", "notes.txt", "Disc1.tak"],
+        ["Disc2.log", "Disc2.tak"],
+      ],
+      leftOut: [],
+    });
+    expect(
+      await plan(cue("Disc1"), audio("Disc1.tak"), cue("Disc2"), audio("Disc2.tak"), ...files),
+    ).toEqual({
+      imports: [
+        ["Disc1.cue", "Disc1.log", "Disc1.tak"],
+        ["Disc2.cue", "Disc2.log", "Disc2.tak"],
+      ],
+      leftOut: ["notes.txt"],
+    });
+  });
+
+  it("skips copies of CUE audio in another format", async () => {
+    const { imports, copies } = await planSelection(
+      [cue("disc"), audio("disc.tak", "A"), audio("disc.flac"), text("cover.jpg")],
+      () => Promise.resolve("utf-8"),
+    );
+    expect(imports.map(({ files }) => files.map(({ file }) => file.name))).toEqual([
+      ["disc.cue", "cover.jpg", "disc.tak"],
+    ]);
+    expect(copies.map(({ name }) => name)).toEqual(["disc.flac"]);
+  });
+
   it("rejects a selection without audio", async () => {
     await expect(plan(text("cover.jpg"))).rejects.toThrow();
   });

@@ -59,16 +59,19 @@ The path is a CUE sheet, an audio file or a directory. `--dry-run` shows the pla
 uploading:
 
 - Each CUE sheet becomes one import, with the audio it names, even if the file extension differs.
-- Audio without a CUE sheet is split into one import per album based on file tags. Albums with the
-  same title are kept separate if their album artists differ, and files without an album title are
-  grouped into one import. With `--album`, all files are added to the specified album.
-- Images in a directory that holds a single import become its artwork, and `.log`, `.txt`, `.nfo`,
-  `.md` and `.pdf` files of up to 200 MiB the attachments of its album. In a directory with multiple
-  imports, these files are skipped and reported by the CLI.
-- An `.lrc` file beside audio without a CUE sheet becomes the lyrics of the track with its name, such
-  as `01 Intro.lrc` for `01 Intro.flac`, and goes before lyrics in the tags. The album keeps the file
-  as an attachment. Unmatched `.lrc` files in a directory are attached only for single-import
-  directories; otherwise they are skipped and reported by the CLI.
+- Loose audio not referenced by any CUE sheet is split into one import per album based on file tags.
+  Albums with the same title are kept separate if their album artists differ, and files without an
+  album title are grouped into one import. With `--album`, all files are added to the specified
+  album.
+- Alternate-format duplicates of audio referenced by a CUE sheet (such as `disc.flac` alongside
+  `disc.wav`) are skipped and reported by the CLI.
+- Images in a directory become artwork, and `.log`, `.txt`, `.nfo`, `.md`, `.pdf` and `.lrc` files
+  attachments of the album (up to 200 MiB, or 1 MiB for `.lrc`). Companion files matching a CUE
+  sheet or audio filename stem (such as `Disc1.log` for `Disc1.cue`) are attached to that import.
+  Unmatched companion files attach to the sole CUE sheet or sole import; in multi-import
+  directories, they are skipped and reported by the CLI.
+- An `.lrc` file matching a loose audio filename stem (such as `01 Intro.lrc` for `01 Intro.flac`)
+  is also used as that track's lyrics, taking precedence over embedded lyrics tags.
 
 | Option                    | Effect                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------ |

@@ -91,10 +91,10 @@ describe("planning import sources", () => {
     });
     const { sources, leftOut } = await planSources(directory);
     expect(sources.map(({ label, files }) => [label, files.length])).toEqual([
-      ["A", 2],
+      ["A", 3],
       ["B", 2],
     ]);
-    expect(leftOut).toEqual([join(directory, "a.log"), join(directory, "cover.jpg")]);
+    expect(leftOut).toEqual([join(directory, "cover.jpg")]);
   });
 
   it("groups loose audio by album tags unless oneAlbum is set", async () => {
@@ -170,6 +170,101 @@ describe("planning import sources", () => {
     };
     expect(await planned(directory)).toEqual([["disc.cue", "disc.flac", "one.lrc"]]);
     expect(await planned(join(directory, "disc.cue"))).toEqual([["disc.cue", "disc.flac"]]);
+  });
+
+  it("imports loose audio beside CUE sheets by album, leaving companions to a single sheet", async () => {
+    const directory = await folder({
+      "disc.cue": cue("disc.wav", "Disc"),
+      "disc.flac": "audio",
+      "bonus 1.flac": flac("ALBUM=First"),
+      "bonus 2.flac": flac("ALBUM=Second"),
+      "bonus 2.lrc": "[00:01.00]Two",
+      "cover.jpg": "image",
+    });
+    const planned = async (path: string, oneAlbum = false) => {
+      const { sources, leftOut } = await planSources(path, { oneAlbum });
+      return {
+        sources: sources.map(({ label, files }) => [
+          label,
+          files.map((file) => basename(file.path)),
+        ]),
+        leftOut: leftOut.map((file) => basename(file)),
+      };
+    };
+    const disc = ["disc.cue", "disc.flac", "cover.jpg"];
+    expect(await planned(directory)).toEqual({
+      sources: [
+        ["Disc", disc],
+        ["First", ["bonus 1.flac"]],
+        ["Second", ["bonus 2.flac", "bonus 2.lrc"]],
+      ],
+      leftOut: [],
+    });
+    expect(await planned(directory, true)).toEqual({
+      sources: [
+        ["Disc", disc],
+        [basename(directory), ["bonus 1.flac", "bonus 2.flac", "bonus 2.lrc"]],
+      ],
+      leftOut: [],
+    });
+    expect(await planned(join(directory, "disc.cue"), true)).toEqual({
+      sources: [["Disc", ["disc.cue", "disc.flac"]]],
+      leftOut: [],
+    });
+
+    await writeFile(join(directory, "other.cue"), cue("bonus 1.wav", "Other"));
+    expect(await planned(directory)).toEqual({
+      sources: [
+        ["Disc", ["disc.cue", "disc.flac"]],
+        ["Other", ["other.cue", "bonus 1.flac"]],
+        [basename(directory), ["bonus 2.flac", "bonus 2.lrc"]],
+      ],
+      leftOut: ["cover.jpg"],
+    });
+  });
+
+  it("assigns rip logs to the discs they are named after, with or without a CUE sheet", async () => {
+    const files = {
+      "Disc1.cue": cue("Disc1.wav", "One"),
+      "Disc1.wav": "audio",
+      "Disc1.log": "log",
+      "Disc2.wav": "audio",
+      "Disc2.log": "log",
+      "notes.txt": "text",
+    };
+    const planned = async (directory: string) => {
+      const { sources, leftOut } = await planSources(directory);
+      return [...sources.map(({ files: own }) => own.map(({ path }) => path)), leftOut].map(
+        (paths) => paths.map((path) => basename(path)),
+      );
+    };
+    expect(await planned(await folder(files))).toEqual([
+      ["Disc1.cue", "Disc1.wav", "Disc1.log", "notes.txt"],
+      ["Disc2.wav", "Disc2.log"],
+      [],
+    ]);
+    expect(await planned(await folder({ ...files, "Disc2.cue": cue("Disc2.wav", "Two") }))).toEqual(
+      [
+        ["Disc1.cue", "Disc1.wav", "Disc1.log"],
+        ["Disc2.cue", "Disc2.wav", "Disc2.log"],
+        ["notes.txt"],
+      ],
+    );
+  });
+
+  it("skips copies of CUE audio in another format", async () => {
+    const directory = await folder({
+      "disc.cue": cue("disc.wav"),
+      "disc.wav": "audio",
+      "disc.flac": flac("ALBUM=Album"),
+      "cover.jpg": "image",
+    });
+    const { sources, leftOut, copies } = await planSources(directory);
+    expect(sources.map(({ files }) => files.map(({ path }) => basename(path)))).toEqual([
+      ["disc.cue", "disc.wav", "cover.jpg"],
+    ]);
+    expect(leftOut).toEqual([]);
+    expect(copies).toEqual([join(directory, "disc.flac")]);
   });
 
   it("rejects oversized lyrics files before uploading", async () => {

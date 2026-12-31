@@ -37,7 +37,7 @@ export function registerUpload(program: Command) {
     .option("--dry-run", "Print the planned sources without uploading")
     .action(async (input, options, command) => {
       const ctx = contextOf(command);
-      const { sources, leftOut } = await planSources(input, {
+      const { sources, leftOut, copies } = await planSources(input, {
         cueEncoding: options.cueEncoding,
         oneAlbum: options.album !== undefined,
       });
@@ -49,9 +49,14 @@ export function registerUpload(program: Command) {
           `Skipped ambiguous companion files (${String(sources.length)} albums detected): ${names(others)}`,
         );
       }
+      if (copies.length > 0) {
+        ctx.out.warn(
+          `Skipped duplicate audio referenced by a CUE sheet in another format: ${names(copies)}`,
+        );
+      }
       if (lyrics.length > 0) {
         ctx.out.warn(
-          `Skipped unmatched lyrics files (no loose audio file with matching filename): ${names(lyrics)}`,
+          `Skipped unmatched lyrics files (no audio file with matching filename): ${names(lyrics)}`,
         );
       }
       // Resolve before signing in or uploading, so a missing binary fails without side effects.

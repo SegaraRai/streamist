@@ -1,5 +1,5 @@
 import { artistNameKey } from "../library/artist-name-key.ts";
-import { fileStem } from "../media/upload-formats.ts";
+import { fileStem, type SourceFileKind } from "../media/upload-formats.ts";
 import type { AlbumTags } from "./album-tags.ts";
 
 /** Maximum number of files read concurrently for tag parsing. */
@@ -75,11 +75,20 @@ export async function groupByAlbum<T>(
   return [...groups.values()];
 }
 
-/** Finds the album group containing an audio file with the same filename stem as the lyrics file. */
-export function albumOfLyrics<T extends { name: string }>(
-  albums: readonly AlbumGroup<T>[],
-  lyricsName: string,
-): AlbumGroup<T> | undefined {
-  const stem = fileStem(lyricsName);
-  return albums.find(({ files }) => files.some(({ name }) => fileStem(name) === stem));
+/**
+ * Finds the import that a companion file such as a rip log, scan or lyrics file belongs to by its
+ * name: the one with a CUE sheet or audio file of the same filename stem.
+ */
+export function importOfCompanion<Import extends { files: readonly { kind: SourceFileKind }[] }>(
+  imports: readonly Import[],
+  companionName: string,
+  nameOf: (file: Import["files"][number]) => string,
+): Import | undefined {
+  const stem = fileStem(companionName);
+  return imports.find(({ files }) =>
+    files.some(
+      (file) =>
+        (file.kind === "cueSheet" || file.kind === "audio") && fileStem(nameOf(file)) === stem,
+    ),
+  );
 }

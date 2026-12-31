@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveCueReference } from "./cue-selection.ts";
+import { resolveCueReference, separateCueAudioCopies } from "./cue-selection.ts";
 
 const file = (name: string, type = "") => ({ name, type });
 
@@ -33,4 +33,13 @@ describe("CUE file reference resolution", () => {
       candidates,
     });
   });
+});
+
+it("separates copies of CUE audio in other formats from loose audio", () => {
+  const [copy, bonus] = [{ name: "Disc.FLAC" }, { name: "bonus.flac" }];
+  expect(separateCueAudioCopies([copy, bonus], ["disc.wav"])).toEqual({
+    loose: [bonus],
+    copies: [copy],
+  });
+  expect(separateCueAudioCopies([copy, bonus], [])).toEqual({ loose: [copy, bonus], copies: [] });
 });

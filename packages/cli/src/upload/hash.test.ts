@@ -54,6 +54,19 @@ it("cuts audio into the tracks of its CUE sheet, with the lead-in in the first",
   ]);
 });
 
+it("hashes loose audio files alongside a CUE sheet as whole files", async () => {
+  const directory = await folder({
+    "bonus.flac": "audio",
+    "disc.cue": cue("disc.wav"),
+    "disc.flac": "audio",
+  });
+  expect(summary(await hashTracks(directory, hasher()))).toEqual([
+    [1, "One", "disc.flac 0-750"],
+    [2, "Two", "disc.flac 750-"],
+    [null, null, "bonus.flac"],
+  ]);
+});
+
 it("follows an embedded CUE sheet unless told to ignore it", async () => {
   const directory = await folder({ "disc.flac": "audio" });
   expect(summary(await hashTracks(directory, hasher(cue("other.wav"))))).toEqual([
