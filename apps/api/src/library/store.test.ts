@@ -79,6 +79,31 @@ it("keeps the languages of names and titles, also in the trash", () => {
   }
 });
 
+it("keeps earlier merges without disc number changes", () => {
+  const { db, lib } = library();
+  try {
+    db.exec(`
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+      INSERT INTO schema_migrations VALUES (34, 1);
+      ${LIBRARY_SCHEMA}
+      INSERT INTO entity_redirects(entity_type, source_id, target_id, created_at)
+      VALUES ('album', 'old', 'new', 1);
+    `);
+    migrate(lib);
+    expect(
+      db.prepare("SELECT source_id, target_id, disc_numbers FROM entity_redirects").all(),
+    ).toEqual([
+      {
+        source_id: "old",
+        target_id: "new",
+        disc_numbers: "[]",
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
 it("preserves a library that already ran all earlier migrations", () => {
   const { db, lib } = library();
   try {

@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { mergeDiscs } from "./album-discs.ts";
+import { chainDiscNumbers, discRenumbering, mergeDiscs } from "./album-discs.ts";
 
 const disc = (discNumber: number, title: string | null, catalog: string | null = null) => ({
   discNumber,
@@ -37,4 +37,18 @@ it("handles swapped disc numbers and merges discs mapped to the same target numb
     discs: [disc(1, "One", "ABC-2")],
     lost: [disc(1, "Two")],
   });
+});
+
+it("combines the remappings of successive merges", () => {
+  const first = [
+    { from: 1, to: 2 },
+    { from: 2, to: 1 },
+  ];
+  const next = [
+    { from: 2, to: 5 },
+    { from: 3, to: 4 },
+  ];
+  const [once, twice, chained] = [first, next, chainDiscNumbers(first, next)].map(discRenumbering);
+  expect([1, 2, 3, 4].map(chained!)).toEqual([5, 1, 4, 4]);
+  expect([1, 2, 3, 4].map(chained!)).toEqual([1, 2, 3, 4].map(once!).map(twice!));
 });

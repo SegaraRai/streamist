@@ -197,10 +197,16 @@ it("restores a track to the album and the artist its own were merged into", asyn
     expect(restore(album)).toMatchObject({ ok: true });
     apply({ type: "artist.merge", sourceArtistId: ids.artistId, targetArtistId: artistId });
     apply({ type: "artist.merge", sourceArtistId: artistId, targetArtistId: finalArtistId });
-    apply({ type: "album.merge", sourceAlbumId: ids.albumId, targetAlbumId: albumId });
+    apply({
+      type: "album.merge",
+      sourceAlbumId: ids.albumId,
+      targetAlbumId: albumId,
+      discNumbers: [{ from: 1, to: 3 }],
+    });
     expect(restore(track)).toMatchObject({ ok: true });
     expect(find("track", ids.tracks[0])).toMatchObject({
       albumId,
+      discNumber: 3,
       credits: [{ artistId: finalArtistId, role: "primary" }],
     });
   } finally {

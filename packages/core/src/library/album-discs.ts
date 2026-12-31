@@ -14,6 +14,22 @@ export function discRenumbering(
   return (discNumber) => numbers.get(discNumber) ?? discNumber;
 }
 
+/** Combines the remappings of two successive merges, `first` and then `next`, into one. */
+export function chainDiscNumbers(
+  first: readonly DiscNumberChange[],
+  next: readonly DiscNumberChange[],
+): DiscNumberChange[] {
+  const renumber = discRenumbering(next);
+  const renumbered = new Set(first.map(({ from }) => from));
+  return [
+    ...first.map(({ from, to }) => ({
+      from,
+      to: renumber(to),
+    })),
+    ...next.filter(({ from }) => !renumbered.has(from)),
+  ];
+}
+
 /**
  * Merges renumbered source discs into the target album's discs. When both albums define metadata
  * for the same disc number, the target's title and catalog number take precedence and source fields

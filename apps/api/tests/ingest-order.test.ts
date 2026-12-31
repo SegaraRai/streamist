@@ -218,7 +218,7 @@ async function importFiles(...filenames: string[]) {
     };
   };
   /** Merges the only album into a new one, "Target", and returns the ID of that. */
-  const mergeAlbum = () => {
+  const mergeAlbum = (...discNumbers: { from: number; to: number }[]) => {
     const [source] = find("album");
     const targetAlbumId = randomUUIDv7();
     for (const change of [
@@ -232,6 +232,7 @@ async function importFiles(...filenames: string[]) {
         type: "album.merge",
         sourceAlbumId: source!.id,
         targetAlbumId,
+        discNumbers,
       },
     ]) {
       expect(
@@ -366,6 +367,34 @@ it("adds files that finish after their album was merged to the merge target", as
   expect(await reconcileIngestIntegrity(library, false, userId)).toMatchObject({
     terminalJobsMissingEntities: 0,
   });
+});
+
+it("gives files that finish after a merge the disc numbers chosen in it", async () => {
+  const { finish, find, mergeAlbum, command } = await importFiles(
+    "a.flac",
+    "b.flac",
+    "c.flac",
+    "d.flac",
+    "e.flac",
+  );
+  const discs = () =>
+    Object.fromEntries(find("track").map(({ title, discNumber }) => [title, discNumber]));
+  finish("a.flac", { title: "A", artist: "One", discNumber: 1, trackNumber: 1 });
+  mergeAlbum({ from: 1, to: 2 });
+  // As from a CUE sheet with a catalog number.
+  command("b.flac").ingestPlan!.discCatalog = "ABC-1";
+  finish("b.flac", { title: "B", artist: "One", discNumber: 1, trackNumber: 2 });
+  // The merge did not know of this disc, which keeps its number.
+  finish("c.flac", { title: "C", artist: "One", discNumber: 3, trackNumber: 1 });
+  expect(discs()).toEqual({ A: 2, B: 2, C: 3 });
+  expect(find("album")[0]!.discs).toEqual([{ discNumber: 2, title: null, catalog: "ABC-1" }]);
+
+  // The numbers of both merges apply, one after the other.
+  mergeAlbum({ from: 2, to: 5 }, { from: 3, to: 6 });
+  finish("d.flac", { title: "D", artist: "One", discNumber: 1, trackNumber: 3 });
+  finish("e.flac", { title: "E", artist: "One", discNumber: 3, trackNumber: 2 });
+  expect(discs()).toEqual({ A: 5, B: 5, C: 6, D: 5, E: 6 });
+  expect(find("album")[0]!.discs).toEqual([{ discNumber: 5, title: null, catalog: "ABC-1" }]);
 });
 
 it("keeps the merge target's artwork when a cover finishes after the merge", async () => {

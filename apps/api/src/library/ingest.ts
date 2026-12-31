@@ -11,6 +11,7 @@ import {
 import {
   ArtistCreditsSchema,
   OfflineMutationEnvelopeSchema,
+  discRenumbering,
   sameReleaseDate,
   type Album,
   type ImagePalette,
@@ -60,7 +61,7 @@ import requeueItemArtifacts from "./queries/ingest/requeue-item-artifacts.sql";
 import requeueJobItem from "./queries/ingest/requeue-job-item.sql";
 import upsertIngestExpectations from "./queries/ingest/upsert-ingest-expectations.sql";
 import upsertSourceFileTags from "./queries/ingest/upsert-source-file-tags.sql";
-import { survivingId, survivingOwner } from "./redirects.ts";
+import { mergedDiscNumbers, survivingId, survivingOwner } from "./redirects.ts";
 import { currentRevision, entityExists } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 
@@ -1044,6 +1045,19 @@ export function materializeIngest(
           contributors: contributors.length ? contributors : plannedTrack.contributors,
         },
       ],
+    };
+  }
+  const plannedAlbumId = storedCommand.ingestPlan?.album.id;
+  if (plannedAlbumId && plannedAlbumId !== ingestPlan.album.id) {
+    // The file's disc number, also one from its tags, is that on the album that was merged.
+    const renumber = discRenumbering(mergedDiscNumbers(lib, plannedAlbumId));
+    ingestPlan = {
+      ...ingestPlan,
+      ...(ingestPlan.discNumber && { discNumber: renumber(ingestPlan.discNumber) }),
+      tracks: ingestPlan.tracks.map((track) => ({
+        ...track,
+        discNumber: renumber(track.discNumber),
+      })),
     };
   }
   const existingAlbum = libraryEntity(lib, "album", ingestPlan.album.id);

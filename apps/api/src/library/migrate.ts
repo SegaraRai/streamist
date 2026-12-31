@@ -32,6 +32,11 @@ const MIGRATIONS: readonly {
       ALTER TABLE tracks RENAME COLUMN language TO title_language;
       ${RENAME_TRASHED_LANGUAGES}`,
   },
+  {
+    version: 36,
+    // The disc numbers chosen in an album merge, as a JSON array of `{ from, to }`.
+    sql: "ALTER TABLE entity_redirects ADD COLUMN disc_numbers TEXT NOT NULL DEFAULT '[]'",
+  },
 ];
 
 /** The schema version of this release. */

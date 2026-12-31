@@ -1,4 +1,4 @@
-import { entityKey, type Entity } from "@streamist/core/library";
+import { discRenumbering, entityKey, type Entity } from "@streamist/core/library";
 import {
   TRASH_RESTORE_REQUIRES,
   TRASH_RETENTION_DAYS,
@@ -33,7 +33,7 @@ import listTrashObjects from "./queries/trash/list-trash-objects.sql";
 import listVisibilityRules from "./queries/trash/list-visibility-rules.sql";
 import restoreSourceFileTags from "./queries/trash/restore-source-file-tags.sql";
 import restoreVisibilityRule from "./queries/trash/restore-visibility-rule.sql";
-import { mergedInto } from "./redirects.ts";
+import { mergedDiscNumbers, mergedInto } from "./redirects.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 
 const TRASH_RETENTION_MILLIS = TRASH_RETENTION_DAYS * 24 * 60 * 60_000;
@@ -453,11 +453,17 @@ function withMergedParents(
   switch (entity.entityType) {
     case "album":
       return credited(entity);
-    case "track":
+    case "track": {
+      const albumId = current("album", entity.albumId);
       return {
         ...credited(entity),
-        albumId: current("album", entity.albumId),
+        albumId,
+        discNumber:
+          albumId === entity.albumId
+            ? entity.discNumber
+            : discRenumbering(mergedDiscNumbers(lib, entity.albumId))(entity.discNumber),
       };
+    }
     case "attachment":
       return {
         ...entity,

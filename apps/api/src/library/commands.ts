@@ -203,6 +203,7 @@ export function commitCommandPlan(
         "album",
         envelope.command.sourceAlbumId,
         envelope.command.targetAlbumId,
+        envelope.command.discNumbers,
       );
     } else if (envelope.command.type === "artist.merge") {
       recordEntityRedirect(
