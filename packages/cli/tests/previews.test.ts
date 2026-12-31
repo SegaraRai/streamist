@@ -110,10 +110,14 @@ it("lists all changes and losses from an album merge and omits unchanged fields"
     ],
     tracks: [
       {
+        previousDiscNumber: 1,
+        discNumber: 2,
         previousReleaseDate: null,
         releaseDate: year("1999"),
       },
       {
+        previousDiscNumber: 3,
+        discNumber: 3,
         previousReleaseDate: year("1998"),
         releaseDate: year("1998"),
       },
@@ -134,10 +138,11 @@ it("lists all changes and losses from an album merge and omits unchanged fields"
   } as unknown as AlbumMergePreview;
   expect(albumMergeLines(preview, names)).toEqual([
     "Merge Old into New, with 2 tracks and 2 images.",
+    "Disc 1 becomes disc 2, with 1 track.",
     "Tags become Demo, Live, also for the 3 tracks already there.",
     "Release date 1999 is kept on 1 track.",
     "The description of Old is lost.",
-    "Lost, as the disc numbers are taken: disc 1 Bonus.",
+    "Dropped disc metadata (target already defines conflicting values): disc 1 Bonus.",
     "Images that lose their role: Front (artwork).",
     "Deleted, as nothing credits them any more: Guest.",
   ]);

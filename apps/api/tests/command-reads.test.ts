@@ -95,6 +95,7 @@ function commandsOf({ entities, idsOf }: Fixture): LibraryCommand[] {
       type: "album.merge",
       sourceAlbumId,
       targetAlbumId,
+      discNumbers: [{ from: 1, to: 2 }],
     })),
     ...artists.map((artistId) => ({ type: "artist.delete", artistId })),
     ...pairs(artists).map(([sourceArtistId, targetArtistId]) => ({

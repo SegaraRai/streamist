@@ -1,3 +1,4 @@
+export * from "./album-discs.ts";
 export * from "./artist-name-key.ts";
 export * from "./collection-order.ts";
 export * from "./credits.ts";

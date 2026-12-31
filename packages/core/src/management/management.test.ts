@@ -535,6 +535,7 @@ describe("library management contracts", () => {
         type: "album.merge",
         sourceAlbumId: source.id,
         targetAlbumId: target.id,
+        discNumbers: [],
       },
       userId,
       timestamp,
@@ -945,13 +946,14 @@ describe("tags", () => {
     };
     const own = { ...track, id: id("51") as typeof track.id, albumId: source.id };
     const dated = { ...own, id: id("52") as typeof track.id, releaseDate: year("1990") };
-    const merge = (target: typeof album) =>
+    const merge = (target: typeof album, discNumbers: { from: number; to: number }[] = []) =>
       planLibraryCommand(
         [source, target, own, dated],
         LibraryCommandSchema.parse({
           type: "album.merge",
           sourceAlbumId: source.id,
           targetAlbumId: target.id,
+          discNumbers,
         }),
         userId,
         timestamp,
@@ -964,12 +966,45 @@ describe("tags", () => {
         releaseDate: year("1999"),
         description: "Liner notes",
         discs: [
-          { discNumber: 1, title: "Main", catalog: null },
+          { discNumber: 1, title: "Main", catalog: "ABC-1" },
           { discNumber: 2, title: "Bonus", catalog: null },
         ],
       }),
     );
-    expect(undated).toContainEqual(expect.objectContaining({ id: own.id, releaseDate: null }));
+    expect(undated).toContainEqual(
+      expect.objectContaining({
+        id: own.id,
+        releaseDate: null,
+      }),
+    );
+
+    const renumbered = merge(
+      {
+        ...album,
+        discs: [{ discNumber: 1, title: "Main", catalog: null }],
+      },
+      [
+        { from: 1, to: 2 },
+        { from: 2, to: 3 },
+      ],
+    );
+    expect(renumbered).toContainEqual(
+      expect.objectContaining({
+        id: album.id,
+        discs: [
+          { discNumber: 1, title: "Main", catalog: null },
+          { discNumber: 2, title: null, catalog: "ABC-1" },
+          { discNumber: 3, title: "Bonus", catalog: null },
+        ],
+      }),
+    );
+    expect(renumbered).toContainEqual(
+      expect.objectContaining({
+        id: own.id,
+        albumId: album.id,
+        discNumber: 2,
+      }),
+    );
 
     // A target with its own date keeps it; the moved tracks keep the date they had.
     const datedTarget = merge({

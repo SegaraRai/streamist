@@ -37,8 +37,8 @@ import {
   TrashRestoreResultSchema,
 } from "@streamist/core/maintenance";
 import {
-  AlbumMergeCommandSchema,
   AlbumMergePreviewSchema,
+  AlbumMergeRequestSchema,
   ArtistSplitPreviewSchema,
   ArtistSplitRequestSchema,
   ArtistMergeCommandSchema,
@@ -114,17 +114,6 @@ const ArtistMergePreviewRequestSchema = z
     ...merge,
   }))
   .pipe(ArtistMergeCommandSchema);
-
-const AlbumMergePreviewRequestSchema = z
-  .object({
-    sourceAlbumId: z.string(),
-    targetAlbumId: z.string(),
-  })
-  .transform((merge) => ({
-    type: "album.merge" as const,
-    ...merge,
-  }))
-  .pipe(AlbumMergeCommandSchema);
 
 const RepairRequestSchema = z.object({
   /** Execution target for re-encoding outdated media. */
@@ -348,12 +337,15 @@ management.get(
   }),
 );
 
-management.get(
+management.post(
   "/library/album-merge-preview",
   requireScope("library:read"),
   requireOwnerView,
-  defineAppHandler({ query: AlbumMergePreviewRequestSchema })(async (context, { query }) => {
-    const result = await callerLibrary(context).previewAlbumMerge(libraryCaller(context), query);
+  defineAppHandler({ json: AlbumMergeRequestSchema })(async (context, { json }) => {
+    const result = await callerLibrary(context).previewAlbumMerge(libraryCaller(context), {
+      ...json,
+      type: "album.merge",
+    });
     if (!result.ok) {
       return failureResponse(result);
     }

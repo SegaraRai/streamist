@@ -104,11 +104,11 @@ async function openAlbums() {
       discs: [
         {
           discNumber: 1,
-          title: "Lost",
+          title: "Second",
         },
         {
           discNumber: 2,
-          title: "Kept",
+          title: "Lost",
         },
       ],
     },
@@ -163,6 +163,8 @@ it("previews an album merge accurately without writing to the database", async (
       type: "album.merge" as const,
       sourceAlbumId: source.id as never,
       targetAlbumId: target.id as never,
+      // Remaps source disc 1 onto disc 2 alongside source disc 2.
+      discNumbers: [{ from: 1, to: 2 }],
     };
     const written = changes();
     const preview = AlbumMergePreviewSchema.parse(data(library.previewAlbumMerge(caller, command)));
@@ -180,17 +182,23 @@ it("previews an album merge accurately without writing to the database", async (
         after: {
           tagIds: [demo, live],
           description: "About the source",
+          discs: [
+            { discNumber: 1, title: "First" },
+            { discNumber: 2, title: "Second" },
+          ],
         },
       },
       lostDiscs: [
         {
-          discNumber: 1,
+          discNumber: 2,
           title: "Lost",
         },
       ],
       tracks: [
         {
           id: source.trackId,
+          previousDiscNumber: 1,
+          discNumber: 2,
           previousReleaseDate: null,
           releaseDate: {
             value: "1999-01-01",
@@ -212,6 +220,7 @@ it("previews an album merge accurately without writing to the database", async (
     }).toEqual(preview.retainedAlbum.after);
     expect(find("track", source.trackId)).toMatchObject({
       albumId: target.id,
+      discNumber: 2,
       releaseDate: preview.tracks[0]!.releaseDate,
     });
     expect(find("artist", guest)).toBeDefined();
@@ -232,6 +241,7 @@ it("lists artists credited only by the merged album as deletedArtists", async ()
       type: "album.merge" as const,
       sourceAlbumId: source.id as never,
       targetAlbumId: target.id as never,
+      discNumbers: [],
     };
     const preview = data(library.previewAlbumMerge(caller, command));
     expect(preview.deletedArtists).toEqual([{ id: guest, name: "Guest" }]);
@@ -383,9 +393,11 @@ it("answers previews over HTTP to the owner's view only, with the reason of a re
   const opened = await openAlbums();
   const { db, library, caller, source, target, live } = opened;
   try {
-    const merge = `/manage/library/album-merge-preview?${String(
-      new URLSearchParams({ sourceAlbumId: source.id, targetAlbumId: target.id }),
-    )}`;
+    const merge = (targetAlbumId: string, options: { profile?: string } = {}) =>
+      browserRequest(opened, "POST", "/manage/library/album-merge-preview", {
+        ...options,
+        body: JSON.stringify({ sourceAlbumId: source.id, targetAlbumId }),
+      });
     const batch = (
       trackIds: string[],
       patch: object = {
@@ -398,7 +410,7 @@ it("answers previews over HTTP to the owner's view only, with the reason of a re
           patch,
         }),
       });
-    expect(await browserRequest(opened, "GET", merge)).toMatchObject({
+    expect(await merge(target.id)).toMatchObject({
       status: 200,
       body: {
         ok: true,
@@ -433,8 +445,7 @@ it("answers previews over HTTP to the owner's view only, with the reason of a re
     });
     expect((await batch([source.trackId], {})).status).toBe(400);
     expect((await batch([])).status).toBe(400);
-    const same = merge.replace(target.id, source.id);
-    expect((await browserRequest(opened, "GET", same)).status).toBe(400);
+    expect((await merge(source.id)).status).toBe(400);
 
     const { id: profile } = data(
       library.createProfile(caller, {
@@ -442,13 +453,7 @@ it("answers previews over HTTP to the owner's view only, with the reason of a re
         defaultVisibility: "hidden",
       }),
     );
-    expect(
-      (
-        await browserRequest(opened, "GET", merge, {
-          profile,
-        })
-      ).status,
-    ).toBe(403);
+    expect((await merge(target.id, { profile })).status).toBe(403);
   } finally {
     db.close();
   }

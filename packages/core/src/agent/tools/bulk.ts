@@ -14,10 +14,12 @@ import {
   ArtistSplitRequestSchema,
   TrackBatchPatchSchema,
   TrackBatchUpdateCommandSchema,
+  albumMergeFields,
   artistSplitFields,
+  type AlbumMergeRequest,
   type ArtistSplitRequest,
 } from "../../management/management.ts";
-import { AlbumIdSchema, ArtistIdSchema } from "../../primitives.ts";
+import { ArtistIdSchema } from "../../primitives.ts";
 import {
   answerData,
   assertOk,
@@ -43,13 +45,6 @@ const artistPair = {
   sourceArtistId: ArtistIdSchema.describe("ID of the artist to merge and delete."),
   targetArtistId: ArtistIdSchema.describe(
     "ID of the target artist that retains all merged credits, aliases, and images.",
-  ),
-};
-
-const albumPair = {
-  sourceAlbumId: AlbumIdSchema.describe("ID of the album to merge and delete."),
-  targetAlbumId: AlbumIdSchema.describe(
-    "ID of the target album that retains all merged tracks, images, and tags.",
   ),
 };
 
@@ -162,10 +157,10 @@ export const bulkTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Preview the album to be deleted, tracks and images to move, images that lose their role, and resulting tags, release date, description, and discs of the target album. Tags from both albums are combined and inherited by all target tracks (including existing ones). Source titles and credits are not copied; lostDiscs and deletedArtists are removed. Page through moves before confirming. " +
+      "Dry run only. Preview the album to be deleted, tracks and images to move, images that lose their role, and resulting tags, release date, description, and discs of the target album. Tags from both albums are combined and inherited by all target tracks (including existing ones). Source titles and credits are not copied; lostDiscs (source disc titles and catalog numbers that conflict with the target's metadata for the same disc number) and deletedArtists are removed. Set discNumbers when merging separate discs of one release. Page through moves before confirming. " +
       FOLLOW_POLICY,
     input: {
-      ...albumPair,
+      ...albumMergeFields,
       offset: z.int().nonnegative().optional(),
       limit: pageLimit,
     },
@@ -177,12 +172,12 @@ export const bulkTools = {
     description:
       "Move the tracks and images of the source album to the target and delete the source. There is no undo. Confirm the preview with the user first. Preview again on conflict.",
     input: {
-      ...albumPair,
+      ...albumMergeFields,
       baseRevision: baseRevisionInput,
       previewKey: z
         .string()
         .length(43)
-        .describe("previewKey from preview_album_merge with the same albums."),
+        .describe("previewKey from preview_album_merge with the same albums and discNumbers."),
     },
   }),
   preview_batch_update: tool({
@@ -218,8 +213,20 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
     source: string,
     target: string,
     revision: number,
-    ...options: boolean[]
+    ...options: unknown[]
   ) => digest(JSON.stringify([type, source, target, revision, ...options, runtime.previewSecret]));
+
+  const albumMergeKey = (
+    { sourceAlbumId, targetAlbumId, discNumbers }: AlbumMergeRequest,
+    revision: number,
+  ) =>
+    mergeKey(
+      "album.merge",
+      sourceAlbumId,
+      targetAlbumId,
+      revision,
+      discNumbers.map(({ from, to }) => [from, to]).toSorted(([a = 0], [b = 0]) => a - b),
+    );
 
   /** Computes the digest binding every field of a split to a prior preview. */
   const splitKey = (split: ArtistSplitRequest, revision: number) =>
@@ -464,21 +471,18 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
       });
     },
 
-    async preview_album_merge({ sourceAlbumId, targetAlbumId, offset = 0, limit = 25 }) {
-      const params = new URLSearchParams({
-        sourceAlbumId,
-        targetAlbumId,
-      });
+    async preview_album_merge({ offset = 0, limit = 25, ...merge }) {
       const answer = await preview(
         AlbumMergePreviewSchema,
-        "/manage/library/album-merge-preview?" + params,
+        "/manage/library/album-merge-preview",
+        merge,
       );
       if ("refusal" in answer) {
         return answer.refusal;
       }
       const { revision, removedAlbum, retainedAlbum, lostDiscs, tracks, images, deletedArtists } =
         answer.preview;
-      if (removedAlbum.id !== sourceAlbumId || retainedAlbum.id !== targetAlbumId) {
+      if (removedAlbum.id !== merge.sourceAlbumId || retainedAlbum.id !== merge.targetAlbumId) {
         return err({
           outcome: "invalid_preview",
         });
@@ -505,24 +509,21 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
         nextOffset: offset + limit < moves.length ? offset + limit : null,
         ...(runtime.scopes.has("library:write")
           ? {
-              previewKey: await mergeKey("album.merge", sourceAlbumId, targetAlbumId, revision),
+              previewKey: await albumMergeKey(merge, revision),
             }
           : {}),
       });
     },
 
-    async merge_albums({ sourceAlbumId, targetAlbumId, baseRevision, previewKey }) {
-      if (
-        previewKey !== (await mergeKey("album.merge", sourceAlbumId, targetAlbumId, baseRevision))
-      ) {
+    async merge_albums({ baseRevision, previewKey, ...merge }) {
+      if (previewKey !== (await albumMergeKey(merge, baseRevision))) {
         return err({
           outcome: "preview_required",
         });
       }
       return apply(baseRevision, {
         type: "album.merge",
-        sourceAlbumId,
-        targetAlbumId,
+        ...merge,
       });
     },
 

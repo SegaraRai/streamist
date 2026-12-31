@@ -4,6 +4,7 @@ import type { Collection, Job, TagView, Track } from "@streamist/client";
 import {
   albumAttachments,
   tagNameKey,
+  type DiscNumberChange,
   type MediaQuality,
   type PublicAttachment,
   type PublicImage,
@@ -882,7 +883,11 @@ export class LibraryState {
     );
   }
 
-  async mergeAlbums(sourceId: string, targetId: string): Promise<void> {
+  async mergeAlbums(
+    sourceId: string,
+    targetId: string,
+    discNumbers: readonly DiscNumberChange[],
+  ): Promise<void> {
     if (sourceId === targetId) {
       return;
     }
@@ -890,6 +895,7 @@ export class LibraryState {
       type: "album.merge",
       sourceAlbumId: sourceId,
       targetAlbumId: targetId,
+      discNumbers: discNumbers.filter(({ from, to }) => from !== to),
     });
   }
 

@@ -2,13 +2,19 @@ import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
 import { collectionTrackIds, formatReleaseDate } from "@streamist/core/library";
-import { ArtistSplitRequestSchema } from "@streamist/core/management";
+import { AlbumMergeRequestSchema, ArtistSplitRequestSchema } from "@streamist/core/management";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
 import { contextOf, type Context } from "../shared/context.ts";
 import { formatBytes, formatDuration } from "../shared/format.ts";
-import { buildPatch, nonNegativeInt, parseJsonArray, positiveInt } from "../shared/options.ts";
+import {
+  buildPatch,
+  collectDiscNumbers,
+  nonNegativeInt,
+  parseJsonArray,
+  positiveInt,
+} from "../shared/options.ts";
 import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 import {
   albumMergeLines,
@@ -394,13 +400,24 @@ function registerAlbums(program: Command) {
     .description("Move the tracks and images of <source> to <target> and delete <source>")
     .argument("<sourceAlbumId>")
     .argument("<targetAlbumId>")
+    .option(
+      "--disc <from:to>",
+      "Remap disc <from> of <source> to disc <to> on <target> (repeatable)",
+      collectDiscNumbers,
+      [],
+    )
     .option("-y, --yes", "Merge after the preview without asking")
     .option("--dry-run", "Show merge preview without applying changes")
     .addOption(revisionOption())
     .action(async (sourceAlbumId, targetAlbumId, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const preview = await client.albumMergePreview(sourceAlbumId, targetAlbumId);
+      const merge = AlbumMergeRequestSchema.parse({
+        sourceAlbumId,
+        targetAlbumId,
+        discNumbers: options.disc,
+      });
+      const preview = await client.albumMergePreview(merge);
       if (options.dryRun && ctx.out.json) {
         ctx.out.data(preview);
       }
@@ -421,8 +438,7 @@ function registerAlbums(program: Command) {
         ctx,
         {
           type: "album.merge",
-          sourceAlbumId,
-          targetAlbumId,
+          ...merge,
         },
         // Use the previewed revision so concurrent changes fail with a conflict.
         options.baseRevision ?? preview.revision,

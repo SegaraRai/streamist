@@ -1,3 +1,4 @@
+import { discRenumbering, mergeDiscs } from "../../library/album-discs.ts";
 import { TagIdsSchema } from "../../library/entities.ts";
 import { sameReleaseDate } from "../../library/release-date.ts";
 import { LIMIT_EXCEEDED } from "../../limits.ts";
@@ -118,11 +119,13 @@ export function planAlbumCommand(draft: PlanDraft, command: CommandOf<"album">):
       const keptReleaseDate = sameReleaseDate(source.releaseDate, releaseDate)
         ? null
         : source.releaseDate;
+      const renumber = discRenumbering(command.discNumbers);
       for (const entity of Array.from(entities.values())) {
         if (entity.entityType === "track" && entity.albumId === source.id) {
           put({
             ...entity,
             albumId: command.targetAlbumId,
+            discNumber: renumber(entity.discNumber),
             releaseDate: entity.releaseDate ?? keptReleaseDate,
           });
         } else if (
@@ -149,16 +152,12 @@ export function planAlbumCommand(draft: PlanDraft, command: CommandOf<"album">):
           });
         }
       }
-      const targetDiscs = new Set(target.discs.map(({ discNumber }) => discNumber));
       put({
         ...target,
         tagIds: unique([...target.tagIds, ...source.tagIds]),
         releaseDate,
         description: target.description || source.description,
-        discs: [
-          ...target.discs,
-          ...source.discs.filter(({ discNumber }) => !targetDiscs.has(discNumber)),
-        ].toSorted((left, right) => left.discNumber - right.discNumber),
+        discs: mergeDiscs(target.discs, source.discs, command.discNumbers).discs,
       });
       remove(source);
       break;

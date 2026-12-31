@@ -1,6 +1,6 @@
 <script lang="ts">
   import { INVITATION_EXPIRY_DAYS } from "@streamist/core/account";
-  import { ArtistSplitRequestSchema } from "@streamist/core/management";
+  import { AlbumMergeRequestSchema, ArtistSplitRequestSchema } from "@streamist/core/management";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -75,6 +75,11 @@
     const parts = ArtistSplitRequestSchema.safeParse(shown?.input).data?.parts ?? [];
     return parts.map(({ artistId, createName }) => createName ?? nameOf(artistId));
   });
+
+  /** New disc numbers in an album merge. */
+  const mergedDiscs = $derived(
+    AlbumMergeRequestSchema.safeParse(shown?.input).data?.discNumbers ?? [],
+  );
 
   /** Details of the item to be deleted, using its display name from the library. */
   const deletions = $derived.by(() => {
@@ -296,6 +301,16 @@
           {nameOf(field("targetAlbumId"))}
         </strong>
       </section>
+      {#if mergedDiscs.length}
+        <section {...style("action-details-card")}>
+          <span {...style("detail-label")}>
+            {$t`Disc numbers`}
+          </span>
+          {#each mergedDiscs as { from, to } (from)}
+            <strong>{$t`Disc ${String(from)}`} → {$t`Disc ${String(to)}`}</strong>
+          {/each}
+        </section>
+      {/if}
     {:else if shown?.name === "repair_library"}
       <p {...style("text-muted leading-relaxed")}>
         {$t`Broken references are removed, unused files are deleted, and stuck imports are restarted.`}

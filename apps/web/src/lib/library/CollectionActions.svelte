@@ -2,7 +2,11 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { Collection } from "@streamist/client";
-  import { formatReleaseDate, releaseDateFromText } from "@streamist/core/library";
+  import {
+    formatReleaseDate,
+    releaseDateFromText,
+    type DiscNumberChange,
+  } from "@streamist/core/library";
   import { TRASH_RETENTION_DAYS } from "@streamist/core/maintenance";
   import type { ArtistMergePreview } from "@streamist/core/management";
   import { imageFileAccept } from "@streamist/core/media";
@@ -16,6 +20,7 @@
     discDrafts,
     discPayload,
     listedDiscs,
+    suggestedDiscNumbers,
     type DiscDrafts,
   } from "#lib/library/album-discs.ts";
   import { creditWordings } from "#lib/library/artist-credits.ts";
@@ -57,6 +62,7 @@
   import { followReplacement } from "./follow-replacement.ts";
   import LanguageField from "./LanguageField.svelte";
   import LinkMenuItems from "./LinkMenuItems.svelte";
+  import MergeDiscs from "./MergeDiscs.svelte";
   import MergeTargets from "./MergeTargets.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
@@ -169,13 +175,31 @@
     discPayload(discs),
   ]);
   const merging = new Task();
+
+  /** Target album with all its tracks, used to determine existing disc numbers. */
+  const mergeTargetRead = new Loaded<WholeContents>();
   const albumDiscs = $derived(
     kind === "album" && contents ? listedDiscs(contents, collection.id) : [],
   );
+  const targetDiscs = $derived.by(() => {
+    const target = fresh(mergeTargetRead.state);
+    return target ? listedDiscs(target, mergeTarget) : null;
+  });
+  /** User overrides for the suggested disc number mappings. */
+  let chosenDiscNumbers = $state.raw<readonly DiscNumberChange[]>([]);
+  const discNumbers = $derived(
+    suggestedDiscNumbers(albumDiscs, targetDiscs ?? []).map(
+      (suggested) => chosenDiscNumbers.find(({ from }) => from === suggested.from) ?? suggested,
+    ),
+  );
+  /** Whether both albums' discs have loaded, preventing unintended disc collisions. */
+  const discsKnown = $derived(!!contents && !!targetDiscs);
 
   const mergeError = $derived(
     merging.error ??
-      (mergePreview.state.status === "failed"
+      (mergePreview.state.status === "failed" ||
+      (kind === "album" &&
+        (read.state.status === "failed" || mergeTargetRead.state.status === "failed"))
         ? msg`Could not load the merge preview. Check your connection and try again.`
         : null),
   );
@@ -188,10 +212,11 @@
   const canMerge = $derived(
     !!selectedMergeTarget &&
       !merging.running &&
-      (collection.kind === "album" ||
-        (!!preview &&
+      (collection.kind === "album"
+        ? discsKnown
+        : !!preview &&
           preview.removedArtist.id === collection.id &&
-          preview.retainedArtist.id === mergeTarget)),
+          preview.retainedArtist.id === mergeTarget),
   );
   const mergeTracks = $derived(
     collection.kind === "artist" ? (preview?.tracks ?? []) : affectedTracks,
@@ -327,8 +352,19 @@
     selectedMergeTarget = target;
     mergeTarget = target?.id ?? "";
     merging.error = null;
+    chosenDiscNumbers = [];
     if (!target || collection.kind !== "artist") {
       mergePreview.clear();
+      if (!target) {
+        mergeTargetRead.clear();
+        return;
+      }
+      if (read.state.status === "failed") {
+        read.retry();
+      }
+      void mergeTargetRead.load(() => app.library.collectionContents(target.id), {
+        keep: false,
+      });
       return;
     }
     void mergePreview.load(() => getArtistMergePreview(client, id, target.id, preserveCreditedAs), {
@@ -341,10 +377,10 @@
       return;
     }
     preserveCreditedAs = true;
-    selectTarget(target);
     if (kind === "album") {
       readContents();
     }
+    selectTarget(target);
     mergeDialog?.showModal();
   }
 
@@ -367,7 +403,7 @@
     const merged = await merging.run(
       async () => {
         if (!preview) {
-          await app.library.mergeAlbums(goneId, replacement.id);
+          await app.library.mergeAlbums(goneId, replacement.id, discNumbers);
           mergeDialog?.close();
           return;
         }
@@ -792,11 +828,25 @@
         >
           {$t`Try again`}
         </button>
-      {:else if collection.kind === "artist" && !preview}
+      {:else if collection.kind === "artist" ? !preview : !discsKnown}
         <p role="status">
           {$t`Loading…`}
         </p>
       {:else}
+        {#if collection.kind === "album" && targetDiscs}
+          <MergeDiscs
+            source={albumDiscs}
+            target={targetDiscs}
+            changes={discNumbers}
+            disabled={merging.running}
+            onchange={(change) => {
+              chosenDiscNumbers = [
+                ...chosenDiscNumbers.filter(({ from }) => from !== change.from),
+                change,
+              ];
+            }}
+          />
+        {/if}
         {#if preview}
           {#if addedAliases.length}
             <section {...style("grid gap-1.5")}>

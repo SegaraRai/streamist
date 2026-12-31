@@ -30,6 +30,30 @@ export function nonNegativeInt(value: string): number {
   return number;
 }
 
+/** Collects repeated `--disc` options, each written as `from:to`. */
+export function collectDiscNumbers(
+  value: string,
+  previous: {
+    from: number;
+    to: number;
+  }[],
+) {
+  const [, from, to] = /^([1-9]\d*):([1-9]\d*)$/u.exec(value) ?? [];
+  if (!from || !to) {
+    throw new InvalidArgumentError("Expected a disc mapping in <from>:<to> format, such as 1:2.");
+  }
+  if (previous.some((change) => change.from === Number(from))) {
+    throw new InvalidArgumentError(`Duplicate source disc number: ${from}.`);
+  }
+  return [
+    ...previous,
+    {
+      from: Number(from),
+      to: Number(to),
+    },
+  ];
+}
+
 /**
  * Collects repeated `--set` options: `key=text` sets a string, `key:=json` a typed value
  * (numbers, null, arrays, objects).

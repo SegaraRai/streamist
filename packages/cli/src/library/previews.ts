@@ -77,6 +77,15 @@ export function albumMergeLines(preview: AlbumMergePreview, names: Names): strin
     `Merge ${removedAlbum.title} into ${retainedAlbum.title}, ` +
       `with ${count(tracks.length, "track")} and ${count(images.length, "image")}.`,
   ];
+  const moved = Map.groupBy(
+    tracks.filter(({ previousDiscNumber, discNumber }) => previousDiscNumber !== discNumber),
+    ({ previousDiscNumber }) => previousDiscNumber,
+  );
+  for (const [from, onDisc] of [...moved].toSorted(([left], [right]) => left - right)) {
+    lines.push(
+      `Disc ${String(from)} becomes disc ${String(onDisc[0]!.discNumber)}, with ${count(onDisc.length, "track")}.`,
+    );
+  }
   if (after.tagIds.length > before.tagIds.length) {
     const own = retainedAlbum.trackCount;
     lines.push(
@@ -102,7 +111,7 @@ export function albumMergeLines(preview: AlbumMergePreview, names: Names): strin
   }
   if (lostDiscs.length > 0) {
     lines.push(
-      `Lost, as the disc numbers are taken: ${lostDiscs
+      `Dropped disc metadata (target already defines conflicting values): ${lostDiscs
         .map(({ discNumber, title, catalog }) =>
           [`disc ${String(discNumber)}`, title, catalog].filter(Boolean).join(" "),
         )

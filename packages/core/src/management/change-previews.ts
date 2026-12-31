@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { mergeDiscs } from "../library/album-discs.ts";
 import { artistNameKey } from "../library/artist-name-key.ts";
 import {
   ArtistCreditSchema,
@@ -88,7 +89,7 @@ export const AlbumMergePreviewSchema = z.object({
     before: mergedAlbumFields,
     after: mergedAlbumFields,
   }),
-  /** Source album disc metadata dropped because the target already defines the same disc numbers. */
+  /** Source disc titles and catalog numbers dropped due to conflicting values on the target disc. */
   lostDiscs: AlbumSchema.shape.discs.unwrap(),
   /** Tracks moved from source to target, showing release dates materialized onto tracks when the source album's date differed. */
   tracks: z.array(
@@ -99,6 +100,7 @@ export const AlbumMergePreviewSchema = z.object({
       trackNumber: true,
       releaseDate: true,
     }).extend({
+      previousDiscNumber: TrackSchema.shape.discNumber.unwrap(),
       previousReleaseDate: ReleaseDateSchema.nullable(),
     }),
   ),
@@ -266,7 +268,6 @@ export function previewAlbumMerge(
     description,
     discs,
   });
-  const takenDiscs = new Set(target.old.discs.map(({ discNumber }) => discNumber));
   return {
     removedAlbum: {
       id: source.id,
@@ -285,11 +286,12 @@ export function previewAlbumMerge(
       before: fieldsOf(target.old),
       after: fieldsOf(target.next),
     },
-    lostDiscs: source.discs.filter(({ discNumber }) => takenDiscs.has(discNumber)),
+    lostDiscs: mergeDiscs(target.old.discs, source.discs, merge.discNumbers).lost,
     tracks: changesOf(before, writes, "track")
       .map(({ old, next }) => ({
         id: next.id,
         title: next.title,
+        previousDiscNumber: old.discNumber,
         discNumber: next.discNumber,
         trackNumber: next.trackNumber,
         previousReleaseDate: old.releaseDate,

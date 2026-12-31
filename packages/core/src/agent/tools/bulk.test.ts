@@ -153,7 +153,8 @@ describe("change previews", () => {
     tracks: [first, second].map((trackId, index) => ({
       id: trackId,
       title: `Song ${String(index)}`,
-      discNumber: 1,
+      previousDiscNumber: 1,
+      discNumber: 2,
       trackNumber: index + 1,
       previousReleaseDate: null,
       releaseDate: null,
@@ -223,6 +224,7 @@ describe("change previews", () => {
     const pair = {
       sourceAlbumId: source,
       targetAlbumId: target,
+      discNumbers: [{ from: 1, to: 2 }],
     };
     const preview = (
       await tools.preview_album_merge({
@@ -257,7 +259,8 @@ describe("change previews", () => {
       previewKey: preview.previewKey,
     };
     for (const other of [
-      { sourceAlbumId: target, targetAlbumId: source, ...key },
+      { ...pair, sourceAlbumId: target, targetAlbumId: source, ...key },
+      { ...pair, ...key, discNumbers: [] },
       { ...pair, ...key, baseRevision: 6 },
       { ...pair, ...key, previewKey: "x".repeat(43) },
     ]) {
@@ -268,7 +271,12 @@ describe("change previews", () => {
         isError: true,
       });
     }
-    expect(requests.filter(({ method }) => method === "POST")).toEqual([]);
+    expect(requests.map(({ path, body }) => ({ path, body }))).toEqual([
+      {
+        path: "/manage/library/album-merge-preview",
+        body: pair,
+      },
+    ]);
     await tools.merge_albums({
       ...pair,
       ...key,

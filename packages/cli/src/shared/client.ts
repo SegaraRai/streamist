@@ -16,9 +16,9 @@ import {
   LibrarySearchResponseSchema,
   ListJobsResponseSchema,
   MatchTracksResponseSchema,
+  MediaArchiveLinkSchema,
   ReadEntitiesResponseSchema,
   TagUsageResponseSchema,
-  MediaArchiveLinkSchema,
   type MediaLink,
   type ReadEntitiesRequest,
 } from "@streamist/core/api";
@@ -41,12 +41,13 @@ import {
 } from "@streamist/core/maintenance";
 import {
   AlbumMergePreviewSchema,
-  ArtistSplitPreviewSchema,
-  type ArtistSplitRequest,
   ArtistMergePreviewSchema,
+  ArtistSplitPreviewSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   TrackBatchPreviewSchema,
+  type AlbumMergeRequest,
+  type ArtistSplitRequest,
   type LibraryCommand,
 } from "@streamist/core/management";
 import {
@@ -419,17 +420,24 @@ export class StreamistClient {
         ok: z.literal(true),
         data: ArtistSplitPreviewSchema,
       })
-      .parse(await this.api.json("/api/manage/library/artist-split-preview", { body: split })).data;
+      .parse(
+        await this.api.json("/api/manage/library/artist-split-preview", {
+          body: split,
+        }),
+      ).data;
   }
 
-  async albumMergePreview(sourceAlbumId: string, targetAlbumId: string) {
-    const params = new URLSearchParams({ sourceAlbumId, targetAlbumId });
+  async albumMergePreview(merge: AlbumMergeRequest) {
     return z
       .object({
         ok: z.literal(true),
         data: AlbumMergePreviewSchema,
       })
-      .parse(await this.api.json("/api/manage/library/album-merge-preview?" + params)).data;
+      .parse(
+        await this.api.json("/api/manage/library/album-merge-preview", {
+          body: merge,
+        }),
+      ).data;
   }
 
   async trackBatchPreview(trackIds: readonly string[], patch: Record<string, unknown>) {
@@ -468,7 +476,9 @@ export class StreamistClient {
     return z
       .object({
         ok: z.literal(true),
-        data: z.object({ members: z.array(MemberSummarySchema) }),
+        data: z.object({
+          members: z.array(MemberSummarySchema),
+        }),
       })
       .parse(await this.api.json("/api/manage/instance/members")).data.members;
   }
@@ -511,14 +521,19 @@ export class StreamistClient {
 
   /** Creates a single-use member invitation link; if username is null, the invitee chooses one. */
   async invite(username: string | null) {
-    return z.object({ ok: z.literal(true), data: InvitationCreatedSchema }).parse(
-      await this.api.json("/api/manage/instance/invitations", {
-        method: "POST",
-        body: {
-          username,
-        },
-      }),
-    ).data;
+    return z
+      .object({
+        ok: z.literal(true),
+        data: InvitationCreatedSchema,
+      })
+      .parse(
+        await this.api.json("/api/manage/instance/invitations", {
+          method: "POST",
+          body: {
+            username,
+          },
+        }),
+      ).data;
   }
 
   async revokeInvitation(invitationId: string): Promise<void> {
@@ -641,10 +656,15 @@ export class StreamistClient {
       createdAt: new Date().toISOString(),
       command,
     });
-    return z.object({ ok: z.literal(true), data: LibraryCommandReceiptSchema }).parse(
-      await this.api.json("/api/manage/library/commands", {
-        body: envelope,
-      }),
-    ).data;
+    return z
+      .object({
+        ok: z.literal(true),
+        data: LibraryCommandReceiptSchema,
+      })
+      .parse(
+        await this.api.json("/api/manage/library/commands", {
+          body: envelope,
+        }),
+      ).data;
   }
 }

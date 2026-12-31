@@ -203,13 +203,44 @@ const AlbumDeleteCommandSchema = z.object({
   albumId: AlbumIdSchema,
 });
 
+/** Fields shared by the album merge preview request and the merge command. */
+export const albumMergeFields = {
+  sourceAlbumId: AlbumIdSchema.describe("ID of the album to merge and delete."),
+  targetAlbumId: AlbumIdSchema.describe(
+    "ID of the target album that retains all merged tracks, images, and tags.",
+  ),
+  discNumbers: z
+    .array(
+      z.object({
+        from: z.int().positive(),
+        to: z.int().positive(),
+      }),
+    )
+    .refine(
+      (changes) => new Set(changes.map(({ from }) => from)).size === changes.length,
+      "Duplicate disc",
+    )
+    .default([])
+    .describe(
+      "Disc number remappings for the source album's tracks, titles, and catalog numbers: `from` is the source disc number and `to` is the target disc number. Unlisted discs keep their original number, so omit this only when combining tracks onto the same disc.",
+    ),
+};
+
+const albumsDiffer = (merge: { sourceAlbumId: string; targetAlbumId: string }) =>
+  merge.sourceAlbumId !== merge.targetAlbumId;
+
+export const AlbumMergeRequestSchema = z
+  .object(albumMergeFields)
+  .refine(albumsDiffer, "Albums must differ");
+
+export type AlbumMergeRequest = z.infer<typeof AlbumMergeRequestSchema>;
+
 export const AlbumMergeCommandSchema = z
   .object({
     type: z.literal("album.merge"),
-    sourceAlbumId: AlbumIdSchema,
-    targetAlbumId: AlbumIdSchema,
+    ...albumMergeFields,
   })
-  .refine((value) => value.sourceAlbumId !== value.targetAlbumId, "Albums must differ");
+  .refine(albumsDiffer, "Albums must differ");
 
 export const ArtistUpdateCommandSchema = z.object({
   type: z.literal("artist.update"),

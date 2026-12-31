@@ -29,7 +29,8 @@ CLI create a separate import per folder and per album found in the file tags. A 
 each track; the album's `discs` list only adds a title and a catalog number to a disc.
 
 - **Make one album of all discs of a release.** Discs in separate folders or with different album
-  titles are imported separately; assign each track's disc number and then merge the albums.
+  titles are imported separately; merge the albums and assign each disc's target disc number. Each
+  disc's title and catalog number move with it.
 - **Keep different editions as separate albums,** such as an original and its remaster, or a regular
   and a limited edition whose tracks differ. Distinguish them the way the release does, for example
   `Paper Lanterns (2019 Remaster)`.

@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { AlbumDisc } from "@streamist/core/library";
+import { mergeDiscs, type AlbumDisc, type DiscNumberChange } from "@streamist/core/library";
 
 import type { WholeContents } from "./library-contents.ts";
 
@@ -27,6 +27,37 @@ export function listedDiscs(contents: WholeContents, albumId: string): ListedDis
       catalog: known.get(discNumber)?.catalog ?? null,
       tracks: tracks.get(discNumber) ?? [],
     }));
+}
+
+/** Returns whether two discs sharing a disc number appear to be distinct discs. */
+function differ(source: ListedDisc, target: ListedDisc): boolean {
+  const taken = new Set(target.tracks.map(({ trackNumber }) => trackNumber));
+  return (
+    source.tracks.some(({ trackNumber }) => !!trackNumber && taken.has(trackNumber)) ||
+    mergeDiscs([target], [source], []).lost.length > 0
+  );
+}
+
+/**
+ * Suggests target disc numbers when merging a source album into a target album. Keeps existing
+ * numbers unless a disc conflicts with a different disc of the same number, in which case all
+ * source discs are appended after the target's last disc. Non-overlapping halves of the same disc
+ * remain on the same number.
+ */
+export function suggestedDiscNumbers(
+  source: readonly ListedDisc[],
+  target: readonly ListedDisc[],
+): DiscNumberChange[] {
+  const targetDiscs = new Map(target.map((disc) => [disc.discNumber, disc]));
+  const clash = source.some((disc) => {
+    const taken = targetDiscs.get(disc.discNumber);
+    return taken && differ(disc, taken);
+  });
+  const last = Math.max(0, ...targetDiscs.keys());
+  return source.map(({ discNumber }, index) => ({
+    from: discNumber,
+    to: clash ? last + index + 1 : discNumber,
+  }));
 }
 
 /** Editable disc title and catalog fields keyed by disc number. */
