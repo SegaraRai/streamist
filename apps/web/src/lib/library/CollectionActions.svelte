@@ -613,7 +613,7 @@
       aria-busy={edited.state.status === "loading"}
     >
       <label {...style("form-field")}>
-        {$t`Title`}
+        {collection.kind === "artist" ? $t`Name` : $t`Title`}
         <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
       </label>
       <label {...style("form-field")}>

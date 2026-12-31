@@ -1018,6 +1018,7 @@ msgid "Music appears here once the library's owner shares it with this profile."
 msgstr "Music appears here once the library's owner shares it with this profile."
 
 #: src/lib/library/AttachmentSection.svelte:261
+#: src/lib/library/CollectionActions.svelte:616
 #: src/lib/library/FileManager.svelte:264
 msgid "Name"
 msgstr "Name"
