@@ -6,6 +6,7 @@
   import TrackList from "#lib/library/TrackList.svelte";
   import { queueOf, useTrackList } from "#lib/library/use-library.svelte.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
+  import SourcePlayButton from "#lib/playback/SourcePlayButton.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -53,17 +54,7 @@
         <span {...style("icon-lucide--shuffle")}></span>
         {$t`Shuffle`}
       </button>
-      <button
-        {...style("button-primary")}
-        type="button"
-        disabled={!playable}
-        onclick={() => {
-          void app.player.playListed(everything(), source);
-        }}
-      >
-        <span {...style("icon-ui--play")}></span>
-        {$t`Play all`}
-      </button>
+      <SourcePlayButton {source} queue={everything} label={$t`Play all`} disabled={!playable} />
     {/snippet}
   </PageIntro>
   <LoadState of={list}>

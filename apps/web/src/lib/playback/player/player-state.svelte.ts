@@ -234,6 +234,25 @@ export class PlayerState extends PlayerCore {
   }
 
   /**
+   * Plays a list from its beginning, or pauses or resumes it if the queue was started from it.
+   * `list` is called when the tracks are not loaded yet.
+   */
+  toggleListed(
+    source: PlaybackContext,
+    list: readonly ListedTrack[] | (() => Promise<readonly ListedTrack[]>),
+  ): Promise<void> {
+    return this.toggleSource(source, async () => {
+      if (typeof list === "function") {
+        await this.playListed(list(), source);
+      } else if (list[0]) {
+        await this.play(list[0], list, {
+          source,
+        });
+      }
+    });
+  }
+
+  /**
    * Plays a track within its album. For lists that only gather tracks, such as search results and
    * recently played tracks, whose other tracks are no reason to play them next.
    */

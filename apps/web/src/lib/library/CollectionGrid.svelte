@@ -6,6 +6,7 @@
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionKey, collectionPath } from "#lib/library/collection-ref.ts";
+  import PlaybackToggleIcon from "#lib/playback/PlaybackToggleIcon.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import {
@@ -165,11 +166,15 @@
     }
   }
 
+  /** Plays the collection, or pauses or resumes it if the queue was started from it. */
   function play(item: Collection) {
-    void app.player.playListed(app.library.tracksToPlay(item), {
-      kind: item.kind,
-      id: item.id,
-    });
+    void app.player.toggleListed(
+      {
+        kind: item.kind,
+        id: item.id,
+      },
+      () => app.library.tracksToPlay(item),
+    );
   }
 
   /** Plays the collection on Shift+Enter (preventing the browser's default new-window link behavior). */
@@ -221,6 +226,12 @@
     {#each visible as entry (entry.item?.id ?? `waiting-${String(entry.index)}`)}
       {#if entry.item}
         {const item = $derived(entry.item)}
+        {const playback = $derived(
+          app.player.stateOf({
+            kind: item.kind,
+            id: item.id,
+          }),
+        )}
         <article
           {@attach actionMenuOnLongPress((press) => {
             void showMenu(item, null, (menu) => {
@@ -279,12 +290,18 @@
                 },
               )}
               type="button"
-              aria-label={$t`Play ${item.title}`}
+              aria-label={
+                playback === "playing"
+                  ? $t`Pause ${item.title}`
+                  : playback === "paused"
+                    ? $t`Resume ${item.title}`
+                    : $t`Play ${item.title}`
+              }
               onclick={() => {
                 play(item);
               }}
             >
-              <span {...style("icon-ui--play text-lg")}></span>
+              <PlaybackToggleIcon {...style("text-lg")} playing={playback === "playing"} />
             </button>
           </div>
           <div {...style("grid w-full pt-3 content-start gap-1 text-left")}>

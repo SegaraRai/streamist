@@ -51,6 +51,11 @@ Alongside the queue, shared state includes `playing`, `positionMs`, `repeat`, an
   play" starts at a random track.
 - Starting a new context replaces the whole queue, user entries included.
 - Clicking an entry in the queue view plays it without changing the order.
+- The play button of an album, artist, playlist or the full library, on its page and its card,
+  compares the queue's context with what it stands for (`stateOf`). If they match, it pauses or
+  resumes the queue, also while a user entry plays; otherwise it plays from the start. "Play" in the
+  menu always plays from the start.
+- Pressing Play in the player when nothing was playing plays the full library.
 
 ## Next, previous, end of track
 

@@ -46,7 +46,7 @@ export type RepeatMode = "off" | "all" | "one";
 /** SSR-seeded queue slice around the current entry along with its preloaded tracks. */
 export interface RenderedQueue extends Pick<
   PlayerView,
-  "previous" | "current" | "upcoming" | "upcomingCount"
+  "context" | "previous" | "current" | "upcoming" | "upcomingCount"
 > {
   readonly tracks: ReadonlyMap<string, Track>;
 }
@@ -150,6 +150,14 @@ export class PlayerQueue {
 
   get playQueue(): PlayQueue {
     return this.#shared.queue;
+  }
+
+  /** What the queue was started from, or null when it is empty or has no such source. */
+  get context(): PlaybackContext | null {
+    if (this.#rendered.value) {
+      return this.#rendered.value.context;
+    }
+    return currentEntry(this.playQueue) && this.playQueue.context;
   }
 
   /** Current track resolved from the library or SSR seed. */

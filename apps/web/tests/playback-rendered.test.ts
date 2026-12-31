@@ -36,6 +36,11 @@ const entities = fixtureEntitiesFor("standard");
 const { tracks } = libraryContents(entities);
 const ids = tracks.map(({ id }) => id as TrackId);
 
+const ALBUM = {
+  kind: "album",
+  id: "album",
+} as const;
+
 const livingRoom: PlaybackDevice = {
   deviceId: "0198ad68-0e00-7000-8000-00000000a001" as DeviceId,
   name: "Living room",
@@ -52,7 +57,7 @@ const session: PlaybackSession = {
   activeConnectionId: "there",
   state: {
     queue: startSharedQueue(
-      { context: null, trackIds: ids },
+      { context: ALBUM, trackIds: ids },
       { index: 2 },
       { shuffle: false, resolve: () => [] },
     ).wire,
@@ -107,6 +112,7 @@ async function connect(player: PlayerState, open: (events: PlaybackConnectHandle
 const shown = (player: PlayerState) => ({
   current: player.current?.id,
   playing: player.playing,
+  album: player.stateOf(ALBUM),
   position: player.position,
   repeat: player.repeat,
   target: player.hub.target,
@@ -167,6 +173,7 @@ it("renders the same player state from SSR seed data as after connecting to the 
   expect(before).toMatchObject({
     current: ids[2],
     playing: true,
+    album: "playing",
     position: 7,
     target: "remote",
     device: "Living room",

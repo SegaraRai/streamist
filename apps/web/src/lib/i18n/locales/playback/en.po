@@ -279,6 +279,7 @@ msgstr "Output device"
 #: src/lib/playback/FullPlayerShowcase.svelte:399
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
+#: src/lib/playback/SourcePlayButton.svelte:30
 msgid "Pause"
 msgstr "Pause"
 
@@ -295,6 +296,7 @@ msgstr "Period to erase"
 #: src/lib/playback/FullPlayerShowcase.svelte:399
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
+#: src/lib/playback/SourcePlayButton.svelte:14
 msgid "Play"
 msgstr "Play"
 
@@ -403,6 +405,10 @@ msgstr "Repeat off"
 #: src/lib/playback/Player.svelte:413
 msgid "Repeat one track"
 msgstr "Repeat one track"
+
+#: src/lib/playback/SourcePlayButton.svelte:31
+msgid "Resume"
+msgstr "Resume"
 
 #: src/lib/playback/FullPlayer.svelte:644
 msgid "Show"

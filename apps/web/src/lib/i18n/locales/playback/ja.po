@@ -279,6 +279,7 @@ msgstr "出力先"
 #: src/lib/playback/FullPlayerShowcase.svelte:399
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
+#: src/lib/playback/SourcePlayButton.svelte:30
 msgid "Pause"
 msgstr "一時停止"
 
@@ -295,6 +296,7 @@ msgstr "消去する期間"
 #: src/lib/playback/FullPlayerShowcase.svelte:399
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
+#: src/lib/playback/SourcePlayButton.svelte:14
 msgid "Play"
 msgstr "再生"
 
@@ -403,6 +405,10 @@ msgstr "リピートオフ"
 #: src/lib/playback/Player.svelte:413
 msgid "Repeat one track"
 msgstr "1曲リピート"
+
+#: src/lib/playback/SourcePlayButton.svelte:31
+msgid "Resume"
+msgstr "再生を再開"
 
 #: src/lib/playback/FullPlayer.svelte:644
 msgid "Show"

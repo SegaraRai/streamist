@@ -12,6 +12,7 @@
   import { formatCreditRoles } from "#lib/library/credit-role-names.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import LoadState from "#lib/loading/LoadState.svelte";
+  import SourcePlayButton from "#lib/playback/SourcePlayButton.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
 
@@ -55,27 +56,14 @@
   <div {...style("page-container")}>
     <CollectionHero {collection} eyebrow={$t`Artist`} {subtitle}>
       {#snippet actions()}
-        <button
-          {...style("button-primary")}
-          type="button"
-          disabled={(data.whole ? playableTracks.length : data.total) === 0}
-          onclick={() => {
-            const source = {
-              kind: "artist",
-              id: collection.id,
-            } as const;
-            if (!data.whole) {
-              void app.player.playListed(app.library.tracksToPlay(collection), source);
-            } else if (playableTracks[0]) {
-              app.player.play(playableTracks[0], playableTracks, {
-                source,
-              });
-            }
+        <SourcePlayButton
+          source={{
+            kind: "artist",
+            id: collection.id,
           }}
-        >
-          <span {...style("icon-ui--play")}></span>
-          {$t`Play`}
-        </button>
+          queue={data.whole ? playableTracks : () => app.library.tracksToPlay(collection)}
+          disabled={(data.whole ? playableTracks.length : data.total) === 0}
+        />
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>

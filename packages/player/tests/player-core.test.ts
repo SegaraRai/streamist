@@ -297,12 +297,20 @@ it("plays a remote library by fetching tracks on demand", async () => {
   expect(fetcher.fetchTracks).toHaveBeenCalledTimes(1);
 });
 
-it("starts the library when nothing was playing", async () => {
-  const { player, command } = await setup({ remote: true });
-  await command({ type: "play" }, "a");
-  await vi.waitFor(() => expect(player.playing).toBe(true));
-  expect(player.playQueue.context).toEqual({ kind: "library", id: null });
-});
+it.each([true, false])(
+  "starts the library when nothing was playing (remote: %s)",
+  async (remote) => {
+    const { player, command } = await setup({
+      remote,
+    });
+    await command({ type: "play" }, "a");
+    await vi.waitFor(() => expect(player.playing).toBe(true));
+    expect(player.playQueue.context).toEqual({
+      kind: "library",
+      id: null,
+    });
+  },
+);
 
 it("preserves the account's queue when its tracks cannot be fetched on takeover", async () => {
   const other = await setup({

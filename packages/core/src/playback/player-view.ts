@@ -4,7 +4,7 @@ import { contextTracksOf, type LibraryIndex } from "../library-part/library-inde
 import { PublicLibraryEntitySchema } from "../library/public-library.ts";
 import type { ContextTrack } from "../library/track-order.ts";
 import type { TrackId } from "../primitives.ts";
-import { currentEntry } from "./play-queue.ts";
+import { PlaybackContextSchema, currentEntry } from "./play-queue.ts";
 import {
   PlaybackDeviceSchema,
   RepeatModeSchema,
@@ -36,6 +36,8 @@ export const PlayerViewSchema = z.object({
   shuffled: z.boolean(),
   /** Currently active non-dormant device, or null. */
   device: PlaybackDeviceSchema.nullable(),
+  /** What the queue was started from. */
+  context: PlaybackContextSchema.nullable(),
   /** Preceding playable queue entry, or null. */
   previous: PlaybackQueueEntrySchema.nullable(),
   current: PlaybackQueueEntrySchema,
@@ -122,6 +124,7 @@ export function playerView(
         !session.dormant &&
         devices.find(({ deviceId }) => deviceId === session.activeDeviceId)) ||
       null,
+    context: shared.queue.context,
     previous: previousIndex < 0 ? null : view(previousIndex),
     current: view(currentIndex),
     upcoming: upcoming.slice(0, PLAYER_VIEW_UPCOMING).map(view),

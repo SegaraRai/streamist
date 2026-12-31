@@ -38,7 +38,7 @@ msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, other {#枚のアルバム}}"
 
 #. placeholder {0}: list.total
-#: src/routes/(app)/tracks/+page.svelte:36
+#: src/routes/(app)/tracks/+page.svelte:37
 msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
 msgstr "{0, plural, other {#曲を再生できます。}}"
 
@@ -47,10 +47,10 @@ msgstr "{0, plural, other {#曲を再生できます。}}"
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:85
 #: src/lib/library/AddToPlaylistDialog.svelte:178
-#: src/lib/library/CollectionGrid.svelte:336
+#: src/lib/library/CollectionGrid.svelte:353
 #: src/lib/tags/TagManager.svelte:90
-#: src/routes/(app)/albums/[id]/+page.svelte:53
-#: src/routes/(app)/playlists/[id]/+page.svelte:33
+#: src/routes/(app)/albums/[id]/+page.svelte:54
+#: src/routes/(app)/playlists/[id]/+page.svelte:34
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
@@ -103,11 +103,11 @@ msgstr "{addedCount, plural, one {このトラックを追加するプレイリ�
 msgid "{already, plural, one {# of these is already in it} other {# of these are already in it}}"
 msgstr "{already, plural, other {うち#曲は追加済み}}"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:121
+#: src/routes/(app)/albums/[id]/+page.svelte:109
 msgid "{attachmentCount, plural, one {# attachment} other {# attachments}}"
 msgstr "{attachmentCount, plural, other {添付ファイル #件}}"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:43
+#: src/routes/(app)/artists/[id]/+page.svelte:44
 msgid "{count, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{count, plural, other {ライブラリ内の#曲}}"
 
@@ -123,7 +123,7 @@ msgstr "{failedCount, plural, other {#件失敗}}"
 msgid "{leftOut, plural, one {# file was skipped because it exceeds the limit.} other {# files were skipped because they exceed the limit.}}"
 msgstr "{leftOut, plural, other {#件は上限を超えるため追加していません。}}"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:54
+#: src/routes/(app)/albums/[id]/+page.svelte:55
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
 msgstr "{minutes, plural, other {#分}}"
 
@@ -144,7 +144,7 @@ msgstr "同じ名前のタグがすでにあります"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/AttachmentSection.svelte:170
-#: src/lib/library/CollectionGrid.svelte:318
+#: src/lib/library/CollectionGrid.svelte:335
 #: src/lib/library/TrackActions.svelte:423
 msgid "Actions for {0}"
 msgstr "{0}の操作"
@@ -219,20 +219,20 @@ msgstr "影響を受けるトラック（{0}）"
 #: src/lib/library/TrackActions.svelte:889
 #: src/lib/library/TrackActions.svelte:1064
 #: src/lib/trash/TrashPage.svelte:89
-#: src/routes/(app)/albums/[id]/+page.svelte:62
-#: src/routes/(app)/albums/[id]/+page.svelte:69
+#: src/routes/(app)/albums/[id]/+page.svelte:63
+#: src/routes/(app)/albums/[id]/+page.svelte:70
 msgid "Album"
 msgstr "アルバム"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:164
+#: src/routes/(app)/albums/[id]/+page.svelte:152
 #: src/routes/(app)/albums/[id]/files/+page.svelte:30
 msgid "Album not found"
 msgstr "アルバムが見つかりません"
 
 #: src/routes/(app)/albums/+page.svelte:30
 #: src/routes/(app)/albums/+page.svelte:35
-#: src/routes/(app)/artists/[id]/+page.svelte:88
-#: src/routes/(app)/artists/[id]/+page.svelte:147
+#: src/routes/(app)/artists/[id]/+page.svelte:76
+#: src/routes/(app)/artists/[id]/+page.svelte:135
 #: src/routes/(app)/search/+page.svelte:77
 msgid "Albums"
 msgstr "アルバム"
@@ -249,7 +249,7 @@ msgstr "別名"
 msgid "All"
 msgstr "すべて"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:98
+#: src/routes/(app)/artists/[id]/+page.svelte:86
 msgid "Appears on"
 msgstr "参加作品"
 
@@ -264,8 +264,8 @@ msgstr "編曲"
 #: src/lib/library/CreditEditor.svelte:192
 #: src/lib/library/TrackActions.svelte:615
 #: src/lib/trash/TrashPage.svelte:91
-#: src/routes/(app)/artists/[id]/+page.svelte:51
-#: src/routes/(app)/artists/[id]/+page.svelte:56
+#: src/routes/(app)/artists/[id]/+page.svelte:52
+#: src/routes/(app)/artists/[id]/+page.svelte:57
 msgid "Artist"
 msgstr "アーティスト"
 
@@ -282,7 +282,7 @@ msgstr "アーティスト（降順）"
 msgid "Artist name ({0})"
 msgstr "アーティスト名（{0}）"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:180
+#: src/routes/(app)/artists/[id]/+page.svelte:168
 #: src/routes/(app)/artists/[id]/images/+page.svelte:30
 msgid "Artist not found"
 msgstr "アーティストが見つかりません"
@@ -531,7 +531,7 @@ msgid "Credited names that an import would not match to this artist:"
 msgstr "インポート時にこのアーティストと結びつかないクレジット表記:"
 
 #: src/lib/library/CreditEditor.svelte:140
-#: src/routes/(app)/artists/[id]/+page.svelte:124
+#: src/routes/(app)/artists/[id]/+page.svelte:112
 msgid "Credits"
 msgstr "クレジット"
 
@@ -646,7 +646,7 @@ msgid "Details"
 msgstr "詳細"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:129
+#: src/routes/(app)/albums/[id]/+page.svelte:117
 msgid "Disc {0}"
 msgstr "ディスク{0}"
 
@@ -925,10 +925,10 @@ msgstr "ライブラリを読み込んでいます"
 #: src/lib/library/CollectionLoading.svelte:23
 #: src/lib/library/HomeLoading.svelte:37
 #: src/routes/(app)/albums/+page.svelte:38
-#: src/routes/(app)/artists/[id]/+page.svelte:42
-#: src/routes/(app)/playlists/[id]/+page.svelte:32
+#: src/routes/(app)/artists/[id]/+page.svelte:43
+#: src/routes/(app)/playlists/[id]/+page.svelte:33
 #: src/routes/(app)/search/+page.svelte:282
-#: src/routes/(app)/tracks/+page.svelte:35
+#: src/routes/(app)/tracks/+page.svelte:36
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -1154,7 +1154,9 @@ msgstr "検索やインポート時のアーティストタグの照合に使わ
 msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
+#. placeholder {0}: item.title
 #. placeholder {0}: track.title
+#: src/lib/library/CollectionGrid.svelte:295
 #: src/lib/library/TrackList.svelte:271
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
@@ -1164,15 +1166,12 @@ msgid "Performer"
 msgstr "演奏"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:70
-#: src/routes/(app)/albums/[id]/+page.svelte:100
-#: src/routes/(app)/artists/[id]/+page.svelte:77
-#: src/routes/(app)/playlists/[id]/+page.svelte:56
 msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:282
+#: src/lib/library/CollectionGrid.svelte:298
 #: src/lib/library/TrackList.svelte:271
 msgid "Play {0}"
 msgstr "{0}を再生"
@@ -1181,7 +1180,7 @@ msgstr "{0}を再生"
 msgid "Play again next"
 msgstr "次にもう一度再生"
 
-#: src/routes/(app)/tracks/+page.svelte:65
+#: src/routes/(app)/tracks/+page.svelte:57
 msgid "Play all"
 msgstr "すべて再生"
 
@@ -1192,8 +1191,8 @@ msgstr "次に再生"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:148
 #: src/lib/trash/TrashPage.svelte:93
-#: src/routes/(app)/playlists/[id]/+page.svelte:22
-#: src/routes/(app)/playlists/[id]/+page.svelte:29
+#: src/routes/(app)/playlists/[id]/+page.svelte:23
+#: src/routes/(app)/playlists/[id]/+page.svelte:30
 msgid "Playlist"
 msgstr "プレイリスト"
 
@@ -1201,7 +1200,7 @@ msgstr "プレイリスト"
 msgid "Playlist actions"
 msgstr "プレイリスト操作"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:81
+#: src/routes/(app)/playlists/[id]/+page.svelte:69
 #: src/routes/(app)/playlists/[id]/images/+page.svelte:30
 msgid "Playlist not found"
 msgstr "プレイリストが見つかりません"
@@ -1348,15 +1347,20 @@ msgstr "結果の種類"
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "「<0>{0}</0>」の検索結果：{1}件"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:167
+#. placeholder {0}: item.title
+#: src/lib/library/CollectionGrid.svelte:297
+msgid "Resume {0}"
+msgstr "{0}を再開"
+
+#: src/routes/(app)/albums/[id]/+page.svelte:155
 msgid "Return to albums"
 msgstr "アルバム一覧に戻る"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:183
+#: src/routes/(app)/artists/[id]/+page.svelte:171
 msgid "Return to artists"
 msgstr "アーティスト一覧に戻る"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:84
+#: src/routes/(app)/playlists/[id]/+page.svelte:72
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
@@ -1424,7 +1428,7 @@ msgstr "区切り文字"
 msgid "Shown as"
 msgstr "表示"
 
-#: src/routes/(app)/tracks/+page.svelte:54
+#: src/routes/(app)/tracks/+page.svelte:55
 msgid "Shuffle"
 msgstr "シャッフル"
 
@@ -1613,12 +1617,12 @@ msgstr "トラック · {size}"
 msgid "Track number"
 msgstr "トラック番号"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:108
-#: src/routes/(app)/artists/[id]/+page.svelte:164
+#: src/routes/(app)/artists/[id]/+page.svelte:96
+#: src/routes/(app)/artists/[id]/+page.svelte:152
 #: src/routes/(app)/search/+page.svelte:80
 #: src/routes/(app)/search/+page.svelte:397
-#: src/routes/(app)/tracks/+page.svelte:27
-#: src/routes/(app)/tracks/+page.svelte:32
+#: src/routes/(app)/tracks/+page.svelte:28
+#: src/routes/(app)/tracks/+page.svelte:33
 msgid "Tracks"
 msgstr "トラック"
 

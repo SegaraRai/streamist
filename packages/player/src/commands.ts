@@ -163,26 +163,20 @@ export async function executePlaybackCommand(
         }
       }
       if (!ctx.queue.current) {
-        if (ctx.queue.fetchesTracks) {
-          const library: PlaybackContext = { kind: "library", id: null };
-          const epoch = ctx.audio.epoch;
-          const startedAt = await ctx.queue.prepareContext(library);
-          if (epoch === ctx.audio.epoch) {
-            ctx.markReady();
-            ctx.queue.startContext(library, 0, null, startedAt);
-            ctx.onTrackChanged();
-            await ctx.audio.startCurrent("selected");
-          }
+        if (!ctx.queue.fetchesTracks && !ctx.libraryTracks().length) {
           return;
         }
-        const tracks = ctx.libraryTracks().slice(0, LIMITS.playlistTracks);
-        if (tracks.length) {
-          await executePlaybackCommand(ctx, {
-            type: "playTracks",
-            trackIds: tracks.map(({ id }) => id as TrackId),
-            index: 0,
-            context: null,
-          });
+        const library: PlaybackContext = {
+          kind: "library",
+          id: null,
+        };
+        const epoch = ctx.audio.epoch;
+        const startedAt = await ctx.queue.prepareContext(library);
+        if (epoch === ctx.audio.epoch) {
+          ctx.markReady();
+          ctx.queue.startContext(library, 0, null, startedAt);
+          ctx.onTrackChanged();
+          await ctx.audio.startCurrent("selected");
         }
         return;
       }

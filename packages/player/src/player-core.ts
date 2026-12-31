@@ -37,6 +37,9 @@ import type { PlaybackQuality } from "./settings.ts";
 
 export type RestoreStatus = "idle" | "restoring" | "ready" | "error";
 
+/** What a source, such as an album, is to the queue: "other" when the queue was not started from it. */
+export type SourceState = "playing" | "paused" | "other";
+
 /** Sub-controllers exposed to subclasses such as `HostPlayer`. */
 export interface PlayerParts {
   readonly queue: PlayerQueue;
@@ -207,6 +210,18 @@ export class PlayerCore {
 
   get playQueue(): PlayQueue {
     return this.#queue.playQueue;
+  }
+
+  /**
+   * Whether the queue was started from `source`, and if so, whether it plays. This stays the same
+   * while a track that the user queued plays, since the rest of `source` follows it.
+   */
+  stateOf(source: PlaybackContext): SourceState {
+    const { context } = this.#queue;
+    if (context?.kind !== source.kind || context.id !== source.id) {
+      return "other";
+    }
+    return this.playing ? "playing" : "paused";
   }
 
   /** Current track resolved from the library. */
@@ -433,6 +448,14 @@ export class PlayerCore {
       return;
     }
     await this.toggle();
+  }
+
+  /** Pauses or resumes the queue if it was started from `source`, and calls `start` otherwise. */
+  async toggleSource(source: PlaybackContext, start: () => Promise<void>): Promise<void> {
+    if (this.#session.whenReady(() => this.toggleSource(source, start))) {
+      return;
+    }
+    await (this.stateOf(source) === "other" ? start() : this.toggle());
   }
 
   /** Executes a playback command locally or forwards it to the active remote device. */

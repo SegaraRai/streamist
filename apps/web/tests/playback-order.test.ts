@@ -46,6 +46,7 @@ class FakeAudio extends EventTarget {
 
   async pause() {
     this.paused = true;
+    this.dispatchEvent(new Event("pause"));
   }
 
   async seek(positionSeconds: number) {
@@ -342,6 +343,43 @@ it("goes back from the first track to the last, also by swiping late in the trac
     await vi.waitFor(() => expect(audio.positionSeconds).toBe(50));
     await owner.playPrevious({ restart: false });
     await vi.waitFor(() => expect(audio.played).toEqual(["d", "a", "d"]));
+  } finally {
+    cleanup();
+  }
+});
+
+it("plays, pauses and resumes the source that the queue was started from", async () => {
+  const { owner, mirror, tracks, audio, cleanup } = await setup();
+  const album = { kind: "album", id: "album" } as const;
+  const other = { kind: "album", id: "other" } as const;
+  const list = vi.fn(async () => tracks.slice(1));
+  try {
+    expect(owner.stateOf(album)).toBe("other");
+    await owner.toggleListed(album, list);
+    await vi.waitFor(() => expect(audio.played).toEqual(["b"]));
+    await vi.waitFor(() => expect(mirror.stateOf(album)).toBe("playing"));
+    expect(owner.stateOf(album)).toBe("playing");
+    expect(owner.stateOf(other)).toBe("other");
+    expect(owner.stateOf({ kind: "playlist", id: "album" })).toBe("other");
+
+    // A track that the user queued plays in between, and the album goes on after it.
+    owner.enqueue([tracks[0]!], true);
+    await owner.playNext();
+    await vi.waitFor(() => expect(audio.played).toEqual(["b", "a"]));
+    expect(owner.stateOf(album)).toBe("playing");
+
+    await mirror.toggleListed(album, list);
+    await vi.waitFor(() => expect(mirror.stateOf(album)).toBe("paused"));
+    expect(audio.paused).toBe(true);
+    await owner.toggleListed(album, list);
+    await vi.waitFor(() => expect(owner.stateOf(album)).toBe("playing"));
+    expect(owner.current?.id).toBe("a");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await owner.toggleListed(other, tracks.slice(2));
+    await vi.waitFor(() => expect(owner.current?.id).toBe("c"));
+    expect(owner.stateOf(album)).toBe("other");
+    expect(owner.stateOf(other)).toBe("playing");
   } finally {
     cleanup();
   }

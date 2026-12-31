@@ -14,7 +14,12 @@ export type {
 export { FetchedTracks, type FetchedTracksOptions, type TrackSource } from "./fetched-tracks.ts";
 export { PlaybackHub, type PlaybackTarget } from "./hub.ts";
 export { postPlays } from "./plays-api.ts";
-export { PlayerCore, type PlayerFollower, type PlayerParts } from "./player-core.ts";
+export {
+  PlayerCore,
+  type PlayerFollower,
+  type PlayerParts,
+  type SourceState,
+} from "./player-core.ts";
 export { prefetchCount } from "./prefetch.ts";
 export {
   PlayerQueue,

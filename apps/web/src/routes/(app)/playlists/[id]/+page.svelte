@@ -8,6 +8,7 @@
   import PlaylistActions from "#lib/library/PlaylistActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import LoadState from "#lib/loading/LoadState.svelte";
+  import SourcePlayButton from "#lib/playback/SourcePlayButton.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -34,27 +35,14 @@
       }
     >
       {#snippet actions()}
-        <button
-          {...style("button-primary")}
-          type="button"
-          disabled={data.total === 0}
-          onclick={() => {
-            const source = {
-              kind: "playlist",
-              id: collection.id,
-            } as const;
-            if (!data.whole) {
-              void app.player.playListed(app.library.tracksToPlay(collection), source);
-            } else if (data.whole.tracks[0]) {
-              app.player.play(data.whole.tracks[0], data.whole.tracks, {
-                source,
-              });
-            }
+        <SourcePlayButton
+          source={{
+            kind: "playlist",
+            id: collection.id,
           }}
-        >
-          <span {...style("icon-ui--play")}></span>
-          {$t`Play`}
-        </button>
+          queue={data.whole?.tracks ?? (() => app.library.tracksToPlay(collection))}
+          disabled={data.total === 0}
+        />
         <PlaylistActions {collection} />
       {/snippet}
     </CollectionHero>
