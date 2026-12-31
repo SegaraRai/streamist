@@ -25,33 +25,33 @@ axum = { version = "0.8.9", default-features = false }
 fetchlet = { version = "0.3.0", default-features = false, features = ["quickjs", "web-apis"] }
 fetchlet-http = { version = "0.3.0", features = ["axum"] }
 fetchlet-net = { version = "0.3.0", default-features = false, features = ["websocket"] }
-flate2 = "1.1.11"
+flate2 = "1.2.0"
 fs4 = "1.1.1"
-keyring-core = "1.1.0"
+keyring-core = "1.1.1"
 log = "0.4.35"
-oauth2 = { version = "5.0.0", default-features = false }
-reqwest = { version = "0.13.5", default-features = false, features = ["form", "json", "rustls"] }
+oauth2 = { version = "5.1.0", default-features = false }
+reqwest = { version = "0.13.6", default-features = false, features = ["form", "json", "rustls"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 semver = { version = "1.0.27", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 streamist-library = { path = "../../../crates/library" }
-serde_json = { version = "1.0.157", features = ["raw_value"] }
+serde_json = { version = "1.0.158", features = ["raw_value"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-opener = "2.7.3"
-thiserror = "2.0.21"
-tokio = { version = "1.54.2", features = ["fs", "io-util", "net", "sync", "time"] }
+thiserror = "2.0.28"
+tokio = { version = "1.55.1", features = ["fs", "io-util", "net", "sync", "time"] }
 url = "2.5.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Also makes the updater, which has the same reqwest, take the proxy of the system.
-reqwest = { version = "0.13.5", default-features = false, features = ["system-proxy"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["system-proxy"] }
 tauri = { version = "2.13.1", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
-tokio = { version = "1.54.2", features = ["process"] }
+tokio = { version = "1.55.1", features = ["process"] }
 # The version whose types Tauri gives out.
 webview2-com = "0.39.1"
 windows-native-keyring-store = "1.1.0"

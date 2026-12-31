@@ -8,13 +8,13 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@cloudflare/vite-plugin": ^2.2.0
-  "@cloudflare/workers-types": ^5.20261217.1
+  "@cloudflare/vite-plugin": ^2.2.3
+  "@cloudflare/workers-types": ^5.20261227.1
   "@commander-js/extra-typings": ^15.1.0
-  "@fontsource-variable/inter": ^5.3.2
-  "@fontsource-variable/noto-sans": ^5.3.1
+  "@fontsource-variable/inter": ^6.0.1
+  "@fontsource-variable/noto-sans": ^6.0.1
   "@iconify-json/iconaut": ^1.2.7
-  "@iconify-json/lucide": ^1.2.168
+  "@iconify-json/lucide": ^1.2.170
   "@lingui/cli": ^6.13.0
   "@lingui/core": ^6.13.0
   "@modelcontextprotocol/sdk": ^1.32.3
@@ -24,36 +24,36 @@ catalog:
   "@stillwind/cli": ^0.20.2
   "@stillwind/integration": ^0.20.2
   "@stillwind/plugin-iconify": ^0.20.2
-  "@sveltejs/adapter-cloudflare": ^10.0.1
+  "@sveltejs/adapter-cloudflare": ^10.1.0
   "@sveltejs/adapter-static": ^4.0.1
-  "@sveltejs/kit": ^3.5.3
-  "@sveltejs/ts-content-mapper": ^0.2.1
-  "@sveltejs/vite-plugin-svelte": ^7.3.3
-  "@tanstack/virtual-core": ^3.22.2
+  "@sveltejs/kit": ^3.7.0
+  "@sveltejs/ts-content-mapper": ^0.2.2
+  "@sveltejs/vite-plugin-svelte": ^7.4.0
+  "@tanstack/virtual-core": ^3.22.3
   "@tauri-apps/api": ^2.13.0
   "@tauri-apps/cli": ^2.13.1
   "@types/node": ^26.6.12
-  cf: ^1.2.0
+  cf: ^1.4.0
   commander: ^15.1.0
   dexie: ^4.4.7
   fetchlet: ^0.3.0
   fraci: ^0.19.0
   hash-wasm: ^4.13.0
-  hono: ^5.0.3
+  hono: ^5.0.6
   lingui-for-svelte: ^0.7.3
   open: ^11.0.4
   picocolors: ^1.1.1
   reylo: ^0.13.0
   stillwind: ^0.20.2
-  svelte: ^5.62.0
-  svelte-check: ^4.8.1
-  svelte2tsx: ^0.7.67
+  svelte: ^5.63.1
+  svelte-check: ^4.8.2
+  svelte2tsx: ^0.7.68
   typescript: npm:tsrs@^7.1.0
   unplugin-lingui-macro: ^0.5.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vite-plus: 1.12.0
   vitest: 5.1.2
-  wrangler: ^4.176.0
+  wrangler: ^4.177.0
   zod: ^4.6.7
 
 overrides:
@@ -63,6 +63,9 @@ overrides:
   # moves to css-select 7.
   svgo>css-select: ^7.0.0
   svgo>css-what: ^8.1.0
+  # miniflare and @cloudflare/vite-plugin pin a version of ws with known vulnerabilities; remove this
+  # once they pin 8.23.4 or later.
+  ws@8: ^8.23.4
 
 # One version covers every product package and the shared packages they build from; see
 # docs/OPERATIONS.md.

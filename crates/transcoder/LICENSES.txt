@@ -60,6 +60,9 @@ libheif
 adler2 2.0.1
   0BSD OR MIT OR Apache-2.0
   https://github.com/oyvindln/adler2
+adler32furious 0.1.2
+  MIT OR Apache-2.0
+  https://github.com/srijs/adler32furious
 aho-corasick 1.1.5
   Unlicense OR MIT
   https://github.com/BurntSushi/aho-corasick
@@ -90,13 +93,13 @@ axum-core 0.5.6
 base64 0.23.1
   MIT OR Apache-2.0
   https://github.com/marshallpierce/rust-base64
-bitflags 2.13.2
+bitflags 2.13.4
   MIT OR Apache-2.0
   https://github.com/bitflags/bitflags
 block-buffer 0.10.4
   MIT OR Apache-2.0
   https://github.com/RustCrypto/utils
-block-buffer 0.12.2
+block-buffer 0.12.3
   MIT OR Apache-2.0
   https://github.com/RustCrypto/utils
 brotli-decompressor 5.0.3
@@ -177,7 +180,7 @@ fax 0.2.7
 fdeflate 0.3.7
   MIT OR Apache-2.0
   https://github.com/image-rs/fdeflate
-flate2 1.1.11
+flate2 1.2.0
   MIT OR Apache-2.0
   https://github.com/rust-lang/flate2-rs
 foreign-types 0.5.0
@@ -255,7 +258,7 @@ hyper 1.13.1
 hyper-rustls 0.27.11
   Apache-2.0 OR ISC OR MIT
   https://github.com/rustls/hyper-rustls
-hyper-util 0.1.22
+hyper-util 0.1.23
   MIT
   https://github.com/hyperium/hyper-util
 icu_collections 2.4.0
@@ -345,7 +348,7 @@ lcms2 6.3.0
 lcms2-sys 4.2.0
   MIT
   https://github.com/kornelski/rust-lcms2-sys.git
-libc 0.2.191
+libc 0.2.192
   MIT OR Apache-2.0
   https://github.com/rust-lang/libc
 linux-raw-sys 0.12.1
@@ -426,10 +429,10 @@ potential_utf 0.1.6
 primal-check 0.3.4
   MIT OR Apache-2.0
   https://github.com/huonw/primal
-proc-macro2 1.0.107
+proc-macro2 1.0.113
   MIT OR Apache-2.0
   https://github.com/dtolnay/proc-macro2
-pxfm 0.2.2
+pxfm 0.2.5
   BSD-3-Clause OR Apache-2.0
   https://github.com/awxkee/pxfm
 qoi 0.4.1
@@ -468,7 +471,7 @@ regex-lite 0.1.9
 regex-syntax 0.8.12
   MIT OR Apache-2.0
   https://github.com/rust-lang/regex
-reqwest 0.13.5
+reqwest 0.13.6
   MIT OR Apache-2.0
   https://github.com/seanmonstar/reqwest
 ring 0.17.14
@@ -480,7 +483,7 @@ rustc-hash 2.1.5
 rustfft 6.4.1
   MIT OR Apache-2.0
   https://github.com/ejmahler/RustFFT
-rustix 1.1.6
+rustix 1.1.7
   Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
   https://github.com/bytecodealliance/rustix
 rustls 0.23.49
@@ -519,7 +522,7 @@ serde_core 1.0.230
 serde_derive 1.0.230
   MIT OR Apache-2.0
   https://github.com/serde-rs/serde
-serde_json 1.0.157
+serde_json 1.0.158
   MIT OR Apache-2.0
   https://github.com/serde-rs/json
 serde_path_to_error 0.1.20
@@ -540,10 +543,13 @@ signal-hook-registry 1.4.9
 simd-adler32 0.3.10
   MIT
   https://github.com/mcountryman/simd-adler32
+sirocco 0.4.3
+  MIT OR Apache-2.0
+  https://github.com/srijs/sirocco
 slab 0.4.12
   MIT
   https://github.com/tokio-rs/slab
-smallvec 1.16.6
+smallvec 1.16.7
   MIT OR Apache-2.0
   https://github.com/smallvec/smallvec
 socket2 0.6.7
@@ -606,7 +612,7 @@ symphonia-metadata 0.6.1
 syn 2.0.119
   MIT OR Apache-2.0
   https://github.com/dtolnay/syn
-syn 3.0.10
+syn 3.0.14
   MIT OR Apache-2.0
   https://github.com/dtolnay/syn
 sync_wrapper 1.0.3
@@ -624,10 +630,10 @@ system-configuration-sys 0.6.0
 tempfile 3.27.0
   MIT OR Apache-2.0
   https://github.com/Stebalien/tempfile
-thiserror 2.0.21
+thiserror 2.0.28
   MIT OR Apache-2.0
   https://github.com/dtolnay/thiserror
-thiserror-impl 2.0.21
+thiserror-impl 2.0.28
   MIT OR Apache-2.0
   https://github.com/dtolnay/thiserror
 thread_local 1.1.10
@@ -642,7 +648,7 @@ tinystr 0.8.5
 tinyvec 1.13.3
   Zlib OR Apache-2.0 OR MIT
   https://github.com/Lokathor/tinyvec
-tokio 1.54.2
+tokio 1.55.1
   MIT
   https://github.com/tokio-rs/tokio
 tokio-macros 2.7.2
@@ -657,9 +663,6 @@ tokio-util 0.7.20
 tower 0.5.3
   MIT
   https://github.com/tower-rs/tower
-tower-http 0.6.11
-  MIT
-  https://github.com/tower-rs/tower-http
 tower-http 0.7.1
   MIT
   https://github.com/tower-rs/tower-http
@@ -717,7 +720,7 @@ utf8_iter 1.1.0
 utf_types 1.0.0
   Apache-2.0 OR MIT
   https://github.com/hsivonen/utf_types
-uuid 1.29.3
+uuid 1.30.1
   Apache-2.0 OR MIT
   https://github.com/uuid-rs/uuid
 want 0.3.2
@@ -726,16 +729,22 @@ want 0.3.2
 weezl 0.1.12
   MIT OR Apache-2.0
   https://github.com/image-rs/weezl
+windows-link 0.101.0
+  MIT OR Apache-2.0
+  https://github.com/microsoft/windows-rs
 windows-link 0.2.1
   MIT OR Apache-2.0
   https://github.com/microsoft/windows-rs
-windows-registry 0.6.1
+windows-registry 0.101.0
   MIT OR Apache-2.0
   https://github.com/microsoft/windows-rs
-windows-result 0.4.1
+windows-result 0.101.0
   MIT OR Apache-2.0
   https://github.com/microsoft/windows-rs
-windows-strings 0.5.1
+windows-strings 0.101.0
+  MIT OR Apache-2.0
+  https://github.com/microsoft/windows-rs
+windows-sys 0.101.0
   MIT OR Apache-2.0
   https://github.com/microsoft/windows-rs
 windows-sys 0.61.2
@@ -783,10 +792,10 @@ zlib-rs 0.6.10
 zmij 1.0.23
   MIT
   https://github.com/dtolnay/zmij
-zune-core 0.5.5
+zune-core 0.5.6
   MIT OR Apache-2.0 OR Zlib
   https://github.com/etemesi254/zune-image
-zune-jpeg 0.5.17
+zune-jpeg 0.5.19
   MIT OR Apache-2.0 OR Zlib
   https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg
 
@@ -3513,7 +3522,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-License of: adler2 2.0.1, atomic-waker 1.1.2, displaydoc 0.2.7, fastrand 2.5.0, itoa 1.0.19, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, lazy_static 1.5.1, linux-raw-sys 0.12.1, once_cell 1.21.4, pin-project-lite 0.2.19, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 2.1.5, rustix 1.1.6, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, tinyvec 1.13.3, unicode-ident 1.0.27, zmij 1.0.23
+License of: adler2 2.0.1, atomic-waker 1.1.2, displaydoc 0.2.7, fastrand 2.5.0, itoa 1.0.19, jxl-bitstream 1.1.0, jxl-coding 1.0.1, jxl-color 0.11.0, jxl-frame 0.13.3, jxl-grid 0.6.2, jxl-image 0.13.0, jxl-jbr 0.2.1, jxl-modular 0.11.3, jxl-oxide 0.12.6, jxl-oxide-common 1.0.0, jxl-render 0.12.4, jxl-threadpool 1.0.0, jxl-vardct 0.11.1, lazy_static 1.5.1, linux-raw-sys 0.12.1, once_cell 1.21.4, pin-project-lite 0.2.19, proc-macro2 1.0.113, quote 1.0.47, rustc-hash 2.1.5, rustix 1.1.7, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.158, serde_path_to_error 0.1.20, syn 2.0.119, syn 3.0.14, thiserror 2.0.28, thiserror-impl 2.0.28, tinyvec 1.13.3, unicode-ident 1.0.27, zmij 1.0.23
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -3539,6 +3548,36 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+================================================================================
+License of: adler32furious 0.1.2
+================================================================================
+
+MIT License
+
+Copyright 2026 adler32furious contributors
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ================================================================================
 License of: aho-corasick 1.1.5, byteorder-lite 0.1.0, memchr 2.8.4
@@ -4253,7 +4292,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-License of: bitflags 2.13.2, log 0.4.35, num-complex 0.4.6, num-integer 0.1.47, num-traits 0.2.19, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12
+License of: bitflags 2.13.4, log 0.4.35, num-complex 0.4.6, num-integer 0.1.47, num-traits 0.2.19, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12
 ================================================================================
 
 Copyright (c) 2014 The Rust Project Developers
@@ -4313,7 +4352,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: block-buffer 0.12.2
+License of: block-buffer 0.12.3
 ================================================================================
 
 Copyright (c) 2018-2025 The RustCrypto Project Developers
@@ -4886,7 +4925,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: flate2 1.1.11
+License of: flate2 1.2.0
 ================================================================================
 
 Copyright (c) 2014-2026 Alex Crichton
@@ -5303,7 +5342,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: hyper-util 0.1.22
+License of: hyper-util 0.1.23
 ================================================================================
 
 Copyright (c) 2023-2025 Sean McArthur
@@ -5501,7 +5540,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: libc 0.2.191
+License of: libc 0.2.192
 ================================================================================
 
 Copyright (c) The Rust Project Developers
@@ -5792,7 +5831,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-License of: moxcms 0.8.2, pxfm 0.2.2
+License of: moxcms 0.8.2, pxfm 0.2.5
 ================================================================================
 
 Apache License
@@ -5998,7 +6037,7 @@ Apache License
    limitations under the License.
 
 ================================================================================
-License of: moxcms 0.8.2, pxfm 0.2.2
+License of: moxcms 0.8.2, pxfm 0.2.5
 ================================================================================
 
 Copyright (c) Radzivon Bartoshyk. All rights reserved.
@@ -6274,7 +6313,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: reqwest 0.13.5
+License of: reqwest 0.13.6
 ================================================================================
 
 Copyright (c) 2016-2026 Sean McArthur
@@ -7330,6 +7369,37 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
+License of: sirocco 0.4.3
+================================================================================
+
+MIT License
+
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+Copyright 2026 sirocco contributors
+(the first two from libdeflate, from which parts of this are derived)
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
 License of: slab 0.4.12
 ================================================================================
 
@@ -7360,7 +7430,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: smallvec 1.16.6
+License of: smallvec 1.16.7
 ================================================================================
 
 Copyright (c) 2018 The Servo Project Developers
@@ -7973,7 +8043,7 @@ usda/*.tif
   license: Public Domain
 
 ================================================================================
-License of: tokio 1.54.2, tokio-util 0.7.20
+License of: tokio 1.55.1, tokio-util 0.7.20
 ================================================================================
 
 MIT License
@@ -8086,7 +8156,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: tower-http 0.6.11, tower-http 0.7.1
+License of: tower-http 0.7.1
 ================================================================================
 
 Copyright (c) 2019-2021 Tower Contributors
@@ -8345,7 +8415,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: uuid 1.29.3
+License of: uuid 1.30.1
 ================================================================================
 
 Copyright (c) 2014 The Rust Project Developers
@@ -8426,7 +8496,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-License of: windows-link 0.2.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2
+License of: windows-link 0.101.0, windows-link 0.2.1, windows-registry 0.101.0, windows-result 0.101.0, windows-strings 0.101.0, windows-sys 0.101.0, windows-sys 0.61.2
 ================================================================================
 
 MIT License
@@ -8536,7 +8606,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ================================================================================
-License of: zune-core 0.5.5, zune-jpeg 0.5.17
+License of: zune-core 0.5.6, zune-jpeg 0.5.19
 ================================================================================
 
 MIT License
