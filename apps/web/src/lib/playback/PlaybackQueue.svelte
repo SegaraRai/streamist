@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { trackSubject } from "#lib/library/menu-subject.ts";
+  import TrackActions from "#lib/library/TrackActions.svelte";
   import { useTracks } from "#lib/library/use-library.svelte.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -48,6 +49,27 @@
   aria-label={$t`Play queue`}
   data-mode={mode}
 >
+  <!-- The full player shows the current track next to the queue. -->
+  {#if mode === "sidebar" && playback.current}
+    {const track = $derived(playback.current)}
+    <div {...style("mb-6 now-playing-panel-inset")}>
+      <h2 {...style("mb-3 font-semibold")}>
+        {$t`Playing now`}
+      </h2>
+      <PlaybackTrackRow
+        {track}
+        playing={playback.playing}
+        showDuration
+        onplay={() => {
+          void playback.toggle();
+        }}
+      >
+        {#snippet actions()}
+          <TrackActions {track} context="queue-current" />
+        {/snippet}
+      </PlaybackTrackRow>
+    </div>
+  {/if}
   <header
     {...style("flex mb-3 items-end justify-between gap-3", {
       [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
@@ -95,6 +117,7 @@
             {const track = $derived(item.track)}
             <PlaybackTrackRow
               {track}
+              showDuration
               onplay={() => {
                 void app.player.skipTo(item.entryId);
               }}
@@ -170,8 +193,19 @@
           {/if}
         </div>
       {:else}
-        <p {...style("p-4 text-muted")}>
-          {playback.current ? $t`Nothing is queued after this track.` : $t`Nothing is queued.`}
+        <p
+          {...style("py-4 text-muted", {
+            [queueRoot("data-[mode=player]")]: "px-4",
+            [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
+          })}
+        >
+          {#if !playback.current}
+            {$t`Nothing is queued.`}
+          {:else if playback.repeat === "off"}
+            {$t`Nothing is queued after this track.`}
+          {:else}
+            {$t`This track repeats.`}
+          {/if}
         </p>
       {/each}
     </div>

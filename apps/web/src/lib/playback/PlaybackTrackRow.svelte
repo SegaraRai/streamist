@@ -5,16 +5,24 @@
   import type { Snippet } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { formatDuration } from "#lib/library/duration.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { tapToPlay } from "#lib/ui/row-tap.ts";
 
+  import PlayingBars from "./PlayingBars.svelte";
+
   let {
     track,
+    playing = false,
+    showDuration = false,
     onplay,
     actions,
   }: {
     track: Track;
+    /** Whether this row's track is playing, so that `onplay` pauses it. */
+    playing?: boolean;
+    showDuration?: boolean;
     onplay: () => void;
     actions: Snippet;
   } = $props();
@@ -36,7 +44,7 @@
       "relative grid overflow-hidden size-11 flex-none place-items-center bg-transparent rounded-artwork",
     )}
     type="button"
-    aria-label={$t`Play ${track.title}`}
+    aria-label={playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`}
     onclick={onplay}
   >
     <Artwork
@@ -48,11 +56,26 @@
     <span
       {...style(
         "absolute inset-0 grid place-items-center text-white bg-black/55 opacity-0 transition-opacity motion-reduce:transition-none",
+        "data-[playing=true]:opacity-100",
         { [trackRow("or(focus-within,hover)")]: "opacity-100" },
       )}
       aria-hidden="true"
+      data-playing={playing}
     >
-      <span {...style("icon-ui--play text-base")}></span>
+      <span
+        {...style(
+          "text-base [grid-area:1/1]",
+          playing ? "icon-ui--pause opacity-0" : "icon-ui--play",
+          { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+        )}
+      ></span>
+      {#if playing}
+        <PlayingBars
+          {...style("text-lg [grid-area:1/1]", {
+            [trackRow("or(focus-within,hover)")]: "opacity-0",
+          })}
+        />
+      {/if}
     </span>
   </button>
   <div {...style("grid min-w-0 flex-1")}>
@@ -70,5 +93,10 @@
       <ArtistLine text={track.artist} credits={track.credits} artistId={track.primaryArtistId} />
     </small>
   </div>
+  {#if showDuration}
+    <span {...style("flex-none text-xs text-muted tabular-nums")}>
+      {formatDuration(track.duration)}
+    </span>
+  {/if}
   {@render actions()}
 </div>
