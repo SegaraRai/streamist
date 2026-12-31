@@ -4,11 +4,35 @@ import { LIBRARY_SCHEMA } from "./schema.ts";
 /** The schema version `LIBRARY_SCHEMA` creates. */
 const BASE_VERSION = 34;
 
+/** Renames `language` of the entities in the trash, to restore them with it. */
+const RENAME_TRASHED_LANGUAGES = `
+  UPDATE trash SET snapshot = json_set(snapshot, '$.entities', json((
+    SELECT json_group_array(json(entity)) FROM (
+      SELECT CASE
+        WHEN value ->> '$.entityType' = 'artist' THEN json_remove(
+          json_set(value, '$.nameLanguage', value ->> '$.language'), '$.language')
+        WHEN value ->> '$.entityType' IN ('album', 'track') THEN json_remove(
+          json_set(value, '$.titleLanguage', value ->> '$.language'), '$.language')
+        ELSE value
+      END AS entity
+      FROM json_each(trash.snapshot, '$.entities') ORDER BY key
+    )
+  )))`;
+
 /** Changes to the library database after v0.11.0, applied in order. */
 const MIGRATIONS: readonly {
   version: number;
   sql: string;
-}[] = [];
+}[] = [
+  {
+    version: 35,
+    sql: `
+      ALTER TABLE artists RENAME COLUMN language TO name_language;
+      ALTER TABLE albums RENAME COLUMN language TO title_language;
+      ALTER TABLE tracks RENAME COLUMN language TO title_language;
+      ${RENAME_TRASHED_LANGUAGES}`,
+  },
+];
 
 /** The schema version of this release. */
 export const LATEST_VERSION = MIGRATIONS.at(-1)?.version ?? BASE_VERSION;

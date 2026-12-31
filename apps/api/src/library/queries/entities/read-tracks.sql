@@ -1,4 +1,4 @@
-SELECT track.id, track.album_id, track.source_file_id, track.title, track.sort_title, track.language,
+SELECT track.id, track.album_id, track.source_file_id, track.title, track.sort_title, track.title_language,
   track.disc_number, track.track_number, track.duration_ms, track.release_date,
   track.release_precision, track.genre, track.bpm, track.isrc, track.cue_range_json,
   track.cue_flags_json, track.pregap_frames, track.postgap_frames,

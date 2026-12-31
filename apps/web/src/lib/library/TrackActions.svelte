@@ -168,7 +168,7 @@
   let openedFromView = $state(false);
   let title = $state("");
   let sortTitle = $state("");
-  let language = $state("");
+  let titleLanguage = $state("");
   let albumId = $state("");
   let credits = $state<CreditDraft[]>([]);
   let discNumber = $state("1");
@@ -185,7 +185,7 @@
   const draft = new EditDraft(app.unsaved, () => [
     title,
     sortTitle,
-    language,
+    titleLanguage,
     albumId,
     creditPayload(credits),
     String(discNumber),
@@ -304,7 +304,7 @@
   function fill(from: Track) {
     title = from.title;
     sortTitle = from.sortTitle ?? "";
-    language = from.language ?? "";
+    titleLanguage = from.titleLanguage ?? "";
     albumId = from.albumId ?? "";
     app.library.rememberArtists(from.credits ?? []);
     credits = creditDrafts(from.credits ?? []);
@@ -336,7 +336,7 @@
         await app.library.updateTrack(track.id, {
           title: title.trim(),
           sortTitle: sortTitle.trim() || null,
-          language: language.trim() || null,
+          titleLanguage: titleLanguage.trim() || null,
           albumId,
           credits: creditPayload(credits, app.library.artistNames),
           discNumber: Number(discNumber),
@@ -879,8 +879,9 @@
             </label>
             <LanguageField
               id={`track-${instanceId}-language`}
-              bind:value={language}
-              inherited={shownAlbum?.id === albumId ? shownAlbum.language : null}
+              label={$t`Title language`}
+              bind:value={titleLanguage}
+              inherited={shownAlbum?.id === albumId ? shownAlbum.titleLanguage : null}
             />
             <label {...style("form-field")}>
               {$t`Album`}

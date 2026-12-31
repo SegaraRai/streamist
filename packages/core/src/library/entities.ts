@@ -84,7 +84,7 @@ export const ArtistSchema = z.object({
   name: NonEmptyTextSchema,
   sortName: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
   /** Explicit BCP 47 language tag for the artist's names, or null for automatic detection. */
-  language: LanguageTagSchema.nullable().default(null),
+  nameLanguage: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   ...ownedRecordMetadata,
 });
@@ -141,7 +141,7 @@ export const AlbumSchema = z.object({
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
   /** Explicit BCP 47 language tag for the album's titles, or null for automatic detection. */
-  language: LanguageTagSchema.nullable().default(null),
+  titleLanguage: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   credits: PrimaryArtistCreditsSchema,
   tagIds: TagIdsSchema.default([]),
@@ -201,8 +201,8 @@ export const TrackSchema = z.object({
   id: TrackIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
-  /** Track-level language override when it differs from the album's language (e.g., compilations). */
-  language: LanguageTagSchema.nullable().default(null),
+  /** Track-level title language override when it differs from the album's (e.g., compilations). */
+  titleLanguage: LanguageTagSchema.nullable().default(null),
   albumId: AlbumIdSchema,
   credits: PrimaryArtistCreditsSchema,
   sourceFileId: SourceFileIdSchema,

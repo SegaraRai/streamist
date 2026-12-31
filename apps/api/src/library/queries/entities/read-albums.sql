@@ -1,4 +1,4 @@
-SELECT album.id, album.title, album.sort_title, album.language, album.description,
+SELECT album.id, album.title, album.sort_title, album.title_language, album.description,
   album.release_date, album.release_precision,
   (SELECT json_group_array(json_object(
       'discNumber', disc.disc_number, 'title', disc.title, 'catalog', disc.catalog

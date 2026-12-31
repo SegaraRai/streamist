@@ -157,35 +157,35 @@ describe("library management contracts", () => {
     ).toBe(false);
   });
 
-  it("sets and clears an album's language, and refuses what is not a language tag", () => {
+  it("sets and clears an album's title language, and refuses what is not a language tag", () => {
     const set = planLibraryCommand(
       [artistA, album],
       LibraryCommandSchema.parse({
         type: "album.update",
         albumId: album.id,
-        patch: { language: "zh-Hant" },
+        patch: { titleLanguage: "zh-Hant" },
       }),
       userId,
       timestamp,
     );
-    expect(set.writes[0]).toMatchObject({ entity: { language: "zh-Hant" } });
+    expect(set.writes[0]).toMatchObject({ entity: { titleLanguage: "zh-Hant" } });
     const cleared = planLibraryCommand(
-      [artistA, { ...album, language: "ja" }],
+      [artistA, { ...album, titleLanguage: "ja" }],
       LibraryCommandSchema.parse({
         type: "album.update",
         albumId: album.id,
-        patch: { language: null },
+        patch: { titleLanguage: null },
       }),
       userId,
       timestamp,
     );
-    expect(cleared.writes[0]).toMatchObject({ entity: { language: null } });
+    expect(cleared.writes[0]).toMatchObject({ entity: { titleLanguage: null } });
     for (const language of ["Japanese", "ja_JP", "", "j"]) {
       expect(
         LibraryCommandSchema.safeParse({
           type: "track.update",
           trackId: track.id,
-          patch: { language },
+          patch: { titleLanguage: language },
         }).success,
       ).toBe(false);
     }

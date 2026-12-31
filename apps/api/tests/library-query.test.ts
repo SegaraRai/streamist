@@ -476,18 +476,21 @@ describe("library query sandbox", () => {
     });
   });
 
-  it("tells a track's own language from its album's", async () => {
+  it("tells a track's own title language from its album's", async () => {
     changes.entities = [
       artist,
       bgm,
       live,
-      { ...album, language: "ja" } as PublicLibraryEntity,
+      { ...album, titleLanguage: "ja" } as PublicLibraryEntity,
       opening,
-      { ...encore, language: "en" } as PublicLibraryEntity,
+      { ...encore, titleLanguage: "en" } as PublicLibraryEntity,
     ];
     expect(
-      (await rows("SELECT id, language, language_from_album FROM tracks ORDER BY track_number"))
-        .rows,
+      (
+        await rows(
+          "SELECT id, title_language, title_language_from_album FROM tracks ORDER BY track_number",
+        )
+      ).rows,
     ).toEqual([
       [opening.id, "ja", 1],
       [encore.id, "en", 0],
@@ -509,7 +512,9 @@ describe("library query sandbox", () => {
       CREATE VIEW tracks AS SELECT t.id, a.release_date FROM track_rows t LEFT JOIN albums a ON a.id = t.album_id;
     `);
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
-    expect((await rows("SELECT name, language FROM artists")).rows).toEqual([["Artist", null]]);
+    expect((await rows("SELECT name, name_language FROM artists")).rows).toEqual([
+      ["Artist", null],
+    ]);
     expect(copyStep).toHaveBeenLastCalledWith(caller, {
       cursor: 0,
       revision: 0,
@@ -784,7 +789,7 @@ describe("POST /library/query", () => {
   });
 
   it("returns 503 query_unavailable instead of invalid_query when catchUp fails", async () => {
-    copyStep.mockRejectedValueOnce(new Error("table artists has no column named language"));
+    copyStep.mockRejectedValueOnce(new Error("table artists has no column named name_language"));
     expect(await post("SELECT count(*) FROM artists")).toMatchObject({
       status: 503,
       body: { error: { code: "query_unavailable" } },

@@ -3,7 +3,7 @@ import { integer, real, text, timestamps, type SqlView } from "./columns.ts";
 export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
   {
     name: "albums",
-    select: `SELECT a.id, a.title, a.sort_title, a.language, a.artist_id, a.release_date,
+    select: `SELECT a.id, a.title, a.sort_title, a.title_language, a.artist_id, a.release_date,
         a.release_precision, a.release_year, a.description,
         (SELECT COUNT(DISTINCT t.disc_number) FROM track_rows t WHERE t.album_id = a.id)
           AS disc_count,
@@ -15,7 +15,10 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       text("id"),
       text("title"),
       text("sort_title"),
-      text("language", "BCP 47 language of the titles, where the user set one"),
+      text(
+        "title_language",
+        "BCP 47 language of the titles, not of the songs, where the user set one",
+      ),
       text("artist_id", "the first primary artist; all artists are in credits"),
       text("release_date", "YYYY-MM-DD; parts beyond release_precision are the first"),
       text("release_precision", "year, month or day"),
@@ -30,8 +33,9 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
   },
   {
     name: "tracks",
-    select: `SELECT t.id, t.title, t.sort_title, COALESCE(t.own_language, a.language) AS language,
-        t.own_language IS NULL AS language_from_album, t.album_id, t.artist_id, t.disc_number,
+    select: `SELECT t.id, t.title, t.sort_title,
+        COALESCE(t.own_title_language, a.title_language) AS title_language,
+        t.own_title_language IS NULL AS title_language_from_album, t.album_id, t.artist_id, t.disc_number,
         t.track_number, t.duration_ms,
         COALESCE(t.own_release_date, a.release_date) AS release_date,
         CASE WHEN t.own_release_date IS NULL THEN a.release_precision
@@ -50,10 +54,13 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       text("id"),
       text("title"),
       text("sort_title"),
-      text("language", "BCP 47 language of the title: the track's own, else its album's"),
+      text(
+        "title_language",
+        "BCP 47 language of the title, not of the song: the track's own, else its album's",
+      ),
       integer(
-        "language_from_album",
-        "1 when the track sets no language of its own, so language is the album's (null if that has none)",
+        "title_language_from_album",
+        "1 when the track sets no title language of its own, so title_language is the album's (null if that has none)",
       ),
       text("album_id"),
       text("artist_id", "the first primary artist; all artists are in credits"),

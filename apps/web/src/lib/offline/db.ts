@@ -10,6 +10,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 
 import type { OfflineRecord } from "./offline-records.ts";
+import { renameEditedLanguage, renameEntityLanguage } from "./rename-languages.ts";
 
 export interface SyncState {
   key: "sync";
@@ -90,6 +91,21 @@ export class UserDatabase extends Dexie {
       commands: "&commandId,createdAt",
       offline: "&id",
       plays: "&id,open",
+    });
+    // Up to v0.12, `titleLanguage` and `nameLanguage` were both `language`.
+    this.version(8).upgrade(async (transaction) => {
+      await transaction
+        .table<StoredEntity>("entities")
+        .toCollection()
+        .modify(({ value }) => {
+          renameEntityLanguage(value);
+        });
+      await transaction
+        .table<LibraryCommandEnvelope>("commands")
+        .toCollection()
+        .modify(({ command }) => {
+          renameEditedLanguage(command);
+        });
     });
   }
 }

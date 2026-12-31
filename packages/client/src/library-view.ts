@@ -91,10 +91,10 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
     return {
       id: track.id,
       title: track.title,
-      language: track.language,
+      titleLanguage: track.titleLanguage,
       // Explicit user language takes precedence: track language, then album language, then heuristic.
-      lang: track.language ?? album?.language ?? guessLang(track.title, context),
-      albumLang: album ? (album.language ?? guessLang(album.title, context)) : undefined,
+      lang: track.titleLanguage ?? album?.titleLanguage ?? guessLang(track.title, context),
+      albumLang: album ? (album.titleLanguage ?? guessLang(album.title, context)) : undefined,
       sortTitle: track.sortTitle,
       artist: formatArtistCredits(credits(track.credits)) || "Unknown artist",
       primaryArtistId: primaryArtistId(track.credits) ?? undefined,
@@ -172,8 +172,8 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       id: album.id,
       kind: "album" as const,
       title: album.title,
-      language: album.language,
-      lang: album.language ?? guessLang(album.title, albumTexts.get(album.id)),
+      titleLanguage: album.titleLanguage,
+      lang: album.titleLanguage ?? guessLang(album.title, albumTexts.get(album.id)),
       artist: formatArtistCredits(credits(album.credits)) || "Unknown artist",
       year: releaseYear(album.releaseDate),
       description: album.description,
@@ -192,9 +192,9 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       id: artist.id,
       kind: "artist" as const,
       title: artist.name,
-      language: artist.language,
+      nameLanguage: artist.nameLanguage,
       lang:
-        artist.language ??
+        artist.nameLanguage ??
         guessLang(artist.name, [...artist.aliases, ...(artistTexts.get(artist.id) ?? [])]),
       aliases: artist.aliases,
       description: artist.description,

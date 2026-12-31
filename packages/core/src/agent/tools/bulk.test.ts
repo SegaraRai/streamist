@@ -131,7 +131,7 @@ describe("change previews", () => {
       id: source,
       title: "Source",
       sortTitle: null,
-      language: null,
+      titleLanguage: null,
       credits: [
         {
           artistId: artist,

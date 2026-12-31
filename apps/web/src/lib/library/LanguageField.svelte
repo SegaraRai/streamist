@@ -13,10 +13,13 @@
 
   let {
     id,
+    label,
     value = $bindable(""),
     inherited,
   }: {
     id: string;
+    /** Names whose language it is, as "Language" alone reads like that of the lyrics. */
+    label: string;
     /** BCP 47 language tag, or empty string to inherit from parent or auto-detect. */
     value: string;
     /** Inherited language tag used when `value` is empty (e.g. an album's language for a track). */
@@ -47,7 +50,7 @@
 </script>
 
 <label {...style("form-field")}>
-  {$t`Language`}
+  {label}
   <input
     {...style("form-control")}
     list={`${id}-languages`}

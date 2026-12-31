@@ -124,14 +124,14 @@ SELECT id AS album_id, title FROM albums WHERE artwork_id IS NULL ORDER BY title
   ORDER BY subject_id, position
   ```
 
-- **Do not copy inherited values onto a track.** A track's `language` and `release_date` may be
-  inherited from its album. When `language_from_album` or `release_date_from_album` is `1`, update
+- **Do not copy inherited values onto a track.** A track's `title_language` and `release_date` may be
+  inherited from its album. When `title_language_from_album` or `release_date_from_album` is `1`, update
   the album instead; setting the field on the track detaches it from future album updates.
 
   ```sql
-  SELECT id AS track_id, title, language, release_date
+  SELECT id AS track_id, title, title_language, release_date
   FROM tracks
-  WHERE language_from_album = 0 OR release_date_from_album = 0
+  WHERE title_language_from_album = 0 OR release_date_from_album = 0
   ```
 
 - **The text of lyrics and comments is not stored in these tables.** `lyrics_kind` is `lrc`, `plain`,

@@ -25,7 +25,7 @@ const PLAYLISTS_PER_REQUEST = ENTRIES_AT_ONCE / LIMITS.playlistTracks;
 const DEVICE_STEP = 2_000;
 
 /** Bump when the public entity schema changes to force native apps to perform a full resync. */
-const DEVICE_COPY_VERSION = 1;
+const DEVICE_COPY_VERSION = 2;
 
 /** Sync cursor representing a replica's current position. */
 export interface CopyPosition {

@@ -96,6 +96,12 @@ export const PlaylistEntriesReorderCommandSchema = z.object({
   afterId: PlaylistEntryIdSchema.optional(),
 });
 
+const TitleLanguagePatchSchema = LanguageTagSchema.nullable()
+  .optional()
+  .describe(
+    "BCP 47 tag of the language the title is written in, such as ja; not that of the lyrics or vocals. Null follows the album for a track, else guesses it from the text.",
+  );
+
 export const TrackUpdateCommandSchema = z.object({
   type: z.literal("track.update"),
   trackId: TrackIdSchema,
@@ -103,7 +109,7 @@ export const TrackUpdateCommandSchema = z.object({
     .object({
       title: lineInput().optional(),
       sortTitle: optionalLineInput().nullable().optional(),
-      language: LanguageTagSchema.nullable().optional(),
+      titleLanguage: TitleLanguagePatchSchema,
       albumId: AlbumIdSchema.optional(),
       credits: ArtistCreditsInputSchema.optional(),
       discNumber: z.int().positive().optional(),
@@ -176,7 +182,7 @@ export const AlbumUpdateCommandSchema = z.object({
     .object({
       title: lineInput().optional(),
       sortTitle: optionalLineInput().nullable().optional(),
-      language: LanguageTagSchema.nullable().optional(),
+      titleLanguage: TitleLanguagePatchSchema,
       releaseDate: AlbumSchema.shape.releaseDate.unwrap().optional(),
       discs: DiscsInputSchema.optional(),
       description: textInput().optional(),
@@ -213,7 +219,11 @@ export const ArtistUpdateCommandSchema = z.object({
       name: lineInput().optional(),
       aliases: AliasesInputSchema.optional(),
       sortName: optionalLineInput().nullable().optional(),
-      language: LanguageTagSchema.nullable().optional(),
+      nameLanguage: LanguageTagSchema.nullable()
+        .optional()
+        .describe(
+          "BCP 47 tag of the language the name is written in, such as ja; null to guess it from the text.",
+        ),
       description: textInput().optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),

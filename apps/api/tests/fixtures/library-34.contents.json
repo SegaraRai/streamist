@@ -178,7 +178,6 @@
     ],
     "entityType": "album",
     "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
-    "language": "ja",
     "releaseDate": {
       "precision": "day",
       "value": "2001-02-03"
@@ -187,6 +186,7 @@
     "sortTitle": "だいいち",
     "tagIds": ["01a2b562-1de6-7f71-9fd3-df4b7dce5801", "01a2b562-1de6-7cb5-a098-0c0844559520"],
     "title": "第一",
+    "titleLanguage": "ja",
     "updatedAt": "2026-12-27T00:00:21.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
   },
@@ -230,7 +230,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-76c7-916d-c113993a025d",
     "isrc": null,
-    "language": "ja",
     "lyrics": "[00:01.00]一行目\n[00:02.00]二行目",
     "postgapFrames": null,
     "pregapFrames": null,
@@ -253,6 +252,7 @@
     },
     "tagIds": ["01a2b562-1de6-7cb5-a098-0c0844559520"],
     "title": "三曲目",
+    "titleLanguage": "ja",
     "trackNumber": 3,
     "updatedAt": "2026-12-27T00:00:48.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -339,7 +339,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-7915-8d41-973534a28177",
     "isrc": null,
-    "language": null,
     "lyrics": "plain words",
     "postgapFrames": null,
     "pregapFrames": null,
@@ -366,6 +365,7 @@
     },
     "tagIds": [],
     "title": "二曲目",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:48.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -460,7 +460,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-7c64-b6cf-25a7be25b641",
     "isrc": "JPAB01234567",
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -487,6 +486,7 @@
     },
     "tagIds": [],
     "title": "一曲目",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:02.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -710,8 +710,8 @@
     "description": "",
     "entityType": "artist",
     "id": "01a2b4cc-0fd0-70b9-856f-1669c0935b7e",
-    "language": null,
     "name": "作詞家",
+    "nameLanguage": null,
     "revision": 15,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:02.000Z",
@@ -723,8 +723,8 @@
     "description": "歌う人",
     "entityType": "artist",
     "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533",
-    "language": "ja",
     "name": "歌手",
+    "nameLanguage": "ja",
     "revision": 194,
     "sortName": "かしゅ",
     "updatedAt": "2026-12-27T00:00:45.000Z",
@@ -747,8 +747,8 @@
     "description": "",
     "entityType": "artist",
     "id": "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc",
-    "language": null,
     "name": "作曲家",
+    "nameLanguage": null,
     "revision": 14,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:02.000Z",
@@ -771,8 +771,8 @@
     "description": "",
     "entityType": "artist",
     "id": "01a2b4cc-13b8-73fe-add2-bd9a02c5456d",
-    "language": null,
     "name": "Guest",
+    "nameLanguage": null,
     "revision": 35,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:03.000Z",
@@ -799,7 +799,6 @@
     ],
     "entityType": "album",
     "id": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
-    "language": null,
     "releaseDate": {
       "precision": "year",
       "value": "1999-01-01"
@@ -808,6 +807,7 @@
     "sortTitle": null,
     "tagIds": [],
     "title": "Live",
+    "titleLanguage": null,
     "updatedAt": "2026-12-27T00:00:07.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
   },
@@ -856,7 +856,6 @@
     "genre": "Rock",
     "id": "01a2b4cc-1f70-74e2-88ee-92f69c060157",
     "isrc": "JPAB01234568",
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -867,6 +866,7 @@
     "sourceTags": null,
     "tagIds": [],
     "title": "Opening",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:07.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -989,7 +989,6 @@
     "genre": "Rock",
     "id": "01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6",
     "isrc": null,
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": 150,
@@ -1000,6 +999,7 @@
     "sourceTags": null,
     "tagIds": [],
     "title": "Middle",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:07.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -1097,8 +1097,8 @@
     "description": "",
     "entityType": "artist",
     "id": "01a2b4cc-2358-7864-b64b-fb9de29b14e8",
-    "language": null,
     "name": "Band",
+    "nameLanguage": null,
     "revision": 58,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:07.000Z",
@@ -1119,7 +1119,6 @@
     "discs": [],
     "entityType": "album",
     "id": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
-    "language": null,
     "releaseDate": {
       "precision": "day",
       "value": "2001-02-03"
@@ -1128,6 +1127,7 @@
     "sortTitle": null,
     "tagIds": [],
     "title": "Side A",
+    "titleLanguage": null,
     "updatedAt": "2026-12-27T00:00:44.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
   },
@@ -1187,7 +1187,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-2740-78b2-b138-660e67e4a891",
     "isrc": null,
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -1210,6 +1209,7 @@
     },
     "tagIds": [],
     "title": "A two",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:10.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -1270,7 +1270,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-2740-7f94-9799-e9b07d4ea87c",
     "isrc": null,
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -1293,6 +1292,7 @@
     },
     "tagIds": [],
     "title": "A one",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:09.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -1444,7 +1444,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-32f8-7c85-a50c-8e5176985863",
     "isrc": null,
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -1467,6 +1466,7 @@
     },
     "tagIds": [],
     "title": "B one",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:45.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -1562,7 +1562,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-4680-7ff2-981d-b83593515342",
     "isrc": null,
-    "language": null,
     "lyrics": null,
     "postgapFrames": null,
     "pregapFrames": null,
@@ -1585,6 +1584,7 @@
     },
     "tagIds": [],
     "title": "Disc two",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:17.000Z",
     "userId": "01a2b562-1d06-7ef7-b24d-f90b5f9e49c3"
@@ -2655,7 +2655,6 @@
     ],
     "entityType": "album",
     "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
-    "language": "ja",
     "releaseDate": {
       "precision": "day",
       "value": "2001-02-03"
@@ -2664,6 +2663,7 @@
     "sortTitle": "だいいち",
     "tagIds": ["01a2b562-1de6-7f71-9fd3-df4b7dce5801", "01a2b562-1de6-7cb5-a098-0c0844559520"],
     "title": "第一",
+    "titleLanguage": "ja",
     "updatedAt": "2026-12-27T00:00:21.000Z"
   },
   "public track 01a2b4cc-0be8-76c7-916d-c113993a025d": {
@@ -2696,7 +2696,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-76c7-916d-c113993a025d",
     "isrc": null,
-    "language": "ja",
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -2721,6 +2720,7 @@
     },
     "tagIds": ["01a2b562-1de6-7cb5-a098-0c0844559520"],
     "title": "三曲目",
+    "titleLanguage": "ja",
     "trackNumber": 3,
     "updatedAt": "2026-12-27T00:00:48.000Z",
     "variants": [
@@ -2783,7 +2783,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-7915-8d41-973534a28177",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": {
@@ -2811,6 +2810,7 @@
     },
     "tagIds": [],
     "title": "二曲目",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:48.000Z",
     "variants": [
@@ -2984,7 +2984,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-0be8-7c64-b6cf-25a7be25b641",
     "isrc": "JPAB01234567",
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -3009,6 +3008,7 @@
     },
     "tagIds": [],
     "title": "一曲目",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:02.000Z",
     "variants": [
@@ -3128,8 +3128,8 @@
     "entityType": "artist",
     "heroBackground": null,
     "id": "01a2b4cc-0fd0-70b9-856f-1669c0935b7e",
-    "language": null,
     "name": "作詞家",
+    "nameLanguage": null,
     "revision": 15,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:02.000Z"
@@ -3228,8 +3228,8 @@
       "width": 500
     },
     "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533",
-    "language": "ja",
     "name": "歌手",
+    "nameLanguage": "ja",
     "revision": 194,
     "sortName": "かしゅ",
     "updatedAt": "2026-12-27T00:00:45.000Z"
@@ -3260,8 +3260,8 @@
     "entityType": "artist",
     "heroBackground": null,
     "id": "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc",
-    "language": null,
     "name": "作曲家",
+    "nameLanguage": null,
     "revision": 14,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:02.000Z"
@@ -3292,8 +3292,8 @@
     "entityType": "artist",
     "heroBackground": null,
     "id": "01a2b4cc-13b8-73fe-add2-bd9a02c5456d",
-    "language": null,
     "name": "Guest",
+    "nameLanguage": null,
     "revision": 35,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:03.000Z"
@@ -3368,7 +3368,6 @@
     ],
     "entityType": "album",
     "id": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
-    "language": null,
     "releaseDate": {
       "precision": "year",
       "value": "1999-01-01"
@@ -3377,6 +3376,7 @@
     "sortTitle": null,
     "tagIds": [],
     "title": "Live",
+    "titleLanguage": null,
     "updatedAt": "2026-12-27T00:00:07.000Z"
   },
   "public track 01a2b4cc-1f70-74e2-88ee-92f69c060157": {
@@ -3415,7 +3415,6 @@
     "genre": "Rock",
     "id": "01a2b4cc-1f70-74e2-88ee-92f69c060157",
     "isrc": "JPAB01234568",
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -3445,6 +3444,7 @@
     },
     "tagIds": [],
     "title": "Opening",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:07.000Z",
     "variants": [
@@ -3506,7 +3506,6 @@
     "genre": "Rock",
     "id": "01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": 150,
     "releaseDate": null,
@@ -3536,6 +3535,7 @@
     },
     "tagIds": [],
     "title": "Middle",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:07.000Z",
     "variants": [
@@ -3655,8 +3655,8 @@
     "entityType": "artist",
     "heroBackground": null,
     "id": "01a2b4cc-2358-7864-b64b-fb9de29b14e8",
-    "language": null,
     "name": "Band",
+    "nameLanguage": null,
     "revision": 58,
     "sortName": null,
     "updatedAt": "2026-12-27T00:00:07.000Z"
@@ -3725,7 +3725,6 @@
     "discs": [],
     "entityType": "album",
     "id": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
-    "language": null,
     "releaseDate": {
       "precision": "day",
       "value": "2001-02-03"
@@ -3734,6 +3733,7 @@
     "sortTitle": null,
     "tagIds": [],
     "title": "Side A",
+    "titleLanguage": null,
     "updatedAt": "2026-12-27T00:00:44.000Z"
   },
   "public track 01a2b4cc-2740-78b2-b138-660e67e4a891": {
@@ -3766,7 +3766,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-2740-78b2-b138-660e67e4a891",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -3791,6 +3790,7 @@
     },
     "tagIds": [],
     "title": "A two",
+    "titleLanguage": null,
     "trackNumber": 2,
     "updatedAt": "2026-12-27T00:00:10.000Z",
     "variants": [
@@ -3846,7 +3846,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-2740-7f94-9799-e9b07d4ea87c",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -3871,6 +3870,7 @@
     },
     "tagIds": [],
     "title": "A one",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:09.000Z",
     "variants": [
@@ -4012,7 +4012,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-32f8-7c85-a50c-8e5176985863",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -4037,6 +4036,7 @@
     },
     "tagIds": [],
     "title": "B one",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:45.000Z",
     "variants": [
@@ -4092,7 +4092,6 @@
     "genre": "Pop",
     "id": "01a2b4cc-4680-7ff2-981d-b83593515342",
     "isrc": null,
-    "language": null,
     "postgapFrames": null,
     "pregapFrames": null,
     "releaseDate": null,
@@ -4117,6 +4116,7 @@
     },
     "tagIds": [],
     "title": "Disc two",
+    "titleLanguage": null,
     "trackNumber": 1,
     "updatedAt": "2026-12-27T00:00:17.000Z",
     "variants": [
@@ -5832,7 +5832,6 @@
         ],
         "entityType": "album",
         "id": "01a2b4cc-0be8-746d-8233-7b09bfbf353c",
-        "language": "ja",
         "releaseDate": {
           "precision": "day",
           "value": "2001-02-03"
@@ -5841,6 +5840,7 @@
         "sortTitle": "だいいち",
         "tagIds": ["01a2b562-1de6-7f71-9fd3-df4b7dce5801", "01a2b562-1de6-7cb5-a098-0c0844559520"],
         "title": "第一",
+        "titleLanguage": "ja",
         "updatedAt": "2026-12-27T00:00:21.000Z"
       },
       {
@@ -5873,7 +5873,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-0be8-76c7-916d-c113993a025d",
         "isrc": null,
-        "language": "ja",
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -5898,6 +5897,7 @@
         },
         "tagIds": ["01a2b562-1de6-7cb5-a098-0c0844559520"],
         "title": "三曲目",
+        "titleLanguage": "ja",
         "trackNumber": 3,
         "updatedAt": "2026-12-27T00:00:48.000Z",
         "variants": [
@@ -5960,7 +5960,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-0be8-7915-8d41-973534a28177",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": {
@@ -5988,6 +5987,7 @@
         },
         "tagIds": [],
         "title": "二曲目",
+        "titleLanguage": null,
         "trackNumber": 2,
         "updatedAt": "2026-12-27T00:00:48.000Z",
         "variants": [
@@ -6161,7 +6161,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-0be8-7c64-b6cf-25a7be25b641",
         "isrc": "JPAB01234567",
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -6186,6 +6185,7 @@
         },
         "tagIds": [],
         "title": "一曲目",
+        "titleLanguage": null,
         "trackNumber": 1,
         "updatedAt": "2026-12-27T00:00:02.000Z",
         "variants": [
@@ -6305,8 +6305,8 @@
         "entityType": "artist",
         "heroBackground": null,
         "id": "01a2b4cc-0fd0-70b9-856f-1669c0935b7e",
-        "language": null,
         "name": "作詞家",
+        "nameLanguage": null,
         "revision": 15,
         "sortName": null,
         "updatedAt": "2026-12-27T00:00:02.000Z"
@@ -6405,8 +6405,8 @@
           "width": 500
         },
         "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533",
-        "language": "ja",
         "name": "歌手",
+        "nameLanguage": "ja",
         "revision": 194,
         "sortName": "かしゅ",
         "updatedAt": "2026-12-27T00:00:45.000Z"
@@ -6437,8 +6437,8 @@
         "entityType": "artist",
         "heroBackground": null,
         "id": "01a2b4cc-0fd0-7c7a-ae8e-d525bf88adcc",
-        "language": null,
         "name": "作曲家",
+        "nameLanguage": null,
         "revision": 14,
         "sortName": null,
         "updatedAt": "2026-12-27T00:00:02.000Z"
@@ -6469,8 +6469,8 @@
         "entityType": "artist",
         "heroBackground": null,
         "id": "01a2b4cc-13b8-73fe-add2-bd9a02c5456d",
-        "language": null,
         "name": "Guest",
+        "nameLanguage": null,
         "revision": 35,
         "sortName": null,
         "updatedAt": "2026-12-27T00:00:03.000Z"
@@ -6505,7 +6505,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-4680-7ff2-981d-b83593515342",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -6530,6 +6529,7 @@
         },
         "tagIds": [],
         "title": "Disc two",
+        "titleLanguage": null,
         "trackNumber": 1,
         "updatedAt": "2026-12-27T00:00:17.000Z",
         "variants": [
@@ -6670,8 +6670,8 @@
         "entityType": "artist",
         "heroBackground": null,
         "id": "01a2b4cc-13b8-73fe-add2-bd9a02c5456d",
-        "language": null,
         "name": "Guest",
+        "nameLanguage": null,
         "revision": 35,
         "sortName": null,
         "updatedAt": "2026-12-27T00:00:03.000Z"
@@ -6746,7 +6746,6 @@
         ],
         "entityType": "album",
         "id": "01a2b4cc-1f70-725d-ba5c-bf29676aad41",
-        "language": null,
         "releaseDate": {
           "precision": "year",
           "value": "1999-01-01"
@@ -6755,6 +6754,7 @@
         "sortTitle": null,
         "tagIds": [],
         "title": "Live",
+        "titleLanguage": null,
         "updatedAt": "2026-12-27T00:00:07.000Z"
       },
       {
@@ -6793,7 +6793,6 @@
         "genre": "Rock",
         "id": "01a2b4cc-1f70-74e2-88ee-92f69c060157",
         "isrc": "JPAB01234568",
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -6823,6 +6822,7 @@
         },
         "tagIds": [],
         "title": "Opening",
+        "titleLanguage": null,
         "trackNumber": 1,
         "updatedAt": "2026-12-27T00:00:07.000Z",
         "variants": [
@@ -6884,7 +6884,6 @@
         "genre": "Rock",
         "id": "01a2b4cc-1f70-79ef-b87b-6837cbdd9ac6",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": 150,
         "releaseDate": null,
@@ -6914,6 +6913,7 @@
         },
         "tagIds": [],
         "title": "Middle",
+        "titleLanguage": null,
         "trackNumber": 2,
         "updatedAt": "2026-12-27T00:00:07.000Z",
         "variants": [
@@ -7033,8 +7033,8 @@
         "entityType": "artist",
         "heroBackground": null,
         "id": "01a2b4cc-2358-7864-b64b-fb9de29b14e8",
-        "language": null,
         "name": "Band",
+        "nameLanguage": null,
         "revision": 58,
         "sortName": null,
         "updatedAt": "2026-12-27T00:00:07.000Z"
@@ -7183,8 +7183,8 @@
           "width": 500
         },
         "id": "01a2b4cc-0fd0-72ed-b328-4ef5869f1533",
-        "language": "ja",
         "name": "歌手",
+        "nameLanguage": "ja",
         "revision": 194,
         "sortName": "かしゅ",
         "updatedAt": "2026-12-27T00:00:45.000Z"
@@ -7253,7 +7253,6 @@
         "discs": [],
         "entityType": "album",
         "id": "01a2b4cc-2740-7048-8cb3-7fa4b5c25284",
-        "language": null,
         "releaseDate": {
           "precision": "day",
           "value": "2001-02-03"
@@ -7262,6 +7261,7 @@
         "sortTitle": null,
         "tagIds": [],
         "title": "Side A",
+        "titleLanguage": null,
         "updatedAt": "2026-12-27T00:00:44.000Z"
       },
       {
@@ -7294,7 +7294,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-2740-78b2-b138-660e67e4a891",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -7319,6 +7318,7 @@
         },
         "tagIds": [],
         "title": "A two",
+        "titleLanguage": null,
         "trackNumber": 2,
         "updatedAt": "2026-12-27T00:00:10.000Z",
         "variants": [
@@ -7374,7 +7374,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-2740-7f94-9799-e9b07d4ea87c",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -7399,6 +7398,7 @@
         },
         "tagIds": [],
         "title": "A one",
+        "titleLanguage": null,
         "trackNumber": 1,
         "updatedAt": "2026-12-27T00:00:09.000Z",
         "variants": [
@@ -7540,7 +7540,6 @@
         "genre": "Pop",
         "id": "01a2b4cc-32f8-7c85-a50c-8e5176985863",
         "isrc": null,
-        "language": null,
         "postgapFrames": null,
         "pregapFrames": null,
         "releaseDate": null,
@@ -7565,6 +7564,7 @@
         },
         "tagIds": [],
         "title": "B one",
+        "titleLanguage": null,
         "trackNumber": 1,
         "updatedAt": "2026-12-27T00:00:45.000Z",
         "variants": [

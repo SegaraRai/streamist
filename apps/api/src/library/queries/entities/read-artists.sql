@@ -1,4 +1,4 @@
-SELECT artist.id, artist.name, artist.sort_name, artist.language, artist.description,
+SELECT artist.id, artist.name, artist.sort_name, artist.name_language, artist.description,
   (SELECT json_group_array(alias.name)
     FROM (SELECT name FROM artist_aliases WHERE artist_id = artist.id ORDER BY position) AS alias
   ) AS aliases_json,

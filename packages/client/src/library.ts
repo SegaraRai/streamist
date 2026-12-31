@@ -59,8 +59,8 @@ export interface Track {
   id: string;
   title: string;
   sortTitle?: string | null | undefined;
-  /** User-configured language on the track itself, if any; `lang` holds the resolved display language. */
-  language?: string | null | undefined;
+  /** User-configured language of the title on the track itself, if any; `lang` holds the resolved display language. */
+  titleLanguage?: string | null | undefined;
   /** Resolved BCP 47 language tag for the title when it differs from the page language; see `textLanguage`. */
   lang?: string | undefined;
   /** Resolved BCP 47 language tag for the album title when it differs from the page language. */
@@ -113,8 +113,10 @@ export interface Collection {
   id: string;
   kind: EntityKind;
   title: string;
-  /** User-configured language on the album or artist, if any; `lang` holds the resolved display language. */
-  language?: string | null | undefined;
+  /** User-configured language of an album's titles, if any; `lang` holds the resolved display language. */
+  titleLanguage?: string | null | undefined;
+  /** User-configured language of an artist's names, if any; `lang` holds the resolved display language. */
+  nameLanguage?: string | null | undefined;
   /** Resolved BCP 47 language tag for the title when it differs from the page language; see `textLanguage`. */
   lang?: string | undefined;
   /** Formatted album artist credit string. */

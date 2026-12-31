@@ -251,7 +251,7 @@
   function fill(from: Collection) {
     title = from.title;
     sortName = from.sortTitle ?? from.sortName ?? "";
-    language = from.language ?? "";
+    language = from.titleLanguage ?? from.nameLanguage ?? "";
     description = from.description ?? "";
     releaseDate = from.releaseDate ? formatReleaseDate(from.releaseDate) : "";
     aliases = [...(from.aliases ?? [])];
@@ -283,7 +283,7 @@
         ? {
             title: title.trim(),
             sortTitle: sortName.trim() || null,
-            language: language.trim() || null,
+            titleLanguage: language.trim() || null,
             description: description.trim() || undefined,
             releaseDate: releaseDateFromText(releaseDate),
             credits: creditPayload(credits, app.library.artistNames),
@@ -298,7 +298,7 @@
                   alias && alias !== title.trim() && list.indexOf(alias) === index,
               ),
             sortName: sortName.trim() || null,
-            language: language.trim() || null,
+            nameLanguage: language.trim() || null,
             description: description.trim() || undefined,
           },
     );
@@ -620,7 +620,11 @@
         {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
         <input {...style("form-control")} maxlength={TEXT_MAX_LENGTH} bind:value={sortName} />
       </label>
-      <LanguageField id={`collection-${instanceId}-language`} bind:value={language} />
+      <LanguageField
+        id={`collection-${instanceId}-language`}
+        label={collection.kind === "artist" ? $t`Name language` : $t`Title language`}
+        bind:value={language}
+      />
       <label {...style("form-field")}>
         {$t`Description`}
         <textarea
