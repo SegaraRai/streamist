@@ -201,7 +201,13 @@ class SimulatedDevice implements HubConnection {
         return;
       }
       case "previous": {
-        const previous = position > 3_000 ? null : previousSharedQueue(shared);
+        const previous =
+          position > 3_000 && command.restart !== false
+            ? null
+            : previousSharedQueue(shared, {
+                repeat: state.repeat,
+                resolve,
+              });
         at(
           {
             positionMs: 0,

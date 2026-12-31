@@ -195,6 +195,21 @@ export function previousEntry(queue: PlayQueue): PlayQueue | null {
   return queue.current > 0 ? { ...queue, current: queue.current - 1 } : null;
 }
 
+/**
+ * Goes back from the start of the queue to its last entry, or returns null when nothing else could
+ * play. User-queued entries still to come move after that entry, so that they still play.
+ */
+export function wrapBack(queue: PlayQueue): PlayQueue | null {
+  const { entries, current } = queue;
+  if (current < 0) {
+    return null;
+  }
+  const waiting = entries.slice(current + 1).filter(({ user }) => user);
+  const rest = entries.filter(({ user }, index) => index <= current || !user);
+  const last = rest.length - 1;
+  return last === current ? null : { ...queue, entries: [...rest, ...waiting], current: last };
+}
+
 function insertEntries(
   queue: PlayQueue,
   trackIds: readonly TrackId[],

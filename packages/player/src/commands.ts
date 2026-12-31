@@ -109,12 +109,13 @@ function applyEdit(ctx: CommandContext, edit: QueueEdit): void {
   ctx.broadcast();
 }
 
-async function playPreviousLocal(ctx: CommandContext): Promise<void> {
+async function playPreviousLocal(ctx: CommandContext, restart: boolean): Promise<void> {
   if (!currentEntry(ctx.queue.playQueue)) {
     return;
   }
-  const previous = ctx.queue.previous();
-  if (ctx.audio.position > RESTART_AFTER_SECONDS || !previous) {
+  const previous =
+    restart && ctx.audio.position > RESTART_AFTER_SECONDS ? null : ctx.queue.previous();
+  if (!previous) {
     ctx.audio.seek(0);
     return;
   }
@@ -202,7 +203,7 @@ export async function executePlaybackCommand(
       return;
 
     case "previous":
-      await playPreviousLocal(ctx);
+      await playPreviousLocal(ctx, command.restart ?? true);
       return;
 
     case "playTracks":

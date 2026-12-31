@@ -2,6 +2,7 @@ import type { Track } from "@streamist/client/library";
 import {
   EMPTY_SHARED_QUEUE,
   contextStartTime,
+  continuesQueue,
   currentEntry,
   editSharedQueue,
   nextPass,
@@ -179,7 +180,7 @@ export class PlayerQueue {
       !fetcher ||
       wire.trackIds ||
       !context ||
-      (this.#shared.wire.id === wire.id && this.#shared.queue.entries.length > 0) ||
+      continuesQueue(wire, this.#shared) ||
       fetcher.context(context, startedAt)
     ) {
       return undefined;
@@ -226,6 +227,11 @@ export class PlayerQueue {
     const near = entries
       .slice(Math.max(0, current - 1), current + 1 + FETCHED_AHEAD)
       .map(({ trackId }) => trackId);
+    const wrapped = current === 0 ? this.previous() : null;
+    const before = wrapped && currentEntry(wrapped.queue);
+    if (before) {
+      near.unshift(before.trackId);
+    }
     if (near.slice(0, NEAREST).every((id) => fetcher.knows(id))) {
       return undefined;
     }
@@ -273,7 +279,7 @@ export class PlayerQueue {
   }
 
   previous(): SharedQueue | null {
-    return previousSharedQueue(this.#shared);
+    return previousSharedQueue(this.#shared, this.#passOptions);
   }
 
   /**

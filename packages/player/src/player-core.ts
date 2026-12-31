@@ -446,9 +446,14 @@ export class PlayerCore {
     });
   }
 
-  playPrevious() {
+  /**
+   * Goes back to the previous track. A track past its first seconds restarts instead, unless
+   * `restart` is false.
+   */
+  playPrevious({ restart = true }: { restart?: boolean } = {}) {
     return this.#dispatch({
       type: "previous",
+      ...(restart ? {} : { restart }),
     });
   }
 

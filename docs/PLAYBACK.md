@@ -60,10 +60,38 @@ Alongside the queue, shared state includes `playing`, `positionMs`, `repeat`, an
 - Up next displays the entries that will play on forward progression. With repeat enabled, it
   wraps into the next pass up to the current track (or the first already-displayed entry),
   excluding already-played user-queued tracks. Swipe previews use the same list.
-- Previous restarts the current track if playback is past 3 seconds, and otherwise moves to the
-  previous entry; on the first entry it always restarts the track.
 - Tracks deleted from the library, lacking audio, or failing to load or play are skipped
   automatically. After 3 consecutive failures, playback stops with an error.
+
+### Going back
+
+Previous does the first of these that applies:
+
+1. Past 3 seconds, it restarts the current track. Swiping back skips this step (`restart: false`).
+2. If the queue has an entry before the current one, it moves to that entry.
+3. If the last recorded edit is the wrap that started this pass (`rewind`), it takes the wrap back
+   and moves to the last entry of the pass before, whether or not repeat is on. No other edit is
+   ever removed from the record.
+4. While repeating, it moves to the last entry of the queue. User entries still to come move behind
+   that entry (`wrapBack`), so that they still play.
+5. Otherwise, or when the queue has no other entry to go to, it restarts the current track.
+
+For example, after playing A to E once and going on to B in the second pass:
+
+```text
+first pass    A  B  C  D  E
+second pass   A  B
+Previous      B → A → E (first pass) → D (first pass)
+```
+
+- Step 3 works however far the pass has played, and again at the start of each earlier pass. With
+  shuffle on, each pass has the order it had before, and going forward again leads to the same next
+  pass.
+- It reaches back only to the last edit, such as queueing, removing or moving an entry, or switching
+  shuffle. After an edit in the current pass, the first entry leads to step 4 or 5 instead.
+- Previous follows the order of the queue, not the order in which tracks were heard. If B plays with
+  repeat all on and the user picks A from the next pass in Up next, Previous leads to E, the end of
+  the pass before, not to B.
 
 ### From one track to the next
 

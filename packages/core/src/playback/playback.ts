@@ -133,6 +133,12 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("previous"),
+    restart: z
+      .boolean()
+      .optional()
+      .describe(
+        "false: go to the previous track even when the current one is past its first seconds, instead of restarting it.",
+      ),
   }),
   z.object({
     type: z.literal("playTracks"),

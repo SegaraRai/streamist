@@ -308,6 +308,45 @@ it("previews the next pass on the last track and allows selection across the wra
   }
 });
 
+it("goes back from the first track to the last, also by swiping late in the track", async () => {
+  const { owner, mirror, audio, order, cleanup } = await setup(3);
+  const neighbors = (player: PlayerState) => [
+    player.neighbors.previous?.track?.id,
+    player.neighbors.next?.track?.id,
+  ];
+  try {
+    await owner.playNext();
+    await vi.waitFor(() => expect(mirror.current?.id).toBe("a"));
+    expect(neighbors(owner)).toEqual(["d", "b"]);
+    expect(neighbors(mirror)).toEqual(["d", "b"]);
+
+    await mirror.playPrevious();
+    await vi.waitFor(() => expect(audio.played).toEqual(["d"]));
+    await vi.waitFor(() => expect(mirror.current?.id).toBe("d"));
+    expect(order(mirror)).toEqual([]);
+
+    await owner.skipTo(owner.playQueue.entries[0]!.id);
+    await vi.waitFor(() => expect(audio.played).toEqual(["d", "a"]));
+    // The queue starts at "a" without having wrapped.
+    expect(neighbors(owner)).toEqual([undefined, "b"]);
+    owner.cycleRepeat();
+    await vi.waitFor(() => expect(owner.repeat).toBe("all"));
+    expect(neighbors(owner)).toEqual(["d", "b"]);
+
+    owner.seek(50);
+    await vi.waitFor(() => expect(audio.positionSeconds).toBe(50));
+    await owner.playPrevious();
+    await vi.waitFor(() => expect(audio.positionSeconds).toBe(0));
+    expect(owner.current?.id).toBe("a");
+    owner.seek(50);
+    await vi.waitFor(() => expect(audio.positionSeconds).toBe(50));
+    await owner.playPrevious({ restart: false });
+    await vi.waitFor(() => expect(audio.played).toEqual(["d", "a", "d"]));
+  } finally {
+    cleanup();
+  }
+});
+
 it("plays a track within its album, and alone when it has none", async () => {
   const { owner, tracks, audio, library, order, cleanup } = await setup();
   try {

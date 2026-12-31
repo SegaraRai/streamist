@@ -1,10 +1,15 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackQueueEntry } from "@streamist/core/playback";
+import { currentEntry, type PlaybackQueueEntry } from "@streamist/core/playback";
 import type { TrackId } from "@streamist/core/primitives";
 import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
 
 /** Queue entry whose track metadata is resolved lazily when rendered, since the queue may contain the entire library. */
 export type QueueListItem = PlaybackQueueItem<Track | null> & { readonly trackId: TrackId };
+
+export interface QueueNeighbors {
+  readonly previous: QueueListItem | null;
+  readonly next: QueueListItem | null;
+}
 
 class QueueItem implements QueueListItem {
   readonly #queue: PlayerQueue;
@@ -83,6 +88,21 @@ export class QueueList {
     return this.#queue.upcomingIndexes().flatMap((index) => byIndex.get(index) ?? []);
   });
 
+  /**
+   * What Previous and Next would play, for swipe previews and artwork prefetch. From the first
+   * entry, `previous` may come from the pass before or from the end of the queue.
+   */
+  readonly neighbors: QueueNeighbors = $derived.by(() => {
+    const { items, currentIndex } = this.#items;
+    if (currentIndex < 0) {
+      return { previous: null, next: null };
+    }
+    return {
+      previous: items[currentIndex - 1] ?? this.#wrappedPrevious(),
+      next: this.upcoming[0] ?? null,
+    };
+  });
+
   constructor(queue: PlayerQueue) {
     this.#queue = queue;
   }
@@ -99,6 +119,17 @@ export class QueueList {
   /** Total count of upcoming entries, including entries omitted from partial SSR snapshots. */
   get upcomingCount(): number {
     return this.#queue.rendered?.upcomingCount ?? this.upcoming.length;
+  }
+
+  #wrappedPrevious(): QueueListItem | null {
+    if (this.#queue.rendered || this.#queue.playQueue.current !== 0) {
+      return null;
+    }
+    const queue = this.#queue.previous()?.queue;
+    const entry = queue && currentEntry(queue);
+    return entry && this.#queue.has(entry.trackId)
+      ? new QueueItem(this.#queue, { ...entry, entryId: entry.id, index: queue.current })
+      : null;
   }
 
   #renderedItems(entries: readonly PlaybackQueueEntry[]): QueueListItem[] {

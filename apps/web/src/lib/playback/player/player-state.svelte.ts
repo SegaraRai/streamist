@@ -17,7 +17,7 @@ import { playbackHost } from "#platform/playback-host";
 import { PlayerMetadata } from "./metadata.svelte.ts";
 import { pageEnvironment, type PageEnvironmentHost } from "./page-environment.ts";
 import { PlayerPresentation } from "./presentation.svelte.ts";
-import { QueueList, type QueueListItem } from "./queue-list.svelte.ts";
+import { QueueList, type QueueListItem, type QueueNeighbors } from "./queue-list.svelte.ts";
 
 /** Host interface required by `PlayerState` from `AppState`. */
 export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
@@ -149,6 +149,11 @@ export class PlayerState extends PlayerCore {
     return this.#list.upcoming;
   }
 
+  /** The entries that Previous and Next would play. */
+  get neighbors(): QueueNeighbors {
+    return this.#list.neighbors;
+  }
+
   get upcomingCount(): number {
     return this.#list.upcomingCount;
   }
@@ -167,9 +172,7 @@ export class PlayerState extends PlayerCore {
     await super.start();
     this.#metadata.watch({
       current: () => this.current,
-      queue: () => this.queue,
-      currentIndex: () => this.currentIndex,
-      upcoming: () => this.upcoming,
+      neighbors: () => this.neighbors,
       audio: () => this.parts.audio,
       ownsAudio: () => this.parts.session.ownsAudio,
       media: (track) => this.media(track),

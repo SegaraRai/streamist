@@ -1,7 +1,7 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
 import { parseLyrics, type Lyrics } from "@streamist/core/media";
-import type { MediaSessionControls, PlaybackQueueItem, PlayerAudio } from "@streamist/player";
+import type { MediaSessionControls, PlayerAudio } from "@streamist/player";
 import type { playbackMedia } from "@streamist/player/media";
 import { untrack } from "svelte";
 
@@ -10,8 +10,9 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { ArtworkPrefetcher } from "#lib/playback/artwork-prefetch.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
-import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
 import { target } from "#platform/target";
+
+import type { QueueNeighbors } from "./queue-list.svelte.ts";
 
 export interface MetadataHost {
   readonly client: ClientContext;
@@ -20,9 +21,7 @@ export interface MetadataHost {
 
 export interface MetadataWatchSource {
   readonly current: () => Track | null;
-  readonly queue: () => readonly PlaybackQueueItem<Track | null>[];
-  readonly currentIndex: () => number;
-  readonly upcoming: () => readonly PlaybackQueueItem<Track | null>[];
+  readonly neighbors: () => QueueNeighbors;
   readonly audio: () => PlayerAudio;
   readonly ownsAudio: () => boolean;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
@@ -155,7 +154,7 @@ export class PlayerMetadata {
       this.#shownMetadata = null;
       return;
     }
-    const neighbors = queueNeighbors(source.queue(), source.currentIndex(), source.upcoming());
+    const neighbors = source.neighbors();
     const convertForSmtc = target === "windows";
     const key = JSON.stringify([
       track.title,

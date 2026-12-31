@@ -27,6 +27,7 @@ import {
   setQueueShuffle,
   skipToEntry,
   startQueue,
+  wrapBack,
   type PlayQueue,
   type PlaybackContext,
 } from "./play-queue.ts";
@@ -79,6 +80,11 @@ const QueueOpSchema = z.discriminatedUnion("type", [
     type: z.literal("rewind"),
     shuffle: z.boolean(),
     seed: SeedSchema,
+    at: EntryIdSchema.nullable(),
+  }),
+  /** Went back from the first entry to the last one while user entries were still to come. */
+  z.object({
+    type: z.literal("wrapBack"),
     at: EntryIdSchema.nullable(),
   }),
 ]);
@@ -242,6 +248,10 @@ function applyOp(queue: PlayQueue, op: QueueOp): PlayQueue {
       return clearUpcoming(atCurrent(queue, op.at));
     case "shuffle":
       return setQueueShuffle(atCurrent(queue, op.at), op.on, seededRandom(op.seed));
+    case "wrapBack": {
+      const from = atCurrent(queue, op.at);
+      return wrapBack(from) ?? from;
+    }
     default: {
       // "rewind"
       const from = atCurrent(queue, op.at);
@@ -306,8 +316,40 @@ function contextTracks(wire: PlaybackQueueWire, resolve: ContextResolver): reado
 }
 
 /**
- * Materializes a `SharedQueue` from `wire`. When `previous` has the same `wire.id` and a prefix
- * of `wire.ops`, only the newly appended operations are replayed incrementally.
+ * Whether `wire` only adds operations to those that `previous` has replayed. Operations are only
+ * ever appended, except that going back to the previous pass takes back the `rewind` at the end.
+ */
+export function continuesQueue(wire: PlaybackQueueWire, previous: SharedQueue): boolean {
+  const { id, ops } = previous.wire;
+  if (
+    id !== wire.id ||
+    ops.length > wire.ops.length ||
+    // An empty queue may mean its context could not be resolved.
+    previous.queue.entries.length === 0
+  ) {
+    return false;
+  }
+  for (let index = ops.length - 1; index >= 0; index--) {
+    const op = ops[index]!;
+    if (op.type !== "rewind") {
+      break;
+    }
+    const other = wire.ops[index]!;
+    if (
+      other.type !== "rewind" ||
+      other.seed !== op.seed ||
+      other.shuffle !== op.shuffle ||
+      other.at !== op.at
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Materializes a `SharedQueue` from `wire`. When `wire` continues `previous`, only the newly
+ * appended operations are replayed.
  */
 export function sharedQueueFromWire(
   wire: PlaybackQueueWire,
@@ -316,13 +358,7 @@ export function sharedQueueFromWire(
 ): SharedQueue {
   let queue: PlayQueue;
   let from = 0;
-  if (
-    previous &&
-    previous.wire.id === wire.id &&
-    previous.wire.ops.length <= wire.ops.length &&
-    // An empty queue may mean its context could not be resolved.
-    previous.queue.entries.length > 0
-  ) {
+  if (previous && continuesQueue(wire, previous)) {
     queue = previous.queue;
     from = previous.wire.ops.length;
   } else {
@@ -611,9 +647,70 @@ export function upcomingEntries(
   return upcoming.slice(0, limit);
 }
 
-export function previousSharedQueue(shared: SharedQueue): SharedQueue | null {
-  const queue = previousEntry(shared.queue);
-  return queue ? withCurrent(shared.wire, queue) : null;
+/**
+ * Takes back the wrap that started the current pass, returning to the entry played before it.
+ * Null when the queue was edited since or its context can no longer be resolved.
+ */
+function previousPass(shared: SharedQueue, resolve: ContextResolver): SharedQueue | null {
+  const { wire, queue } = shared;
+  const op = wire.ops.at(-1);
+  if (op?.type !== "rewind" || op.at === null || op.at === currentEntry(queue)?.id) {
+    return null;
+  }
+  // The rewind dropped the entry if the user had queued it.
+  const trackId = queue.entries.find(({ id }) => id === op.at)?.trackId ?? null;
+  const before = sharedQueueFromWire(
+    {
+      ...wire,
+      ops: wire.ops.slice(0, -1),
+      current: op.at,
+      currentTrackId: trackId,
+    },
+    resolve,
+  );
+  const entry = currentEntry(before.queue);
+  return entry && (trackId ? entry.trackId === trackId : entry.id === op.at)
+    ? withCurrent(before.wire, before.queue)
+    : null;
+}
+
+/**
+ * Goes back to the previous entry. From the first one, this returns to the pass before it, or to
+ * the last entry while repeating. Null when there is nothing to go back to.
+ */
+export function previousSharedQueue(
+  shared: SharedQueue,
+  options: Pick<NextPassOptions, "repeat" | "resolve">,
+): SharedQueue | null {
+  const { wire, queue } = shared;
+  const previous = previousEntry(queue);
+  if (previous) {
+    return withCurrent(wire, previous);
+  }
+  const before = previousPass(shared, options.resolve);
+  if (before || options.repeat === "off") {
+    return before;
+  }
+  const last = wrapBack(queue);
+  if (!last || last.current === last.entries.length - 1) {
+    return last && withCurrent(wire, last);
+  }
+  // Other devices have to move the user entries as well.
+  return wire.ops.length < MAX_QUEUE_OPS
+    ? withCurrent(
+        {
+          ...wire,
+          ops: [
+            ...wire.ops,
+            {
+              type: "wrapBack",
+              at: currentEntry(queue)?.id ?? null,
+            },
+          ],
+        },
+        last,
+      )
+    : null;
 }
 
 export function skipSharedQueue(shared: SharedQueue, entryId: number): SharedQueue | null {

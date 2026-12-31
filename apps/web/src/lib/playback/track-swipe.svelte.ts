@@ -1,12 +1,11 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackQueueItem } from "@streamist/player";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
 
 import type { PlayerState } from "./player/player-state.svelte.ts";
-import { queueNeighbors } from "./queue-neighbors.ts";
+import type { QueueListItem } from "./player/queue-list.svelte.ts";
 
 /** Rubber-band drag multiplier when swiping past the first or last track. */
 const RESISTANCE = 0.22;
@@ -14,6 +13,12 @@ const RESISTANCE = 0.22;
 const REMOTE_WAIT_MILLIS = 2_500;
 /** Slide animation duration (ms) when tracks change via buttons or shortcuts. */
 const SLIDE_MILLIS = 320;
+
+interface SwipeTarget {
+  readonly track: Track;
+  /** Starts the track. */
+  readonly play: () => Promise<void>;
+}
 
 /**
  * Horizontal touch-swipe controller for skipping between adjacent tracks. Tracks follow pointer
@@ -26,20 +31,18 @@ export class TrackSwipe {
   duration = $state(0);
   /** Adjacent queue entries (previous and next) once their track metadata is loaded. */
   readonly neighbors = $derived.by(() => {
-    const { previous, next } = queueNeighbors(
-      this.#player.queue,
-      this.#player.currentIndex,
-      this.#player.upcoming,
-    );
-    const shown = (item: typeof next) =>
-      item?.track
-        ? {
-            entryId: item.entryId,
-            track: item.track,
-          }
-        : null;
+    const { previous, next } = this.#player.neighbors;
+    const skipTo = ({ entryId }: QueueListItem) => this.#player.skipTo(entryId);
+    const shown = (item: QueueListItem | null, play = skipTo): SwipeTarget | null =>
+      item?.track ? { track: item.track, play: () => play(item) } : null;
     return {
-      previous: shown(previous),
+      // Before the first entry comes another pass, which has the same entry IDs as this one.
+      previous: shown(
+        previous,
+        this.#player.currentIndex === 0
+          ? () => this.#player.playPrevious({ restart: false })
+          : skipTo,
+      ),
       next: shown(next),
     };
   });
@@ -63,7 +66,7 @@ export class TrackSwipe {
   #lastTime = 0;
   #velocity = 0;
   #settling: {
-    target: Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null;
+    target: SwipeTarget | null;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
 
@@ -221,11 +224,11 @@ export class TrackSwipe {
   }
 
   /** Returns the neighbor track revealed by a horizontal drag of `delta` pixels. */
-  #toward(delta: number): Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null {
+  #toward(delta: number): SwipeTarget | null {
     return delta > 0 ? this.neighbors.previous : this.neighbors.next;
   }
 
-  #settle(target: Pick<PlaybackQueueItem<Track>, "entryId" | "track"> | null, velocity: number) {
+  #settle(target: SwipeTarget | null, velocity: number) {
     clearTimeout(this.#settling?.timer);
     const distance = this.distance();
     const end = target ? Math.sign(this.offset) * distance : 0;
@@ -252,7 +255,7 @@ export class TrackSwipe {
       this.#reset();
       return;
     }
-    void this.#player.skipTo(target.entryId);
+    void target.play();
     if (this.#player.current?.id === target.track.id) {
       this.#currentId = target.track.id;
       this.#reset();

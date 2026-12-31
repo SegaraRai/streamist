@@ -34,8 +34,9 @@
       ...(previous
         ? [
             {
+              // Disambiguate key when the track before is also the next or the current one.
               key:
-                previous.track.id === next?.track.id
+                previous.track.id === next?.track.id || previous.track.id === track.id
                   ? `previous:${previous.track.id}`
                   : previous.track.id,
               track: previous.track,
