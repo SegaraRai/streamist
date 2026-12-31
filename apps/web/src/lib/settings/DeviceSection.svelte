@@ -185,7 +185,7 @@
           {$t`Playback quality`}
         </strong>
         <small {...style("settings-preference-description")}>
-          {$t`Choose the default stream for playback on this device.`}
+          {$t`Choose the default stream for playback on this device. Tracks saved offline play at their saved quality.`}
         </small>
       </span>
       <select

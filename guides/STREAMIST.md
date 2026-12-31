@@ -61,7 +61,7 @@ Every app works with any instance: enter the instance's address when signing in.
 There is no app for iPhone, iPad, macOS or Linux; use the web there.
 
 For offline listening, select **Save offline** from the menu of a track, album, or playlist on that
-device.
+device. Saved tracks play from that copy even when online, regardless of the playback quality setting.
 
 ## Choosing how to do something
 
