@@ -17,7 +17,7 @@
 >
   <LoadingMark />
   <div>
-    <h1 {...style("text-2xl font-semibold tracking-tight")}>
+    <h1 {...style("text-2xl font-semibold")}>
       {$t`Loading your library`}
     </h1>
     <p>

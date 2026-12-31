@@ -240,9 +240,7 @@
             >
               {#if view === "lyrics" && playback.lyrics}
                 <Lyrics
-                  {...style(
-                    "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight",
-                  )}
+                  {...style("max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold")}
                   lyrics={playback.lyrics}
                   scrollRoot={stage}
                   bind:detached={lyricsDetached}
@@ -321,7 +319,7 @@
     <div {...style("min-w-0")}>
       <h1
         {...style(
-          "line-clamp-3 font-bold tracking-tight select-text phrase-wrap",
+          "line-clamp-3 font-bold select-text phrase-wrap",
           !writesWithoutSpaces(track.title) && "text-balance",
           scale === "large"
             ? "text-[clamp(2.25rem,3.6vw,6.5rem)]/tight"

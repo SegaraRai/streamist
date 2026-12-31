@@ -75,6 +75,14 @@ const mozc = (): Component => ({
   texts: [read(join(TEXTS, "mozc.txt"))],
 });
 
+/** The Japanese font, whose files are in the repository rather than in a package. */
+const genInterface = (): Component => ({
+  name: "Gen Interface JP",
+  license: "OFL-1.1",
+  url: "https://github.com/yamatoiizuka/gen-interface-jp",
+  texts: [read(join(ROOT, "apps/web/src/lib/fonts/gen-interface-jp/OFL.txt"))],
+});
+
 /** A crate with the unmodified Apache License, for those that offer it without a copy. */
 const APACHE = "sync_wrapper";
 
@@ -380,7 +388,11 @@ modify the program for your own use and reverse engineer it to debug such change
       render(
         "the Streamist web app",
         [],
-        [...npmPackages("apps/web", [...webPackages.code, ...webPackages.assets]), mozc()],
+        [
+          ...npmPackages("apps/web", [...webPackages.code, ...webPackages.assets]),
+          genInterface(),
+          mozc(),
+        ],
       ),
   },
   native: {
@@ -403,6 +415,7 @@ folder of the app.`,
             ...webPackages.assets,
             ...webPackages.native,
           ]),
+          genInterface(),
           mozc(),
           ...androidLibraries(apache),
           {

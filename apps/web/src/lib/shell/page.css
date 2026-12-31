@@ -19,7 +19,7 @@
 }
 
 @utility display-title {
-  @apply font-semibold tracking-[-0.055em] text-[clamp(2rem,4vw,3.5rem)]/[1.12];
+  @apply font-semibold text-[clamp(2rem,4vw,3.5rem)]/[1.12];
 }
 
 @utility page-lead {
@@ -40,12 +40,11 @@
   & h2 {
     font-size: clamp(1.15rem, 2vw, 1.55rem);
     font-weight: 650;
-    letter-spacing: -0.035em;
   }
 }
 
 @utility not-found-title {
-  @apply text-ink text-4xl font-semibold tracking-tight;
+  @apply text-ink text-4xl font-semibold;
 }
 
 /* Starts late, so that the mark only pulses when loading takes a while. */

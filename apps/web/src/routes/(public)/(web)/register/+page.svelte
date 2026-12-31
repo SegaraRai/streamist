@@ -100,7 +100,7 @@
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
       <Wordmark />
     </span>
-    <h2 {...style("mb-3 text-3xl font-semibold tracking-tight")}>
+    <h2 {...style("mb-3 text-3xl font-semibold")}>
       {link?.owner ? $t`Create your library` : $t`Join this Streamist`}
     </h2>
     <p>

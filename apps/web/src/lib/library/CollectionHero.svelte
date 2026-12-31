@@ -161,7 +161,7 @@
     </span>
     <h1
       {...style(
-        "max-w-[18ch] text-[clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))]/[1.08] font-semibold tracking-[-0.055em] select-text phrase-wrap max-split:text-[clamp(2.25rem,11vw,3.5rem)]",
+        "max-w-[18ch] text-[clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))]/[1.08] font-semibold select-text phrase-wrap max-split:text-[clamp(2.25rem,11vw,3.5rem)]",
         !writesWithoutSpaces(collection.title) && "text-balance",
         style.forward({ style: heroTitleStyle(collection.title) }),
       )}

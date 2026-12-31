@@ -37,7 +37,7 @@ msgid "Cached on device"
 msgstr "Cached on device"
 
 #: src/lib/playback/FullPlayer.svelte:721
-#: src/lib/playback/FullPlayerShowcase.svelte:290
+#: src/lib/playback/FullPlayerShowcase.svelte:288
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
 
@@ -82,13 +82,13 @@ msgid "Devices"
 msgstr "Devices"
 
 #: src/lib/playback/FullPlayer.svelte:538
-#: src/lib/playback/FullPlayerShowcase.svelte:377
+#: src/lib/playback/FullPlayerShowcase.svelte:375
 #: src/lib/playback/Player.svelte:362
 msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
 #: src/lib/playback/FullPlayer.svelte:538
-#: src/lib/playback/FullPlayerShowcase.svelte:377
+#: src/lib/playback/FullPlayerShowcase.svelte:375
 #: src/lib/playback/Player.svelte:362
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
@@ -194,7 +194,7 @@ msgid "Mute"
 msgstr "Mute"
 
 #: src/lib/playback/FullPlayer.svelte:576
-#: src/lib/playback/FullPlayerShowcase.svelte:411
+#: src/lib/playback/FullPlayerShowcase.svelte:409
 #: src/lib/playback/Player.svelte:395
 msgid "Next"
 msgstr "Next"
@@ -226,7 +226,7 @@ msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
 #: src/lib/playback/FullPlayer.svelte:718
-#: src/lib/playback/FullPlayerShowcase.svelte:287
+#: src/lib/playback/FullPlayerShowcase.svelte:285
 msgid "Nothing playing"
 msgstr "Nothing playing"
 
@@ -276,7 +276,7 @@ msgid "Output device"
 msgstr "Output device"
 
 #: src/lib/playback/FullPlayer.svelte:563
-#: src/lib/playback/FullPlayerShowcase.svelte:399
+#: src/lib/playback/FullPlayerShowcase.svelte:397
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
 #: src/lib/playback/SourcePlayButton.svelte:30
@@ -293,7 +293,7 @@ msgid "Period to erase"
 msgstr "Period to erase"
 
 #: src/lib/playback/FullPlayer.svelte:563
-#: src/lib/playback/FullPlayerShowcase.svelte:399
+#: src/lib/playback/FullPlayerShowcase.svelte:397
 #: src/lib/playback/NowPlayingMini.svelte:53
 #: src/lib/playback/Player.svelte:385
 #: src/lib/playback/SourcePlayButton.svelte:14
@@ -318,7 +318,7 @@ msgid "Play queue"
 msgstr "Play queue"
 
 #: src/lib/playback/FullPlayer.svelte:530
-#: src/lib/playback/FullPlayerShowcase.svelte:370
+#: src/lib/playback/FullPlayerShowcase.svelte:368
 msgid "Playback controls"
 msgstr "Playback controls"
 
@@ -360,7 +360,7 @@ msgid "Playing on <0>{0}</0>"
 msgstr "Playing on <0>{0}</0>"
 
 #: src/lib/playback/FullPlayer.svelte:551
-#: src/lib/playback/FullPlayerShowcase.svelte:389
+#: src/lib/playback/FullPlayerShowcase.svelte:387
 #: src/lib/playback/Player.svelte:372
 msgid "Previous"
 msgstr "Previous"
@@ -370,7 +370,7 @@ msgstr "Previous"
 #: src/lib/playback/FullPlayer.svelte:684
 #: src/lib/playback/FullPlayerShowcase.svelte:169
 #: src/lib/playback/FullPlayerShowcase.svelte:171
-#: src/lib/playback/FullPlayerShowcase.svelte:277
+#: src/lib/playback/FullPlayerShowcase.svelte:275
 #: src/lib/playback/PlaybackSidePanel.svelte:137
 #: src/lib/playback/Player.svelte:470
 msgid "Queue"
@@ -389,19 +389,19 @@ msgid "Remove"
 msgstr "Remove"
 
 #: src/lib/playback/FullPlayer.svelte:594
-#: src/lib/playback/FullPlayerShowcase.svelte:427
+#: src/lib/playback/FullPlayerShowcase.svelte:425
 #: src/lib/playback/Player.svelte:414
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
 #: src/lib/playback/FullPlayer.svelte:591
-#: src/lib/playback/FullPlayerShowcase.svelte:424
+#: src/lib/playback/FullPlayerShowcase.svelte:422
 #: src/lib/playback/Player.svelte:411
 msgid "Repeat off"
 msgstr "Repeat off"
 
 #: src/lib/playback/FullPlayer.svelte:593
-#: src/lib/playback/FullPlayerShowcase.svelte:426
+#: src/lib/playback/FullPlayerShowcase.svelte:424
 #: src/lib/playback/Player.svelte:413
 msgid "Repeat one track"
 msgstr "Repeat one track"

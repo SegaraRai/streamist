@@ -36,7 +36,7 @@
     <div {...style("z-1 max-w-login-copy")}>
       <h1
         {...style(
-          "text-[clamp(2.25rem,min(6vw,14svh-2rem),6.5rem)]/[0.95] font-semibold tracking-[-0.055em] phrase-wrap",
+          "text-[clamp(2.25rem,min(6vw,14svh-2rem),6.5rem)]/[0.95] font-semibold phrase-wrap",
         )}
       >
         {$t`Play your music anywhere.`}

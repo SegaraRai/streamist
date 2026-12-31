@@ -133,7 +133,7 @@
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
       <Wordmark />
     </span>
-    <h2 {...style("mb-4 text-3xl font-semibold tracking-tight")}>
+    <h2 {...style("mb-4 text-3xl font-semibold")}>
       {$t`Connect to your server`}
     </h2>
     {#if saved.length > 0}

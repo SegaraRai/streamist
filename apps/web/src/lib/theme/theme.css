@@ -87,6 +87,11 @@
 
 @layer base {
   :root {
+    /*
+     * Inter and Gen Interface have an optical size axis, which the browser sets from the font size:
+     * large text gets display shapes that are already spaced tightly. Headings need no
+     * `letter-spacing` of their own.
+     */
     --app-font-sans: "Inter", "Noto Sans", sans-serif;
 
     --safe-area-top: env(safe-area-inset-top, 0px);

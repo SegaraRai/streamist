@@ -57,7 +57,7 @@
         )}
       ></span>
     </span>
-    <h1 {...style("text-2xl text-ink font-semibold tracking-tight")}>
+    <h1 {...style("text-2xl text-ink font-semibold")}>
       {
         {
           missing: $t`Page not found`,

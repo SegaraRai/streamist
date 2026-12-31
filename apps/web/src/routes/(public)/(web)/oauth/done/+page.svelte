@@ -42,7 +42,7 @@
         )}
       ></span>
     </span>
-    <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
+    <h1 {...style("min-w-0 text-2xl font-semibold")}>
       {
         {
           connected: $t`The app is connected`,

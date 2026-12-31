@@ -113,7 +113,7 @@
       <div {...style("grid gap-9")} data-list-group>
         {#each discs as [discNumber, discTracks]}
           <section aria-labelledby={`disc-${discNumber}`}>
-            <h2 {...style("mb-3 text-lg font-semibold tracking-tight")} id={`disc-${discNumber}`}>
+            <h2 {...style("mb-3 text-lg font-semibold")} id={`disc-${discNumber}`}>
               {$t`Disc ${String(discNumber)}`}
             </h2>
             <TrackList
