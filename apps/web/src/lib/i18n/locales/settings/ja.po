@@ -220,11 +220,11 @@ msgstr "ブルー"
 
 #: src/lib/settings/SigninsSection.svelte:119
 msgid "Browser signed out"
-msgstr "ブラウザをサインアウトしました"
+msgstr "ブラウザーをサインアウトしました"
 
 #: src/lib/settings/SigninsSection.svelte:44
 msgid "Browsers signed in to your account."
-msgstr "あなたのアカウントでサインインしているブラウザです。"
+msgstr "あなたのアカウントでサインインしているブラウザーです。"
 
 #: src/lib/settings/DeviceSection.svelte:209
 msgid "By album"
@@ -458,7 +458,7 @@ msgstr "音楽を検索"
 
 #: src/lib/settings/PolicySection.svelte:84
 msgid "For example: Keep \"feat.\" as each release prints it. Leave the genre empty."
-msgstr "例: 「feat.」の書き方は盤の表記のままにする。ジャンルは空のままにする。"
+msgstr "例：「feat.」の書き方はリリースの表記のままにする。ジャンルは空のままにする。"
 
 #. placeholder {0}: bytes(app.offline.bytes)
 #: src/lib/settings/OfflineSection.svelte:228
@@ -664,7 +664,7 @@ msgstr "バックアップはまだ実行されていません。"
 
 #: src/lib/settings/SigninsSection.svelte:96
 msgid "No browsers are signed in."
-msgstr "サインイン中のブラウザはありません。"
+msgstr "サインイン中のブラウザーはありません。"
 
 #: src/lib/settings/ConnectedAppsSection.svelte:156
 msgid "No connected apps."
@@ -719,7 +719,7 @@ msgstr "この画面を使えるのは、このStreamistのオーナーだけで
 
 #: src/lib/settings/BrowserHint.svelte:28
 msgid "Open in browser"
-msgstr "ブラウザで開く"
+msgstr "ブラウザーで開く"
 
 #: src/lib/settings/LibrarySection.svelte:86
 msgid "Originals"
@@ -797,7 +797,7 @@ msgstr "曲と曲の間を途切れさせずに再生します。ライブ盤な
 
 #: src/lib/settings/DeviceSection.svelte:63
 msgid "Preferences stored only in this browser on this device."
-msgstr "このブラウザ、この端末だけに保存される設定です。"
+msgstr "このブラウザー、この端末だけに保存される設定です。"
 
 #: src/lib/settings/DeviceSection.svelte:64
 msgid "Preferences stored only on this device."
@@ -924,7 +924,7 @@ msgstr "アカウント情報を保存"
 
 #: src/lib/settings/OfflineSection.svelte:57
 msgid "Save music offline from its action menu. Without a connection, only the music saved in this browser is shown."
-msgstr "音楽は操作メニューからオフラインに保存できます。接続がないときは、このブラウザに保存した音楽だけが表示されます。"
+msgstr "音楽は操作メニューからオフラインに保存できます。接続がないときは、このブラウザーに保存した音楽だけが表示されます。"
 
 #: src/lib/settings/PolicySection.svelte:93
 msgid "Save policy"
@@ -1000,11 +1000,11 @@ msgstr "Streamistからサインアウトしますか？"
 
 #: src/lib/settings/SigninsSection.svelte:106
 msgid "Sign out this browser?"
-msgstr "このブラウザをサインアウトしますか？"
+msgstr "このブラウザーをサインアウトしますか？"
 
 #: src/lib/settings/SigninsSection.svelte:43
 msgid "Signed-in browsers"
-msgstr "サインイン中のブラウザ"
+msgstr "サインイン中のブラウザー"
 
 #: src/lib/settings/PasskeysSection.svelte:76
 msgid "Single-device passkey"
@@ -1163,7 +1163,7 @@ msgstr "ゴミ箱"
 
 #: src/lib/settings/SigninsSection.svelte:37
 msgid "Unknown browser"
-msgstr "不明なブラウザ"
+msgstr "不明なブラウザー"
 
 #: src/routes/(app)/instance/+page.svelte:313
 msgid "Username"
@@ -1247,15 +1247,15 @@ msgstr "有効な招待がすでに{0}件あります。新しく作るには、
 
 #: src/lib/settings/PasskeysSection.svelte:149
 msgid "You can add, rename, and delete passkeys in your browser."
-msgstr "パスキーの追加、名前の変更、削除は、ブラウザで行えます。"
+msgstr "パスキーの追加、名前の変更、削除は、ブラウザーで行えます。"
 
 #: src/lib/settings/ConnectedAppsSection.svelte:164
 msgid "You can change what connected agents and the CLI can do in your browser."
-msgstr "エージェントやCLIに許可する操作は、ブラウザで変更できます。"
+msgstr "エージェントやCLIに許可する操作は、ブラウザーで変更できます。"
 
 #: src/lib/settings/PolicySection.svelte:98
 msgid "You can edit the policy in your browser."
-msgstr "整理方針はブラウザで編集できます。"
+msgstr "整理方針はブラウザーで編集できます。"
 
 #. placeholder {0}: browserName(selectedSession)
 #: src/lib/settings/SigninsSection.svelte:125

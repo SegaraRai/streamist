@@ -100,7 +100,7 @@ msgstr "消去"
 #. placeholder {0}: play.trackTitle
 #: src/lib/playback/history/HistoryPage.svelte:191
 msgid "Erase {0} from the history"
-msgstr "{0} を履歴から消去"
+msgstr "{0}を履歴から消去"
 
 #: src/lib/playback/history/HistoryPage.svelte:232
 msgid "Erase from the history?"
@@ -112,7 +112,7 @@ msgstr "履歴を消去"
 
 #: src/lib/playback/history/HistoryPage.svelte:125
 msgid "Erase in browser"
-msgstr "ブラウザで消去"
+msgstr "ブラウザーで消去"
 
 #: src/lib/playback/history/HistoryPage.svelte:232
 msgid "Erase the playback history?"

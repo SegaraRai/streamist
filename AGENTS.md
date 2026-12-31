@@ -68,3 +68,14 @@ secrets, branches, releases, or production data.
 - Repository tooling is TypeScript in a workspace package under `tools/`, run directly by Node.js.
 - Record a decision in [docs/DECISIONS.md](docs/DECISIONS.md) only when its reason is not
   visible in the code and someone would otherwise revisit it.
+
+## UI writing
+
+- Use one word for one thing across the UI. In Japanese:
+  - 取り込み for an import, not インポート.
+  - 曲 where people listen to or count tracks, and トラック where they manage the library.
+  - 中止 for stopping work in progress, キャンセル for dismissing a dialog, and 取り消す for revoking.
+- In Japanese, end loanwords from English -er, -or and -ar with a long vowel mark: フォルダー,
+  ブラウザー, ビューアー. ライブラリ stays without one.
+- In Japanese, put no space between Japanese and Latin text or placeholders within a sentence. Keep it
+  between a label and its value, as in 作成 {0}. Use the full-width colon (：).

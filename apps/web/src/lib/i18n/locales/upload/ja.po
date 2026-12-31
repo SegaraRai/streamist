@@ -60,7 +60,7 @@ msgstr "{0}の追加を中止"
 
 #: src/lib/upload/status-label.ts:33
 msgid "Cancelled"
-msgstr "キャンセル済み"
+msgstr "中止済み"
 
 #: src/lib/upload/status-label.ts:14
 msgid "Checking file"
@@ -88,7 +88,7 @@ msgstr "追加する音楽を選択"
 
 #: src/lib/upload/CueEncodingDialog.svelte:85
 msgid "Choose the text encoding of <0>{filename}</0>"
-msgstr "<0>{filename}</0> の文字コードを選択"
+msgstr "<0>{filename}</0>の文字コードを選択"
 
 #: src/routes/(app)/upload/+page.svelte:199
 #: src/routes/(app)/upload/+page.svelte:236
@@ -197,7 +197,7 @@ msgstr "画像の処理に失敗しました"
 
 #: src/lib/upload/plan-selection.ts:41
 msgid "Import cancelled"
-msgstr "取り込みを取り消しました"
+msgstr "取り込みを中止しました"
 
 #: src/lib/upload/upload-queue.svelte.ts:307
 msgid "Import commit failed"
@@ -439,7 +439,7 @@ msgstr "{0} MBを超えています"
 
 #: src/lib/upload/refused-attachment.ts:10
 msgid "This is music. Import it instead."
-msgstr "音楽ファイルです。インポートで追加してください。"
+msgstr "音楽ファイルです。「音楽を追加」から取り込んでください。"
 
 #: src/lib/upload/file-uploads.svelte.ts:190
 msgid "This is not an image"

@@ -55,7 +55,7 @@ msgstr "破損した参照を取り除き、未使用のファイルを削除し
 
 #: src/lib/agents/AgentConfirmDialog.svelte:348
 msgid "Browser"
-msgstr "ブラウザ"
+msgstr "ブラウザー"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:217
 msgid "Cancel"
@@ -267,11 +267,11 @@ msgstr "ルールも削除されます。ライブラリは変わりません。
 
 #: src/lib/agents/AgentConfirmDialog.svelte:110
 msgid "Its tracks stay in the library."
-msgstr "曲はライブラリに残ります。"
+msgstr "トラックはライブラリに残ります。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:92
 msgid "Its tracks, images and files are deleted too."
-msgstr "曲や画像、ファイルもあわせて削除されます。"
+msgstr "トラックや画像、ファイルもあわせて削除されます。"
 
 #: src/routes/(public)/(web)/register/+page.svelte:104
 msgid "Join this Streamist"
@@ -335,7 +335,7 @@ msgstr "エージェントに招待の取り消しを許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:197
 msgid "Let the agent sign out a browser?"
-msgstr "エージェントにブラウザのサインアウトを許可しますか？"
+msgstr "エージェントにブラウザーのサインアウトを許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:185
 msgid "Let the agent split an artist?"
@@ -433,7 +433,7 @@ msgstr "クレジット・別名・画像の移動先"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:298
 msgid "Receives its tracks and images"
-msgstr "曲と画像の移動先"
+msgstr "トラックと画像の移動先"
 
 #: src/routes/(public)/(web)/register/+page.svelte:85
 msgid "Register"
@@ -506,7 +506,7 @@ msgstr "サインアウト"
 
 #: src/lib/oauth/permissions.ts:37
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
-msgstr "ブラウザのサインアウトと、連携中のアプリの名前の変更や解除。パスキーは変更できません。"
+msgstr "ブラウザーのサインアウトと、連携中のアプリの名前の変更や解除。パスキーは変更できません。"
 
 #: src/lib/oauth/permissions.ts:98
 msgid "Sign-ins"
@@ -514,7 +514,7 @@ msgstr "サインイン"
 
 #: src/lib/oauth/permissions.ts:33
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
-msgstr "サインイン中のブラウザ、連携中のアプリ、パスキーの名前。"
+msgstr "サインイン中のブラウザー、連携中のアプリ、パスキーの名前。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:204
 msgid "Split"
@@ -616,7 +616,7 @@ msgstr "再試行"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:164
 msgid "Unknown browser"
-msgstr "不明なブラウザ"
+msgstr "不明なブラウザー"
 
 #: src/lib/oauth/permissions.ts:77
 msgid "Upload"
@@ -670,7 +670,7 @@ msgstr "アプリを接続しませんでした"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:344
 msgid "You will need to sign in again on this browser with a passkey."
-msgstr "このブラウザで使い続けるには、パスキーでもう一度サインインする必要があります。"
+msgstr "このブラウザーで使い続けるには、パスキーでもう一度サインインする必要があります。"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:71
 msgid "Your session has expired. Sign in again."

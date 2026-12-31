@@ -90,7 +90,7 @@ msgstr "{0}は、クレジット、別名、画像、説明、ゴミ箱のいず
 #. placeholder {1}: leftOutText(part.leftOutOf)
 #: src/lib/library/ArtistSplitDialog.svelte:279
 msgid "{0} will not be added to these credits: {1}"
-msgstr "{0}は次のクレジットには追加されません: {1}"
+msgstr "{0}は次のクレジットには追加されません：{1}"
 
 #: src/lib/library/FileManager.svelte:127
 msgid "{activeCount, plural, one {Adding # file} other {Adding # files}}"
@@ -98,7 +98,7 @@ msgstr "{activeCount, plural, other {#件を追加中}}"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:140
 msgid "{addedCount, plural, one {Find a playlist for this track, or type a new name to create one.} other {Find a playlist for these # tracks, or type a new name to create one.}}"
-msgstr "{addedCount, plural, one {このトラックを追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
+msgstr "{addedCount, plural, one {この曲を追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:181
 msgid "{already, plural, one {# of these is already in it} other {# of these are already in it}}"
@@ -130,12 +130,12 @@ msgstr "{minutes, plural, other {#分}}"
 
 #: src/lib/library/LanguageField.svelte:59
 msgid "A language tag such as ja, en or zh-Hant"
-msgstr "ja、en、zh-Hant などの言語タグ"
+msgstr "ja、en、zh-Hantなどの言語タグ"
 
 #. placeholder {0}: target.title
 #: src/lib/library/AddToPlaylistDialog.svelte:169
 msgid "A new playlist, <0>{0}</0>, will hold these tracks."
-msgstr "新しいプレイリスト <0>{0}</0> を作成して追加します。"
+msgstr "新しいプレイリスト<0>{0}</0>を作成して追加します。"
 
 #: src/lib/tags/TagManager.svelte:37
 msgid "A tag with this name already exists"
@@ -199,7 +199,7 @@ msgstr "キューに追加"
 
 #: src/lib/library/CollectionActions.svelte:978
 msgid "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
-msgstr "選んだタグをこのアルバムの全曲に付けて、アルバムからは外します。その後、個別のトラックからタグを外せます。"
+msgstr "選んだタグをこのアルバムのすべてのトラックに付けて、アルバムからは外します。その後、個別のトラックからタグを外せます。"
 
 #: src/lib/library/CollectionActions.svelte:904
 msgid "Affected albums"
@@ -473,7 +473,7 @@ msgstr "統合内容を取得できませんでした。接続を確認して再
 
 #: src/lib/library/TrackActions.svelte:157
 msgid "Could not load the track"
-msgstr "曲を読み込めませんでした"
+msgstr "トラックを読み込めませんでした"
 
 #: src/lib/library/CollectionActions.svelte:144
 msgid "Could not load this list."
@@ -538,7 +538,7 @@ msgstr "クレジット表記"
 
 #: src/lib/library/AliasEditor.svelte:80
 msgid "Credited names that an import would not match to this artist:"
-msgstr "インポート時にこのアーティストと結びつかないクレジット表記:"
+msgstr "取り込み時にこのアーティストと結びつかないクレジット表記："
 
 #: src/lib/library/CreditEditor.svelte:140
 #: src/routes/(app)/artists/[id]/+page.svelte:112
@@ -714,7 +714,7 @@ msgstr "編集"
 #. placeholder {0}: track.title
 #: src/lib/library/TrackActions.svelte:855
 msgid "Edit <0>{0}</0>"
-msgstr "<0>{0}</0> を編集"
+msgstr "<0>{0}</0>を編集"
 
 #: src/lib/library/CollectionActions.svelte:661
 msgid "Edit album"
@@ -738,7 +738,7 @@ msgstr "ゴミ箱を空にしました"
 
 #: src/lib/trash/TrashPage.svelte:176
 msgid "Empty in browser"
-msgstr "ブラウザで空にする"
+msgstr "ブラウザーで空にする"
 
 #: src/lib/trash/TrashPage.svelte:304
 msgid "Empty the trash?"
@@ -877,7 +877,7 @@ msgstr "画像の操作"
 
 #: src/lib/images/ImageViewer.svelte:493
 msgid "Image viewer"
-msgstr "画像ビューワ"
+msgstr "画像ビューアー"
 
 #. placeholder {0}: image.name
 #: src/lib/images/ImageViewer.svelte:493
@@ -918,7 +918,7 @@ msgstr "インスト、BGM、ASMR…"
 #. placeholder {0}: collection.title
 #: src/lib/library/CollectionActions.svelte:811
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
-msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
+msgstr "移動するアルバムとトラックのクレジット表記に<0>{0}</0>を残す"
 
 #: src/lib/trash/TrashPage.svelte:201
 msgid "Largest"
@@ -1007,7 +1007,7 @@ msgstr "参加者を上へ移動"
 #: src/lib/library/CollectionActions.svelte:524
 #: src/lib/library/CollectionActions.svelte:975
 msgid "Move tags to tracks"
-msgstr "タグを曲に移す"
+msgstr "タグをトラックに移す"
 
 #: src/lib/library/AttachmentSection.svelte:211
 #: src/lib/library/AttachmentSection.svelte:284
@@ -1016,7 +1016,7 @@ msgstr "別のアルバムに移す"
 
 #: src/lib/library/CollectionActions.svelte:1015
 msgid "Move to tracks"
-msgstr "曲に移す"
+msgstr "トラックに移す"
 
 #: src/lib/library/TrackActions.svelte:558
 msgid "Move track down"
@@ -1079,7 +1079,7 @@ msgstr "次の画像 (])"
 
 #: src/lib/library/ArtistSplitDialog.svelte:298
 msgid "No album or track artist lines will change."
-msgstr "アーティスト名の表示が変わるアルバムや曲はありません。"
+msgstr "アーティスト名の表示が変わるアルバムやトラックはありません。"
 
 #: src/lib/library/CollectionActions.svelte:916
 msgid "No albums are affected."
@@ -1177,7 +1177,7 @@ msgstr "その他のアーティスト"
 
 #: src/lib/library/AliasEditor.svelte:48
 msgid "Other names used when searching and matching artist tags on import."
-msgstr "検索やインポート時のアーティストタグの照合に使われる別名です。"
+msgstr "検索や取り込み時のアーティストタグの照合に使われる別名です。"
 
 #: src/lib/library/RecentPlaylists.svelte:57
 msgid "Other playlists"

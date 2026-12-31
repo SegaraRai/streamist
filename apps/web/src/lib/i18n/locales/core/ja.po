@@ -127,7 +127,7 @@ msgstr "サーバーに接続"
 
 #: src/platform/native/LoginPage.svelte:201
 msgid "Continue in browser"
-msgstr "ブラウザで続行"
+msgstr "ブラウザーで続行"
 
 #: src/platform/web/LoginPage.svelte:76
 msgid "Continue with passkey"
@@ -171,7 +171,7 @@ msgstr "オフラインに保存できませんでした"
 #. placeholder {0}: query.trim()
 #: src/lib/ui/Combobox.svelte:443
 msgid "Create <0>{0}</0>"
-msgstr "<0>{0}</0> を作成"
+msgstr "<0>{0}</0>を作成"
 
 #: src/lib/ui/DestructiveConfirmDialog.svelte:80
 msgid "Delete"
@@ -197,7 +197,7 @@ msgstr "ポータブル版をダウンロードして、今のものと置き換
 #. placeholder {0}: update.progress
 #: src/lib/about/UpdateRow.svelte:44
 msgid "Downloading: {0}%"
-msgstr "ダウンロード中: {0}%"
+msgstr "ダウンロード中：{0}%"
 
 #. placeholder {0}: String(page.status)
 #: src/routes/+error.svelte:111
@@ -779,7 +779,7 @@ msgstr "音量を上げる・下げる"
 
 #: src/platform/native/LoginPage.svelte:201
 msgid "Waiting for browser…"
-msgstr "ブラウザでの操作を待っています…"
+msgstr "ブラウザーでの操作を待っています…"
 
 #: src/platform/web/LoginPage.svelte:76
 msgid "Waiting for passkey…"
