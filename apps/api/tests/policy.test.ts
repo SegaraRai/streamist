@@ -106,6 +106,13 @@ it("lists the guides and serves one", async () => {
     status: 200,
     body: { data: { id: "credits", text: expect.stringContaining("vocalist") as string } },
   });
+  expect(await browserRequest(account, "GET", "/manage/guides/streamist")).toMatchObject({
+    body: {
+      data: {
+        text: expect.stringContaining("(https://streamist.example/settings#passkeys)") as string,
+      },
+    },
+  });
   expect((await browserRequest(account, "GET", "/manage/guides/unknown")).status).toBe(404);
 });
 

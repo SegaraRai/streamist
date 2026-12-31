@@ -125,6 +125,8 @@ for:
 
 ## More
 
+- [About Streamist, for users and their agents](guides/STREAMIST.md)
+- [Entering metadata: recommended conventions](guides/METADATA.md)
 - [Moving a library from another player or service](docs/IMPORT.md)
 - [Crediting artists: a recommended convention](guides/CREDITS.md)
 - [Querying the library with SQL](guides/QUERIES.md)

@@ -10,17 +10,37 @@ const files = import.meta.glob<string>("../../../../guides/*.md", {
 
 /** Dynamic guide sections keyed by placeholder name, generated from the current release and caller scopes. */
 const GENERATED: Record<string, (scopes: ReadonlySet<string>) => string> = {
-  "library-schema": (scopes) => librarySqlSchemaMarkdown({ history: scopes.has("history:read") }),
+  "library-schema": (scopes) =>
+    librarySqlSchemaMarkdown({
+      history: scopes.has("history:read"),
+    }),
 };
 
 /** Matches a placeholder block (`<!-- name -->...<!-- /name -->`) to replace with generated content. */
 const PLACE = /<!-- ([a-z-]+) -->.*?<!-- \/\1 -->/gsu;
 
-/** Replaces placeholder blocks in a guide with generated content filtered by `scopes`. */
-export function renderGuide(guide: Guide, scopes: ReadonlySet<string>): Guide {
+/** Placeholder origin in guide links, rewritten to the instance's origin at render time. */
+const EXAMPLE_INSTANCE = "https://streamist.example.com/";
+
+/**
+ * Replaces placeholder blocks in a guide with generated content filtered by `scopes`, and rewrites
+ * example instance links to `origin`.
+ */
+export function renderGuide(
+  guide: Guide,
+  {
+    scopes,
+    origin,
+  }: {
+    scopes: ReadonlySet<string>;
+    origin: string;
+  },
+): Guide {
   return {
     ...guide,
-    text: guide.text.replaceAll(PLACE, (_, name: string) => GENERATED[name]!(scopes)),
+    text: guide.text
+      .replaceAll(PLACE, (_, name: string) => GENERATED[name]!(scopes))
+      .replaceAll(EXAMPLE_INSTANCE, () => new URL("/", origin).href),
   };
 }
 

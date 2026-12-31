@@ -59,8 +59,8 @@ secrets, branches, releases, or production data.
   crates, the CLI command, OAuth clients, headers, environment variables).
 - `guides/` holds help and recommendations for users and their agents, which every instance serves:
   a `summary` in the front matter, then a heading. A new file needs no code. Use fictional names in
-  examples. `apps/api/src/library/guides.ts` fills in text that the code knows better, such as the
-  SQL schema.
+  examples. `apps/api/src/library/guides.ts` injects generated sections such as the SQL schema and
+  rewrites links under `https://streamist.example.com/` to the instance's origin.
 - Native app SQL queries live in `queries/*.sql` under `crates/library` and the host's `offline`
   module, from which `tools/rusqlite` generates `queries.rs`. Specify a type that Reylo cannot
   infer (or a narrower type) in a comment: `-- @type count u32`, or `-- @type :open bool` for a

@@ -5,8 +5,13 @@ import { expect, it } from "vite-plus/test";
 
 import { GUIDES, parseGuide, renderGuide } from "./guides.ts";
 
+const origin = "https://music.example";
+
 it("bundles every guide with an ID, a title and a summary", () => {
-  expect(GUIDES.map(({ id }) => id)).toContain("credits");
+  // Guide IDs referenced by agent instructions and the `read_guide` tool description.
+  expect(GUIDES.map(({ id }) => id)).toEqual(
+    expect.arrayContaining(["credits", "metadata", "queries", "streamist"]),
+  );
   const credits = GUIDES.find(({ id }) => id === "credits")!;
   expect(credits.title).toBe("Crediting artists");
   expect(credits.text).toMatch(/^# Crediting artists\n/u);
@@ -29,12 +34,23 @@ it("parses LF and CRLF line endings and rejects incomplete guides", () => {
 
 it("interpolates the SQL schema filtered by caller scopes", () => {
   const queries = GUIDES.find(({ id }) => id === "queries")!;
-  const text = (scopes: string[]) => renderGuide(queries, new Set(scopes)).text;
+  const text = (scopes: string[]) => renderGuide(queries, { scopes: new Set(scopes), origin }).text;
   expect(text(["library:read"])).toContain("### tracks");
   expect(text(["library:read"])).not.toContain("### plays");
   expect(text(["library:read", "history:read"])).toContain("### plays");
   expect(text([])).not.toContain("<!--");
   expect(text([])).not.toContain("Run `streamist guide queries`");
+});
+
+it("rewrites example instance links to the caller's origin", () => {
+  for (const guide of GUIDES) {
+    const { text } = renderGuide(guide, { scopes: new Set(), origin });
+    expect(text).not.toContain("https://streamist.example.com");
+  }
+  const about = GUIDES.find(({ id }) => id === "streamist")!;
+  expect(renderGuide(about, { scopes: new Set(), origin }).text).toContain(
+    "(https://music.example/settings#passkeys)",
+  );
 });
 
 it("rejects unknown or unclosed placeholder tags", () => {

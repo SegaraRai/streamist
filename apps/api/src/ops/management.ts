@@ -326,7 +326,10 @@ management.get("/guides/:id", requireScope("library:read"), (context) => {
   }
   return context.json({
     ok: true,
-    data: renderGuide(guide, context.var.principal.scopes),
+    data: renderGuide(guide, {
+      scopes: context.var.principal.scopes,
+      origin: context.env.APP_ORIGIN,
+    }),
   });
 });
 

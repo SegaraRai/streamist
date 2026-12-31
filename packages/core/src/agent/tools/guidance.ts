@@ -21,9 +21,9 @@ export const guidanceTools = {
     effect: "read",
     trusted: true,
     description:
-      "Read a Streamist guide by ID, such as queries (SQL tables, columns, and limits for query_library) or credits (artist crediting conventions). Call get_library_policy to list all available guides.",
+      "Read a Streamist guide by ID, such as streamist (what Streamist is, what only the user can do, apps, updating), metadata (conventions for album, track, and artist metadata), credits (artist crediting conventions), or queries (SQL tables, columns, and limits for query_library). Call get_library_policy to list all available guides.",
     input: {
-      id: z.string().trim().min(1).max(64).describe("Guide ID, such as queries or credits."),
+      id: z.string().trim().min(1).max(64).describe("Guide ID, such as streamist or credits."),
     },
   }),
 } as const;
