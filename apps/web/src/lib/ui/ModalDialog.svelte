@@ -35,7 +35,7 @@
   {@attach draft?.guard}
   {@attach scrollbar()}
   {...style(
-    "fixed inset-0 overflow-auto overscroll-contain m-auto max-h-[min(48rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] p-0 text-ink bg-surface rounded-ui-lg border border-line shadow-soft select-text title-bar-below",
+    "fixed inset-0 overflow-auto overscroll-contain m-auto max-h-[min(48rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] p-0 text-left text-ink bg-surface rounded-ui-lg border border-line shadow-soft select-text title-bar-below",
     "not-[[open]]:hidden backdrop:bg-black/70 backdrop:backdrop-blur-xs data-[wide=true]:w-[min(62rem,calc(100vw-2rem))] max-split:max-h-[calc(100dvh-1rem)] max-split:w-[calc(100vw-1rem)]",
   )}
   closedby={dismissible ? "any" : "closerequest"}
