@@ -772,6 +772,10 @@
     - soft-moose-type
     - tidy-crabs-sing
     - wise-worms-fly
+"@streamist/web@0.14.1":
+  dir: apps/web
+  intents:
+    - tidy-knobs-line
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
