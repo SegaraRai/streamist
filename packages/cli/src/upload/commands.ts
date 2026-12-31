@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { Option, type Command } from "@commander-js/extra-typings";
 import { CUE_TEXT_ENCODINGS } from "@streamist/core/cue";
 import { LIMITS } from "@streamist/core/limits";
+import { isLyricsFile } from "@streamist/core/media";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";
@@ -15,7 +16,9 @@ import { binaryTranscoder, planSources, uploadSource } from "./upload.ts";
 export function registerUpload(program: Command) {
   program
     .command("upload")
-    .description("Import a CUE sheet, an audio file or a directory of them")
+    .description(
+      "Import a CUE sheet, audio file, or directory (grouping loose audio by album tags)",
+    )
     .argument("<path>", "CUE sheet, audio file or directory")
     .addOption(
       new Option("--transcode <where>", "Transcoding target (local or cloud)")
@@ -34,10 +37,23 @@ export function registerUpload(program: Command) {
     .option("--dry-run", "Print the planned sources without uploading")
     .action(async (input, options, command) => {
       const ctx = contextOf(command);
-      const sources = await planSources(
-        input,
-        options.cueEncoding ? { cueEncoding: options.cueEncoding } : {},
-      );
+      const { sources, leftOut } = await planSources(input, {
+        cueEncoding: options.cueEncoding,
+        oneAlbum: options.album !== undefined,
+      });
+      const names = (paths: string[]) => paths.map((path) => basename(path)).join(", ");
+      const lyrics = leftOut.filter((path) => isLyricsFile(path));
+      const others = leftOut.filter((path) => !isLyricsFile(path));
+      if (others.length > 0) {
+        ctx.out.warn(
+          `Skipped ambiguous companion files (${String(sources.length)} albums detected): ${names(others)}`,
+        );
+      }
+      if (lyrics.length > 0) {
+        ctx.out.warn(
+          `Skipped unmatched lyrics files (no loose audio file with matching filename): ${names(lyrics)}`,
+        );
+      }
       // Resolve before signing in or uploading, so a missing binary fails without side effects.
       const transcoder =
         options.transcode === "local"

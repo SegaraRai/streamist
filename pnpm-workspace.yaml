@@ -41,6 +41,7 @@ catalog:
   hash-wasm: ^4.13.0
   hono: ^5.0.6
   lingui-for-svelte: ^0.7.3
+  music-metadata: ^13.11.0
   open: ^11.0.4
   picocolors: ^1.1.1
   reylo: ^0.13.0

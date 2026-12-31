@@ -92,6 +92,7 @@
     "dexie": "catalog:",
     "hash-wasm": "catalog:",
     "lingui-for-svelte": "catalog:",
+    "music-metadata": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

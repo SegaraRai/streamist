@@ -27,13 +27,18 @@ export default defineConfig({
       clean: true,
     },
     // The standalone executable cannot load npm packages, so it bundles every dependency except
-    // the native keyring, which scripts/build-standalone.ts places next to the executable.
+    // the native keyring, which scripts/build-standalone.ts places next to the executable. Because
+    // it embeds a single bundle file, dynamic imports must be inlined rather than emitted as
+    // separate chunks.
     {
       entry: {
         streamist: "src/bin/streamist.ts",
       },
       outDir: "dist-standalone",
       clean: true,
+      outputOptions: {
+        codeSplitting: false,
+      },
       deps: {
         alwaysBundle: [/.*/],
         neverBundle: ["@napi-rs/keyring"],

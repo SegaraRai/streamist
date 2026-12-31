@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 import { mkdtemp, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { LIMITS } from "@streamist/core/limits";
 import { describe, expect, it } from "vite-plus/test";
@@ -9,12 +9,29 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Api } from "../auth/session.ts";
 import { planSources, runLocalRemoteJob, transcodeLocally, uploadFile } from "./upload.ts";
 
-async function folder(files: Record<string, string>) {
+async function folder(files: Record<string, string | Uint8Array>) {
   const directory = await mkdtemp(join(tmpdir(), "streamist-upload-"));
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(directory, name), content);
   }
   return directory;
+}
+
+/** A FLAC file with one comment and no audio. */
+function flac(comment: string) {
+  const text = Buffer.from(comment);
+  const block = Buffer.alloc(12);
+  block.writeUInt32LE(0, 0);
+  block.writeUInt32LE(1, 4);
+  block.writeUInt32LE(text.length, 8);
+  const comments = Buffer.concat([block, text]);
+  return Buffer.concat([
+    Buffer.from("fLaC"),
+    Buffer.from([0, 0, 0, 34]),
+    Buffer.alloc(34),
+    Buffer.from([0x84, 0, 0, comments.length]),
+    comments,
+  ]);
 }
 
 const cue = (file: string, title = "Album") =>
@@ -29,7 +46,9 @@ describe("planning import sources", () => {
       ".hidden.png": "image",
       "notes.txt": "text",
     });
-    const [source, ...rest] = await planSources(directory);
+    const {
+      sources: [source, ...rest],
+    } = await planSources(directory);
     expect(rest).toEqual([]);
     expect(source!.label).toBe("Album");
     expect(source!.files.map(({ path, kind, cueFileIndex }) => [path, kind, cueFileIndex])).toEqual(
@@ -49,7 +68,9 @@ describe("planning import sources", () => {
       "disc.JXL": "image",
       "disc.log": "log",
     });
-    const [source] = await planSources(directory);
+    const {
+      sources: [source],
+    } = await planSources(directory);
     expect(source!.files.map((file) => file.kind)).toEqual([
       "cueSheet",
       "audio",
@@ -68,16 +89,41 @@ describe("planning import sources", () => {
       "cover.jpg": "image",
       "a.log": "log",
     });
-    const sources = await planSources(directory);
+    const { sources, leftOut } = await planSources(directory);
     expect(sources.map(({ label, files }) => [label, files.length])).toEqual([
       ["A", 2],
       ["B", 2],
     ]);
+    expect(leftOut).toEqual([join(directory, "a.log"), join(directory, "cover.jpg")]);
+  });
+
+  it("groups loose audio by album tags unless oneAlbum is set", async () => {
+    const directory = await folder({
+      "1.flac": flac("ALBUM=First"),
+      "2.flac": flac("ALBUM=Second"),
+      "3.flac": flac("ALBUM=First"),
+      "2.lrc": "[00:01.00]Two",
+      "4.lrc": "[00:01.00]Four",
+      "5.lrc": "",
+      "cover.jpg": "image",
+    });
+    const { sources, leftOut } = await planSources(directory);
+    expect(
+      sources.map(({ label, files }) => [label, files.map(({ path }) => basename(path))]),
+    ).toEqual([
+      ["First", ["1.flac", "3.flac"]],
+      ["Second", ["2.flac", "2.lrc"]],
+    ]);
+    expect(leftOut).toEqual([join(directory, "4.lrc"), join(directory, "cover.jpg")]);
+
+    const together = await planSources(directory, { oneAlbum: true });
+    expect(together.leftOut).toEqual([]);
+    expect(together.sources.map(({ files }) => files.length)).toEqual([6]);
   });
 
   it("imports loose audio as one source and rejects a missing CUE file", async () => {
     const loose = await folder({ "1.flac": "a", "2.flac": "b" });
-    expect((await planSources(loose))[0]!.files.map(({ kind }) => kind)).toEqual([
+    expect((await planSources(loose)).sources[0]!.files.map(({ kind }) => kind)).toEqual([
       "audio",
       "audio",
     ]);
@@ -85,7 +131,7 @@ describe("planning import sources", () => {
     await expect(planSources(join(broken, "disc.cue"))).rejects.toThrow("missing audio");
   });
 
-  it("includes matching lyrics files for loose audio and excludes unmatched or empty ones", async () => {
+  it("attaches all lyrics files in a single-album directory, or only the matching one for a single audio file", async () => {
     const directory = await folder({
       "1.flac": "a",
       "2.flac": "b",
@@ -95,17 +141,43 @@ describe("planning import sources", () => {
       "1.txt": "notes",
     });
     const planned = async (path: string) =>
-      (await planSources(path))[0]!.files.map((file) => [file.path, file.kind]);
+      (await planSources(path)).sources[0]!.files.map((file) => [file.path, file.kind]);
     expect(await planned(directory)).toEqual([
       [join(directory, "1.flac"), "audio"],
       [join(directory, "2.flac"), "audio"],
       [join(directory, "1.LRC"), "supplemental"],
       [join(directory, "1.txt"), "supplemental"],
+      [join(directory, "3.lrc"), "supplemental"],
     ]);
     expect(await planned(join(directory, "2.flac"))).toEqual([
       [join(directory, "2.flac"), "audio"],
     ]);
     expect(await planned(join(directory, "1.flac"))).toHaveLength(2);
+    expect((await planSources(join(directory, "1.flac"))).leftOut).toEqual([]);
+  });
+
+  it("attaches lyrics files only when importing a single-CUE directory", async () => {
+    const directory = await folder({
+      "disc.cue": cue("disc.flac"),
+      "disc.flac": "audio",
+      "empty.lrc": "",
+      "one.lrc": "[00:01.00]One",
+    });
+    const planned = async (path: string) => {
+      const { sources, leftOut } = await planSources(path);
+      expect(leftOut).toEqual([]);
+      return sources.map(({ files }) => files.map((file) => basename(file.path)));
+    };
+    expect(await planned(directory)).toEqual([["disc.cue", "disc.flac", "one.lrc"]]);
+    expect(await planned(join(directory, "disc.cue"))).toEqual([["disc.cue", "disc.flac"]]);
+  });
+
+  it("rejects oversized lyrics files before uploading", async () => {
+    const directory = await folder({ "1.flac": "a", "3.lrc": "other" });
+    await truncate(join(directory, "3.lrc"), LIMITS.textFileBytes + 1);
+    await expect(planSources(directory)).rejects.toThrow(
+      "3.lrc exceeds the 1 MiB attachment limit",
+    );
   });
 
   it("skips empty notes and unknown files, and rejects oversized attachments", async () => {
@@ -115,13 +187,17 @@ describe("planning import sources", () => {
       "checksums.sfv": "x",
       "Booklet.PDF": "pdf",
     });
-    const [source] = await planSources(directory);
+    const {
+      sources: [source],
+    } = await planSources(directory);
     expect(source!.files.map(({ path }) => path)).toEqual([
       join(directory, "1.flac"),
       join(directory, "Booklet.PDF"),
     ]);
     await truncate(join(directory, "Booklet.PDF"), LIMITS.attachmentBytes + 1);
-    await expect(planSources(directory)).rejects.toThrow("Booklet.PDF is larger than 200 MiB");
+    await expect(planSources(directory)).rejects.toThrow(
+      "Booklet.PDF exceeds the 200 MiB attachment limit",
+    );
   });
 
   it("needs --cue-encoding when the CUE sheet's encoding is unclear", async () => {
@@ -133,7 +209,9 @@ describe("planning import sources", () => {
       Buffer.concat([Buffer.from('TITLE "'), title, Buffer.from(cue("disc.flac").slice(12))]),
     );
     await expect(planSources(directory)).rejects.toThrow("--cue-encoding");
-    const [source] = await planSources(directory, { cueEncoding: "shift_jis" });
+    const {
+      sources: [source],
+    } = await planSources(directory, { cueEncoding: "shift_jis" });
     expect(source!.label).toBe("漢字");
     expect(source!.files[0]).toMatchObject({ kind: "cueSheet", textEncoding: "shift_jis" });
   });

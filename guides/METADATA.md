@@ -24,11 +24,12 @@ All names in the examples are fictional.
 
 ## Editions and discs
 
-Each import creates a new album unless it is told to add to an existing one. A disc is a number on
+Each import creates a new album unless configured to add to an existing one. The Import page and
+CLI create a separate import per folder and per album found in the file tags. A disc is a number on
 each track; the album's `discs` list only adds a title and a catalog number to a disc.
 
-- **Make one album of all discs of a release.** If they were imported separately, merge the albums,
-  after giving the tracks of each their disc number.
+- **Make one album of all discs of a release.** Discs in separate folders or with different album
+  titles are imported separately; assign each track's disc number and then merge the albums.
 - **Keep different editions as separate albums,** such as an original and its remaster, or a regular
   and a limited edition whose tracks differ. Distinguish them the way the release does, for example
   `Paper Lanterns (2019 Remaster)`.

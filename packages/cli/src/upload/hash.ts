@@ -86,10 +86,10 @@ export async function hashTracks(
       });
     }
   };
-  const sources = await planSources(
-    input,
-    options.cueEncoding ? { cueEncoding: options.cueEncoding } : {},
-  );
+  const { sources } = await planSources(input, {
+    cueEncoding: options.cueEncoding,
+    oneAlbum: true,
+  });
   for (const source of sources) {
     let sheet: CueSheet | undefined;
     for (const file of source.files) {

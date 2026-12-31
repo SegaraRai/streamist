@@ -1,18 +1,26 @@
 {
   "code": [
+    "@borewit/text-codec",
     "@lingui-for/framework-core",
     "@lingui/core",
     "@simplewebauthn/browser",
     "@sveltejs/kit",
     "@tanstack/virtual-core",
     "@tauri-apps/api",
+    "@tokenizer/token",
     "cookie",
     "devalue",
     "dexie",
     "hash-wasm",
+    "ieee754",
     "lingui-for-svelte",
+    "media-typer",
+    "music-metadata",
     "stillwind",
+    "strtok3",
     "svelte",
+    "token-types",
+    "win-guid",
     "zod"
   ],
   "assets": [

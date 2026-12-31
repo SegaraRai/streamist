@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
-#: src/routes/(app)/upload/+page.svelte:136
+#: src/routes/(app)/upload/+page.svelte:154
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
@@ -90,7 +90,8 @@ msgstr "Choose music to add"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "Choose the text encoding of <0>{filename}</0>"
 
-#: src/routes/(app)/upload/+page.svelte:165
+#: src/routes/(app)/upload/+page.svelte:183
+#: src/routes/(app)/upload/+page.svelte:220
 msgid "Close"
 msgstr "Close"
 
@@ -136,11 +137,11 @@ msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:49
+#: src/lib/upload/plan-selection.ts:70
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
-#: src/lib/upload/plan-selection.ts:97
+#: src/lib/upload/plan-selection.ts:159
 msgid "CUE sheets and lyrics files must be 1 MB or smaller"
 msgstr "CUE sheets and lyrics files must be 1 MB or smaller"
 
@@ -194,7 +195,7 @@ msgstr "Ignore CUE sheet"
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
-#: src/lib/upload/plan-selection.ts:37
+#: src/lib/upload/plan-selection.ts:58
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
@@ -207,8 +208,8 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/routes/(app)/upload/+page.svelte:114
-#: src/routes/(app)/upload/+page.svelte:119
+#: src/routes/(app)/upload/+page.svelte:132
+#: src/routes/(app)/upload/+page.svelte:137
 msgid "Import music"
 msgstr "Import music"
 
@@ -224,22 +225,22 @@ msgstr "Interrupted uploads"
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/lib/upload/plan-selection.ts:98
+#: src/lib/upload/plan-selection.ts:160
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
-#: src/routes/(app)/upload/+page.svelte:129
+#: src/routes/(app)/upload/+page.svelte:147
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/upload/file-uploads.svelte.ts:338
-#: src/routes/(app)/upload/+page.svelte:60
+#: src/routes/(app)/upload/+page.svelte:66
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:53
+#: src/lib/upload/plan-selection.ts:74
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -282,6 +283,10 @@ msgstr "Processing {0}"
 #: src/lib/upload/status-label.ts:12
 msgid "Queued"
 msgstr "Queued"
+
+#: src/routes/(app)/upload/+page.svelte:194
+msgid "Reading file tags…"
+msgstr "Reading file tags…"
 
 #: src/lib/upload/ImportJobsSection.svelte:489
 msgid "Remove"
@@ -334,16 +339,16 @@ msgstr "Retry failed"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/upload/plan-selection.ts:104
-#: src/routes/(app)/upload/+page.svelte:67
+#: src/lib/upload/plan-selection.ts:126
+#: src/routes/(app)/upload/+page.svelte:80
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
 
-#: src/routes/(app)/upload/+page.svelte:120
-msgid "Select files together or choose a folder to import each album directory separately."
-msgstr "Select files together or choose a folder to import each album directory separately."
+#: src/routes/(app)/upload/+page.svelte:138
+msgid "Select files or a folder. Files are grouped into separate albums by their tags."
+msgstr "Select files or a folder. Files are grouped into separate albums by their tags."
 
-#: src/routes/(app)/upload/+page.svelte:159
+#: src/routes/(app)/upload/+page.svelte:177
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "Select the CUE sheet and every audio file it references in the same file picker."
 
@@ -364,7 +369,11 @@ msgstr "Sign in before uploading"
 msgid "Skipped"
 msgstr "Skipped"
 
-#: src/routes/(app)/upload/+page.svelte:153
+#: src/routes/(app)/upload/+page.svelte:206
+msgid "Some files were not imported"
+msgstr "Some files were not imported"
+
+#: src/routes/(app)/upload/+page.svelte:171
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
@@ -452,8 +461,8 @@ msgstr "Unable to load jobs"
 #: src/lib/upload/file-uploads.svelte.ts:317
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
-#: src/routes/(app)/upload/+page.svelte:74
-#: src/routes/(app)/upload/+page.svelte:79
+#: src/routes/(app)/upload/+page.svelte:89
+#: src/routes/(app)/upload/+page.svelte:95
 msgid "Upload failed"
 msgstr "Upload failed"
 
@@ -481,3 +490,7 @@ msgstr "Waiting"
 #: src/lib/upload/status-label.ts:57
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"
+
+#: src/routes/(app)/upload/+page.svelte:209
+msgid "Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page."
+msgstr "Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page."

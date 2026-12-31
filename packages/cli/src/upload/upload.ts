@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, openAsBlob } from "node:fs";
 import { open, readFile, readdir, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -20,14 +20,14 @@ import {
   validateCueSheet,
   type CueTextEncoding,
 } from "@streamist/core/cue";
+import { albumOfLyrics, groupByAlbum, readAlbumTags } from "@streamist/core/import-plan";
 import {
+  companionFileLimit,
   planUploadParts,
   type CreateUploadRequestSchema,
   type CueAudioBinding,
 } from "@streamist/core/ingest";
-import { LIMITS } from "@streamist/core/limits";
 import {
-  fileStem,
   formatForFilename,
   isLyricsFile,
   uploadFormat,
@@ -47,10 +47,19 @@ export interface PlannedFile {
   textEncoding?: CueTextEncoding;
 }
 
-/** One import source: a CUE sheet with its audio, or loose audio from one directory. */
+/** One import source: a CUE sheet with its audio, or loose audio files for a single album. */
 export interface PlannedSource {
   label: string;
   files: PlannedFile[];
+}
+
+export interface UploadPlan {
+  sources: PlannedSource[];
+  /**
+   * Companion files in a multi-source directory that could not be assigned to a specific source
+   * (including unmatched lyrics files).
+   */
+  leftOut: string[];
 }
 
 /**
@@ -88,16 +97,19 @@ export function cueEncoding(
 
 /**
  * Groups a CUE sheet, audio file, or directory into import sources matching the web importer:
- * each CUE sheet claims its referenced audio files; in a single-source directory, images become
- * artwork and logs/notes/booklets become album attachments; lyrics files pair with matching
- * loose audio files.
+ * each CUE sheet claims its referenced audio files; without any CUE sheet, loose audio is grouped
+ * into one source per album using file tags. In a single-source directory, images become artwork and
+ * logs/notes/booklets become album attachments; lyrics files pair with matching loose audio files,
+ * and unmatched lyrics files are also kept as attachments.
  */
 export async function planSources(
   input: string,
   options: {
-    cueEncoding?: CueTextEncoding;
+    cueEncoding?: CueTextEncoding | undefined;
+    /** Group all loose audio into a single source without reading album tags. */
+    oneAlbum?: boolean;
   } = {},
-): Promise<PlannedSource[]> {
+): Promise<UploadPlan> {
   const target = resolve(input);
   const info = await stat(target);
   const directory = info.isDirectory() ? target : dirname(target);
@@ -153,64 +165,81 @@ export async function planSources(
     if (!audio.length) {
       throw new Error("No CUE sheet or audio file to import");
     }
-    const stems = new Set(audio.map(({ name }) => fileStem(name)));
-    const lyrics: typeof siblings = [];
-    for (const file of siblings) {
-      // Skip empty lyrics files, which cannot be uploaded and would abort the import.
-      if (
-        isLyricsFile(file.name) &&
-        stems.has(fileStem(file.name)) &&
-        (await stat(file.path)).size > 0
-      ) {
-        lyrics.push(file);
-      }
-    }
-    sources.push({
-      label: basename(info.isDirectory() ? target : audio[0]!.path),
-      files: [
-        ...audio.map(({ path }) => ({
-          path,
-          kind: "audio" as const,
-        })),
-        ...lyrics.map(({ path }) => ({
-          path,
-          kind: "supplemental" as const,
-        })),
-      ],
-    });
-  }
-  if (info.isDirectory() && sources.length === 1) {
-    sources[0]!.files.push(
-      ...siblings
-        .filter(({ name, path }) => formatForFilename(name)?.kind === "image" && !claimed.has(path))
-        .map(({ path }) => ({
-          path,
-          kind: "image" as const,
-        })),
+    const albums = options.oneAlbum
+      ? [{ title: null, files: audio }]
+      : await groupByAlbum(audio, async ({ name, path }) =>
+          readAlbumTags({
+            name,
+            content: await openAsBlob(path),
+          }),
+        );
+    const folder = basename(info.isDirectory() ? target : audio[0]!.path);
+    const albumSources = new Map(
+      albums.map((album) => [
+        album,
+        {
+          label: albums.length > 1 ? (album.title ?? folder) : folder,
+          files: album.files.map(({ path }): PlannedFile => ({
+            path,
+            kind: "audio",
+          })),
+        },
+      ]),
     );
     for (const { name, path } of siblings) {
-      const kind = formatForFilename(name)?.kind;
-      // Lyrics files matching loose audio were already added above.
-      if (kind !== "supplemental" || isLyricsFile(name)) {
-        continue;
-      }
-      const { size } = await stat(path);
-      if (size > LIMITS.attachmentBytes) {
-        // Fail before uploading anything, since the server would reject it mid-import.
-        throw new Error(
-          `${name} is larger than ${String(LIMITS.attachmentBytes / (1024 * 1024))} MiB, so the album cannot keep it. Move it elsewhere to import the rest.`,
-        );
-      }
-      if (size > 0) {
-        sources[0]!.files.push({
+      const album = isLyricsFile(name) ? albumOfLyrics(albums, name) : undefined;
+      // Skip empty lyrics files, which cannot be uploaded and would abort the import.
+      if (album && (await stat(path)).size > 0) {
+        albumSources.get(album)!.files.push({
           path,
-          kind,
+          kind: "supplemental",
         });
+        claimed.add(path);
       }
     }
+    sources.push(...albumSources.values());
   }
-  return sources;
+  const companions: PlannedFile[] = [];
+  for (const { name, path } of info.isDirectory() ? siblings : []) {
+    const kind = formatForFilename(name)?.kind;
+    if (claimed.has(path) || (kind !== "image" && kind !== "supplemental")) {
+      continue;
+    }
+    if (kind === "image" || (await stat(path)).size > 0) {
+      companions.push({
+        path,
+        kind,
+      });
+    }
+  }
+  if (sources.length > 1) {
+    return {
+      sources,
+      leftOut: companions.map(({ path }) => path),
+    };
+  }
+  for (const { path, kind } of companions) {
+    const limit = companionFileLimit({
+      kind,
+      filename: path,
+    });
+    if (limit !== null && (await stat(path)).size > limit) {
+      // Fail before uploading anything, since the server would reject it mid-import.
+      throw new Error(
+        `${basename(path)} exceeds the ${String(limit / (1024 * 1024))} MiB attachment limit. Move it elsewhere to import the remaining files.`,
+      );
+    }
+  }
+  sources[0]!.files.push(...companions.toSorted(byKind));
+  return {
+    sources,
+    leftOut: [],
+  };
 }
+
+/** Artwork before notes. */
+const byKind = (left: PlannedFile, right: PlannedFile) =>
+  Number(left.kind === "supplemental") - Number(right.kind === "supplemental");
 
 export async function sha256File(path: string): Promise<string> {
   const hash = createHash("sha256");

@@ -22,11 +22,16 @@
   import UploadDropZone from "#lib/upload/UploadDropZone.svelte";
   import UploadQueueSection from "#lib/upload/UploadQueueSection.svelte";
 
+  /** Delay (ms) before showing the tag-reading status message, to avoid flashing on small selections. */
+  const READING_NOTICE_MS = 500;
+
   const app = useApp();
   const client = app.client;
   const uploads = app.uploads;
 
   let selectionError = $state<UiMessage | null>(null);
+  let leftOut = $state.raw<File[]>([]);
+  let readingTags = $state(false);
 
   // On client-side navigation, render existing jobs from `app` and keep them updated.
   const overview = $derived(await withPage(getImportOverview));
@@ -56,11 +61,19 @@
 
   async function accept(files: FileList | File[]) {
     selectionError = null;
+    leftOut = [];
     if (!canImport) {
       selectionError = readinessMessage ?? msg`Media processing is temporarily unavailable.`;
       return;
     }
     const planned: PlannedImport[] = [];
+    const readingNotice = setTimeout(() => {
+      readingTags = true;
+    }, READING_NOTICE_MS);
+    const stopReadingNotice = () => {
+      clearTimeout(readingNotice);
+      readingTags = false;
+    };
     try {
       const groups = groupUploadSelection([...files]);
       if (!groups.length) {
@@ -68,15 +81,20 @@
       }
       for (const group of groups) {
         try {
-          planned.push(...(await planSelection(group, chooseCueEncoding)));
+          const selection = await planSelection(group, chooseCueEncoding);
+          planned.push(...selection.imports);
+          leftOut = [...leftOut, ...selection.leftOut];
         } catch (error) {
           // Continue planning remaining folders if one folder fails.
           selectionError = errorMessage(error, msg`Upload failed`);
         }
       }
+      stopReadingNotice();
       await uploads.add(planned);
     } catch (error) {
       selectionError = errorMessage(error, msg`Upload failed`);
+    } finally {
+      stopReadingNotice();
     }
   }
 
@@ -117,7 +135,7 @@
 <div {...style("page-container")}>
   <PageIntro
     title={$t`Import music`}
-    description={$t`Select files together or choose a folder to import each album directory separately.`}
+    description={$t`Select files or a folder. Files are grouped into separate albums by their tags.`}
   />
   <UploadDropZone disabled={!canImport} onfiles={accept} />
   {#if !canImport}
@@ -165,6 +183,43 @@
         aria-label={$t`Close`}
         onclick={() => {
           selectionError = null;
+        }}
+      >
+        <span {...style("icon-lucide--x")} aria-hidden="true"></span>
+      </button>
+    </div>
+  {/if}
+  {#if readingTags}
+    <p {...style("mt-4 text-muted")} role="status">
+      {$t`Reading file tags…`}
+    </p>
+  {/if}
+  {#if leftOut.length}
+    <div
+      {...style(
+        "grid mt-4 p-4 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 bg-raised rounded-xl border border-line select-text",
+      )}
+      role="status"
+    >
+      <div>
+        <strong>
+          {$t`Some files were not imported`}
+        </strong>
+        <p {...style("mt-1 mb-1.5 text-muted")}>
+          {$t`Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page.`}
+        </p>
+        <ul {...style("wrap-anywhere")}>
+          {#each leftOut as file}
+            <li>{file.webkitRelativePath || file.name}</li>
+          {/each}
+        </ul>
+      </div>
+      <button
+        {...style("button-icon")}
+        type="button"
+        aria-label={$t`Close`}
+        onclick={() => {
+          leftOut = [];
         }}
       >
         <span {...style("icon-lucide--x")} aria-hidden="true"></span>

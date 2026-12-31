@@ -8,6 +8,7 @@ import {
   type CueSheetDecoding,
   type CueTextEncoding,
 } from "@streamist/core/cue";
+import { albumOfLyrics, groupByAlbum, readAlbumTags } from "@streamist/core/import-plan";
 import { companionFileLimit } from "@streamist/core/ingest";
 import { LIMITS } from "@streamist/core/limits";
 import { isLyricsFile, uploadKind } from "@streamist/core/media";
@@ -17,14 +18,34 @@ import { LocalizedError } from "#lib/i18n.ts";
 import type { PlannedFile, PlannedImport } from "./upload-plan.ts";
 import { createUploadSourceId } from "./upload.ts";
 
-/** Partitions selected files into upload bundles: one per CUE sheet plus one for remaining files. */
+/** Uploads the CUE sheet and small companion files before the audio. */
+const PRIORITY = {
+  cueSheet: 0,
+  image: 1,
+  supplemental: 2,
+  audio: 3,
+} as const satisfies Readonly<Record<PlannedFile["kind"], number>>;
+
+export interface PlannedSelection {
+  imports: PlannedImport[];
+  /** Artwork, notes, and lyrics skipped because they could not be assigned to a single album. */
+  leftOut: File[];
+}
+
+const byPriority = (left: PlannedFile, right: PlannedFile) =>
+  PRIORITY[left.kind] - PRIORITY[right.kind];
+
+/**
+ * Partitions selected files into upload bundles: one per CUE sheet, plus one per album grouped by
+ * the remaining audio files' tags.
+ */
 export async function planSelection(
   files: readonly File[],
   chooseCueEncoding: (
     filename: string,
     decoding: CueSheetDecoding,
   ) => Promise<CueTextEncoding | null>,
-): Promise<PlannedImport[]> {
+): Promise<PlannedSelection> {
   const imports: PlannedImport[] = [];
   const claimed = new Set<File>();
   for (const cueFile of files.filter((file) => uploadKind(file) === "cueSheet")) {
@@ -75,22 +96,63 @@ export async function planSelection(
       ],
     });
   }
-  const rest: PlannedFile[] = files
+  const rest = files
     // Skip empty lyrics files rather than failing the import on a zero-byte companion file.
-    .filter((file) => !claimed.has(file) && !(isLyricsFile(file.name) && file.size === 0))
-    .map((file) => ({
-      file,
-      kind: uploadKind(file),
-    }));
-  const [only] = imports;
-  if (only && imports.length === 1) {
-    // Attach non-audio companion files to a single CUE sheet import, placed before its audio files.
-    const companions = rest.filter(({ kind }) => kind !== "audio");
-    only.files.splice(1, 0, ...companions.toSorted(byPriority));
-    rest.splice(0, rest.length, ...rest.filter(({ kind }) => kind === "audio"));
+    .filter((file) => !claimed.has(file) && !(isLyricsFile(file.name) && file.size === 0));
+  const albums = await groupByAlbum(
+    rest.filter((file) => uploadKind(file) === "audio"),
+    (file) =>
+      readAlbumTags({
+        name: file.name,
+        content: file,
+      }),
+  );
+  const albumImports = new Map(
+    albums.map((album) => [
+      album,
+      {
+        sourceId: createUploadSourceId(),
+        files: album.files.map((file): PlannedFile => ({
+          file,
+          kind: "audio",
+        })),
+      },
+    ]),
+  );
+  const [cueImport, ...otherCueImports] = imports;
+  imports.push(...albumImports.values());
+  // Reject selections that contain only companion files without any CUE sheet or audio.
+  if (!imports.length && rest.length) {
+    throw new LocalizedError(msg`Select at least one audio file with artwork and notes.`);
   }
-  for (const { file, kind } of [...imports.flatMap((planned) => planned.files), ...rest]) {
-    const limit = companionFileLimit({ kind, filename: file.name });
+  // Assign companion files to a single CUE sheet even when loose audio is also selected.
+  const companionImport =
+    cueImport && !otherCueImports.length
+      ? cueImport
+      : imports.length === 1
+        ? imports[0]
+        : undefined;
+  const leftOut: File[] = [];
+  for (const file of rest.filter((other) => uploadKind(other) !== "audio")) {
+    const album = isLyricsFile(file.name) ? albumOfLyrics(albums, file.name) : undefined;
+    const target = (album && albumImports.get(album)) ?? companionImport;
+    if (target) {
+      target.files.push({
+        file,
+        kind: uploadKind(file),
+      });
+    } else {
+      leftOut.push(file);
+    }
+  }
+  for (const planned of imports) {
+    planned.files.sort(byPriority);
+  }
+  for (const { file, kind } of imports.flatMap((planned) => planned.files)) {
+    const limit = companionFileLimit({
+      kind,
+      filename: file.name,
+    });
     if (limit !== null && file.size > limit) {
       throw new LocalizedError(
         limit === LIMITS.textFileBytes
@@ -99,23 +161,8 @@ export async function planSelection(
       );
     }
   }
-  if (rest.length) {
-    if (!rest.some(({ kind }) => kind === "audio")) {
-      throw new LocalizedError(msg`Select at least one audio file with artwork and notes.`);
-    }
-    imports.push({
-      sourceId: createUploadSourceId(),
-      files: rest.toSorted(byPriority),
-    });
-  }
-  return imports;
+  return {
+    imports,
+    leftOut,
+  };
 }
-
-const priority: Record<PlannedFile["kind"], number> = {
-  image: 0,
-  supplemental: 1,
-  cueSheet: 2,
-  audio: 3,
-};
-const byPriority = (left: PlannedFile, right: PlannedFile) =>
-  priority[left.kind] - priority[right.kind];
