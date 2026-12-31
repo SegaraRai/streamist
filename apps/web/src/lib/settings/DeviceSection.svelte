@@ -20,13 +20,6 @@
 
   const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
   const accentInputValue = $derived(app.device.values.accentColor ?? defaultAccentColor);
-  const playbackStatus = $derived(
-    app.player.hub.accountConnection === "connected"
-      ? $t`Connected`
-      : app.player.hub.accountConnection === "connecting"
-        ? $t`Connecting…`
-        : $t`Disconnected`,
-  );
   const accentPresets = $derived([
     { color: defaultAccentColor, label: $t`Blue`, isDefault: true },
     { color: "#14b8a6", label: $t`Teal`, isDefault: false },
@@ -86,9 +79,6 @@
         </strong>
         <small {...style("settings-preference-description")}>
           {$t`Your other devices list this one by this name, and can play on it or control it while it plays.`}
-        </small>
-        <small {...style("text-xs text-muted")}>
-          {playbackStatus}
         </small>
       </label>
       <span {...style("flex items-center justify-end gap-2 max-split:justify-start")}>
