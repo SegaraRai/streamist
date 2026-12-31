@@ -136,12 +136,12 @@ msgstr "Could not load the details of this import."
 msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
-#. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:73
+#. placeholder {0}: problem.reference
+#: src/lib/upload/plan-selection.ts:70
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
-#: src/lib/upload/plan-selection.ts:163
+#: src/lib/upload/plan-selection.ts:75
 msgid "CUE sheets and lyrics files must be 1 MB or smaller"
 msgstr "CUE sheets and lyrics files must be 1 MB or smaller"
 
@@ -195,7 +195,7 @@ msgstr "Ignore CUE sheet"
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
-#: src/lib/upload/plan-selection.ts:61
+#: src/lib/upload/plan-selection.ts:41
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
@@ -225,7 +225,7 @@ msgstr "Interrupted uploads"
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/lib/upload/plan-selection.ts:164
+#: src/lib/upload/plan-selection.ts:76
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
@@ -238,9 +238,9 @@ msgstr "Media processing is temporarily unavailable"
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#. placeholder {0}: section.filename
-#. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:77
+#. placeholder {0}: problem.reference
+#. placeholder {1}: problem.candidates.join(", ")
+#: src/lib/upload/plan-selection.ts:72
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -339,7 +339,7 @@ msgstr "Retry failed"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/upload/plan-selection.ts:129
+#: src/lib/upload/plan-selection.ts:68
 #: src/routes/(app)/upload/+page.svelte:82
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."

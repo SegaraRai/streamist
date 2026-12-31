@@ -136,12 +136,12 @@ msgstr "この取り込みの詳細を読み込めませんでした。"
 msgid "Could not remove the import"
 msgstr "取り込みを削除できませんでした"
 
-#. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:73
+#. placeholder {0}: problem.reference
+#: src/lib/upload/plan-selection.ts:70
 msgid "CUE references an unselected file: {0}"
 msgstr "CUEシートが参照するファイルが選択されていません：{0}"
 
-#: src/lib/upload/plan-selection.ts:163
+#: src/lib/upload/plan-selection.ts:75
 msgid "CUE sheets and lyrics files must be 1 MB or smaller"
 msgstr "CUEシートと歌詞ファイルは1 MB以下にしてください"
 
@@ -195,7 +195,7 @@ msgstr "CUEシートを無視"
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
-#: src/lib/upload/plan-selection.ts:61
+#: src/lib/upload/plan-selection.ts:41
 msgid "Import cancelled"
 msgstr "取り込みを取り消しました"
 
@@ -225,7 +225,7 @@ msgstr "中断されたアップロード"
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
-#: src/lib/upload/plan-selection.ts:164
+#: src/lib/upload/plan-selection.ts:76
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "ログ、メモ、ブックレットは200 MB以下にしてください"
 
@@ -238,9 +238,9 @@ msgstr "メディア処理は一時的に利用できません"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#. placeholder {0}: section.filename
-#. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:77
+#. placeholder {0}: problem.reference
+#. placeholder {1}: problem.candidates.join(", ")
+#: src/lib/upload/plan-selection.ts:72
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
 
@@ -339,7 +339,7 @@ msgstr "再試行に失敗しました"
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/upload/plan-selection.ts:129
+#: src/lib/upload/plan-selection.ts:68
 #: src/routes/(app)/upload/+page.svelte:82
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"

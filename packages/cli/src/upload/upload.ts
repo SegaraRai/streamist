@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, openAsBlob } from "node:fs";
-import { open, readFile, readdir, stat } from "node:fs/promises";
+import { open, readdir, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 import {
@@ -12,23 +12,15 @@ import {
   LocalTransformItemsResponseSchema,
   SignUploadPartsResponseSchema,
 } from "@streamist/core/api";
+import { detectCueSheetEncoding, parseCueSheet, type CueTextEncoding } from "@streamist/core/cue";
+import { ImportPlanError, planImport, type ImportPlanProblem } from "@streamist/core/import-plan";
 import {
-  decodeCueSheet,
-  detectCueSheetEncoding,
-  parseCueSheet,
-  resolveCueReference,
-  separateCueAudioCopies,
-  validateCueSheet,
-  type CueTextEncoding,
-} from "@streamist/core/cue";
-import { groupByAlbum, importOfCompanion, readAlbumTags } from "@streamist/core/import-plan";
-import {
-  companionFileLimit,
   planUploadParts,
   type CreateUploadRequestSchema,
   type CueAudioBinding,
 } from "@streamist/core/ingest";
 import {
+  fileStem,
   formatForFilename,
   isLyricsFile,
   uploadFormat,
@@ -57,10 +49,10 @@ export interface PlannedSource {
 export interface UploadPlan {
   sources: PlannedSource[];
   /**
-   * Companion files of a directory that could not be assigned to a specific source.
+   * Companion files in a directory that could not be assigned to a specific source.
    */
   leftOut: string[];
-  /** Audio skipped as a copy, in another format, of audio that a CUE sheet uses. */
+  /** Audio files skipped as alternate-format duplicates of audio referenced by a CUE sheet. */
   copies: string[];
 }
 
@@ -98,11 +90,9 @@ export function cueEncoding(
 }
 
 /**
- * Groups a CUE sheet, audio file, or directory into import sources matching the web importer:
- * each CUE sheet claims its referenced audio files, and remaining loose audio, except copies of
- * those files in other formats, is grouped into one source per album using file tags. Images become
- * artwork, and logs/notes/booklets and lyrics files become album attachments, of the source with a
- * CUE sheet or audio file of the same name, or else of the only CUE sheet or the only source.
+ * Plans the import of a CUE sheet, audio file, or directory. Directories use the same rules as
+ * multi-file selection in the web importer; a standalone CUE sheet includes only its referenced
+ * audio, and a standalone audio file includes only its matching lyrics file.
  */
 export async function planSources(
   input: string,
@@ -114,138 +104,75 @@ export async function planSources(
 ): Promise<UploadPlan> {
   const target = resolve(input);
   const info = await stat(target);
+  const kind = info.isDirectory() ? "directory" : formatForFilename(target)?.kind;
   const directory = info.isDirectory() ? target : dirname(target);
   const siblings = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
-    .map((entry) => ({ name: entry.name, path: join(directory, entry.name) }));
-  const cueFiles = info.isDirectory()
-    ? siblings.filter(({ name }) => formatForFilename(name)?.kind === "cueSheet")
-    : formatForFilename(target)?.kind === "cueSheet"
-      ? [{ name: basename(target), path: target }]
-      : [];
-  const claimed = new Set<string>(cueFiles.map(({ path }) => path));
-  const sources: PlannedSource[] = [];
-  for (const cueFile of cueFiles) {
-    const bytes = await readFile(cueFile.path);
-    const textEncoding = cueEncoding(cueFile.name, bytes, options.cueEncoding);
-    const cue = parseCueSheet(decodeCueSheet(bytes, textEncoding));
-    validateCueSheet(cue);
-    const files: PlannedFile[] = [
-      {
-        path: cueFile.path,
-        kind: "cueSheet",
-        textEncoding,
-      },
-    ];
-    for (const [cueFileIndex, section] of cue.files.entries()) {
-      const match = resolveCueReference(
-        section.filename,
-        siblings.filter(({ path }) => !claimed.has(path)),
-      );
-      if (match.status !== "matched") {
-        throw new Error(`${match.status} audio for ${section.filename} in ${cueFile.name}`);
-      }
-      claimed.add(match.file.path);
-      files.push({
-        path: match.file.path,
-        kind: "audio",
-        cueFileIndex,
-        cueFileName: section.filename,
-      });
-    }
-    sources.push({
-      label: cue.title ?? cueFile.name,
-      files,
-    });
-  }
-  const unclaimed = (
-    info.isDirectory() ? siblings : [{ name: basename(target), path: target }]
-  ).filter(({ name, path }) => formatForFilename(name)?.kind === "audio" && !claimed.has(path));
-  const { loose: audio, copies } = separateCueAudioCopies(
-    unclaimed,
-    sources.flatMap(({ files }) =>
-      files.filter(({ kind }) => kind === "audio").map(({ path }) => basename(path)),
-    ),
-  );
-  if (!sources.length && !audio.length) {
-    throw new Error("No CUE sheet or audio file to import");
-  }
-  const albums =
-    options.oneAlbum && audio.length > 0
-      ? [{ title: null, files: audio }]
-      : await groupByAlbum(audio, async ({ name, path }) =>
-          readAlbumTags({
-            name,
-            content: await openAsBlob(path),
-          }),
-        );
-  const [cueSource, ...otherCueSources] = sources;
-  sources.push(
-    ...albums.map((album) => ({
-      label: (albums.length > 1 && album.title) || basename(target),
-      files: album.files.map(({ path }): PlannedFile => ({
+    .map(({ name }) => name);
+  const selected =
+    kind === "directory"
+      ? siblings.filter((name) => formatForFilename(name))
+      : [
+          basename(target),
+          ...siblings.filter((name) =>
+            kind === "cueSheet"
+              ? formatForFilename(name)?.kind === "audio"
+              : kind === "audio" && isLyricsFile(name) && fileStem(name) === fileStem(target),
+          ),
+        ];
+  const files = await Promise.all(
+    selected.map(async (name) => {
+      const path = join(directory, name);
+      return {
+        name,
         path,
-        kind: "audio",
-      })),
-    })),
+        content: await openAsBlob(path),
+      };
+    }),
   );
-  // Assign companion files without a matching name to a single CUE sheet even when the directory
-  // also has loose audio.
-  const companionSource =
-    cueSource && !otherCueSources.length
-      ? cueSource
-      : sources.length === 1
-        ? sources[0]
-        : undefined;
-  const sourceOf = (name: string) => importOfCompanion(sources, name, ({ path }) => path);
-  // An audio file on its own brings only its lyrics, and a CUE sheet on its own only its audio.
-  const candidates = info.isDirectory()
-    ? siblings
-    : siblings.filter(({ name }) => audio.length > 0 && isLyricsFile(name) && sourceOf(name));
-  const companions: PlannedFile[] = [];
-  const leftOut: string[] = [];
-  for (const { name, path } of candidates) {
-    const kind = formatForFilename(name)?.kind;
-    if (kind !== "image" && kind !== "supplemental") {
-      continue;
-    }
-    const { size } = await stat(path);
-    // Skip empty text files, which cannot be uploaded and would abort the import.
-    if (claimed.has(path) || (kind === "supplemental" && size === 0)) {
-      continue;
-    }
-    if (!sourceOf(name) && !companionSource) {
-      leftOut.push(path);
-      continue;
-    }
-    const limit = companionFileLimit({
-      kind,
-      filename: path,
-    });
-    if (limit !== null && size > limit) {
-      // Fail before uploading anything, since the server would reject it mid-import.
-      throw new Error(
-        `${name} exceeds the ${String(limit / (1024 * 1024))} MiB attachment limit. Move it elsewhere to import the remaining files.`,
-      );
-    }
-    companions.push({
-      path,
-      kind,
-    });
-  }
-  for (const companion of companions.toSorted(byKind)) {
-    (sourceOf(companion.path) ?? companionSource)?.files.push(companion);
+  const plan = await planImport(files, {
+    cueEncoding: (name, bytes) => cueEncoding(name, bytes, options.cueEncoding),
+    oneAlbum: options.oneAlbum || kind === "cueSheet",
+  }).catch((error: unknown) => {
+    throw error instanceof ImportPlanError ? new Error(problemMessage(error.problem)) : error;
+  });
+  const sources = plan.imports.map(({ title, files: planned }) => {
+    const cueSheet = planned.find((file) => file.kind === "cueSheet");
+    return {
+      label: title ?? cueSheet?.file.name ?? basename(target),
+      files: planned.map(({ file: { path }, cueReference, ...rest }) => ({
+        path,
+        ...rest,
+        ...cueReference,
+      })),
+    };
+  });
+  if (kind === "cueSheet") {
+    // Sibling audio files were included only to resolve CUE sheet references.
+    return {
+      sources: sources.slice(0, 1),
+      leftOut: [],
+      copies: [],
+    };
   }
   return {
     sources,
-    leftOut,
-    copies: copies.map(({ path }) => path),
+    leftOut: plan.leftOut.map(({ path }) => path),
+    copies: plan.copies.map(({ path }) => path),
   };
 }
 
-/** Artwork before notes. */
-const byKind = (left: PlannedFile, right: PlannedFile) =>
-  Number(left.kind === "supplemental") - Number(right.kind === "supplemental");
+function problemMessage(problem: ImportPlanProblem): string {
+  switch (problem.type) {
+    case "noAudio":
+      return "No CUE sheet or audio file to import";
+    case "missingCueAudio":
+      return `missing audio for ${problem.reference} in ${problem.cueSheet}`;
+    case "ambiguousCueAudio":
+      return `ambiguous audio for ${problem.reference} in ${problem.cueSheet}: ${problem.candidates.join(", ")}`;
+  }
+  return `${problem.filename} exceeds the ${String(problem.limit / (1024 * 1024))} MiB attachment limit. Move it elsewhere to import the remaining files.`;
+}
 
 export async function sha256File(path: string): Promise<string> {
   const hash = createHash("sha256");
