@@ -178,6 +178,12 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       year: releaseYear(album.releaseDate),
       description: album.description,
       releaseDate: album.releaseDate,
+      discs: album.discs.map((disc) => ({
+        ...disc,
+        lang:
+          album.titleLanguage ??
+          (disc.title === null ? undefined : guessLang(disc.title, albumTexts.get(album.id))),
+      })),
       sortTitle: album.sortTitle,
       primaryArtistId: primaryArtistId(album.credits) ?? undefined,
       credits: credits(album.credits),

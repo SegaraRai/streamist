@@ -125,6 +125,8 @@ export const AlbumDiscSchema = z.object({
   catalog: NonEmptyTextSchema.nullable().default(null),
 });
 
+export type AlbumDisc = z.infer<typeof AlbumDiscSchema>;
+
 /** Creates a schema for album disc arrays enforcing unique `discNumber` values. */
 export const discsOf = <Disc extends z.ZodType<{ discNumber: number }>>(disc: Disc) =>
   z

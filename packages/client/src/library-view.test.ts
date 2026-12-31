@@ -22,6 +22,7 @@ const album = (id: string, title: string, minute: number) =>
     title,
     credits: [],
     releaseDate: null,
+    discs: [],
     tagIds: [],
     createdAt: at(minute),
     updatedAt: at(minute),

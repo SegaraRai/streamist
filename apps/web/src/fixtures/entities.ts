@@ -143,7 +143,11 @@ function snapshotToEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
         sortTitle: collection.sortTitle ?? null,
         description: collection.description ?? "",
         releaseDate: toReleaseDate(collection.year),
-        discs: [],
+        discs: (collection.discs ?? []).map(({ discNumber, title, catalog }) => ({
+          discNumber,
+          title,
+          catalog,
+        })),
         credits: toPublicCredits(
           collection.credits,
           collection.primaryArtistId ?? albumPrimaryArtist.get(collection.id),

@@ -37,6 +37,9 @@
     }
     return [...grouped.entries()].toSorted(([left], [right]) => left - right);
   });
+  /** Returns the title and catalog number of a disc if it has either. */
+  const discInfo = (discNumber: number) =>
+    collection?.discs?.find((disc) => disc.discNumber === discNumber);
   /** Playback context for continuing after a track, even while some tracks are still loading. */
   const queue = async () =>
     data.whole?.tracks ?? (collection ? await app.library.tracksToPlay(collection) : []);
@@ -62,6 +65,26 @@
 <svelte:head>
   <title>{collection?.title ?? $t`Album`} · Streamist</title>
 </svelte:head>
+
+{#snippet discHeading(discNumber: number, numbered: boolean)}
+  {const disc = $derived(discInfo(discNumber))}
+  <h2
+    {...style("flex mb-3 flex-wrap items-baseline gap-x-3 text-lg font-semibold")}
+    id={`disc-${discNumber}`}
+  >
+    {#if numbered}
+      <span>{$t`Disc ${String(discNumber)}`}</span>
+    {/if}
+    {#if disc?.title}
+      <span {...style("min-w-0 wrap-anywhere")} lang={disc.lang}>{disc.title}</span>
+    {/if}
+    {#if disc?.catalog}
+      <span {...style("font-normal text-sm text-muted")} title={$t`Catalog number`}>
+        {disc.catalog}
+      </span>
+    {/if}
+  </h2>
+{/snippet}
 
 {#if collection}
   <div {...style("page-container")}>
@@ -113,9 +136,7 @@
       <div {...style("grid gap-9")} data-list-group>
         {#each discs as [discNumber, discTracks]}
           <section aria-labelledby={`disc-${discNumber}`}>
-            <h2 {...style("mb-3 text-lg font-semibold")} id={`disc-${discNumber}`}>
-              {$t`Disc ${String(discNumber)}`}
-            </h2>
+            {@render discHeading(discNumber, true)}
             <TrackList
               tracks={discTracks}
               {queue}
@@ -129,6 +150,9 @@
         {/each}
       </div>
     {:else}
+      {#if discs[0] && discInfo(discs[0][0])}
+        {@render discHeading(discs[0][0], false)}
+      {/if}
       <TrackList
         tracks={data.rows}
         {queue}

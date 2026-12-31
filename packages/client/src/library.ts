@@ -1,5 +1,6 @@
 import type { JobStatus } from "@streamist/core/ingest";
 import type {
+  AlbumDisc,
   AudioVariant,
   CreditRole,
   ImagePalette,
@@ -102,6 +103,12 @@ export interface Track {
   albumTags?: TagView[] | undefined;
 }
 
+/** Metadata for a single album disc; tracks may belong to discs without explicit metadata. */
+export interface DiscView extends AlbumDisc {
+  /** Resolved BCP 47 language tag for the title. */
+  lang?: string | undefined;
+}
+
 export interface Collection {
   /** Total track count when `trackIds` is only a partial slice. */
   trackCount?: number | undefined;
@@ -138,6 +145,8 @@ export interface Collection {
   /** Tags assigned to an album. */
   tags?: TagView[] | undefined;
   releaseDate?: ReleaseDate | null | undefined;
+  /** Album disc metadata sorted by `discNumber`. */
+  discs?: DiscView[] | undefined;
   createdAt?: string | undefined;
   updatedAt?: string | undefined;
 }

@@ -288,6 +288,7 @@ const baseFixtureLibrary: LibrarySnapshot = {
       year: "2026",
       accent: fixtureArtworks.stillLife.palette.accent,
       artwork: fixtureArtworks.stillLife,
+      discs: [{ discNumber: 1, title: null, catalog: "JA-0007" }],
       trackIds: ["t4", "t7"],
     },
     {
@@ -605,6 +606,11 @@ const standardCollections: Collection[] = [
     accent: fixtureArtworks.stillLife.palette.accent,
     artwork: fixtureArtworks.stillLife,
     trackIds: multiDiscTracks.map(({ id }) => id),
+    // The second disc has neither a title nor a catalog number.
+    discs: [
+      { discNumber: 1, title: "Northern Transit", catalog: "BME-1101" },
+      { discNumber: 3, title: "Live at Harbor Hall", catalog: null },
+    ],
     createdAt: dated(2),
   },
   {

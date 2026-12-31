@@ -12,6 +12,12 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import {
+    discDrafts,
+    discPayload,
+    listedDiscs,
+    type DiscDrafts,
+  } from "#lib/library/album-discs.ts";
   import { creditWordings } from "#lib/library/artist-credits.ts";
   import { collectionOptions } from "#lib/library/collection-options.svelte.ts";
   import { collectionFilesPath, collectionPath } from "#lib/library/collection-ref.ts";
@@ -47,6 +53,7 @@
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
+  import DiscEditor from "./DiscEditor.svelte";
   import { followReplacement } from "./follow-replacement.ts";
   import LanguageField from "./LanguageField.svelte";
   import LinkMenuItems from "./LinkMenuItems.svelte";
@@ -88,6 +95,7 @@
   let aliasDraft = $state("");
   let credits = $state<CreditDraft[]>([]);
   let tagNames = $state<string[]>([]);
+  let discs = $state.raw<DiscDrafts>({});
   let mergeTarget = $state("");
   let preserveCreditedAs = $state(true);
   let addingToPlaylist = $state(false);
@@ -158,8 +166,13 @@
     [...aliases, aliasDraft.trim()],
     creditPayload(credits),
     tagNames,
+    discPayload(discs),
   ]);
   const merging = new Task();
+  const albumDiscs = $derived(
+    kind === "album" && contents ? listedDiscs(contents, collection.id) : [],
+  );
+
   const mergeError = $derived(
     merging.error ??
       (mergePreview.state.status === "failed"
@@ -240,7 +253,9 @@
       keep: false,
       done: fill,
     });
-    if (known.kind === "artist") {
+    if (known.kind === "album") {
+      readContents();
+    } else if (known.kind === "artist") {
       readContents((found) => {
         wordings = creditWordings(found, known.id).flatMap(({ creditedAs }) => creditedAs ?? []);
       });
@@ -259,6 +274,7 @@
     app.library.rememberArtists(from.credits ?? []);
     credits = creditDrafts(from.credits ?? []);
     tagNames = (from.tags ?? []).map((tag) => tag.name);
+    discs = discDrafts(from.discs ?? []);
     draft.filled();
   }
 
@@ -288,6 +304,7 @@
             releaseDate: releaseDateFromText(releaseDate),
             credits: creditPayload(credits, app.library.artistNames),
             tagIds: await app.library.resolveTagIds(tagNames),
+            discs: discPayload(discs),
           }
         : {
             name: title.trim(),
@@ -644,6 +661,7 @@
             {$t`Choose an artist for every contributor and credit a primary artist`}
           </p>
         {/if}
+        <DiscEditor bind:discs numbers={albumDiscs.map(({ discNumber }) => discNumber)} />
         <TagEditor bind:names={tagNames} id={`album-${instanceId}`} />
       {:else if collection.kind === "artist"}
         <AliasEditor
