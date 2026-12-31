@@ -119,6 +119,13 @@ export class FileUploads {
     return this.entries.some(({ status }) => SENDING.has(status));
   }
 
+  /** The first failed file without a job on the server, which only this page can try again. */
+  get unsent(): FileUpload | undefined {
+    return this.entries.find(
+      ({ status, retryable, jobId }) => status === "failed" && retryable && !jobId,
+    );
+  }
+
   find(id: string | null): FileUpload | undefined {
     return this.entries.find((entry) => entry.id === id);
   }

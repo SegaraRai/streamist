@@ -1,4 +1,6 @@
-import { fixtureUpdate } from "#fixtures/update";
+import { updated } from "$app/state";
+
+import { fixturePageOutdated, fixtureUpdate } from "#fixtures/update";
 import { fixtureCanConvertLocally } from "#fixtures/upload";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
@@ -114,6 +116,14 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
 
 export async function installUpdate(_onProgress: (percent: number) => void): Promise<void> {
   // Native only.
+}
+
+/**
+ * Whether the server has a newer release than the one this page was opened with. An open page, such
+ * as an installed web app, keeps running its release until it is loaded again.
+ */
+export function pageOutdated(): boolean {
+  return updated.current || fixturePageOutdated();
 }
 
 export async function switchAccount(): Promise<void> {

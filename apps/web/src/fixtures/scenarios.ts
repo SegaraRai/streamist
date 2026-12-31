@@ -75,6 +75,8 @@ export interface PreviewScenario {
     installs: boolean;
     reopens: boolean;
   } | null;
+  /** Whether the server has a newer release than the page (browser). */
+  pageOutdated?: boolean;
   /** Trash list density, or `"restore-blocked"` to simulate a deleted parent blocking restore. */
   trash?: PreviewDensity | "restore-blocked";
   /** Profile management density, or viewing the app as a managed profile. */
@@ -344,6 +346,18 @@ export const previewScenarios: readonly PreviewScenario[] = [
       installs: false,
       reopens: false,
     },
+  },
+  {
+    id: "settings-page-outdated",
+    category: "settings",
+    title: "App update: open page",
+    description:
+      "The server was updated while the page was open. Links load the page again unless something plays.",
+    href: "/settings",
+    online: true,
+    devices: [],
+    account: "typical",
+    pageOutdated: true,
   },
   {
     id: "settings-update-none",

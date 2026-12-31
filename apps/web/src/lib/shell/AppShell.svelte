@@ -322,6 +322,24 @@
     }
   });
 
+  // Load the page that a link leads to from the server if it has a newer release, as nothing else ends
+  // the one that is open.
+  beforeNavigate(({ type, from, to, shallow, willUnload, cancel }) => {
+    if (
+      type === "link" &&
+      from &&
+      to &&
+      !shallow &&
+      !willUnload &&
+      from.url.pathname !== to.url.pathname &&
+      app.pageOutdated &&
+      app.canReload
+    ) {
+      cancel();
+      location.assign(to.url.href);
+    }
+  });
+
   // Close the overlay playback panel before navigating away so it does not cover the destination
   // page and its scroll lock releases before the new route scrolls. Keep it open across /now-playing
   // round trips.
@@ -688,7 +706,8 @@
           {app.offline.progress.done}/{app.offline.progress.total}
         </a>
       {/if}
-      {#if updateReady}
+      <!-- The settings tell what reloading the page would stop, or has to wait for. -->
+      {#if updateReady || (app.pageOutdated && !app.canReload)}
         <a
           {...style(
             "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold title-bar-fade-status max-shell:button-icon-shape max-shell:actionable:ah:bg-hover shell:actionable:ah:underline",
@@ -706,6 +725,26 @@
             {$t`Update available`}
           </span>
         </a>
+      {:else if app.pageOutdated}
+        <button
+          {...style(
+            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold title-bar-fade-status max-shell:button-icon-shape max-shell:actionable:ah:bg-hover shell:actionable:ah:underline",
+          )}
+          type="button"
+          aria-label={$t`Reload to update`}
+          data-tooltip={mobileViewport ? $t`Reload to update` : ""}
+          onclick={() => {
+            location.reload();
+          }}
+        >
+          <span
+            {...style("icon-lucide--circle-arrow-up text-sm max-shell:text-xl")}
+            aria-hidden="true"
+          ></span>
+          <span {...style("max-shell:hidden")}>
+            {$t`Reload to update`}
+          </span>
+        </button>
       {/if}
       {#if app.player.current}
         <button

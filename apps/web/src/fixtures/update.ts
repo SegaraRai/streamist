@@ -6,3 +6,8 @@ import { currentPreviewScenario } from "./playback.ts";
 export function fixtureUpdate(): AvailableUpdate | null | undefined {
   return currentPreviewScenario().appUpdate;
 }
+
+/** Returns whether the active scenario simulates a page from an earlier release than the server's. */
+export function fixturePageOutdated(): boolean {
+  return currentPreviewScenario().pageOutdated ?? false;
+}

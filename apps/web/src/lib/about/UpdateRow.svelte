@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { collectionFilesPath } from "#lib/library/collection-ref.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   import { releaseUrl } from "./app-update.svelte.ts";
@@ -109,5 +110,50 @@
         </button>
       {/if}
     </div>
+  </div>
+{:else if app.pageOutdated}
+  <div {...style("item-row")}>
+    <span {...style("item-row-icon")}>
+      <span {...style("icon-lucide--circle-arrow-up")}></span>
+    </span>
+    <div {...style("item-row-content")}>
+      <strong>
+        {$t`A new version of Streamist is available`}
+      </strong>
+      <p {...style("item-row-description")} role="status">
+        {#if app.reloadBlocker === "offline"}
+          {$t`The server was updated. Connect to the internet to load the new version.`}
+        {:else if app.reloadBlocker === "uploading"}
+          {$t`The server was updated. Reload the page once the uploads are finished.`}
+        {:else if app.reloadBlocker === "unsent" && app.files.unsent}
+          {$t`“${app.files.unsent.name}” could not be uploaded. Try again or remove it from the list before you reload the page.`}
+        {:else if app.reloadBlocker === "editing"}
+          {$t`The server was updated. Save or discard your changes before you reload the page.`}
+        {:else if app.player.playsHere}
+          {$t`The server was updated. Reloading the page opens the new version, but stops the music.`}
+        {:else}
+          {$t`The server was updated. Reload the page to use the new version.`}
+        {/if}
+      </p>
+      {#if app.reloadBlocker === "unsent" && app.files.unsent}
+        {const { type, id } = $derived(app.files.unsent.owner)}
+        <a
+          {...style("inline-block mt-1 text-accent-text font-semibold actionable:ah:underline")}
+          href={app.client.href(collectionFilesPath({ kind: type, id }))}
+        >
+          {$t`Show the file`}
+        </a>
+      {/if}
+    </div>
+    <button
+      {...style("button-primary button-fit")}
+      type="button"
+      disabled={app.reloadBlocker !== null}
+      onclick={() => {
+        location.reload();
+      }}
+    >
+      {$t`Reload`}
+    </button>
   </div>
 {/if}

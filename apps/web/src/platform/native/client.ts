@@ -220,6 +220,11 @@ export async function installUpdate(onProgress: (percent: number) => void): Prom
   });
 }
 
+/** Always false: the app contains its pages, so only an app update changes them. */
+export function pageOutdated(): boolean {
+  return false;
+}
+
 export async function switchAccount(): Promise<void> {
   // Playback continues until a page for another account is opened.
   window.location.assign("/login");

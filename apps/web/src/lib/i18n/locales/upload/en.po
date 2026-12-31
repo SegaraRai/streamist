@@ -49,12 +49,12 @@ msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 msgstr "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 
 #: src/lib/upload/CueEncodingDialog.svelte:139
-#: src/lib/upload/UploadingFile.svelte:112
+#: src/lib/upload/UploadingFile.svelte:114
 msgid "Cancel"
 msgstr "Cancel"
 
 #. placeholder {0}: upload.name
-#: src/lib/upload/UploadingFile.svelte:111
+#: src/lib/upload/UploadingFile.svelte:112
 msgid "Cancel adding {0}"
 msgstr "Cancel adding {0}"
 
@@ -149,15 +149,6 @@ msgstr "CUE sheets and lyrics files must be 1 MB or smaller"
 msgid "Discard {0}"
 msgstr "Discard {0}"
 
-#: src/lib/upload/UploadingFile.svelte:112
-msgid "Dismiss"
-msgstr "Dismiss"
-
-#. placeholder {0}: upload.name
-#: src/lib/upload/UploadingFile.svelte:111
-msgid "Dismiss {0}"
-msgstr "Dismiss {0}"
-
 #: src/lib/upload/UploadDropZone.svelte:55
 msgid "Drop music to add it"
 msgstr "Drop music to add it"
@@ -199,7 +190,7 @@ msgstr "Hide older completed uploads"
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
-#: src/lib/upload/file-uploads.svelte.ts:433
+#: src/lib/upload/file-uploads.svelte.ts:440
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -241,7 +232,7 @@ msgstr "Logs, notes and booklets must be 200 MB or smaller"
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
-#: src/lib/upload/file-uploads.svelte.ts:331
+#: src/lib/upload/file-uploads.svelte.ts:338
 #: src/routes/(app)/upload/+page.svelte:60
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -306,6 +297,15 @@ msgstr "Remove {0}"
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
+#. placeholder {0}: upload.name
+#: src/lib/upload/UploadingFile.svelte:112
+msgid "Remove {0} from the list"
+msgstr "Remove {0} from the list"
+
+#: src/lib/upload/UploadingFile.svelte:114
+msgid "Remove from the list"
+msgstr "Remove from the list"
+
 #: src/lib/upload/ImportJobsSection.svelte:483
 msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
@@ -325,7 +325,7 @@ msgstr "Resume {0}"
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
-#: src/lib/upload/file-uploads.svelte.ts:232
+#: src/lib/upload/file-uploads.svelte.ts:239
 #: src/lib/upload/ImportJobsSection.svelte:156
 msgid "Retry failed"
 msgstr "Retry failed"
@@ -355,7 +355,7 @@ msgstr "Select the original files again to continue, or discard these items."
 msgid "Show details"
 msgstr "Show details"
 
-#: src/lib/upload/file-uploads.svelte.ts:323
+#: src/lib/upload/file-uploads.svelte.ts:330
 #: src/lib/upload/upload-queue.svelte.ts:73
 msgid "Sign in before uploading"
 msgstr "Sign in before uploading"
@@ -388,7 +388,7 @@ msgstr "The import stops, and the files that are not imported yet are deleted fr
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
-#: src/lib/upload/file-uploads.svelte.ts:455
+#: src/lib/upload/file-uploads.svelte.ts:462
 msgid "The same image is already here"
 msgstr "The same image is already here"
 
@@ -414,7 +414,7 @@ msgstr "The server will take over the remaining work, and the computer will stop
 msgid "This file could not be parsed as a valid CUE sheet with this encoding."
 msgstr "This file could not be parsed as a valid CUE sheet with this encoding."
 
-#: src/lib/upload/file-uploads.svelte.ts:180
+#: src/lib/upload/file-uploads.svelte.ts:187
 #: src/lib/upload/refused-attachment.ts:13
 msgid "This file is empty"
 msgstr "This file is empty"
@@ -428,7 +428,7 @@ msgstr "This file is larger than {0} MB"
 msgid "This is music. Import it instead."
 msgstr "This is music. Import it instead."
 
-#: src/lib/upload/file-uploads.svelte.ts:183
+#: src/lib/upload/file-uploads.svelte.ts:190
 msgid "This is not an image"
 msgstr "This is not an image"
 
@@ -449,7 +449,7 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/upload/file-uploads.svelte.ts:310
+#: src/lib/upload/file-uploads.svelte.ts:317
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:223
 #: src/routes/(app)/upload/+page.svelte:74

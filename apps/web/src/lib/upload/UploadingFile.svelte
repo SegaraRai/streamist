@@ -108,8 +108,10 @@
       <button
         {...style("button-icon")}
         type="button"
-        aria-label={failed ? $t`Dismiss ${upload.name}` : $t`Cancel adding ${upload.name}`}
-        data-tooltip={failed ? $t`Dismiss` : $t`Cancel`}
+        aria-label={
+          failed ? $t`Remove ${upload.name} from the list` : $t`Cancel adding ${upload.name}`
+        }
+        data-tooltip={failed ? $t`Remove from the list` : $t`Cancel`}
         onclick={() => {
           void app.files.remove(upload.id);
         }}

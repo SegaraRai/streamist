@@ -39,7 +39,7 @@ import { FileUploads } from "#lib/upload/file-uploads.svelte.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";
-import { openProfile, platform } from "#platform/client";
+import { openProfile, pageOutdated, platform } from "#platform/client";
 
 /** Initial delay before pulling after a hub change notice; doubles while notices continue arriving. */
 const NOTICE_PAUSE_MS = 2_000;
@@ -197,6 +197,30 @@ export class AppState {
       this.serverVersion !== undefined &&
       isServerOlder(this.serverVersion, available.version)
     );
+  }
+
+  /** Whether the server has a newer release than this page, which loading the page again opens. */
+  get pageOutdated(): boolean {
+    return this.loaded && pageOutdated();
+  }
+
+  /** Why loading the page again has to wait, as it would fail or lose something. */
+  get reloadBlocker(): "offline" | "uploading" | "unsent" | "editing" | null {
+    if (!this.online) {
+      return "offline";
+    }
+    if (this.imports.isUploading) {
+      return "uploading";
+    }
+    if (this.files.unsent) {
+      return "unsent";
+    }
+    return this.unsaved.draft ? "editing" : null;
+  }
+
+  /** Whether the page can be loaded again without the user noticing more than that. */
+  get canReload(): boolean {
+    return this.reloadBlocker === null && !this.player.playsHere;
   }
 
   formatCount(value: number): string {

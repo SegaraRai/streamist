@@ -163,6 +163,11 @@ export class PlayerState extends PlayerCore {
     return !this.current && (this.#seededIdle || this.restoreStatus === "ready");
   }
 
+  /** Whether the sound comes from this page, and would stop if the page closed. */
+  get playsHere(): boolean {
+    return this.playing && this.parts.session.ownsAudio;
+  }
+
   get presentation() {
     return this.ui.model;
   }
