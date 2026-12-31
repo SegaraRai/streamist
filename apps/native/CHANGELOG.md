@@ -1,5 +1,25 @@
 # @streamist/native
 
+## 0.13.0
+
+### Minor Changes
+
+- The language of an album, a track or an artist now says that it is the language of its title or name, not of its lyrics: "Title language" and "Name language" in the edit dialogs, `titleLanguage` and `nameLanguage` for the CLI (`--set titleLanguage=ja`) and agents, and `title_language`, `title_language_from_album` and `name_language` in SQL queries. Commands and queries that use `language` have to be changed; what you have set is kept.
+
+### Patch Changes
+
+- The dialog that edits an artist calls the name "Name" instead of "Title".
+
+- The play buttons of albums, artists, playlists and the Tracks page pause and resume while what they show is in the queue, instead of starting it over.
+
+- Large text, such as the titles of albums and pages, is drawn with the display shapes of Inter and Gen Interface JP, which is updated to 0.9.0. The Japanese font is about a third as large to keep for offline use, and the list of licenses now includes it.
+
+- Previous on the first track goes back to the track that played before the queue started over, and to the last track while repeating.
+
+- Adding albums no longer changes the albums for today on the home page. They are picked from the albums that were in the library at midnight.
+
+- The queue in the side panel also shows the track playing now, and the queue shows how long each track is.
+
 ## 0.12.1
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @streamist/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- The language of an album, a track or an artist now says that it is the language of its title or name, not of its lyrics: "Title language" and "Name language" in the edit dialogs, `titleLanguage` and `nameLanguage` for the CLI (`--set titleLanguage=ja`) and agents, and `title_language`, `title_language_from_album` and `name_language` in SQL queries. Commands and queries that use `language` have to be changed; what you have set is kept.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.13.0
+  - @streamist/cli-linux-arm64@0.13.0
+  - @streamist/cli-linux-x64@0.13.0
+  - @streamist/cli-win32-x64@0.13.0
+
 ## 0.12.1
 
 ### Patch Changes

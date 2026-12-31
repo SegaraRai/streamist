@@ -41,6 +41,20 @@
     - account-changes-everywhere
     - own-app-first
     - profile-edits-conflict
+"@streamist/api@0.13.0":
+  dir: apps/api
+  intents:
+    - accounts-stay-apart-in-tabs
+    - big-pumas-invent
+    - chilly-jobs-promise
+    - clever-lamps-press
+    - gentle-kings-sort
+    - giant-cups-shine
+    - great-wolves-collect
+    - shiny-tips-draw
+    - signing-out-closes-playback
+    - today-stays-today
+    - weak-dodos-film
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -215,6 +229,10 @@
     - chosen-tracks-say-so
     - hash-local-audio
     - sign-in-says-what-it-does
+"@streamist/cli@0.13.0":
+  dir: packages/cli
+  intents:
+    - chilly-jobs-promise
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -426,6 +444,16 @@
     - settings-lines
     - title-bar-buttons-one-color
     - windows-data-in-local
+"@streamist/native@0.13.0":
+  dir: apps/native
+  intents:
+    - big-pumas-invent
+    - chilly-jobs-promise
+    - clever-lamps-press
+    - loud-birds-mix
+    - shiny-tips-draw
+    - today-stays-today
+    - weak-pots-study
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -698,6 +726,19 @@
     - seek-bar-leaves-buttons
     - settings-lines
     - title-bar-buttons-one-color
+"@streamist/web@0.13.0":
+  dir: apps/web
+  intents:
+    - accounts-stay-apart-in-tabs
+    - big-pumas-invent
+    - chilly-jobs-promise
+    - clever-lamps-press
+    - gentle-kings-sort
+    - loud-birds-mix
+    - shiny-tips-draw
+    - sign-in-stays-on-the-instance
+    - today-stays-today
+    - weak-pots-study
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
