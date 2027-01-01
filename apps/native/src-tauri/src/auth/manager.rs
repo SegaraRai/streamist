@@ -1,6 +1,6 @@
 use std::{
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, SystemTime},
 };
 
 use reqwest::{Client, ClientBuilder};
@@ -21,9 +21,19 @@ pub(super) struct PendingAuthorization {
 
 pub(super) struct AuthState {
     pub(super) access_token: Option<String>,
-    pub(super) access_token_expires_at: Option<Instant>,
+    /// By the system clock: on Android, `Instant` stands still while the device sleeps, so an expired
+    /// token would still look valid.
+    pub(super) access_token_expires_at: Option<SystemTime>,
     #[cfg(any(target_os = "windows", target_os = "android"))]
     pub(super) pending: Option<PendingAuthorization>,
+}
+
+impl AuthState {
+    fn valid_access_token(&self) -> Option<String> {
+        self.access_token_expires_at
+            .filter(|expires_at| *expires_at > SystemTime::now())
+            .and(self.access_token.clone())
+    }
 }
 
 #[derive(Clone)]
@@ -84,26 +94,12 @@ impl AuthManager {
     }
 
     pub(crate) async fn access_token(&self) -> Result<String, AuthError> {
-        {
-            let state = self.state.lock().await;
-            if state
-                .access_token_expires_at
-                .is_some_and(|expires_at| expires_at > Instant::now())
-                && let Some(token) = &state.access_token
-            {
-                return Ok(token.clone());
-            }
+        if let Some(token) = self.state.lock().await.valid_access_token() {
+            return Ok(token);
         }
         let _refresh = self.refresh_lock.lock().await;
-        {
-            let state = self.state.lock().await;
-            if state
-                .access_token_expires_at
-                .is_some_and(|expires_at| expires_at > Instant::now())
-                && let Some(token) = &state.access_token
-            {
-                return Ok(token.clone());
-            }
+        if let Some(token) = self.state.lock().await.valid_access_token() {
+            return Ok(token);
         }
         self.refresh().await
     }

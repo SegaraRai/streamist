@@ -129,6 +129,15 @@ impl NativeProfile {
             credential_service: "app.streamist.player.debug".into(),
         }
     }
+
+    /// A profile for a server of a test, which may use plain HTTP.
+    #[cfg(test)]
+    pub fn test_at(origin: &str) -> Self {
+        Self {
+            api_origin: Url::parse(origin).unwrap(),
+            ..Self::test()
+        }
+    }
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use std::{
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, SystemTime},
 };
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
@@ -161,7 +161,7 @@ impl AuthManager {
         let mut state = self.state.lock().await;
         state.access_token = Some(response.access_token);
         state.access_token_expires_at =
-            Some(Instant::now() + Duration::from_secs(response.expires_in.saturating_sub(30)));
+            Some(SystemTime::now() + Duration::from_secs(response.expires_in.saturating_sub(30)));
         #[cfg(any(target_os = "windows", target_os = "android"))]
         {
             state.pending = None;

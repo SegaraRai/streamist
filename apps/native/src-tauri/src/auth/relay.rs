@@ -115,7 +115,8 @@ impl AuthManager {
     }
 
     /// Forwards a same-origin `/api/*` request from the page or from server rendering to the
-    /// Streamist API with the access token, which never enters JavaScript.
+    /// Streamist API with the access token, which never enters JavaScript. A 401 is answered by
+    /// renewing the token once; only a refused renewal signs the account out.
     pub(crate) async fn api_response(
         &self,
         method: &reqwest::Method,
@@ -128,14 +129,12 @@ impl AuthManager {
             return Err(AuthError::InvalidResponse("Invalid API path".into()));
         }
         let large = path_and_query.starts_with("/api/library/");
-        let token = self.access_token().await?;
         let url = self
             .profile
             .endpoint(path_and_query.trim_start_matches('/'));
         let mut outbound = self
             .client
             .request(method.clone(), url)
-            .bearer_auth(token)
             .header("sec-streamist-native", "1")
             // HTML pages do not need compression, but library sync payloads compress significantly.
             .header("accept-encoding", if large { "gzip" } else { "identity" });
@@ -155,11 +154,26 @@ impl AuthManager {
         if !body.is_empty() {
             outbound = outbound.body(body);
         }
-        let response = outbound.send().await.map_err(network_error)?;
+        let outbound = outbound.build().map_err(network_error)?;
+        let mut renewed = false;
+        let response = loop {
+            let token = self.access_token().await?;
+            let request = outbound
+                .try_clone()
+                .expect("a body in memory can be sent again");
+            let response = reqwest::RequestBuilder::from_parts(self.client.clone(), request)
+                .bearer_auth(&token)
+                .send()
+                .await
+                .map_err(network_error)?;
+            if response.status() != StatusCode::UNAUTHORIZED || renewed {
+                break response;
+            }
+            // The server may have revoked the access token before its expiration time.
+            renewed = true;
+            self.discard_access_token(&token).await;
+        };
         let status = response.status();
-        if status == StatusCode::UNAUTHORIZED {
-            let _ = self.delete_refresh_token();
-        }
         let mut headers = response.headers().clone();
         let zipped = headers
             .get(CONTENT_ENCODING)
@@ -190,7 +204,87 @@ impl AuthManager {
 
 #[cfg(test)]
 mod tests {
+    use std::time::SystemTime;
+
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
     use super::*;
+    use crate::profile::NativeProfile;
+
+    async fn hold(manager: &AuthManager, token: &str) {
+        let mut state = manager.state.lock().await;
+        state.access_token = Some(token.into());
+        state.access_token_expires_at = Some(SystemTime::now() + Duration::from_secs(60));
+    }
+
+    /// Posts `body` with the access token `old`, which the server refuses, while a renewal replaces
+    /// it with `new`. Returns the final status and the requests that the server received.
+    async fn post_with_refused_token(accepts_new: bool) -> (StatusCode, Vec<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut manager = AuthManager::test();
+        manager.profile =
+            NativeProfile::test_at(&format!("http://{}", listener.local_addr().unwrap()));
+        hold(&manager, "old").await;
+
+        let renewing = manager.clone();
+        let server = tauri::async_runtime::spawn(async move {
+            let mut requests = Vec::new();
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = String::new();
+                while !request.ends_with("\r\n\r\nbody") {
+                    let mut bytes = [0; 1024];
+                    let read = stream.read(&mut bytes).await.unwrap();
+                    assert_ne!(read, 0, "the request ended early: {request}");
+                    request.push_str(std::str::from_utf8(&bytes[..read]).unwrap());
+                }
+                let accepted = accepts_new && request.contains("Bearer new\r\n");
+                requests.push(request);
+                hold(&renewing, "new").await;
+                let status = if accepted {
+                    "200 OK"
+                } else {
+                    "401 Unauthorized"
+                };
+                let answer =
+                    format!("HTTP/1.1 {status}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            }
+            requests
+        });
+
+        let headers = HeaderMap::new();
+        let answer = manager.api_response(
+            &reqwest::Method::POST,
+            "/api/playback/tickets",
+            &headers,
+            b"body".to_vec(),
+            None,
+        );
+        let (status, _, _) = tokio::time::timeout(Duration::from_secs(10), answer)
+            .await
+            .expect("the request is sent at most twice")
+            .unwrap();
+        (status, server.await.unwrap())
+    }
+
+    #[test]
+    fn sends_a_refused_request_again_with_a_renewed_token() {
+        let (status, requests) = tauri::async_runtime::block_on(post_with_refused_token(true));
+        assert_eq!(status, StatusCode::OK);
+        assert!(requests[0].contains("authorization: Bearer old\r\n"));
+        assert!(requests[1].contains("authorization: Bearer new\r\n"));
+    }
+
+    #[test]
+    fn renews_the_token_of_a_request_only_once() {
+        let (status, requests) = tauri::async_runtime::block_on(post_with_refused_token(false));
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(requests.len(), 2);
+    }
 
     fn response(status: u16, retry_after: Option<&str>) -> reqwest::Response {
         let mut builder = tauri::http::Response::builder().status(status);
