@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
   import type { Attachment } from "svelte/attachments";
 
+  import GetAppRow from "#lib/about/GetAppRow.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { parseAccentColor } from "#lib/theme/theme-colors.ts";
   import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";
@@ -289,5 +290,6 @@
         </span>
       </span>
     </div>
+    <GetAppRow />
   </div>
 </SettingsSection>

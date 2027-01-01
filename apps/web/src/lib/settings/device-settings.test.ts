@@ -24,6 +24,7 @@ const chosen: DeviceSettings = {
   albumOrder: "-artist",
   playlistOrder: "recent",
   panelSizes: { version: 1, sidebarWidth: 320, playbackSidebarWidth: 420 },
+  appLink: false,
   deviceName: "居間のPC",
   volume: 0.35,
 };
@@ -43,6 +44,7 @@ it("falls back to defaults for missing or invalid values", () => {
     albumOrder: "added",
     playlistOrder: "title",
     panelSizes: { version: 1, sidebarWidth: 232, playbackSidebarWidth: 400 },
+    appLink: true,
     deviceName: null,
     volume: null,
   });

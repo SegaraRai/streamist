@@ -34,11 +34,11 @@ msgstr "A new version of Streamist is available"
 msgid "About Streamist"
 msgstr "About Streamist"
 
-#: src/lib/shell/AppShell.svelte:124
+#: src/lib/shell/AppShell.svelte:125
 msgid "Account"
 msgstr "Account"
 
-#: src/lib/shell/AppShell.svelte:128
+#: src/lib/shell/AppShell.svelte:129
 msgid "Albums"
 msgstr "Albums"
 
@@ -46,7 +46,11 @@ msgstr "Albums"
 msgid "Albums for today"
 msgstr "Albums for today"
 
-#: src/lib/shell/AppShell.svelte:129
+#: src/lib/about/GetAppLink.svelte:31
+msgid "Android app"
+msgstr "Android app"
+
+#: src/lib/shell/AppShell.svelte:130
 msgid "Artists"
 msgstr "Artists"
 
@@ -65,6 +69,14 @@ msgstr "Back (Alt+←)"
 #: src/lib/shell/Shortcuts.svelte:238
 msgid "Back or forward 5 seconds"
 msgstr "Back or forward 5 seconds"
+
+#: src/lib/about/GetAppRow.svelte:27
+msgid "Browse your full library offline and transcode imports locally on this computer. Windows may show a warning before running the unsigned installer."
+msgstr "Browse your full library offline and transcode imports locally on this computer. Windows may show a warning before running the unsigned installer."
+
+#: src/lib/about/GetAppRow.svelte:28
+msgid "Browse your full library offline. Requires a 64-bit device running Android 14 or later. Because it is installed outside Google Play, Android may ask for install permission or a Play Protect scan."
+msgstr "Browse your full library offline. Requires a 64-bit device running Android 14 or later. Because it is installed outside Google Play, Android may ask for install permission or a Play Protect scan."
 
 #: src/lib/ui/ConfirmDialog.svelte:85
 #: src/lib/ui/DestructiveConfirmDialog.svelte:72
@@ -91,25 +103,25 @@ msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
-#: src/lib/shell/AppShell.svelte:821
+#: src/lib/shell/AppShell.svelte:827
 #: src/lib/shell/Shortcuts.svelte:320
 #: src/lib/ui/FeedbackBanner.svelte:44
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/shell/AppShell.svelte:294
-#: src/lib/shell/AppShell.svelte:302
-#: src/lib/shell/AppShell.svelte:309
+#: src/lib/shell/AppShell.svelte:295
+#: src/lib/shell/AppShell.svelte:303
+#: src/lib/shell/AppShell.svelte:310
 msgid "Close anyway"
 msgstr "Close anyway"
 
-#: src/lib/shell/AppShell.svelte:459
-#: src/lib/shell/AppShell.svelte:494
+#: src/lib/shell/AppShell.svelte:460
+#: src/lib/shell/AppShell.svelte:495
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/lib/shell/AppShell.svelte:842
+#: src/lib/shell/AppShell.svelte:848
 msgid "Close sidebar"
 msgstr "Close sidebar"
 
@@ -185,10 +197,14 @@ msgstr "Discard"
 msgid "Discard mine and show the latest"
 msgstr "Discard mine and show the latest"
 
-#: src/lib/shell/AppShell.svelte:307
+#: src/lib/shell/AppShell.svelte:308
 #: src/lib/ui/DiscardChangesDialog.svelte:62
 msgid "Discard your changes?"
 msgstr "Discard your changes?"
+
+#: src/lib/about/GetAppRow.svelte:53
+msgid "Download"
+msgstr "Download"
 
 #: src/lib/about/UpdateRow.svelte:55
 msgid "Download the portable archive and replace your current installation."
@@ -198,6 +214,10 @@ msgstr "Download the portable archive and replace your current installation."
 #: src/lib/about/UpdateRow.svelte:44
 msgid "Downloading: {0}%"
 msgstr "Downloading: {0}%"
+
+#: src/lib/about/GetAppRow.svelte:32
+msgid "Enter {host} as the server URL when signing in."
+msgstr "Enter {host} as the server URL when signing in."
 
 #. placeholder {0}: String(page.status)
 #: src/routes/+error.svelte:111
@@ -209,7 +229,7 @@ msgstr "Error {0}"
 msgid "Error {0} · {detail}"
 msgstr "Error {0} · {detail}"
 
-#: src/lib/shell/AppShell.svelte:292
+#: src/lib/shell/AppShell.svelte:293
 msgid "Files are still being uploaded"
 msgstr "Files are still being uploaded"
 
@@ -237,35 +257,39 @@ msgstr "Full screen"
 msgid "Go back"
 msgstr "Go back"
 
-#: src/lib/shell/AppShell.svelte:126
+#: src/lib/about/GetAppLink.svelte:37
+msgid "Hide this link"
+msgstr "Hide this link"
+
+#: src/lib/shell/AppShell.svelte:127
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/+page.svelte:74
 msgid "Home"
 msgstr "Home"
 
-#: src/lib/shell/AppShell.svelte:293
+#: src/lib/shell/AppShell.svelte:294
 msgid "If you close Streamist now, the images and attachments that are not uploaded yet won't be added."
 msgstr "If you close Streamist now, the images and attachments that are not uploaded yet won't be added."
 
-#: src/lib/shell/AppShell.svelte:301
+#: src/lib/shell/AppShell.svelte:302
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 
-#: src/lib/shell/AppShell.svelte:541
+#: src/lib/shell/AppShell.svelte:547
 msgid "Import"
 msgstr "Import"
 
-#: src/lib/shell/AppShell.svelte:575
+#: src/lib/shell/AppShell.svelte:581
 msgid "Instance"
 msgstr "Instance"
 
-#: src/lib/shell/AppShell.svelte:310
+#: src/lib/shell/AppShell.svelte:311
 #: src/lib/ui/DiscardChangesDialog.svelte:65
 msgid "Keep editing"
 msgstr "Keep editing"
 
-#: src/lib/shell/AppShell.svelte:295
-#: src/lib/shell/AppShell.svelte:303
+#: src/lib/shell/AppShell.svelte:296
+#: src/lib/shell/AppShell.svelte:304
 msgid "Keep uploading"
 msgstr "Keep uploading"
 
@@ -277,7 +301,7 @@ msgstr "Keyboard shortcuts"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:531
+#: src/lib/shell/AppShell.svelte:532
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -301,7 +325,7 @@ msgstr "Loading…"
 msgid "Looking for updates…"
 msgstr "Looking for updates…"
 
-#: src/lib/shell/AppShell.svelte:509
+#: src/lib/shell/AppShell.svelte:510
 msgid "Main navigation"
 msgstr "Main navigation"
 
@@ -314,7 +338,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:540
+#: src/lib/state.svelte.ts:547
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -332,7 +356,7 @@ msgstr "Moving: {0} of {1}"
 msgid "Moving…"
 msgstr "Moving…"
 
-#: src/lib/shell/AppShell.svelte:298
+#: src/lib/shell/AppShell.svelte:299
 msgid "Music is still being uploaded"
 msgstr "Music is still being uploaded"
 
@@ -348,7 +372,7 @@ msgstr "Not enough space to save offline: {neededSize} needed, {freeSize} availa
 msgid "Now Playing"
 msgstr "Now Playing"
 
-#: src/lib/shell/AppShell.svelte:715
+#: src/lib/shell/AppShell.svelte:721
 msgid "Offline"
 msgstr "Offline"
 
@@ -356,7 +380,7 @@ msgstr "Offline"
 msgid "On the search page, clear the search, then go back"
 msgstr "On the search page, clear the search, then go back"
 
-#: src/lib/shell/AppShell.svelte:669
+#: src/lib/shell/AppShell.svelte:675
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -406,7 +430,7 @@ msgstr "Play your music anywhere."
 msgid "Playback"
 msgstr "Playback"
 
-#: src/lib/shell/AppShell.svelte:131
+#: src/lib/shell/AppShell.svelte:132
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -418,7 +442,7 @@ msgstr "Previous or next track"
 msgid "Primary navigation"
 msgstr "Primary navigation"
 
-#: src/lib/shell/AppShell.svelte:779
+#: src/lib/shell/AppShell.svelte:785
 #: src/lib/shell/Shortcuts.svelte:282
 msgid "Queue"
 msgstr "Queue"
@@ -431,9 +455,9 @@ msgstr "Recently added"
 msgid "Reload"
 msgstr "Reload"
 
-#: src/lib/shell/AppShell.svelte:759
-#: src/lib/shell/AppShell.svelte:760
-#: src/lib/shell/AppShell.svelte:770
+#: src/lib/shell/AppShell.svelte:765
+#: src/lib/shell/AppShell.svelte:766
+#: src/lib/shell/AppShell.svelte:776
 msgid "Reload to update"
 msgstr "Reload to update"
 
@@ -450,11 +474,11 @@ msgstr "Repeat"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/lib/shell/AppShell.svelte:611
+#: src/lib/shell/AppShell.svelte:617
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:626
+#: src/lib/shell/AppShell.svelte:632
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -474,17 +498,17 @@ msgstr "Save offline"
 msgid "Saved offline"
 msgstr "Saved offline"
 
-#: src/lib/shell/AppShell.svelte:729
+#: src/lib/shell/AppShell.svelte:735
 msgid "Saving offline"
 msgstr "Saving offline"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:725
+#: src/lib/shell/AppShell.svelte:731
 msgid "Saving offline: {0} of {1}"
 msgstr "Saving offline: {0} of {1}"
 
-#: src/lib/shell/AppShell.svelte:127
+#: src/lib/shell/AppShell.svelte:128
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
 #: src/lib/shell/Shortcuts.svelte:266
 msgid "Search"
@@ -502,7 +526,7 @@ msgstr "Self-hosted, with unlimited storage. Your original files stay intact."
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/lib/shell/AppShell.svelte:563
+#: src/lib/shell/AppShell.svelte:569
 msgid "Settings"
 msgstr "Settings"
 
@@ -526,7 +550,7 @@ msgstr "Shuffle"
 msgid "Sign in"
 msgstr "Sign in"
 
-#: src/lib/shell/AppShell.svelte:454
+#: src/lib/shell/AppShell.svelte:455
 msgid "Skip to content"
 msgstr "Skip to content"
 
@@ -560,11 +584,15 @@ msgstr "Streamist {0} is available"
 msgid "Streamist closes for the update and opens again."
 msgstr "Streamist closes for the update and opens again."
 
-#: src/lib/about/UpdateRow.svelte:53
-msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
-msgstr "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
+#: src/lib/about/GetAppRow.svelte:23
+msgid "Streamist for Android"
+msgstr "Streamist for Android"
 
-#: src/lib/shell/AppShell.svelte:800
+#: src/lib/about/GetAppRow.svelte:23
+msgid "Streamist for Windows"
+msgstr "Streamist for Windows"
+
+#: src/lib/shell/AppShell.svelte:806
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
@@ -572,7 +600,7 @@ msgstr "Streamist is being updated. Waiting for it before trying again…"
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamist is open source, and so are the libraries it is built with."
 
-#: src/lib/shell/AppShell.svelte:300
+#: src/lib/shell/AppShell.svelte:301
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 
@@ -580,7 +608,11 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
-#: src/lib/state.svelte.ts:466
+#: src/lib/about/UpdateRow.svelte:53
+msgid "Streamist will close to install the update; reopen it afterward. Android may ask for install permission or a Play Protect scan."
+msgstr "Streamist will close to install the update; reopen it afterward. Android may ask for install permission or a Play Protect scan."
+
+#: src/lib/state.svelte.ts:473
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -705,7 +737,7 @@ msgstr "This was changed on another device. Your changes are not saved yet."
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:802
+#: src/lib/shell/AppShell.svelte:808
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -713,11 +745,11 @@ msgstr "Too many requests at once. Waiting a moment before trying again…"
 msgid "Too many requests. Try again shortly."
 msgstr "Too many requests. Try again shortly."
 
-#: src/lib/shell/AppShell.svelte:130
+#: src/lib/shell/AppShell.svelte:131
 msgid "Tracks"
 msgstr "Tracks"
 
-#: src/lib/shell/AppShell.svelte:552
+#: src/lib/shell/AppShell.svelte:558
 msgid "Trash"
 msgstr "Trash"
 
@@ -730,14 +762,14 @@ msgid "Try again"
 msgstr "Try again"
 
 #: src/lib/loading/LoadFailed.svelte:19
-#: src/lib/state.svelte.ts:374
-#: src/lib/state.svelte.ts:419
+#: src/lib/state.svelte.ts:381
+#: src/lib/state.svelte.ts:426
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
-#: src/lib/shell/AppShell.svelte:741
-#: src/lib/shell/AppShell.svelte:742
-#: src/lib/shell/AppShell.svelte:750
+#: src/lib/shell/AppShell.svelte:747
+#: src/lib/shell/AppShell.svelte:748
+#: src/lib/shell/AppShell.svelte:756
 msgid "Update available"
 msgstr "Update available"
 
@@ -793,7 +825,7 @@ msgstr "Waiting to be saved offline"
 msgid "Welcome back"
 msgstr "Welcome back"
 
-#: src/lib/shell/AppShell.svelte:308
+#: src/lib/shell/AppShell.svelte:309
 #: src/lib/ui/DiscardChangesDialog.svelte:63
 msgid "What you changed has not been saved."
 msgstr "What you changed has not been saved."
@@ -802,9 +834,14 @@ msgstr "What you changed has not been saved."
 msgid "What's new"
 msgstr "What's new"
 
+#: src/lib/about/GetAppRow.svelte:42
 #: src/lib/about/UpdateRow.svelte:70
 msgid "What's new and downloads"
 msgstr "What's new and downloads"
+
+#: src/lib/about/GetAppLink.svelte:31
+msgid "Windows app"
+msgstr "Windows app"
 
 #: src/routes/+error.svelte:65
 msgid "You are offline"

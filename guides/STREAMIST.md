@@ -58,7 +58,9 @@ Every app works with any instance: enter the instance's address when signing in.
 | Android      | APK from [GitHub Releases][releases], for 64-bit devices with Android 14 or later                    |
 | Command line | `npm install -g @streamist/cli`, or an archive from [GitHub Releases][releases]                      |
 
-There is no app for iPhone, iPad, macOS or Linux; use the web there.
+In a browser on Windows or Android, [Settings → This device](https://streamist.example.com/settings#get-app)
+provides a download link for the app version matching this instance. There is no app for iPhone,
+iPad, macOS or Linux; use the web there.
 
 For offline listening, select **Save offline** from the menu of a track, album, or playlist on that
 device. Saved tracks play from that copy even when online, regardless of the playback quality setting.

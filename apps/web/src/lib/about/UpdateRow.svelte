@@ -50,7 +50,7 @@
           {:else if available.reopens}
             {$t`Streamist closes for the update and opens again.`}
           {:else if available.installs}
-            {$t`Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps.`}
+            {$t`Streamist will close to install the update; reopen it afterward. Android may ask for install permission or a Play Protect scan.`}
           {:else}
             {$t`Download the portable archive and replace your current installation.`}
           {/if}

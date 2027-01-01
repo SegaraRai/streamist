@@ -4,6 +4,7 @@ import type { Profile, PublicLibraryEntity, User } from "@streamist/core/library
 import type { LibraryPart } from "@streamist/core/library-part";
 import type { PlaybackSummary, PlayerView } from "@streamist/core/playback";
 
+import type { AppPlatform } from "#lib/about/app-download.ts";
 import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 
 export type SessionData = Session | null;
@@ -25,6 +26,11 @@ export type BrowserHints = {
   settings?: DeviceSettings;
   /** Fallback device display name before the user assigns a custom name. */
   defaultDeviceName?: string;
+  /**
+   * Native app that the browser can offer for download, or null if its OS has none. Always null in
+   * the native apps; use `target` from `#platform/target` for the platform the client runs on.
+   */
+  downloadableApp?: AppPlatform | null;
 };
 
 export type LayoutRouteData = BrowserHints & {

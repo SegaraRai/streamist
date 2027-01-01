@@ -9,6 +9,7 @@
 
   import FixtureAccountMenu from "#fixtures/AccountMenu.svelte";
   import { fixturesEnabled } from "#fixtures/playback";
+  import GetAppLink from "#lib/about/GetAppLink.svelte";
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
@@ -529,6 +530,11 @@
       <div {...style("flex-1")}></div>
       {#if app.canManageLibrary}
         <nav {...style("grid gap-1")} aria-label={$t`Library tools`}>
+          <GetAppLink
+            onNavigate={() => {
+              mobileNav = false;
+            }}
+          />
           <a
             {...style("sidebar-nav-link")}
             aria-current={currentRoute.startsWith("/upload") ? "page" : undefined}

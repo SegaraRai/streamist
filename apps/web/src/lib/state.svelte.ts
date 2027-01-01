@@ -9,6 +9,7 @@ import type { PlaybackSummary } from "@streamist/core/playback";
 import type { ClientNotice } from "@streamist/player/connect";
 import { getContext, setContext, untrack } from "svelte";
 
+import type { AppPlatform } from "#lib/about/app-download.ts";
 import { AppUpdate, isServerOlder } from "#lib/about/app-update.svelte.ts";
 import {
   ApiRequestError,
@@ -95,6 +96,11 @@ export class AppState {
   timeZone = $state("UTC");
   /** Whether SSR should render the wide Now Playing layout based on the viewport cookie. */
   wideScreen = false;
+  /**
+   * Native app that the browser can offer for download, or null if its OS has none. Always null in
+   * the native apps; use `target` from `#platform/target` for the platform the client runs on.
+   */
+  downloadableApp = $state<AppPlatform | null>(null);
   /** Initial playback summary from the hub during SSR, used until the client connects. */
   renderedPlayback = $state.raw<{
     summary: PlaybackSummary;
@@ -253,6 +259,7 @@ export class AppState {
       this.library.seed(librarySnapshot.entities, librarySnapshot);
     }
     this.wideScreen = data.wideScreen ?? false;
+    this.downloadableApp = data.downloadableApp ?? null;
     if (data.settings) {
       this.device.seed(data.settings, data.defaultDeviceName ?? "");
     }

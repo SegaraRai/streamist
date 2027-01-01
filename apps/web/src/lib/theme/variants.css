@@ -16,6 +16,13 @@
   }
 }
 
+/* Opened as an installed web app. */
+@custom-variant standalone {
+  @media (display-mode: standalone) {
+    @slot;
+  }
+}
+
 /* Not high enough for the full player's usual spacing. */
 @custom-variant short {
   @media (height <= 700px) {

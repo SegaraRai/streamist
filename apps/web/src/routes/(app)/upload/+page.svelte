@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core/cue";
-  import { msg, t } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";
 
@@ -157,6 +157,17 @@
     description={$t`Select files or a folder. Files are grouped into separate albums by their tags.`}
   />
   <UploadDropZone disabled={!canImport} onfiles={accept} />
+  {#if app.downloadableApp === "windows"}
+    <p {...style("mt-3 text-sm text-muted")}>
+      <Trans>
+        The
+        <a {...style("underline underline-offset-2")} href={client.href("/settings#get-app")}>
+          Windows app
+        </a>
+        can transcode imports locally on this computer and supports files longer than four hours.
+      </Trans>
+    </p>
+  {/if}
   {#if !canImport}
     <div
       {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line select-text")}

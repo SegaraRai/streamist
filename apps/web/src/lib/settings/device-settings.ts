@@ -34,6 +34,8 @@ export interface DeviceSettings extends PlaybackSettings, PageOrders {
   offlineImageMaxWidth: OfflineImageMaxWidth;
   imageView: "grid" | "list";
   panelSizes: PanelSizes;
+  /** Whether the browser navigation shows the native app download link. */
+  appLink: boolean;
 }
 
 interface Setting<T> {
@@ -111,6 +113,11 @@ export const deviceSettings: {
     key: panelSizesKey,
     parse: parsePanelSizes,
     format: (value) => JSON.stringify(value),
+  },
+  appLink: {
+    key: "streamist:device:app-link",
+    parse: (stored) => stored !== "off",
+    format: (value) => (value ? "on" : "off"),
   },
   deviceName: {
     key: "streamist:playback-device-name",

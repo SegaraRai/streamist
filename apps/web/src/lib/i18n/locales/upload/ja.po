@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
 
-#: src/routes/(app)/upload/+page.svelte:173
+#: src/routes/(app)/upload/+page.svelte:184
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
@@ -40,7 +40,7 @@ msgstr "デプロイがまだ完了していません。準備ができると、
 msgid "Adding {0}"
 msgstr "{0}を追加中"
 
-#: src/routes/(app)/upload/+page.svelte:237
+#: src/routes/(app)/upload/+page.svelte:248
 msgid "Another CUE sheet with more detail references the same audio, so these were skipped."
 msgstr "同じ音声を参照する別のCUEシートの方が詳細なため、スキップしました。"
 
@@ -94,8 +94,8 @@ msgstr "追加する音楽を選択"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "<0>{filename}</0>の文字コードを選択"
 
-#: src/routes/(app)/upload/+page.svelte:202
-#: src/routes/(app)/upload/+page.svelte:243
+#: src/routes/(app)/upload/+page.svelte:213
+#: src/routes/(app)/upload/+page.svelte:254
 msgid "Close"
 msgstr "閉じる"
 
@@ -233,7 +233,7 @@ msgstr "過去の取り込みを読み込む"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "ログ、メモ、ブックレットは200 MB以下にしてください"
 
-#: src/routes/(app)/upload/+page.svelte:166
+#: src/routes/(app)/upload/+page.svelte:177
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
@@ -288,7 +288,7 @@ msgstr "{0}の処理状況"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/routes/(app)/upload/+page.svelte:213
+#: src/routes/(app)/upload/+page.svelte:224
 msgid "Reading file tags…"
 msgstr "ファイルからタグを読み取っています…"
 
@@ -352,7 +352,7 @@ msgstr "アートワークやノートと一緒に、音声ファイルを1つ�
 msgid "Select files or a folder. Files are grouped into separate albums by their tags."
 msgstr "ファイルまたはフォルダーを選択してください。タグに書かれたアルバムごとに分けて取り込みます。"
 
-#: src/routes/(app)/upload/+page.svelte:196
+#: src/routes/(app)/upload/+page.svelte:207
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
 
@@ -373,17 +373,21 @@ msgstr "アップロードする前にサインインしてください"
 msgid "Skipped"
 msgstr "スキップ"
 
-#: src/routes/(app)/upload/+page.svelte:225
+#: src/routes/(app)/upload/+page.svelte:236
 msgid "Some files were not imported"
 msgstr "取り込まれなかったファイルがあります"
 
-#: src/routes/(app)/upload/+page.svelte:190
+#: src/routes/(app)/upload/+page.svelte:201
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
 #: src/lib/upload/CueEncodingDialog.svelte:91
 msgid "Text encoding"
 msgstr "文字コード"
+
+#: src/routes/(app)/upload/+page.svelte:162
+msgid "The <0>Windows app</0> can transcode imports locally on this computer and supports files longer than four hours."
+msgstr "<0>Windowsアプリ</0>では、取り込み時の変換をこのパソコンで行え、4時間を超えるファイルにも対応しています。"
 
 #: src/lib/upload/CueEncodingDialog.svelte:88
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
@@ -423,7 +427,7 @@ msgstr "サーバーから不正な応答を受信しました。"
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
-#: src/routes/(app)/upload/+page.svelte:233
+#: src/routes/(app)/upload/+page.svelte:244
 msgid "These files match the name of audio referenced by a CUE sheet in a different format, so they were skipped as duplicates."
 msgstr "CUEシートが参照する音声と同じ名前で形式が異なるため、重複ファイルとしてスキップしました。"
 
@@ -499,6 +503,6 @@ msgstr "処理待ち"
 msgid "Waiting for its computer"
 msgstr "パソコンでの変換待ち"
 
-#: src/routes/(app)/upload/+page.svelte:229
+#: src/routes/(app)/upload/+page.svelte:240
 msgid "Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page."
 msgstr "複数のアルバムが含まれているため、所属先のアルバムを特定できませんでした。各アルバムのページから追加してください。"

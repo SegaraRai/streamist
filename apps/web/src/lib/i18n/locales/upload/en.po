@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
-#: src/routes/(app)/upload/+page.svelte:173
+#: src/routes/(app)/upload/+page.svelte:184
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
@@ -40,7 +40,7 @@ msgstr "A deployment is still completing. This page will enable automatically wh
 msgid "Adding {0}"
 msgstr "Adding {0}"
 
-#: src/routes/(app)/upload/+page.svelte:237
+#: src/routes/(app)/upload/+page.svelte:248
 msgid "Another CUE sheet with more detail references the same audio, so these were skipped."
 msgstr "Another CUE sheet with more detail references the same audio, so these were skipped."
 
@@ -94,8 +94,8 @@ msgstr "Choose music to add"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "Choose the text encoding of <0>{filename}</0>"
 
-#: src/routes/(app)/upload/+page.svelte:202
-#: src/routes/(app)/upload/+page.svelte:243
+#: src/routes/(app)/upload/+page.svelte:213
+#: src/routes/(app)/upload/+page.svelte:254
 msgid "Close"
 msgstr "Close"
 
@@ -233,7 +233,7 @@ msgstr "Load older jobs"
 msgid "Logs, notes and booklets must be 200 MB or smaller"
 msgstr "Logs, notes and booklets must be 200 MB or smaller"
 
-#: src/routes/(app)/upload/+page.svelte:166
+#: src/routes/(app)/upload/+page.svelte:177
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
@@ -288,7 +288,7 @@ msgstr "Processing {0}"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/routes/(app)/upload/+page.svelte:213
+#: src/routes/(app)/upload/+page.svelte:224
 msgid "Reading file tags…"
 msgstr "Reading file tags…"
 
@@ -352,7 +352,7 @@ msgstr "Select at least one audio file with artwork and notes."
 msgid "Select files or a folder. Files are grouped into separate albums by their tags."
 msgstr "Select files or a folder. Files are grouped into separate albums by their tags."
 
-#: src/routes/(app)/upload/+page.svelte:196
+#: src/routes/(app)/upload/+page.svelte:207
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "Select the CUE sheet and every audio file it references in the same file picker."
 
@@ -373,17 +373,21 @@ msgstr "Sign in before uploading"
 msgid "Skipped"
 msgstr "Skipped"
 
-#: src/routes/(app)/upload/+page.svelte:225
+#: src/routes/(app)/upload/+page.svelte:236
 msgid "Some files were not imported"
 msgstr "Some files were not imported"
 
-#: src/routes/(app)/upload/+page.svelte:190
+#: src/routes/(app)/upload/+page.svelte:201
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
 #: src/lib/upload/CueEncodingDialog.svelte:91
 msgid "Text encoding"
 msgstr "Text encoding"
+
+#: src/routes/(app)/upload/+page.svelte:162
+msgid "The <0>Windows app</0> can transcode imports locally on this computer and supports files longer than four hours."
+msgstr "The <0>Windows app</0> can transcode imports locally on this computer and supports files longer than four hours."
 
 #: src/lib/upload/CueEncodingDialog.svelte:88
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
@@ -423,7 +427,7 @@ msgstr "The server returned an invalid response."
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
-#: src/routes/(app)/upload/+page.svelte:233
+#: src/routes/(app)/upload/+page.svelte:244
 msgid "These files match the name of audio referenced by a CUE sheet in a different format, so they were skipped as duplicates."
 msgstr "These files match the name of audio referenced by a CUE sheet in a different format, so they were skipped as duplicates."
 
@@ -499,6 +503,6 @@ msgstr "Waiting"
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"
 
-#: src/routes/(app)/upload/+page.svelte:229
+#: src/routes/(app)/upload/+page.svelte:240
 msgid "Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page."
 msgstr "Your selection contains multiple albums, so these files could not be assigned to one. Add them from the corresponding album page."
