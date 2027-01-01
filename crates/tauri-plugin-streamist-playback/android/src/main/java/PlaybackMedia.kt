@@ -8,11 +8,20 @@ import org.json.JSONObject
 
 private const val GAIN = "app.streamist.playback.gain"
 
-/** Bundles ReplayGain/track gain metadata so volume adjustment can read it per item. */
-internal fun gainExtras(gain: Float) = Bundle().apply { putFloat(GAIN, gain) }
+private const val PAGE = "app.streamist.playback.page"
+
+/** Bundles what a media item has beyond Media3's metadata: its gain and its album's page. */
+internal fun trackExtras(gain: Float, page: String?) = Bundle().apply {
+    putFloat(GAIN, gain)
+    putString(PAGE, page)
+}
 
 internal val MediaItem.gain: Float
     get() = mediaMetadata.extras?.getFloat(GAIN, 1f) ?: 1f
+
+/** Path of the page that shows the track's album, or null if it has none; see [PlayingPage]. */
+internal val MediaItem.page: String?
+    get() = mediaMetadata.extras?.getString(PAGE)
 
 /** Deserializes a track payload sent by the Rust playback host into Media3 types. */
 internal class PlaybackMedia(private val json: JSONObject) {
@@ -25,7 +34,7 @@ internal class PlaybackMedia(private val json: JSONObject) {
         .setTitle(text("title"))
         .setArtist(text("artist"))
         .setAlbumTitle(text("album"))
-        .setExtras(gainExtras(json.optDouble("gain", 1.0).toFloat()))
+        .setExtras(trackExtras(json.optDouble("gain", 1.0).toFloat(), text("page")))
         .setArtworkUri(text("artwork")?.let(Uri::parse))
         .build()
 

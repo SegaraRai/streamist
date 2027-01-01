@@ -51,6 +51,7 @@ export function playbackMedia(
     title: track.title,
     artist: track.artist,
     album: track.album,
+    albumId: track.albumId,
     artwork:
       options.artworkOverride ??
       (mediaArtwork ? (mediaArtwork.canonicalSrc ?? mediaArtwork.src) : undefined),

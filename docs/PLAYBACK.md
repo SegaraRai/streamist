@@ -264,6 +264,10 @@ SQLite storage for the cached library, last queue, and pending play history.
   the notification pauses local playback, or stops mirroring remote playback without pausing the
   remote device. The notification reappears when the user reopens the app or starts local playback
   again.
+- **Tapping the Android notification opens the album of the track it shows**, also when that track
+  plays on another device. The app finds the album at the tap, from the track the system's controls
+  show or, after the process has ended, from the one saved for headset resume. A new window starts
+  on the album's page; an open one navigates to it. Without an album, the app just opens.
 
 ## History
 

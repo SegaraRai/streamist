@@ -229,6 +229,25 @@ export function closeMenuOrDialog(): boolean {
   return dialog !== undefined;
 }
 
+/**
+ * Closes all open menus and dialogs. Returns false if a dialog stays open, because it asks about
+ * unsaved changes.
+ */
+export function closeMenusAndDialogs(): boolean {
+  const count = () =>
+    document.querySelectorAll('[popover="auto"]:popover-open, dialog:modal').length;
+  let open = count();
+  while (open > 0) {
+    closeMenuOrDialog();
+    const left = count();
+    if (left >= open) {
+      return false;
+    }
+    open = left;
+  }
+  return true;
+}
+
 export const closeDialogOnBackdrop: Attachment<HTMLDialogElement> = (node) => {
   const close = (event: MouseEvent) => {
     const bounds = node.getBoundingClientRect();

@@ -4,8 +4,10 @@
 
 mod host;
 mod media_files;
+pub mod playing_page;
 mod service;
 
 pub use host::start_with_window;
+
 // Retain crate dependency so Tauri bundles the Kotlin media service into the Android app.
 use tauri_plugin_streamist_playback as _;

@@ -7,9 +7,11 @@ import { LocalizedError } from "#lib/i18n.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 import { notEnoughStorage } from "#lib/offline/offline-space.ts";
 import { closeMenuOrDialog } from "#lib/ui/popover.ts";
+import { target } from "#platform/target";
 
 import { installHistoryKeys } from "./history-keys.ts";
 import { resolveNativeMediaUrl } from "./media-url.ts";
+import { followPlayingPage } from "./playing-page.ts";
 
 /** Loads the third-party license text bundled with the native client. */
 export async function loadLicenses(): Promise<string> {
@@ -41,6 +43,9 @@ export function installPlatform(client: ClientContext): void {
   installMediaUrlResolver((source, purpose) =>
     resolveNativeMediaUrl(source, purpose, client.scope.prefix),
   );
+  if (target === "android") {
+    void followPlayingPage(client);
+  }
 }
 
 export type Account = {

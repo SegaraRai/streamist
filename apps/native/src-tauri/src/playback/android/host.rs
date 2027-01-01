@@ -1,11 +1,11 @@
 use std::sync::{Arc, Mutex, OnceLock};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
-    auth::accounts::{Accounts, OWNER_PROFILE, Scope},
+    auth::accounts::{Accounts, OWNER_PROFILE, Scope, scope_path},
     backend::Backend,
     media_store::MediaStore,
 };
@@ -61,15 +61,31 @@ fn start(backend: &Backend) -> Result<(), String> {
     session::start(host, backend).map(|_| ())
 }
 
+/// Sends `event` to the open web pages, if any.
+pub(super) fn tell_pages(event: &str) {
+    if let Some(app) = PAGES.get() {
+        let _ = app.emit(event, ());
+    }
+}
+
 fn no_window() -> bool {
     PAGES
         .get()
         .is_none_or(|app| app.webview_windows().is_empty())
 }
 
+/// Media as the Kotlin media service receives it.
+#[derive(Serialize)]
+struct ScopedMedia {
+    #[serde(flatten)]
+    media: PlaybackMedia,
+    /// Path of the album's page, which a tap on the media notification opens.
+    page: Option<String>,
+}
+
 /// Attaches `#{account}/{profile}` fragment routing to media URLs so the Kotlin media service can
-/// open them through `MediaStore`.
-fn scoped(media: PlaybackMedia, scope: &Scope) -> PlaybackMedia {
+/// open them through `MediaStore`, and adds the album's page.
+fn scoped(media: PlaybackMedia, scope: &Scope) -> ScopedMedia {
     let address = |source: String| {
         if !scope.auth.valid_media(&source) {
             return source;
@@ -77,10 +93,24 @@ fn scoped(media: PlaybackMedia, scope: &Scope) -> PlaybackMedia {
         let profile = scope.profile.as_deref().unwrap_or(OWNER_PROFILE);
         format!("{source}#{}/{profile}", scope.account().id)
     };
-    PlaybackMedia {
-        source: address(media.source),
-        artwork: media.artwork.map(address),
-        ..media
+    let page = media
+        .album_id
+        .as_deref()
+        .filter(|id| {
+            id.bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+        .map(|id| {
+            let library = scope_path(&scope.account().id, scope.profile.as_deref());
+            format!("{library}/albums/{id}")
+        });
+    ScopedMedia {
+        media: PlaybackMedia {
+            source: address(media.source),
+            artwork: media.artwork.map(address),
+            ..media
+        },
+        page,
     }
 }
 

@@ -9,6 +9,7 @@ pub struct PlaybackMedia {
     pub title: String,
     pub artist: String,
     pub album: String,
+    pub album_id: Option<String>,
     pub artwork: Option<String>,
     pub media_type: Option<String>,
     pub byte_size: Option<u64>,

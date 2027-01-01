@@ -28,7 +28,7 @@ mod windows_output;
 mod windows_player;
 
 #[cfg(target_os = "android")]
-pub use android::start_with_window;
+pub use android::{playing_page, start_with_window};
 #[cfg(not(target_os = "android"))]
 pub use manager::PlaybackManager;
 #[cfg(not(target_os = "android"))]

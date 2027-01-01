@@ -27,6 +27,8 @@ export interface PlaybackMedia {
   title: string;
   artist: string;
   album: string;
+  /** Lets the system's media controls open the album's page (Android). */
+  albumId?: string | undefined;
   artwork?: string | undefined;
   mediaType?: string | undefined;
   byteSize?: number | undefined;

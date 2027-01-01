@@ -249,6 +249,8 @@ pub fn run() {
             offline::commands::offline_remove,
             playback::session::playback_session,
             #[cfg(target_os = "android")]
+            playback::playing_page::playing_page,
+            #[cfg(target_os = "android")]
             request_bodies::request_body,
             update::commands::update_supported,
             update::commands::update_check,

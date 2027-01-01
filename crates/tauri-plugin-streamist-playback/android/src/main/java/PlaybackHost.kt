@@ -80,6 +80,9 @@ internal object PlaybackHost {
     private external fun tell(event: String, payload: String)
 
     @JvmStatic
+    private external fun openPage(path: String)
+
+    @JvmStatic
     private external fun answer(call: Long, result: String, failed: Boolean)
 
     /**
@@ -128,6 +131,9 @@ internal object PlaybackHost {
 
     /** Reports a seek initiated from system media controls to the host. */
     fun seeked(service: PlaybackService) = event("seeked", service)
+
+    /** Shows the page at `path` in the app's window, or in the one that is about to open. */
+    fun open(path: String) = openPage(path)
 
     /** Reports that the app task was closed by the user. */
     fun closed() = event("closed", null)

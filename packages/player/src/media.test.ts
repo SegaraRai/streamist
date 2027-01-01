@@ -23,6 +23,7 @@ const track = {
   title: "Title",
   artist: "Artist",
   album: "Album",
+  albumId: "album",
   duration: 180,
   accent: "#000",
   variants: [variant("low", "stream", 96), variant("high", "download", 192)],
@@ -53,6 +54,7 @@ describe("playback media", () => {
   it("returns metadata and gain for the selected variant", () => {
     expect(playbackMedia(track, options)).toMatchObject({
       source: "/media/low.webm",
+      albumId: "album",
       mediaType: "audio/webm; codecs=opus",
       byteSize: 100,
       durationSeconds: 180,

@@ -118,6 +118,10 @@ fn api_router(host: Host) -> Router {
 }
 
 async fn open_last_account(State(host): State<Host>) -> Response {
+    #[cfg(target_os = "android")]
+    if let Some(path) = crate::playback::playing_page::take(&host.accounts) {
+        return splash::page(&path);
+    }
     splash::page(&host.accounts.start_path())
 }
 

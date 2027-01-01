@@ -18,6 +18,10 @@ internal class SavedPlayback(context: Context) {
     val positionMs: Long
         get() = preferences.getLong("position", 0L)
 
+    /** See [MediaItem.page]. */
+    val page: String?
+        get() = preferences.getString("page", null)
+
     val volume: Float
         get() = preferences.getFloat("volume", 1f)
 
@@ -42,7 +46,7 @@ internal class SavedPlayback(context: Context) {
             .setTitle(preferences.getString("title", ""))
             .setArtist(preferences.getString("artist", ""))
             .setAlbumTitle(preferences.getString("album", ""))
-            .setExtras(gainExtras(preferences.getFloat("gain", 1f)))
+            .setExtras(trackExtras(preferences.getFloat("gain", 1f), page))
             .apply {
                 preferences.getString("artwork", null)?.let { setArtworkUri(Uri.parse(it)) }
             }
@@ -69,6 +73,7 @@ internal class SavedPlayback(context: Context) {
             .putString("artist", metadata.artist?.toString().orEmpty())
             .putString("album", metadata.albumTitle?.toString().orEmpty())
             .putString("artwork", metadata.artworkUri?.toString())
+            .putString("page", item.page)
             .putFloat("gain", item.gain)
             .putFloat("volume", volume)
             .putLong("position", position.coerceAtLeast(0L))

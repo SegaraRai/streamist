@@ -225,6 +225,7 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, controls)
             .setBitmapLoader(artworkLoader)
             .setCallback(sessionCallback)
+            .apply { PlayingPage.intent(this@PlaybackService)?.let(::setSessionActivity) }
             .build()
         handler.postDelayed(persistPlayback, 5_000L)
         PlaybackHost.beginSoon(applicationContext)
@@ -244,6 +245,10 @@ class PlaybackService : MediaSessionService() {
         OutputDevices.show(applicationContext, remote)
         triggerNotificationUpdate()
     }
+
+    /** Page of the track in the system's controls, which may play on another device. */
+    val page: String?
+        get() = controls.currentMediaItem.let { if (it == null) saved.page else it.page }
 
     fun setVolume(value: Float) {
         volume = value.coerceIn(0f, 1f)

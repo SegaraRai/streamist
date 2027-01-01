@@ -250,6 +250,32 @@ if (
 ) {
   throw new Error("Could not cover the Android window until the first page shows");
 }
+
+// A tap on the media notification opens the album of the playing track (`PlayingPage.kt`). Tauri's
+// plugins would miss the intent of an activity created after the first one in the process.
+if (!mainActivity.includes("PlayingPage")) {
+  mainActivity = mainActivity
+    .replace(
+      "    super.onCreate(savedInstanceState)",
+      `    // Android restores the app with the intent that once started it.
+    if (savedInstanceState == null) {
+      app.streamist.playback.PlayingPage.opened(this, intent)
+    }
+    super.onCreate(savedInstanceState)`,
+    )
+    .replace(
+      "class MainActivity : TauriActivity() {",
+      `class MainActivity : TauriActivity() {
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    app.streamist.playback.PlayingPage.opened(this, intent)
+  }
+`,
+    );
+}
+if (mainActivity.split("PlayingPage.opened(this, intent)").length !== 3) {
+  throw new Error("Could not pass the taps on the media notification on");
+}
 await writeFile(mainActivityFile, mainActivity);
 
 // Match the splash screen to the background of the pages in the system's theme (`src/splash.html`), and
