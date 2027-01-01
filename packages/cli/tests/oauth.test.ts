@@ -41,6 +41,33 @@ it("checks callback state, uses PKCE and serializes concurrent refreshes", async
   expect(grants.map((g) => g.get("grant_type"))).toEqual(["authorization_code", "refresh_token"]);
 });
 
+it("keeps a sign-in without a store through a failed renewal, but not a refused one", async () => {
+  const pair = (token: string, expiresIn: number) =>
+    Response.json({
+      access_token: token.repeat(43),
+      refresh_token: "r".repeat(64),
+      expires_in: expiresIn,
+    });
+  const answers = [
+    () => pair("a", 1),
+    () => {
+      throw new TypeError("fetch failed");
+    },
+    () => new Response(null, { status: 429 }),
+    () => pair("b", 1),
+    () => Response.json({ error: "invalid_grant" }, { status: 400 }),
+  ];
+  const session = browserSession(new URL("https://streamist.example"), async () =>
+    answers.shift()!(),
+  );
+  await session.authorizeWithCode(async () => "c".repeat(43));
+  await expect(session.access()).rejects.toThrow("fetch failed");
+  await expect(session.access()).rejects.toThrow("HTTP 429");
+  expect(await session.access()).toBe("b".repeat(43));
+  await expect(session.access()).rejects.toThrow("Session expired");
+  await expect(session.access()).rejects.toThrow("Call login");
+});
+
 it("aborts the sign-in link prompt once the browser callback arrives", async () => {
   const session = browserSession(new URL("https://streamist.example"), async () =>
     Response.json({

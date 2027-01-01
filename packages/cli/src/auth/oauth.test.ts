@@ -90,6 +90,27 @@ it("keeps the sign-in when the server fails to renew it", async () => {
   });
 });
 
+it("renews again after a renewal that the server never answered", async () => {
+  await withDirectory(async (dir) => {
+    const { state, store } = memoryStore(join(dir, "a.lock"), "c".repeat(64));
+    const server = rotatingServer("c".repeat(64), 1);
+    let online = true;
+    const transport: typeof fetch = async (...request) => {
+      if (!online) {
+        throw new TypeError("fetch failed");
+      }
+      return server.transport(...request);
+    };
+    const session = browserSession(new URL("https://test.example"), transport, store);
+    await session.resume();
+    online = false;
+    await expect(session.access()).rejects.toThrow("fetch failed");
+    expect(state.refresh).toBe("1".repeat(64));
+    online = true;
+    expect(await session.access()).toBe("2".repeat(43));
+  });
+});
+
 it("lets concurrent sessions of one account refresh once and reuse the access token", async () => {
   await withDirectory(async (dir) => {
     const { state, store } = memoryStore(join(dir, "a.lock"), "c".repeat(64));

@@ -40,6 +40,9 @@ export interface TokenStore {
   save(refreshToken: string, access: StoredAccess): Promise<void>;
 }
 
+/** The server refused the code or refresh token, so asking again with it cannot succeed. */
+class RefusedError extends Error {}
+
 const fresh = (expiresAt: number) => Date.now() < expiresAt - EXPIRY_MARGIN_MS;
 
 export function browserSession(origin: URL, transport: typeof fetch, store?: TokenStore) {
@@ -59,12 +62,12 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
         ...fields,
       }),
     });
-    if (response.status >= 500) {
-      // Transient server error; preserve the stored session.
+    if (response.status >= 500 || response.status === 429) {
+      // Transient server error or rate limit; preserve the stored session.
       throw new Error(`The server could not answer: HTTP ${String(response.status)}. Try again.`);
     }
     if (!response.ok) {
-      throw new Error("Authorization failed. Sign in again.");
+      throw new RefusedError("Authorization failed. Sign in again.");
     }
     const parsed = pairSchema.safeParse(await response.json());
     if (!parsed.success) {
@@ -245,17 +248,12 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     async access() {
       if (store && stored) {
         if (!fresh(stored.expiresAt)) {
+          // After a failure, the next call tries again with what the store holds by then.
           refreshing ??= renew(store)
-            .then(
-              (access) => {
-                stored = access;
-                return access;
-              },
-              () => {
-                stored = undefined;
-                throw new Error("Session expired. Sign in again.");
-              },
-            )
+            .then((access) => {
+              stored = access;
+              return access;
+            })
             .finally(() => {
               refreshing = undefined;
             });
@@ -276,7 +274,10 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
               pair = tokens;
               return tokens;
             },
-            () => {
+            (error: unknown) => {
+              if (!(error instanceof RefusedError)) {
+                throw error;
+              }
               pair = undefined;
               throw new Error("Session expired. Call login again.");
             },
