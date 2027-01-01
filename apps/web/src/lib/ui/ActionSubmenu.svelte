@@ -6,6 +6,9 @@
   import { menuPopover } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import { useMenuSubject } from "./menu-sheet-subject.ts";
+  import MenuSheetHeader from "./MenuSheetHeader.svelte";
+
   let {
     id,
     label,
@@ -23,6 +26,8 @@
     disabled?: boolean;
     children: Snippet;
   } = $props();
+
+  const subject = useMenuSubject();
 
   let button = $state<HTMLButtonElement>();
   let popover = $state<HTMLElement>();
@@ -137,7 +142,8 @@
         data-menu-panel
       >
         {#if sheet}
-          <!-- Back button header in bottom-sheet mode to return to the parent menu sheet. -->
+          <MenuSheetHeader subject={subject()} />
+          <!-- Returns to the sheet of the parent menu, which makes room for this one. -->
           <button
             {...style("mb-2 font-semibold border-line border-b action-menu-item")}
             type="button"

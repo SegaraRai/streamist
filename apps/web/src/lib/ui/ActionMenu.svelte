@@ -1,22 +1,14 @@
-<script lang="ts" module>
-  import type { ComponentProps } from "svelte";
-
-  export interface MenuSubject {
-    title: string;
-    subtitle?: string | undefined;
-    artwork?: Pick<ComponentProps<typeof Artwork>, "id" | "title" | "artwork" | "kind"> | undefined;
-  }
-</script>
-
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
   import { flushSync, tick, type Snippet } from "svelte";
 
-  import Artwork from "#lib/ui/Artwork.svelte";
   import { onActionMenuOpen, type MenuPoint } from "#lib/ui/context-menu.ts";
   import { menuSheet, showsMenuSheets } from "#lib/ui/menu-sheet.ts";
   import { menuPopover } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
+
+  import { setMenuSubject, type MenuSubject } from "./menu-sheet-subject.ts";
+  import MenuSheetHeader from "./MenuSheetHeader.svelte";
 
   let {
     id,
@@ -49,12 +41,14 @@
     triggerStyle?: StyleProps | undefined;
     /** Custom trigger button snippet; when omitted, the menu opens only as a context menu at the pointer. */
     trigger?: Snippet | undefined;
-    /** Item summary header displayed at the top of bottom-sheet menus (not shown in anchored popovers). */
+    /** Item named at the top of the bottom sheets of the menu and its submenus (not shown in anchored popovers). */
     subject?: MenuSubject;
     /** Whether the menu is open; set by the menu itself. */
     open?: boolean;
     children: Snippet;
   } = $props();
+
+  setMenuSubject(() => subject);
 
   // Evaluated when opening and preserved until close animation finishes.
   let sheet = $state(false);
@@ -227,29 +221,7 @@
         data-menu-panel
       >
         {#if sheet}
-          <span
-            {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")}
-            aria-hidden="true"
-          ></span>
-          {#if subject}
-            <div
-              {...style("flex mb-2 min-w-0 px-3 pt-1 pb-3 items-center gap-3 border-line border-b")}
-            >
-              {#if subject.artwork}
-                <Artwork {...subject.artwork} size="row" />
-              {/if}
-              <span {...style("grid min-w-0 gap-0.5")}>
-                <strong {...style("line-clamp-2 leading-tight")}>
-                  {subject.title}
-                </strong>
-                {#if subject.subtitle}
-                  <small {...style("truncate text-sm text-muted")}>
-                    {subject.subtitle}
-                  </small>
-                {/if}
-              </span>
-            </div>
-          {/if}
+          <MenuSheetHeader {subject} />
         {/if}
         {@render children()}
       </div>

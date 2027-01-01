@@ -1,7 +1,7 @@
 import type { Collection, Track } from "@streamist/client";
 
 import { showsHeaderArtwork } from "#lib/shell/page-header.svelte.ts";
-import type { MenuSubject } from "#lib/ui/ActionMenu.svelte";
+import type { MenuSubject } from "#lib/ui/menu-sheet-subject.ts";
 
 export function trackSubject(track: Track): MenuSubject {
   return {
