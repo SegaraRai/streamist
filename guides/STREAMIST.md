@@ -1,5 +1,5 @@
 ---
-summary: What Streamist is, what can and cannot be undone, what only the user can do and where, how to get the apps, and how to update an instance. Read it to answer questions about Streamist itself.
+summary: What Streamist is, what can and cannot be undone, what only the user can do and where, how playback works across devices, what profiles are for, how to get the apps, and how to update an instance. Read it to answer questions about Streamist itself.
 ---
 
 # About Streamist
@@ -25,8 +25,6 @@ There is no official hosting, plan or subscription: each instance has its own ad
 - **Edits, merges, and splits cannot be undone.** Deleting a profile or removing a track from a
   playlist is also permanent. The instance backs up its data every day, but restoring a backup brings
   back the whole library as it was then, so it is a last resort.
-- **A profile is a view, not a lock.** It shows part of the library, for example in the living room.
-  Anyone signed in to the account can switch to another profile.
 
 ## What only the user can do
 
@@ -46,6 +44,39 @@ controlling playback or reading the playback history, the user may be able to al
 [Settings → Connected apps](https://streamist.example.com/settings#connected-apps). Some agents
 display newly granted tools only after reconnecting. Members, invitations and backups are available
 only to the owner of the instance.
+
+## Playing across devices
+
+Devices signed in to the same account and using the same profile share one queue and playback
+position. Only one device plays at a time; other devices display its playback state and can control
+it.
+
+- **Transferring playback:** select a device from the player's device list. The queue and playback
+  position transfer with it. Devices appear in the list while Streamist is open on them.
+- **Starting playback:** starting a track on one device plays on whichever device is already playing
+  or was paused less than 15 minutes ago. To listen on the current device instead, transfer playback
+  to it.
+- **Playing different music at the same time:** use a different profile on each device, as described
+  below. Streamist does not support synchronized multi-device playback.
+
+## Profiles
+
+A profile is another view of the same library within one account. Create and edit profiles on the
+[Profiles page](https://streamist.example.com/profiles), and switch between them from the bottom of
+the sidebar. The choice applies to that browser or app, not to the whole account.
+
+- **Showing part of the library:** a profile shows either the whole library or selected music only,
+  with exceptions for albums, tracks, playlists, and tags. A rule for a track overrides one for its
+  album, which overrides one for a tag. Playlists omit tracks hidden from the profile.
+- **Playing independently:** each profile has its own queue, devices, and playback history. To play
+  different music in the living room and at a desk under one account, create a profile showing the
+  full library and switch one device to it. The two profiles cannot see or control each other's
+  playback.
+- **Read-only:** managed profiles (any profile other than the owner profile) cannot modify the
+  library, including playlists. Switch back to the owner profile to edit or import.
+- **A view, not a lock:** anyone signed in to the account can switch to another profile. For someone
+  who should have their own library and playlists, the owner of the instance can send an invitation
+  instead.
 
 ## Getting the apps
 
