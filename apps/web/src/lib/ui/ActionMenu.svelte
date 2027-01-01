@@ -67,9 +67,11 @@
   let atPointer = $state(false);
 
   // Close the menu if an ancestor container scrolls, matching native context menus, while allowing
-  // the menu and its submenus to scroll internally.
+  // the menu and its submenus to scroll internally. A sheet is not anchored to anything that could
+  // scroll away, and the browser itself scrolls what is behind it, such as to keep a page of the full
+  // player snapped when the lyrics above it change.
   $effect(() => {
-    if (!open) {
+    if (!open || sheet) {
       return;
     }
     const close = ({ target }: Event) => {

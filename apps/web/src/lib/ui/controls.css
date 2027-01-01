@@ -216,6 +216,13 @@
   }
 }
 
+/* How far a sheet is pulled down. It is not inherited, so that a pull does not restyle every item. */
+@property --menu-sheet-offset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* A menu on a touch screen: the popover covers the page, and its panel comes up from the bottom. */
 @utility action-menu-sheet {
   position-area: none;
@@ -229,6 +236,8 @@
   height: 100%;
   max-height: none;
   margin: 0;
+  /* Browsers let a popover scroll, which a panel that slides out of it at the bottom would cause. */
+  overflow: clip;
   pointer-events: none;
   touch-action: none;
   background-color: transparent;
@@ -236,23 +245,37 @@
   border-radius: 0;
   box-shadow: none;
   transition:
-    background-color var(--menu-sheet-duration),
     display var(--menu-sheet-duration) allow-discrete,
     overlay var(--menu-sheet-duration) allow-discrete;
   --menu-sheet-duration: 240ms;
 
   &:popover-open {
     pointer-events: auto;
+  }
+
+  /* What darkens the page has a layer of its own, as the panel does: otherwise the whole screen is
+     painted again for each step of the animation and of a pull, which flickers on phones. */
+  &::before {
+    position: absolute;
+    inset: 0;
+    content: "";
     background-color: rgb(0 0 0 / 55%);
+    opacity: 0;
+    transition: opacity var(--menu-sheet-duration);
+    will-change: opacity;
+  }
+
+  &:popover-open::before {
+    opacity: 1;
 
     @variant starting {
-      background-color: transparent;
+      opacity: 0;
     }
   }
 
   /* The menu it belongs to has darkened the page already. */
-  [popover] &:popover-open {
-    background-color: transparent;
+  [popover] &::before {
+    content: none;
   }
 
   @variant motion-reduce {
@@ -270,6 +293,7 @@
   border-radius: 1rem 1rem 0 0;
   translate: 0 100%;
   transition: translate var(--menu-sheet-duration) cubic-bezier(0.2, 0, 0, 1);
+  will-change: translate;
 
   :popover-open > & {
     translate: 0 var(--menu-sheet-offset, 0);
