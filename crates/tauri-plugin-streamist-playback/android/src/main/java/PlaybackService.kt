@@ -191,6 +191,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         active = this
+        setMediaNotificationProvider(PlaybackNotificationProvider(applicationContext))
         // Route media-store URIs through the Rust host's authenticated cache/downloader.
         val dataSourceFactory = DefaultDataSource.Factory(
             this,
