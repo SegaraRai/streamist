@@ -164,6 +164,11 @@
 
   @variant motion-safe {
     transition: var(--ambient-transition);
+
+    &[data-ambience-slow="true"] {
+      transition-duration: 2s;
+      transition-timing-function: ease-in-out;
+    }
   }
 }
 
@@ -179,6 +184,11 @@
 
   @variant motion-safe {
     transition: var(--ambient-transition);
+
+    &[data-ambience-slow="true"] {
+      transition-duration: 2s;
+      transition-timing-function: ease-in-out;
+    }
   }
 }
 

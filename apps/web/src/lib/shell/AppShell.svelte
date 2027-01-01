@@ -133,16 +133,28 @@
 
   // Ambient colors of the sticky header: those of the collection that the page shows, so that they
   // continue its hero, and elsewhere those of the current track.
+  let ambienceWasOfCollection = false;
   const pageAmbience = $derived.by(() => {
     const artwork = pageHeader.info?.artwork;
+    const track = app.player.current;
+    // Another track changes the colors under a page that stays, which must not draw the eye. Another
+    // page changes them along with everything else, and then they must not lag behind.
+    const slow = !artwork && Boolean(track) && !ambienceWasOfCollection;
+    ambienceWasOfCollection = Boolean(artwork);
     if (artwork) {
-      return ambientPaletteStyle({
-        accent: artwork.accent,
-        palette: artwork.artwork?.palette,
-        seed: collectionKey(artwork),
-      });
+      return {
+        slow,
+        style: ambientPaletteStyle({
+          accent: artwork.accent,
+          palette: artwork.artwork?.palette,
+          seed: collectionKey(artwork),
+        }),
+      };
     }
-    return app.player.current ? trackAmbienceStyle(app.player.current) : accentAmbienceStyle;
+    return {
+      slow,
+      style: track ? trackAmbienceStyle(track) : accentAmbienceStyle,
+    };
   });
 
   function updateHeaderCover() {
@@ -632,18 +644,23 @@
   >
     {#if !playbackRoute && !COLLECTION_ROUTE.test(currentRoute)}
       <!-- What follows in the page is positioned, so that it is above this. -->
-      <div {...style("page-glow", style.forward({ style: pageAmbience }))} aria-hidden="true"></div>
+      <div
+        {...style("page-glow", style.forward({ style: pageAmbience.style }))}
+        aria-hidden="true"
+        data-ambience-slow={pageAmbience.slow}
+      ></div>
     {/if}
     <header
       {...style(
         "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 app-header",
         "max-shell:px-4",
         { "--header-cover": headerCover },
-        style.forward({ style: pageAmbience }),
+        style.forward({ style: pageAmbience.style }),
       )}
+      hidden={playbackRoute}
+      data-ambience-slow={pageAmbience.slow}
       data-app-header
       data-title-bar-content
-      hidden={playbackRoute}
     >
       <!-- The buttons and the title look low in the title bar when they are exactly centered, so there
            they are 1px higher, as the logo is. -->
