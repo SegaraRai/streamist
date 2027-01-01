@@ -27,6 +27,9 @@ const PROBLEMS = {
   metadata_response_type: "The client must use the code response type",
   metadata_redirect_uris:
     "The client's metadata document registers no HTTPS or loopback redirect URI",
+  invalid_request: "The client must send response_type=code, state and a PKCE S256 challenge",
+  invalid_target: "The client must request exactly this server's MCP endpoint as the resource",
+  invalid_scope: "The client requested an unknown scope",
 } as const;
 
 export type AuthorizationProblem = keyof typeof PROBLEMS;

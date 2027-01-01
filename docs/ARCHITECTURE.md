@@ -54,9 +54,11 @@ according to `Cache-Control` (clamped between 5 minutes and 24 hours), and grant
 same scope eligibility as Streamist's own MCP client. The consent page displays the document
 URL's host alongside the claimed client name and indicates when the client runs locally (loopback
 redirects only). The apps and CLI pass their device name in `device_name`, which the consent page
-pre-fills as the grant name. Requests with an untrusted client or redirect URI are never
-redirected back; the user remains on `/oauth/error`, which accepts only fixed error codes,
-hostnames, and the correlation ID in its query parameters. The CLI and Windows app conclude the
+pre-fills as the grant name. Requests with an untrusted client or redirect URI, and invalid
+requests from third-party clients, are never redirected back; the user remains on `/oauth/error`,
+which accepts only fixed error codes, hostnames, and the correlation ID in its query parameters.
+A third-party client's redirect URI is followed only after the user answers the consent page,
+so that a link cannot use the instance as an open redirector. The CLI and Windows app conclude the
 browser flow at `/oauth/done` after obtaining tokens. Dynamic client registration is not
 supported. Authorization codes and tokens are stored as hashes, refresh tokens rotate on every
 use, and token reuse revokes the grant. Refresh tokens never enter a WebView: they are stored in

@@ -101,7 +101,12 @@ describe("cached metadata documents", () => {
 });
 
 describe("authorizing metadata clients", () => {
-  const authorize = (env: Env, redirectUri: string, cookie?: string) =>
+  const authorize = (
+    env: Env,
+    redirectUri: string,
+    cookie?: string,
+    changes: Record<string, string> = {},
+  ) =>
     oauth.request(
       "/authorize?" +
         new URLSearchParams({
@@ -112,6 +117,7 @@ describe("authorizing metadata clients", () => {
           code_challenge: "a".repeat(43),
           state: "opaque",
           resource: `${origin}/mcp`,
+          ...changes,
         }).toString(),
       cookie ? { headers: { cookie } } : {},
       env,
@@ -192,6 +198,38 @@ describe("authorizing metadata clients", () => {
 
       const refused = await authorize(env, "https://attacker.example/callback", cookie);
       expect(refused.headers.get("location")).toContain("/oauth/error?problem=redirect_uri");
+    } finally {
+      db.close();
+    }
+  });
+
+  it("keeps the user on this instance when a request with a registered redirect URI is invalid", async () => {
+    const { db, env } = accounts();
+    try {
+      const cookie = await signedInCookie(db);
+      const redirectUri = "https://agent.example/callback";
+      vi.stubGlobal(
+        "fetch",
+        serve([
+          () =>
+            Response.json({
+              ...document,
+              redirect_uris: [redirectUri],
+            }),
+        ]),
+      );
+      for (const [problem, changes] of [
+        ["invalid_request", { code_challenge_method: "plain" }],
+        ["invalid_request", { state: "" }],
+        ["invalid_target", { resource: "https://other.example/mcp" }],
+        ["invalid_scope", { scope: "unknown" }],
+      ] as const) {
+        const response = await authorize(env, redirectUri, cookie, changes);
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(
+          `${origin}/oauth/error?problem=${problem}&client=agent.example&redirect=agent.example`,
+        );
+      }
     } finally {
       db.close();
     }

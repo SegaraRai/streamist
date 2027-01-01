@@ -521,8 +521,8 @@ function hostOf(value: string | undefined): string | undefined {
 }
 
 /**
- * Rejects an authorization request for an untrusted client or redirect URI by redirecting the user
- * to this instance's OAuth error page instead of the untrusted client.
+ * Rejects an authorization request by redirecting the user to this instance's OAuth error page
+ * instead of an untrusted client or redirect URI.
  */
 function refuseAuthorization(
   context: Context<OAuthEnv>,
@@ -553,9 +553,41 @@ function refuseAuthorization(
   });
 }
 
+/**
+ * Rejects an invalid request whose client and redirect URI are valid. Built-in clients receive the
+ * OAuth error. Anyone can publish a metadata document, so redirecting to its URI without the user's
+ * action would make this instance an open redirector (RFC 9700, section 4.11.2).
+ */
+function refuseRequest(
+  context: Context<OAuthEnv>,
+  client: OAuthClient,
+  error: "invalid_request" | "invalid_target" | "invalid_scope",
+  description: string,
+): Response {
+  if ("metadata" in client) {
+    return refuseAuthorization(context, {
+      problem: error,
+    });
+  }
+  const { redirect_uri: redirectUri = "", state = "" } = context.req.query();
+  return Response.redirect(
+    withState(redirectUri, {
+      error,
+      error_description: description,
+      state,
+    }),
+    302,
+  );
+}
+
 const limitAuthorization = defineMiddleware<OAuthEnv>(async (context, next) => {
   const refusal = await limitOAuth(context, next);
-  return refusal ? refuseAuthorization(context, { problem: "rate_limited" }) : undefined;
+  if (refusal) {
+    return refuseAuthorization(context, {
+      problem: "rate_limited",
+    });
+  }
+  return undefined;
 });
 
 oauth.get("/authorize", limitAuthorization, async (context) => {
@@ -563,7 +595,9 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
   const native = clientById(query.client_id ?? null);
   const isMetadata = !native && isMetadataClientId(query.client_id, context.env.APP_ORIGIN);
   if (!native && !isMetadata) {
-    return refuseAuthorization(context, { problem: "unknown_client" });
+    return refuseAuthorization(context, {
+      problem: "unknown_client",
+    });
   }
   const user = await sessionUser(context.req.raw, context.env);
   if (!user && isMetadata) {
@@ -584,7 +618,9 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
   if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
-    return refuseAuthorization(context, { problem: "redirect_uri" });
+    return refuseAuthorization(context, {
+      problem: "redirect_uri",
+    });
   }
   if (
     query.response_type !== "code" ||
@@ -594,13 +630,11 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
     !query.state ||
     query.state.length > 512
   ) {
-    return Response.redirect(
-      withState(redirectUri, {
-        error: "invalid_request",
-        error_description: "Authorization Code, state, and PKCE S256 are required",
-        state: query.state ?? "",
-      }),
-      302,
+    return refuseRequest(
+      context,
+      client,
+      "invalid_request",
+      "Authorization Code, state, and PKCE S256 are required",
     );
   }
   const remote = remoteClient(client);
@@ -610,25 +644,11 @@ oauth.get("/authorize", limitAuthorization, async (context) => {
       context.req.queries("resource")?.length !== 1 ||
       query.resource !== new URL("/mcp", context.env.APP_ORIGIN).href)
   ) {
-    return Response.redirect(
-      withState(redirectUri, {
-        error: "invalid_target",
-        error_description: "Invalid OAuth resource",
-        state: query.state,
-      }),
-      302,
-    );
+    return refuseRequest(context, client, "invalid_target", "Invalid OAuth resource");
   }
   const scope = requestedScope(client, query.scope);
   if (!scope) {
-    return Response.redirect(
-      withState(redirectUri, {
-        error: "invalid_scope",
-        error_description: "The requested scope is not supported",
-        state: query.state,
-      }),
-      302,
-    );
+    return refuseRequest(context, client, "invalid_scope", "The requested scope is not supported");
   }
   if (!user) {
     const returnTo = `${context.req.path}?${new URL(context.req.url).searchParams.toString()}`;
@@ -855,7 +875,10 @@ oauth.post("/token", limitOAuth, async (context) => {
         dpopJkt,
       });
       announceAccount(context, row.user_id);
-      return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
+      return context.json(pair, 200, {
+        "cache-control": "no-store",
+        pragma: "no-cache",
+      });
     } catch {
       return oauthError("invalid_grant", "Authorization code was already used");
     }
@@ -941,7 +964,9 @@ oauth.post("/revoke", limitOAuth, async (context) => {
     await revokeGrant(context, refresh.grant_id, refresh.user_id);
     announceAccount(context, refresh.user_id);
   }
-  return context.body(null, 200, { "cache-control": "no-store" });
+  return context.body(null, 200, {
+    "cache-control": "no-store",
+  });
 });
 
 export function oauthAuthorizationServerMetadata(
