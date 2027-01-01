@@ -1,5 +1,24 @@
 # @streamist/web
 
+## 0.16.0
+
+### Minor Changes
+
+- On Windows and Android, the web app now offers a download for the native Streamist app under Settings → This device, with a dismissible link in the navigation sidebar. On Windows, the Import page also notes that the Windows app supports local transcoding.
+
+### Patch Changes
+
+- The `streamist` guide now explains how playback moves between devices and what profiles are for, including how to play different music on two devices with one account.
+
+- The artwork on an album, artist or playlist page and the cover at the top of the home page now shrink while you hold them to open the menu, as the cards in lists do.
+
+- On touch screens, swiping up or down from the seek bar no longer seeks in the track: it turns the page of the full player or closes it, as it does elsewhere. Only a tap or a sideways drag seeks, and the area around the seek bar and the volume slider that reacts to touch is smaller.
+
+- Updated dependencies:
+  - @streamist/client@0.16.0
+  - @streamist/core@0.16.0
+  - @streamist/player@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes

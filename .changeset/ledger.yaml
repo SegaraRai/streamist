@@ -67,6 +67,10 @@
   intents:
     - famous-elephants-swim
     - lost-answers-return
+"@streamist/api@0.16.0":
+  dir: apps/api
+  intents:
+    - calm-rooms-play
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -804,6 +808,13 @@
     - rich-sheets-win
     - shiny-stars-yell
     - steady-sheets-rest
+"@streamist/web@0.16.0":
+  dir: apps/web
+  intents:
+    - calm-rooms-play
+    - near-apps-wait
+    - soft-covers-press
+    - steady-seeks-stay
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:

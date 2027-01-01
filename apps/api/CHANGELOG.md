@@ -1,5 +1,14 @@
 # @streamist/api
 
+## 0.16.0
+
+### Patch Changes
+
+- The `streamist` guide now explains how playback moves between devices and what profiles are for, including how to play different music on two devices with one account.
+
+- Updated dependencies:
+  - @streamist/core@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes
