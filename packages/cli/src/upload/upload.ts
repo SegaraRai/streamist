@@ -12,7 +12,7 @@ import {
   LocalTransformItemsResponseSchema,
   SignUploadPartsResponseSchema,
 } from "@streamist/core/api";
-import { detectCueSheetEncoding, parseCueSheet, type CueTextEncoding } from "@streamist/core/cue";
+import { parseCueSheet, type CueSheetDecoding, type CueTextEncoding } from "@streamist/core/cue";
 import { ImportPlanError, planImport, type ImportPlanProblem } from "@streamist/core/import-plan";
 import {
   planUploadParts,
@@ -54,6 +54,8 @@ export interface UploadPlan {
   leftOut: string[];
   /** Audio files skipped as alternate-format duplicates of audio referenced by a CUE sheet. */
   copies: string[];
+  /** CUE sheets skipped because a more detailed one references the same audio. */
+  spareCueSheets: string[];
 }
 
 /**
@@ -62,13 +64,12 @@ export interface UploadPlan {
  */
 export function cueEncoding(
   name: string,
-  bytes: Uint8Array,
+  decoding: CueSheetDecoding,
   requested: CueTextEncoding | undefined,
 ): CueTextEncoding {
   if (requested) {
     return requested;
   }
-  const decoding = detectCueSheetEncoding(bytes);
   if (decoding.confident) {
     return decoding.encoding;
   }
@@ -131,7 +132,7 @@ export async function planSources(
     }),
   );
   const plan = await planImport(files, {
-    cueEncoding: (name, bytes) => cueEncoding(name, bytes, options.cueEncoding),
+    cueEncoding: (name, decoding) => cueEncoding(name, decoding, options.cueEncoding),
     oneAlbum: options.oneAlbum || kind === "cueSheet",
   }).catch((error: unknown) => {
     throw error instanceof ImportPlanError ? new Error(problemMessage(error.problem)) : error;
@@ -153,12 +154,14 @@ export async function planSources(
       sources: sources.slice(0, 1),
       leftOut: [],
       copies: [],
+      spareCueSheets: [],
     };
   }
   return {
     sources,
     leftOut: plan.leftOut.map(({ path }) => path),
     copies: plan.copies.map(({ path }) => path),
+    spareCueSheets: plan.spareCueSheets.map(({ path }) => path),
   };
 }
 

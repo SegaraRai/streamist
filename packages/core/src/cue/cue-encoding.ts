@@ -6,6 +6,7 @@ import {
   detectTextEncoding,
   type TextDecoding,
 } from "../text/text-encoding.ts";
+import { resolveCueReference } from "./cue-selection.ts";
 import { parseCueSheet } from "./cue.ts";
 
 /** Supported CUE sheet text encodings, ordered by tie-breaking priority. */
@@ -30,6 +31,41 @@ function parses(text: string): boolean {
 /** Detects the encoding of a CUE sheet from raw bytes and returns candidate decodings. */
 export function detectCueSheetEncoding(bytes: ArrayBuffer | ArrayBufferView): CueSheetDecoding {
   return detectTextEncoding(bytes, parses);
+}
+
+/**
+ * Narrows a decoding to the readings whose `FILE` references all name one of the files next to the
+ * CUE sheet. Returns it unchanged if no reading does.
+ */
+export function matchCueSheetDecoding(
+  decoding: CueSheetDecoding,
+  files: ReadonlyArray<{ name: string; type?: string }>,
+): CueSheetDecoding {
+  const readings = decoding.readings.filter(({ text }) => referencesExist(text, files));
+  const [best] = readings;
+  if (!best) {
+    return decoding;
+  }
+  return {
+    ...best,
+    confident: readings.length === 1 || (decoding.confident && best === decoding.readings[0]),
+    readings,
+  };
+}
+
+function referencesExist(
+  text: string,
+  files: ReadonlyArray<{ name: string; type?: string }>,
+): boolean {
+  try {
+    const references = parseCueSheet(text).files;
+    return (
+      references.length > 0 &&
+      references.every(({ filename }) => resolveCueReference(filename, files).status !== "missing")
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**

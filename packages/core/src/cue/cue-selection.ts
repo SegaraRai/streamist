@@ -1,4 +1,5 @@
 import { fileStem, leafName, uploadKind } from "../media/upload-formats.ts";
+import type { CueSheet } from "./cue.ts";
 
 type CueReferenceResolution<T> =
   | { status: "matched"; file: T }
@@ -41,3 +42,39 @@ export function resolveCueReference<T extends { name: string; type?: string }>(
     status: "missing",
   };
 }
+
+/**
+ * Sorts CUE sheets of the same audio from the most detailed to the least. Index points and gaps
+ * count first because, unlike metadata, they cannot be added in the library later.
+ */
+export function compareCueDetail(left: CueSheet, right: CueSheet): number {
+  return positionCount(right) - positionCount(left) || metadataCount(right) - metadataCount(left);
+}
+
+function positionCount({ files }: CueSheet): number {
+  return files
+    .flatMap(({ tracks }) => tracks)
+    .reduce(
+      (count, { indexes, pregapFrames, postgapFrames }) =>
+        count + indexes.length + countPresent([pregapFrames, postgapFrames]),
+      0,
+    );
+}
+
+function metadataCount(sheet: CueSheet): number {
+  return [sheet, ...sheet.files.flatMap(({ tracks }) => tracks)].reduce(
+    (count, { title, performer, songwriter, rems, ...own }) =>
+      count +
+      countPresent([
+        title,
+        performer,
+        songwriter,
+        "isrc" in own ? own.isrc : own.catalog,
+        ...rems.map(({ value }) => value),
+      ]),
+    0,
+  );
+}
+
+const countPresent = (values: ReadonlyArray<string | number | null>) =>
+  values.filter((value) => value !== null && value !== "").length;

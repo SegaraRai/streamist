@@ -39,11 +39,12 @@ const cue = (file: string, title = "Album") =>
 
 describe("planning import sources", () => {
   const planned = async (path: string, options?: Parameters<typeof planSources>[1]) => {
-    const { sources, leftOut, copies } = await planSources(path, options);
+    const { sources, leftOut, copies, spareCueSheets } = await planSources(path, options);
     return {
       sources: sources.map(({ label, files }) => [label, files.map((file) => basename(file.path))]),
       leftOut: leftOut.map((file) => basename(file)),
       copies: copies.map((file) => basename(file)),
+      spareCueSheets: spareCueSheets.map((file) => basename(file)),
     };
   };
 
@@ -73,6 +74,7 @@ describe("planning import sources", () => {
       ],
       leftOut: [],
       copies: [],
+      spareCueSheets: [],
     });
   });
 
@@ -81,6 +83,7 @@ describe("planning import sources", () => {
       "1.flac": flac("ALBUM=First"),
       "2.flac": flac("ALBUM=Second"),
       "a.cue": cue("a.wav", "A"),
+      "a.old.cue": cue("a.wav", ""),
       "a.wav": "audio",
       "a.flac": "audio",
       "b.cue": cue("b.wav", "B"),
@@ -91,7 +94,11 @@ describe("planning import sources", () => {
       ["A", ["a.cue", "a.wav"]],
       ["B", ["b.cue", "b.wav"]],
     ];
-    const skipped = { leftOut: ["cover.jpg"], copies: ["a.flac"] };
+    const skipped = {
+      leftOut: ["cover.jpg"],
+      copies: ["a.flac"],
+      spareCueSheets: ["a.old.cue"],
+    };
     expect(await planned(directory)).toEqual({
       sources: [...discs, ["First", ["1.flac"]], ["Second", ["2.flac"]]],
       ...skipped,
@@ -116,6 +123,7 @@ describe("planning import sources", () => {
     const nothing = {
       leftOut: [],
       copies: [],
+      spareCueSheets: [],
     };
     expect(await planned(join(directory, "disc.cue"))).toEqual({
       sources: [["Album", ["disc.cue", "disc.wav"]]],

@@ -59,6 +59,9 @@ The path is a CUE sheet, an audio file or a directory. `--dry-run` shows the pla
 uploading:
 
 - Each CUE sheet becomes one import, with the audio it names, even if the file extension differs.
+- When multiple CUE sheets in a directory reference the same audio, the one with the most index
+  points and gaps is used (breaking ties by metadata count). The others are skipped and reported by
+  the CLI. To use a specific CUE sheet, pass its path instead of the directory.
 - Loose audio not referenced by any CUE sheet is split into one import per album based on file tags.
   Albums with the same title are kept separate if their album artists differ, and files without an
   album title are grouped into one import. With `--album`, all files are added to the specified
@@ -79,8 +82,9 @@ uploading:
 | `--album ID`, `--disc N`  | Add the tracks to an existing album                                                        |
 | `--cue-encoding ENCODING` | The text encoding of the CUE sheets, such as `shift_jis`, when it cannot be told from them |
 
-If the encoding of a CUE sheet is unclear, the upload stops and shows how each candidate reads, so
-you can pick the right one.
+If the encoding of a CUE sheet is unclear, the one in which it names existing audio files is used. If
+that does not settle it, the upload stops and shows how each candidate reads, so you can pick the
+right one.
 
 Each import prints its job ID. Follow it with `streamist job get JOB_ID`, list recent ones with
 `streamist job list`, and try failed files again with `streamist job retry JOB_ID`.

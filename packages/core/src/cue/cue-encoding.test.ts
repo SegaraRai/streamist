@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeCueSheet, detectCueSheetEncoding } from "./cue-encoding.ts";
+import { decodeCueSheet, detectCueSheetEncoding, matchCueSheetDecoding } from "./cue-encoding.ts";
 
 /** Builds an ASCII CUE sheet whose TITLE value contains the given raw bytes. */
 function sheet(title: number[]): Uint8Array {
@@ -63,6 +63,41 @@ describe("CUE sheet encoding detection", () => {
     expect(decoding).toMatchObject({ encoding: "shift_jis", confident: false });
     expect(decoding.text).toContain("漢字");
     expect(decoding.readings.map(({ encoding }) => encoding)).toContain("gbk");
+  });
+});
+
+describe("matching a CUE sheet's encoding to the files next to it", () => {
+  // "漢字" in Shift_JIS, which reads as "娍帤" in GBK.
+  const kanji = new Uint8Array([0x8a, 0xbf, 0x8e, 0x9a]);
+  const named = (reference: BlobPart) =>
+    new Blob([
+      'TITLE "',
+      kanji,
+      '"\nFILE "',
+      reference,
+      '.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n',
+    ])
+      .arrayBuffer()
+      .then(detectCueSheetEncoding);
+
+  it("settles on the only reading that names an existing file", async () => {
+    const decoding = await named(kanji);
+    expect(decoding.confident).toBe(false);
+    for (const [name, encoding] of [
+      ["漢字.flac", "shift_jis"],
+      ["娍帤.wav", "gbk"],
+    ] as const) {
+      const matched = matchCueSheetDecoding(decoding, [{ name: "other.wav" }, { name }]);
+      expect(matched).toMatchObject({ encoding, confident: true });
+      expect(matched.readings).toHaveLength(1);
+    }
+  });
+
+  it("stays unclear when the filename reads the same in every encoding or matches no file", async () => {
+    const ascii = await named("disc");
+    expect(matchCueSheetDecoding(ascii, [{ name: "disc.wav" }])).toEqual(ascii);
+    const missing = await named(kanji);
+    expect(matchCueSheetDecoding(missing, [{ name: "other.wav" }])).toEqual(missing);
   });
 });
 

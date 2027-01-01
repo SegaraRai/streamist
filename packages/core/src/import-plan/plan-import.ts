@@ -1,6 +1,12 @@
-import { decodeCueSheet, type CueTextEncoding } from "../cue/cue-encoding.ts";
-import { resolveCueReference } from "../cue/cue-selection.ts";
-import { parseCueSheet, validateCueSheet } from "../cue/cue.ts";
+import {
+  decodeCueSheet,
+  detectCueSheetEncoding,
+  matchCueSheetDecoding,
+  type CueSheetDecoding,
+  type CueTextEncoding,
+} from "../cue/cue-encoding.ts";
+import { compareCueDetail, resolveCueReference } from "../cue/cue-selection.ts";
+import { parseCueSheet, validateCueSheet, type CueSheet } from "../cue/cue.ts";
 import { companionFileLimit } from "../ingest/media.ts";
 import { fileStem, uploadKind, type SourceFileKind } from "../media/upload-formats.ts";
 import { groupByAlbum } from "./album-groups.ts";
@@ -46,6 +52,8 @@ export interface ImportPlan<T> {
   leftOut: T[];
   /** Audio files skipped as alternate-format duplicates of audio referenced by a CUE sheet. */
   copies: T[];
+  /** CUE sheets skipped because a more detailed one references the same audio. */
+  spareCueSheets: T[];
 }
 
 export type ImportPlanProblem =
@@ -83,7 +91,8 @@ export class ImportPlanError extends Error {
 /**
  * Plans imports for files selected together or located in the same directory:
  *
- * - Each CUE sheet creates an import with its referenced audio files.
+ * - Each CUE sheet creates an import with its referenced audio files. When several reference the same
+ *   audio, only the most detailed one is used.
  * - Remaining audio is grouped into one import per album by file tags, skipping alternate-format
  *   duplicates of CUE-referenced audio.
  * - Artwork, logs, notes, and lyrics attach to the import with a matching filename stem, or fall back
@@ -93,7 +102,10 @@ export async function planImport<T extends ImportFile>(
   files: readonly T[],
   options: {
     /** Resolves a CUE sheet's text encoding; may prompt the user or throw to cancel. */
-    cueEncoding: (name: string, bytes: Uint8Array) => CueTextEncoding | Promise<CueTextEncoding>;
+    cueEncoding: (
+      name: string,
+      decoding: CueSheetDecoding,
+    ) => CueTextEncoding | Promise<CueTextEncoding>;
     /** Group all loose audio into a single import without reading album tags. */
     oneAlbum?: boolean | undefined;
   },
@@ -109,12 +121,35 @@ export async function planImport<T extends ImportFile>(
       kind: uploadKind(named),
     };
   });
+  const cueSheets = await Promise.all(
+    candidates
+      .filter(({ kind }) => kind === "cueSheet")
+      .map(async ({ file }) => {
+        const bytes = new Uint8Array(await file.content.arrayBuffer());
+        const decoding = matchCueSheetDecoding(detectCueSheetEncoding(bytes), candidates);
+        return {
+          file,
+          bytes,
+          decoding,
+          cue: parseCueSheet(decoding.text),
+        };
+      }),
+  );
+  // Deduplicate using detected encodings first to avoid prompting for CUE sheets that will be skipped.
+  const confirmed = [];
+  for (const { file, bytes, decoding } of mostDetailed(cueSheets)) {
+    const textEncoding = await options.cueEncoding(file.name, decoding);
+    confirmed.push({
+      file,
+      textEncoding,
+      cue: parseCueSheet(decodeCueSheet(bytes, textEncoding)),
+    });
+  }
+  // Re-check after confirming encodings, in case two CUE sheets now resolve to the same audio.
+  const used = mostDetailed(confirmed);
   const imports: ImportPlanEntry<T>[] = [];
   const claimed = new Set<T>();
-  for (const { file: cueSheet } of candidates.filter(({ kind }) => kind === "cueSheet")) {
-    const bytes = new Uint8Array(await cueSheet.content.arrayBuffer());
-    const textEncoding = await options.cueEncoding(cueSheet.name, bytes);
-    const cue = parseCueSheet(decodeCueSheet(bytes, textEncoding));
+  for (const { file: cueSheet, textEncoding, cue } of used) {
     validateCueSheet(cue);
     const planned: PlannedImportFile<T>[] = [
       {
@@ -231,7 +266,32 @@ export async function planImport<T extends ImportFile>(
     imports,
     leftOut,
     copies,
+    spareCueSheets: cueSheets
+      .map(({ file }) => file)
+      .filter((file) => !used.some((own) => own.file === file)),
   };
+}
+
+/**
+ * Selects CUE sheets to import in original order, excluding those superseded by a more detailed
+ * sheet referencing the same audio (matched by filename stem, ignoring extension).
+ */
+function mostDetailed<S extends { cue: CueSheet }>(cueSheets: readonly S[]): S[] {
+  const used = new Set<S>();
+  const stems = new Set<string>();
+  for (const cueSheet of cueSheets.toSorted((left, right) =>
+    compareCueDetail(left.cue, right.cue),
+  )) {
+    const own = cueSheet.cue.files.map(({ filename }) => fileStem(filename));
+    if (own.some((stem) => stems.has(stem))) {
+      continue;
+    }
+    used.add(cueSheet);
+    for (const stem of own) {
+      stems.add(stem);
+    }
+  }
+  return cueSheets.filter((cueSheet) => used.has(cueSheet));
 }
 
 /** Maps filename stems of CUE sheets and audio files to their corresponding import entry. */

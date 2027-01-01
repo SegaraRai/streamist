@@ -15,7 +15,7 @@ it("plans selected files as separate upload bundles", async () => {
   const files = [cue(), file("disc.wav"), file("disc.flac"), file("bonus.flac"), file("cover.jpg")];
   const [sheet, audio, copy, bonus, cover] = files;
   const choose = vi.fn();
-  const { imports, leftOut, copies } = await planSelection(files, choose);
+  const { imports, leftOut, copies, spareCueSheets } = await planSelection(files, choose);
   expect(imports.map((planned) => planned.files.map((own) => own.file))).toEqual([
     [sheet, cover, audio],
     [bonus],
@@ -23,6 +23,7 @@ it("plans selected files as separate upload bundles", async () => {
   expect(new Set(imports.map(({ sourceId }) => sourceId)).size).toBe(2);
   expect(leftOut).toEqual([]);
   expect(copies).toEqual([copy]);
+  expect(spareCueSheets).toEqual([]);
   expect(choose).not.toHaveBeenCalled();
 });
 
@@ -33,6 +34,24 @@ it("prompts for CUE sheet encoding when detection is ambiguous", async () => {
   await expect(planSelection(files, () => Promise.resolve(null))).rejects.toThrow(
     "Import cancelled",
   );
+});
+
+it("does not prompt for the encoding of a CUE sheet that a more detailed one replaces", async () => {
+  const detailed = new File(
+    [
+      'TITLE "Disc"\nPERFORMER "Artist"\nFILE "disc.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n',
+    ],
+    "disc.tag.cue",
+  );
+  const unclear = cue(unclearTitle);
+  const choose = vi.fn();
+  const { imports, spareCueSheets } = await planSelection(
+    [unclear, detailed, file("disc.wav")],
+    choose,
+  );
+  expect(imports.map((planned) => planned.files[0]!.file)).toEqual([detailed]);
+  expect(spareCueSheets).toEqual([unclear]);
+  expect(choose).not.toHaveBeenCalled();
 });
 
 it("reports localized errors for invalid selections", async () => {

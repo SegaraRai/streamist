@@ -37,7 +37,7 @@ export function registerUpload(program: Command) {
     .option("--dry-run", "Print the planned sources without uploading")
     .action(async (input, options, command) => {
       const ctx = contextOf(command);
-      const { sources, leftOut, copies } = await planSources(input, {
+      const { sources, leftOut, copies, spareCueSheets } = await planSources(input, {
         cueEncoding: options.cueEncoding,
         oneAlbum: options.album !== undefined,
       });
@@ -52,6 +52,11 @@ export function registerUpload(program: Command) {
       if (copies.length > 0) {
         ctx.out.warn(
           `Skipped duplicate audio referenced by a CUE sheet in another format: ${names(copies)}`,
+        );
+      }
+      if (spareCueSheets.length > 0) {
+        ctx.out.warn(
+          `Skipped CUE sheets less detailed than another for the same audio: ${names(spareCueSheets)}`,
         );
       }
       if (lyrics.length > 0) {

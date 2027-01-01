@@ -32,6 +32,7 @@
   let selectionError = $state<UiMessage | null>(null);
   let leftOut = $state.raw<File[]>([]);
   let copies = $state.raw<File[]>([]);
+  let spareCueSheets = $state.raw<File[]>([]);
   let readingTags = $state(false);
 
   // On client-side navigation, render existing jobs from `app` and keep them updated.
@@ -64,6 +65,7 @@
     selectionError = null;
     leftOut = [];
     copies = [];
+    spareCueSheets = [];
     if (!canImport) {
       selectionError = readinessMessage ?? msg`Media processing is temporarily unavailable.`;
       return;
@@ -87,6 +89,7 @@
           planned.push(...selection.imports);
           leftOut = [...leftOut, ...selection.leftOut];
           copies = [...copies, ...selection.copies];
+          spareCueSheets = [...spareCueSheets, ...selection.spareCueSheets];
         } catch (error) {
           // Continue planning remaining folders if one folder fails.
           selectionError = errorMessage(error, msg`Upload failed`);
@@ -210,7 +213,7 @@
       {$t`Reading file tags…`}
     </p>
   {/if}
-  {#if leftOut.length || copies.length}
+  {#if leftOut.length || copies.length || spareCueSheets.length}
     <div
       {...style(
         "grid mt-4 p-4 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 bg-raised rounded-xl border border-line select-text",
@@ -229,6 +232,10 @@
           copies,
           $t`These files match the name of audio referenced by a CUE sheet in a different format, so they were skipped as duplicates.`,
         )}
+        {@render skippedFiles(
+          spareCueSheets,
+          $t`Another CUE sheet with more detail references the same audio, so these were skipped.`,
+        )}
       </div>
       <button
         {...style("button-icon")}
@@ -237,6 +244,7 @@
         onclick={() => {
           leftOut = [];
           copies = [];
+          spareCueSheets = [];
         }}
       >
         <span {...style("icon-lucide--x")} aria-hidden="true"></span>

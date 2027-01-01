@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { LIMITS } from "../limits.ts";
 import { planImport, type ImportFile } from "./plan-import.ts";
@@ -25,7 +25,7 @@ function tagged(name: string, album: string): ImportFile {
 }
 
 async function plan(files: ImportFile[], oneAlbum = false) {
-  const { imports, leftOut, copies } = await planImport(files, {
+  const { imports, leftOut, copies, spareCueSheets } = await planImport(files, {
     cueEncoding: () => "utf-8",
     oneAlbum,
   });
@@ -34,6 +34,7 @@ async function plan(files: ImportFile[], oneAlbum = false) {
     imports: imports.map(({ title, files: own }) => [title, names(own.map(({ file }) => file))]),
     leftOut: names(leftOut),
     copies: names(copies),
+    ...(spareCueSheets.length > 0 ? { spareCueSheets: names(spareCueSheets) } : {}),
   };
 }
 
@@ -159,6 +160,59 @@ describe("CUE sheets", () => {
       leftOut: [],
       copies: ["Disc.tak"],
     });
+  });
+
+  it("uses the most detailed of the CUE sheets that reference the same audio", async () => {
+    const plain = cue("Disc");
+    const detailed = cue("Disc.tag", "Disc.wav", "Album");
+    const expected = {
+      imports: [["Album", ["Disc.tag.cue", "Disc.wav"]]],
+      leftOut: [],
+      copies: [],
+      spareCueSheets: ["Disc.cue"],
+    };
+    expect(await plan([plain, detailed, text("Disc.wav")])).toEqual(expected);
+    expect(await plan([detailed, plain, text("Disc.wav")])).toEqual(expected);
+    expect(await plan([plain, detailed, text("Disc.wav"), text("Disc.flac")])).toEqual({
+      ...expected,
+      copies: ["Disc.flac"],
+    });
+  });
+
+  it("prefers index points over metadata when CUE sheets reference the same audio", async () => {
+    const titled = cue("titled", "Disc.wav", "A long album title");
+    const indexed = text(
+      "indexed.cue",
+      'FILE "Disc.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:01:00\n',
+    );
+    expect((await plan([titled, indexed, text("Disc.wav")])).spareCueSheets).toEqual([
+      "titled.cue",
+    ]);
+  });
+
+  it("prompts for encoding only for selected CUE sheets", async () => {
+    const plain = cue("Disc");
+    const detailed = cue("Disc.tag", "Disc.wav", "Album");
+    const cueEncoding = vi.fn(() => "utf-8" as const);
+    await planImport([plain, detailed, text("Disc.wav")], { cueEncoding });
+    expect(cueEncoding.mock.calls).toEqual([
+      ["Disc.tag.cue", expect.objectContaining({ encoding: "utf-8" })],
+    ]);
+  });
+
+  it("selects again when the confirmed encoding reveals that CUE sheets share audio", async () => {
+    // "汉字" in GBK, which is also valid EUC-JP.
+    const name = new Uint8Array([0xba, 0xba, 0xd7, 0xd6]);
+    const unclear: ImportFile = {
+      name: "gbk.cue",
+      content: new Blob(['FILE "', name, '.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n']),
+    };
+    const titled = cue("utf8", "汉字.wav", "Album");
+    const { imports, spareCueSheets } = await planImport([unclear, titled, text("汉字.wav")], {
+      cueEncoding: (file) => (file === "gbk.cue" ? "gbk" : "utf-8"),
+    });
+    expect(imports.map(({ title }) => title)).toEqual(["Album"]);
+    expect(spareCueSheets).toEqual([unclear]);
   });
 
   it("requires a unique matching file for each CUE reference", async () => {

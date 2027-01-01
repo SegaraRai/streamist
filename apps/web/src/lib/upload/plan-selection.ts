@@ -1,9 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import {
-  detectCueSheetEncoding,
-  type CueSheetDecoding,
-  type CueTextEncoding,
-} from "@streamist/core/cue";
+import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core/cue";
 import { ImportPlanError, planImport, type ImportPlanProblem } from "@streamist/core/import-plan";
 import { LIMITS } from "@streamist/core/limits";
 
@@ -18,6 +14,8 @@ export interface PlannedSelection {
   leftOut: File[];
   /** Audio files skipped as alternate-format duplicates of audio referenced by a CUE sheet. */
   copies: File[];
+  /** CUE sheets skipped because a more detailed one references the same audio. */
+  spareCueSheets: File[];
 }
 
 /** Partitions selected files into upload bundles, prompting when a CUE sheet's encoding is ambiguous. */
@@ -29,11 +27,13 @@ export async function planSelection(
   ) => Promise<CueTextEncoding | null>,
 ): Promise<PlannedSelection> {
   try {
-    const { imports, leftOut, copies } = await planImport(
-      files.map((content) => ({ name: content.name, content })),
+    const { imports, leftOut, copies, spareCueSheets } = await planImport(
+      files.map((content) => ({
+        name: content.name,
+        content,
+      })),
       {
-        async cueEncoding(name, bytes) {
-          const decoding = detectCueSheetEncoding(bytes);
+        async cueEncoding(name, decoding) {
           const encoding = decoding.confident
             ? decoding.encoding
             : await chooseCueEncoding(name, decoding);
@@ -54,6 +54,7 @@ export async function planSelection(
       })),
       leftOut: leftOut.map(({ content }) => content),
       copies: copies.map(({ content }) => content),
+      spareCueSheets: spareCueSheets.map(({ content }) => content),
     };
   } catch (error) {
     throw error instanceof ImportPlanError

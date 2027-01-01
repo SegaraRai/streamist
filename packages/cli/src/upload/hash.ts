@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import {
   cueFileForBinding,
   decodeCueSheet,
+  detectCueSheetEncoding,
   parseCueSheet,
   planCueFileTrackRanges,
   validateCueSheet,
@@ -116,7 +117,10 @@ export async function hashTracks(
         }
         const bytes = Buffer.from(whole.embedded_cue, "base64");
         const embedded = parseCueSheet(
-          decodeCueSheet(bytes, cueEncoding(name, bytes, options.cueEncoding)),
+          decodeCueSheet(
+            bytes,
+            cueEncoding(name, detectCueSheetEncoding(bytes), options.cueEncoding),
+          ),
         );
         validateCueSheet(embedded, {
           allowMultipleFiles: false,
