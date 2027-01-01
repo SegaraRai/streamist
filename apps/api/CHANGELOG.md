@@ -1,5 +1,16 @@
 # @streamist/api
 
+## 0.15.0
+
+### Patch Changes
+
+- A link can no longer send a signed-in user straight to another site through the sign-in of a third-party MCP client. When such a client sends an invalid authorization request, Streamist now shows the error page instead of returning to the client.
+
+- The Windows and Android apps stay signed in when the connection drops, or the device goes to sleep, just as the app renews its sign-in. Previously, the server took the app's next attempt for a stolen token and signed the device out.
+
+- Updated dependencies:
+  - @streamist/core@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

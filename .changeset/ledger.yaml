@@ -62,6 +62,11 @@
     - quiet-discs-meet
     - silent-kiwis-give
     - tidy-crabs-sing
+"@streamist/api@0.15.0":
+  dir: apps/api
+  intents:
+    - famous-elephants-swim
+    - lost-answers-return
 "@streamist/api@0.2.0":
   dir: apps/api
   intents:
@@ -247,6 +252,12 @@
     - even-previews-post
     - quiet-discs-meet
     - tidy-crabs-sing
+"@streamist/cli@0.15.0":
+  dir: packages/cli
+  intents:
+    - brief-outages-pass
+    - kanji-names-tell
+    - rich-sheets-win
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -468,6 +479,12 @@
     - shiny-tips-draw
     - today-stays-today
     - weak-pots-study
+"@streamist/native@0.15.0":
+  dir: apps/native
+  intents:
+    - calm-covers-load
+    - gentle-taps-lead
+    - quiet-phones-stay
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -776,6 +793,17 @@
   dir: apps/web
   intents:
     - tidy-knobs-line
+"@streamist/web@0.15.0":
+  dir: apps/web
+  intents:
+    - calm-glow-stays
+    - famous-elephants-swim
+    - kanji-names-tell
+    - long-search-names
+    - loud-turkeys-swim
+    - rich-sheets-win
+    - shiny-stars-yell
+    - steady-sheets-rest
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:

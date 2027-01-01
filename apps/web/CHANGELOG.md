@@ -1,5 +1,32 @@
 # @streamist/web
 
+## 0.15.0
+
+### Minor Changes
+
+- Every page now has ambient colors behind its top and in its header, from the first pixel scrolled: those of the album, artist or playlist that it shows, and elsewhere those of the current track, or the accent color when nothing is playing. They change slowly from one track to the next. Previously, the header of other pages turned plain before it took a color. The cover at the top of the home page fades into these colors instead of black.
+
+- On narrow screens such as phones, tapping the track in the player bar now opens the full player instead of the album. The artwork and the album name in the full player lead to the album, and swiping up still opens the full player. On touch screens, a long press on the track in the player bar opens the menu of the track.
+
+### Patch Changes
+
+- A link can no longer send a signed-in user straight to another site through the sign-in of a third-party MCP client. When such a client sends an invalid authorization request, Streamist now shows the error page instead of returning to the client.
+
+- When the text encoding of a CUE sheet is unclear, the importer now picks the one in which the sheet names the audio files that are actually there, and asks only if that does not settle it.
+
+- On the search page, the header names the search, as in "Results for “jazz”", and appears once the search field is out of view.
+
+- When multiple CUE sheets in a folder reference the same audio (such as `Disc.cue` and `Disc.tag.cue`), the importer now selects the one with the most index points (breaking ties by metadata count) and reports the others as skipped. Text encoding is prompted only if the selected CUE sheet's encoding is ambiguous. Previously, this either failed or imported the same recording twice when the audio existed in two formats.
+
+- On touch screens, a submenu such as Add to playlist or Export files now shows the track, album, artist or playlist it applies to at its top, as the menu it was opened from does.
+
+- On phones, a menu opened from the queue page of the full player no longer closes by itself, menus open and follow the finger with less flicker, and the full player no longer leaves a gap at the bottom when the browser hides its address bar.
+
+- Updated dependencies:
+  - @streamist/client@0.15.0
+  - @streamist/core@0.15.0
+  - @streamist/player@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

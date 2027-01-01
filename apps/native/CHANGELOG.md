@@ -1,5 +1,17 @@
 # @streamist/native
 
+## 0.15.0
+
+### Minor Changes
+
+- On Android, tapping the media notification now opens the app on the album of the track it shows, also when the track plays on another device.
+
+### Patch Changes
+
+- The Android app no longer crashes in the background when the artwork of a track finishes loading while Android does not let the app run in the foreground, for example while another device plays.
+
+- The Android app no longer forgets that you are signed in after the phone has slept. Previously, it could keep using an expired access token, delete the saved sign-in when the server refused it, and show the server selection at the next start.
+
 ## 0.14.1
 
 ## 0.14.0
