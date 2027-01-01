@@ -7,6 +7,7 @@
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionLink } from "#lib/library/collection-ref.ts";
+  import TrackActions from "#lib/library/TrackActions.svelte";
   import { scrollLock } from "#lib/shell/scroll-lock.ts";
   import { touchMove } from "#lib/shell/touch-move.ts";
   import {
@@ -16,6 +17,7 @@
   } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { actionMenuOnLongPress, openActionMenuOnPress } from "#lib/ui/context-menu.ts";
   import Slider from "#lib/ui/Slider.svelte";
 
   import type { FullPlayerView } from "./full-player.ts";
@@ -67,6 +69,7 @@
   let sheetSettling = $state(false);
   let sheetElement = $state<HTMLElement>();
   let barElement = $state<HTMLElement>();
+  let menuHost = $state<HTMLElement>();
   // True while waiting for `history.back()` to clear the shallow-routed sheet state.
   let sheetClosing = $state(false);
   /** Initial tab/section shown when the sheet opens. */
@@ -109,6 +112,9 @@
   }
 
   function openFullPlayer(view: FullPlayerView = "artwork") {
+    if (sheetSettling) {
+      return;
+    }
     sheetView = view;
     sheetOffset = innerHeight + SHEET_LIP;
     // Force layout at the off-screen start offset before animating to 0 so the transition runs.
@@ -242,6 +248,13 @@
   </div>
 {/if}
 
+<!-- Outside the element below, so that a swipe in a dialog of the menu does not open the full player. -->
+{#if playback.current}
+  <div bind:this={menuHost} {...style("absolute")}>
+    <TrackActions track={playback.current} context="player-bar" contextMenu />
+  </div>
+{/if}
+
 <div
   {@attach touchMove(trackOpenSwipe)}
   {...style("contents")}
@@ -273,18 +286,40 @@
         aria-hidden="true"
       ></span>
       <!-- Clicking the track area navigates to its album; artist links override to their artist pages.
-           Swiping up opens the full player. -->
-      <div {...style("flex min-w-0 items-center gap-3")}>
+           A narrow bar has no room for the buttons that open the full player, so there the whole
+           area opens it instead. Swiping up opens it too, and a long press opens the track's menu. -->
+      <div
+        {@attach actionMenuOnLongPress((press) => {
+          const menu = menuHost?.querySelector("[data-action-menu]");
+          if (menu) {
+            openActionMenuOnPress(menu, press);
+          }
+        })}
+        {...style("flex min-w-0 items-center gap-3 press-card")}
+      >
         <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
           {#snippet pane(track, current)}
             <div {...style("relative flex min-w-0 items-center gap-3")}>
               {#if track.albumId}
                 <a
-                  {...style("absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2")}
+                  {...style(
+                    "absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2 max-shell:hidden",
+                  )}
                   {...collectionLink(client, { kind: "album", id: track.albumId })}
                   aria-label={$t`Open ${track.album}`}
                 ></a>
               {/if}
+              <button
+                {...style(
+                  "absolute inset-0 bg-transparent rounded-ui-sm focus-visible:-outline-offset-2 shell:hidden",
+                )}
+                type="button"
+                aria-label={$t`Open full player`}
+                data-tooltip=""
+                onclick={() => {
+                  openFullPlayer();
+                }}
+              ></button>
               <span
                 {...style(
                   "flex-none pointer-events-none",
@@ -317,12 +352,15 @@
                     current && { "playback-player:": playbackTransition.for("text-artist") },
                   )}
                 >
-                  <ArtistLine
-                    {...style("pointer-events-auto")}
-                    text={track.artist}
-                    credits={track.credits}
-                    artistId={track.primaryArtistId}
-                  />
+                  <span {...style("max-shell:hidden")}>
+                    <ArtistLine
+                      {...style("pointer-events-auto")}
+                      text={track.artist}
+                      credits={track.credits}
+                      artistId={track.primaryArtistId}
+                    />
+                  </span>
+                  <span {...style("shell:hidden")}>{track.artist}</span>
                 </span>
                 {#if current}
                   <span
@@ -335,7 +373,7 @@
                 {/if}
                 <PlaybackRemoteNotice
                   {...style(
-                    "pointer-events-auto",
+                    "shell:pointer-events-auto",
                     current && { "playback-player:": playbackTransition.for("remote-notice") },
                   )}
                 />
