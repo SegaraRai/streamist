@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { mutationsApplied } from "./uploads.ts";
 
-const receipts = (...outcomes: Array<"applied" | "duplicate" | "conflict" | "rejected">) =>
+const receipts = (...outcomes: ("applied" | "duplicate" | "conflict" | "rejected")[]) =>
   outcomes.map((outcome) => ({ outcome }));
 
 describe("upload metadata mutations", () => {

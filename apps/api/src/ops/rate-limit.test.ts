@@ -20,7 +20,9 @@ function limiter(allowed: number) {
     binding: {
       async limit({ key }: { key: string }) {
         seen.push(key);
-        return { success: seen.filter((candidate) => candidate === key).length <= allowed };
+        return {
+          success: seen.filter((candidate) => candidate === key).length <= allowed,
+        };
       },
     },
   };
@@ -28,7 +30,10 @@ function limiter(allowed: number) {
 
 const principal = (clientId: string | null): Principal =>
   ({
-    user: { id: "user", durableObjectName: "library" },
+    user: {
+      id: "user",
+      durableObjectName: "library",
+    },
     scopes: new Set(),
     clientId,
     credential: clientId ? `grant:${clientId}` : "session:hash",
@@ -82,7 +87,9 @@ describe("rate limits", () => {
     app.get("*", async (context) => {
       return (await limitPrincipal(context, principal("streamist-mcp-http"))) ?? context.text("ok");
     });
-    const env = { RATE_LIMIT_AGENT: agent.binding } as Env;
+    const env = {
+      RATE_LIMIT_AGENT: agent.binding,
+    } as Env;
 
     const response = await app.request(
       markInternalRequest(new Request("http://api.test/api/library")),
@@ -116,7 +123,10 @@ describe("rate limits", () => {
     });
     const env = {
       RATE_LIMIT_PUBLIC: pub.binding,
-      ACCOUNTS: { batch: async () => [], prepare },
+      ACCOUNTS: {
+        batch: async () => [],
+        prepare,
+      },
     } as unknown as Env;
     const app = new Hono<AppEnv>();
     app.get("/api/test", authenticate, (context) => context.text("ok"));
@@ -149,9 +159,14 @@ describe("rate limits", () => {
     const prepare = vi.fn(() => {
       const bound = {
         first: async () => null,
-        all: async () => ({ results: [] }),
+        all: async () => ({
+          results: [],
+        }),
       };
-      return { ...bound, bind: () => bound };
+      return {
+        ...bound,
+        bind: () => bound,
+      };
     });
     const env = {
       APP_ORIGIN: "https://streamist.example",

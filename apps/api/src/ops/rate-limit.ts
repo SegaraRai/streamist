@@ -89,7 +89,11 @@ function ipv6Groups(address: string): number[] | null {
   if (tail === undefined ? missing !== 0 : missing < 1) {
     return null;
   }
-  const groups = [...left, ...Array<string>(tail === undefined ? 0 : missing).fill("0"), ...right];
+  const groups = [
+    ...left,
+    ...Array.from({ length: tail === undefined ? 0 : missing }, () => "0"),
+    ...right,
+  ];
   if (!groups.every((group) => /^[0-9a-f]{1,4}$/u.test(group))) {
     return null;
   }

@@ -287,7 +287,7 @@ describe("container batch contract", () => {
         histogram: [
           [600, 12],
           [606, 40],
-        ] as Array<[number, number]>,
+        ] as [number, number][],
       },
       silence: {
         audible_start_ms: 20,

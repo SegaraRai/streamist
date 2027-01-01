@@ -172,7 +172,7 @@ it("uploads an attachment to its album without a commit", async () => {
   const [albumId, sourceId, sourceFileId, attachmentId] = Array.from({ length: 4 }, () =>
     randomUUIDv7(),
   ) as [string, string, string, string];
-  const calls: Array<[string, unknown]> = [];
+  const calls: [string, unknown][] = [];
   const sent: string[] = [];
   const api: Api = {
     asProfile() {
@@ -222,7 +222,7 @@ describe("local transcoding", () => {
   const itemId = randomUUIDv7();
   const sourceFileId = randomUUIDv7();
   const owner = `local:${randomUUIDv7()}`;
-  function api(calls: Array<[string, unknown]>, status = "pending"): Api {
+  function api(calls: [string, unknown][], status = "pending"): Api {
     return {
       asProfile() {
         return this;
@@ -260,7 +260,7 @@ describe("local transcoding", () => {
   }
 
   it("claims pending items, runs the transcoder on the local file and reports the lease", async () => {
-    const calls: Array<[string, unknown]> = [];
+    const calls: [string, unknown][] = [];
     const runs: unknown[] = [];
     const count = await transcodeLocally(
       api(calls),
@@ -286,7 +286,7 @@ describe("local transcoding", () => {
   });
 
   it("releases the item as failed when the transcoder fails", async () => {
-    const calls: Array<[string, unknown]> = [];
+    const calls: [string, unknown][] = [];
     await expect(
       transcodeLocally(api(calls), jobId, new Map([[sourceFileId, "disc.flac"]]), {
         run: () => Promise.reject(new Error("ffmpeg exploded")),
@@ -299,7 +299,7 @@ describe("local transcoding", () => {
   });
 
   it("skips items that are no longer pending", async () => {
-    const calls: Array<[string, unknown]> = [];
+    const calls: [string, unknown][] = [];
     const count = await transcodeLocally(api(calls, "succeeded"), jobId, new Map(), {
       run: () => Promise.reject(new Error("unexpected run")),
     });
@@ -308,7 +308,7 @@ describe("local transcoding", () => {
   });
 
   it("runs remote-input local repair jobs with null input path and reports results", async () => {
-    const calls: Array<[string, unknown]> = [];
+    const calls: [string, unknown][] = [];
     const runs: unknown[] = [];
     const summary = await runLocalRemoteJob(api(calls), jobId, {
       run: async (input, request) => {

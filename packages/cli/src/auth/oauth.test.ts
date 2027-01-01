@@ -99,7 +99,7 @@ it("lets concurrent sessions of one account refresh once and reuse the access to
     );
     await Promise.all(sessions.map((session) => session.resume()));
     expect(await Promise.all(sessions.map((session) => session.access()))).toEqual(
-      Array(4).fill("1".repeat(43)),
+      Array.from({ length: 4 }, () => "1".repeat(43)),
     );
     expect(server.refreshed).toEqual(["c".repeat(64)]);
     expect(state.refresh).toBe("1".repeat(64));

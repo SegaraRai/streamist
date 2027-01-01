@@ -28,10 +28,10 @@ const HashResultSchema = z.object({
 /** Hashes a file, or ranges of it in CUE frames, as an import records them. */
 export type PcmHasher = (
   path: string,
-  ranges?: Array<{
+  ranges?: {
     startFrame: number;
     endFrame: number | null;
-  }>,
+  }[],
 ) => Promise<z.infer<typeof HashResultSchema>>;
 
 /** One track that importing the file would make. */

@@ -941,7 +941,7 @@ export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEnt
 
 const fixtureJob = (
   candidate: Record<string, unknown> & {
-    files: Array<Record<string, unknown> & { filename: string }>;
+    files: (Record<string, unknown> & { filename: string })[];
   },
 ): PublicJobDetail =>
   PublicJobDetailSchema.parse({
@@ -952,7 +952,13 @@ const fixtureJob = (
     ...candidate,
   });
 
-export const fixtureTrackText: Record<string, { comment: string | null; lyrics: string | null }> = {
+export const fixtureTrackText: Record<
+  string,
+  {
+    comment: string | null;
+    lyrics: string | null;
+  }
+> = {
   t1: {
     comment: null,
     lyrics:

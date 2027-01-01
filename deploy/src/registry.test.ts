@@ -25,7 +25,10 @@ const target: Repository = { origin: "https://target", name: "c/d", authorizatio
 /** Mock source and target registries where the target redirects blob uploads to another host. */
 function registries(tampered = false) {
   const stored = new Map<string, string>();
-  const uploads: Array<{ host: string; authorization: string | null }> = [];
+  const uploads: {
+    host: string;
+    authorization: string | null;
+  }[] = [];
   vi.stubGlobal("fetch", async (url: URL, init: RequestInit = {}) => {
     const key = url.pathname.replace(/^\/v2\/\w+\/\w+\//u, "");
     if (url.host === "source") {

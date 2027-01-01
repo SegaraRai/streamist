@@ -214,7 +214,10 @@ export async function uploadFile(
       }),
     ),
   );
-  const parts: Array<{ partNumber: number; etag: string }> = [];
+  const parts: {
+    partNumber: number;
+    etag: string;
+  }[] = [];
   const handle = await open(path);
   try {
     if (created.mode === "single") {

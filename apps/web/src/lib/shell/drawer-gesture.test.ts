@@ -61,7 +61,7 @@ describe("drawer gesture", () => {
         listeners.set(type, listener as (event: TouchEvent) => void),
       removeEventListener: (type: string) => listeners.delete(type),
     } as unknown as HTMLElement;
-    const progress: Array<[number, boolean]> = [];
+    const progress: [number, boolean][] = [];
     let settled: boolean | null = null;
     drawerGesture({
       enabled: true,
@@ -100,7 +100,7 @@ describe("drawer gesture", () => {
         listeners.set(type, listener as (event: TouchEvent) => void),
       removeEventListener: (type: string) => listeners.delete(type),
     } as unknown as HTMLElement;
-    const progress: Array<[number, boolean]> = [];
+    const progress: [number, boolean][] = [];
     let settled: boolean | null = null;
     let started = false;
     drawerGesture({

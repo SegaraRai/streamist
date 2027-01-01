@@ -226,7 +226,11 @@ describe("fixture Hono server", () => {
       ok: boolean;
       data: {
         status: string;
-        files: Array<{ itemId?: string; failure?: { code: string } | null; embeddedCue?: unknown }>;
+        files: {
+          itemId?: string;
+          failure?: { code: string } | null;
+          embeddedCue?: unknown;
+        }[];
       };
     };
     expect(detail.ok).toBe(true);

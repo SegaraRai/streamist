@@ -9,7 +9,7 @@ const planned = {
   artistNames: ["Unknown Artist"],
 };
 
-const album = (...tags: Array<z.input<typeof SourceTagsSchema> | null>) =>
+const album = (...tags: (z.input<typeof SourceTagsSchema> | null)[]) =>
   albumFromTags(
     tags
       .map(

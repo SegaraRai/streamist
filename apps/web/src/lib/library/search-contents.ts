@@ -68,7 +68,7 @@ export function searchContents(
   // Cache prepared search texts per library snapshot to avoid re-tokenizing on every keystroke.
   const texts = searched.get(library) ?? searchedTexts();
   searched.set(library, texts);
-  const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
+  const tagKeys = (...groups: readonly (readonly { readonly name: string }[] | undefined)[]) =>
     new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
   const collections = matchingItems(library.collections, (item) =>
     rankOf(

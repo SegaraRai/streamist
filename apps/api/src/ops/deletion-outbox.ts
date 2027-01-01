@@ -10,7 +10,10 @@ export function deletionRetryAt(now: number, attempt: number, random: number): n
 }
 
 export function nextDeletionAlarm(
-  rows: ReadonlyArray<{ nextAttemptAt: number; leaseExpiresAt: number | null }>,
+  rows: readonly {
+    nextAttemptAt: number;
+    leaseExpiresAt: number | null;
+  }[],
   now: number,
 ): number | null {
   if (rows.length === 0) {
@@ -32,7 +35,13 @@ export function deletionFailureTransition(
   currentAttempt: number,
   now: number,
   random: number,
-): { attempt: number; nextAttemptAt: number } {
+): {
+  attempt: number;
+  nextAttemptAt: number;
+} {
   const attempt = currentAttempt + 1;
-  return { attempt, nextAttemptAt: deletionRetryAt(now, attempt, random) };
+  return {
+    attempt,
+    nextAttemptAt: deletionRetryAt(now, attempt, random),
+  };
 }

@@ -391,13 +391,13 @@ export function cueFramesToMilliseconds(frames: number): number {
  * preceding track, and audio before the first INDEX 01 (e.g., a hidden track) is included in
  * the first track.
  */
-export function planCueFileTrackRanges(file: CueFile): Array<{
+export function planCueFileTrackRanges(file: CueFile): {
   track: CueTrack;
   startFrame: number;
   endFrame: number | null;
   prependSilenceFrames: number;
   appendSilenceFrames: number;
-}> {
+}[] {
   return file.tracks.map((track, index, tracks) => {
     const index01 = track.indexes.find(({ number }) => number === 1)?.frames;
     if (index01 === undefined) {

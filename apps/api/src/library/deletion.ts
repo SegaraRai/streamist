@@ -39,10 +39,10 @@ export function claimDeletionBatch(
   lib: LibraryDurableObject,
   now: number,
   owner: string,
-): Array<{
+): {
   object_key: string;
   attempt: number;
-}> {
+}[] {
   const candidates = listClaimableDeletions.runSync(lib.sql, {
     now,
     limit: DELETION_BATCH_SIZE,

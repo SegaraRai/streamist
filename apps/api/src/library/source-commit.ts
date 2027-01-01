@@ -98,7 +98,10 @@ export interface SourceCommit {
   discNumber?: number | undefined;
   files: CommittedFile[];
   /** Parsed and validated CUE sheets uploaded with this source. */
-  cueSheets: Array<{ sourceFileId: string; sheet: CueSheet }>;
+  cueSheets: {
+    sourceFileId: string;
+    sheet: CueSheet;
+  }[];
 }
 
 export interface CommittedSource {
@@ -183,12 +186,12 @@ export function commitSource(
     commit.cueSheets.map(({ sourceFileId, sheet }) => [sourceFileId, sheet]),
   );
   const boundSections = new Set<string>();
-  const audioPlans: Array<{
+  const audioPlans: {
     file: CommittedFile;
     cueFile?: CueFile;
     cue: CueSheet | null;
     tracks: ReturnType<typeof planUploadTracks>;
-  }> = [];
+  }[] = [];
   for (const file of audioFiles) {
     const binding = file.cueBinding;
     if (!binding && cueSheets.size > 0) {

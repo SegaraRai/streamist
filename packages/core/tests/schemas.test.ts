@@ -59,7 +59,7 @@ describe("wire schemas", () => {
     expect(CommitUploadSourceRequestSchema.safeParse({ sourceFileIds: [] }).success).toBe(false);
     expect(
       CommitUploadSourceRequestSchema.safeParse({
-        sourceFileIds: Array(LIMITS.filesPerImport + 1).fill(sourceId),
+        sourceFileIds: Array.from({ length: LIMITS.filesPerImport + 1 }, () => sourceId),
       }).success,
     ).toBe(false);
   });

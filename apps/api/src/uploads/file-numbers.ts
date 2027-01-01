@@ -6,18 +6,28 @@ const NUMBERED = /^(?:(\d{1,2})-)?(\d{1,3})(?!\d)/u;
  * otherwise falls back to sorted filename order. A single file is numbered only if prefixed with
  * a leading zero (to avoid misreading numeric titles); `0` leaves it unnumbered.
  */
-export function numberAudioFiles(
-  filenames: readonly string[],
-): Array<{ discNumber: number; trackNumber: number }> {
+export function numberAudioFiles(filenames: readonly string[]): {
+  discNumber: number;
+  trackNumber: number;
+}[] {
   if (filenames.length === 1) {
     const number = /^0\d{1,2}(?!\d)/u.exec(filenames[0]!)?.[0];
-    return [{ discNumber: 1, trackNumber: Number(number ?? 0) }];
+    return [
+      {
+        discNumber: 1,
+        trackNumber: Number(number ?? 0),
+      },
+    ];
   }
   const named = filenames.map((filename) => {
     const match = NUMBERED.exec(filename);
-    return match
-      ? { discNumber: Math.max(1, Number(match[1] ?? 1)), trackNumber: Number(match[2]) }
-      : null;
+    if (!match) {
+      return null;
+    }
+    return {
+      discNumber: Math.max(1, Number(match[1] ?? 1)),
+      trackNumber: Number(match[2]),
+    };
   });
   const numbers = named.flatMap((number) => (number ? [number] : []));
   const distinct = new Set(

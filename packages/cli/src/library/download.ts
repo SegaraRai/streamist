@@ -157,12 +157,12 @@ export function registerDownload(program: Command) {
         );
         return;
       }
-      const results: Array<{
+      const results: {
         entityId: string;
         path: string;
         status: "downloaded" | "skipped" | "failed";
         error?: string;
-      }> = [];
+      }[] = [];
       let done = 0;
       const queue = [...files];
       const worker = async () => {

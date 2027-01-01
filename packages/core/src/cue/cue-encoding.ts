@@ -39,7 +39,10 @@ export function detectCueSheetEncoding(bytes: ArrayBuffer | ArrayBufferView): Cu
  */
 export function matchCueSheetDecoding(
   decoding: CueSheetDecoding,
-  files: ReadonlyArray<{ name: string; type?: string }>,
+  files: readonly {
+    name: string;
+    type?: string;
+  }[],
 ): CueSheetDecoding {
   const readings = decoding.readings.filter(({ text }) => referencesExist(text, files));
   const [best] = readings;
@@ -55,7 +58,10 @@ export function matchCueSheetDecoding(
 
 function referencesExist(
   text: string,
-  files: ReadonlyArray<{ name: string; type?: string }>,
+  files: readonly {
+    name: string;
+    type?: string;
+  }[],
 ): boolean {
   try {
     const references = parseCueSheet(text).files;

@@ -25,7 +25,7 @@ function accounts() {
 }
 
 const serve =
-  (responses: Array<() => Response>, calls: string[] = []): typeof fetch =>
+  (responses: (() => Response)[], calls: string[] = []): typeof fetch =>
   async (url) => {
     calls.push(url instanceof Request ? url.url : url.toString());
     const next = responses.shift();

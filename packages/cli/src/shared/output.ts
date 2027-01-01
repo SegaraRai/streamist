@@ -47,7 +47,7 @@ export class Output {
     }
   }
 
-  fields(entries: Array<[string, unknown]>) {
+  fields(entries: [string, unknown][]) {
     const width = Math.max(...entries.map(([key]) => key.length));
     for (const [key, value] of entries) {
       if (value === undefined) {

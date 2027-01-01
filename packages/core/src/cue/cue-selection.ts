@@ -2,9 +2,17 @@ import { fileStem, leafName, uploadKind } from "../media/upload-formats.ts";
 import type { CueSheet } from "./cue.ts";
 
 type CueReferenceResolution<T> =
-  | { status: "matched"; file: T }
-  | { status: "missing" }
-  | { status: "ambiguous"; candidates: T[] };
+  | {
+      status: "matched";
+      file: T;
+    }
+  | {
+      status: "missing";
+    }
+  | {
+      status: "ambiguous";
+      candidates: T[];
+    };
 
 export function resolveCueReference<T extends { name: string; type?: string }>(
   reference: string,
@@ -76,5 +84,6 @@ function metadataCount(sheet: CueSheet): number {
   );
 }
 
-const countPresent = (values: ReadonlyArray<string | number | null>) =>
-  values.filter((value) => value !== null && value !== "").length;
+function countPresent(values: readonly (string | number | null)[]): number {
+  return values.filter((value) => value !== null && value !== "").length;
+}

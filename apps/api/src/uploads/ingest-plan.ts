@@ -11,19 +11,19 @@ export function sameDestination(original: Destination | undefined, requested: De
 }
 
 export function allPlannedArtifactsReady(
-  planned: ReadonlyArray<{
+  planned: readonly {
     artifactId: string;
     destinationObjectKey: string;
     optional?: boolean;
-  }>,
-  results: ReadonlyArray<{
+  }[],
+  results: readonly {
     artifactId: string;
     outcome: "ready" | "failed" | "discarded";
     objectKey?: string;
     byteSize?: number;
     sha256?: string;
     crc32?: number;
-  }>,
+  }[],
 ): boolean {
   if (planned.length !== results.length) {
     return false;

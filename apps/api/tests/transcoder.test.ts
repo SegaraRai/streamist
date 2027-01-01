@@ -30,7 +30,7 @@ afterEach(() => {
 
 /** A Container that answers health checks at the `healthyAfter`th and holds jobs until `finish`. */
 function fakeContainer(options: { running?: string; healthyAfter?: number } = {}) {
-  const jobs: Array<(response: Response) => void> = [];
+  const jobs: ((response: Response) => void)[] = [];
   let image = options.running ?? null;
   let probes = 0;
   const started: string[] = [];

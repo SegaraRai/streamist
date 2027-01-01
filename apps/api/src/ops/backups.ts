@@ -349,13 +349,13 @@ async function backUpEverything(
   const d1Key = `${root}/global/d1/accounts/${generation}.sql`;
   const d1Backup = await exportD1Backup(env.ACCOUNTS, env.STAGE, createdAt);
   await writeBackupObject(env.BACKUPS, d1Key, d1Backup, "application/sql");
-  const objects: Array<{
+  const objects: {
     scope: "global" | "user";
     userId?: string;
     key: string;
     sha256: string;
     size: number;
-  }> = [
+  }[] = [
     {
       scope: "global",
       key: d1Key,

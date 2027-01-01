@@ -959,7 +959,7 @@ it.each([8, 16, 32])(
         return library.takeSlot(m.itemId, owner, fence);
       });
       expect(slots.slice(0, size)).toEqual(Array.from({ length: size }, (_, i) => i));
-      expect(slots.slice(size)).toEqual(Array(limit - size).fill(null));
+      expect(slots.slice(size)).toEqual(Array.from({ length: limit - size }, () => null));
       const first = sent[0]!;
       library.releaseSlot(first.itemId, "workflow:0", 1);
       expect(library.takeSlot(sent[size]!.itemId, "workflow:" + String(size), 1)).toBe(0);
