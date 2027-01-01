@@ -268,9 +268,17 @@ condition changes, not simply because an alternative becomes popular.
   tokens stay bearer tokens: they expire after ten minutes and never leave the apps' Rust host, so
   a proof with every request would add little. Asking for one with media alone would add nothing,
   since a stolen token would still open the API. `jti` values are not stored because every token
-  request already consumes a single-use authorization code or refresh token. A software keystore
+  request also needs a single-use authorization code or refresh token. A software keystore
   key still provides binding: it cannot be exported as a file and can only be used by processes
   on that device. The CLI holds no keystore key and sends no proof, so its sign-ins stay unbound.
+- **A bound refresh token can be sent again until its replacement is used.** The answer to a renewal
+  can be lost after the server has rotated the token, for example when a phone goes to sleep, and
+  treating the next attempt as reuse signed the device out. There is no time limit, since the next
+  attempt may come hours later. This gives up little: renewing needs the device's key, and reuse of
+  a token whose replacement was used still revokes the sign-in. A captured request could be replayed
+  for the five minutes its proof is valid, which yields no lasting access because the stolen tokens
+  cannot be renewed without the key. Unbound sign-ins (the CLI and MCP clients) get no such retry,
+  because a copied token would look the same.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **The CLI signs in over SSH with a copy-paste code, not the device flow.** Because the browser

@@ -188,18 +188,19 @@ async function refreshTokenOf(response: Response): Promise<string> {
   return body.refresh_token;
 }
 
+/** Invokes `meanwhile` after refresh-token lookup and before writing the rotated token. */
+const interrupted = (env: Env, meanwhile: () => Promise<unknown> | void): Env => ({
+  ...env,
+  ACCOUNTS: {
+    prepare: (sql: string) => env.ACCOUNTS.prepare(sql),
+    batch: async (statements: D1PreparedStatement[]) => {
+      await meanwhile();
+      return env.ACCOUNTS.batch(statements);
+    },
+  } as unknown as D1Database,
+});
+
 describe("renewing a grant", () => {
-  /** Invokes `meanwhile` after refresh-token lookup and before writing the rotated token. */
-  const interrupted = (env: Env, meanwhile: () => Promise<unknown> | void): Env => ({
-    ...env,
-    ACCOUNTS: {
-      prepare: (sql: string) => env.ACCOUNTS.prepare(sql),
-      batch: async (statements: D1PreparedStatement[]) => {
-        await meanwhile();
-        return env.ACCOUNTS.batch(statements);
-      },
-    } as unknown as D1Database,
-  });
   const live = (db: DatabaseSync) =>
     db
       .prepare(
@@ -436,6 +437,103 @@ describe("DPoP-bound grants", () => {
 
       const second = await refreshTokenOf(await renew(env, first, await key.prove()));
       await refreshTokenOf(await renew(env, second, await key.prove()));
+    } finally {
+      db.close();
+    }
+  });
+
+  describe("when the answer to a renewal never arrived", () => {
+    /** Signs a device in and renews its token once, as if the device never saw the answer. */
+    async function lostRenewal() {
+      const { db, env } = accounts();
+      const key = await deviceKey();
+      const first = await refreshTokenOf(
+        await exchange(env, await authorizationCode(db), await key.prove()),
+      );
+      const lost = await refreshTokenOf(await renew(env, first, await key.prove()));
+      const grants = () => db.prepare("SELECT id FROM oauth_grants").all();
+      return { db, env, key, first, lost, grants };
+    }
+
+    it("accepts the previous token again, however often the answer is lost", async () => {
+      const { db, env, key, first } = await lostRenewal();
+      try {
+        await refreshTokenOf(await renew(env, first, await key.prove()));
+        const received = await refreshTokenOf(await renew(env, first, await key.prove()));
+        const next = await refreshTokenOf(await renew(env, received, await key.prove()));
+        await refreshTokenOf(await renew(env, next, await key.prove()));
+      } finally {
+        db.close();
+      }
+    });
+
+    it("accepts the replacement when the server handled the two attempts in reverse", async () => {
+      const { db, env, key, first, lost } = await lostRenewal();
+      try {
+        await refreshTokenOf(await renew(env, first, await key.prove()));
+        await refreshTokenOf(await renew(env, lost, await key.prove()));
+      } finally {
+        db.close();
+      }
+    });
+
+    it("revokes the grant once the replacement was used", async () => {
+      const { db, env, key, first, lost, grants } = await lostRenewal();
+      try {
+        await refreshTokenOf(await renew(env, lost, await key.prove()));
+        const reused = await renew(env, first, await key.prove());
+        expect(reused.status).toBe(400);
+        expect(await reused.json()).toMatchObject({ error: "invalid_grant" });
+        expect(grants()).toEqual([]);
+      } finally {
+        db.close();
+      }
+    });
+
+    it.each(["no key", "another key"])("revokes the grant when sent with %s", async (sender) => {
+      const { db, env, first, grants } = await lostRenewal();
+      try {
+        const proof = sender === "no key" ? undefined : await (await deviceKey()).prove();
+        expect((await renew(env, first, proof)).status).toBe(400);
+        expect(grants()).toEqual([]);
+      } finally {
+        db.close();
+      }
+    });
+
+    it("revokes an unbound grant", async () => {
+      const { db, env } = accounts();
+      try {
+        const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+        await refreshTokenOf(await renew(env, first));
+        expect((await renew(env, first)).status).toBe(400);
+        expect(db.prepare("SELECT id FROM oauth_grants").all()).toEqual([]);
+      } finally {
+        db.close();
+      }
+    });
+  });
+
+  it("asks a device to try again while its previous attempt is being handled", async () => {
+    const { db, env } = accounts();
+    try {
+      const key = await deviceKey();
+      const first = await refreshTokenOf(
+        await exchange(env, await authorizationCode(db), await key.prove()),
+      );
+      let raced = false;
+      const response = await renew(
+        interrupted(env, async () => {
+          if (!raced) {
+            raced = true;
+            await refreshTokenOf(await renew(env, first, await key.prove()));
+          }
+        }),
+        first,
+        await key.prove(),
+      );
+      expect(response.status).toBe(503);
+      await refreshTokenOf(await renew(env, first, await key.prove()));
     } finally {
       db.close();
     }

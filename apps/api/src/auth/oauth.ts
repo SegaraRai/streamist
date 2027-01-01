@@ -26,6 +26,7 @@ import insertAuthorizationRequest from "../accounts-db/auth/insert-authorization
 import insertRefreshToken from "../accounts-db/auth/insert-refresh-token.sql";
 import insertRenewedRefreshToken from "../accounts-db/auth/insert-renewed-refresh-token.sql";
 import recordGrant from "../accounts-db/auth/record-grant.sql";
+import redirectRefreshToken from "../accounts-db/auth/redirect-refresh-token.sql";
 import refuseAuthorizationRequest from "../accounts-db/auth/refuse-authorization.sql";
 import rotateRefreshToken from "../accounts-db/auth/rotate-refresh-token.sql";
 import trimUserGrants from "../accounts-db/auth/trim-user-grants.sql";
@@ -467,6 +468,8 @@ async function renewGrant(
   previous: {
     tokenHash: string;
     scope: string;
+    /** The older token the client sent because it never received `tokenHash`. */
+    resentHash: string | null;
   },
 ): Promise<TokenPair | null> {
   const { refresh, access, pair } = await newTokens(previous.scope);
@@ -480,6 +483,14 @@ async function renewGrant(
       previousTokenHash: previous.tokenHash,
     }),
     insertAccessToken.bindParams(access),
+    ...(previous.resentHash
+      ? [
+          redirectRefreshToken.bindParams({
+            replacedByHash: refresh.tokenHash,
+            tokenHash: previous.resentHash,
+          }),
+        ]
+      : []),
   ]);
   return renewed ? pair : null;
 }
@@ -896,7 +907,13 @@ oauth.post("/token", limitOAuth, async (context) => {
     if (!row || row.client_id !== clientId || row.expires_at <= Date.now()) {
       return oauthError("invalid_grant", "Refresh token is invalid or expired");
     }
-    if (row.replaced_by_hash) {
+    // A client that never received the answer to its renewal (it lost the connection, or was
+    // suspended or stopped) still holds the token from before. The bound key proves that it is the
+    // same device, so it may send that token again until it uses the replacement. Without a key, it
+    // cannot be told apart from someone who copied the token.
+    const bound = row.dpop_jkt !== null && row.dpop_jkt === dpopJkt;
+    const lostHash = bound ? row.unused_replacement_hash : null;
+    if (row.replaced_by_hash && !lostHash) {
       await revokeGrant(context, row.grant_id, row.user_id);
       return oauthError("invalid_grant", "Refresh token reuse was detected");
     }
@@ -916,14 +933,19 @@ oauth.post("/token", limitOAuth, async (context) => {
         });
       }
       pair = await renewGrant(context.env, {
-        tokenHash,
+        tokenHash: lostHash ?? tokenHash,
         scope,
+        resentHash: lostHash ? tokenHash : null,
       });
     } catch (error) {
       // Return 503 on database errors so the client retains the refresh token and retries,
       // whereas invalid_grant would sign the client out.
       console.error(structuredLog("error", "oauth.renewal_failed", diagnosticError(error)));
       return oauthError("temporarily_unavailable", "The token could not be renewed now", 503);
+    }
+    if (!pair && bound) {
+      // The device gave up on a renewal that was still running here; its next attempt sees the result.
+      return oauthError("temporarily_unavailable", "The token is being renewed", 503);
     }
     if (!pair) {
       await revokeGrant(context, row.grant_id, row.user_id);

@@ -55,8 +55,8 @@ function withoutQuery(value: string): string | null {
 
 /**
  * Validates a request's DPoP proof and returns its JWK thumbprint. Proof `jti` values are not
- * tracked because the token endpoint consumes a single-use authorization code or refresh token on
- * each request, preventing replay.
+ * tracked because a proof is useless without the authorization code or refresh token sent with it,
+ * which works only once, or for a refresh token until the device uses its replacement.
  */
 export async function dpopProof(request: Request, now = Date.now()): Promise<DpopProof> {
   const value = request.headers.get("dpop");
