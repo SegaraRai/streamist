@@ -17,9 +17,10 @@
   import { readLinksAhead } from "#lib/library/read-ahead.ts";
   import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import Player from "#lib/playback/Player.svelte";
+  import { trackAmbienceStyle } from "#lib/playback/track-ambience.ts";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
+  import { accentAmbienceStyle, ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import DiscardChangesDialog from "#lib/ui/DiscardChangesDialog.svelte";
@@ -47,6 +48,8 @@
 
   // Scroll distance over which the header fades from transparent (showing page ambience) to opaque.
   const HEADER_COVER_DISTANCE = 160;
+  // Pages with a `CollectionHero`, which draws the ambient colors behind the top of the page itself.
+  const COLLECTION_ROUTE = /^\/(?:albums|artists|playlists)\/[^/]+$/;
 
   let {
     children,
@@ -128,16 +131,18 @@
     { href: "/playlists", label: $t`Playlists`, icon: style("icon-lucide--list-music") },
   ]);
 
-  // Match the active page header's ambient palette so its backdrop extends seamlessly behind the sticky header.
+  // Ambient colors of the sticky header: those of the collection that the page shows, so that they
+  // continue its hero, and elsewhere those of the current track.
   const pageAmbience = $derived.by(() => {
     const artwork = pageHeader.info?.artwork;
-    return artwork
-      ? ambientPaletteStyle({
-          accent: artwork.accent,
-          palette: artwork.artwork?.palette,
-          seed: collectionKey(artwork),
-        })
-      : undefined;
+    if (artwork) {
+      return ambientPaletteStyle({
+        accent: artwork.accent,
+        palette: artwork.artwork?.palette,
+        seed: collectionKey(artwork),
+      });
+    }
+    return app.player.current ? trackAmbienceStyle(app.player.current) : accentAmbienceStyle;
   });
 
   function updateHeaderCover() {
@@ -616,7 +621,7 @@
       player: Boolean(app.player.current) && !playbackRoute,
     })}
     {...style(
-      "overflow-x-clip min-h-screen pb-28 bg-canvas shell-page data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
+      "relative overflow-x-clip min-h-screen pb-28 bg-canvas shell-page data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}
     inert={pageCovered}
     data-inert-managed
@@ -625,6 +630,10 @@
     data-sidebar-resizing={sidebarResizing}
     data-playback-sidebar-resizing={playbackSidebarResizing}
   >
+    {#if !playbackRoute && !COLLECTION_ROUTE.test(currentRoute)}
+      <!-- What follows in the page is positioned, so that it is above this. -->
+      <div {...style("page-glow", style.forward({ style: pageAmbience }))} aria-hidden="true"></div>
+    {/if}
     <header
       {...style(
         "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 app-header",
@@ -634,7 +643,6 @@
       )}
       data-app-header
       data-title-bar-content
-      data-glow={pageAmbience ? "artwork" : compactPageHeaderVisible ? "plain" : "none"}
       hidden={playbackRoute}
     >
       <!-- The buttons and the title look low in the title bar when they are exactly centered, so there
@@ -765,7 +773,7 @@
     {#if client.waitingRequests.unavailable > 0 || client.waitingRequests.rate_limited > 0}
       <div
         {...style(
-          "flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-muted bg-current/5 rounded-ui-sm border border-line",
+          "relative flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-muted bg-current/5 rounded-ui-sm border border-line",
         )}
         role="status"
       >
@@ -782,7 +790,7 @@
     {#if app.error}
       <div
         {...style(
-          "flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-danger bg-danger/8 rounded-ui-sm border border-danger/25",
+          "relative flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-danger bg-danger/8 rounded-ui-sm border border-danger/25",
         )}
         role="alert"
       >
@@ -802,7 +810,12 @@
         </button>
       </div>
     {/if}
-    <main bind:this={main} aria-busy={navigating.type !== null} tabindex="-1">
+    <main
+      bind:this={main}
+      {...style("relative")}
+      aria-busy={navigating.type !== null}
+      tabindex="-1"
+    >
       {@render children()}
     </main>
   </section>

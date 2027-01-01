@@ -8,42 +8,29 @@
   align-items: center;
   min-height: clamp(18rem, 35cqi, 27rem);
   padding: clamp(1.5rem, 4.6cqi, 4rem);
-  color: white;
-  background: #14161c;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      #101115 0%,
-      #101115 24%,
-      rgb(16 17 21 / 0.82) 36%,
-      rgb(16 17 21 / 0.48) 57%,
-      transparent 75%
-    );
-  }
 }
 
 @utility home-feature-compact {
   min-height: clamp(21rem, 98cqi, 29rem);
   align-items: end;
   padding: 1.35rem;
-
-  &::before {
-    background: linear-gradient(0deg, #0e1016 0%, rgb(14 16 22 / 0.74) 28%, transparent 78%);
-  }
 }
 
+/* The cover fades out into the page behind it, whose colors and theme the text over it then suits. */
 @utility home-cover {
   position: absolute;
   inset: 0 0 0 24%;
-  z-index: -2;
+  z-index: -1;
   display: grid;
   align-content: center;
+  /* Faint up to where the text ends (see `home-copy`). */
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(0 0 0 / 0.12) 16%,
+    rgb(0 0 0 / 0.34) 46%,
+    black 72%
+  );
 
   & > * {
     transform: translateY(-8%);
@@ -53,6 +40,15 @@
 @utility home-cover-compact {
   inset: 0;
   align-content: start;
+  /* Faint up to the top of a title of two lines. */
+  mask-image: linear-gradient(
+    0deg,
+    transparent,
+    rgb(0 0 0 / 0.12) 30%,
+    rgb(0 0 0 / 0.34) 50%,
+    rgb(0 0 0 / 0.7) 68%,
+    black 88%
+  );
 
   & > * {
     transform: none;

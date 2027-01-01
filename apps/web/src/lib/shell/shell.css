@@ -119,7 +119,6 @@
 }
 
 @utility app-header {
-  /* Every page has a glow behind it once scrolled: of its artwork, or of the accent color. */
   @apply ambient-hover;
   isolation: isolate;
   padding-top: var(--safe-area-top);
@@ -141,62 +140,45 @@
     }
   }
 
-  &::before,
-  &::after {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    content: "";
-    pointer-events: none;
-  }
-
   /*
    * The blur grows rather than fades in: a half transparent blur leaves what is behind it sharp,
    * and the logo unreadable over artwork.
    */
   &::before {
-    --header-ground: color-mix(
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+    /* The colors of the page's glow, as they are at its top, so that the two read as one surface. */
+    --ambient-center: 7.2rem;
+    --ambient-strength: var(--header-cover, 0);
+    @apply ambient-ground;
+    background-color: color-mix(
       in oklab,
       var(--topbar) calc(var(--header-cover, 0) * 100%),
       transparent
     );
-    background: var(--header-ground);
     backdrop-filter: blur(calc(var(--header-cover, 0) * 24px));
   }
 
-  /* The ground of `ambient-hero`, so that the two read as one surface while the hero passes. */
-  &[data-glow="artwork"]::before {
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(
-          in oklab,
-          var(--visual-dominant) calc(var(--ambient-ground) * var(--header-cover, 0)),
-          transparent
-        ),
-        transparent var(--hero-glow-inline-fade)
-      ),
-      var(--header-ground);
+  @variant motion-safe {
+    transition: var(--ambient-transition);
   }
+}
 
-  &::after {
-    background: radial-gradient(
-      ellipse var(--page-header-glow-inline-radius) var(--page-header-glow-block-radius) at
-        clamp(9rem, 24vw, 22rem) 50%,
-      color-mix(in oklab, var(--accent) 24%, transparent),
-      transparent 78%
-    );
-    opacity: 0;
-  }
-
-  &[data-glow="plain"]::after {
-    opacity: 1;
-  }
+/* The ambient colors behind the top of a page without a hero. They scroll away with the page while
+   the header, which has the same colors, comes in. */
+@utility page-glow {
+  @apply ambient-ground;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18rem;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, black 0 20%, transparent 100%);
 
   @variant motion-safe {
-    &::after {
-      transition: opacity 180ms ease;
-    }
+    transition: var(--ambient-transition);
   }
 }
 

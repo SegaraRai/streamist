@@ -115,9 +115,6 @@
     --sidebar-desktop-width: 232px;
     --playback-sidebar-desktop-width: 400px;
 
-    --page-header-glow-inline-radius: clamp(30rem, 48vw, 46rem);
-    --page-header-glow-block-radius: 8rem;
-
     --hero-glow-inline-radius: clamp(34rem, 58vw, 58rem);
     --hero-glow-block-radius: clamp(22rem, 42vw, 38rem);
     --hero-glow-inline-fade: 88%;

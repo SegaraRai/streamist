@@ -115,18 +115,18 @@
               {track.title}
             </h1>
             <p
-              {...style("truncate mt-3 text-base text-white/85", {
+              {...style("truncate mt-3 text-base text-ink/85", {
                 [home.at("width >= 32rem")]: "text-lg",
               })}
             >
-              <!-- The hero is dark in both themes, so its links keep the color of the text. -->
+              <!-- Over the cover, the links keep the color of the text, which has more contrast. -->
               <ArtistLine
                 {...style("text-inherit -outline-offset-2 actionable:afvh:text-inherit")}
                 text={track.artist}
                 credits={track.credits}
                 artistId={track.primaryArtistId}
               />
-              <span {...style("mx-2 text-white/55")}>/</span>
+              <span {...style("mx-2 text-ink/55")}>/</span>
               <a
                 {...style("-outline-offset-2 actionable:afvh:underline")}
                 {...

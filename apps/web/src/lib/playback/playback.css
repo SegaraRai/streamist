@@ -148,6 +148,26 @@
   }
 }
 
+/* The colors behind the top of a page. */
+@utility ambient-ground {
+  background-image:
+    radial-gradient(
+      ellipse var(--hero-glow-inline-radius) var(--hero-glow-block-radius) at 20%
+        var(--ambient-center, 40%),
+      color-mix(in oklab, var(--visual-accent) calc(10% * var(--ambient-strength, 1)), transparent),
+      transparent 78%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(
+        in oklab,
+        var(--visual-dominant) calc(var(--ambient-ground) * var(--ambient-strength, 1)),
+        transparent
+      ),
+      transparent var(--hero-glow-inline-fade)
+    );
+}
+
 @utility ambient-hero {
   @apply ambient-hover;
   position: relative;
@@ -166,17 +186,7 @@
 
   &::before {
     z-index: -1;
-    background:
-      radial-gradient(
-        ellipse var(--hero-glow-inline-radius) var(--hero-glow-block-radius) at 20% 40%,
-        color-mix(in oklab, var(--visual-accent) 10%, transparent),
-        transparent 78%
-      ),
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--visual-dominant) var(--ambient-ground), transparent),
-        transparent var(--hero-glow-inline-fade)
-      );
+    @apply ambient-ground;
     mask-image: linear-gradient(to bottom, black 0 68%, transparent 100%);
   }
 

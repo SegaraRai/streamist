@@ -12,9 +12,9 @@
 <div {...style(root, root.asContainer("inline-size"))} aria-busy="true">
   <div {...style("mb-4 home-feature", { [compact]: "home-feature-compact" })}>
     <div {...style("grid gap-4 home-copy", { [compact]: "home-copy-compact" })}>
-      <span {...style("h-12 w-4/5 bg-white/12 rounded-full")}></span>
-      <span {...style("h-4 w-1/2 bg-white/12 rounded-full")}></span>
-      <span {...style("mt-3 h-10 w-32 bg-white/12 rounded-ui-sm")}></span>
+      <span {...style("h-12 w-4/5 bg-raised rounded-full")}></span>
+      <span {...style("h-4 w-1/2 bg-raised rounded-full")}></span>
+      <span {...style("mt-3 h-10 w-32 bg-raised rounded-ui-sm")}></span>
     </div>
   </div>
   {#if others > 0}

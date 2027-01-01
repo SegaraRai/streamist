@@ -101,6 +101,10 @@ export function paletteBackdrop({
   return [...layers, directionalBase].join(", ");
 }
 
+/** Ambient colors for when there is no artwork to take them from: the accent color of the theme. */
+export const accentAmbienceStyle =
+  "--visual-dominant:color-mix(in oklab, var(--accent) 50%, var(--canvas));--visual-accent:var(--accent)";
+
 /**
  * Serializes ambient palette CSS custom properties (`--visual-*`) consumed by `ambient-*`
  * utilities. When `toward` is provided, linearly interpolates colors and swatch positions by
