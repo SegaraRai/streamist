@@ -22,7 +22,7 @@
   import { shown } from "#lib/loading/load.ts";
   import LoadState from "#lib/loading/LoadState.svelte";
   import { focusSearchField } from "#lib/search/search-field.ts";
-  import PageIntro from "#lib/shell/PageIntro.svelte";
+  import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { watchStorage } from "#lib/storage-sync.ts";
   import { enterList } from "#lib/ui/arrow-focus.ts";
@@ -72,6 +72,9 @@
   const searching = $derived(
     results !== null && (query !== sought || found.state.status === "partial"),
   );
+
+  /** Names the search whose results are shown, which may still be the previous one while typing. */
+  const headerTitle = $derived(results ? $t`Results for “${results.query}”` : $t`Search`);
 
   const kindLabels: Record<LibrarySearchKind, string> = $derived({
     album: $t`Albums`,
@@ -300,44 +303,47 @@
 {/snippet}
 
 <div bind:this={container} {...style("page-container page-container-wide")} data-list-group>
-  <PageIntro title={$t`Search`} />
-  <form
-    action={client.href("/search")}
-    role="search"
-    onsubmit={(event) => {
-      // Results update live as the user types; the form action provides a no-JS server fallback.
-      event.preventDefault();
-      commitSearch();
-    }}
-  >
-    <div {...style("flex items-center gap-2 border-line border-b-2 focus-within:border-accent")}>
-      <label {...style("flex min-w-0 flex-1 items-center gap-3")}>
-        <span {...style("icon-lucide--search flex-none text-xl")}></span>
-        <input
-          bind:this={field}
-          {...style("h-16 w-full min-w-0 text-xl bg-transparent border-0 outline-0")}
-          name="q"
-          autocomplete="off"
-          enterkeyhint="search"
-          placeholder={$t`Artists, albums, tracks, or playlists`}
-          data-list-field
-          data-search-input
-          onkeydown={fieldKeyDown}
-          bind:value={query}
-        />
-      </label>
-      {#if query}
-        <button
-          {...style("button-icon")}
-          type="button"
-          aria-label={$t`Clear search`}
-          onclick={clearSearch}
-        >
-          <span {...style("icon-lucide--x text-xl")}></span>
-        </button>
-      {/if}
-    </div>
-  </form>
+  <!-- The field is part of the source, so the header names the search only once the field is out of view. -->
+  <PageHeaderSource title={headerTitle}>
+    <h1 {...style("mb-8 display-title")}>{$t`Search`}</h1>
+    <form
+      action={client.href("/search")}
+      role="search"
+      onsubmit={(event) => {
+        // Results update live as the user types; the form action provides a no-JS server fallback.
+        event.preventDefault();
+        commitSearch();
+      }}
+    >
+      <div {...style("flex items-center gap-2 border-line border-b-2 focus-within:border-accent")}>
+        <label {...style("flex min-w-0 flex-1 items-center gap-3")}>
+          <span {...style("icon-lucide--search flex-none text-xl")}></span>
+          <input
+            bind:this={field}
+            {...style("h-16 w-full min-w-0 text-xl bg-transparent border-0 outline-0")}
+            name="q"
+            autocomplete="off"
+            enterkeyhint="search"
+            placeholder={$t`Artists, albums, tracks, or playlists`}
+            data-list-field
+            data-search-input
+            onkeydown={fieldKeyDown}
+            bind:value={query}
+          />
+        </label>
+        {#if query}
+          <button
+            {...style("button-icon")}
+            type="button"
+            aria-label={$t`Clear search`}
+            onclick={clearSearch}
+          >
+            <span {...style("icon-lucide--x text-xl")}></span>
+          </button>
+        {/if}
+      </div>
+    </form>
+  </PageHeaderSource>
   {#if query.trim()}
     <LoadState of={found} loading={loadingResults}>
       {#snippet children(answered)}

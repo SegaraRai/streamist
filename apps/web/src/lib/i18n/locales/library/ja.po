@@ -234,7 +234,7 @@ msgstr "アルバムが見つかりません"
 #: src/routes/(app)/albums/+page.svelte:35
 #: src/routes/(app)/artists/[id]/+page.svelte:76
 #: src/routes/(app)/artists/[id]/+page.svelte:135
-#: src/routes/(app)/search/+page.svelte:77
+#: src/routes/(app)/search/+page.svelte:80
 msgid "Albums"
 msgstr "アルバム"
 
@@ -246,7 +246,7 @@ msgstr "今日のアルバム"
 msgid "Aliases"
 msgstr "別名"
 
-#: src/routes/(app)/search/+page.svelte:360
+#: src/routes/(app)/search/+page.svelte:366
 msgid "All"
 msgstr "すべて"
 
@@ -290,11 +290,11 @@ msgstr "アーティストが見つかりません"
 
 #: src/routes/(app)/artists/+page.svelte:17
 #: src/routes/(app)/artists/+page.svelte:21
-#: src/routes/(app)/search/+page.svelte:78
+#: src/routes/(app)/search/+page.svelte:81
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/routes/(app)/search/+page.svelte:322
+#: src/routes/(app)/search/+page.svelte:327
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
@@ -374,7 +374,7 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Clear history"
 msgstr "履歴を消去"
 
-#: src/routes/(app)/search/+page.svelte:333
+#: src/routes/(app)/search/+page.svelte:338
 msgid "Clear search"
 msgstr "検索をクリア"
 
@@ -393,7 +393,7 @@ msgstr "閉じる (Esc)"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:378
+#: src/routes/(app)/search/+page.svelte:384
 msgid "Collections"
 msgstr "コレクション"
 
@@ -945,7 +945,7 @@ msgstr "ライブラリを読み込んでいます"
 #: src/routes/(app)/albums/+page.svelte:38
 #: src/routes/(app)/artists/[id]/+page.svelte:43
 #: src/routes/(app)/playlists/[id]/+page.svelte:33
-#: src/routes/(app)/search/+page.svelte:282
+#: src/routes/(app)/search/+page.svelte:285
 #: src/routes/(app)/tracks/+page.svelte:36
 msgid "Loading…"
 msgstr "読み込み中…"
@@ -1124,7 +1124,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:407
+#: src/routes/(app)/search/+page.svelte:413
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -1136,7 +1136,7 @@ msgstr "オフラインで聴ける音楽は、まだ保存されていません
 msgid "Nothing to play here yet."
 msgstr "まだ再生できるものはありません。"
 
-#: src/routes/(app)/search/+page.svelte:446
+#: src/routes/(app)/search/+page.svelte:452
 msgid "Offline, this finds the music saved on this device."
 msgstr "オフラインのときは、この端末に保存した音楽を検索します。"
 
@@ -1236,7 +1236,7 @@ msgstr "プレイリストが見つかりません"
 
 #: src/routes/(app)/playlists/+page.svelte:40
 #: src/routes/(app)/playlists/+page.svelte:44
-#: src/routes/(app)/search/+page.svelte:79
+#: src/routes/(app)/search/+page.svelte:82
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -1366,13 +1366,18 @@ msgstr "{0}を復元"
 msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
 
-#: src/routes/(app)/search/+page.svelte:348
+#: src/routes/(app)/search/+page.svelte:354
 msgid "Result type"
 msgstr "結果の種類"
 
+#. placeholder {0}: results.query
+#: src/routes/(app)/search/+page.svelte:77
+msgid "Results for “{0}”"
+msgstr "「{0}」の検索結果"
+
 #. placeholder {0}: answered.query
 #. placeholder {1}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:345
+#: src/routes/(app)/search/+page.svelte:351
 msgid "Results for “<0>{0}</0>” ({1})"
 msgstr "「<0>{0}</0>」の検索結果：{1}件"
 
@@ -1423,8 +1428,9 @@ msgstr "保存"
 msgid "Saving…"
 msgstr "保存中…"
 
-#: src/routes/(app)/search/+page.svelte:277
-#: src/routes/(app)/search/+page.svelte:303
+#: src/routes/(app)/search/+page.svelte:77
+#: src/routes/(app)/search/+page.svelte:280
+#: src/routes/(app)/search/+page.svelte:308
 msgid "Search"
 msgstr "検索"
 
@@ -1662,8 +1668,8 @@ msgstr "トラック番号"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:96
 #: src/routes/(app)/artists/[id]/+page.svelte:152
-#: src/routes/(app)/search/+page.svelte:80
-#: src/routes/(app)/search/+page.svelte:397
+#: src/routes/(app)/search/+page.svelte:83
+#: src/routes/(app)/search/+page.svelte:403
 #: src/routes/(app)/tracks/+page.svelte:28
 #: src/routes/(app)/tracks/+page.svelte:33
 msgid "Tracks"
@@ -1688,7 +1694,7 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:410
+#: src/routes/(app)/search/+page.svelte:416
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
@@ -1746,7 +1752,7 @@ msgstr "ライブラリが更新されました。もう一度プレビューし
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/routes/(app)/search/+page.svelte:443
+#: src/routes/(app)/search/+page.svelte:449
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 
