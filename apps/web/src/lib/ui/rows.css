@@ -69,10 +69,13 @@
   }
 }
 
+/* A card shrinks as a whole. In something too large for that, such as the header of a collection's
+   page or of the home page, only the artwork has this utility and shrinks, wherever in the header
+   the finger rests. */
 @utility press-card {
   transition: scale 160ms ease-out;
 
-  &[data-long-press="holding"] {
+  &:is([data-long-press="holding"], [data-long-press="holding"] *) {
     scale: 0.95;
     transition: scale 350ms ease-out;
   }
@@ -80,7 +83,7 @@
   @variant motion-reduce {
     transition: none;
 
-    &[data-long-press="holding"] {
+    &:is([data-long-press="holding"], [data-long-press="holding"] *) {
       scale: none;
       opacity: 0.7;
       transition: opacity 350ms ease-out;

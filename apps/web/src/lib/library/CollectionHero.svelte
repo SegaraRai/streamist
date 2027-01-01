@@ -121,7 +121,7 @@
 >
   {#if showsArtwork}
     <div
-      {...style("w-fit", {
+      {...style("w-fit press-card", {
         "collection-target:": collectionTransition.for("artwork"),
       })}
     >

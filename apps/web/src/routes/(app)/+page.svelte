@@ -89,7 +89,7 @@
       <PageHeaderSource {@attach actionMenuOnContextMenu} {...style("mb-4")} title={track.title}>
         <div {...style("home-feature", { [homeCompact]: "home-feature-compact" })}>
           <a
-            {...style("home-cover", { [homeCompact]: "home-cover-compact" })}
+            {...style("press-card home-cover", { [homeCompact]: "home-cover-compact" })}
             href={client.href(
               track.albumId ? collectionPath({ kind: "album", id: track.albumId }) : "/tracks",
             )}
