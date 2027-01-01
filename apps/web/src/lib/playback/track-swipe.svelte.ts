@@ -3,6 +3,7 @@ import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
+import { swipeAxis, type SwipeAxis } from "#lib/shell/swipe.ts";
 
 import type { PlayerState } from "./player/player-state.svelte.ts";
 import type { QueueListItem } from "./player/queue-list.svelte.ts";
@@ -59,7 +60,7 @@ export class TrackSwipe {
   /** True when `#settling` is a button-triggered slide that can be interrupted by another skip. */
   #sliding = false;
   #touchId: number | null = null;
-  #axis: "horizontal" | "vertical" | null = null;
+  #axis: SwipeAxis | null = null;
   #startX = 0;
   #startY = 0;
   #lastX = 0;
@@ -182,9 +183,7 @@ export class TrackSwipe {
     }
     const deltaX = touch.clientX - this.#startX;
     const deltaY = touch.clientY - this.#startY;
-    if (!this.#axis && Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 6) {
-      this.#axis = Math.abs(deltaX) > Math.abs(deltaY) * 1.15 ? "horizontal" : "vertical";
-    }
+    this.#axis ??= swipeAxis(deltaX, deltaY);
     if (this.#axis !== "horizontal") {
       return;
     }

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
 
+  import { swipeAxis, type SwipeAxis } from "#lib/shell/swipe.ts";
+  import { touchMove } from "#lib/shell/touch-move.ts";
+
   let {
     value,
     max,
@@ -25,8 +28,16 @@
     oncancel?: () => void;
   } = $props();
 
+  /** Where the last touch began and which way it went. A mouse drags from the start and has none. */
+  let touch: {
+    x: number;
+    y: number;
+    axis: SwipeAxis | null;
+  } | null = null;
+
   let element = $state<HTMLDivElement>();
   let preview = $state<number>();
+
   const range = $derived(Math.max(0, max - min));
   const displayedValue = $derived(preview ?? value);
   const normalized = $derived(range ? Math.min(1, Math.max(0, (displayedValue - min) / range)) : 0);
@@ -48,11 +59,49 @@
   }
 
   function pointerDown(event: PointerEvent) {
-    if (event.button !== 0) {
+    if (event.button !== 0 || !event.isPrimary) {
       return;
     }
     element?.setPointerCapture(event.pointerId);
+    touch =
+      event.pointerType === "mouse"
+        ? null
+        : {
+            x: event.clientX,
+            y: event.clientY,
+            axis: null,
+          };
+    if (!touch) {
+      inputPointer(event);
+    }
+  }
+
+  /** A finger changes the value by a tap or sideways; up or down, it swipes what is around the slider. */
+  function pointerMove(event: PointerEvent) {
+    if (!element?.hasPointerCapture(event.pointerId)) {
+      return;
+    }
+    if (touch) {
+      touch.axis ??= swipeAxis(event.clientX - touch.x, event.clientY - touch.y);
+      if (touch.axis === "vertical") {
+        element.releasePointerCapture(event.pointerId);
+      }
+      if (touch.axis !== "horizontal") {
+        return;
+      }
+    }
     inputPointer(event);
+  }
+
+  /** Keeps a sideways drag that drifts up or down from also swiping what is around the slider. */
+  function claimTouch(event: TouchEvent) {
+    if (touch?.axis !== "horizontal") {
+      return;
+    }
+    event.stopPropagation();
+    if (event.type === "touchmove" && event.cancelable) {
+      event.preventDefault();
+    }
   }
 
   function pointerUp(event: PointerEvent) {
@@ -103,9 +152,10 @@
 
 <div
   bind:this={element}
+  {@attach touchMove(claimTouch)}
   {...style(
     slider,
-    "relative flex h-5 min-w-12 items-center outline-none cursor-pointer touch-none before:absolute before:inset-x-0 before:-inset-y-px touch:before:-inset-y-2.5",
+    "relative flex h-5 min-w-12 items-center outline-none cursor-pointer touch-pan-y before:absolute before:inset-x-0 before:-inset-y-px touch:before:-inset-y-1",
     { "--value": `${normalized * 100}%` },
     style.forward({ class: className, style: inline }),
   )}
@@ -117,9 +167,10 @@
   aria-valuenow={Math.min(max, Math.max(min, displayedValue))}
   aria-valuetext={valueText}
   onpointerdown={pointerDown}
-  onpointermove={(event) => element?.hasPointerCapture(event.pointerId) && inputPointer(event)}
+  onpointermove={pointerMove}
   onpointerup={pointerUp}
   onpointercancel={pointerCancel}
+  ontouchend={claimTouch}
   onkeydown={keyDown}
 >
   <span

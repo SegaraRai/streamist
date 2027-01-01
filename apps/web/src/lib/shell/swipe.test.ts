@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isVerticalSwipe } from "./swipe.ts";
+import { isVerticalSwipe, swipeAxis } from "./swipe.ts";
+
+describe("the axis of a swipe", () => {
+  it("is open until the finger has moved 6px", () => {
+    expect(swipeAxis(0, 0)).toBeNull();
+    expect(swipeAxis(-5, 5)).toBeNull();
+    expect(swipeAxis(-6, 0)).toBe("horizontal");
+    expect(swipeAxis(0, -6)).toBe("vertical");
+  });
+
+  it("is vertical for a diagonal", () => {
+    expect(swipeAxis(20, 20)).toBe("vertical");
+    expect(swipeAxis(24, -20)).toBe("horizontal");
+  });
+});
 
 describe("vertical playback gestures", () => {
   it("accepts deliberate swipes in the requested direction", () => {

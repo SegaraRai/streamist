@@ -1,5 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
+import { swipeAxis, type SwipeAxis } from "./swipe.ts";
+
 export type DrawerGestureOptions = {
   enabled: boolean;
   open: boolean;
@@ -78,7 +80,7 @@ export function drawerGesture(options: DrawerGestureOptions): Attachment<HTMLEle
     let lastTime = 0;
     let velocity = 0;
     let progress = 0;
-    let axis: "horizontal" | "vertical" | null = null;
+    let axis: SwipeAxis | null = null;
 
     const reset = () => {
       touchId = null;
@@ -132,8 +134,8 @@ export function drawerGesture(options: DrawerGestureOptions): Attachment<HTMLEle
       }
       const deltaX = touch.clientX - startX;
       const deltaY = touch.clientY - startY;
-      if (!axis && Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 6) {
-        axis = Math.abs(deltaX) > Math.abs(deltaY) * 1.15 ? "horizontal" : "vertical";
+      if (!axis) {
+        axis = swipeAxis(deltaX, deltaY);
         const openingDelta = (options.side ?? "left") === "right" ? -deltaX : deltaX;
         if (axis === "horizontal" && !drawerShouldClaimDirection(options.open, openingDelta)) {
           reset();
